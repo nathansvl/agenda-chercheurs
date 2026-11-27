@@ -9,9 +9,13 @@
   // Une annonce identique à la précédente doit être relue : on vide, puis on écrit.
   const dire = (texte) => { if (!annonce) return; annonce.textContent = ''; setTimeout(() => { annonce.textContent = texte; }, 60); };
   const titreDe = (li) => { const a = li && li.querySelector('.titre-evt a'); return a && a.firstChild ? a.firstChild.textContent.trim() : ''; };
+  const M = window.AuxMouvement;
+  // MO13 : un focus posé par le script montre aussi son anneau.
+  const focaliser = (el) => { if (!el) return; try { el.focus({ preventScroll: true, focusVisible: true }); } catch (e) { el.focus({ preventScroll: true }); } };
 
   // Les éléments sous un changement glissent jusqu'à leur nouvelle place (technique FLIP) : la page ne saute pas.
-  function glisser(muter) {
+  // Glissement à sa place 420 ms (MO14), 600 ms au-delà d'un tiers d'écran ; « Pas pour moi » replie en continu en 280 ms.
+  function glisser(muter, duree) {
     const h = innerHeight;
     const cibles = document.querySelectorAll('main .evt, main .mois > :not(ol), #resultats > :not(section), footer.pied');
     const avant = new Map();
@@ -21,7 +25,7 @@
     for (const [el, y] of avant) {
       if (!el.isConnected) continue;
       const dy = y - el.getBoundingClientRect().top;
-      if (Math.abs(dy) > 0.5) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 300, easing: COURBE });
+      if (Math.abs(dy) > 0.5) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: duree || (Math.abs(dy) > h / 3 ? 600 : 420), easing: COURBE });
     }
   }
 
@@ -74,8 +78,8 @@
       contenu.forEach(c => { c.hidden = true; }); li.classList.add('replie'); li.appendChild(barre);
       const r = barre.getBoundingClientRect();
       if (r.top < 8 || r.bottom > innerHeight - 8) scrollBy(0, r.top - Math.max(8, Math.min(yBouton, innerHeight - r.height - 16)));
-    });
-    annuler.focus({ preventScroll: true });
+    }, 280);
+    focaliser(annuler);
     dire(T.annonceEcarte || '');
     compterEcartes(1);
 
@@ -99,8 +103,8 @@
       const avaitFocus = barre.contains(document.activeElement);
       const cible = suivantDe();
       const finir = () => {
-        glisser(() => { const section = li.closest('section'); li.remove(); if (section && !section.querySelector('.evt')) section.remove(); });
-        if (avaitFocus && cible) cible.focus();
+        glisser(() => { const section = li.closest('section'); li.remove(); if (section && !section.querySelector('.evt')) section.remove(); }, 280);
+        if (avaitFocus && cible) focaliser(cible);
       };
       if (reduit()) finir();
       else barre.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: COURBE }).onfinish = finir;
@@ -120,8 +124,8 @@
           // Le bouton « Pas pour moi » revient sous le doigt, là où était « Annuler ».
           const r = form.getBoundingClientRect();
           if (r.top < 8 || r.bottom > innerHeight - 8) scrollBy(0, r.top - Math.max(8, Math.min(yBarre, innerHeight - r.height - 16)));
-        });
-        form.querySelector('button.pas_pour_moi')?.focus({ preventScroll: true });
+        }, 280);
+        focaliser(form.querySelector('button.pas_pour_moi'));
         dire(T.annonceRemis || '');
         compterEcartes(-1);
       } catch { fini = false; dire(T.erreur || ''); lancer(); }
@@ -224,20 +228,71 @@
       if (charge) await charge;
     }
   }
-  async function charger(url, pousser) {
+  // MO5 et MO7 : un filtre garde la vue (ce qui reste glisse à sa place, ce qui arrive apparaît après, rien ne s'efface ni ne clignote) ;
+  // une autre vue se pose en fondu sur l'ancienne estompée, sans blanc ; un autre mois glisse dans le sens de la flèche.
+  // Seul le résultat final s'affiche : une requête dépassée est abandonnée, jamais un « 0 » ni un état vide de passage.
+  const vueDe = (u) => new URL(u, location.href).searchParams.get('vue') || 'liste';
+  const cleDe = (el) => el.id ? '#' + el.id : el.matches('.mois > h2, .mois > h3') ? 'h:' + el.textContent.trim() : '';
+  function relever(zone) {
+    const m = new Map();
+    for (const el of zone.querySelectorAll('.evt[id], .mois > h2, .mois > h3')) {
+      const r = el.getBoundingClientRect();
+      const k = cleDe(el);
+      if (k && r.bottom > -300 && r.top < innerHeight + 300 && !m.has(k)) m.set(k, r);
+    }
+    return m;
+  }
+  function rejouer(zone, avant) {
+    if (!M) return;
+    let n = 0;
+    for (const el of zone.querySelectorAll('.evt[id], .mois > h2, .mois > h3, .message, p.vide')) {
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) continue;
+      const a = avant.get(cleDe(el));
+      if (a) {
+        const dx = a.left - r.left, dy = a.top - r.top;
+        if (Math.abs(dx) + Math.abs(dy) > 0.5) M.anim(el, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { d: Math.abs(dy) > innerHeight / 3 ? 600 : 420 });
+      } else if (!el.parentElement.closest('.evt')) {
+        M.anim(el, [{ opacity: 0 }, { opacity: 1 }], { d: 400, delai: 200 + Math.min(n++, 5) * 50 });
+      }
+    }
+  }
+  function glisserMois(vieux, neuf, sens) {
+    if (!M || !vieux || !neuf || M.reduit()) return;
+    const hote = neuf.closest('.vue-cal');
+    if (!hote) return;
+    const b = hote.getBoundingClientRect(), r = neuf.getBoundingClientRect();
+    vieux.classList.add('mois-sortant'); vieux.removeAttribute('id'); vieux.setAttribute('aria-hidden', 'true'); vieux.inert = true;
+    vieux.style.top = (r.top - b.top) + 'px'; vieux.style.left = (r.left - b.left) + 'px'; vieux.style.width = r.width + 'px';
+    hote.appendChild(vieux);
+    const d = 36 * sens;
+    const a = M.anim(vieux, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-d}px)` }], { d: 220 });
+    M.anim(neuf, [{ opacity: 0, transform: `translateX(${d}px)` }, { opacity: 1, transform: 'none' }], { d: 220 });
+    const fin = () => vieux.remove();
+    if (a) { a.onfinish = fin; a.oncancel = fin; } else fin();
+  }
+  async function charger(url, pousser, opts) {
+    opts = opts || {};
     if (controleur) controleur.abort();
     controleur = new AbortController();
     const zone = document.getElementById('resultats');
-    zone && zone.setAttribute('aria-busy', 'true');
+    const memeVue = vueDe(url) === vueDe(location.href) && !opts.mois;
+    // Une autre vue s'estompe tout de suite ; un filtre ou un mois ne s'estompe que si la réponse tarde (200 ms).
+    let estompe = null;
+    if (zone) { if (memeVue || opts.mois) estompe = setTimeout(() => zone.setAttribute('aria-busy', 'true'), 200); else zone.setAttribute('aria-busy', 'true'); }
+    const finYeux = window.AuxYeux ? window.AuxYeux.attendre() : null;
     try {
       const r = await fetch(url, { signal: controleur.signal, credentials: 'same-origin', headers: { Accept: 'text/html' } });
       if (!r.ok || new URL(r.url).pathname !== '/agenda') throw new Error('page');
       const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
       let resultatsChanges = false;
+      const avant = zone && memeVue ? relever(zone) : new Map();
+      const vieuxMois = opts.mois ? [document.querySelector('.vue-cal .cal-titre'), document.querySelector('.vue-cal table.cal')].map(x => x && x.cloneNode(true)) : [];
       for (const neuf of doc.querySelectorAll('[data-maj]')) {
         const ancien = document.querySelector(`[data-maj="${neuf.dataset.maj}"]`);
         if (!ancien) continue;
-        if (neuf.dataset.maj === 'nb') { ancien.textContent = ''; const txt = neuf.textContent; setTimeout(() => { ancien.textContent = txt; }, 60); }
+        // Le nombre change en place, sans passer par un blanc ; la zone polie l'annonce.
+        if (neuf.dataset.maj === 'nb') { if (ancien.textContent !== neuf.textContent) ancien.textContent = neuf.textContent; }
         else if (ancien.innerHTML !== neuf.innerHTML) { ancien.innerHTML = neuf.innerHTML; if (ancien === zone) resultatsChanges = true; }
         for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'hidden']) {
           if (neuf.hasAttribute(a)) ancien.setAttribute(a, neuf.getAttribute(a)); else ancien.removeAttribute(a);
@@ -249,14 +304,26 @@
       }
       document.title = doc.title;
       if (pousser) history.pushState({ agenda: true }, '', url); else history.replaceState({ agenda: true }, '', url);
+      if (zone && resultatsChanges && memeVue) rejouer(zone, avant);
+      if (opts.mois) {
+        glisserMois(vieuxMois[0], document.querySelector('.vue-cal .cal-titre'), opts.mois);
+        glisserMois(vieuxMois[1], document.querySelector('.vue-cal table.cal:not(.mois-sortant)'), opts.mois);
+        const t = document.querySelector('.vue-cal .cal-titre:not(.mois-sortant)');
+        if (t && T.moisAffiche) dire(remplir(T.moisAffiche, { mois: t.textContent.trim() }));
+        focaliser(document.querySelector(`.vue-cal .cal-tete a[rel="${opts.mois > 0 ? 'next' : 'prev'}"]`));
+      }
       if (zone && resultatsChanges) await relancerScripts(zone);
       // Si le contrôle touché a été remplacé, le focus va à l'onglet de la vue affichée, jamais en haut de page.
-      if (!document.activeElement || document.activeElement === document.body) document.querySelector('.vues a[aria-current="page"]')?.focus();
+      if (!document.activeElement || document.activeElement === document.body) focaliser(document.querySelector('.vues a[aria-current="page"]'));
       majDebord();
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       location.href = url;
-    } finally { zone && zone.removeAttribute('aria-busy'); }
+    } finally {
+      clearTimeout(estompe);
+      zone && zone.removeAttribute('aria-busy');
+      if (finYeux) finYeux();
+    }
   }
   const urlFiltres = () => {
     const u = new URL('/agenda', location.href);
@@ -267,6 +334,14 @@
     filtres.addEventListener('change', () => charger(urlFiltres(), false));
     filtres.addEventListener('submit', (ev) => { ev.preventDefault(); charger(urlFiltres(), false); });
   }
+  // MO7 : « Mois précédent » et « Mois suivant » changent la grille sans recharger ni faire bouger la page.
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('.vue-cal .cal-tete a[rel]');
+    if (!a || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
+    const u = new URL(a.getAttribute('href'), location.href); u.hash = '';
+    charger(u.toString(), true, { mois: a.rel === 'next' ? 1 : -1 });
+  });
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest && ev.target.closest('a[data-nav-agenda]');
     if (!a || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;

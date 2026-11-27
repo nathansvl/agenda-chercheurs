@@ -65,15 +65,16 @@ const precedentAvant = prochainJour && prochainJour < debutMois ? prochainJour :
 const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', { n });
 ---
 <div class="vue-cal">
-  {ouvertAilleurs && prochainJour && (
-    <p class="message">{t('agenda.cal.ouvert_sur', { mois_actuel: nomMois(moisAjd), mois: nomMois(base), date: dateLongue(langue, prochainJour) })}</p>
-  )}
-  {!ouvertAilleurs && prochainJour && !moisParam && <p class="note">{t('agenda.prochain_evt', { date: dateLongue(langue, prochainJour) })}</p>}
+  {/* MO7 : les flèches de mois viennent en premier, pour ne jamais bouger sous le curseur quand le mois change (la note dessous change, elle). */}
   <div class="cal-tete">
     <a href={`/agenda?vue=calendrier&mois=${moisVoisin(-1)}#cal`} rel="prev"><span aria-hidden="true">← </span>{t('agenda.mois_prec')}</a>
     <h2 class="cal-titre" id="cal" tabindex="-1">{nomMois(base)}</h2>
     <a href={`/agenda?vue=calendrier&mois=${moisVoisin(1)}#cal`} rel="next">{t('agenda.mois_suiv')}<span aria-hidden="true"> →</span></a>
   </div>
+  {ouvertAilleurs && prochainJour && (
+    <p class="message">{t('agenda.cal.ouvert_sur', { mois_actuel: nomMois(moisAjd), mois: nomMois(base), date: dateLongue(langue, prochainJour) })}</p>
+  )}
+  {!ouvertAilleurs && prochainJour && !moisParam && <p class="note">{t('agenda.prochain_evt', { date: dateLongue(langue, prochainJour) })}</p>}
   {duMois.length === 0 && (
     <p class="message">
       {t('agenda.cal.mois_vide', { mois: nomMois(base) })}

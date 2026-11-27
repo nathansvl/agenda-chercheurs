@@ -13,9 +13,14 @@
   };
   b.addEventListener('click', () => {
     const vers = sombre() ? 'light' : 'dark';
-    racine.dataset.theme = vers;
-    try { localStorage.setItem('theme', vers); } catch (e) {}
-    peindre();
+    const changer = () => {
+      racine.dataset.theme = vers;
+      try { localStorage.setItem('theme', vers); } catch (e) {}
+      peindre();
+    };
+    // MO11 : la nouvelle teinte se pose en fondu sur l'ancienne, page entière dans la même image, sans rien déplacer.
+    // Gardé en mouvement réduit (un fondu de 350 ms est plus doux qu'une bascule sèche) ; bascule nette sans View Transitions.
+    if (document.startViewTransition) document.startViewTransition(changer); else changer();
     document.dispatchEvent(new CustomEvent('theme', { detail: vers }));
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', peindre);

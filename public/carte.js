@@ -56,6 +56,8 @@
     point.addEventListener('click', ev => { ev.stopPropagation(); if (ev.detail) marque.togglePopup(); });
     if (!loin) bornes.extend([liste[0].lon, liste[0].lat]);
   }
+  // MO7 : les points apparaissent en courte cascade (fondu seul : MapLibre place chaque point par sa propre transformation).
+  if (window.AuxMouvement) [...el.querySelectorAll('.carte-point')].forEach((p, i) => window.AuxMouvement.anim(p, [{ opacity: 0 }, { opacity: 1 }], { d: 300, delai: 150 + Math.min(i, 5) * 40 }));
   // Si tout est loin, on cadre quand même sur ces points plutôt que sur un fond vide.
   if (bornes.isEmpty()) for (const e of evts) bornes.extend([e.lon, e.lat]);
 

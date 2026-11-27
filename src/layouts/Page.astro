@@ -21,7 +21,7 @@ const nav = user
   : [['/comment-ca-marche', t('nav.comment')], ['/qui-est-derriere', t('nav.qui')]];
 ---
 <!doctype html>
-<html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')} data-enregistre={t('profil.enregistre')}>
+<html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')} data-enregistre={t('profil.enregistre')} data-page={chemin} data-connecte={user ? '1' : undefined} data-haut={t('mouvement.haut')}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -58,6 +58,75 @@ const nav = user
     <main id="contenu">
       <slot />
     </main>
+    <script is:inline>
+    // Mouvement MO1 à MO14 (grammaire MO14 : cubic-bezier(.3,0,.2,1), transform et opacity seulement), validé par Nathan le 27/11/2026.
+    // Ce noyau est posé juste après le contenu pour que l'entrée parte avant la première image : rien ne s'affiche puis disparaît.
+    // Règle WebKit : le CSS donne toujours l'état final ; une animation ne fait que partir d'un état de départ (« from »).
+    (() => {
+      const R = matchMedia('(prefers-reduced-motion: reduce)');
+      const DOUX = 'cubic-bezier(.3,0,.2,1)';
+      function anim(el, kf, o) {
+        o = o || {};
+        if (!el || !el.animate) return null;
+        let d = o.d == null ? 400 : o.d, delai = o.delai || 0;
+        if (R.matches) {
+          // Mouvement réduit : aucune translation, des fondus de 150 ms au plus.
+          kf = kf.map(k => ('opacity' in k ? { opacity: k.opacity } : {}));
+          if (!kf.some(k => 'opacity' in k)) return null;
+          d = Math.min(d, 150); delai = 0;
+        }
+        const props = new Set();
+        kf.forEach(k => Object.keys(k).forEach(p => props.add(p)));
+        // Une propriété n'a qu'une animation à la fois : la nouvelle remplace l'ancienne.
+        el.getAnimations().forEach(a => {
+          const ks = a.effect && a.effect.getKeyframes ? a.effect.getKeyframes() : [];
+          if (ks.some(k => Object.keys(k).some(p => props.has(p)))) a.cancel();
+        });
+        const a = el.animate(kf, { duration: d, delay: delai, easing: o.e || DOUX, fill: delai ? 'backwards' : 'none' });
+        // Filet de sécurité : une animation qui ne se termine pas rend l'élément à son état final (celui du CSS).
+        setTimeout(() => { if (a.playState !== 'finished') { try { a.cancel(); } catch (e) {} } }, d + delai + 700);
+        return a;
+      }
+      const dansLaVue = el => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
+      // Les blocs du contenu visibles à l'arrivée, dans l'ordre ; l'agenda est découpé en titres de mois et fiches.
+      function blocs(main) {
+        const l = [];
+        for (const c of main.children) {
+          if (c.tagName === 'SCRIPT' || c.tagName === 'DIALOG' || c.tagName === 'LINK') continue;
+          if (c.id === 'resultats') {
+            for (const x of c.children) {
+              if (x.matches('section.mois')) for (const y of x.children) { if (y.matches('ol.frise')) l.push(...y.children); else l.push(y); }
+              else l.push(x);
+            }
+          } else l.push(c);
+        }
+        return l.filter(dansLaVue);
+      }
+      window.AuxMouvement = { anim, DOUX, reduit: () => R.matches, blocs, dansLaVue };
+      const main = document.getElementById('contenu');
+      if (!main || !main.animate) return;
+      const racine = document.documentElement;
+      let premiere = false;
+      try { premiere = racine.dataset.page === '/' && !racine.dataset.connecte && !sessionStorage.getItem('aa-accueil'); sessionStorage.setItem('aa-accueil', '1'); } catch (e) {}
+      const liste = blocs(main);
+      let base = 0;
+      const h1 = main.querySelector('h1');
+      if (premiere && h1 && liste[0] === h1 && !R.matches) {
+        // MO1, première visite de la session : le titre se compose mot par mot (55 ms entre deux mots).
+        const mots = h1.textContent.trim().split(/\s+/);
+        h1.textContent = '';
+        mots.forEach((m, i) => {
+          const s = document.createElement('span'); s.className = 'mot'; s.textContent = m;
+          h1.append(s); if (i < mots.length - 1) h1.append(' ');
+          anim(s, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { d: 450, delai: 120 + i * 55 });
+        });
+        liste.shift(); base = 120 + mots.length * 55 + 80;
+      }
+      // Arrivée sur une page (MO8, fondu et montée) : six blocs en cascade de 50 ms, le reste avec le sixième.
+      liste.forEach((el, i) => anim(el, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
+        { d: 420, delai: base + Math.min(i, 5) * (premiere ? 60 : 50) }));
+    })();
+    </script>
     <footer class="pied">
       <div class="pied-colonnes">
         <nav aria-label={t('pied.nav')}>
@@ -89,6 +158,7 @@ const nav = user
   <script is:inline src="/partage.js" defer></script>
   <script is:inline src="/focus.js" defer></script>
   <script is:inline src="/theme.js" defer></script>
+  <script is:inline src="/mouvement.js" defer></script>
   <script is:inline>document.querySelector('[data-focus]')?.focus();</script>
 </body>
 </html>

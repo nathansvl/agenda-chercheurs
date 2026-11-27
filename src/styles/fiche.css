@@ -73,7 +73,7 @@ details.ajout-cal-pli[open] { flex: 1 1 100%; }
 .barre-ecarte-form { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0; }
 /* Le repli d'une fiche ne doit pas faire défiler la page (ancrage du défilement désactivé dans la liste) */
 #resultats, #resultats * { overflow-anchor: none; }
-#resultats { transition: opacity 160ms cubic-bezier(.3,0,.2,1); }
+#resultats { transition: opacity 240ms cubic-bezier(.3,0,.2,1); }
 #resultats[aria-busy="true"] { opacity: .55; }
 
 /* F04 : la fiche écartée se replie sur place en une ligne « Événement écarté. Annuler » */
@@ -108,10 +108,11 @@ details.question .qui-repond { margin: 8px 0 0; }
 .statut-retour { font: 700 12px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border: 2px solid var(--encre); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .barre-ecarte { animation: fiche-apparait 220ms cubic-bezier(.3,0,.2,1) both; }
-  .ajout-cal-pli[open] .ajout-cal-panneau { animation: fiche-glisse 240ms cubic-bezier(.3,0,.2,1) both; }
-  dialog.dialogue-question[open] { animation: fiche-glisse 240ms cubic-bezier(.3,0,.2,1) both; }
-  .nom-suivre[aria-pressed="true"] .pastille { animation: fiche-apparait 220ms cubic-bezier(.3,0,.2,1) both; }
+  .barre-ecarte { animation: fiche-apparait 220ms cubic-bezier(.3,0,.2,1); }
+  .ajout-cal-pli[open] .ajout-cal-panneau { animation: fiche-glisse 320ms cubic-bezier(.3,0,.2,1); }
+  dialog.dialogue-question[open] { animation: fiche-glisse 320ms cubic-bezier(.3,0,.2,1); }
+  .nom-suivre[aria-pressed="true"] .pastille { animation: fiche-apparait 220ms cubic-bezier(.3,0,.2,1); }
+  .resume-pli details[open] > .resume { animation: fiche-apparait 240ms cubic-bezier(.3,0,.2,1); }
 }
 @keyframes fiche-apparait { from { opacity: 0; } }
-@keyframes fiche-glisse { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fiche-glisse { from { opacity: 0; transform: translateY(12px); } }

@@ -8,6 +8,8 @@
   };
   var fmt = function (s, v) { return String(s || '').replace(/\{(\w+)\}/g, function (m, k) { return k in v ? v[k] : m; }); };
   var el = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  // Mouvement MO3 (noyau dans Page.astro) : transform et opacity seulement, rien en mouvement réduit.
+  var anim = function (e, kf, o) { return window.AuxMouvement ? window.AuxMouvement.anim(e, kf, o) : null; };
 
   function etiquettes(div, T, quandChange) {
     var ta = div.querySelector('textarea');
@@ -52,9 +54,18 @@
       if (comptes[norm(v)]) peindre(li, comptes[norm(v)]);
       return li;
     }
+    // Après un retrait, les étiquettes voisines glissent à leur nouvelle place (420 ms) au lieu de sauter.
     function rendre(nouvelle) {
+      var avant = {};
+      ul.querySelectorAll('li.etq').forEach(function (li) { avant[li.getAttribute('data-cle')] = li.getBoundingClientRect().top; });
       ul.textContent = '';
       valeurs.forEach(function (v) { ul.appendChild(ligne(v, v === nouvelle)); });
+      ul.querySelectorAll('li.etq').forEach(function (li) {
+        var y = avant[li.getAttribute('data-cle')];
+        if (y == null) return;
+        var dy = y - li.getBoundingClientRect().top;
+        if (Math.abs(dy) > 0.5) anim(li, [{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { d: 420 });
+      });
       sync();
     }
     function ajouter(texte, garderFocus) {
@@ -63,7 +74,13 @@
         s = s.trim().replace(/\s+/g, ' ');
         if (s.length < 2) return;
         s = s.slice(0, 80);
-        if (valeurs.some(function (v) { return norm(v) === norm(s); })) { dire(fmt(T.deja, { x: s })); return; }
+        if (valeurs.some(function (v) { return norm(v) === norm(s); })) {
+          dire(fmt(T.deja, { x: s }));
+          // Doublon : l'étiquette déjà là se signale une fois (300 ms), sur place.
+          var deja = ul.querySelector('li.etq[data-cle="' + norm(s) + '"]');
+          if (deja) anim(deja, [{ opacity: .3 }, { opacity: 1 }], { d: 300 });
+          return;
+        }
         valeurs.push(s); ajoutes.push(s);
       });
       if (!ajoutes.length) return false;
@@ -196,7 +213,11 @@
         etatDepart.textContent = T.lieu_cherche;
         fetch('/api/lieu?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) {
           if (depart.value.trim() !== q) return;
-          if (j.trouve) { coord = j.trouve; etatDepart.textContent = fmt(T.lieu_retenu, { lieu: j.trouve.libelle }); planifier(); }
+          if (j.trouve) {
+            coord = j.trouve; etatDepart.textContent = fmt(T.lieu_retenu, { lieu: j.trouve.libelle }); planifier();
+            // MO3 : la commune retenue monte de 8 px et apparaît, sous le champ, sans rien pousser.
+            anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
+          }
           else etatDepart.textContent = T.lieu_introuvable;
         }).catch(function () { etatDepart.textContent = ''; });
       };
@@ -236,7 +257,7 @@
       clearTimeout(tmC); if (ctrl) ctrl.abort();
       envoi = true;
       var b = form.querySelector('button[type=submit]');
-      if (b) { b.setAttribute('aria-busy', 'true'); b.textContent = T.enregistrement; }
+      if (b) { b.style.minInlineSize = b.offsetWidth + 'px'; b.setAttribute('aria-busy', 'true'); b.textContent = T.enregistrement; }
       if (etat) etat.textContent = T.enregistrement;
     });
     // Retour arrière du navigateur (page restaurée depuis le cache) : le bouton redevient utilisable.

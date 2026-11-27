@@ -16,8 +16,10 @@ interface Props {
   profil: Profil | null; action: string; section: Section;
   comptes?: { sujets: Record<string, CompteSujet>; voisins: Record<string, { terme: string; liste: number; loin: number }[]>; noms: Record<string, { vague: boolean; avenir: number; passes: number }> };
   enregistre?: boolean; lieuRamene?: string;
+  /** MO8 : le résultat d'un enregistrement qui apparaît plus bas (les ponts) est annoncé près du bouton, avec un lien qui y mène. */
+  suite?: { href: string; texte: string };
 }
-const { profil: p, action, section, comptes, enregistre, lieuRamene } = Astro.props;
+const { profil: p, action, section, comptes, enregistre, lieuRamene, suite } = Astro.props;
 const { t, langue } = Astro.locals;
 const types = p?.types ?? TYPES_DEFAUT;
 const bienvenue = section === 'bienvenue';
@@ -188,6 +190,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
     <span class="etat-envoi" role="status" aria-live="polite" data-etat-envoi>
       {enregistre && <span class="ok-envoi" id="enregistre" tabindex="-1">{t('profil.enregistre_section')}</span>}
     </span>
+    {enregistre && suite && <a class="suite-envoi" href={suite.href}>{suite.texte} <span aria-hidden="true">↓</span></a>}
   </div>
 </form>
 {(section === 'sujets' || bienvenue) && (
@@ -231,8 +234,12 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
   .etq-saisie input { flex: 1 1 220px; }
   .etq-saisie .bouton { margin-block-start: 0; }
   @media (prefers-reduced-motion: no-preference) {
-    .etq.nouvelle { animation: etq-arrive 260ms cubic-bezier(.3,0,.2,1) both; }
-    .ok-envoi { animation: etq-arrive 320ms cubic-bezier(.3,0,.2,1) both; }
+    .etq.nouvelle { animation: etq-arrive 300ms cubic-bezier(.3,0,.2,1); }
+    .ok-envoi, .suite-envoi { animation: etq-arrive 320ms cubic-bezier(.3,0,.2,1); }
+    .form-profil .affiner[open] > :not(summary) { animation: etq-fondu 300ms cubic-bezier(.3,0,.2,1); }
+    .etq-suggestions:not([hidden]) { animation: etq-fondu 220ms cubic-bezier(.3,0,.2,1); }
   }
   @keyframes etq-arrive { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes etq-fondu { from { opacity: 0; } }
+  .suite-envoi { font-weight: 600; }
 </style>

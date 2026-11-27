@@ -55,7 +55,7 @@ const dansLaSemaine = exemples.length > 0 && exemples.every(e => e.date_debut <=
       <form method="post" action="/connexion">
         <label class="champ" for="email">{t('accueil.email')}</label>
         <input id="email" name="email" type="email" autocomplete="email" required inputmode="email" aria-describedby="aide-email">
-        <div><button class="bouton" type="submit">{t('accueil.bouton')}</button></div>
+        <div><button class="bouton" type="submit" data-attente={t('aide.envoi_en_cours')}>{t('accueil.bouton')}</button></div>
         <p class="aide" id="aide-email">{t('accueil.deja')}</p>
       </form>
 

@@ -51,7 +51,8 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
 
   <section class="section-reglages" aria-labelledby="sujets">
     <h2 id="sujets">{t('reglages.sujets')}</h2>
-    <FormProfil profil={profil} action="/reglages#sujets" section="sujets" comptes={comptes} enregistre={ok === 'sujets'} />
+    <FormProfil profil={profil} action="/reglages#sujets" section="sujets" comptes={comptes} enregistre={ok === 'sujets'}
+      suite={ponts.length ? { href: '#ponts', texte: ponts.length === 1 ? t('mouvement.ponts_plus_bas_1') : t('mouvement.ponts_plus_bas', { n: ponts.length }) } : undefined} />
   </section>
 
   <section class="section-reglages" aria-labelledby="ponts">
