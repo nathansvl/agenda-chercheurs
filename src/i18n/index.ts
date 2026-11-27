@@ -10,7 +10,13 @@ export type Langue = (typeof LANGUES)[number];
 export const NOMS_LANGUES: Record<Langue, string> = { fr: 'Français', en: 'English', de: 'Deutsch', es: 'Español', it: 'Italiano' };
 export const RELUES: Langue[] = ['fr', 'en'];
 
-const dicos: Record<Langue, Record<string, string>> = { fr, en, de, es, it } as any;
+// Clés ajoutées par lot de travail (src/i18n/lots/<lot>.<langue>.json) : fusionnées par-dessus le dictionnaire de base.
+const lots = import.meta.glob('./lots/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>;
+const dicos: Record<Langue, Record<string, string>> = { fr: { ...fr }, en: { ...en }, de: { ...de }, es: { ...es }, it: { ...it } } as any;
+for (const [chemin, cles] of Object.entries(lots)) {
+  const l = chemin.match(/\.(fr|en|de|es|it)\.json$/)?.[1] as Langue | undefined;
+  if (l) Object.assign(dicos[l], cles);
+}
 
 export function traduire(l: Langue) {
   return (cle: string, vars: Record<string, string | number> = {}) => {
