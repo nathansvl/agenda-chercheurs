@@ -30,6 +30,10 @@ Avant d'écrire, compte tes recherches : moins de 15 pour une zone, continue.
   "id": "AAAA-MM-JJ-mots-courts", "titre": "...", "type": "colloque|seminaire|soutenance|conference|rencontre|exposition|projection|festival|atelier|appel|financement",
   "date": "AAAA-MM-JJ", "heure": "HH:MM ou vide", "fin": "HH:MM ou vide", "date_fin": "AAAA-MM-JJ si plusieurs jours", "date_limite": "pour un appel",
   "lieu": "...", "ville": "...", "pays": "FR", "en_ligne": false, "intervenants": "nom, qualité", "resume": "une ou deux phrases",
-  "themes": ["2 à 4 mots-clés"], "acces": "Gratuit, Sur inscription... ou vide", "lien": "adresse directe de la page", "source": "recherche-web",
+  "themes": ["2 à 4 mots-clés"], "acces": "", "lien": "adresse directe de la page", "source": "recherche-web",
+  "prix": "phrase EXACTE de la page sur le prix ou la gratuité, ou vide", "gratuit": true | false | null,
+  "jauge": "phrase EXACTE sur le nombre de places, ou vide", "visio": true | false | null, "visio_citation": "phrase EXACTE sur la diffusion à distance, ou vide",
+  "texte_source": "le texte principal de la page de l'événement, recopié (au plus 6000 signes)",
   "verifie_le": "date du jour" } ] }`.
+Les citations (prix, jauge, visio) sont recopiées mot pour mot : sans phrase explicite sur la page, laisse vide et mets null.
 N'écris aucun autre fichier.

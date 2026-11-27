@@ -26,3 +26,6 @@ jobs:
       - run: npx tsx collecte/etiqueter.ts
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - run: npx tsx collecte/acces.ts
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

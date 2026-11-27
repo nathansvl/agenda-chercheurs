@@ -60,6 +60,9 @@ def lire_page(pg, url, type_flux):
     format_txt = re.search(r'<div id="eventformats">.*?<p>(.*?)</p>', h, re.S)
     format_txt = html.unescape(format_txt.group(1)) if format_txt else ''
     en_ligne = 'uniquement en ligne' in format_txt.lower()
+    hybride = 'hybride' in format_txt.lower() or ('sur site et en ligne' in format_txt.lower())
+    # Texte de l'annonce, gardé pour relever prix et jauge (jamais affiché tel quel).
+    texte = re.sub(r'\s+', ' ', pg.inner_text('#content') if pg.query_selector('#content') else pg.inner_text('body'))[:8000]
     mots = re.search(r'<div id="motscles">.*?<li>(.*?)</li>', h, re.S)
     themes = [x.strip() for x in html.unescape(mots.group(1)).split(',') if x.strip()][:8] if mots else []
     sujets = [html.unescape(x) for x in re.findall(r'fsubject=\d+">([^<]+)</a>', h)][:4]
@@ -72,7 +75,10 @@ def lire_page(pg, url, type_flux):
         'id': f'calenda-{num}', 'titre': titre, 'type': type_flux, 'lien': url, 'source': 'calenda', 'resume': resume,
         'themes': themes, 'disciplines': sujets, 'lieu': lieu, 'ville': '' if en_ligne else ville, 'pays': pays, 'en_ligne': en_ligne,
         'verifie_le': time.strftime('%Y-%m-%d'),
+        'texte_source': texte,
     }
+    if hybride: e['visio'] = True; e['visio_citation'] = format_txt.strip()
+    elif 'uniquement sur site' in format_txt.lower(): e['visio'] = False
     if type_flux in ('appel', 'financement'):
         e['date'] = dates[0]; e['date_limite'] = dates[-1]
     else:

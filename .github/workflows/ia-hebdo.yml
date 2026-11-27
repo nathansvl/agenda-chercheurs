@@ -46,5 +46,5 @@ jobs:
             [ -s "$d/verifies.json" ] && node collecte/importer-json.mjs "$d/verifies.json"
             [ -s "$d/ecartes.json" ] && echo "Écartés à la relecture ($d) :" && cat "$d/ecartes.json"
           done
-      - name: Étiquettes de tri
-        run: npx tsx collecte/etiqueter.ts
+      - name: Étiquettes de tri, puis prix, jauge et visio (citations vérifiées)
+        run: npx tsx collecte/etiqueter.ts && npx tsx collecte/acces.ts
