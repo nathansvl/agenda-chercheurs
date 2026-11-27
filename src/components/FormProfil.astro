@@ -1,0 +1,98 @@
+---
+import type { Profil } from '../lib/profil';
+import { TYPES, TEMPS } from '../lib/profil';
+import { dureeLisible } from '../lib/lieux';
+import { LANGUES, NOMS_LANGUES } from '../i18n';
+import Question from './Question.astro';
+import QuestionsExternes from './QuestionsExternes.astro';
+
+interface Props { profil: Profil | null; action: string; reglages?: boolean; }
+const { profil: p, action, reglages } = Astro.props;
+const { t, langue } = Astro.locals;
+const types = p?.types ?? ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'en_ligne'];
+---
+<form method="post" action={action}>
+  <label class="champ" for="discipline">{t('profil.discipline')}</label>
+  <p class="aide" id="aide-discipline">{t('profil.discipline_aide')}</p>
+  <input id="discipline" name="discipline" type="text" value={p?.discipline ?? ''} aria-describedby="aide-discipline" maxlength="120">
+
+  <label class="champ" for="mots">{t('profil.mots')}</label>
+  <p class="aide" id="aide-mots">{t('profil.mots_aide')}</p>
+  <textarea id="mots" name="mots" aria-describedby="aide-mots" rows="6">{p?.mots.join('\n') ?? ''}</textarea>
+  <Question fonction="mots" externe />
+
+  <label class="champ" for="suivies">{t('profil.personnes')}</label>
+  <p class="aide" id="aide-suivies">{t('profil.personnes_aide')}</p>
+  <textarea id="suivies" name="suivies" aria-describedby="aide-suivies" rows="3">{p?.suivies.join('\n') ?? ''}</textarea>
+  <Question fonction="personnes" externe />
+
+  <label class="champ" for="depart">{t('profil.depart')}</label>
+  <p class="aide" id="aide-depart">{t('profil.depart_aide')}</p>
+  <input id="depart" name="depart" type="text" value={p?.depart_libelle ?? ''} aria-describedby="aide-depart" maxlength="120" autocomplete="address-level2">
+
+  <fieldset>
+    <legend>{t('profil.transport')}</legend>
+    <div class="choix-ligne">
+      {(['train', 'voiture', 'les_deux'] as const).map(x => (
+        <label><input type="radio" name="transport" value={x} checked={(p?.transport ?? 'train') === x}>{t('profil.transport.' + x)}</label>
+      ))}
+    </div>
+  </fieldset>
+
+  <label class="champ" for="temps_max">{t('profil.temps')}</label>
+  <select id="temps_max" name="temps_max">
+    {TEMPS.slice(0, 6).map(m => <option value={m} selected={(p?.temps_max_min ?? 120) === m}>{dureeLisible(m)}</option>)}
+  </select>
+  <label class="champ" for="temps_exception">{t('profil.temps_exception')}</label>
+  <select id="temps_exception" name="temps_exception">
+    {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m)}</option>)}
+  </select>
+  <Question fonction="trajet" externe />
+
+  <fieldset>
+    <legend>{t('profil.types')}</legend>
+    <div class="choix-liste">
+      {TYPES.map(x => <label><input type="checkbox" name="types" value={x} checked={types.includes(x)}>{t('type.' + x)}</label>)}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>{t('profil.curiosite')}</legend>
+    <div class="choix-ligne">
+      {[0, 1, 2].map(n => <label><input type="radio" name="curiosite" value={n} checked={(p?.curiosite ?? 1) === n}>{t('profil.curiosite.' + n)}</label>)}
+    </div>
+  </fieldset>
+  <Question fonction="ponts" externe />
+
+  {reglages && (
+    <>
+      <label class="champ" for="eviter">{t('profil.eviter')}</label>
+      <p class="aide" id="aide-eviter">{t('profil.eviter_aide')}</p>
+      <textarea id="eviter" name="eviter" aria-describedby="aide-eviter" rows="3">{p?.eviter.join('\n') ?? ''}</textarea>
+
+      <label class="champ" for="evitees">{t('profil.personnes_eviter')}</label>
+      <p class="aide" id="aide-evitees">{t('profil.personnes_eviter_aide')}</p>
+      <textarea id="evitees" name="evitees" aria-describedby="aide-evitees" rows="2">{p?.evitees.join('\n') ?? ''}</textarea>
+
+      <fieldset>
+        <legend>{t('profil.recevoir')}</legend>
+        <div class="choix-ligne">
+          <label><input type="radio" name="recevoir_mail" value="oui" checked={p?.recevoir_mail !== false}>{t('commun.oui')}</label>
+          <label><input type="radio" name="recevoir_mail" value="non" checked={p?.recevoir_mail === false}>{t('commun.non')}</label>
+        </div>
+      </fieldset>
+      <label class="champ" for="jour_mail">{t('profil.jour_mail')}</label>
+      <select id="jour_mail" name="jour_mail">
+        {[1, 2, 3, 4, 5, 6, 7].map(j => <option value={j} selected={(p?.jour_mail ?? 1) === j}>{new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, j)))}</option>)}
+      </select>
+      <label class="champ" for="langue">{t('profil.langue')}</label>
+      <select id="langue" name="langue">
+        {LANGUES.map(l => <option value={l} selected={(p?.langue ?? langue) === l}>{NOMS_LANGUES[l]}</option>)}
+      </select>
+    </>
+  )}
+  {!reglages && <input type="hidden" name="langue" value={langue}>}
+
+  <div><button class="bouton" type="submit">{t('profil.enregistrer')}</button></div>
+</form>
+<QuestionsExternes fonctions={['mots', 'personnes', 'trajet', 'ponts']} />

@@ -1,0 +1,22 @@
+import type { APIRoute } from 'astro';
+import { commeUtilisateur, pool } from '../../lib/db';
+
+// S5 : suppression du compte et de toutes les données, en un geste.
+export const POST: APIRoute = async (ctx) => {
+  const user = ctx.locals.user;
+  if (!user) return ctx.redirect('/');
+  const f = await ctx.request.formData();
+  if (!['SUPPRIMER', 'DELETE', 'LÖSCHEN', 'ELIMINAR', 'ELIMINA'].includes(String(f.get('confirmer') ?? '').trim().toUpperCase())) return ctx.redirect('/reglages#donnees');
+  await commeUtilisateur(user.id, async c => {
+    await c.query('select app.oublier_moi()');
+    for (const t of ['avis', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'profils']) await c.query(`delete from ${t} where user_id = $1`, [user.id]);
+  });
+  // Retours et signalements : gardés sans le lien vers la personne (ils servent à améliorer l'outil).
+  const a = pool('role_auth');
+  await a.query('delete from "session" where "userId" = $1', [user.id]);
+  await a.query('delete from "account" where "userId" = $1', [user.id]);
+  await a.query('delete from "user" where id = $1', [user.id]);
+  ctx.cookies.delete('better-auth.session_token', { path: '/' });
+  ctx.cookies.delete('__Secure-better-auth.session_token', { path: '/' });
+  return ctx.redirect('/?supprime');
+};

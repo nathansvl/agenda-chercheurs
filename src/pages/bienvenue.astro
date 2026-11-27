@@ -1,0 +1,22 @@
+---
+import Page from '../layouts/Page.astro';
+import FormProfil from '../components/FormProfil.astro';
+import { profilDe, enregistrerProfil } from '../lib/profil';
+
+const { t, user } = Astro.locals;
+if (!user) return Astro.redirect('/');
+let erreur = '';
+if (Astro.request.method === 'POST') {
+  const r = await enregistrerProfil(user.id, await Astro.request.formData());
+  if (r.ok) return Astro.redirect('/agenda');
+  erreur = t('profil.depart_introuvable');
+}
+const profil = await profilDe(user.id);
+if (profil?.onboarding_fini && Astro.request.method === 'GET') return Astro.redirect('/agenda');
+---
+<Page titre={t('profil.titre_bienvenue')}>
+  <h1>{t('profil.titre_bienvenue')}</h1>
+  <p class="chapeau">{t('profil.intro_bienvenue')}</p>
+  {erreur && <p class="message erreur" role="alert">{erreur}</p>}
+  <FormProfil profil={profil} action="/bienvenue" />
+</Page>

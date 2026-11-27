@@ -1,0 +1,15 @@
+import type { APIRoute } from 'astro';
+import { commeUtilisateur } from '../../lib/db';
+
+export const POST: APIRoute = async (ctx) => {
+  const user = ctx.locals.user;
+  if (!user) return ctx.redirect('/');
+  const f = await ctx.request.formData();
+  const coches = new Set(f.getAll('pont').map(x => parseInt(String(x), 10)).filter(Number.isFinite));
+  const vus = f.getAll('vus').flatMap(v => String(v).split(',')).map(x => parseInt(x, 10)).filter(Number.isFinite);
+  await commeUtilisateur(user.id, async c => {
+    for (const id of vus) await c.query(`insert into ponts_gardes (user_id, pont_id, garde) values ($1,$2,$3) on conflict (user_id, pont_id) do update set garde = $3`, [user.id, id, coches.has(id)]);
+    await c.query('select app.recompter_ponts()');
+  });
+  return ctx.redirect('/reglages?ok#ponts');
+};

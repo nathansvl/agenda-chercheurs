@@ -1,0 +1,36 @@
+---
+import Page from '../layouts/Page.astro';
+import { commeUtilisateur } from '../lib/db';
+import { dateLongue } from '../i18n';
+const { t, user, langue } = Astro.locals;
+if (!user) return Astro.redirect('/');
+const mes = await commeUtilisateur(user.id, async c => (await c.query(`select page, fonction, message, statut, reponse, version, to_char(cree_le,'YYYY-MM-DD') le from retours where user_id = $1 order by cree_le desc`, [user.id])).rows);
+const merci = Astro.url.searchParams.has('merci');
+---
+<Page titre={t('retours.titre')} courant="/retours">
+  <h1>{t('retours.titre')}</h1>
+  <p class="chapeau">{t('retours.intro')}</p>
+  {merci && <p class="message ok" role="status">{t('aide.merci')}</p>}
+  <form method="post" action="/api/retour">
+    <input type="hidden" name="page" value="/retours">
+    <input type="hidden" name="fonction" value="general">
+    <label class="champ" for="message">{t('retours.nouveau')}</label>
+    <textarea id="message" name="message" required maxlength="2000"></textarea>
+    <div><button class="bouton" type="submit">{t('aide.envoyer')}</button></div>
+  </form>
+  <h2>{t('retours.titre')}</h2>
+  {mes.length === 0 ? <p class="vide">{t('retours.aucun')}</p> : (
+    <ol class="frise">
+      {mes.map(r => (
+        <li class="evt" style="grid-template-columns:1fr">
+          <div class="quoi">
+            <p class="meta"><span>{dateLongue(langue, r.le)}</span><span class="etiquette">{t('retours.statut.' + r.statut)}</span></p>
+            <p class="resume">{r.message}</p>
+            {r.reponse && <p class="message ok">{r.reponse}</p>}
+          </div>
+        </li>
+      ))}
+    </ol>
+  )}
+  <p><a href="/comment-ca-marche#questions">{t('retours.faq')}</a></p>
+</Page>

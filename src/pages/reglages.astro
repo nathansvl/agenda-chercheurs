@@ -1,0 +1,72 @@
+---
+import Page from '../layouts/Page.astro';
+import FormProfil from '../components/FormProfil.astro';
+import { profilDe, enregistrerProfil } from '../lib/profil';
+import { commeUtilisateur } from '../lib/db';
+import { pontsProposes } from '../lib/ponts';
+import { nouveauJetonAgenda } from '../lib/agenda-ics';
+
+const { t, user } = Astro.locals;
+if (!user) return Astro.redirect('/');
+let message = '', erreur = '', nouvelleAdresse = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  if (f.get('action') === 'jeton') {
+    // Affiché une seule fois, dans la réponse, jamais dans une adresse (historique, journaux).
+    nouvelleAdresse = await nouveauJetonAgenda(user.id);
+  } else {
+  const r = await enregistrerProfil(user.id, f);
+  if (r.ok) {
+    if (f.get('langue')) Astro.cookies.set('langue', String(f.get('langue')), { path: '/', maxAge: 31536000, sameSite: 'lax' });
+    return Astro.redirect('/reglages?ok');
+  }
+  erreur = t('profil.depart_introuvable');
+  }
+}
+if (Astro.url.searchParams.has('ok')) message = t('profil.enregistre');
+const profil = await profilDe(user.id);
+const ponts = profil ? await commeUtilisateur(user.id, c => pontsProposes(c, user.id, profil.mots)) : [];
+const aUneAdresse = await commeUtilisateur(user.id, async c => (await c.query('select 1 from jetons_agenda where user_id = $1', [user.id])).rowCount! > 0);
+const origine = Astro.url.origin;
+---
+<Page titre={t('profil.titre_reglages')} courant="/reglages">
+  <h1>{t('profil.titre_reglages')}</h1>
+  {message && <p class="message ok" role="status">{message}</p>}
+  {erreur && <p class="message erreur" role="alert">{erreur}</p>}
+  <FormProfil profil={profil} action="/reglages" reglages />
+
+  <h2 id="ponts">{t('profil.ponts_titre')}</h2>
+  <p class="aide">{t('profil.ponts_aide')}</p>
+  {ponts.length ? (
+    <form method="post" action="/api/ponts">
+      {Object.entries(Object.groupBy(ponts, p => p.mot_source)).map(([source, liste]) => (
+        <fieldset>
+          <legend>{source}</legend>
+          <div class="choix-liste">
+            {liste!.map(p => <label><input type="checkbox" name="pont" value={p.id} checked={p.garde}>{p.equivalent} <span class="note">({p.discipline})</span></label>)}
+          </div>
+          <input type="hidden" name="vus" value={liste!.map(p => p.id).join(',')}>
+        </fieldset>
+      ))}
+      <div><button class="bouton" type="submit">{t('profil.enregistrer')}</button></div>
+    </form>
+  ) : <p class="note">{t('profil.ponts_aucun')}</p>}
+
+  <h2 id="abonnement">{t('profil.agenda_titre')}</h2>
+  <p class="aide">{t('profil.agenda_aide')}</p>
+  {nouvelleAdresse && (
+    <p class="message ok"><span>{t('profil.agenda_nouvelle')}</span><br><input type="text" readonly value={`${origine}/api/agenda/${nouvelleAdresse}.ics`} aria-label={t('profil.agenda_titre')} onfocus="this.select()"></p>
+  )}
+  <form method="post" action="/reglages#abonnement">
+    <input type="hidden" name="action" value="jeton">
+    <button class="bouton discret" type="submit">{aUneAdresse ? t('profil.agenda_renouveler') : t('profil.agenda_creer')}</button>
+  </form>
+
+  <h2 id="donnees">{t('profil.donnees_titre')}</h2>
+  <p><a href="/api/export">{t('profil.exporter')}</a></p>
+  <form method="post" action="/api/supprimer">
+    <label class="champ" for="confirmer">{t('profil.supprimer_confirmer')}</label>
+    <input id="confirmer" name="confirmer" type="text" autocomplete="off" required>
+    <div><button class="bouton danger" type="submit">{t('profil.supprimer')}</button></div>
+  </form>
+</Page>

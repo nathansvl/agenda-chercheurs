@@ -1,0 +1,11 @@
+---
+interface Props { fonctions: string[]; }
+const { fonctions } = Astro.props;
+const page = Astro.url.pathname;
+---
+{fonctions.map(f => (
+  <form id={`q-${f}`} method="post" action="/api/retour" hidden>
+    <input type="hidden" name="page" value={page}>
+    <input type="hidden" name="fonction" value={f}>
+  </form>
+))}

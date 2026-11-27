@@ -1,0 +1,25 @@
+import type { APIRoute } from 'astro';
+import { commeUtilisateur } from '../../lib/db';
+
+// S5 : tout ce que l'outil sait de la personne, en un fichier.
+export const GET: APIRoute = async (ctx) => {
+  const user = ctx.locals.user;
+  if (!user) return ctx.redirect('/');
+  const donnees = await commeUtilisateur(user.id, async c => {
+    const q = async (sql: string) => (await c.query(sql, [user.id])).rows;
+    return {
+      compte: { email: user.email, cree_le: user.createdAt },
+      profil: (await q('select * from profils where user_id = $1'))[0] ?? null,
+      mots_cles: await q('select mot, liste, cree_le from mots_cles where user_id = $1'),
+      personnes: await q('select nom, sens, cree_le from personnes where user_id = $1'),
+      ponts: await q('select p.mot_source, p.discipline, p.equivalent, g.garde from ponts_gardes g join ponts p on p.id = g.pont_id where g.user_id = $1'),
+      avis: await q('select evenement_id, valeur, le from avis where user_id = $1'),
+      retours: await q('select page, fonction, message, statut, reponse, cree_le from retours where user_id = $1'),
+      envois: await q('select semaine, evenements, envoye_le from envois where user_id = $1'),
+      abonnement_agenda: (await q('select cree_le from jetons_agenda where user_id = $1'))[0] ?? null,
+    };
+  });
+  return new Response(JSON.stringify(donnees, null, 2), {
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="mes-donnees.json"', 'Cache-Control': 'no-store' },
+  });
+};

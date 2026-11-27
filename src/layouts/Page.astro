@@ -1,0 +1,61 @@
+---
+import '@fontsource/public-sans/400.css';
+import '@fontsource/public-sans/500.css';
+import '@fontsource/public-sans/600.css';
+import '@fontsource/spectral/600.css';
+import '../styles/global.css';
+import { NOM, VERSION } from '../lib/marque';
+import { LANGUES, NOMS_LANGUES, RELUES } from '../i18n';
+
+interface Props { titre?: string; courant?: string; }
+const { titre, courant } = Astro.props;
+const { t, langue, user } = Astro.locals;
+const chemin = Astro.url.pathname;
+const nav = user
+  ? [['/agenda', t('nav.agenda')], ['/reglages', t('nav.reglages')], ['/retours', t('nav.retours')]]
+  : [['/comment-ca-marche', t('nav.comment')], ['/qui-est-derriere', t('nav.qui')]];
+---
+<!doctype html>
+<html lang={langue}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{titre ? `${titre}, ${NOM}` : NOM}</title>
+  <meta name="description" content={t('meta.description')}>
+  <meta name="theme-color" content="#f5f6f3">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="lien-evitement" href="#contenu">{t('nav.aller_contenu')}</a>
+  <div class="page">
+    <header class="bandeau">
+      <a class="marque-site" href={user ? '/agenda' : '/'}>{NOM}</a>
+      <nav class="principale" aria-label="Navigation">
+        {nav.map(([href, label]) => <a href={href} aria-current={(courant ?? chemin) === href ? 'page' : undefined}>{label}</a>)}
+      </nav>
+    </header>
+    <main id="contenu">
+      <slot />
+    </main>
+    <footer class="pied">
+      <p>{t('pied.dons')}</p>
+      <nav aria-label="Pied de page">
+        <a href="/comment-ca-marche">{t('nav.comment')}</a>
+        <a href="/qui-est-derriere">{t('nav.qui')}</a>
+        <a href="/nouveautes">{t('pied.version', { v: VERSION })}</a>
+        <a href="/signaler">{t('nav.signaler')}</a>
+        <a href="/organisateurs">{t('nav.organisateurs')}</a>
+        {user && <a href="/deconnexion">{t('nav.deconnexion')}</a>}
+      </nav>
+      <form class="langue" method="get" action={chemin}>
+        <label for="choix-langue">{t('nav.langue')}</label>
+        <select id="choix-langue" name="lang" onchange="this.form.submit()">
+          {LANGUES.map(l => <option value={l} selected={l === langue}>{NOMS_LANGUES[l]}</option>)}
+        </select>
+        <noscript><button class="bouton discret" type="submit">OK</button></noscript>
+      </form>
+      {!RELUES.includes(langue) && <p>{t('pied.traduction_auto')} <a href="/retours">{t('pied.signaler_erreur')}</a></p>}
+    </footer>
+  </div>
+</body>
+</html>

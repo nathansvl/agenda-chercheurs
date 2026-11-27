@@ -1,0 +1,25 @@
+# Collecte quotidienne des sources structurées (sans IA), avec le rôle role_collecte : aucun accès aux profils.
+name: collecte
+on:
+  schedule: [{ cron: '30 4 * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  calenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm ci
+      - run: pip install playwright==1.55.0 && python -m playwright install --with-deps chromium
+      - run: node collecte/ids-connus.mjs ids.txt
+      - run: python collecte/calenda.py calenda.json --deja ids.txt --max 200
+      - run: node collecte/importer-json.mjs calenda.json

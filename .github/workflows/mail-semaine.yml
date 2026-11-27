@@ -1,0 +1,24 @@
+# Mail de la semaine : la tâche passe chaque matin à 7 h (Paris, hiver) et n'écrit qu'aux personnes dont c'est le jour. Rôle role_envoi : lit les profils, n'écrit que l'historique des envois.
+name: mail-semaine
+on:
+  schedule: [{ cron: '0 6 * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  envoi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ROLE_ENVOI_MDP: ${{ secrets.ROLE_ENVOI_MDP }}
+      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+      GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+      GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+      GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+      SITE_URL: https://agenda-chercheurs.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx tsx envoi/semaine.ts

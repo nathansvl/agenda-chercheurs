@@ -1,0 +1,114 @@
+"""Collecte Calenda (sciences humaines et sociales), sans IA.
+Les annonces Calenda sont sous licence CC0 (domaine public). On lit les flux RSS par type, puis chaque page
+d'événement avec un vrai navigateur (le site est protégé par une épreuve anti-robots en JavaScript),
+au rythme d'une page toutes les deux secondes.
+Usage : python collecte/calenda.py sortie.json [--deja ids.txt] [--max 120]
+"""
+import json, re, sys, time, html, urllib.request, urllib.parse
+from playwright.sync_api import sync_playwright
+
+FLUX = {40: 'appel', 41: 'colloque', 42: 'seminaire', 45: 'colloque', 46: 'financement', 47: 'financement'}
+MOIS = {'janv': 1, 'jan': 1, 'févr': 2, 'fév': 2, 'feb': 2, 'mars': 3, 'mar': 3, 'avr': 4, 'apr': 4, 'mai': 5, 'may': 5, 'juin': 6, 'jun': 6,
+        'juil': 7, 'jul': 7, 'août': 8, 'aout': 8, 'aug': 8, 'sept': 9, 'sep': 9, 'oct': 10, 'nov': 11, 'déc': 12, 'dec': 12}
+UA = 'Mozilla/5.0 (compatible; agenda-chercheurs/0.1; veille hebdomadaire des événements de recherche)'
+
+def arg(nom, defaut=None):
+    return sys.argv[sys.argv.index(nom) + 1] if nom in sys.argv else defaut
+
+def geocoder(ville, cp, pays):
+    """Renvoie (lat, lon, code pays). Base adresse nationale pour la France, OpenStreetMap ailleurs."""
+    try:
+        if pays == 'FR':
+            for params in ({'q': ville, 'type': 'municipality', 'limit': 1, 'postcode': cp} if cp and cp.isdigit() else None, {'q': ville, 'type': 'municipality', 'limit': 1}):
+                if not params: continue
+                j = json.load(urllib.request.urlopen('https://api-adresse.data.gouv.fr/search/?' + urllib.parse.urlencode(params), timeout=8))
+                if j['features']:
+                    lon, lat = j['features'][0]['geometry']['coordinates']; return lat, lon, 'FR'
+                time.sleep(0.3)
+        q = urllib.parse.urlencode({'q': ville if pays in ('', '??') else f'{ville}, {pays}', 'format': 'jsonv2', 'limit': 1, 'addressdetails': 1})
+        req = urllib.request.Request('https://nominatim.openstreetmap.org/search?' + q, headers={'User-Agent': UA})
+        j = json.load(urllib.request.urlopen(req, timeout=8)); time.sleep(1.1)
+        if j: return float(j[0]['lat']), float(j[0]['lon']), j[0].get('address', {}).get('country_code', '').upper() or pays
+    except Exception:
+        pass
+    return None, None, pays
+
+PAYS = {'France': 'FR', 'Belgique': 'BE', 'Suisse': 'CH', 'Allemagne': 'DE', 'Italie': 'IT', 'Espagne': 'ES', 'Royaume-Uni': 'GB', 'Luxembourg': 'LU',
+        'Pays-Bas': 'NL', 'Portugal': 'PT', 'Canada': 'CA', 'États-Unis': 'US', 'Autriche': 'AT', 'Irlande': 'IE', 'Pologne': 'PL', 'Grèce': 'GR',
+        'Grande-Bretagne': 'GB', 'Côte d’Ivoire': 'CI', "Côte d'Ivoire": 'CI', 'Etats-Unis': 'US', 'Algérie (30 022)': 'DZ', 'Maroc': 'MA', 'Tunisie': 'TN', 'Algérie': 'DZ', 'Sénégal': 'SN', 'Brésil': 'BR', 'Mexique': 'MX', 'Argentine': 'AR', 'Québec': 'CA'}
+
+def lire_page(pg, url, type_flux):
+    pg.goto(url, wait_until='domcontentloaded', timeout=60000)
+    pg.wait_for_selector('#tabledates, #lieux, h1', timeout=30000)
+    h = pg.content()
+    # og:title est tronqué au-delà de 70 signes : on prend le titre de la page.
+    titre = re.sub(r'^Calenda\s*-\s*', '', pg.title()).strip() or html.unescape(re.search(r'<meta property="og:title" content="([^"]*)"', h).group(1)).strip()
+    jours = re.findall(r'fyear=(\d{4})&amp;fmonth=(\d{1,2})&amp;fday=(\d{1,2})', h)
+    dates = sorted({f'{a}-{int(m):02d}-{int(j):02d}' for a, m, j in jours})
+    if not dates: return None
+    lieu_html = re.search(r'<div id="lieux">.*?<li class="location">(.*?)</li>', h, re.S)
+    lieu = ville = cp = ''; pays = 'FR'
+    if lieu_html:
+        brut = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<br\s*/?>', '|', lieu_html.group(1)))).strip()
+        parties = [x.strip() for x in brut.split('|') if x.strip()]
+        lieu = re.sub(r'\s*-\s*$', '', parties[0]) if parties else ''
+        if len(parties) > 1:
+            m = re.match(r'(.+?),\s*([^,(]+?)\s*(?:\(([\w ]+)\))?$', parties[-1])
+            if m: ville, nom_pays, cp = m.group(1).strip(), m.group(2).strip(), (m.group(3) or '').replace(' ', '')
+            else: ville, nom_pays = parties[-1], 'France'
+            pays = PAYS.get(nom_pays, nom_pays or 'FR')
+    format_txt = re.search(r'<div id="eventformats">.*?<p>(.*?)</p>', h, re.S)
+    format_txt = html.unescape(format_txt.group(1)) if format_txt else ''
+    en_ligne = 'uniquement en ligne' in format_txt.lower()
+    mots = re.search(r'<div id="motscles">.*?<li>(.*?)</li>', h, re.S)
+    themes = [x.strip() for x in html.unescape(mots.group(1)).split(',') if x.strip()][:8] if mots else []
+    sujets = [html.unescape(x) for x in re.findall(r'fsubject=\d+">([^<]+)</a>', h)][:4]
+    desc = re.search(r'<meta property="og:description" content="([^"]*)"', h)
+    resume = html.unescape(desc.group(1)).replace('...', '…').strip() if desc else ''
+    resume = re.split(r'(?<=[.!?])\s', resume)
+    resume = ' '.join(resume[:2])[:400]
+    num = re.search(r'calenda\.org/(\d+)', url).group(1)
+    e = {
+        'id': f'calenda-{num}', 'titre': titre, 'type': type_flux, 'lien': url, 'source': 'calenda', 'resume': resume,
+        'themes': themes, 'disciplines': sujets, 'lieu': lieu, 'ville': '' if en_ligne else ville, 'pays': pays, 'en_ligne': en_ligne,
+        'verifie_le': time.strftime('%Y-%m-%d'),
+    }
+    if type_flux in ('appel', 'financement'):
+        e['date'] = dates[0]; e['date_limite'] = dates[-1]
+    else:
+        e['date'] = dates[0]
+        if len(dates) > 1: e['date_fin'] = dates[-1]
+    if ville and not en_ligne:
+        e['lat'], e['lon'], e['pays'] = geocoder(ville, cp, pays)
+    if len(e['pays']) != 2: e['pays'] = '??'
+    return e
+
+def main():
+    sortie = sys.argv[1]
+    deja = set(open(arg('--deja')).read().split()) if arg('--deja') else set()
+    maxi = int(arg('--max', '120'))
+    aujourdhui = time.strftime('%Y-%m-%d')
+    resultats, vus = [], set()
+    with sync_playwright() as p:
+        nav = p.chromium.launch()
+        pg = nav.new_page(user_agent=UA)
+        for type_num, type_flux in FLUX.items():
+            pg.goto(f'https://calenda.org/feed.php?type={type_num}', timeout=60000)
+            liens = list(dict.fromkeys(re.findall(r'https://calenda\.org/\d+', pg.content())))
+            for url in liens:
+                ident = 'calenda-' + url.rsplit('/', 1)[1]
+                if ident in deja or ident in vus or len(resultats) >= maxi: continue
+                vus.add(ident)
+                try:
+                    e = lire_page(pg, url, type_flux)
+                except Exception as err:
+                    print('échec', url, err, file=sys.stderr); continue
+                if e and (e.get('date_limite') or e.get('date_fin') or e['date']) >= aujourdhui:
+                    resultats.append(e)
+                time.sleep(2)
+        nav.close()
+    json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print(f'{len(resultats)} événements à venir lus sur Calenda ({len(vus)} pages ouvertes).')
+
+if __name__ == '__main__':
+    main()

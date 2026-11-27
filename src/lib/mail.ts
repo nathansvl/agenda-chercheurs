@@ -1,0 +1,51 @@
+// Envoi des mails. Au test : API Gmail (jeton limité à l'envoi). En local : écrit le mail dans un fichier.
+import fs from 'node:fs';
+import path from 'node:path';
+import { NOM } from './marque';
+
+const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
+
+export type Mail = { a: string; objet: string; texte: string; html?: string };
+
+function encoder(m: Mail) {
+  const frontiere = 'b' + Math.random().toString(36).slice(2);
+  const sujet = '=?UTF-8?B?' + Buffer.from(m.objet).toString('base64') + '?=';
+  const de = '=?UTF-8?B?' + Buffer.from(NOM).toString('base64') + '?=';
+  const parties = [
+    `From: ${de} <me>`, `To: ${m.a}`, `Subject: ${sujet}`, 'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${frontiere}"`, '',
+    `--${frontiere}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    Buffer.from(m.texte).toString('base64'),
+  ];
+  if (m.html) parties.push(`--${frontiere}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Buffer.from(m.html).toString('base64'));
+  parties.push(`--${frontiere}--`);
+  return Buffer.from(parties.join('\r\n')).toString('base64url');
+}
+
+async function jetonGmail() {
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: env('GMAIL_CLIENT_ID')!, client_secret: env('GMAIL_CLIENT_SECRET')!,
+      refresh_token: env('GMAIL_REFRESH_TOKEN')!, grant_type: 'refresh_token',
+    }),
+  });
+  if (!r.ok) throw new Error('Jeton Gmail refusé');
+  return (await r.json()).access_token as string;
+}
+
+export async function envoyer(m: Mail) {
+  if (env('MAIL_MODE') === 'fichier') {
+    const dossier = path.resolve('.mails');
+    fs.mkdirSync(dossier, { recursive: true });
+    fs.writeFileSync(path.join(dossier, `${Date.now()}-${m.a.replace(/[^a-z0-9]/gi, '_')}.txt`), `À : ${m.a}\nObjet : ${m.objet}\n\n${m.texte}\n`);
+    return;
+  }
+  const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await jetonGmail()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ raw: encoder(m) }),
+  });
+  if (!r.ok) throw new Error('Envoi refusé : ' + r.status);
+}

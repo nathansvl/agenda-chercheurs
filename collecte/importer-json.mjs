@@ -1,0 +1,60 @@
+// Insère des événements au format de la collecte dans la base, avec le rôle role_collecte (aucun accès aux profils).
+// Usage : node --env-file=.env.local collecte/importer-json.mjs fichier.json [--ancien]
+//   --ancien : convertit l'historique de l'ancien agenda (data/evenements.json).
+import pg from 'pg';
+import fs from 'node:fs';
+
+const fichier = process.argv[2];
+const ancien = process.argv.includes('--ancien');
+const brut = JSON.parse(fs.readFileSync(fichier, 'utf8'));
+const liste = ancien ? brut.evenements : (brut.evenements ?? brut);
+
+const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'projection', 'festival', 'ecole', 'atelier', 'financement', 'en_ligne', 'audience', 'visite', 'spectacle'];
+function devinerType(e) {
+  if (e.type && TYPES.includes(e.type)) return e.type;
+  const t = (e.titre + ' ' + (e.resume ?? '')).toLowerCase();
+  if (/appel à (communication|contribution|poster)|call for paper/.test(t)) return 'appel';
+  if (/soutenance/.test(t)) return 'soutenance';
+  if (/colloque|journée d'étude|journées d'étude|congrès|symposium/.test(t)) return 'colloque';
+  if (/séminaire|seminar/.test(t)) return 'seminaire';
+  if (/exposition/.test(t)) return 'exposition';
+  if (/projection|ciné/.test(t)) return 'projection';
+  if (/festival/.test(t)) return 'festival';
+  if (/lecture|rencontre avec|librairie|dédicace/.test(t)) return 'rencontre';
+  return 'conference';
+}
+
+const cache = new Map();
+async function coords(ville, lieu) {
+  if (!ville || /en ligne/i.test(ville)) return [null, null];
+  const q = ville;
+  if (cache.has(q)) return cache.get(q);
+  let r = [null, null];
+  try {
+    const j = await (await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&type=municipality&limit=1`)).json();
+    const f = j.features?.[0];
+    if (f) r = [f.geometry.coordinates[1], f.geometry.coordinates[0]];
+  } catch {}
+  cache.set(q, r);
+  return r;
+}
+
+const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
+await c.connect();
+let n = 0;
+for (const e of liste) {
+  const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
+  const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
+  const [lat, lon] = e.lat != null ? [e.lat, e.lon] : await coords(e.ville, e.lieu);
+  await c.query(`insert into evenements (id, titre, type, date_debut, heure_debut, heure_fin, date_fin, date_limite, lieu, ville, pays, lat, lon, en_ligne,
+      intervenants, resume, langue, themes, disciplines, acces, lien, source, verifie_le, masque)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+    on conflict (id) do update set titre=$2, type=$3, date_debut=$4, heure_debut=$5, heure_fin=$6, date_fin=$7, date_limite=$8, lieu=$9, ville=$10, pays=$11,
+      lat=$12, lon=$13, en_ligne=$14, intervenants=$15, resume=$16, langue=$17, themes=$18, disciplines=$19, acces=$20, lien=$21, source=$22, verifie_le=$23, masque=$24`,
+    [e.id, e.titre, devinerType(e), e.date, e.heure ?? e.heure_debut ?? '', e.fin ?? e.heure_fin ?? '', e.date_fin || null, e.date_limite || null,
+      e.lieu ?? '', enLigne ? '' : (e.ville ?? ''), e.pays ?? 'FR', lat, lon, enLigne, e.intervenants ?? '', e.resume ?? '', e.langue ?? 'fr',
+      e.themes ?? [], e.disciplines ?? [], e.acces ?? '', e.lien, e.source ?? (ancien ? 'ancien-agenda' : ''), e.verifie_le ?? e.ajoute_le ?? null, masque]);
+  n++;
+}
+console.log(`${n} événements insérés ou mis à jour.`);
+await c.end();

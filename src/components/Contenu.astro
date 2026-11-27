@@ -1,0 +1,9 @@
+---
+// Pages de texte long, une version par langue ; à défaut, le français.
+interface Props { nom: string; }
+const { nom } = Astro.props;
+const { langue } = Astro.locals;
+const fichiers = import.meta.glob('../contenu/*.html', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const html = fichiers[`../contenu/${nom}.${langue}.html`] ?? fichiers[`../contenu/${nom}.fr.html`] ?? '';
+---
+<div class="texte-long" set:html={html} />

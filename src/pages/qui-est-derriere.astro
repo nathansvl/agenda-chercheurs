@@ -1,0 +1,13 @@
+---
+import Page from '../layouts/Page.astro';
+import Contenu from '../components/Contenu.astro';
+import Question from '../components/Question.astro';
+const { t } = Astro.locals;
+const editeur = (import.meta.env.EDITEUR ?? process.env.EDITEUR ?? '') as string;
+---
+<Page titre={t('qui.titre')}>
+  <h1>{t('qui.titre')}</h1>
+  <Contenu nom="qui" />
+  {editeur && <p class="note" set:html={editeur} />}
+  <Question fonction="qui" />
+</Page>

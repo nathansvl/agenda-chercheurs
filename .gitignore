@@ -1,0 +1,12 @@
+node_modules
+dist
+.vercel
+.env*
+.astro
+test-results
+playwright-report
+
+.env*.local
+collecte/ancien-historique.json
+__pycache__
+.mails

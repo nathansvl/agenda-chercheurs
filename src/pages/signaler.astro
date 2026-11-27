@@ -1,0 +1,11 @@
+---
+import Page from '../layouts/Page.astro';
+import FormSignaler from '../components/FormSignaler.astro';
+const { t } = Astro.locals;
+---
+<Page titre={t('signaler.titre')}>
+  <h1>{t('signaler.titre')}</h1>
+  <p class="chapeau">{t('signaler.intro')}</p>
+  {Astro.url.searchParams.has('merci') && <p class="message ok" role="status">{t('signaler.merci')}</p>}
+  <FormSignaler />
+</Page>

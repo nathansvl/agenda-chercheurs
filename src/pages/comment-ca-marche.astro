@@ -1,0 +1,11 @@
+---
+import Page from '../layouts/Page.astro';
+import Contenu from '../components/Contenu.astro';
+import Question from '../components/Question.astro';
+const { t } = Astro.locals;
+---
+<Page titre={t('comment.titre')}>
+  <h1>{t('comment.titre')}</h1>
+  <Contenu nom="comment" />
+  <Question fonction="comment" />
+</Page>

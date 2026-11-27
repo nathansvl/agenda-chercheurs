@@ -1,0 +1,48 @@
+// Traductions. Le français fait foi ; une clé absente dans une langue retombe sur le français.
+import fr from './fr.json';
+import en from './en.json';
+import de from './de.json';
+import es from './es.json';
+import it from './it.json';
+
+export const LANGUES = ['fr', 'en', 'de', 'es', 'it'] as const;
+export type Langue = (typeof LANGUES)[number];
+export const NOMS_LANGUES: Record<Langue, string> = { fr: 'Français', en: 'English', de: 'Deutsch', es: 'Español', it: 'Italiano' };
+export const RELUES: Langue[] = ['fr', 'en'];
+
+const dicos: Record<Langue, Record<string, string>> = { fr, en, de, es, it } as any;
+
+export function traduire(l: Langue) {
+  return (cle: string, vars: Record<string, string | number> = {}) => {
+    let s = dicos[l]?.[cle] ?? dicos.fr[cle] ?? cle;
+    for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
+    return s;
+  };
+}
+
+export function langueDepuis(req: Request, cookie?: string, profil?: string): Langue {
+  const ok = (x?: string | null) => (x && (LANGUES as readonly string[]).includes(x) ? (x as Langue) : null);
+  const param = new URL(req.url).searchParams.get('lang');
+  if (ok(param)) return param as Langue;
+  if (ok(profil)) return profil as Langue;
+  if (ok(cookie)) return cookie as Langue;
+  const accept = req.headers.get('accept-language') ?? '';
+  for (const part of accept.split(',')) {
+    const code = part.trim().slice(0, 2).toLowerCase();
+    if (ok(code)) return code as Langue;
+  }
+  return 'fr';
+}
+
+/** Date lisible dans la langue choisie. */
+export function dateLongue(l: Langue, iso: string) {
+  const d = new Date(iso + 'T12:00:00');
+  return new Intl.DateTimeFormat(l, { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+}
+export function jourMois(l: Langue, iso: string) {
+  const d = new Date(iso + 'T12:00:00');
+  return {
+    jour: String(d.getDate()).padStart(2, '0'),
+    mois: new Intl.DateTimeFormat(l, { month: 'short' }).format(d).replace('.', ''),
+  };
+}

@@ -1,0 +1,30 @@
+---
+import Page from '../layouts/Page.astro';
+const { t, user } = Astro.locals;
+if (user) return Astro.redirect('/agenda');
+const envoye = Astro.url.searchParams.get('envoye');
+const erreur = Astro.url.searchParams.has('erreur');
+---
+<Page>
+  {envoye ? (
+    <>
+      <h1>{t('accueil.envoye.titre')}</h1>
+      <p class="chapeau">{t('accueil.envoye.texte', { email: envoye })}</p>
+      <p class="note">{t('accueil.envoye.rien')} <a href="/">↺</a></p>
+    </>
+  ) : (
+    <>
+      <h1>{t('accueil.titre')}</h1>
+      <p class="chapeau">{t('accueil.intro')}</p>
+      <p>{t('accueil.points')}</p>
+      {erreur && <p class="message erreur" role="alert">{t('accueil.erreur')}</p>}
+      <form method="post" action="/connexion">
+        <label class="champ" for="email">{t('accueil.email')}</label>
+        <input id="email" name="email" type="email" autocomplete="email" required inputmode="email">
+        <div><button class="bouton" type="submit">{t('accueil.bouton')}</button></div>
+        <p class="aide">{t('accueil.deja')}</p>
+      </form>
+      <p><a href="/comment-ca-marche">{t('nav.comment')}</a> · <a href="/qui-est-derriere">{t('nav.qui')}</a></p>
+    </>
+  )}
+</Page>

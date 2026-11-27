@@ -1,0 +1,28 @@
+---
+// F16 : une question ou une remarque sur ce point, sans quitter la page.
+// Dans un autre formulaire (interdit d'imbriquer), passer externe : les champs visent un formulaire posé après,
+// rendu par <QuestionsExternes fonctions={[...]} />.
+interface Props { fonction: string; externe?: boolean; }
+const { fonction, externe } = Astro.props;
+const { t } = Astro.locals;
+const page = Astro.url.pathname;
+const id = `q-${fonction}`;
+---
+<details class="question">
+  <summary>{t('aide.question')}</summary>
+  {externe ? (
+    <div>
+      <label class="sr" for={`${id}-texte`}>{t('aide.question')}</label>
+      <textarea id={`${id}-texte`} name="message" form={id} maxlength="2000"></textarea>
+      <div><button class="bouton discret" type="submit" form={id}>{t('aide.envoyer')}</button></div>
+    </div>
+  ) : (
+    <form method="post" action="/api/retour">
+      <input type="hidden" name="page" value={page}>
+      <input type="hidden" name="fonction" value={fonction}>
+      <label class="sr" for={`${id}-texte`}>{t('aide.question')}</label>
+      <textarea id={`${id}-texte`} name="message" required maxlength="2000"></textarea>
+      <div><button class="bouton discret" type="submit">{t('aide.envoyer')}</button></div>
+    </form>
+  )}
+</details>
