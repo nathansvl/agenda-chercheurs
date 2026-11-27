@@ -2,37 +2,42 @@
 #  1. Ponts pour les nouveaux sujets seulement (Sonnet 5.5).
 #  2. Relecture des sources connues SANS IA : un programme compare chaque page à sa dernière version ;
 #     seules les lignes nouvelles des pages modifiées partent chez Sonnet 5.5 pour en tirer les événements.
-#  3. Découverte de nouvelles sources par recherche web (Sonnet 5.5) : la première semaine du mois seulement, une ville à la fois ;
-#     les personnes suivies, elles, sont cherchées chaque semaine.
-#  4. Relecture par Opus 5.5 des seuls événements nouveaux, contre leur page : écartés au moindre doute.
-# Aucune étape ne voit de profil : elles reçoivent des mots et des noms seuls.
+#  3. Personnes suivies, chaque semaine (Sonnet 5.5).
+#  4. Découverte de nouvelles sources par recherche web (Sonnet 5.5), une zone par tâche, en parallèle :
+#     la première semaine du mois (collecte/zones.json : mensuelles chaque mois, trimestrielles quatre fois par an, grands congrès).
+#  5. Relecture par Opus 5.5 des seuls événements nouveaux, contre leur page : écartés au moindre doute.
+# Aucune étape ne voit de profil : elles reçoivent des mots et des noms seuls. Le coût de chaque appel est écrit dans le journal (cout_usd).
 name: ia-hebdo
 on:
   schedule: [{ cron: '0 2 * * 0' }]
   workflow_dispatch:
     inputs:
-      decouverte: { description: 'Forcer la découverte de nouvelles sources', type: boolean, default: false }
+      zones: { description: 'Découverte : auto, base, tout, ou des zones séparées par des points-virgules', type: string, default: 'auto' }
 permissions: { contents: read }
+env:
+  ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+  DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+  DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 jobs:
-  ia:
+  semaine:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    env:
-      ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
-      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
-      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      ZONES: 'Lyon,Saint-Étienne,Grenoble,Clermont-Ferrand,Paris'
+    outputs:
+      zones: ${{ steps.plan.outputs.zones }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - id: plan
+        name: Zones à explorer ce passage
+        run: echo "zones=$(node collecte/plan-zones.mjs '${{ inputs.zones || 'auto' }}')" >> "$GITHUB_OUTPUT"
       - name: Ponts (nouveaux sujets seulement)
         run: |
           mkdir -p travail && node collecte/ponts.mjs lister travail/sujets.json
           if [ "$(tr -d ' \n' < travail/sujets.json)" != "[]" ]; then
-            (cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20)
+            (cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20 --output-format json > cout-ponts.json; node -e "console.log('cout_usd ponts', require('./cout-ponts.json').total_cost_usd)") || true
             node collecte/ponts.mjs importer travail/ponts.json
           fi
       - name: Relecture des sources connues, sans IA ; extraction des seules nouveautés
@@ -40,32 +45,47 @@ jobs:
           mkdir -p travail/zone-sources
           node collecte/relire-sources.mjs travail/zone-sources/pages.json
           if node -e "process.exit(require('./travail/zone-sources/pages.json').pages.length ? 0 : 1)"; then
-            (cd travail/zone-sources && claude -p "$(cat ../../collecte/consignes-extraction.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebFetch" --max-turns 60) || true
+            (cd travail/zone-sources && claude -p "$(cat ../../collecte/consignes-extraction.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebFetch" --max-turns 60 --output-format json > cout.json; node -e "console.log('cout_usd extraction', require('./cout.json').total_cost_usd)") || true
             if [ -s travail/zone-sources/evenements.json ]; then
               node -e "console.log(JSON.stringify(require('./travail/zone-sources/pages.json').pages.map(p => p.url)))" > travail/analysees.json
               node collecte/relire-sources.mjs --analysees travail/analysees.json
             else echo "ATTENTION : l'extraction n'a rien produit ; les pages restent à analyser."; fi
           else echo "Aucune source n'a changé : rien à faire lire à l'IA cette semaine."; fi
-      - name: Découverte de nouvelles sources (première semaine du mois) et personnes suivies (chaque semaine)
+      - name: Personnes suivies
         run: |
-          zones=""
-          if [ "$(date +%d)" -le 7 ] || [ "${{ inputs.decouverte }}" = "true" ]; then zones="$ZONES"; fi
-          IFS=',' read -ra Z <<< "$zones"
-          for zone in "${Z[@]}" ""; do
-            d="travail/zone-${zone:-noms}"; mkdir -p "$d"
-            ZONE="$zone" node collecte/cibles.mjs "$d/cibles.json"
-            if [ -z "$zone" ] && node -e "process.exit(require('./$d/cibles.json').noms.length ? 1 : 0)"; then echo "Aucun nom suivi."; continue; fi
-            (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60) || true
-            [ -s "$d/sources.json" ] && node collecte/relire-sources.mjs --ajouter "$d/sources.json"
-          done
-      - name: Relecture des événements nouveaux par Opus 5.5, puis publication
-        run: |
-          for d in travail/zone-*; do
-            [ -s "$d/evenements.json" ] || continue
-            node -e "process.exit(require('./$d/evenements.json').evenements?.length ? 0 : 1)" || continue
-            (cd "$d" && claude -p "$(cat ../../collecte/consignes-verification.md)" --model claude-opus-5-5 --allowedTools "Read,Write,WebFetch" --max-turns 60) || continue
-            [ -s "$d/verifies.json" ] && VERIFIE_PAR=opus node collecte/importer-json.mjs "$d/verifies.json"
-            [ -s "$d/ecartes.json" ] && echo "Écartés à la relecture ($d) :" && cat "$d/ecartes.json"
-          done
+          d=travail/zone-noms; mkdir -p "$d"
+          ZONE="" node collecte/cibles.mjs "$d/cibles.json"
+          if node -e "process.exit(require('./$d/cibles.json').noms.length ? 0 : 1)"; then
+            (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json; node -e "console.log('cout_usd noms', require('./cout.json').total_cost_usd)") || true
+          else echo "Aucun nom suivi."; fi
+      - name: Relecture par Opus 5.5 et publication
+        run: bash collecte/verifier-publier.sh travail
       - name: Étiquettes de tri, puis prix, jauge et visio (citations vérifiées), nouveaux événements seulement
+        run: npx tsx collecte/etiqueter.ts && npx tsx collecte/acces.ts
+
+  decouverte:
+    needs: semaine
+    if: needs.semaine.outputs.zones != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        zone: ${{ fromJSON(needs.semaine.outputs.zones) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm install -g @anthropic-ai/claude-code
+      - name: Recherche de sources et d'événements (${{ matrix.zone }})
+        env: { ZONE: '${{ matrix.zone }}' }
+        run: |
+          d=travail/zone-x; mkdir -p "$d"
+          node collecte/cibles.mjs "$d/cibles.json"
+          (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json; node -e "console.log('cout_usd recherche', process.env.ZONE, require('./cout.json').total_cost_usd)") || true
+          [ -s "$d/sources.json" ] && node collecte/relire-sources.mjs --ajouter "$d/sources.json" || true
+      - name: Relecture par Opus 5.5 et publication
+        run: bash collecte/verifier-publier.sh travail
+      - name: Étiquettes de tri, puis prix, jauge et visio
         run: npx tsx collecte/etiqueter.ts && npx tsx collecte/acces.ts

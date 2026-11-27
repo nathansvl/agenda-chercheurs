@@ -25,15 +25,26 @@ function devinerType(e) {
 }
 
 const cache = new Map();
-async function coords(ville, lieu) {
+// Coordonnées de la ville : Base adresse nationale en France ; ailleurs, Nominatim (OpenStreetMap), une requête par seconde au plus.
+let dernierNominatim = 0;
+async function coords(ville, lieu, pays = 'FR') {
   if (!ville || /en ligne/i.test(ville)) return [null, null];
-  const q = ville;
+  const q = `${ville}|${pays}`;
   if (cache.has(q)) return cache.get(q);
   let r = [null, null];
   try {
-    const j = await (await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&type=municipality&limit=1`)).json();
-    const f = j.features?.[0];
-    if (f) r = [f.geometry.coordinates[1], f.geometry.coordinates[0]];
+    if (!pays || pays === 'FR') {
+      const j = await (await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(ville)}&type=municipality&limit=1`)).json();
+      const f = j.features?.[0];
+      if (f) r = [f.geometry.coordinates[1], f.geometry.coordinates[0]];
+    } else {
+      const attente = dernierNominatim + 1100 - Date.now();
+      if (attente > 0) await new Promise(ok => setTimeout(ok, attente));
+      dernierNominatim = Date.now();
+      const u = `https://nominatim.openstreetmap.org/search?format=json&limit=1&city=${encodeURIComponent(ville)}&countrycodes=${encodeURIComponent(pays.toLowerCase())}`;
+      const j = await (await fetch(u, { headers: { 'User-Agent': 'aux-aguets-collecte/1.0 (https://auxaguets.org)' } })).json();
+      if (j[0]) r = [Number(j[0].lat), Number(j[0].lon)];
+    }
   } catch {}
   cache.set(q, r);
   return r;
@@ -45,7 +56,7 @@ let n = 0;
 for (const e of liste) {
   const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
   const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
-  const [lat, lon] = e.lat != null ? [e.lat, e.lon] : await coords(e.ville, e.lieu);
+  const [lat, lon] = e.lat != null ? [e.lat, e.lon] : await coords(e.ville, e.lieu, (e.pays || 'FR').toUpperCase());
   await c.query(`insert into evenements (id, titre, type, date_debut, heure_debut, heure_fin, date_fin, date_limite, lieu, ville, pays, lat, lon, en_ligne,
       intervenants, resume, langue, themes, disciplines, acces, lien, source, verifie_le, masque, seances)
     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)

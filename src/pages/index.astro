@@ -62,7 +62,7 @@ const dansLaSemaine = exemples.length > 0 && exemples.every(e => e.date_debut <=
       {couverture && (
         <p class="couverture">
           {couverture.villes.length
-            ? t('accueil.couverture', { n: couverture.n, villes: liste(couverture.villes) })
+            ? t('accueil.couverture', { n: couverture.n, nv: couverture.villes.length })
             : t('accueil.couverture_sans_villes', { n: couverture.n })}
           {' '}<a href="/sources">{t('accueil.couverture_lien')}</a>
         </p>

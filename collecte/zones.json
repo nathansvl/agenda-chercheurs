@@ -1,0 +1,10 @@
+{
+  "_lisez_moi": "Villes où l'agent cherche de nouvelles sources (première semaine du mois). mensuelles : chaque mois ; trimestrielles : en janvier, avril, juillet et octobre ; international : une recherche des grands congrès, chaque mois. Choix de Nathan du 27/11/2026 (villes universitaires de France, Europe et grands congrès). Coût mesuré par zone dans le journal de la tâche (cout_usd).",
+  "mensuelles": ["Lyon", "Saint-Étienne", "Grenoble", "Clermont-Ferrand", "Paris",
+    "Bruxelles, Belgique", "Genève, Suisse", "Lausanne, Suisse", "Luxembourg, Luxembourg", "Berlin, Allemagne", "Barcelone, Espagne",
+    "Madrid, Espagne", "Milan, Italie", "Rome, Italie", "Amsterdam, Pays-Bas", "Londres, Royaume-Uni", "Montréal, Canada"],
+  "trimestrielles": ["Marseille", "Aix-en-Provence", "Montpellier", "Toulouse", "Bordeaux", "Poitiers", "La Rochelle", "Nantes", "Angers",
+    "Rennes", "Brest", "Caen", "Rouen", "Lille", "Amiens", "Reims", "Nancy", "Metz", "Strasbourg", "Besançon", "Dijon", "Orléans",
+    "Tours", "Limoges", "Pau", "Perpignan", "Nice", "Avignon", "Chambéry", "Le Mans"],
+  "international": ["Grands congrès internationaux"]
+}
