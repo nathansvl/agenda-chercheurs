@@ -22,7 +22,7 @@ jobs:
       DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
       DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      ZONES: 'Lyon,Saint-Étienne,Grenoble,Clermont-Ferrand'
+      ZONES: 'Lyon,Saint-Étienne,Grenoble,Clermont-Ferrand,Paris'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
