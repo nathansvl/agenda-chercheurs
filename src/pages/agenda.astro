@@ -2,6 +2,8 @@
 import Page from '../layouts/Page.astro';
 import Evenement from '../components/Evenement.astro';
 import Question from '../components/Question.astro';
+import AjoutCalendrier from '../components/AjoutCalendrier.astro';
+import QuestionEvenement from '../components/QuestionEvenement.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil } from '../lib/profil';
 import { trier, type Trie } from '../lib/tri';
@@ -12,22 +14,35 @@ const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
 const vue = ['liste', 'calendrier', 'carte', 'loin'].includes(Astro.url.searchParams.get('vue') ?? '') ? Astro.url.searchParams.get('vue')! : 'liste';
 const avecEcartes = Astro.url.searchParams.has('ecartes');
-const formatParam = Astro.url.searchParams.get('format');
-const gratuit = Astro.url.searchParams.has('gratuit');
+// F08 : les filtres choisis (f=1) sont mémorisés dans un cookie et repris au retour sur l'agenda.
+let memo: { format?: string; gratuit?: boolean } = {};
+try { memo = JSON.parse(Astro.cookies.get('filtres_agenda')?.value ?? '{}'); } catch {}
+const filtresEnvoyes = Astro.url.searchParams.has('f');
+const formatParam = filtresEnvoyes ? Astro.url.searchParams.get('format') : (Astro.url.searchParams.get('format') ?? (typeof memo.format === 'string' ? memo.format : null));
+const gratuit = filtresEnvoyes ? Astro.url.searchParams.has('gratuit') : (Astro.url.searchParams.has('gratuit') || memo.gratuit === true);
+if (filtresEnvoyes) Astro.cookies.set('filtres_agenda', JSON.stringify({ format: formatParam ?? undefined, gratuit }), { path: '/agenda', maxAge: 60 * 60 * 24 * 90, sameSite: 'lax', httpOnly: true });
 
-let nbPonts = 0;
+let nbPonts = 0, nbEcartes = 0;
+let evtEcarte: { id: string; titre: string } | null = null;
 const { profil, evenements } = await commeUtilisateur(user.id, async c => {
   const profil = await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[] };
   const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as any;
   nbPonts = (await c.query('select count(*)::int n from ponts_gardes where user_id = $1 and garde', [user.id])).rows[0].n;
+  nbEcartes = (await c.query(`select count(*)::int n from avis a join evenements e on e.id = a.evenement_id where a.user_id = $1 and a.valeur = 'pas_pour_moi'
+    and not e.masque and (coalesce(e.date_fin, e.date_debut) >= current_date or e.date_limite >= current_date)`, [user.id])).rows[0].n;
+  // Sans JavaScript, l'événement qu'on vient d'écarter (il n'est plus dans la liste) : « Événement écarté. Annuler ».
+  const ec = Astro.url.searchParams.get('ecarte');
+  if (ec) evtEcarte = (await c.query(`select e.id, e.titre from evenements e join avis a on a.evenement_id = e.id and a.user_id = $2 and a.valeur = 'pas_pour_moi' where e.id = $1`, [ec, user.id])).rows[0] ?? null;
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }) };
 });
 if (!profil) return Astro.redirect('/bienvenue');
 const format = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as string;
 
 const ajd = new Date().toISOString().slice(0, 10);
-const retour = Astro.url.pathname + Astro.url.search;
+const sansEcarte = new URLSearchParams(Astro.url.search); sansEcarte.delete('ecarte');
+const retour = Astro.url.pathname + (sansEcarte.size ? '?' + sansEcarte : '');
+(Astro.locals as any).suivies = profil.suivies;
 const proches = evenements.filter(e => e.zone === 'proche');
 const estEcheance = (e: Trie) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
 const suivies = evenements.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
@@ -39,7 +54,7 @@ const loin = evenements.filter(e => e.zone === 'loin');
 
 const parMois = (liste: Trie[]) => {
   const m = new Map<string, Trie[]>();
-  for (const e of liste) { const k = e.prochaine.slice(0, 7); m.set(k, [...(m.get(k) ?? []), e]); }
+  for (const e of liste) { const k = (e.prochaine < ajd && e.date_fin && e.date_fin >= ajd ? ajd : e.prochaine).slice(0, 7); m.set(k, [...(m.get(k) ?? []), e]); }
   return [...m.entries()];
 };
 const nomMois = (k: string) => new Intl.DateTimeFormat(langue, { month: 'long', year: 'numeric' }).format(new Date(k + '-15T12:00:00'));
@@ -71,26 +86,61 @@ const nbSansLieuCarte = [...principaux, ...suivies, ...ailleurs].filter(e => !e.
 const rayonKm = Math.round(profil.temps_max_min / 60 * (profil.transport === 'voiture' ? 65 : 80));
 const bienvenue = Astro.url.searchParams.has('bienvenue');
 const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ecartes=1`);
+// F08 : nombre d'événements affichés dans la vue, annoncé après chaque filtre.
+const nbVue = vue === 'loin' ? loin.length : vue === 'carte' ? pourCarte.length : vue === 'calendrier' ? visibles.length
+  : new Set([...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu]).size;
+const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t('fiche.nb_1') : t('fiche.nb_n', { n: nbVue });
+const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')], ['carte', t('agenda.vue.carte')], ['loin', t('fiche.vue_loin', { n: loin.length })]];
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
   <h1>{t('agenda.titre')}</h1>
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{t('agenda.bienvenue', { depart: profil.depart_libelle || '?' })}</p>}
-  <ul class="vues" role="list">
-    {[['liste', 'agenda.vue.liste'], ['calendrier', 'agenda.vue.calendrier'], ['carte', 'agenda.vue.carte'], ['loin', 'agenda.vue.loin']].map(([v, cle]) => (
-      <li><a href={`/agenda?vue=${v}`} aria-current={vue === v ? 'page' : undefined}>{t(cle)}</a></li>
-    ))}
-  </ul>
-  <form class="filtres-rapides" method="get" action="/agenda">
-    <input type="hidden" name="vue" value={vue}>
-    <fieldset class="choix-ligne">
-      <legend class="sr">{t('agenda.format')}</legend>
-      {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f}>{t('agenda.format.' + f)}</label>)}
-      <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}>{t('agenda.gratuit_seulement')}</label>
-    </fieldset>
-    <button class="bouton discret" type="submit" style="margin:0">{t('nav.appliquer')}</button>
-  </form>
-  <p class="note">{t('agenda.avis_aide')}</p>
-  <p class="sr" aria-live="polite" id="annonce-avis"></p>
+  <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
+    <ul class="vues" role="list">
+      {VUES.map(([v, libelle]) => (
+        <li><a href={`/agenda?vue=${v}`} aria-current={vue === v ? 'page' : undefined} data-nav-agenda data-maj={`vue-${v}`}>{libelle}</a></li>
+      ))}
+    </ul>
+  </nav>
+  <div class="barre-agenda">
+    <form class="filtres-rapides" method="get" action="/agenda" data-filtres>
+      <input type="hidden" name="vue" value={vue} data-maj="filtre-vue">
+      <input type="hidden" name="f" value="1">
+      <input type="hidden" name="ecartes" value="1" disabled={!avecEcartes} data-maj="filtre-ecartes">
+      <fieldset class="choix-ligne">
+        <legend class="sr">{t('agenda.format')}</legend>
+        {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f}>{t('agenda.format.' + f)}</label>)}
+        <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}>{t('agenda.gratuit_seulement')}</label>
+      </fieldset>
+      <button class="bouton discret sans-js" type="submit" style="margin:0">{t('nav.appliquer')}</button>
+    </form>
+    <div class="outils-agenda">
+      <a href={lienEcartes} class="lien-ecartes" data-nav-agenda data-maj="lien-ecartes" data-n={nbEcartes} data-gabarit={t('fiche.ecartes_n')}>{avecEcartes ? t('fiche.cacher_ecartes') : t('fiche.ecartes_n', { n: nbEcartes })}</a>
+      <details class="ajout-cal-pli" id="ajout-calendrier">
+        <summary class="bouton discret">{t('fiche.cal_bouton')}</summary>
+        <div class="ajout-cal-panneau"><AjoutCalendrier retour={retour + '#ajout-calendrier'} /></div>
+      </details>
+    </div>
+  </div>
+  <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb">{texteNb}</p>
+  <div data-maj="bandeau-ecartes">{avecEcartes && <p class="message bandeau-ecartes">{t('fiche.bandeau_ecartes')} <a href={`/agenda?vue=${vue}`} data-nav-agenda>{t('fiche.cacher_ecartes')}</a></p>}</div>
+  {evtEcarte && (
+    <div class="message ok" id="annonce-ecart" role="status" tabindex="-1" data-focus>
+      <form method="post" action="/api/avis" class="barre-ecarte-form">
+        <span>{t('fiche.ecarte_titre', { titre: evtEcarte.titre })}</span>
+        <input type="hidden" name="evenement" value={evtEcarte.id}>
+        <input type="hidden" name="retour" value={retour}>
+        <button class="bouton discret" type="submit" name="valeur" value="pas_pour_moi" style="margin:0">{t('fiche.annuler')}</button>
+      </form>
+    </div>
+  )}
+  <p class="note">{t('fiche.avis_aide')} <a href="/reglages#abonnement" data-ouvrir="ajout-calendrier">{t('fiche.avis_aide_lien')}</a></p>
+  <p class="sr" aria-live="polite" id="annonce-avis" data-ecarte-barre={t('fiche.ecarte_barre')} data-annuler={t('fiche.annuler')}
+    data-annonce-ecarte={t('fiche.annonce_ecarte')} data-annonce-remis={t('fiche.annonce_remis')} data-annonce-avis={t('fiche.annonce_avis')}
+    data-annonce-retire={t('fiche.annonce_retire')} data-annonce-suivi={t('fiche.annonce_suivi')} data-annonce-plus-suivi={t('fiche.annonce_plus_suivi')}
+    data-suivi-limite={t('fiche.suivi_limite')} data-erreur={t('aide.erreur')}></p>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <div id="resultats" data-maj="resultats">
 
   {profil.mots.length === 0 && profil.suivies.length === 0 && <p class="message">{t('agenda.profil_vide')} <a href="/reglages">{t('nav.reglages')}</a></p>}
 
@@ -111,7 +161,7 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
       )}
       {parMois(principaux).map(([k, liste]) => (
         <section class="mois" aria-label={nomMois(k)}>
-          <h3>{nomMois(k)}</h3>
+          <h2 class="titre-mois">{nomMois(k)}</h2>
           <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} />)}</ol>
         </section>
       ))}
@@ -132,7 +182,7 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
           <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} />)}</ol>
         </section>
       )}
-      <p><a href={lienEcartes}>{avecEcartes ? t('agenda.cacher_ecartes') : t('agenda.voir_ecartes')}</a></p>
+      {principaux.length < 5 && loin.length > 0 && <p class="note plus-loin-indice"><a href="/agenda?vue=loin" data-nav-agenda>{loin.length === 1 ? t('fiche.plus_loin_1') : t('fiche.plus_loin_n', { n: loin.length })}</a></p>}
     </>
   )}
 
@@ -190,7 +240,7 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
         const liste = loin.filter(e => e.cercle === cl).sort((a, b) => b.score - a.score);
         return liste.length > 0 && (
           <section class="mois">
-            <h3>{t('agenda.cercle.' + cl)}</h3>
+            <h2 class="titre-mois">{t('agenda.cercle.' + cl)}</h2>
             <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} />)}</ol>
           </section>
         );
@@ -198,6 +248,8 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
     </>
   )}
 
-  <Question fonction={`agenda-${vue}`} />
+  </div>
+  <Question fonction={`agenda-${vue}`} libelle={t('fiche.question_agenda')} />
+  <QuestionEvenement />
   <script is:inline src="/avis.js" defer></script>
 </Page>

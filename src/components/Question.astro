@@ -11,6 +11,7 @@ const etiquette = libelle ?? t('aide.question_sur');
 ---
 <details class="question">
   <summary>{etiquette}</summary>
+  <p class="note qui-repond">{t('fiche.q_qui_repond')}</p>
   {externe ? (
     <div>
       <label class="sr" for={`${id}-texte`}>{etiquette}</label>

@@ -1,6 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
 import FormProfil from '../components/FormProfil.astro';
+import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import { profilDe, enregistrerProfil } from '../lib/profil';
 import { commeUtilisateur } from '../lib/db';
 import { pontsProposes } from '../lib/ponts';
@@ -56,22 +57,8 @@ const origine = Astro.url.origin;
     </form>
   ) : <p class="note">{t('profil.ponts_aucun')}</p>}
 
-  <h2 id="abonnement">{t('profil.agenda_titre')}</h2>
-  <p class="aide">{t('profil.agenda_aide')}</p>
-  {nouvelleAdresse && (
-    <div class="message ok">
-      <p>{t('profil.agenda_nouvelle')}</p>
-      <div class="adresse-agenda">
-        <input id="adresse-agenda" type="text" readonly value={`${origine}/api/agenda/${nouvelleAdresse}.ics`} aria-label={t('profil.agenda_titre')} onfocus="this.select()">
-        <button class="bouton discret" type="button" style="margin:0" onclick="navigator.clipboard.writeText(document.getElementById('adresse-agenda').value).then(()=>{this.textContent=this.dataset.ok})" data-ok={t('profil.copie')}>{t('profil.copier')}</button>
-      </div>
-      <p><a href={`${origine.replace(/^https?/, 'webcal')}/api/agenda/${nouvelleAdresse}.ics`}>webcal</a> · <a href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`${origine.replace(/^https?/, 'webcal')}/api/agenda/${nouvelleAdresse}.ics`)}`} rel="noopener">Google Agenda</a></p>
-    </div>
-  )}
-  <form method="post" action="/reglages#abonnement">
-    <input type="hidden" name="action" value="jeton">
-    <button class="bouton discret" type="submit">{aUneAdresse ? t('profil.agenda_renouveler') : t('profil.agenda_creer')}</button>
-  </form>
+  <h2 id="abonnement">{t('fiche.cal_titre')}</h2>
+  <AjoutCalendrier retour="/reglages#abonnement" />
 
   <h2 id="donnees">{t('profil.donnees_titre')}</h2>
   <p><a href="/api/export">{t('profil.exporter')}</a></p>

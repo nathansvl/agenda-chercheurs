@@ -15,6 +15,7 @@ async function envoyerQuestion(form, zone) {
     if (!r.ok) throw new Error();
     etat.textContent = etat.dataset.merci;
     if (texte) texte.value = '';
+    form.dispatchEvent(new CustomEvent('question-envoyee', { bubbles: true }));
   } catch { etat.textContent = etat.dataset.erreur; }
 }
 document.addEventListener('submit', (ev) => {

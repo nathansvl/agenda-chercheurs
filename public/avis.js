@@ -1,35 +1,293 @@
-// Avis sans rechargement quand JavaScript est là ; sinon le formulaire marche seul.
-// « Pas pour moi » retire l'événement de la liste (il reste visible avec « Voir aussi les événements écartés »).
-document.addEventListener('submit', async (ev) => {
-  const form = ev.target.closest('form[data-avis]');
-  if (!form) return;
-  ev.preventDefault();
-  const bouton = ev.submitter;
-  const donnees = new FormData(form);
-  if (bouton) donnees.set('valeur', bouton.value);
-  try {
-    const r = await fetch(form.action, { method: 'POST', body: donnees, headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error();
-    const { valeur } = await r.json();
-    form.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.value === valeur)));
-    const li = form.closest('.evt');
-    const montrerEcartes = new URLSearchParams(location.search).has('ecartes');
-    if (valeur === 'pas_pour_moi' && li && !montrerEcartes) {
-      const annonce = document.getElementById('annonce-avis');
-      const suivant = li.nextElementSibling || li.previousElementSibling;
-      const section = li.closest('section');
-      li.remove();
-      if (section && !section.querySelector('.evt')) section.remove();
-      if (annonce) annonce.textContent = document.documentElement.dataset.ecarte || '';
-      suivant?.querySelector('h4 a')?.focus();
-    } else li?.classList.toggle('ecarte', valeur === 'pas_pour_moi');
-    // Confirmation qui glisse du bas (motion M5), seulement quand on garde un événement
-    if (valeur === 'jyvais' || valeur === 'interesse') {
-      document.querySelector('.toast-avis')?.remove();
-      const toast = Object.assign(document.createElement('div'), { className: 'toast-avis', textContent: document.documentElement.dataset.enregistre || '' });
-      toast.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 2500);
+// Agenda sans rechargement quand JavaScript est là (F04 F05 F08 F10 F19 F20) ; sans lui, chaque formulaire et chaque lien marchent seuls.
+// Mouvement M5 : transform et opacity seulement, courbe cubic-bezier(.3,0,.2,1), rien si l'appareil demande moins de mouvement.
+(() => {
+  const annonce = document.getElementById('annonce-avis');
+  const T = annonce ? annonce.dataset : {};
+  const COURBE = 'cubic-bezier(.3,0,.2,1)';
+  const reduit = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const remplir = (g, vars) => Object.entries(vars).reduce((s, [k, v]) => s.split('{' + k + '}').join(v), g || '');
+  // Une annonce identique à la précédente doit être relue : on vide, puis on écrit.
+  const dire = (texte) => { if (!annonce) return; annonce.textContent = ''; setTimeout(() => { annonce.textContent = texte; }, 60); };
+  const titreDe = (li) => { const a = li && li.querySelector('.titre-evt a'); return a && a.firstChild ? a.firstChild.textContent.trim() : ''; };
+
+  // Les éléments sous un changement glissent jusqu'à leur nouvelle place (technique FLIP) : la page ne saute pas.
+  function glisser(muter) {
+    const h = innerHeight;
+    const cibles = document.querySelectorAll('main .evt, main .mois > :not(ol), #resultats > :not(section), footer.pied');
+    const avant = new Map();
+    for (const el of cibles) { const r = el.getBoundingClientRect(); if (r.bottom > -200 && r.top < h + 900) avant.set(el, r.top); }
+    muter();
+    if (reduit()) return;
+    for (const [el, y] of avant) {
+      if (!el.isConnected) continue;
+      const dy = y - el.getBoundingClientRect().top;
+      if (Math.abs(dy) > 0.5) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 300, easing: COURBE });
     }
-  } catch { form.submit(); }
-});
+  }
+
+  async function poster(url, fd) {
+    const r = await fetch(url, { method: 'POST', body: fd, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    if (!r.ok) { const e = new Error('http'); e.status = r.status; throw e; }
+    return r.json();
+  }
+  // Repli : le formulaire part normalement, avec la valeur du bouton touché.
+  function soumettre(form, nom, valeur) {
+    const i = document.createElement('input'); i.type = 'hidden'; i.name = nom; i.value = valeur;
+    form.appendChild(i); HTMLFormElement.prototype.submit.call(form);
+  }
+
+  // ---------- Avis : « Ça m'intéresse », « J'y vais », « Pas pour moi » ----------
+  function majBoutons(form, valeur) {
+    for (const b of form.querySelectorAll('button[name="valeur"]')) {
+      const presse = b.value === valeur;
+      b.setAttribute('aria-pressed', String(presse));
+      if (b.dataset.oui) b.textContent = presse ? b.dataset.oui : b.dataset.non;
+    }
+    const li = form.closest('.evt');
+    const marque = li && li.querySelector('.marque-ecarte');
+    if (marque) marque.hidden = valeur !== 'pas_pour_moi';
+    if (li) li.classList.toggle('ecarte', valeur === 'pas_pour_moi');
+  }
+  function compterEcartes(delta) {
+    const lien = document.querySelector('.lien-ecartes');
+    if (!lien || !delta) return;
+    const n = Math.max(0, Number(lien.dataset.n || 0) + delta);
+    lien.dataset.n = String(n);
+    if (!new URLSearchParams(location.search).has('ecartes')) lien.textContent = remplir(lien.dataset.gabarit, { n });
+  }
+
+  // F04 : la fiche se replie sur place en une ligne « Événement écarté. Annuler », puis s'efface sans saut.
+  function replier(li, form, avant) {
+    const contenu = [...li.children];
+    const titre = titreDe(li);
+    const barre = document.createElement('div');
+    barre.className = 'barre-ecarte';
+    const texte = document.createElement('span');
+    texte.textContent = T.ecarteBarre || '';
+    const annuler = document.createElement('button');
+    annuler.type = 'button'; annuler.className = 'bouton discret'; annuler.textContent = T.annuler || '';
+    if (titre) annuler.setAttribute('aria-label', (T.annuler || '') + ' : ' + titre);
+    barre.append(texte, annuler);
+    // La barre prend la place du bouton touché : si la fiche commençait hors de l'écran (téléphone), on la ramène sous le doigt.
+    const yBouton = form.getBoundingClientRect().top;
+    glisser(() => {
+      contenu.forEach(c => { c.hidden = true; }); li.classList.add('replie'); li.appendChild(barre);
+      const r = barre.getBoundingClientRect();
+      if (r.top < 8 || r.bottom > innerHeight - 8) scrollBy(0, r.top - Math.max(8, Math.min(yBouton, innerHeight - r.height - 16)));
+    });
+    annuler.focus({ preventScroll: true });
+    dire(T.annonceEcarte || '');
+    compterEcartes(1);
+
+    let fini = false, minuteur = null, reste = 8000, depuis = 0;
+    const lancer = () => { if (fini || minuteur) return; depuis = Date.now(); minuteur = setTimeout(retirer, reste); };
+    const pause = () => { if (!minuteur) return; clearTimeout(minuteur); minuteur = null; reste = Math.max(3000, reste - (Date.now() - depuis)); };
+    barre.addEventListener('mouseenter', pause);
+    barre.addEventListener('mouseleave', lancer);
+    lancer();
+
+    function suivantDe() {
+      const tous = [...document.querySelectorAll('main .evt:not(.replie)')];
+      const apres = tous.find(x => li.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const avantLi = tous.reverse().find(x => li.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING);
+      const cible = apres || avantLi;
+      return (cible && cible.querySelector('.titre-evt a')) || document.querySelector('.lien-ecartes');
+    }
+    function retirer() {
+      if (fini) return;
+      fini = true; minuteur = null;
+      const avaitFocus = barre.contains(document.activeElement);
+      const cible = suivantDe();
+      const finir = () => {
+        glisser(() => { const section = li.closest('section'); li.remove(); if (section && !section.querySelector('.evt')) section.remove(); });
+        if (avaitFocus && cible) cible.focus();
+      };
+      if (reduit()) finir();
+      else barre.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: COURBE }).onfinish = finir;
+    }
+    annuler.addEventListener('click', async () => {
+      if (fini) return;
+      clearTimeout(minuteur); minuteur = null; fini = true;
+      const fd = new FormData(form);
+      fd.set('valeur', avant || 'pas_pour_moi');   // ancien avis rétabli, ou « Pas pour moi » retiré
+      try {
+        await poster(form.action, fd);
+        form.dataset.avisAvant = avant || '';
+        majBoutons(form, avant || null);
+        const yBarre = barre.getBoundingClientRect().top;
+        glisser(() => {
+          barre.remove(); li.classList.remove('replie'); contenu.forEach(c => { c.hidden = false; });
+          // Le bouton « Pas pour moi » revient sous le doigt, là où était « Annuler ».
+          const r = form.getBoundingClientRect();
+          if (r.top < 8 || r.bottom > innerHeight - 8) scrollBy(0, r.top - Math.max(8, Math.min(yBarre, innerHeight - r.height - 16)));
+        });
+        form.querySelector('button.pas_pour_moi')?.focus({ preventScroll: true });
+        dire(T.annonceRemis || '');
+        compterEcartes(-1);
+      } catch { fini = false; dire(T.erreur || ''); lancer(); }
+    });
+  }
+
+  document.addEventListener('submit', async (ev) => {
+    const form = ev.target.closest && ev.target.closest('form[data-avis]');
+    if (!form) return;
+    ev.preventDefault();
+    const bouton = ev.submitter;
+    if (!bouton || !bouton.value) return HTMLFormElement.prototype.submit.call(form);
+    const avant = form.dataset.avisAvant || '';
+    const fd = new FormData(form); fd.set('valeur', bouton.value);
+    let valeur;
+    try { valeur = (await poster(form.action, fd)).valeur; } catch (e) { if (e.status === 401 || e.status === 404) return soumettre(form, 'valeur', bouton.value); dire(T.erreur || ''); return; }
+    form.dataset.avisAvant = valeur || '';
+    const li = form.closest('.evt');
+    const vueEcartes = new URLSearchParams(location.search).has('ecartes');
+    if (valeur === 'pas_pour_moi' && li && !vueEcartes) { majBoutons(form, valeur); replier(li, form, avant); return; }
+    majBoutons(form, valeur);
+    if (avant !== 'pas_pour_moi' && valeur === 'pas_pour_moi') compterEcartes(1);
+    if (avant === 'pas_pour_moi' && valeur !== 'pas_pour_moi') compterEcartes(-1);
+    // F19 : la confirmation est sur le bouton (coche) et dans la zone de statut, jamais dans un bandeau par-dessus la fiche.
+    const titre = titreDe(li);
+    if (bouton.value === 'pas_pour_moi') dire(valeur ? (T.ecarteBarre || '') : (T.annonceRemis || ''));
+    else dire(remplir(valeur ? T.annonceAvis : T.annonceRetire, { avis: bouton.textContent.trim(), titre }));
+  });
+
+  // ---------- F10 : suivre un intervenant depuis la fiche ----------
+  document.addEventListener('submit', async (ev) => {
+    const form = ev.target.closest && ev.target.closest('form[data-suivre]');
+    if (!form) return;
+    ev.preventDefault();
+    const b = ev.submitter;
+    if (!b || !b.value) return;
+    const fd = new FormData(form); fd.set('nom', b.value);
+    try {
+      const { suivi } = await poster(form.action, fd);
+      for (const x of document.querySelectorAll('.nom-suivre')) {
+        if (x.dataset.nom !== b.dataset.nom) continue;
+        x.setAttribute('aria-pressed', String(suivi));
+        const p = x.querySelector('.pastille'); if (p) p.textContent = suivi ? p.dataset.oui : p.dataset.non;
+      }
+      dire(remplir(suivi ? T.annonceSuivi : T.annoncePlusSuivi, { nom: b.value }));
+    } catch (e) {
+      if (e.status === 409) dire(T.suiviLimite || '');
+      else if (e.status === 401) soumettre(form, 'nom', b.value);
+      else dire(T.erreur || '');
+    }
+  });
+
+  // ---------- F05 : poser une question depuis la fiche, déjà rattachée à l'événement ----------
+  const dialogue = document.getElementById('dialogue-question');
+  let ouvreur = null;
+  document.addEventListener('click', (ev) => {
+    const lien = ev.target.closest && ev.target.closest('a[data-question-evt]');
+    if (!lien || !dialogue || typeof dialogue.showModal !== 'function') return;
+    ev.preventDefault();
+    ouvreur = lien;
+    dialogue.querySelector('[data-dq-titre]').textContent = lien.dataset.titre || '';
+    dialogue.querySelector('[data-dq-date]').textContent = lien.dataset.date ? '(' + lien.dataset.date + ')' : '';
+    dialogue.querySelector('[data-dq-lien]').href = lien.dataset.lien || '#';
+    dialogue.querySelector('[data-dq-id]').value = lien.dataset.questionEvt;
+    dialogue.querySelector('.etat').textContent = '';
+    dialogue.querySelector('.dq-suivi').hidden = true;
+    dialogue.showModal();
+    dialogue.querySelector('textarea').focus();
+  });
+  if (dialogue) {
+    dialogue.querySelector('[data-dq-fermer]').addEventListener('click', () => dialogue.close());
+    dialogue.addEventListener('close', () => { if (ouvreur && ouvreur.isConnected) ouvreur.focus(); });
+    dialogue.addEventListener('question-envoyee', () => { dialogue.querySelector('.dq-suivi').hidden = false; });
+    // Un clic sur le fond ferme la boîte.
+    dialogue.addEventListener('click', (ev) => { if (ev.target === dialogue) dialogue.close(); });
+  }
+
+  // Le lien « l'ajouter à mon calendrier » ouvre le panneau sur place.
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a[data-ouvrir]');
+    if (!a) return;
+    const d = document.getElementById(a.dataset.ouvrir);
+    if (!d) return;
+    ev.preventDefault();
+    d.open = true;
+    const s = d.querySelector('summary');
+    s.focus();
+    s.scrollIntoView({ block: 'nearest', behavior: reduit() ? 'auto' : 'smooth' });
+  });
+
+  // ---------- F08 et F20 : filtres, onglets et écartés sans rechargement ----------
+  const filtres = document.querySelector('form[data-filtres]');
+  let controleur = null;
+  async function relancerScripts(zone) {
+    for (const ancien of [...zone.querySelectorAll('script')]) {
+      const s = document.createElement('script');
+      if (ancien.src) { s.src = ancien.getAttribute('src'); s.async = false; } else s.textContent = ancien.textContent;
+      const charge = ancien.src ? new Promise(r => { s.onload = s.onerror = r; }) : null;
+      ancien.replaceWith(s);
+      if (charge) await charge;
+    }
+  }
+  async function charger(url, pousser) {
+    if (controleur) controleur.abort();
+    controleur = new AbortController();
+    const zone = document.getElementById('resultats');
+    zone && zone.setAttribute('aria-busy', 'true');
+    try {
+      const r = await fetch(url, { signal: controleur.signal, credentials: 'same-origin', headers: { Accept: 'text/html' } });
+      if (!r.ok || new URL(r.url).pathname !== '/agenda') throw new Error('page');
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      let resultatsChanges = false;
+      for (const neuf of doc.querySelectorAll('[data-maj]')) {
+        const ancien = document.querySelector(`[data-maj="${neuf.dataset.maj}"]`);
+        if (!ancien) continue;
+        if (neuf.dataset.maj === 'nb') { ancien.textContent = ''; const txt = neuf.textContent; setTimeout(() => { ancien.textContent = txt; }, 60); }
+        else if (ancien.innerHTML !== neuf.innerHTML) { ancien.innerHTML = neuf.innerHTML; if (ancien === zone) resultatsChanges = true; }
+        for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'hidden']) {
+          if (neuf.hasAttribute(a)) ancien.setAttribute(a, neuf.getAttribute(a)); else ancien.removeAttribute(a);
+        }
+      }
+      if (filtres) for (const i of filtres.querySelectorAll('input[type=radio], input[type=checkbox]')) {
+        const n = doc.querySelector(`form[data-filtres] input[name="${i.name}"][value="${i.value}"]`);
+        if (n) i.checked = n.checked;
+      }
+      document.title = doc.title;
+      if (pousser) history.pushState({ agenda: true }, '', url); else history.replaceState({ agenda: true }, '', url);
+      if (zone && resultatsChanges) await relancerScripts(zone);
+      // Si le contrôle touché a été remplacé, le focus va à l'onglet de la vue affichée, jamais en haut de page.
+      if (!document.activeElement || document.activeElement === document.body) document.querySelector('.vues a[aria-current="page"]')?.focus();
+      majDebord();
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      location.href = url;
+    } finally { zone && zone.removeAttribute('aria-busy'); }
+  }
+  const urlFiltres = () => {
+    const u = new URL('/agenda', location.href);
+    for (const [k, v] of new FormData(filtres)) u.searchParams.append(k, String(v));
+    return u.toString();
+  };
+  if (filtres) {
+    filtres.addEventListener('change', () => charger(urlFiltres(), false));
+    filtres.addEventListener('submit', (ev) => { ev.preventDefault(); charger(urlFiltres(), false); });
+  }
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a[data-nav-agenda]');
+    if (!a || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    ev.preventDefault();
+    charger(new URL(a.getAttribute('href'), location.href).toString(), true);
+  });
+  addEventListener('popstate', () => { if (location.pathname === '/agenda') charger(location.href, false); });
+
+  // ---------- F18 : onglets qui défilent sur téléphone, avec un fondu au bord tant qu'il reste à voir ----------
+  const nav = document.querySelector('[data-vues]');
+  const liste = nav && nav.querySelector('.vues');
+  function majDebord() {
+    if (!liste) return;
+    nav.classList.toggle('deborde', liste.scrollWidth > liste.clientWidth + 1);
+    nav.classList.toggle('au-bout', liste.scrollLeft + liste.clientWidth >= liste.scrollWidth - 2);
+  }
+  if (liste) {
+    liste.addEventListener('scroll', majDebord, { passive: true });
+    addEventListener('resize', majDebord);
+    const actif = liste.querySelector('a[aria-current="page"]');
+    if (actif && actif.offsetLeft + actif.offsetWidth > liste.clientWidth) liste.scrollLeft = actif.offsetLeft - 16;
+    majDebord();
+  }
+})();
