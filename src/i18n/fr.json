@@ -229,5 +229,12 @@
   "type.appel_revue": "Appel à articles (revue)",
   "agenda.appel_limite_titre": "Date limite : {date}",
   "agenda.date_limite_cal": "date limite",
-  "agenda.trajet_train": "{duree} de train, correspondances comprises"
+  "agenda.trajet_train": "{duree} de train, correspondances comprises",
+  "partage.phrase": "Cet agenda peut servir à un collègue ou à un ami ? Partage-le.",
+  "partage.bouton": "Partager l'agenda",
+  "partage.copie": "Lien copié",
+  "partage.par_mail": "par mail",
+  "partage.objet": "Un agenda des séminaires et colloques de recherche",
+  "partage.texte": "Je l'utilise pour ne pas rater les séminaires, colloques et rencontres sur mes sujets. C'est gratuit, sans publicité : {url}",
+  "mail.lundi.partage": "Cet agenda peut servir à un collègue ou à un ami ? Transmets-le-lui"
 }

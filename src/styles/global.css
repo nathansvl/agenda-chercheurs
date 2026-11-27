@@ -166,3 +166,6 @@ table.cal span.point { display: block; font-size: 13px; line-height: 1.25; margi
 
 table.cal span.point.limite { color: var(--erreur); font-style: italic; }
 .filtres-rapides .choix-ligne { align-items: center; }
+
+footer.pied .partage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+footer.pied .partage .bouton { margin: 0; min-height: 40px; }

@@ -39,6 +39,12 @@ const nav = user
     </main>
     <footer class="pied">
       <p>{t('pied.dons')}</p>
+      <p class="partage">
+        <span>{t('partage.phrase')}</span>
+        <button type="button" class="bouton discret" data-partage data-titre={NOM} data-texte={t('partage.texte', { url: Astro.url.origin })} data-url={Astro.url.origin} data-copie={t('partage.copie')}>{t('partage.bouton')}</button>
+        <a href={`mailto:?subject=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`}>{t('partage.par_mail')}</a>
+        <span class="sr" role="status" aria-live="polite" data-partage-etat></span>
+      </p>
       <nav aria-label="Pied de page">
         <a href="/comment-ca-marche">{t('nav.comment')}</a>
         <a href="/qui-est-derriere">{t('nav.qui')}</a>
@@ -58,6 +64,7 @@ const nav = user
     </footer>
   </div>
   <script is:inline src="/question.js" defer></script>
+  <script is:inline src="/partage.js" defer></script>
   <script is:inline>document.querySelector('[data-focus]')?.focus();</script>
 </body>
 </html>

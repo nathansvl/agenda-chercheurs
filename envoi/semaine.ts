@@ -93,9 +93,10 @@ ${e.intervenants ? `<p style="${P}">${echapper(e.intervenants)}</p>` : ''}
 ${blocs.map(b => b.html).join('')}
 <div style="border-top:3px solid #17201c;margin-top:32px;padding-top:12px;font-size:14px;color:#5b6560">
 <p style="${P}">${echapper(t('mail.lundi.pied'))}</p>
+<p style="${P}">${echapper(t('mail.lundi.partage'))} : <a href="mailto:?subject=${encodeURIComponent(t('partage.objet'))}&amp;body=${encodeURIComponent(t('partage.texte', { url: SITE }))}" style="color:#2a4c9b">${echapper(t('partage.par_mail'))}</a> (${echapper(SITE)})</p>
 <p style="${P}"><a href="${SITE}/reglages" style="color:#2a4c9b">${echapper(t('mail.lundi.reglages'))}</a></p>
 </div></div></body></html>`;
-  const texte = `${t('mail.lundi.bonjour')}\n${t('mail.lundi.voir')} : ${SITE}/agenda\n${blocs.map(b => b.texte).join('')}\n---\n${t('mail.lundi.pied')}\n${t('mail.lundi.reglages')} : ${SITE}/reglages\n`;
+  const texte = `${t('mail.lundi.bonjour')}\n${t('mail.lundi.voir')} : ${SITE}/agenda\n${blocs.map(b => b.texte).join('')}\n---\n${t('mail.lundi.pied')}\n${t('mail.lundi.partage')} : ${SITE}\n${t('mail.lundi.reglages')} : ${SITE}/reglages\n`;
   const objet = t('mail.lundi.objet', { nom: NOM });
 
   if (sansEnvoi) { console.log(`--- ${email} (${l})\n${objet}\n${texte}`); continue; }

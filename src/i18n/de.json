@@ -224,5 +224,12 @@
   "agenda.carte_sans_lieu_1": "1 Veranstaltung ohne bekannten Ort erscheint nicht auf der Karte.",
   "agenda.carte_en_ligne": "Reine Online-Veranstaltungen sind nicht auf der Karte.",
   "agenda.carte_legende": "Raute: dein Ausgangspunkt. Blaue Punkte: innerhalb deiner Reisezeit. Graue Punkte: weiter entfernt.",
-  "profil.couverture_courte": "Während der Testphase deckt der Kalender vor allem die Geistes- und Sozialwissenschaften ab, in Frankreich und den Nachbarländern. Weitere Disziplinen kommen dazu: Wenn deine Themen noch nichts finden, liegt es an der Abdeckung, nicht an dir."
+  "profil.couverture_courte": "Während der Testphase deckt der Kalender vor allem die Geistes- und Sozialwissenschaften ab, in Frankreich und den Nachbarländern. Weitere Disziplinen kommen dazu: Wenn deine Themen noch nichts finden, liegt es an der Abdeckung, nicht an dir.",
+  "partage.phrase": "Könnte dieser Kalender einer Kollegin, einem Kollegen oder Freund nützen? Teile ihn.",
+  "partage.bouton": "Kalender teilen",
+  "partage.copie": "Link kopiert",
+  "partage.par_mail": "per Mail",
+  "partage.objet": "Ein Kalender für Forschungsseminare und Tagungen",
+  "partage.texte": "Ich nutze ihn, um keine Seminare, Tagungen und Vorträge zu meinen Themen zu verpassen. Kostenlos und ohne Werbung: {url}",
+  "mail.lundi.partage": "Könnte dieser Kalender jemandem nützen? Leite ihn weiter"
 }

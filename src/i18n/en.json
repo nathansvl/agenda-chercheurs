@@ -224,5 +224,12 @@
   "agenda.carte_sans_lieu_1": "1 event with no known venue does not appear on the map.",
   "agenda.carte_en_ligne": "Online-only events are not on the map.",
   "agenda.carte_legende": "Diamond: your starting point. Blue dots: within your travel time. Grey dots: further away.",
-  "profil.couverture_courte": "During the test, the agenda mostly covers the humanities and social sciences, in France and neighbouring countries. Other disciplines are on their way: if your topics find nothing yet, it is the coverage, not you."
+  "profil.couverture_courte": "During the test, the agenda mostly covers the humanities and social sciences, in France and neighbouring countries. Other disciplines are on their way: if your topics find nothing yet, it is the coverage, not you.",
+  "partage.phrase": "Could this calendar help a colleague or a friend? Share it.",
+  "partage.bouton": "Share the calendar",
+  "partage.copie": "Link copied",
+  "partage.par_mail": "by email",
+  "partage.objet": "A calendar of research seminars and conferences",
+  "partage.texte": "I use it so I don't miss seminars, conferences and talks on my topics. It's free, with no ads: {url}",
+  "mail.lundi.partage": "Could this calendar help a colleague or a friend? Pass it on"
 }

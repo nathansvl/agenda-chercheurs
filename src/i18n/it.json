@@ -224,5 +224,12 @@
   "agenda.carte_sans_lieu_1": "1 evento senza luogo noto non compare sulla mappa.",
   "agenda.carte_en_ligne": "Gli eventi solo online non sono sulla mappa.",
   "agenda.carte_legende": "Rombo: il tuo punto di partenza. Punti blu: entro il tuo viaggio. Punti grigi: più lontano.",
-  "profil.couverture_courte": "Durante il test, l'agenda copre soprattutto le scienze umane e sociali, in Francia e nei paesi vicini. Le altre discipline sono in arrivo: se i tuoi temi non trovano ancora nulla, dipende dalla copertura, non da te."
+  "profil.couverture_courte": "Durante il test, l'agenda copre soprattutto le scienze umane e sociali, in Francia e nei paesi vicini. Le altre discipline sono in arrivo: se i tuoi temi non trovano ancora nulla, dipende dalla copertura, non da te.",
+  "partage.phrase": "Questa agenda può servire a un collega o a un amico? Condividila.",
+  "partage.bouton": "Condividi l'agenda",
+  "partage.copie": "Link copiato",
+  "partage.par_mail": "via mail",
+  "partage.objet": "Un'agenda di seminari e convegni di ricerca",
+  "partage.texte": "La uso per non perdere seminari, convegni e incontri sui miei temi. È gratuita e senza pubblicità: {url}",
+  "mail.lundi.partage": "Questa agenda può servire a qualcuno? Inoltragliela"
 }
