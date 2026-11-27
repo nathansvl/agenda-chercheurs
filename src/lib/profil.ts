@@ -7,6 +7,9 @@ import { LANGUES } from '../i18n';
 
 export const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'projection',
   'festival', 'ecole', 'atelier', 'financement', 'audience', 'visite', 'spectacle'] as const;
+/** Cochés par défaut (F14) : les rendez-vous de recherche ; les sorties culturelles (expositions, projections, festivals,
+ *  visites, spectacles, audiences) restent à cocher, toutes au même régime. */
+export const TYPES_DEFAUT = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'ecole', 'atelier', 'financement'];
 export const TEMPS = [30, 60, 90, 120, 180, 240, 300, 420];
 
 export type Profil = {
@@ -19,8 +22,9 @@ export type Profil = {
 export async function lireProfil(c: pg.PoolClient, userId: string): Promise<Profil | null> {
   const p = await c.query('select * from profils where user_id = $1', [userId]);
   if (!p.rowCount) return null;
-  const m = await c.query('select mot, liste from mots_cles where user_id = $1 order by cree_le', [userId]);
-  const n = await c.query('select nom, sens from personnes where user_id = $1 order by cree_le', [userId]);
+  // Ordre de saisie (F03) : l'identifiant croît à chaque insertion, alors que cree_le est le même pour tout un enregistrement.
+  const m = await c.query('select mot, liste from mots_cles where user_id = $1 order by id', [userId]);
+  const n = await c.query('select nom, sens from personnes where user_id = $1 order by id', [userId]);
   return {
     ...p.rows[0],
     mots: m.rows.filter(r => r.liste === 'privilegier').map(r => r.mot),
@@ -32,27 +36,64 @@ export async function lireProfil(c: pg.PoolClient, userId: string): Promise<Prof
 
 export const profilDe = (userId: string) => commeUtilisateur(userId, c => lireProfil(c, userId));
 
-const lignes = (v: FormDataEntryValue | null, max = 60) =>
-  [...new Set(String(v ?? '').split(/[\n,;]+/).map(s => s.trim().replace(/\s+/g, ' ')).filter(s => s.length >= 2 && s.length <= 80))].slice(0, max);
+/** Une liste saisie (une ligne, une virgule ou un point-virgule par élément), dans l'ordre, sans doublon. */
+export const lignes = (v: FormDataEntryValue | null, max = 60) => {
+  const vus = new Set<string>();
+  return String(v ?? '').split(/[\n,;]+/).map(s => s.trim().replace(/\s+/g, ' ')).filter(s => s.length >= 2 && s.length <= 80)
+    .filter(s => { const k = normaliser(s); if (!k || vus.has(k)) return false; vus.add(k); return true; }).slice(0, max);
+};
 
-export type ResultatEnregistrement = { ok: true } | { ok: false; erreur: 'lieu' };
+/** Profil par défaut, avant toute saisie (page de bienvenue). */
+export const profilVide = (userId: string, langue = 'fr'): Profil => ({
+  user_id: userId, langue, discipline: '', depart_libelle: '', depart_lat: null, depart_lon: null, transport: 'train',
+  temps_max_min: 120, temps_exception_min: 300, curiosite: 1, types: [...TYPES_DEFAUT], onboarding_fini: false, recevoir_mail: true,
+  jour_mail: 1, format: 'les_deux', mots: [], eviter: [], suivies: [], evitees: [],
+});
+
+/** Les valeurs envoyées, complétées par le profil actuel pour tout champ absent du formulaire (enregistrement section
+ *  par section dans les réglages, F07). Sert aussi à réafficher la saisie quand elle est refusée (rien n'est perdu). */
+export function fusionner(userId: string, f: FormData, actuel: Profil | null): Profil {
+  const a = actuel ?? profilVide(userId);
+  const has = (k: string) => f.has(k);
+  const entier = (k: string, d: number) => { const n = parseInt(String(f.get(k) ?? ''), 10); return TEMPS.includes(n) ? n : d; };
+  const types = f.getAll('types').map(String).filter(t => (TYPES as readonly string[]).includes(t));
+  const temps_max_min = has('temps_max') ? entier('temps_max', a.temps_max_min) : a.temps_max_min;
+  const temps_exception_min = Math.max(temps_max_min, has('temps_exception') ? entier('temps_exception', a.temps_exception_min) : a.temps_exception_min);
+  return {
+    ...a,
+    langue: has('langue') && (LANGUES as readonly string[]).includes(String(f.get('langue'))) ? String(f.get('langue')) : a.langue,
+    discipline: has('discipline') ? String(f.get('discipline') ?? '').trim().slice(0, 120) : a.discipline,
+    depart_libelle: has('depart') ? String(f.get('depart') ?? '').trim().slice(0, 120) : a.depart_libelle,
+    transport: has('transport') && ['train', 'voiture', 'les_deux'].includes(String(f.get('transport'))) ? String(f.get('transport')) as Profil['transport'] : a.transport,
+    temps_max_min, temps_exception_min,
+    curiosite: has('curiosite') ? Math.max(0, Math.min(2, parseInt(String(f.get('curiosite')), 10) || 0)) : a.curiosite,
+    types: has('types_presents') ? (types.length ? types : [...TYPES]) : a.types,
+    recevoir_mail: has('recevoir_mail') ? f.get('recevoir_mail') !== 'non' : a.recevoir_mail,
+    jour_mail: has('jour_mail') ? Math.min(7, Math.max(1, parseInt(String(f.get('jour_mail')), 10) || 1)) : a.jour_mail,
+    format: has('format') && ['les_deux', 'sur_place', 'visio'].includes(String(f.get('format'))) ? String(f.get('format')) as Profil['format'] : a.format,
+    mots: has('mots') ? lignes(f.get('mots')) : a.mots,
+    eviter: has('eviter') ? lignes(f.get('eviter')) : a.eviter,
+    suivies: has('suivies') ? lignes(f.get('suivies'), 40) : a.suivies,
+    evitees: has('evitees') ? lignes(f.get('evitees'), 40) : a.evitees,
+  };
+}
+
+/** ok : enregistré ; lieu : la commune retenue quand le texte tapé a été ramené à une commune (F14). */
+export type ResultatEnregistrement = { ok: true; lieu?: string } | { ok: false; erreur: 'lieu'; brouillon: Profil };
 
 export async function enregistrerProfil(userId: string, f: FormData): Promise<ResultatEnregistrement> {
-  const departTexte = String(f.get('depart') ?? '').trim().slice(0, 120);
   const actuel = await profilDe(userId);
+  const v = fusionner(userId, f, actuel);
   let lieu: { lat: number | null; lon: number | null; libelle: string } = {
     lat: actuel?.depart_lat ?? null, lon: actuel?.depart_lon ?? null, libelle: actuel?.depart_libelle ?? '',
   };
-  if (departTexte && departTexte !== actuel?.depart_libelle) {
-    const trouve = await chercherLieu(departTexte);
-    if (!trouve) return { ok: false, erreur: 'lieu' };
+  let ramene: string | undefined;
+  if (v.depart_libelle && v.depart_libelle !== actuel?.depart_libelle) {
+    const trouve = await chercherLieu(v.depart_libelle);
+    if (!trouve) return { ok: false, erreur: 'lieu', brouillon: v };
+    if (normaliser(trouve.libelle) !== normaliser(v.depart_libelle)) ramene = trouve.libelle;
     lieu = trouve;
   }
-  const transport = ['train', 'voiture', 'les_deux'].includes(String(f.get('transport'))) ? String(f.get('transport')) : 'train';
-  const entier = (k: string, d: number) => { const n = parseInt(String(f.get(k) ?? ''), 10); return TEMPS.includes(n) ? n : d; };
-  const types = f.getAll('types').map(String).filter(t => (TYPES as readonly string[]).includes(t));
-  const langue = (LANGUES as readonly string[]).includes(String(f.get('langue'))) ? String(f.get('langue')) : (actuel?.langue ?? 'fr');
-  const curiosite = Math.max(0, Math.min(2, parseInt(String(f.get('curiosite') ?? '1'), 10) || 0));
 
   await commeUtilisateur(userId, async c => {
     await c.query(`
@@ -60,24 +101,52 @@ export async function enregistrerProfil(userId: string, f: FormData): Promise<Re
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,now())
       on conflict (user_id) do update set langue=$2, discipline=$3, depart_libelle=$4, depart_lat=$5, depart_lon=$6, transport=$7,
         temps_max_min=$8, temps_exception_min=$9, curiosite=$10, types=$11, recevoir_mail=$12, jour_mail=$13, format=$14, onboarding_fini=true, maj_le=now()`,
-      [userId, langue, String(f.get('discipline') ?? '').trim().slice(0, 120), lieu.libelle, lieu.lat, lieu.lon, transport,
-        entier('temps_max', 120), entier('temps_exception', 300), curiosite, types.length ? types : [...TYPES], f.get('recevoir_mail') !== 'non', Math.min(7, Math.max(1, parseInt(String(f.get('jour_mail') ?? actuel?.jour_mail ?? 1), 10) || 1)),
-        ['les_deux', 'sur_place', 'visio'].includes(String(f.get('format'))) ? String(f.get('format')) : (actuel?.format ?? 'les_deux')]);
+      [userId, v.langue, v.discipline, lieu.libelle, lieu.lat, lieu.lon, v.transport, v.temps_max_min, v.temps_exception_min, v.curiosite,
+        v.types, v.recevoir_mail, v.jour_mail, v.format]);
 
     const remplacer = async (table: string, colonne: string, filtre: string, valeur: string, liste: string[]) => {
       await c.query(`delete from ${table} where user_id = $1 and ${filtre} = $2`, [userId, valeur]);
+      // Une insertion après l'autre : l'identifiant garde l'ordre de saisie.
       for (const x of liste) await c.query(`insert into ${table} (user_id, ${colonne}, ${filtre}) values ($1,$2,$3) on conflict do nothing`, [userId, x, valeur]);
     };
-    // Les sujets déjà traduits gardent leurs équivalents ; seuls les nouveaux partent chez Sonnet 5.5 (mots seuls, sans identité).
-    const anciens = new Map((await c.query(`select mot, expansions from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.map(r => [r.mot, r.expansions]));
-    await remplacer('mots_cles', 'mot', 'liste', 'privilegier', lignes(f.get('mots')));
-    for (const [mot, exp] of anciens) if (exp?.length) await c.query(`update mots_cles set expansions = $3 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, mot, exp]);
-    await remplacer('mots_cles', 'mot', 'liste', 'eviter', lignes(f.get('eviter')));
-    await remplacer('personnes', 'nom', 'sens', 'suivre', lignes(f.get('suivies'), 40));
-    await remplacer('personnes', 'nom', 'sens', 'eviter', lignes(f.get('evitees'), 40));
+    if (f.has('mots')) {
+      // Les sujets déjà traduits gardent leurs équivalents ; seuls les nouveaux partent chez Sonnet 5.5 (mots seuls, sans identité).
+      const anciens = new Map((await c.query(`select mot, expansions from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.map(r => [r.mot, r.expansions]));
+      await remplacer('mots_cles', 'mot', 'liste', 'privilegier', v.mots);
+      for (const [mot, exp] of anciens) if (exp?.length) await c.query(`update mots_cles set expansions = $3 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, mot, exp]);
+    }
+    if (f.has('eviter')) await remplacer('mots_cles', 'mot', 'liste', 'eviter', v.eviter);
+    if (f.has('suivies')) await remplacer('personnes', 'nom', 'sens', 'suivre', v.suivies);
+    if (f.has('evitees')) await remplacer('personnes', 'nom', 'sens', 'eviter', v.evitees);
+  });
+  if (f.has('mots')) await etiqueterNouveauxSujets(userId);
+  return { ok: true, lieu: ramene };
+}
+
+/** Ajoute un sujet à la fin de la liste (bouton « + » d'un sujet voisin proposé). */
+export async function ajouterSujet(userId: string, mot: string) {
+  const m = lignes(mot, 1)[0];
+  if (!m) return false;
+  await commeUtilisateur(userId, async c => {
+    const deja = (await c.query(`select mot from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.some(r => normaliser(r.mot) === normaliser(m));
+    if (!deja) await c.query(`insert into mots_cles (user_id, mot, liste) values ($1,$2,'privilegier') on conflict do nothing`, [userId, m]);
   });
   await etiqueterNouveauxSujets(userId);
-  return { ok: true };
+  return true;
+}
+
+/** Ajuste un réglage depuis l'agenda vide (F01) : trajet habituel, types cochés, format préféré. */
+export async function ajusterReglage(userId: string, a: { temps?: number; types?: string[]; format?: string }) {
+  await commeUtilisateur(userId, async c => {
+    if (a.temps && TEMPS.includes(a.temps)) {
+      // Le trajet habituel va jusqu'à 5 h ; au-delà, c'est le trajet « exceptionnel » qui s'allonge.
+      const max = Math.min(a.temps, 300);
+      await c.query(`update profils set temps_max_min = greatest(temps_max_min, $2), temps_exception_min = greatest(temps_exception_min, $3, $2), maj_le = now() where user_id = $1`, [userId, max, a.temps]);
+    }
+    const types = (a.types ?? []).filter(t => (TYPES as readonly string[]).includes(t));
+    if (types.length) await c.query(`update profils set types = array(select distinct unnest(types || $2::text[])), maj_le = now() where user_id = $1`, [userId, types]);
+    if (a.format && ['les_deux', 'sur_place', 'visio'].includes(a.format)) await c.query(`update profils set format = $2, maj_le = now() where user_id = $1`, [userId, a.format]);
+  });
 }
 
 /** Traduit les sujets sans équivalents (synonymes, traductions) et ajoute leurs ponts. Une panne du modèle ne bloque pas l'enregistrement. */

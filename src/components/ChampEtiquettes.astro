@@ -1,0 +1,22 @@
+---
+// F03 : une liste (sujets, personnes) saisie en étiquettes. Sans JavaScript, la zone de texte (une ligne par élément)
+// reste le vrai champ du formulaire ; avec JavaScript (public/profil.js), elle est cachée et tenue à jour à chaque
+// étiquette ajoutée ou retirée, dans l'ordre de saisie.
+interface Props {
+  id: string; label: string; aide: string; valeurs: string[];
+  genre?: 'sujets' | 'noms' | 'simple';
+  details?: { texte: string; detail: string; classe?: string }[];
+  placeholder?: string;
+}
+const { id, label, aide, valeurs, genre = 'simple', details = [], placeholder = '' } = Astro.props;
+---
+<div class="champ-etiquettes" data-etiquettes={genre} data-champ={id}>
+  <label class="champ" for={id}>{label}</label>
+  <p class="aide" id={`aide-${id}`}>{aide}</p>
+  <textarea id={id} name={id} aria-describedby={`aide-${id}`} rows={Math.max(3, valeurs.length + 2)} data-placeholder={placeholder}>{valeurs.join('\n')}</textarea>
+  {details.length > 0 && (
+    <ul class="compte" data-serveur aria-label={label}>
+      {details.map(d => <li class:list={[d.classe]}>{d.texte} : {d.detail}</li>)}
+    </ul>
+  )}
+</div>
