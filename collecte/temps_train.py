@@ -20,6 +20,7 @@ lire = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding='utf-8-sig'
 if not jour:
     d = datetime.date.today() + datetime.timedelta(days=21)
     d += datetime.timedelta(days=(1 - d.weekday()) % 7)
+    if (d.month == 12 and d.day >= 18) or (d.month == 1 and d.day <= 4): d += datetime.timedelta(days=21)   # fêtes : service réduit
     jour = d.isoformat()
 jour_g = jour.replace('-', '')
 services = {r['service_id'] for r in lire('calendar_dates.txt') if r['date'] == jour_g and r['exception_type'] == '1'}

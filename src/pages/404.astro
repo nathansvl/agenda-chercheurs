@@ -1,0 +1,8 @@
+---
+import Page from '../layouts/Page.astro';
+const { t } = Astro.locals;
+---
+<Page titre={t('erreur.titre')}>
+  <h1>{t('erreur.introuvable')}</h1>
+  <p><a href="/">{t('nav.agenda')}</a></p>
+</Page>

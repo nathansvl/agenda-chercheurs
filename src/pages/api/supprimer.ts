@@ -1,5 +1,7 @@
 import type { APIRoute } from 'astro';
 import { commeUtilisateur, pool } from '../../lib/db';
+import { envoyer } from '../../lib/mail';
+import { NOM } from '../../lib/marque';
 
 // S5 : suppression du compte et de toutes les données, en un geste.
 export const POST: APIRoute = async (ctx) => {
@@ -16,6 +18,7 @@ export const POST: APIRoute = async (ctx) => {
   await a.query('delete from "session" where "userId" = $1', [user.id]);
   await a.query('delete from "account" where "userId" = $1', [user.id]);
   await a.query('delete from "user" where id = $1', [user.id]);
+  try { await envoyer({ a: user.email, objet: ctx.locals.t('mail.suppression.objet', { nom: NOM }), texte: ctx.locals.t('mail.suppression.texte', { nom: NOM }) }); } catch {}
   ctx.cookies.delete('better-auth.session_token', { path: '/' });
   ctx.cookies.delete('__Secure-better-auth.session_token', { path: '/' });
   return ctx.redirect('/?supprime');

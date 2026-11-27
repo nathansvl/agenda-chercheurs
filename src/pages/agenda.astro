@@ -140,9 +140,9 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
     <>
       {prochainJour && <p class="note">{t('agenda.prochain_evt', { date: dateLongue(langue, prochainJour) })}</p>}
       <div class="cal-tete">
-        <a href={`/agenda?vue=calendrier&mois=${moisVoisin(-1)}`}>← {t('agenda.mois_prec')}</a>
-        <h2 class="cal-titre">{nomMois(`${an}-${String(mo).padStart(2, '0')}`)}</h2>
-        <a href={`/agenda?vue=calendrier&mois=${moisVoisin(1)}`}>{t('agenda.mois_suiv')} →</a>
+        <a href={`/agenda?vue=calendrier&mois=${moisVoisin(-1)}#cal`}>← {t('agenda.mois_prec')}</a>
+        <h2 class="cal-titre" id="cal" tabindex="-1">{nomMois(`${an}-${String(mo).padStart(2, '0')}`)}</h2>
+        <a href={`/agenda?vue=calendrier&mois=${moisVoisin(1)}#cal`}>{t('agenda.mois_suiv')} →</a>
       </div>
       <table class="cal">
         <thead><tr>{joursSemaine.map(j => <th scope="col">{j}</th>)}</tr></thead>
@@ -150,7 +150,9 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
           {semaines.map(s => (
             <tr>{s.map(c => c.iso ? (
               <td class:list={{ ajd: c.iso === ajd, choisi: c.iso === jourChoisi }}>
-                <a class="num" href={`/agenda?vue=calendrier&mois=${base}&jour=${c.iso}#jour`} aria-label={`${dateLongue(langue, c.iso)}${evtJour(c.iso).length ? ` (${evtJour(c.iso).length})` : ''}${c.iso === ajd ? `, ${t('agenda.aujourdhui')}` : ''}`}>{c.jour}</a>
+                {evtJour(c.iso).length
+                  ? <a class="num" href={`/agenda?vue=calendrier&mois=${base}&jour=${c.iso}#jour`} aria-label={`${dateLongue(langue, c.iso)} (${evtJour(c.iso).length})${c.iso === ajd ? `, ${t('agenda.aujourdhui')}` : ''}`}>{c.jour}</a>
+                  : <span class="num" aria-hidden="true">{c.jour}</span>}
                 {evtJour(c.iso).map(e => <span class:list={['point', { limite: estEcheance(e) }]} title={e.titre}>{estEcheance(e) ? `${t('agenda.date_limite_cal')} : ` : ''}{e.titre}</span>)}
               </td>
             ) : <td class="hors"></td>)}</tr>
@@ -159,7 +161,7 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
       </table>
       {jourChoisi && (
         <section id="jour" class="mois">
-          <h3>{dateLongue(langue, jourChoisi)}</h3>
+          <h3 tabindex="-1">{dateLongue(langue, jourChoisi)}</h3>
           {evtJour(jourChoisi).length ? <ol class="frise">{evtJour(jourChoisi).map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{t('agenda.jour_vide')}</p>}
         </section>
       )}
@@ -170,7 +172,7 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
     <>
       <p class="note">{t('agenda.carte_intro')}</p>
       <div id="carte" role="region" aria-label={t('agenda.vue.carte')} data-evenements={JSON.stringify(pourCarte)}
-        data-depart={JSON.stringify(profil.depart_lat != null ? [profil.depart_lon, profil.depart_lat] : null)} data-rayon={rayonKm}
+        data-depart={JSON.stringify(profil.depart_lat != null ? [profil.depart_lon, profil.depart_lat] : null)} data-rayon={profil.transport === 'voiture' ? rayonKm : 0}
         data-toi={t('agenda.carte_toi', { lieu: profil.depart_libelle || '?' })}></div>
       <p class="note">{t('agenda.carte_legende')} {t('agenda.carte_en_ligne')}</p>
       {nbSansLieuCarte > 0 && <p class="note">{nbSansLieuCarte === 1 ? t('agenda.carte_sans_lieu_1') : t('agenda.carte_sans_lieu', { n: nbSansLieuCarte })} <a href="/agenda?vue=liste">{t('agenda.vue.liste')}</a></p>}

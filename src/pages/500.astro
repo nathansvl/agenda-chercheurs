@@ -1,0 +1,9 @@
+---
+import Page from '../layouts/Page.astro';
+const t = Astro.locals.t ?? ((k: string) => k);
+---
+<Page titre={t('erreur.titre')}>
+  <h1>{t('erreur.titre')}</h1>
+  <p>{t('erreur.texte')}</p>
+  <p><a href="/retours">{t('nav.retours')}</a></p>
+</Page>

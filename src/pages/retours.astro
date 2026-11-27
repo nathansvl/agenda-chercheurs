@@ -5,6 +5,7 @@ import { dateLongue } from '../i18n';
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
 const mes = await commeUtilisateur(user.id, async c => (await c.query(`select page, fonction, message, statut, reponse, version, to_char(cree_le,'YYYY-MM-DD') le from retours where user_id = $1 order by cree_le desc`, [user.id])).rows);
+const signales = await commeUtilisateur(user.id, async c => (await c.query(`select lien, note, statut, to_char(cree_le,'YYYY-MM-DD') le from signalements where user_id = $1 order by cree_le desc`, [user.id])).rows);
 const merci = Astro.url.searchParams.has('merci');
 ---
 <Page titre={t('retours.titre')} courant="/retours">
@@ -31,5 +32,13 @@ const merci = Astro.url.searchParams.has('merci');
         </li>
       ))}
     </ol>
+  )}
+  {signales.length > 0 && (
+    <>
+      <h2>{t('retours.signalements')}</h2>
+      <ul class="simple-liste">
+        {signales.map(x => <li>{dateLongue(langue, x.le)} : {x.lien.startsWith('http') ? <a href={x.lien} rel="noopener">{x.lien}</a> : x.note.slice(0, 120)} <span class="etiquette">{t('retours.statut.' + x.statut)}</span></li>)}
+      </ul>
+    </>
   )}
 </Page>

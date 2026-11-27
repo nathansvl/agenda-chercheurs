@@ -1,0 +1,24 @@
+---
+import Page from '../layouts/Page.astro';
+import { pool } from '../lib/db';
+import { dateLongue } from '../i18n';
+const { t, langue } = Astro.locals;
+const sources = (await pool('role_app').query(`select nom, url, zone, to_char(lue_le,'YYYY-MM-DD') lue from app.sources_publiques order by zone, nom`)).rows;
+const parZone = Object.entries(Object.groupBy(sources, (s: any) => s.zone || '—'));
+const nbCalenda = (await pool('role_app').query(`select count(*)::int n from evenements where source = 'calenda' and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows[0].n;
+---
+<Page titre={t('sources.titre')}>
+  <h1>{t('sources.titre')}</h1>
+  <p class="chapeau">{t('sources.intro')}</p>
+  <h2>Calenda</h2>
+  <p>{t('sources.calenda', { n: nbCalenda })} <a href="https://calenda.org" rel="noopener">calenda.org</a></p>
+  {parZone.map(([zone, liste]) => (
+    <section>
+      <h2>{zone}</h2>
+      <ul class="simple-liste">
+        {(liste as any[]).map(s => <li><a href={s.url} rel="noopener">{s.nom || new URL(s.url).hostname}</a>{s.lue && <span class="note"> ({t('sources.lue', { date: dateLongue(langue, s.lue) })})</span>}</li>)}
+      </ul>
+    </section>
+  ))}
+  <p><a href="/signaler">{t('sources.signaler')}</a></p>
+</Page>

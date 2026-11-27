@@ -224,7 +224,7 @@
   "agenda.carte_sans_lieu_1": "1 événement sans lieu connu n'apparaît pas sur la carte.",
   "agenda.carte_en_ligne": "Les événements uniquement en ligne ne sont pas sur la carte.",
   "agenda.carte_legende": "",
-  "profil.couverture_courte": "Pendant le test, l'agenda couvre surtout les sciences humaines et sociales, en France et dans les pays voisins. Les autres disciplines arrivent : si tes sujets ne trouvent encore rien, c'est la couverture, pas toi.",
+  "profil.couverture_courte": "Pendant le test, l'agenda lit surtout les sciences humaines et sociales, à Lyon, Saint-Étienne, Grenoble, Clermont-Ferrand et Paris. La liste exacte des sources lues est publique : si tes sujets ne trouvent encore rien, c'est la couverture, pas toi.",
   "agenda.ailleurs_vide_n": "Tes {n} ponts n'ont rien trouvé pour l'instant.",
   "type.appel_revue": "Appel à articles (revue)",
   "agenda.appel_limite_titre": "Date limite : {date}",
@@ -236,5 +236,18 @@
   "partage.par_mail": "par mail",
   "partage.objet": "Un agenda des séminaires et colloques de recherche",
   "partage.texte": "Je l'utilise pour ne pas rater les séminaires, colloques et rencontres sur mes sujets. C'est gratuit, sans publicité : {url}",
-  "mail.lundi.partage": "Cet agenda peut servir à un collègue ou à un ami ? Transmets-le-lui"
+  "mail.lundi.partage": "Cet agenda peut servir à un collègue ou à un ami ? Transmets-le-lui",
+  "sources.titre": "Les sources lues",
+  "sources.intro": "Voici, en toute transparence, ce que l'agenda lit aujourd'hui. Si ta discipline ou ta ville y manque, ce n'est pas qu'il ne s'y passe rien : c'est que la source n'est pas encore lue. Signale-la et elle sera ajoutée.",
+  "sources.calenda": "L'agenda des sciences humaines et sociales, lu chaque jour : {n} événements à venir en viennent.",
+  "sources.lue": "lue le {date}",
+  "sources.signaler": "Signaler une source ou un événement manquant",
+  "nav.sources": "Sources lues",
+  "mail.suppression.objet": "Ton compte {nom} est supprimé",
+  "mail.suppression.texte": "Bonjour,\n\nTon compte {nom} et toutes tes données (profil, sujets, personnes suivies, avis, abonnement d'agenda) viennent d'être effacés. Les questions que tu avais envoyées restent, sans aucun lien avec toi.\n\nSi ce n'est pas toi qui l'as demandé, réponds simplement à ce mail.",
+  "erreur.introuvable": "Cette page n'existe pas (ou plus).",
+  "retours.signalements": "Événements et sources que tu as signalés",
+  "retours.statut.a_verifier": "À vérifier",
+  "retours.statut.ajoute": "Ajouté",
+  "retours.statut.refuse": "Non retenu"
 }

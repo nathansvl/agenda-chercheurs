@@ -1,0 +1,25 @@
+# Recalcul des vrais temps de train à chaque changement de service SNCF (mi-décembre, début juillet) et le 1er de chaque mois
+# pour suivre les ajustements. Horaires ouverts SNCF (GTFS), sans clé ; choix d'un mardi ordinaire à trois semaines.
+name: trains
+on:
+  schedule: [{ cron: '0 3 1 * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  trains:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm ci
+      - run: mkdir -p gtfs && curl -sL -o gtfs/gtfs.zip "https://www.data.gouv.fr/api/1/datasets/r/9ae758ec-cd7a-40cd-a890-bb3963224942"
+      - run: python collecte/temps_train.py gtfs gtfs/table.json
+      - run: node collecte/charger-trains.mjs gtfs/table.json
