@@ -41,8 +41,10 @@ jobs:
           node collecte/relire-sources.mjs travail/zone-sources/pages.json
           if node -e "process.exit(require('./travail/zone-sources/pages.json').pages.length ? 0 : 1)"; then
             (cd travail/zone-sources && claude -p "$(cat ../../collecte/consignes-extraction.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebFetch" --max-turns 60) || true
-            node -e "console.log(JSON.stringify(require('./travail/zone-sources/pages.json').pages.map(p => p.url)))" > travail/analysees.json
-            node collecte/relire-sources.mjs --analysees travail/analysees.json
+            if [ -s travail/zone-sources/evenements.json ]; then
+              node -e "console.log(JSON.stringify(require('./travail/zone-sources/pages.json').pages.map(p => p.url)))" > travail/analysees.json
+              node collecte/relire-sources.mjs --analysees travail/analysees.json
+            else echo "ATTENTION : l'extraction n'a rien produit ; les pages restent à analyser."; fi
           else echo "Aucune source n'a changé : rien à faire lire à l'IA cette semaine."; fi
       - name: Découverte de nouvelles sources (première semaine du mois) et personnes suivies (chaque semaine)
         run: |
