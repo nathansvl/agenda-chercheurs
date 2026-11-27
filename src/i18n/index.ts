@@ -11,7 +11,20 @@ export const NOMS_LANGUES: Record<Langue, string> = { fr: 'Français', en: 'Engl
 export const RELUES: Langue[] = ['fr', 'en'];
 
 // Clés ajoutées par lot de travail (src/i18n/lots/<lot>.<langue>.json) : fusionnées par-dessus le dictionnaire de base.
-const lots = import.meta.glob('./lots/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>;
+// Sous Vite (le site), import.meta.glob les embarque ; sous tsx (mail de la semaine, collecte), on lit le dossier.
+import fs from 'node:fs';
+function lireDossier(): Record<string, Record<string, string>> {
+  const dossier = new URL('./lots/', import.meta.url);
+  const r: Record<string, Record<string, string>> = {};
+  for (const f of fs.readdirSync(dossier).filter(f => f.endsWith('.json'))) r['./lots/' + f] = JSON.parse(fs.readFileSync(new URL(f, dossier), 'utf8'));
+  return r;
+}
+function lireLots(): Record<string, Record<string, string>> {
+  // Vite remplace cet appel littéral par les fichiers embarqués ; sous tsx il n'existe pas et lève une erreur.
+  try { return import.meta.glob('./lots/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>; }
+  catch { return lireDossier(); }
+}
+const lots = lireLots();
 const dicos: Record<Langue, Record<string, string>> = { fr: { ...fr }, en: { ...en }, de: { ...de }, es: { ...es }, it: { ...it } } as any;
 for (const [chemin, cles] of Object.entries(lots)) {
   const l = chemin.match(/\.(fr|en|de|es|it)\.json$/)?.[1] as Langue | undefined;
