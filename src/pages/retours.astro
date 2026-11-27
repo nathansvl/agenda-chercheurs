@@ -1,5 +1,6 @@
 ---
 import Page from '../layouts/Page.astro';
+import '../styles/fiche.css';
 import { commeUtilisateur } from '../lib/db';
 import { dateLongue } from '../i18n';
 const { t, user, langue } = Astro.locals;
@@ -7,25 +8,35 @@ if (!user) return Astro.redirect('/');
 const mes = await commeUtilisateur(user.id, async c => (await c.query(`select page, fonction, message, statut, reponse, version, to_char(cree_le,'YYYY-MM-DD') le from retours where user_id = $1 order by cree_le desc`, [user.id])).rows);
 const signales = await commeUtilisateur(user.id, async c => (await c.query(`select lien, note, statut, to_char(cree_le,'YYYY-MM-DD') le from signalements where user_id = $1 order by cree_le desc`, [user.id])).rows);
 const merci = Astro.url.searchParams.has('merci');
+// F05 : les questions posées depuis une fiche gardent leur événement (page « /agenda#e-<id> »).
+const idsEvt = [...new Set(mes.map(r => String(r.page).match(/^\/agenda#e-(.+)$/)?.[1]).filter(Boolean))] as string[];
+const demande = Astro.url.searchParams.get('evenement') ?? '';
+const evts = new Map<string, { titre: string; le: string }>((idsEvt.length || demande) ? (await commeUtilisateur(user.id, async c =>
+  (await c.query(`select id, titre, to_char(date_debut,'YYYY-MM-DD') le from evenements where id = any($1)`, [[...idsEvt, demande]])).rows)).map(r => [r.id, { titre: r.titre, le: r.le }]) : []);
+const evtDemande = demande ? evts.get(demande) ?? null : null;
 ---
 <Page titre={t('retours.titre')} courant="/retours">
   <h1>{t('retours.titre')}</h1>
   <p class="chapeau">{t('retours.intro')}</p>
+  <p class="note">{t('fiche.q_qui_repond')}</p>
   {merci && <p class="message ok" role="status">{t('aide.merci')}</p>}
   <form method="post" action="/api/retour">
     <input type="hidden" name="page" value="/retours">
     <input type="hidden" name="fonction" value="general">
-    <label class="champ" for="message">{t('retours.nouveau')}</label>
+    {evtDemande && <p class="message">{t('fiche.retours_contexte')} <strong>{evtDemande.titre}</strong> ({dateLongue(langue, evtDemande.le)})<input type="hidden" name="evenement" value={demande}></p>}
+    <label class="champ" for="message">{evtDemande ? t('fiche.q_champ') : t('retours.nouveau')}</label>
     <textarea id="message" name="message" required maxlength="2000"></textarea>
     <div><button class="bouton" type="submit">{t('aide.envoyer')}</button></div>
   </form>
-  <h2>{t('retours.titre')}</h2>
+  <h2>{t('fiche.retours_envoyes')}</h2>
   {mes.length === 0 ? <p class="vide">{t('retours.aucun')}</p> : (
     <ol class="frise">
       {mes.map(r => (
         <li class="evt" style="grid-template-columns:1fr">
           <div class="quoi">
-            <p class="meta"><span>{dateLongue(langue, r.le)}</span><span class="etiquette">{t('retours.statut.' + r.statut)}</span></p>
+            <p class="meta"><span>{dateLongue(langue, r.le)}</span><span class="statut-retour">{t('retours.statut.' + r.statut)}</span></p>
+            {(() => { const id = String(r.page).match(/^\/agenda#e-(.+)$/)?.[1]; if (!id) return null; const ev = evts.get(id);
+              return <p class="note">{t('fiche.retours_a_propos')} {ev ? <><a href={`/agenda?vue=liste#e-${encodeURIComponent(id)}`}>{ev.titre}</a> ({dateLongue(langue, ev.le)})</> : t('fiche.retours_evt_passe')}</p>; })()}
             <p class="resume">{r.message}</p>
             {r.reponse && <p class="message ok">{r.reponse}</p>}
           </div>
@@ -37,7 +48,7 @@ const merci = Astro.url.searchParams.has('merci');
     <>
       <h2>{t('retours.signalements')}</h2>
       <ul class="simple-liste">
-        {signales.map(x => <li>{dateLongue(langue, x.le)} : {x.lien.startsWith('http') ? <a href={x.lien} rel="noopener">{x.lien}</a> : x.note.slice(0, 120)} <span class="etiquette">{t('retours.statut.' + x.statut)}</span></li>)}
+        {signales.map(x => <li>{dateLongue(langue, x.le)} : {x.lien.startsWith('http') ? <a href={x.lien} rel="noopener">{x.lien}</a> : x.note.slice(0, 120)} <span class="statut-retour">{t('retours.statut.' + x.statut)}</span></li>)}
       </ul>
     </>
   )}

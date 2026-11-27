@@ -21,5 +21,9 @@ export const POST: APIRoute = async (ctx) => {
   // Retour seulement vers une page du site (jamais une adresse extérieure).
   const retour = String(f.get('retour') ?? '');
   const sur = retour.startsWith('/') && !retour.startsWith('//') && !retour.includes(String.fromCharCode(92)) ? retour : '/agenda';
-  return ctx.redirect(sur + '#e-' + encodeURIComponent(id));
+  // Sans JavaScript, un écart affiche en haut de l'agenda « Événement écarté. Annuler » (F04).
+  const u = new URL(sur, 'http://x');
+  u.searchParams.delete('ecarte');
+  if (etat === 'pas_pour_moi' && u.pathname === '/agenda' && !u.searchParams.has('ecartes')) { u.searchParams.set('ecarte', id); return ctx.redirect(u.pathname + u.search + '#annonce-ecart'); }
+  return ctx.redirect(u.pathname + u.search + '#e-' + encodeURIComponent(id));
 };

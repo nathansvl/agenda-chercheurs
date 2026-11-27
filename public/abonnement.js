@@ -1,0 +1,57 @@
+// F06 : copier l'adresse d'agenda (avec confirmation), la préparer ou la changer sans recharger la page.
+// Sans JavaScript, le formulaire part normalement et la page revient sur le panneau.
+(() => {
+  if (window.__abonnement) return;
+  window.__abonnement = true;
+  const annoncer = (zone, texte) => {
+    const e = zone && zone.querySelector('[data-abonnement-etat]');
+    if (!e) return;
+    e.textContent = '';
+    setTimeout(() => { e.textContent = texte; }, 60);
+  };
+
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest && ev.target.closest('[data-copier]');
+    if (!b) return;
+    const zone = b.closest('[data-abonnement]');
+    const champ = document.getElementById(b.dataset.copier);
+    const etat = zone && zone.querySelector('[data-copie-etat]');
+    try {
+      await navigator.clipboard.writeText(champ.value);
+      if (etat) { etat.textContent = ''; setTimeout(() => { etat.textContent = b.dataset.ok; }, 60); }
+    } catch {
+      champ.focus(); champ.select();
+      if (etat) etat.textContent = b.dataset.echec;
+    }
+  });
+
+  document.addEventListener('submit', async (ev) => {
+    const form = ev.target.closest && ev.target.closest('form[data-abonnement-form]');
+    if (!form) return;
+    ev.preventDefault();
+    const bouton = ev.submitter || form.querySelector('button');
+    // Changer d'adresse se confirme d'un second appui : l'ancienne cessera de marcher.
+    if (bouton && bouton.dataset.confirmer && !bouton.dataset.arme) {
+      bouton.dataset.arme = '1';
+      bouton.dataset.texte = bouton.textContent;
+      bouton.textContent = bouton.dataset.confirmer;
+      setTimeout(() => { if (bouton.isConnected) { delete bouton.dataset.arme; bouton.textContent = bouton.dataset.texte; } }, 8000);
+      return;
+    }
+    const zone = form.closest('[data-abonnement]');
+    const action = new FormData(form).get('action');
+    try {
+      const r = await fetch(form.getAttribute('action'), { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      if (!r.ok) throw new Error();
+      const page = await fetch(location.pathname + location.search, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+      const doc = new DOMParser().parseFromString(await page.text(), 'text/html');
+      const neuf = doc.querySelector('[data-abonnement]');
+      if (!neuf || !zone) throw new Error();
+      zone.innerHTML = neuf.innerHTML;
+      zone.querySelector('[data-premier-lien]')?.focus();
+      annoncer(zone, action === 'renouveler' ? (zone.querySelector('[data-abonnement-etat]')?.dataset.change || '') : (zone.querySelector('[data-abonnement-etat]')?.dataset.pret || ''));
+    } catch {
+      HTMLFormElement.prototype.submit.call(form);
+    }
+  });
+})();

@@ -5,12 +5,49 @@ import { NOM } from './marque';
 
 export const hacher = (jeton: string) => crypto.createHash('sha256').update(jeton).digest('hex');
 
+const envVar = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
+
+// F06 : l'adresse se réaffiche sans être stockée en clair. Le jeton est dérivé (HMAC) d'une clé du serveur, de la personne
+// et de l'instant de création ; la base ne garde que son haché, qui reste seul juge à la lecture du calendrier.
+// Changer d'adresse change l'instant, donc le jeton : l'ancienne adresse cesse de marcher.
+function deriver(userId: string, ms: string) {
+  const secret = envVar('BETTER_AUTH_SECRET');
+  if (!secret) throw new Error('BETTER_AUTH_SECRET manquant');
+  const cle = crypto.createHash('sha256').update('agenda-ics|' + secret).digest();
+  return crypto.createHmac('sha256', cle).update(`${userId}|${ms}`).digest('base64url').slice(0, 32);
+}
+
 export async function nouveauJetonAgenda(userId: string) {
-  const jeton = crypto.randomBytes(24).toString('base64url');
+  const ms = String(Date.now());
+  const jeton = deriver(userId, ms);
   await commeUtilisateur(userId, c => c.query(
-    `insert into jetons_agenda (user_id, jeton_hash) values ($1, $2) on conflict (user_id) do update set jeton_hash = $2, cree_le = now()`,
-    [userId, hacher(jeton)]));
+    `insert into jetons_agenda (user_id, jeton_hash, cree_le) values ($1, $2, 'epoch'::timestamptz + $3::bigint * interval '1 millisecond')
+     on conflict (user_id) do update set jeton_hash = $2, cree_le = excluded.cree_le`,
+    [userId, hacher(jeton), ms]));
   return jeton;
+}
+
+/** Jeton actuel, recalculé ; null si aucune adresse, ou si elle date d'avant la dérivation (jeton aléatoire, impossible à réafficher). */
+export async function jetonAgenda(userId: string): Promise<{ jeton: string | null; existe: boolean }> {
+  const r = await commeUtilisateur(userId, async c => (await c.query(
+    `select jeton_hash, round(extract(epoch from cree_le) * 1000)::bigint::text ms from jetons_agenda where user_id = $1`, [userId])).rows[0]);
+  if (!r) return { jeton: null, existe: false };
+  const jeton = deriver(userId, r.ms);
+  return { jeton: hacher(jeton) === r.jeton_hash ? jeton : null, existe: true };
+}
+
+/** Liens d'ajout pour chaque calendrier, à partir de l'origine du site. */
+export function liensAgenda(origine: string, jeton: string) {
+  const https = `${origine}/api/agenda/${jeton}.ics`;
+  const webcal = https.replace(/^https?/, 'webcal');
+  const nom = encodeURIComponent(NOM);
+  return {
+    adresse: https,
+    google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`,
+    apple: webcal,
+    outlook: `https://outlook.office.com/calendar/0/addfromweb?url=${encodeURIComponent(https)}&name=${nom}`,
+    outlookPerso: `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(https)}&name=${nom}`,
+  };
 }
 
 const echapper = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');

@@ -1,0 +1,57 @@
+---
+// F06 : ajouter son agenda à Google Agenda, au Calendrier Apple ou à Outlook, depuis l'agenda comme depuis les réglages.
+// L'adresse se réaffiche et se copie à tout moment ; la changer est un geste à part, explicite.
+import '../styles/fiche.css';
+import { jetonAgenda, liensAgenda } from '../lib/agenda-ics';
+interface Props { retour: string; }
+const { retour } = Astro.props;
+const { t, user } = Astro.locals;
+const { jeton, existe } = user ? await jetonAgenda(user.id) : { jeton: null, existe: false };
+const liens = jeton ? liensAgenda(Astro.url.origin, jeton) : null;
+const id = 'adresse-agenda-' + Math.random().toString(36).slice(2, 8);
+---
+<div class="ajout-cal" data-abonnement data-maj="abonnement">
+  <p class="ajout-cal-intro">{t('fiche.cal_intro')}</p>
+  {liens ? (
+    <>
+      <ul class="cal-boutons" role="list">
+        <li>
+          <a class="bouton" href={liens.google} rel="noopener" data-premier-lien>Google Agenda</a>
+          <p class="note">{t('fiche.cal_google')}</p>
+        </li>
+        <li>
+          <a class="bouton" href={liens.apple}>{t('fiche.cal_apple_nom')}</a>
+          <p class="note">{t('fiche.cal_apple')}</p>
+        </li>
+        <li>
+          <a class="bouton" href={liens.outlook} rel="noopener">Outlook</a>
+          <p class="note">{t('fiche.cal_outlook')} <a href={liens.outlookPerso} rel="noopener">Outlook.com</a>.</p>
+        </li>
+      </ul>
+      <p class="note">{t('fiche.cal_autre')}</p>
+      <div class="adresse-agenda">
+        <label class="sr" for={id}>{t('fiche.cal_adresse')}</label>
+        <input id={id} type="text" readonly value={liens.adresse} data-adresse>
+        <button class="bouton discret" type="button" style="margin:0" data-copier={id} data-ok={t('profil.copie')} data-echec={t('fiche.cal_copie_echec')}>{t('profil.copier')}</button>
+      </div>
+      <p class="etat-copie" role="status" aria-live="polite" data-copie-etat></p>
+      <p class="note">{t('fiche.cal_secret')}</p>
+      <form method="post" action="/api/abonnement" data-abonnement-form>
+        <input type="hidden" name="action" value="renouveler">
+        <input type="hidden" name="retour" value={retour}>
+        <button class="bouton discret" type="submit" data-confirmer={t('fiche.cal_changer_confirmer')}>{t('fiche.cal_changer')}</button>
+      </form>
+    </>
+  ) : (
+    <>
+      {existe && <p class="note">{t('fiche.cal_ancienne')}</p>}
+      <form method="post" action="/api/abonnement" data-abonnement-form>
+        <input type="hidden" name="action" value={existe ? 'renouveler' : 'creer'}>
+        <input type="hidden" name="retour" value={retour}>
+        <button class="bouton" type="submit" style="margin:0">{t('fiche.cal_preparer')}</button>
+      </form>
+    </>
+  )}
+  <p class="sr" role="status" aria-live="polite" data-abonnement-etat data-pret={t('fiche.cal_pret')} data-change={t('fiche.cal_change')} data-erreur={t('aide.erreur')}></p>
+</div>
+<script is:inline src="/abonnement.js" defer></script>

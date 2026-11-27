@@ -1,0 +1,117 @@
+/* Lot « fiche et agenda » du test d'ergonomie (F04 F05 F06 F08 F10 F18 F19 F20), dans la direction DA6 et la motion M5.
+   Motion : transform et opacity seulement, cubic-bezier(.3,0,.2,1), rien quand l'appareil demande moins de mouvement. */
+
+/* F20 : titres rétablis (h1, h2 pour les mois, h3 pour les fiches), avec l'allure d'avant */
+.mois > h2.titre-mois { font: 700 14px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--encre);
+  margin: 0 0 8px; padding-block-end: 8px; border-block-end: 2px solid var(--encre); }
+.evt .quoi h3.titre-evt { font: 700 26px/1.12 var(--sans); letter-spacing: -.015em; margin: 0; text-wrap: balance; }
+.evt.fort .quoi h3.titre-evt { font-size: 32px; }
+.evt .quoi h3.titre-evt a { color: var(--encre); text-decoration: none; }
+.evt .quoi h3.titre-evt a:hover { text-decoration: underline; }
+@media (max-width: 600px) {
+  .evt .quoi h3.titre-evt { font-size: 21px; }
+  .evt.fort .quoi h3.titre-evt { font-size: 24px; }
+}
+/* F19 : le titre mène au site de l'organisateur, et le dit */
+svg.externe { display: inline-block; inline-size: .55em; block-size: .55em; margin-inline-start: .3em; vertical-align: .15em;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.liens-evt svg.externe { inline-size: 11px; block-size: 11px; vertical-align: 0; }
+
+/* Tête de fiche : type et marque « Écarté » */
+.evt .tete-evt { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0; }
+.evt .tete-evt .type-evt { margin: 0; }
+.marque-ecarte { font: 700 11px/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; padding: 3px 7px;
+  border: 2px solid var(--encre); color: var(--encre); }
+.evt.ecarte .quoi > p.tete-evt { opacity: 1; }
+.quand .en-cours { color: var(--t-seminaire); }
+
+/* F19 : boutons d'avis de largeur fixe, sur une ligne ; la coche ne décale rien */
+.evt .avis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-inline-size: 560px; }
+.evt .avis button { display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.15;
+  min-height: 40px; padding: 4px 8px; white-space: normal; }
+.evt .avis button:not(.pas_pour_moi)[aria-pressed="true"]::before { flex: none; }
+@media (max-width: 600px) {
+  .evt .avis { gap: 6px; }
+  .evt .avis button { font-size: 13px; min-height: 44px; padding: 4px 6px; }
+  .evt .avis button:not(.pas_pour_moi)[aria-pressed="true"]::before { margin-inline-end: 5px; }
+}
+
+/* F10 : un nom d'intervenant se suit d'un geste */
+form.qui { margin: 0; font-weight: 600; line-height: 1.6; }
+.nom-suivre { font: inherit; color: var(--encre); background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.nom-suivre:hover { text-decoration-style: solid; }
+.nom-suivre .pastille { display: inline-block; margin-inline-start: 6px; padding: 2px 6px; font: 700 11px/1.2 var(--sans);
+  letter-spacing: .06em; text-transform: uppercase; border: 1.5px solid var(--encre); vertical-align: 1px; text-decoration: none; }
+.nom-suivre[aria-pressed="true"] .pastille { background: var(--t-seminaire); border-color: var(--t-seminaire); color: var(--papier); }
+
+/* F19 : résumé replié au-delà de quelques lignes */
+.resume-pli { display: grid; gap: 4px; }
+.resume-pli details > summary { cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; inline-size: max-content; }
+.resume-pli details[open] > summary { margin-block-end: 4px; }
+
+.liens-evt .poser-question { font-weight: 600; }
+
+/* Barre d'outils de l'agenda : filtres, écartés, calendrier */
+.barre-agenda { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-block-end: 8px; }
+.barre-agenda .filtres-rapides { margin: 0; }
+.js .sans-js { display: none; }
+.outils-agenda { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.lien-ecartes { font-weight: 600; }
+details.ajout-cal-pli > summary { list-style: none; margin: 0; min-height: 40px; }
+details.ajout-cal-pli > summary::-webkit-details-marker { display: none; }
+details.ajout-cal-pli[open] { flex: 1 1 100%; }
+.ajout-cal-panneau { margin-block-start: 12px; padding: 16px; border: 2px solid var(--encre); background: var(--carte); }
+.ajout-cal .ajout-cal-intro { font-weight: 600; }
+.cal-boutons { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.cal-boutons .bouton { margin: 0; inline-size: 100%; justify-content: center; }
+.cal-boutons .note { margin: 6px 0 0; }
+.ajout-cal .adresse-agenda input { font-size: 14px; }
+.etat-copie { margin: 6px 0 0; font-weight: 600; min-block-size: 1.5em; }
+.nb-resultats { margin: 0 0 8px; font-weight: 600; }
+.bandeau-ecartes { margin-block: 8px 16px; }
+.barre-ecarte-form { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0; }
+/* Le repli d'une fiche ne doit pas faire défiler la page (ancrage du défilement désactivé dans la liste) */
+#resultats, #resultats * { overflow-anchor: none; }
+#resultats { transition: opacity 160ms cubic-bezier(.3,0,.2,1); }
+#resultats[aria-busy="true"] { opacity: .55; }
+
+/* F04 : la fiche écartée se replie sur place en une ligne « Événement écarté. Annuler » */
+.evt.replie { display: block; padding-block: 12px; }
+.barre-ecarte { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 14px;
+  background: var(--carte); border-inline-start: 6px solid var(--encre); font-weight: 600; }
+.barre-ecarte button { margin: 0; min-height: 40px; }
+
+/* F18 : onglets jamais coupés ; sur téléphone ils défilent, et un fondu au bord le signale */
+.vues a { white-space: nowrap; }
+.vues-nav { position: relative; }
+@media (max-width: 600px) {
+  .vues { scroll-snap-type: x proximity; }
+  .vues li { scroll-snap-align: start; }
+  .vues-nav::after { content: ""; position: absolute; inset-block: 0; inset-inline-end: -16px; inline-size: 40px; pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--papier)); opacity: 0; transition: opacity 160ms cubic-bezier(.3,0,.2,1); }
+  .vues-nav.deborde:not(.au-bout)::after { opacity: 1; }
+}
+.plus-loin-indice { margin-block: 8px 24px; }
+
+/* F05 : boîte de question sur un événement */
+dialog.dialogue-question { inline-size: min(560px, calc(100% - 32px)); max-block-size: calc(100% - 32px); border: 2px solid var(--encre);
+  background: var(--papier); color: var(--encre); padding: 24px; }
+dialog.dialogue-question::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.dialogue-question h2 { margin: 0 0 12px; font-size: 24px; }
+dialog.dialogue-question .dq-evt { font-size: 16px; }
+dialog.dialogue-question label.champ { margin-block-start: 12px; }
+.dq-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
+dialog.dialogue-question .etat { margin: 10px 0 0; font-weight: 600; }
+details.question .qui-repond { margin: 8px 0 0; }
+/* F05 : statut d'une question bien visible dans « Mes questions et retours » */
+.statut-retour { font: 700 12px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border: 2px solid var(--encre); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .barre-ecarte { animation: fiche-apparait 220ms cubic-bezier(.3,0,.2,1) both; }
+  .ajout-cal-pli[open] .ajout-cal-panneau { animation: fiche-glisse 240ms cubic-bezier(.3,0,.2,1) both; }
+  dialog.dialogue-question[open] { animation: fiche-glisse 240ms cubic-bezier(.3,0,.2,1) both; }
+  .nom-suivre[aria-pressed="true"] .pastille { animation: fiche-apparait 220ms cubic-bezier(.3,0,.2,1) both; }
+}
+@keyframes fiche-apparait { from { opacity: 0; } }
+@keyframes fiche-glisse { from { opacity: 0; transform: translateY(8px); } }

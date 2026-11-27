@@ -1,0 +1,25 @@
+---
+// F05 : une question sur un événement précis, posée depuis sa fiche, déjà rattachée à l'événement.
+// Une seule boîte pour toute la page, remplie par avis.js ; sans JavaScript, le lien de la fiche mène à « Mes questions et retours ».
+import '../styles/fiche.css';
+const { t } = Astro.locals;
+---
+<dialog class="dialogue-question" id="dialogue-question" aria-labelledby="dq-titre" data-zone-question="q-evenement">
+  <form method="post" action="/api/retour" id="q-evenement" data-question>
+    <h2 id="dq-titre">{t('fiche.q_titre')}</h2>
+    <p class="dq-evt">{t('fiche.q_a_propos')} <strong data-dq-titre></strong> <span class="note" data-dq-date></span></p>
+    <p class="note">{t('fiche.q_qui_repond')}</p>
+    <p class="note">{t('fiche.q_organisateur')} <a href="#" rel="noopener" data-dq-lien>{t('agenda.source')}</a>.</p>
+    <input type="hidden" name="page" value="/agenda">
+    <input type="hidden" name="fonction" value="evenement">
+    <input type="hidden" name="evenement" value="" data-dq-id>
+    <label class="champ" for="dq-texte">{t('fiche.q_champ')}</label>
+    <textarea id="dq-texte" name="message" required maxlength="2000"></textarea>
+    <div class="dq-actions">
+      <button class="bouton" type="submit" style="margin:0">{t('aide.envoyer')}</button>
+      <button class="bouton discret" type="button" style="margin:0" data-dq-fermer>{t('fiche.fermer')}</button>
+    </div>
+    <p class="etat" role="status" aria-live="polite" data-encours={t('aide.envoi_en_cours')} data-merci={t('fiche.q_merci')} data-erreur={t('aide.erreur')}></p>
+    <p class="note dq-suivi" hidden><a href="/retours">{t('fiche.q_voir')}</a></p>
+  </form>
+</dialog>
