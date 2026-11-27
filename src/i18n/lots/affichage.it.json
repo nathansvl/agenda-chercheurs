@@ -1,0 +1,18 @@
+{
+  "accueil.bouton": "Ricevi il mio link",
+  "profil.supprimer": "Elimina il mio account e i miei dati",
+  "type.appel_soumettre": "Mi candido",
+  "agenda.cal.legende": "Spunta: ci vai. In corsivo: una scadenza. Passa sopra un titolo (o vai sul giorno con la tastiera) per leggerlo per intero.",
+  "agenda.cal.legende_toucher": "Spunta: ci vai. In corsivo: una scadenza. Tocca un giorno per vedere i suoi eventi nell'elenco sotto il calendario.",
+  "agenda.ailleurs_vide_1": "Il tuo ponte non ha ancora trovato nulla.",
+  "retours.qui_repond": "Ti risponde il gruppo di Aux aguets (non gli organizzatori), di solito entro 48 ore, proprio qui.",
+  "duree.min": "{m} min",
+  "duree.h": "{h} h",
+  "duree.hm": "{h} h {m} min",
+  "ponct.deux_points": ": ",
+  "erreur.accueil": "Torna alla pagina iniziale",
+  "agenda.carte.sans_carte": "La mappa non può essere mostrata in questo browser: ecco i suoi eventi in elenco.",
+  "fiche.nb_carte_1": "1 evento sulla mappa",
+  "fiche.nb_carte_n": "{n} eventi sulla mappa",
+  "fiche.ecartes_ailleurs": "Altri eventi scartati ({n}) sono in un'altra vista:"
+}

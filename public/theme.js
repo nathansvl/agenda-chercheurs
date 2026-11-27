@@ -3,6 +3,8 @@
 (() => {
   const b = document.querySelector('[data-theme-bouton]');
   if (!b) return;
+  // A40 : sans JavaScript le bouton ne servirait à rien ; il n'apparaît qu'ici.
+  b.hidden = false;
   const racine = document.documentElement;
   const sombre = () => racine.dataset.theme ? racine.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const peindre = () => {
@@ -27,10 +29,16 @@
   peindre();
 })();
 
-// Menu des langues : se ferme à Échap ou au clic ailleurs.
+// Menu des langues : se ferme à Échap (où que soit le focus), au clic ailleurs, ou quand le focus en sort (A16).
 (() => {
   const m = document.querySelector('details.langues');
   if (!m) return;
   document.addEventListener('click', ev => { if (m.open && !m.contains(ev.target)) m.open = false; });
-  m.addEventListener('keydown', ev => { if (ev.key === 'Escape' && m.open) { m.open = false; m.querySelector('summary').focus(); } });
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape' || !m.open) return;
+    const dedans = m.contains(document.activeElement);
+    m.open = false;
+    if (dedans) m.querySelector('summary').focus();
+  });
+  m.addEventListener('focusout', ev => { if (m.open && ev.relatedTarget && !m.contains(ev.relatedTarget)) m.open = false; });
 })();

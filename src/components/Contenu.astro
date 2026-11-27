@@ -1,9 +1,12 @@
 ---
 // Pages de texte long, une version par langue ; à défaut, le français.
+import { typoFrHtml } from '../i18n';
 interface Props { nom: string; }
 const { nom } = Astro.props;
 const { langue } = Astro.locals;
 const fichiers = import.meta.glob('../contenu/*.html', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-const html = fichiers[`../contenu/${nom}.${langue}.html`] ?? fichiers[`../contenu/${nom}.fr.html`] ?? '';
+const brut = fichiers[`../contenu/${nom}.${langue}.html`] ?? fichiers[`../contenu/${nom}.fr.html`] ?? '';
+// A26 : espaces fines insécables du français, posées au rendu (les fichiers restent écrits simplement).
+const html = fichiers[`../contenu/${nom}.${langue}.html`] && langue !== 'fr' ? brut : typoFrHtml(brut);
 ---
 <div class="texte-long" set:html={html} />

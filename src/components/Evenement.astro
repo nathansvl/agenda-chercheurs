@@ -1,7 +1,7 @@
 ---
 import '../styles/fiche.css';
 import { estRevue, nomPresent, normaliser, type Trie } from '../lib/tri';
-import { dureeLisible } from '../lib/lieux';
+import { dureeLisible, lieuLisible, prixCourt } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
 import { jourMois, dateLongue, nomDiscipline } from '../i18n';
 
@@ -21,14 +21,10 @@ const quand = appel && e.date_limite ? e.date_limite : enCours ? e.date_fin! : e
 const { jour, mois } = jourMois(langue, quand);
 const annee = quand.slice(0, 4);
 const anneeAffichee = annee !== ajd.slice(0, 4);
-const heure = !appel && e.heure_debut ? (e.heure_fin ? `${e.heure_debut} - ${e.heure_fin}` : e.heure_debut) : '';
-// F19 : lieu sans doublon (la ville est souvent déjà dans le lieu) et sans les accents perdus les plus courants de la source.
-const ACCENTS: [RegExp, string][] = [[/\bBatiment\b/g, 'Bâtiment'], [/\bbatiment\b/g, 'bâtiment'], [/\bAmphitheatre\b/g, 'Amphithéâtre'], [/\bUniversite\b/g, 'Université'], [/\bEcole\b/g, 'École'], [/\bSalle des fetes\b/g, 'Salle des fêtes']];
-const corriger = (s: string) => ACCENTS.reduce((x, [re, par]) => x.replace(re, par), s);
-const morceauxLieu = [...new Map(corriger(e.lieu).split(/\s*,\s*/).filter(Boolean).map(m => [normaliser(m), m])).values()];
-const lieuBrut = morceauxLieu.join(', ');
-const villeDeja = !e.ville || normaliser(lieuBrut).includes(normaliser(e.ville));
-const lieu = e.en_ligne ? t('agenda.en_ligne') : [lieuBrut, villeDeja ? '' : e.ville].filter(Boolean).join(', ');
+// Recommandation du test d'affichage : une fin égale au début (« 12:15 - 12:15 ») n'affiche que le début.
+const heure = !appel && e.heure_debut ? (e.heure_fin && e.heure_fin !== e.heure_debut ? `${e.heure_debut} - ${e.heure_fin}` : e.heure_debut) : '';
+// F19 : lieu sans doublon (la ville est souvent déjà dans le lieu) et sans les accents perdus (lieux.ts, commun avec le mail, A32).
+const lieu = e.en_ligne ? t('agenda.en_ligne') : lieuLisible(e.lieu, e.ville);
 const raisonsMot = e.raisons.filter(r => r.genre === 'mot');
 const raisonsPers = e.raisons.filter(r => r.genre === 'personne');
 const pont = e.raisons.find(r => r.genre === 'pont');
@@ -38,9 +34,10 @@ const boutons = appel
   : [['interesse', 'agenda.interesse'], ['jyvais', 'agenda.jyvais'], ['pas_pour_moi', 'agenda.pas_pour_moi']] as const;
 const idTitre = `t-${e.id}`;
 const trajet = appel ? '' : e.minutes == null ? '' : e.minutesMax
-  ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes), max: dureeLisible(e.minutesMax) })
-  : t('agenda.trajet', { duree: dureeLisible(e.minutes) });
-const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? e.prix : e.gratuit === false ? t('acces.payant') : t('acces.prix_inconnu');
+  ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes, t), max: dureeLisible(e.minutesMax, t) })
+  : t('agenda.trajet', { duree: dureeLisible(e.minutes, t) });
+// A04 : un prix recopié long est coupé à la fin d'un mot (« … »), et n'est plus en gras au-delà de 40 caractères.
+const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? prixCourt(e.prix) : e.gratuit === false ? t('acces.payant') : t('acces.prix_inconnu');
 const visio = e.en_ligne ? t('acces.en_ligne') : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : t('acces.visio_inconnu');
 const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge }) : '';
 // F19 : une journée d'étude n'est pas un colloque ; on le lit dans le titre recopié de la source.
@@ -60,14 +57,17 @@ const morceaux = e.intervenants ? decouperIntervenants(e.intervenants) : [];
 const aDesNoms = morceaux.some(m => m.nom);
 const estSuivi = (nom: string) => suivies.some(n => normaliser(n) === normaliser(nom) || nomPresent(nom, n));
 const dateQuestion = dateLongue(langue, appel && e.date_limite ? e.date_limite : e.prochaine);
+const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
 <li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 }]} id={`e-${e.id}`}>
   <div class="quand">
-    {appel && <span class="sem">{t('agenda.appel_limite')}</span>}
-    {enCours && <span class="sem en-cours">{t('fiche.en_cours_jusqua')}</span>}
-    <span class="jour">{jour}</span>
-    <span class="sem">{mois}{anneeAffichee && ` ${annee}`}</span>
-    {heure && <span class="heure">{heure}</span>}
+    {/* Recommandation du test d'affichage : la date est lue en entier, les chiffres d'affiche ne sont pas lus un à un. */}
+    <span class="sr">{dateLue}</span>
+    {appel && <span class="sem" aria-hidden="true">{t('agenda.appel_limite')}</span>}
+    {enCours && <span class="sem en-cours" aria-hidden="true">{t('fiche.en_cours_jusqua')}</span>}
+    <span class="jour" aria-hidden="true">{jour}</span>
+    <span class="sem" aria-hidden="true">{mois}{anneeAffichee && ` ${annee}`}</span>
+    {heure && <span class="heure" aria-hidden="true">{heure}</span>}
   </div>
   <div class="quoi">
     <p class="tete-evt">
@@ -85,7 +85,7 @@ const dateQuestion = dateLongue(langue, appel && e.date_limite ? e.date_limite :
       {!enCours && futures.length <= 1 && e.date_fin && e.date_fin !== e.date_debut && !appel && <li>{t('agenda.jusqua', { date: dateLongue(langue, e.date_fin) })}</li>}
     </ul>
     <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
-      <li>{prix}</li>
+      <li class:list={{ 'acces-long': prix.length > 40 }}>{prix}</li>
       <li>{visio}</li>
       {jauge && <li>{jauge}</li>}
     </ul>
@@ -119,8 +119,8 @@ const dateQuestion = dateLongue(langue, appel && e.date_limite ? e.date_limite :
         : <button type="submit" name="valeur" value={v} class={v} aria-pressed={String(e.avis === v)}>{t(cle)}</button>)}
     </form>
     <p class="liens-evt">
-      <a href={e.lien} rel="noopener">{t('agenda.source')}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg></a>
-      <a href={`/retours?evenement=${encodeURIComponent(e.id)}#message`} class="poser-question" data-question-evt={e.id} data-titre={e.titre} data-date={dateQuestion} data-lien={e.lien}>{t('fiche.poser_question')}</a>
+      <a href={e.lien} rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg></a>
+      <a href={`/retours?evenement=${encodeURIComponent(e.id)}#message`} class="poser-question" aria-describedby={idTitre} data-question-evt={e.id} data-titre={e.titre} data-date={dateQuestion} data-lien={e.lien}>{t('fiche.poser_question')}</a>
       {e.verifie_le && <span>{t('agenda.verifie', { date: dateLongue(langue, e.verifie_le) })}</span>}
     </p>
   </div>

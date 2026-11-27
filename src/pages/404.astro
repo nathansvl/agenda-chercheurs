@@ -1,8 +1,11 @@
 ---
 import Page from '../layouts/Page.astro';
-const { t } = Astro.locals;
+const { t, user } = Astro.locals;
 ---
 <Page titre={t('erreur.titre')}>
   <h1>{t('erreur.introuvable')}</h1>
-  <p><a href="/">{t('nav.agenda')}</a></p>
+  {/* A39 : sans session, l'accueil et l'explication ; l'agenda pour les comptes connectés. */}
+  <ul class="simple-liste" role="list">
+    {user ? <li><a href="/agenda">{t('nav.agenda')}</a></li> : <><li><a href="/">{t('erreur.accueil')}</a></li><li><a href="/comment-ca-marche">{t('nav.comment')}</a></li></>}
+  </ul>
 </Page>

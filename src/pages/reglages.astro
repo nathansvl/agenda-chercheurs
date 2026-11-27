@@ -66,7 +66,7 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
             <fieldset>
               <legend class="sr">{source}</legend>
               <div class="choix-liste">
-                {liste!.map(p => <label><input type="checkbox" name="pont" value={p.id} checked={p.garde}>{p.equivalent} <span class="note">({nomDiscipline(t, p.discipline)})</span></label>)}
+                {liste!.map(p => <label><input type="checkbox" name="pont" value={p.id} checked={p.garde}><span class="pont-texte"><span lang="fr">{p.equivalent}</span> <span class="note">({nomDiscipline(t, p.discipline)})</span></span></label>)}
               </div>
             </fieldset>
             <input type="hidden" name="vus" value={liste!.map(p => p.id).join(',')}>
@@ -102,7 +102,7 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
     <h2 id="compte">{t('reglages.compte')}</h2>
     <FormProfil profil={profil} action="/reglages#compte" section="compte" enregistre={ok === 'compte'} />
     <h3 id="donnees">{t('profil.donnees_titre')}</h3>
-    <p><a href="/api/export">{t('profil.exporter')}</a></p>
+    <p class="lien-seul"><a href="/api/export">{t('profil.exporter')}</a></p>
     <details class="supprimer-compte" open={mauvaisMot}>
       <summary>{t('reglages.supprimer_titre')}</summary>
       {mauvaisMot && <p class="message erreur" role="alert">{t('profil.supprimer_mauvais_mot')}</p>}
@@ -117,13 +117,16 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
 </Page>
 <style>
   .sommaire-reglages ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .sommaire-reglages a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 2px solid var(--encre); color: var(--encre); text-decoration: none; font-weight: 600; }
+  .sommaire-reglages a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 2px solid var(--encre); color: var(--encre); text-decoration: none; font-weight: 600; }
   .sommaire-reglages a:hover { background: var(--encre); color: var(--papier); }
   .section-reglages { border-block-start: 2px solid var(--encre); margin-block-start: 48px; scroll-margin-block-start: 16px; }
   .section-reglages > h2 { margin-block-start: 20px; scroll-margin-block-start: 16px; }
   .pont-groupe { border-block-end: 1px solid var(--filet); }
   .pont-groupe > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 8px; }
   .pont-groupe fieldset { margin-block: 0 16px; }
+  /* A09 : le libellé et sa discipline forment un seul bloc qui passe à la ligne, jamais une colonne à part qui déborde. */
+  .pont-groupe .choix-liste { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px 20px; }
+  .pont-texte { min-inline-size: 0; overflow-wrap: break-word; }
   .supprimer-compte { margin-block-start: 32px; }
   .supprimer-compte > summary { cursor: pointer; color: var(--erreur); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 </style>

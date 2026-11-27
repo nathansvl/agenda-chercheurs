@@ -4,7 +4,7 @@
 // et la liste complète du mois sous la grille.
 import Evenement from './Evenement.astro';
 import type { Trie } from '../lib/tri';
-import { dateLongue } from '../i18n';
+import { dateLongue, nomMois as nomMoisI18n, moisCourt } from '../i18n';
 
 interface Props { evenements: Trie[]; retour: string; }
 const { evenements, retour } = Astro.props;
@@ -46,7 +46,7 @@ while (cases.length % 7) cases.push(null);
 const semaines = Array.from({ length: cases.length / 7 }, (_, i) => cases.slice(i * 7, i * 7 + 7));
 const joursSemaine = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(langue, { weekday: 'short' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
 const joursLongs = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
-const nomMois = (k: string) => new Intl.DateTimeFormat(langue, { month: 'long', year: 'numeric' }).format(new Date(k + '-15T12:00:00'));
+const nomMois = (k: string) => nomMoisI18n(langue, k);
 const moisVoisin = (d: number) => { const x = new Date(Date.UTC(an, mo - 1 + d, 1)); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };
 
 // Ce mois-ci : chaque événement une seule fois, rangé à son premier jour dans le mois (à partir d'aujourd'hui si on y est).
@@ -62,14 +62,18 @@ const evtJour = (iso: string) => tous.filter(e => !estLong(e) && aLieuLe(e, iso)
 const prochainApres = premierUtile(plus(finMois, 1));
 // Mois vide sans rien après : on renvoie vers le prochain événement à partir d'aujourd'hui.
 const precedentAvant = prochainJour && prochainJour < debutMois ? prochainJour : undefined;
+const INSEC = String.fromCharCode(0xa0);
+// A27 : le point final d'un titre ne précède pas les points de suspension d'une ligne coupée (« autorité.… »).
+const sansPointFinal = (s: string) => s.replace(/[.\s]+$/, '');
 const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', { n });
 ---
 <div class="vue-cal">
   {/* MO7 : les flèches de mois viennent en premier, pour ne jamais bouger sous le curseur quand le mois change (la note dessous change, elle). */}
   <div class="cal-tete">
-    <a href={`/agenda?vue=calendrier&mois=${moisVoisin(-1)}#cal`} rel="prev"><span aria-hidden="true">← </span>{t('agenda.mois_prec')}</a>
+    {/* A19 : flèche liée au mot par une espace insécable ; sur téléphone, le mois voisin en abrégé (le libellé entier reste lu). */}
+    <a href={`/agenda?vue=calendrier&mois=${moisVoisin(-1)}#cal`} rel="prev"><span aria-hidden="true">←{INSEC}</span><span class="long">{t('agenda.mois_prec')}</span><span class="court" aria-hidden="true">{moisCourt(langue, moisVoisin(-1))}</span></a>
     <h2 class="cal-titre" id="cal" tabindex="-1">{nomMois(base)}</h2>
-    <a href={`/agenda?vue=calendrier&mois=${moisVoisin(1)}#cal`} rel="next">{t('agenda.mois_suiv')}<span aria-hidden="true"> →</span></a>
+    <a href={`/agenda?vue=calendrier&mois=${moisVoisin(1)}#cal`} rel="next"><span class="long">{t('agenda.mois_suiv')}</span><span class="court" aria-hidden="true">{moisCourt(langue, moisVoisin(1))}</span><span aria-hidden="true">{INSEC}→</span></a>
   </div>
   {ouvertAilleurs && prochainJour && (
     <p class="message">{t('agenda.cal.ouvert_sur', { mois_actuel: nomMois(moisAjd), mois: nomMois(base), date: dateLongue(langue, prochainJour) })}</p>
@@ -116,8 +120,8 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
                   {liste.map(e => (
                     <li>
                       <a href={`#e-${e.id}`} class:list={['point', { limite: estEcheance(e), jyvais: e.avis === 'jyvais', loin: e.zone === 'loin' }]} title={e.titre} tabindex="-1">
-                        {e.avis === 'jyvais' && <span class="sr">{t('agenda.jyvais')} : </span>}
-                        {estEcheance(e) ? `${t('agenda.date_limite_cal')} : ` : ''}{e.titre}
+                        {e.avis === 'jyvais' && <span class="sr">{t('agenda.jyvais')}{t('ponct.deux_points')}</span>}
+                        {estEcheance(e) ? `${t('agenda.date_limite_cal')}${t('ponct.deux_points')}` : ''}{sansPointFinal(e.titre)}
                       </a>
                     </li>
                   ))}
@@ -129,7 +133,7 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
       ))}
     </tbody>
   </table>
-  <p class="note cal-legende"><span class="cal-coche" aria-hidden="true"></span>{t('agenda.cal.legende')}</p>
+  <p class="note cal-legende"><span class="cal-coche" aria-hidden="true"></span><span class="aide-survol">{t('agenda.cal.legende')}</span><span class="aide-toucher">{t('agenda.cal.legende_toucher')}</span></p>
 
   {duMois.length > 0 && (
     <section class="cal-liste" aria-labelledby="cal-liste-titre">

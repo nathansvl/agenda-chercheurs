@@ -18,7 +18,7 @@ const evtDemande = demande ? evts.get(demande) ?? null : null;
 <Page titre={t('retours.titre')} courant="/retours">
   <h1>{t('retours.titre')}</h1>
   <p class="chapeau">{t('retours.intro')}</p>
-  <p class="note">{t('fiche.q_qui_repond')}</p>
+  <p class="note">{t('retours.qui_repond')}</p>
   {merci && <p class="message ok" role="status">{t('aide.merci')}</p>}
   <form method="post" action="/api/retour">
     <input type="hidden" name="page" value="/retours">
@@ -48,7 +48,7 @@ const evtDemande = demande ? evts.get(demande) ?? null : null;
     <>
       <h2>{t('retours.signalements')}</h2>
       <ul class="simple-liste">
-        {signales.map(x => <li>{dateLongue(langue, x.le)} : {x.lien.startsWith('http') ? <a href={x.lien} rel="noopener">{x.lien}</a> : x.note.slice(0, 120)} <span class="statut-retour">{t('retours.statut.' + x.statut)}</span></li>)}
+        {signales.map(x => <li>{dateLongue(langue, x.le)}{t('ponct.deux_points')}{x.lien.startsWith('http') ? <a href={x.lien} rel="noopener">{x.lien}</a> : x.note.slice(0, 120)} <span class="statut-retour">{t('retours.statut.' + x.statut)}</span></li>)}
       </ul>
     </>
   )}

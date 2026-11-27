@@ -26,14 +26,28 @@ function lireLots(): Record<string, Record<string, string>> {
 }
 const lots = lireLots();
 const dicos: Record<Langue, Record<string, string>> = { fr: { ...fr }, en: { ...en }, de: { ...de }, es: { ...es }, it: { ...it } } as any;
-for (const [chemin, cles] of Object.entries(lots)) {
+// Les corrections d'affichage (lots/affichage.*.json) passent en dernier : elles l'emportent sur les autres lots.
+const ordre = Object.entries(lots).sort(([a], [b]) => Number(a.includes('/affichage.')) - Number(b.includes('/affichage.')));
+for (const [chemin, cles] of ordre) {
   const l = chemin.match(/\.(fr|en|de|es|it)\.json$/)?.[1] as Langue | undefined;
   if (l) Object.assign(dicos[l], cles);
+}
+
+// Typographie française (A26) : espace fine insécable avant « ; : ? ! » et dans les guillemets, insécable entre un nombre et « h »,
+// pour qu'aucun signe ne commence une ligne ni qu'un guillemet reste seul en fin de ligne.
+const FINE = String.fromCharCode(0x202f), INSEC = String.fromCharCode(0xa0);
+export function typoFr(s: string) {
+  return s.replace(/ ([:;?!»])/g, FINE + '$1').replace(/« /g, '«' + FINE).replace(/(\d) h\b/g, '$1' + INSEC + 'h');
+}
+/** Même correction sur un fragment HTML : seulement dans le texte, jamais dans les balises. */
+export function typoFrHtml(html: string) {
+  return html.replace(/>([^<]+)</g, (_, x) => '>' + typoFr(x) + '<');
 }
 
 export function traduire(l: Langue) {
   return (cle: string, vars: Record<string, string | number> = {}) => {
     let s = dicos[l]?.[cle] ?? dicos.fr[cle] ?? cle;
+    if (l === 'fr') s = typoFr(s);
     for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
     return s;
   };
@@ -53,18 +67,31 @@ export function langueDepuis(req: Request, cookie?: string, profil?: string): La
   return 'fr';
 }
 
+// A47 : l'anglais du site est britannique (« Thursday 3 December », jamais « Thursday, December 3 »).
+const LOCALES: Partial<Record<Langue, string>> = { en: 'en-GB' };
+export const locale = (l: Langue) => LOCALES[l] ?? l;
+const majuscule = (l: Langue, s: string) => s.charAt(0).toLocaleUpperCase(locale(l)) + s.slice(1);
+
 /** Date lisible dans la langue choisie. */
 export function dateLongue(l: Langue, iso: string) {
   const d = new Date(iso + 'T12:00:00');
   const autreAnnee = iso.slice(0, 4) !== new Date().toISOString().slice(0, 4);
-  return new Intl.DateTimeFormat(l, { weekday: 'long', day: 'numeric', month: 'long', ...(autreAnnee ? { year: 'numeric' } : {}) }).format(d);
+  return new Intl.DateTimeFormat(locale(l), { weekday: 'long', day: 'numeric', month: 'long', ...(autreAnnee ? { year: 'numeric' } : {}) }).format(d);
 }
 export function jourMois(l: Langue, iso: string) {
   const d = new Date(iso + 'T12:00:00');
   return {
     jour: String(d.getDate()).padStart(2, '0'),
-    mois: new Intl.DateTimeFormat(l, { month: 'short' }).format(d).replace('.', ''),
+    mois: new Intl.DateTimeFormat(locale(l), { month: 'short' }).format(d).replace('.', ''),
   };
+}
+/** Titre d'un mois (« Décembre 2026 », « Diciembre de 2026 »), avec sa majuscule dans toutes les langues (A47). */
+export function nomMois(l: Langue, mois: string) {
+  return majuscule(l, new Intl.DateTimeFormat(locale(l), { month: 'long', year: 'numeric' }).format(new Date(mois + '-15T12:00:00')));
+}
+/** Mois abrégé (« nov. », « janv. »), pour les liens de mois voisin sur téléphone (A19). */
+export function moisCourt(l: Langue, mois: string) {
+  return new Intl.DateTimeFormat(locale(l), { month: 'short' }).format(new Date(mois + '-15T12:00:00'));
 }
 
 /** Nom d'une discipline (écrit en français dans la base) dans la langue affichée ; le français si la traduction manque. */

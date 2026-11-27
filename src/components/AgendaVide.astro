@@ -54,12 +54,12 @@ const rien = !loin.length && !parType.length && !parFormat.length && !parGratuit
   )}
   {loin.length > 0 && (
     <div class="vide-groupe">
-      <p class="message">{t('vide.loin', { n: loin.length, temps: dureeLisible(profil.temps_max_min) })}</p>
+      <p class="message">{t('vide.loin', { n: loin.length, temps: dureeLisible(profil.temps_max_min, t) })}</p>
       {tempsPropose && (
         <form method="post" action="/api/ajuster" class="vide-action">
           <input type="hidden" name="temps" value={tempsPropose}>
           <input type="hidden" name="retour" value={retour}>
-          <button class="bouton" type="submit">{t('vide.elargir', { temps: dureeLisible(tempsPropose) })}</button>
+          <button class="bouton" type="submit">{t('vide.elargir', { temps: dureeLisible(tempsPropose, t) })}</button>
           <a href="/agenda?vue=loin">{t('vide.voir_loin')}</a>
         </form>
       )}
@@ -108,7 +108,7 @@ const rien = !loin.length && !parType.length && !parFormat.length && !parGratuit
   )}
 </section>
 <style>
-  .vide-titre { font-size: 24px; margin-block: 8px 0; }
+  .vide-titre { font-size: 1.5rem; margin-block: 8px 0; }
   .vide-groupe { margin-block-end: 24px; }
   .vide-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-block: -8px 8px; }
   .vide-action .bouton { margin-block-start: 0; }

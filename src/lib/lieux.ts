@@ -72,10 +72,33 @@ export function fourchette(km: number, minutes: number): [number, number] | null
   return [minutes, Math.round(minutes * 1.8 / 15) * 15];
 }
 
-export function dureeLisible(min: number) {
-  if (min < 60) return `${min} min`;
+/** Durée lisible dans la langue affichée (A44) : « 5 h 45 » en français, « 5 hr 45 min » en anglais, « 5 Std. 45 Min. » en allemand.
+ *  Sans traducteur, la notation française. */
+export function dureeLisible(min: number, t?: (cle: string, vars?: Record<string, string | number>) => string) {
   const h = Math.floor(min / 60), m = min % 60;
-  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+  const fr = min < 60 ? `${min} min` : m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+  if (!t) return fr;
+  const cle = min < 60 ? 'duree.min' : m ? 'duree.hm' : 'duree.h';
+  const r = t(cle, { h, m: min < 60 ? min : m, mm: String(m).padStart(2, '0') });
+  return r === cle ? fr : r;
+}
+
+// Lieu affiché (fiche et mail, A32) : sans doublon (la ville est souvent déjà dans le lieu) et sans les accents perdus
+// les plus courants de la source.
+const ACCENTS: [RegExp, string][] = [[/\bBatiment\b/g, 'Bâtiment'], [/\bbatiment\b/g, 'bâtiment'], [/\bAmphitheatre\b/g, 'Amphithéâtre'], [/\bUniversite\b/g, 'Université'], [/\bEcole\b/g, 'École'], [/\bSalle des fetes\b/g, 'Salle des fêtes']];
+export const corrigerAccents = (s: string) => ACCENTS.reduce((x, [re, par]) => x.replace(re, par), s);
+export function lieuLisible(lieu: string, ville: string) {
+  const morceaux = [...new Map(corrigerAccents(lieu || '').split(/\s*,\s*/).filter(Boolean).map(m => [norm(m), m])).values()];
+  const brut = morceaux.join(', ');
+  const villeDeja = !ville || norm(brut).includes(norm(ville));
+  return [brut, villeDeja ? '' : ville].filter(Boolean).join(', ');
+}
+
+/** Prix recopié de la source (A04) : au-delà de 80 caractères, coupé à la fin d'un mot, avec « … ». */
+export function prixCourt(p: string) {
+  if (p.length <= 80) return p;
+  const coupe = p.lastIndexOf(' ', 80);
+  return p.slice(0, coupe > 40 ? coupe : 80).replace(/[\s,;:.\-–]+$/, '') + '…';
 }
 
 const VOISINS_FR = ['BE', 'CH', 'DE', 'IT', 'ES', 'LU', 'MC', 'AD', 'GB', 'NL'];

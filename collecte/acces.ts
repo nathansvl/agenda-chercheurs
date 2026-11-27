@@ -5,6 +5,7 @@ import pg from 'pg';
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import { prixCourt } from '../src/lib/lieux';
 
 const Schema = z.object({
   evenements: z.array(z.object({
@@ -43,7 +44,8 @@ ${JSON.stringify(lot.map(e => ({ id: e.id, titre: e.titre, texte: (e.texte_sourc
       const e = lot.find(y => y.id === x.id);
       if (!e) continue;
       const texte = `${e.texte_source} ${e.acces}`;
-      const prix = present(x.prix_citation, texte) ? plat(x.prix_citation).slice(0, 200) : '';
+      // A04 : une citation de prix trop longue est coupée à la fin d'un mot (« … »), jamais au milieu (« Non-ti »).
+      const prix = present(x.prix_citation, texte) ? prixCourt(plat(x.prix_citation)) : '';
       const jauge = present(x.jauge_citation, texte) ? plat(x.jauge_citation).slice(0, 200) : '';
       const visioCit = present(x.visio_citation, texte) ? plat(x.visio_citation).slice(0, 200) : '';
       for (const [cit, ok] of [[x.prix_citation, prix], [x.jauge_citation, jauge], [x.visio_citation, visioCit]] as const) if (cit && !ok) rejetes++;

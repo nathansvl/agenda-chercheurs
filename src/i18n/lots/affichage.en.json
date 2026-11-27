@@ -1,0 +1,18 @@
+{
+  "accueil.bouton": "Get my link",
+  "profil.supprimer": "Delete my account and data",
+  "agenda.cal.legende": "Tick: you are going. In italics: a deadline. Hover over a title (or move to the day with the keyboard) to read it in full.",
+  "agenda.cal.legende_toucher": "Tick: you are going. In italics: a deadline. Tap a day to see its events in the list below the calendar.",
+  "agenda.cal.ouvert_sur": "Nothing left in {mois_actuel}: the calendar opens in {mois}, the month of your next event ({date}).",
+  "agenda.ailleurs_vide_1": "Your bridge has found nothing yet.",
+  "retours.qui_repond": "The Aux aguets team answers you (not the organiser), usually within 48 hours, right here.",
+  "duree.min": "{m} min",
+  "duree.h": "{h} hr",
+  "duree.hm": "{h} hr {m} min",
+  "ponct.deux_points": ": ",
+  "erreur.accueil": "Back to the home page",
+  "agenda.carte.sans_carte": "The map cannot be displayed in this browser: here are its events as a list.",
+  "fiche.nb_carte_1": "1 event on the map",
+  "fiche.nb_carte_n": "{n} events on the map",
+  "fiche.ecartes_ailleurs": "Other dismissed events ({n}) are in another view:"
+}

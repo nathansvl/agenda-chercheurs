@@ -1,0 +1,17 @@
+{
+  "accueil.bouton": "Recevoir mon lien",
+  "profil.supprimer": "Supprimer mon compte et mes données",
+  "agenda.cal.legende": "Coche : tu y vas. En italique : une date limite. Passe sur un titre (ou va sur le jour au clavier) pour le lire en entier.",
+  "agenda.cal.legende_toucher": "Coche : tu y vas. En italique : une date limite. Touche un jour pour voir ses événements dans la liste sous le calendrier.",
+  "agenda.ailleurs_vide_1": "Ton pont n'a rien trouvé pour l'instant.",
+  "retours.qui_repond": "C'est l'équipe d'Aux aguets qui te répond (pas l'organisateur), en général sous 48 h, ici même.",
+  "duree.min": "{m} min",
+  "duree.h": "{h} h",
+  "duree.hm": "{h} h {mm}",
+  "ponct.deux_points": " : ",
+  "erreur.accueil": "Retour à l'accueil",
+  "agenda.carte.sans_carte": "La carte ne peut pas s'afficher sur ce navigateur : voici ses événements en liste.",
+  "fiche.nb_carte_1": "1 événement sur la carte",
+  "fiche.nb_carte_n": "{n} événements sur la carte",
+  "fiche.ecartes_ailleurs": "D'autres événements écartés ({n}) sont dans une autre vue :"
+}

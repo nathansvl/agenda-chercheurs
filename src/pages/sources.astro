@@ -3,7 +3,7 @@ import Page from '../layouts/Page.astro';
 import { pool } from '../lib/db';
 import { dateLongue } from '../i18n';
 const { t, langue } = Astro.locals;
-const sources = (await pool('role_app').query(`select nom, url, zone, to_char(lue_le,'YYYY-MM-DD') lue from app.sources_publiques order by zone, nom`)).rows;
+const sources = (await pool('role_app').query(`select nom, url, zone, to_char(lue_le,'YYYY-MM-DD') lue from app.sources_publiques order by zone, nom`)).rows.sort((a: any, b: any) => String(a.zone ?? '').localeCompare(String(b.zone ?? ''), 'fr') || String(a.nom).localeCompare(String(b.nom), 'fr'));
 const parZone = Object.entries(Object.groupBy(sources, (s: any) => s.zone || '—'));
 // Grands agendas lus chaque jour par un programme, sans IA (collecte/*.py) : nom, adresse et nombre d'événements à venir.
 const AGENDAS = [

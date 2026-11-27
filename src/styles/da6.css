@@ -3,16 +3,18 @@
    Reste sobre : aucune image, aucun ornement, fond blanc, une seule famille (Instrument Sans). */
 :root {
   --papier: #ffffff; --carte: #ffffff; --encre: #151515; --gris: #5f5f5c; --filet: #e2e2df;
-  --tampon: #151515; --surligneur: #f3e7a4; --sur-surligneur: #151515; --passe: #9a9a96; --erreur: #a3271d;
+  --tampon: #151515; --surligneur: #f3e7a4; --sur-surligneur: #151515; --passe: #767672; --erreur: #a3271d;
+  --champ: #8a8a86; /* A05 : bord des champs et des boutons discrets, 3,47:1 sur le blanc (le filet reste pour les traits décoratifs) */
   --serif: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --t-colloque: #5b6f8f; --t-seminaire: #5f8364; --t-conference: #8f6f5b; --t-rencontre: #84688a; --t-appel: #8f7f33;
+  /* A17 : chaque teinte porte du blanc à 4,5:1 au moins (séminaire 5,20, appel 5,24, conférence 4,57) */
+  --t-colloque: #5b6f8f; --t-seminaire: #527556; --t-conference: #8f6f5b; --t-rencontre: #84688a; --t-appel: #7a6c2a;
   --t-autre: #6e6e6a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --papier: #121212; --carte: #1a1a1a; --encre: #f0f0ec; --gris: #a9a9a4; --filet: #333331; --tampon: #f0f0ec;
-    --surligneur: #8a7a2a; --sur-surligneur: #ffffff; --passe: #77776f; --erreur: #ff8a7d;
+    --surligneur: #756820; --sur-surligneur: #ffffff; --passe: #8a8a84; --erreur: #ff8a7d; --champ: #6c6c68;
     --t-colloque: #7f94b8; --t-seminaire: #84a989; --t-conference: #b8957f; --t-rencontre: #a98fae; --t-appel: #b5a458; --t-autre: #8f8f8a;
     color-scheme: dark;
   }
@@ -20,7 +22,7 @@
 /* Choix manuel (bouton du pied de page), prioritaire sur le réglage de l'appareil */
 :root[data-theme="dark"] {
     --papier: #121212; --carte: #1a1a1a; --encre: #f0f0ec; --gris: #a9a9a4; --filet: #333331; --tampon: #f0f0ec;
-    --surligneur: #8a7a2a; --sur-surligneur: #ffffff; --passe: #77776f; --erreur: #ff8a7d;
+    --surligneur: #756820; --sur-surligneur: #ffffff; --passe: #8a8a84; --erreur: #ff8a7d; --champ: #6c6c68;
     --t-colloque: #7f94b8; --t-seminaire: #84a989; --t-conference: #b8957f; --t-rencontre: #a98fae; --t-appel: #b5a458; --t-autre: #8f8f8a;
     color-scheme: dark;
 }
@@ -31,16 +33,18 @@ a:hover { text-decoration-thickness: 3px; }
 
 /* En-tête : la marque comme un titre d'affiche */
 .bandeau { border-block-end: 2px solid var(--encre); padding-block-end: 14px; }
-.marque-site { font: 700 26px/1 var(--sans); letter-spacing: -.02em; }
+.marque-site { font: 700 1.625rem/1 var(--sans); letter-spacing: -.02em; }
 nav.principale { font-weight: 600; }
 nav.principale a { text-decoration: none; }
 nav.principale a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
 
-h1 { font: 700 56px/1 var(--sans); letter-spacing: -.035em; margin-block: 36px 14px; }
-@media (max-width: 600px) { h1 { font-size: 40px; } }
-h2 { font: 700 30px/1.1 var(--sans); letter-spacing: -.02em; }
-h3 { font: 700 20px/1.2 var(--sans); letter-spacing: -.01em; }
-.chapeau { font-size: 19px; color: var(--encre); }
+h1 { font: 700 3.5rem/1 var(--sans); letter-spacing: -.035em; margin-block: 36px 14px; }
+/* A10 et A42 : sur téléphone, le titre suit la largeur (« Veranstaltungen, » et « Rückmeldungen » tiennent à 320 px). */
+@media (max-width: 600px) { h1 { font-size: clamp(1.875rem, 10.5vw, 2.5rem); } }
+h1, h1 .mot { overflow-wrap: break-word; }
+h2 { font: 700 1.875rem/1.1 var(--sans); letter-spacing: -.02em; }
+h3 { font: 700 1.25rem/1.2 var(--sans); letter-spacing: -.01em; }
+.chapeau { font-size: 1.1875rem; color: var(--encre); }
 
 /* Boutons et filtres : pleins, francs */
 .bouton, button.bouton { font-weight: 700; border-width: 2px; }
@@ -49,24 +53,24 @@ h3 { font: 700 20px/1.2 var(--sans); letter-spacing: -.01em; }
 .filtres-rapides label { font-weight: 600; }
 
 /* Mois : en-tête d'affiche */
-.mois > h3 { font: 700 14px/1.2 var(--sans); letter-spacing: .08em; color: var(--encre); border-block-end: 2px solid var(--encre); }
+.mois > h3 { font: 700 .875rem/1.2 var(--sans); letter-spacing: .08em; color: var(--encre); border-block-end: 2px solid var(--encre); }
 
 /* Événement : le jour en très grand, le titre affirmé, l'étiquette de type en couleur */
 .evt { grid-template-columns: 120px 1fr; gap: 24px; padding-block: 24px; border-block-end: 0; border-block-start: 2px solid var(--encre); }
 ol.frise > .evt:first-child { border-block-start: 0; }
-.quand .jour { font: 700 64px/.9 var(--sans); letter-spacing: -.045em; }
-.quand .sem { font: 700 14px/1.2 var(--sans); letter-spacing: .02em; text-transform: uppercase; color: var(--encre); }
-.quand .heure { font-weight: 600; font-size: 15px; }
+.quand .jour { font: 700 4rem/.9 var(--sans); letter-spacing: -.045em; }
+.quand .sem { font: 700 .875rem/1.2 var(--sans); letter-spacing: .02em; text-transform: uppercase; color: var(--encre); }
+.quand .heure { font-weight: 600; font-size: .9375rem; }
 .evt.suivie .quand .jour { color: var(--t-rencontre); }
-.quoi h4 { font: 700 26px/1.12 var(--sans); letter-spacing: -.015em; }
-.evt.fort .quoi h4 { font-size: 32px; }
+.quoi h4 { font: 700 1.625rem/1.12 var(--sans); letter-spacing: -.015em; }
+.evt.fort .quoi h4 { font-size: 2rem; }
 .quoi h4 a { color: var(--encre); }
 .qui { font-weight: 600; }
 .meta { color: var(--gris); }
 .meta.acces { color: var(--encre); font-weight: 600; }
-.pourquoi { font-size: 14.5px; }
+.pourquoi { font-size: .9062rem; }
 .pourquoi mark { background: var(--surligneur); font-weight: 600; }
-.type-evt { display: inline-block; justify-self: start; font: 700 11px/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: #fff; padding: 5px 9px; background: var(--t-autre); }
+.type-evt { display: inline-block; justify-self: start; font: 700 .75rem/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #fff; padding: 5px 9px; background: var(--t-autre); }
 .type-evt.t-colloque { background: var(--t-colloque); }
 .type-evt.t-seminaire { background: var(--t-seminaire); }
 .type-evt.t-conference, .type-evt.t-projection, .type-evt.t-festival { background: var(--t-conference); }
@@ -75,15 +79,18 @@ ol.frise > .evt:first-child { border-block-start: 0; }
 .etiquette { display: none; }
 @media (max-width: 600px) {
   .evt { grid-template-columns: 64px 1fr; gap: 14px; }
-  .quand .jour { font-size: 40px; }
-  .quoi h4 { font-size: 21px; }
-  .evt.fort .quoi h4 { font-size: 24px; }
+  .quand .jour { font-size: 2.5rem; }
+  .quoi h4 { font-size: 1.3125rem; }
+  .evt.fort .quoi h4 { font-size: 1.5rem; }
 }
 
 /* Avis : contour franc, plein quand choisi */
 .avis button { border: 2px solid var(--encre); font-weight: 600; }
 .avis button[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
 .avis button.jyvais[aria-pressed="true"] { background: var(--t-seminaire); border-color: var(--t-seminaire); color: #fff; }
+/* A17 : en sombre, la teinte est claire : le texte passe à l'encre du fond (#121212 sur #84a989, 7,15:1). */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .avis button.jyvais[aria-pressed="true"] { color: var(--papier); } }
+:root[data-theme="dark"] .avis button.jyvais[aria-pressed="true"] { color: var(--papier); }
 
 /* Calendrier et messages */
 table.cal td { border-color: var(--filet); }
@@ -118,12 +125,12 @@ footer.pied { border-block-start: 2px solid var(--encre); }
 /* En-tête : marque, navigation, puis langue et thème à droite */
 .bandeau { align-items: center; }
 .marque-texte { display: inline-grid; line-height: 1; }
-.marque-sens { font: 600 12px/1.2 var(--sans); letter-spacing: .02em; color: var(--gris); margin-block-start: 4px; }
+.marque-sens { font: 600 .75rem/1.2 var(--sans); letter-spacing: .02em; color: var(--gris); margin-block-start: 4px; }
 .outils-tete { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; }
 nav.principale + .outils-tete { margin-inline-start: 0; }
 .bouton-theme, details.langues > summary {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 44px; min-inline-size: 44px;
-  padding: 0 8px; background: transparent; color: var(--encre); border: 2px solid transparent; cursor: pointer; font: 700 13px/1 var(--sans); letter-spacing: .04em;
+  padding: 0 8px; background: transparent; color: var(--encre); border: 2px solid transparent; cursor: pointer; font: 700 .8125rem/1 var(--sans); letter-spacing: .04em;
 }
 .bouton-theme:hover, details.langues > summary:hover { border-color: var(--encre); }
 .bouton-theme svg, details.langues > summary svg { fill: none; stroke: currentColor; stroke-width: 1.6; }
@@ -140,8 +147,8 @@ details.langues > summary { list-style: none; }
 details.langues > summary::-webkit-details-marker { display: none; }
 details.langues[open] > summary { border-color: var(--encre); }
 details.langues ul { position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 4px); z-index: 30; margin: 0; padding: 6px 0; list-style: none;
-  background: var(--papier); border: 2px solid var(--encre); min-inline-size: 160px; }
-details.langues li a { display: block; padding: 10px 16px; text-decoration: none; font-weight: 600; }
+  background: var(--papier); border: 2px solid var(--encre); min-inline-size: 160px; max-inline-size: calc(100vw - 32px); }
+details.langues li a { display: flex; align-items: center; min-block-size: 44px; padding: 4px 16px; text-decoration: none; font-weight: 600; }
 details.langues li a:hover, details.langues li a:focus-visible { background: var(--encre); color: var(--papier); }
 details.langues li a[aria-current="true"]::after { content: ""; display: inline-block; inline-size: .7em; block-size: .35em; margin-inline-start: 10px;
   border-inline-start: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: translateY(-3px) rotate(-45deg); }
@@ -150,14 +157,30 @@ details.langues li a[aria-current="true"]::after { content: ""; display: inline-
 }
 @media (max-width: 600px) {
   .bandeau { row-gap: 4px; }
-  .marque-site { font-size: 22px; }
+  .marque-site { font-size: 1.375rem; }
   nav.principale { order: 3; inline-size: 100%; }
 }
+/* A02 et A18 : la marque et les outils (langue, thème) restent sur la première rangée, à droite, la navigation passe seule
+   dessous quand la place manque ; le menu des langues s'ouvre donc toujours sous un bouton calé à droite, dans l'écran.
+   La marque peut rétrécir (son sous-titre passe à la ligne) plutôt que de pousser les outils sous elle. */
+.bandeau { flex-wrap: wrap; }
+.marque-site { min-inline-size: 0; flex: 0 1 auto; }
+.marque-texte { min-inline-size: 0; }
+.outils-tete, nav.principale + .outils-tete { order: 2; margin-inline-start: auto; flex: none; }
+nav.principale a { white-space: nowrap; }
+@media (max-width: 900px) { nav.principale { order: 3; flex-basis: 100%; } }
+@media (max-width: 420px) {
+  .marque-site { gap: 8px; font-size: 1.25rem; }
+  .outils-tete { gap: 0; }
+  .bouton-theme, details.langues > summary { padding-inline: 6px; }
+  nav.principale { row-gap: 0; }
+}
+@media (max-width: 360px) { nav.principale { column-gap: 14px; font-size: .9375rem; } }
 
 /* Pied de page : deux colonnes, « À propos » puis « Soutenir » */
 .pied-colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; align-items: start; }
 @media (max-width: 600px) { .pied-colonnes { grid-template-columns: 1fr; } }
-.pied-titre { font: 700 12px/1.2 var(--sans) !important; letter-spacing: .1em; text-transform: uppercase; color: var(--encre); margin: 0 0 10px !important; }
+.pied-titre { font: 700 .75rem/1.2 var(--sans) !important; letter-spacing: .1em; text-transform: uppercase; color: var(--encre); margin: 0 0 10px !important; }
 footer.pied nav { display: block; }
 footer.pied nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 footer.pied nav a { display: inline-block; padding-block: 5px; color: var(--encre); }
@@ -177,7 +200,7 @@ table.cal .num, table.cal a.num { display: inline-flex; align-items: center; jus
 table.cal ul.points { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 3px; }
 table.cal a.point {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal;
-  font-size: 12.5px; line-height: 1.25; margin: 0; padding: 2px 4px; color: var(--encre); text-decoration: none; overflow-wrap: anywhere;
+  font-size: .7812rem; line-height: 1.25; margin: 0; padding: 2px 4px; color: var(--encre); text-decoration: none; overflow-wrap: anywhere;
   border-inline-start: 3px solid var(--t-colloque); background: var(--papier);
 }
 table.cal a.point.loin { border-inline-start-color: var(--passe); color: var(--gris); }
@@ -187,11 +210,13 @@ table.cal a.point.jyvais::before, .cal-coche, .cal-longs li.jyvais::before {
   content: ""; display: inline-block; inline-size: .7em; block-size: .35em; margin-inline-end: 5px;
   border-inline-start: 2.5px solid var(--vert); border-block-end: 2.5px solid var(--vert); transform: translateY(-2px) rotate(-45deg);
 }
-table.cal a.point:hover, table.cal td:focus-within a.point { -webkit-line-clamp: unset; line-clamp: none; display: block; }
+table.cal td:focus-within a.point { -webkit-line-clamp: unset; line-clamp: none; display: block; }
+/* A27 : le titre entier au survol seulement là où le survol existe (sur iPad, il fallait toucher deux fois). */
+@media (hover: hover) { table.cal a.point:hover { -webkit-line-clamp: unset; line-clamp: none; display: block; } }
 table.cal td:focus-within { background: var(--carte); outline: 2px solid var(--encre); outline-offset: -2px; }
 .cal-legende { display: flex; align-items: baseline; gap: 2px; }
 .cal-longs { margin: 8px 0 0; padding: 10px 14px; border: 2px solid var(--encre); }
-.cal-longs-titre { font: 700 12px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; margin: 0 0 6px; }
+.cal-longs-titre { font: 700 .75rem/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; margin: 0 0 6px; }
 .cal-longs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .cal-longs li a { font-weight: 600; }
 .cal-liste > h2 { margin-block-start: 8px; }
@@ -216,17 +241,17 @@ table.cal td:focus-within { background: var(--carte); outline: 2px solid var(--e
 .leg-loin { background: var(--passe); border-radius: 50%; }
 .leg-depart { background: var(--encre); border: 2px solid var(--surligneur); transform: rotate(45deg); inline-size: 11px; block-size: 11px; }
 .carte-point { inline-size: 22px; block-size: 22px; border-radius: 50%; border: 2px solid var(--papier); padding: 0; cursor: pointer;
-  background: var(--t-colloque); color: var(--papier); font: 700 11px/1 var(--sans); box-shadow: 0 0 0 1px var(--encre); }
+  background: var(--t-colloque); color: var(--papier); font: 700 .75rem/1 var(--sans); box-shadow: 0 0 0 1px var(--encre); }
 .carte-point.loin { background: var(--passe); }
 .carte-point.jyvais { background: var(--t-seminaire); }
 .carte-point:focus-visible, .carte-depart:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
 .carte-depart { inline-size: 30px; block-size: 30px; padding: 0; cursor: pointer; background: transparent; border: 0; display: grid; place-items: center; }
 .carte-depart > span { display: block; inline-size: 18px; block-size: 18px; background: var(--encre); border: 3px solid var(--surligneur); box-shadow: 0 0 0 1.5px var(--papier); transform: rotate(45deg); }
-.bulle-carte .maplibregl-popup-content { background: var(--papier); color: var(--encre); border: 2px solid var(--encre); border-radius: 0; padding: 12px 30px 6px 14px; font: 400 14px/1.35 var(--sans); box-shadow: none; }
+.bulle-carte .maplibregl-popup-content { background: var(--papier); color: var(--encre); border: 2px solid var(--encre); border-radius: 0; padding: 12px 30px 6px 14px; font: 400 .875rem/1.35 var(--sans); box-shadow: none; }
 .bulle-carte .maplibregl-popup-content p { margin: 0 0 8px; }
 .bulle-carte .maplibregl-popup-content a { color: var(--encre); font-weight: 700; }
 .bulle-carte .maplibregl-popup-content small { color: var(--gris); }
-.bulle-carte .maplibregl-popup-close-button { color: var(--encre); font-size: 20px; inline-size: 32px; block-size: 32px; }
+.bulle-carte .maplibregl-popup-close-button { color: var(--encre); font-size: 1.25rem; inline-size: 32px; block-size: 32px; }
 .bulle-carte.maplibregl-popup-anchor-bottom .maplibregl-popup-tip, .bulle-carte.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip, .bulle-carte.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--encre); }
 .bulle-carte.maplibregl-popup-anchor-top .maplibregl-popup-tip, .bulle-carte.maplibregl-popup-anchor-top-left .maplibregl-popup-tip, .bulle-carte.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--encre); }
 .bulle-carte.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--encre); }
@@ -244,24 +269,24 @@ table.cal td:focus-within { background: var(--carte); outline: 2px solid var(--e
 .apercu > h2 { margin-block: 0 16px; }
 .apercu-grille { display: grid; grid-template-columns: 1.15fr 1fr; gap: 32px; align-items: start; }
 @media (max-width: 860px) { .apercu-grille { grid-template-columns: 1fr; } }
-.apercu-legende { font-size: 14px; color: var(--gris); }
-.badge-exemple { display: block; inline-size: fit-content; font: 700 11px/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; padding: 5px 8px; border: 2px dashed var(--encre); color: var(--encre); margin-block-end: 10px; }
+.apercu-legende { font-size: .875rem; color: var(--gris); }
+.badge-exemple { display: block; inline-size: fit-content; font: 700 .75rem/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; padding: 5px 8px; border: 2px dashed var(--encre); color: var(--encre); margin-block-end: 10px; }
 .apercu .evt { grid-template-columns: 76px 1fr; gap: 16px; padding-block: 16px; }
-.apercu .quand .jour { font-size: 44px; }
-.apercu-titre-evt { font: 700 20px/1.15 var(--sans); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.apercu .quand .jour { font-size: 2.75rem; }
+.apercu-titre-evt { font: 700 1.25rem/1.15 var(--sans); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
 .apercu-titre-evt a { color: var(--encre); text-decoration: none; }
 .apercu-titre-evt a:hover { text-decoration: underline; }
-.mail-maquette { border: 2px dashed var(--encre); background: var(--carte); font-size: 14px; }
+.mail-maquette { border: 2px dashed var(--encre); background: var(--carte); font-size: .875rem; }
 .mail-entete { margin: 0; padding: 8px 14px; border-block-end: 1px solid var(--filet); max-width: none; }
 .mail-entete span { color: var(--gris); display: inline-block; min-inline-size: 4.5em; }
 .mail-corps { padding: 14px; }
 .mail-corps p { margin-block-end: 8px; }
-.mail-section { font: 700 12px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); margin-block-start: 14px !important; }
+.mail-section { font: 700 .75rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); margin-block-start: 14px !important; }
 .mail-evt { margin-block-end: 10px; }
 .mail-evt p { margin: 0; }
 .mail-titre { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .mail-lien { text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 600px) { .apercu .evt { grid-template-columns: 52px 1fr; } .apercu .quand .jour { font-size: 32px; } }
+@media (max-width: 600px) { .apercu .evt { grid-template-columns: 52px 1fr; } .apercu .quand .jour { font-size: 2rem; } }
 form[action="/connexion"] input#email { margin-block-start: 8px; }
 
 /* ===== Système de mouvement MO1 à MO14 (validé par Nathan le 27/11/2026) et corrections du test à l'aveugle =====
@@ -277,9 +302,9 @@ h1 .mot { display: inline-block; }
 :focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; transition: none; }
 /* Lien d'évitement : descend au-dessus de toute la barre, sans couvrir le logo, et repart dès que le focus le quitte. */
 .lien-evitement { position: fixed; inset-block-start: 0; inset-inline-start: 50%; translate: -50% 0; transform: translateY(-110%);
-  padding: 4px 12px; font: 600 14px/22px var(--sans); z-index: 40; }
+  display: flex; align-items: center; min-block-size: 44px; padding: 4px 16px; font: 600 .875rem/1.3 var(--sans); z-index: 40; }
 .lien-evitement:focus { inset-block-start: 0; transform: none; }
-@media (prefers-reduced-motion: no-preference) { .lien-evitement { transition: transform 300ms cubic-bezier(.3,0,.2,1); } }
+@media (prefers-reduced-motion: no-preference) { .lien-evitement { transition: transform 120ms cubic-bezier(.3,0,.2,1); } }
 
 /* MO12 : le titre du mois reste accroché en haut pendant qu'on parcourt ses fiches ; rien n'apparaît au défilement. */
 .mois > h2.titre-mois, .cal-liste .mois > h3 { position: sticky; inset-block-start: 0; z-index: 2; background: var(--papier); padding-block-start: 8px; }
@@ -297,3 +322,121 @@ h1 .mot { display: inline-block; }
 /* MO7 : le mois qui sort glisse dans le sens de la flèche pendant que le suivant entre, sans blanc ; la page reste immobile. */
 .vue-cal { position: relative; }
 .mois-sortant { position: absolute; margin: 0 !important; pointer-events: none; }
+
+/* ===== Corrections du test d'affichage multi-appareils (A02 à A48, 27/11/2026) ===== */
+
+/* A14 : repliables avec un signe d'ouverture (+ fermé, − ouvert), lu comme un bouton et non comme un titre seul. */
+.carte-liste > summary, .pont-groupe > summary, .supprimer-compte > summary { list-style: none; }
+.carte-liste > summary::-webkit-details-marker, .pont-groupe > summary::-webkit-details-marker, .supprimer-compte > summary::-webkit-details-marker { display: none; }
+.carte-liste > summary::before, .pont-groupe > summary::before, .supprimer-compte > summary::before {
+  content: "+"; content: "+" / ""; flex: none; display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px;
+  margin-inline-end: 8px; border: 2px solid currentColor; font: 700 1rem/1 var(--sans); }
+.carte-liste[open] > summary::before, .pont-groupe[open] > summary::before, .supprimer-compte[open] > summary::before { content: "−"; content: "−" / ""; }
+
+/* A43 : le « ? » des replis de question est un décor, il n'est pas lu. */
+details.question > summary::before { content: "?"; content: "?" / ""; }
+details.question > summary { min-block-size: 24px; }
+
+/* A22 : en couleurs forcées (contraste élevé de Windows), l'onglet actif et l'avis choisi restent visibles. */
+@media (forced-colors: active) {
+  .vues a[aria-current="page"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .avis button[aria-pressed="true"] { border-width: 4px; text-decoration: underline; text-underline-offset: 3px; }
+}
+
+/* A24 : un message focalisé par le script (lien envoyé, bienvenue, écart) n'a pas de cadre : il n'est pas interactif,
+   et l'annonce passe déjà par role=status. */
+[data-focus]:focus, [data-focus]:focus-visible, h1[tabindex="-1"]:focus, .ok-envoi[tabindex="-1"]:focus { outline: none; }
+
+/* A36 : un élément focalisé ou visé par une ancre n'est jamais collé au bord ni caché par le titre de mois. */
+html { scroll-padding-block: 64px; }
+
+/* A34 : « Haut de page » se détache du texte qu'il survole, et respecte l'encoche des iPhone. */
+.haut-de-page { box-shadow: 0 2px 8px rgb(0 0 0 / .15); }
+@media (max-width: 600px) { .haut-de-page { inset-inline-end: max(8px, env(safe-area-inset-right)); inset-block-end: max(12px, env(safe-area-inset-bottom)); } }
+
+/* A41 : une adresse mail longue passe à la ligne au lieu de sortir de l'écran. */
+.adresse-envoyee { overflow-wrap: anywhere; }
+
+/* A19 : navigation entre les mois sur une ligne chacune, flèche jamais seule ; sur téléphone le titre du mois prend sa
+   rangée et les liens donnent le mois voisin en abrégé (le libellé entier reste lu). */
+.cal-tete a { white-space: nowrap; display: inline-flex; align-items: center; min-block-size: 44px; }
+.cal-tete .court { display: none; }
+@media (max-width: 520px) {
+  .cal-tete { display: grid; grid-template-columns: 1fr 1fr; row-gap: 0; align-items: center; }
+  .cal-tete .cal-titre { grid-column: 1 / -1; grid-row: 1; }
+  .cal-tete a[rel="next"] { justify-self: end; }
+  .cal-tete .long { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cal-tete .court { display: inline; }
+}
+
+/* A27 : sur écran tactile, la légende ne parle pas de survol. */
+.aide-toucher { display: none; }
+@media (hover: none) { .aide-survol { display: none; } .aide-toucher { display: inline; } }
+
+/* A06 : la case du jour entière se touche sur téléphone (44 px de haut). */
+@media (max-width: 600px) { table.cal .num, table.cal a.num { inline-size: 100%; min-inline-size: 0; min-block-size: 44px; } }
+
+/* A11 : la carte tient dans la fenêtre (paysage, petites hauteurs). A06 : boutons de zoom et repères de 44 px au toucher. */
+#carte { block-size: min(520px, 75vh); }
+@media (max-width: 600px) { #carte { block-size: min(420px, 70vh); } }
+#carte .maplibregl-ctrl-group button { inline-size: 44px; block-size: 44px; }
+.carte-point::after { content: ""; position: absolute; inset: -11px; border-radius: 50%; }
+/* Recommandation : un léger halo couleur papier garde les points lisibles sur les noms de villes. */
+.carte-point { box-shadow: 0 0 0 1px var(--encre), 0 0 0 4px color-mix(in srgb, var(--papier) 70%, transparent); }
+
+/* A28 : contrôles et crédits de la carte aux couleurs du thème sombre ; voile du dialogue plus marqué en sombre. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #carte .maplibregl-ctrl-group { background: var(--carte); }
+  :root:not([data-theme="light"]) #carte .maplibregl-ctrl-group button + button { border-top-color: var(--filet); }
+  :root:not([data-theme="light"]) #carte .maplibregl-ctrl-icon, :root:not([data-theme="light"]) #carte .maplibregl-ctrl-attrib-button { filter: invert(1); }
+  :root:not([data-theme="light"]) #carte .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--carte) 88%, transparent); color: var(--encre); }
+  :root:not([data-theme="light"]) #carte .maplibregl-ctrl-attrib a { color: var(--encre); }
+  :root:not([data-theme="light"]) dialog.dialogue-question::backdrop { background: rgb(0 0 0 / .7); }
+}
+:root[data-theme="dark"] #carte .maplibregl-ctrl-group { background: var(--carte); }
+:root[data-theme="dark"] #carte .maplibregl-ctrl-group button + button { border-top-color: var(--filet); }
+:root[data-theme="dark"] #carte .maplibregl-ctrl-icon, :root[data-theme="dark"] #carte .maplibregl-ctrl-attrib-button { filter: invert(1); }
+:root[data-theme="dark"] #carte .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--carte) 88%, transparent); color: var(--encre); }
+:root[data-theme="dark"] #carte .maplibregl-ctrl-attrib a { color: var(--encre); }
+:root[data-theme="dark"] dialog.dialogue-question::backdrop { background: rgb(0 0 0 / .7); }
+
+/* A05 : en contraste renforcé, les bords des champs et des boutons discrets prennent l'encre. */
+@media (prefers-contrast: more) {
+  input:not([type=checkbox]):not([type=radio]), textarea, select, .bouton.discret { border-color: var(--encre); }
+}
+
+/* Recommandation : listes déroulantes alignées sur les champs texte (iOS les dessinait à sa façon). Chevron en dégradés,
+   pour suivre la couleur du texte en clair comme en sombre. */
+select:not([multiple]) { appearance: none; -webkit-appearance: none; border-radius: 0; padding-inline-end: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 18px center, right 13px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+
+/* A06 : au toucher, chaque lien ou commande isolé fait 44 px de haut au moins ; sur bureau, 24 px au moins (WCAG 2.5.8). */
+@media (pointer: coarse) {
+  nav.principale a, footer.pied nav a, .liens-evt a, .lien-ecartes, details.question > summary, .resume-pli details > summary,
+  .filtres-rapides label, .choix-ligne label, .choix-liste label, footer.pied .partage a, .plus-loin-indice a {
+    display: inline-flex; align-items: center; min-block-size: 44px; }
+  .liens-evt { row-gap: 0; column-gap: 20px; }
+  footer.pied nav ul { gap: 0; }
+  footer.pied nav a { padding-block: 0; }
+  footer.pied .partage .bouton, .barre-ecarte button, details.ajout-cal-pli > summary { min-block-size: 44px; }
+  /* Le nom d'un intervenant reste dans sa phrase : sa zone de toucher déborde, sans écarter les lignes. */
+  .nom-suivre { position: relative; }
+  .nom-suivre::after { content: ""; position: absolute; inset: -10px 0; }
+  .marque-site { min-block-size: 44px; }
+}
+@media (pointer: fine) { footer.pied nav a { min-block-size: 24px; } }
+/* Contrôle de mise en page : la marque respire (au moins un corps entre elle et la navigation, 48 px du haut). */
+@media (min-width: 901px) { .bandeau { column-gap: 32px; } .page { padding-block-start: 40px; } }
+/* Accueil : l'horaire de l'exemple tient sur une ligne (« 09:00 - 12:00 » se coupait dans une colonne de 76 px). */
+.apercu .evt { grid-template-columns: 104px 1fr; }
+.apercu .quand .heure { white-space: nowrap; }
+@media (max-width: 600px) { .apercu .evt { grid-template-columns: 64px 1fr; } }
+@media (pointer: coarse) {
+  /* Liens seuls sur leur ligne (listes de sources, 404, liste de la carte, export) : 44 px de haut au toucher. */
+  .simple-liste li > a:first-child, .carte-liste li > a, .cal-longs li > a, .lien-seul > a { display: inline-block; padding-block: 10px; }
+  .carte-depart::after { content: ""; position: absolute; inset: -7px; }
+  #carte .maplibregl-ctrl-attrib-button { inline-size: 44px; block-size: 44px; background-position: center; }
+}
+/* A08 : sur téléphone étroit, les longs boutons gagnent un peu de place pour tenir sur une ligne dès 375 px. */
+@media (max-width: 420px) { .bouton, button.bouton { font-size: .9375rem; padding-inline: 14px; } }

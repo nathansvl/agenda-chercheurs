@@ -57,8 +57,22 @@
     if (!lien || !delta) return;
     const n = Math.max(0, Number(lien.dataset.n || 0) + delta);
     lien.dataset.n = String(n);
-    if (!new URLSearchParams(location.search).has('ecartes')) lien.textContent = remplir(lien.dataset.gabarit, { n });
+    const vueEcartes = new URLSearchParams(location.search).has('ecartes');
+    if (!vueEcartes) lien.textContent = remplir(lien.dataset.gabarit, { n });
+    // A33 : le nombre d'événements de la vue suit (« 6 événements » devient « 5 événements » après un écart).
+    const nb = document.getElementById('nb-resultats');
+    if (nb && !vueEcartes && nb.dataset.nbN) {
+      const v = Math.max(0, Number(nb.dataset.n || 0) - delta);
+      nb.dataset.n = String(v);
+      nb.textContent = v === 0 ? nb.dataset.nb0 : v === 1 ? nb.dataset.nb1 : remplir(nb.dataset.nbN, { n: v });
+    }
   }
+
+  // A15 : on retient si la dernière action venait du clavier (lecteur d'écran compris) : le focus posé sur « Annuler »
+  // ne retient alors la barre que pour ces personnes ; à la souris, elle s'efface comme avant si on ne la survole pas.
+  let auClavier = false;
+  addEventListener('keydown', () => { auClavier = true; }, true);
+  addEventListener('pointerdown', () => { auClavier = false; }, true);
 
   // F04 : la fiche se replie sur place en une ligne « Événement écarté. Annuler », puis s'efface sans saut.
   function replier(li, form, avant) {
@@ -83,11 +97,16 @@
     dire(T.annonceEcarte || '');
     compterEcartes(1);
 
-    let fini = false, minuteur = null, reste = 8000, depuis = 0;
-    const lancer = () => { if (fini || minuteur) return; depuis = Date.now(); minuteur = setTimeout(retirer, reste); };
-    const pause = () => { if (!minuteur) return; clearTimeout(minuteur); minuteur = null; reste = Math.max(3000, reste - (Date.now() - depuis)); };
+    // A15 : 10 s pour annuler, et la minuterie s'arrête tant que la souris, le doigt ou le focus est sur la barre (WCAG 2.2.1).
+    let fini = false, minuteur = null, reste = 10000, depuis = 0;
+    const retenue = () => auClavier && barre.contains(document.activeElement);
+    const lancer = () => { if (fini || minuteur || retenue()) return; depuis = Date.now(); minuteur = setTimeout(retirer, reste); };
+    const pause = () => { if (!minuteur) return; clearTimeout(minuteur); minuteur = null; reste = Math.max(4000, reste - (Date.now() - depuis)); };
     barre.addEventListener('mouseenter', pause);
     barre.addEventListener('mouseleave', lancer);
+    barre.addEventListener('focusin', () => { if (auClavier) pause(); });
+    barre.addEventListener('focusout', ev => { if (!barre.contains(ev.relatedTarget)) setTimeout(lancer, 0); });
+    barre.addEventListener('touchstart', pause, { passive: true });
     lancer();
 
     function suivantDe() {
@@ -99,6 +118,8 @@
     }
     function retirer() {
       if (fini) return;
+      // Focus encore sur « Annuler » : on attend qu'il en sorte.
+      if (retenue()) { minuteur = null; return; }
       fini = true; minuteur = null;
       const avaitFocus = barre.contains(document.activeElement);
       const cible = suivantDe();
@@ -216,6 +237,20 @@
     s.scrollIntoView({ block: 'nearest', behavior: reduit() ? 'auto' : 'smooth' });
   });
 
+  // A35 : le panneau « Ajouter à mon calendrier », posé par-dessus la liste sur écran large, se ferme à Échap ou d'un clic à côté.
+  const pliCal = document.getElementById('ajout-calendrier');
+  if (pliCal) {
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || !pliCal.open) return;
+      const dedans = pliCal.contains(document.activeElement);
+      pliCal.open = false;
+      if (dedans) pliCal.querySelector('summary').focus();
+    });
+    document.addEventListener('click', (ev) => {
+      if (pliCal.open && !pliCal.contains(ev.target) && !(ev.target.closest && ev.target.closest('a[data-ouvrir]')) && innerWidth > 600) pliCal.open = false;
+    });
+  }
+
   // ---------- F08 et F20 : filtres, onglets et écartés sans rechargement ----------
   const filtres = document.querySelector('form[data-filtres]');
   let controleur = null;
@@ -294,7 +329,7 @@
         // Le nombre change en place, sans passer par un blanc ; la zone polie l'annonce.
         if (neuf.dataset.maj === 'nb') { if (ancien.textContent !== neuf.textContent) ancien.textContent = neuf.textContent; }
         else if (ancien.innerHTML !== neuf.innerHTML) { ancien.innerHTML = neuf.innerHTML; if (ancien === zone) resultatsChanges = true; }
-        for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'hidden']) {
+        for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'data-nb-1', 'data-nb-n', 'hidden']) {
           if (neuf.hasAttribute(a)) ancien.setAttribute(a, neuf.getAttribute(a)); else ancien.removeAttribute(a);
         }
       }

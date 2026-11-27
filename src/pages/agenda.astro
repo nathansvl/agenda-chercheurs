@@ -11,7 +11,7 @@ import { commeUtilisateur } from '../lib/db';
 import { lireProfil } from '../lib/profil';
 import { trier, type Trie } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
-import { dateLongue } from '../i18n';
+import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
@@ -60,7 +60,7 @@ const parMois = (liste: Trie[]) => {
   for (const e of liste) { const k = (e.prochaine < ajd && e.date_fin && e.date_fin >= ajd ? ajd : e.prochaine).slice(0, 7); m.set(k, [...(m.get(k) ?? []), e]); }
   return [...m.entries()];
 };
-const nomMois = (k: string) => new Intl.DateTimeFormat(langue, { month: 'long', year: 'numeric' }).format(new Date(k + '-15T12:00:00'));
+const nomMois = (k: string) => nomMoisI18n(langue, k);
 
 const cercles = ['france', 'voisins', 'europe', 'monde'];
 const bienvenue = Astro.url.searchParams.has('bienvenue');
@@ -70,7 +70,14 @@ const visibles = [...new Set([...suivies, ...principaux, ...ailleurs, ...echeanc
 const pourCarte = [...new Set([...suivies, ...principaux, ...ailleurs, ...loin, ...echeances])].filter(e => e.lat != null && e.lon != null && !e.en_ligne);
 const nbVue = vue === 'loin' ? loin.length : vue === 'carte' ? pourCarte.length : vue === 'calendrier' ? visibles.length
   : new Set([...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu]).size;
-const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t('fiche.nb_1') : t('fiche.nb_n', { n: nbVue });
+// A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
+const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
+const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNb + '_1') : t(cleNb + '_n', { n: nbVue });
+// A33 : en montrant les écartés, ceux d'une autre vue sont signalés avec un lien vers elle (« Écartés (1) » ne paraît plus faux).
+const zoneVue = (e: Trie) => e.zone === 'loin' ? 'loin' : 'liste';
+const ecartesAilleurs = avecEcartes && (vue === 'liste' || vue === 'loin')
+  ? evenements.filter(e => e.avis === 'pas_pour_moi' && zoneVue(e) !== vue).length : 0;
+const vueEcartesAilleurs = vue === 'liste' ? 'loin' : 'liste';
 const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')], ['carte', t('agenda.vue.carte')], ['loin', t('fiche.vue_loin', { n: loin.length })]];
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
@@ -104,8 +111,9 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
       </details>
     </div>
   </div>
-  <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb">{texteNb}</p>
-  <div data-maj="bandeau-ecartes">{avecEcartes && <p class="message bandeau-ecartes">{t('fiche.bandeau_ecartes')} <a href={`/agenda?vue=${vue}`} data-nav-agenda>{t('fiche.cacher_ecartes')}</a></p>}</div>
+  <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNb + '_1')} data-nb-n={t(cleNb + '_n')}>{texteNb}</p>
+  <div data-maj="bandeau-ecartes">{avecEcartes && <p class="message bandeau-ecartes">{t('fiche.bandeau_ecartes')} <a href={`/agenda?vue=${vue}`} data-nav-agenda>{t('fiche.cacher_ecartes')}</a>
+    {ecartesAilleurs > 0 && <> {t('fiche.ecartes_ailleurs', { n: ecartesAilleurs })} <a href={`/agenda?vue=${vueEcartesAilleurs}&ecartes=1`} data-nav-agenda>{vueEcartesAilleurs === 'loin' ? t('fiche.vue_loin', { n: loin.length }) : t('agenda.vue.liste')}</a></>}</p>}</div>
   {evtEcarte && (
     <div class="message ok" id="annonce-ecart" role="status" tabindex="-1" data-focus>
       <form method="post" action="/api/avis" class="barre-ecarte-form">
@@ -145,7 +153,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
       ))}
       <section class="mois">
         <h2>{t('agenda.ailleurs')}</h2>
-        {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{nbPonts ? t('agenda.ailleurs_vide_n', { n: nbPonts }) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
+        {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
       </section>
       {echeances.length > 0 && (
         <section class="mois">

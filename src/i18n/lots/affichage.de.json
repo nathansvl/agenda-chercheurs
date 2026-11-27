@@ -1,0 +1,18 @@
+{
+  "accueil.bouton": "Meinen Link erhalten",
+  "profil.supprimer": "Mein Konto und meine Daten löschen",
+  "profil.enregistrer_bienvenue": "Speichern und weiter",
+  "agenda.cal.legende": "Haken: Du gehst hin. Kursiv: eine Frist. Fahre über einen Titel (oder gehe per Tastatur auf den Tag), um ihn ganz zu lesen.",
+  "agenda.cal.legende_toucher": "Haken: Du gehst hin. Kursiv: eine Frist. Tippe auf einen Tag, um seine Veranstaltungen in der Liste unter dem Kalender zu sehen.",
+  "agenda.ailleurs_vide_1": "Deine Brücke hat bisher nichts gefunden.",
+  "retours.qui_repond": "Es antwortet das Team von Aux aguets (nicht die Veranstalter), meist innerhalb von 48 Stunden, hier auf dieser Seite.",
+  "duree.min": "{m} Min.",
+  "duree.h": "{h} Std.",
+  "duree.hm": "{h} Std. {m} Min.",
+  "ponct.deux_points": ": ",
+  "erreur.accueil": "Zur Startseite",
+  "agenda.carte.sans_carte": "Die Karte kann in diesem Browser nicht angezeigt werden: Hier sind ihre Veranstaltungen als Liste.",
+  "fiche.nb_carte_1": "1 Veranstaltung auf der Karte",
+  "fiche.nb_carte_n": "{n} Veranstaltungen auf der Karte",
+  "fiche.ecartes_ailleurs": "Weitere ausgeblendete Veranstaltungen ({n}) sind in einer anderen Ansicht:"
+}

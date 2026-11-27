@@ -9,6 +9,7 @@ interface Props {
   placeholder?: string;
 }
 const { id, label, aide, valeurs, genre = 'simple', details = [], placeholder = '' } = Astro.props;
+const { t } = Astro.locals;
 ---
 <div class="champ-etiquettes" data-etiquettes={genre} data-champ={id}>
   <label class="champ" for={id}>{label}</label>
@@ -16,7 +17,7 @@ const { id, label, aide, valeurs, genre = 'simple', details = [], placeholder = 
   <textarea id={id} name={id} aria-describedby={`aide-${id}`} rows={Math.max(3, valeurs.length + 2)} data-placeholder={placeholder}>{valeurs.join('\n')}</textarea>
   {details.length > 0 && (
     <ul class="compte" data-serveur aria-label={label}>
-      {details.map(d => <li class:list={[d.classe]}>{d.texte} : {d.detail}</li>)}
+      {details.map(d => <li class:list={[d.classe]}>{d.texte}{t('ponct.deux_points')}{d.detail}</li>)}
     </ul>
   )}
 </div>

@@ -39,7 +39,8 @@ const dansLaSemaine = exemples.length > 0 && exemples.every(e => e.date_debut <=
   {envoye ? (
     <>
       <h1 tabindex="-1" data-focus>{t('accueil.envoye.titre')}</h1>
-      <p class="chapeau">{t('accueil.envoye.texte', { email: envoye })}</p>
+      {/* A41 : l'adresse dans sa propre boîte, qui passe à la ligne n'importe où si elle est longue. */}
+      <p class="chapeau">{t('accueil.envoye.texte').split('{email}').map((x, i) => <>{i > 0 && <span class="adresse-envoyee">{envoye}</span>}{x}</>)}</p>
       <p class="note">{t('accueil.envoye.rien')} <a href="/">{t('accueil.recommencer')}</a></p>
     </>
   ) : (
@@ -77,7 +78,7 @@ const dansLaSemaine = exemples.length > 0 && exemples.every(e => e.date_debut <=
               <ol class="frise" role="list">
                 {exemples.map(e => {
                   const { jour, mois } = jourMois(langue, e.date_debut);
-                  const heure = e.heure_fin ? `${e.heure_debut} - ${e.heure_fin}` : e.heure_debut;
+                  const heure = e.heure_fin && e.heure_fin !== e.heure_debut ? `${e.heure_debut} - ${e.heure_fin}` : e.heure_debut;
                   return (
                     <li class="evt">
                       <div class="quand"><span class="jour">{jour}</span><span class="sem">{mois}</span><span class="heure">{heure}</span></div>

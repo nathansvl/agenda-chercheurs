@@ -41,13 +41,16 @@ const triees = [...places].sort((a, b) => a.prochaine.localeCompare(b.prochaine)
     {rayonKm > 0 && <span class="leg-item">{t('agenda.carte.cercle')}</span>}
   </p>
   {!aDepart && <p class="note">{t('agenda.carte.sans_depart')} <a href="/reglages">{t('nav.reglages')}</a></p>}
-  <div id="carte" role="region" aria-label={t('agenda.carte.nom')} data-evenements={JSON.stringify(pourCarte)}
+  {/* A12 : la carte n'apparaît que si le navigateur sait la dessiner (carte.js) ; sinon la liste est ouverte d'office. */}
+  <noscript><p class="message">{t('agenda.carte.sans_carte')}</p></noscript>
+  <p class="message" hidden data-carte-impossible>{t('agenda.carte.sans_carte')}</p>
+  <div id="carte" hidden role="region" aria-label={t('agenda.carte.nom')} data-evenements={JSON.stringify(pourCarte)}
     data-depart={JSON.stringify(aDepart ? [profil.depart_lon, profil.depart_lat] : null)} data-rayon={rayonKm}
     data-toi={t('agenda.carte_toi', { lieu: profil.depart_libelle || '?' })}
     data-nom={t('agenda.carte.nom')} data-zoom-plus={t('agenda.carte.zoom_plus')} data-zoom-moins={t('agenda.carte.zoom_moins')}
     data-fermer={t('agenda.carte.fermer')} data-credits={t('agenda.carte.credits')}></div>
   {triees.length > 0 && (
-    <details class="carte-liste">
+    <details class="carte-liste" open data-carte-liste>
       <summary>{t('agenda.carte.liste', { n: triees.length })}</summary>
       <ul role="list">
         {triees.map(e => <li><a href={lien(e)}>{e.titre}</a> <span class="note">{dateLongue(langue, e.prochaine)}{e.ville ? `, ${e.ville}` : ''}{e.zone === 'loin' ? `, ${t('agenda.carte.leg_loin')}` : ''}</span></li>)}
