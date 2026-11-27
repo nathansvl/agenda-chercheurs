@@ -5,13 +5,27 @@ import { dateLongue } from '../i18n';
 const { t, langue } = Astro.locals;
 const sources = (await pool('role_app').query(`select nom, url, zone, to_char(lue_le,'YYYY-MM-DD') lue from app.sources_publiques order by zone, nom`)).rows;
 const parZone = Object.entries(Object.groupBy(sources, (s: any) => s.zone || '—'));
-const nbCalenda = (await pool('role_app').query(`select count(*)::int n from evenements where source = 'calenda' and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows[0].n;
+// Grands agendas lus chaque jour par un programme, sans IA (collecte/*.py) : nom, adresse et nombre d'événements à venir.
+const AGENDAS = [
+  { source: 'calenda', nom: 'Calenda', url: 'https://calenda.org' },
+  { source: 'sciencesconf', nom: 'Sciencesconf.org', url: 'https://www.sciencesconf.org' },
+  { source: 'theses', nom: 'theses.fr', url: 'https://theses.fr' },
+  { source: 'echosciences', nom: 'Echosciences', url: 'https://www.echosciences.com' },
+  { source: 'hnet', nom: 'H-Net (H-Announce)', url: 'https://networks.h-net.org/h-announce' },
+  { source: 'clacso', nom: 'CLACSO', url: 'https://www.clacso.org' },
+];
+const compte = Object.fromEntries((await pool('role_app').query(`select source, count(*)::int n from evenements where not masque and source = any($1) and coalesce(date_limite, date_fin, date_debut) >= current_date group by source`, [AGENDAS.map(a => a.source)])).rows.map((r: any) => [r.source, r.n]));
 ---
 <Page titre={t('sources.titre')}>
   <h1>{t('sources.titre')}</h1>
   <p class="chapeau">{t('sources.intro')}</p>
-  <h2>Calenda</h2>
-  <p>{t('sources.calenda', { n: nbCalenda })} <a href="https://calenda.org" rel="noopener">calenda.org</a></p>
+  <section>
+    <h2>{t('sources.grands_titre')}</h2>
+    <p>{t('sources.grands_intro')}</p>
+    <ul class="simple-liste">
+      {AGENDAS.map(a => <li><a href={a.url} rel="noopener">{a.nom}</a>{t('sources.desc.' + a.source)} <span class="note">({t('sources.grands_n', { n: compte[a.source] ?? 0 })})</span></li>)}
+    </ul>
+  </section>
   {parZone.map(([zone, liste]) => (
     <section>
       <h2>{zone}</h2>

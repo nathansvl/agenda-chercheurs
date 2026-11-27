@@ -8,7 +8,7 @@ que l'API publierait ; la tâche quotidienne de 4 h 30 les rend visibles le mati
 Usage : python collecte/theses.py sortie.json [--deja ids.txt] [--cache fichier.json]
 """
 import json, re, sys, time, urllib.parse
-from poli import Poli, dans_un_an
+from poli import Poli, dans_un_an, deux_phrases
 
 API = 'https://theses.fr/api/v1/theses/recherche/?'
 FICHE = 'https://theses.fr/api/v1/theses/these/'
@@ -91,7 +91,7 @@ def main():
                 'lien': 'https://theses.fr/' + t['id'], 'source_url': 'https://theses.fr/' + t['id'], 'source': 'theses',
                 'verifie_par': 'theses', 'lieu': etab, 'ville': ville_de(etab), 'pays': 'FR', 'en_ligne': False,
                 'intervenants': intervenants if noms else '', 'disciplines': [f['discipline']] if f.get('discipline') else [],
-                'themes': sujets, 'resume': '', 'verifie_le': aujourdhui,
+                'themes': sujets, 'resume': deux_phrases(resume), 'verifie_le': aujourdhui,
                 'texte_source': '\n'.join(filter(None, [titre, f'Soutenance le {t.get("dateSoutenance")}', etab, f.get('discipline'),
                                                         intervenants, ', '.join(labos), ', '.join(sujets), resume]))[:8000],
             }

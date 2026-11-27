@@ -1,0 +1,11 @@
+{
+  "sources.grands_titre": "The major calendars, read every day",
+  "sources.grands_intro": "These calendars are read every morning by a program, with no artificial intelligence: title, dates, place and link are copied as they are, and every entry links back to its original page.",
+  "sources.grands_n": "{n} upcoming events come from it",
+  "sources.desc.calenda": ": the OpenEdition calendar of the humanities and social sciences (CC0 licence)",
+  "sources.desc.sciencesconf": ": the conference platform of the CCSD (CNRS, Inria, INRAE), all disciplines",
+  "sources.desc.theses": ": PhD defences in France, Abes data under the Open Licence (source: theses.fr, Abes)",
+  "sources.desc.echosciences": ": the regional science-outreach calendars (CC BY-NC-SA licence): talks, debates and science cafés",
+  "sources.desc.hnet": ": announcements of events and calls in the humanities and social sciences, mostly in North America (CC BY-NC-ND licence)",
+  "sources.desc.clacso": ": the calendar of the Latin American Council of Social Sciences"
+}

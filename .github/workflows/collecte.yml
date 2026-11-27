@@ -1,4 +1,5 @@
 # Collecte quotidienne des sources structurées (sans IA), avec le rôle role_collecte : aucun accès aux profils.
+# Une source en panne ne bloque pas les autres (continue-on-error) ; l'étiquetage et l'accès passent ensuite sur tout.
 name: collecte
 on:
   schedule: [{ cron: '30 4 * * *' }]
@@ -7,7 +8,7 @@ permissions: { contents: read }
 jobs:
   calenda:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
     env:
       ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
       DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
@@ -18,14 +19,38 @@ jobs:
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      # ETag et Last-Modified des pages déjà lues, gardés d'un jour à l'autre : rien n'est re-téléchargé s'il n'a pas changé.
+      - uses: actions/cache@v4
+        with:
+          path: cache-http
+          key: cache-http-${{ github.run_id }}
+          restore-keys: cache-http-
       - run: npm ci
       - run: pip install playwright==1.58.0 && python -m playwright install --with-deps chromium
-      - run: node collecte/ids-connus.mjs ids.txt
-      - run: python collecte/calenda.py calenda.json --deja ids.txt --max 200
-      - run: node collecte/importer-json.mjs calenda.json
+      - run: node collecte/ids-connus.mjs ids.txt && mkdir -p cache-http && touch cache-http/doublons.txt && cat cache-http/doublons.txt >> ids.txt
+      - name: Calenda
+        continue-on-error: true
+        run: python collecte/calenda.py calenda.json --deja ids.txt --max 200 && node collecte/importer-json.mjs calenda.json --doublons cache-http/doublons.txt
+      - name: Sciencesconf
+        continue-on-error: true
+        run: python collecte/sciencesconf.py sciencesconf.json --deja ids.txt --cache cache-http/sciencesconf.json && node collecte/importer-json.mjs sciencesconf.json --doublons cache-http/doublons.txt
+      - name: theses.fr
+        continue-on-error: true
+        run: python collecte/theses.py theses.json --deja ids.txt --cache cache-http/theses.json && node collecte/importer-json.mjs theses.json --doublons cache-http/doublons.txt
+      - name: Echosciences
+        continue-on-error: true
+        run: python collecte/echosciences.py echosciences.json --deja ids.txt --cache cache-http/echosciences.json --ecartes cache-http/doublons.txt && node collecte/importer-json.mjs echosciences.json --doublons cache-http/doublons.txt
+      - name: H-Net
+        continue-on-error: true
+        run: python collecte/hnet.py hnet.json --deja ids.txt --cache cache-http/hnet.json --ecartes cache-http/doublons.txt && node collecte/importer-json.mjs hnet.json --doublons cache-http/doublons.txt
+      - name: CLACSO
+        continue-on-error: true
+        run: python collecte/clacso.py clacso.json --deja ids.txt --cache cache-http/clacso.json && node collecte/importer-json.mjs clacso.json --doublons cache-http/doublons.txt
       - run: npx tsx collecte/etiqueter.ts
+        if: always()
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - run: npx tsx collecte/acces.ts
+        if: always()
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

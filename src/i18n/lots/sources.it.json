@@ -1,0 +1,11 @@
+{
+  "sources.grands_titre": "Le grandi agende, lette ogni giorno",
+  "sources.grands_intro": "Un programma legge queste agende ogni mattina, senza intelligenza artificiale: titolo, date, luogo e link sono copiati così come sono, e ogni scheda rimanda alla sua pagina d'origine.",
+  "sources.grands_n": "da qui vengono {n} eventi in arrivo",
+  "sources.desc.calenda": ": il calendario delle scienze umane e sociali di OpenEdition (licenza CC0)",
+  "sources.desc.sciencesconf": ": la piattaforma di convegni del CCSD (CNRS, Inria, INRAE), tutte le discipline",
+  "sources.desc.theses": ": le discussioni di tesi in Francia, dati dell'Abes con Licenza Aperta (fonte: theses.fr, Abes)",
+  "sources.desc.echosciences": ": le agende regionali di divulgazione scientifica (licenza CC BY-NC-SA): conferenze, dibattiti e caffè scientifici",
+  "sources.desc.hnet": ": annunci di eventi e call nelle scienze umane e sociali, soprattutto in Nord America (licenza CC BY-NC-ND)",
+  "sources.desc.clacso": ": l'agenda del Consiglio latinoamericano di scienze sociali"
+}

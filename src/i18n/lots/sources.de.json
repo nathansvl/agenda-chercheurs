@@ -1,0 +1,11 @@
+{
+  "sources.grands_titre": "Die großen Kalender, jeden Tag gelesen",
+  "sources.grands_intro": "Diese Kalender werden jeden Morgen von einem Programm gelesen, ohne künstliche Intelligenz: Titel, Daten, Ort und Link werden unverändert übernommen, und jeder Eintrag verweist auf seine Originalseite.",
+  "sources.grands_n": "{n} kommende Veranstaltungen stammen daher",
+  "sources.desc.calenda": ": der Kalender der Geistes- und Sozialwissenschaften von OpenEdition (Lizenz CC0)",
+  "sources.desc.sciencesconf": ": die Tagungsplattform des CCSD (CNRS, Inria, INRAE), alle Fächer",
+  "sources.desc.theses": ": Disputationen in Frankreich, Daten der Abes unter offener Lizenz (Quelle: theses.fr, Abes)",
+  "sources.desc.echosciences": ": die regionalen Kalender der Wissenschaftskommunikation (Lizenz CC BY-NC-SA): Vorträge, Debatten und Wissenschaftscafés",
+  "sources.desc.hnet": ": Ankündigungen von Veranstaltungen und Calls in den Geistes- und Sozialwissenschaften, vor allem in Nordamerika (Lizenz CC BY-NC-ND)",
+  "sources.desc.clacso": ": der Kalender des Lateinamerikanischen Rats für Sozialwissenschaften"
+}

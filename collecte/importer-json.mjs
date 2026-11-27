@@ -1,11 +1,13 @@
 // Insère des événements au format de la collecte dans la base, avec le rôle role_collecte (aucun accès aux profils).
-// Usage : node --env-file=.env.local collecte/importer-json.mjs fichier.json [--ancien]
+// Usage : node --env-file=.env.local collecte/importer-json.mjs fichier.json [--ancien] [--doublons fichier.txt]
 //   --ancien : convertit l'historique de l'ancien agenda (data/evenements.json).
 import pg from 'pg';
 import fs from 'node:fs';
 
 const fichier = process.argv[2];
 const ancien = process.argv.includes('--ancien');
+// --doublons fichier : y ajoute les identifiants écartés comme doublons, pour que les collecteurs ne rouvrent plus leur page.
+const fichierDoublons = process.argv.includes('--doublons') ? process.argv[process.argv.indexOf('--doublons') + 1] : null;
 const brut = JSON.parse(fs.readFileSync(fichier, 'utf8'));
 const liste = ancien ? brut.evenements : (brut.evenements ?? brut);
 
@@ -69,7 +71,7 @@ for (const e of liste) {
     const d = await c.query(`select id from evenements where id <> $1 and date_debut = $2::date
         and regexp_replace(lower(public.unaccent_immutable(titre)), '[^a-z0-9]+', '', 'g') = regexp_replace(lower(public.unaccent_immutable($3)), '[^a-z0-9]+', '', 'g')
         and not exists (select 1 from evenements x where x.id = $1) limit 1`, [e.id, e.date, e.titre]);
-    if (d.rowCount) { doublons++; continue; }
+    if (d.rowCount) { doublons++; if (fichierDoublons) fs.appendFileSync(fichierDoublons, e.id + String.fromCharCode(10)); continue; }
   }
   const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
   const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');

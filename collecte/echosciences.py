@@ -4,10 +4,11 @@ chaque fiche renvoie à sa page d'origine et la source est nommée sur /sources.
 /open_api : on ne lit que les pages publiques de l'agenda (/evenements), filtrées par type et par mois.
 On garde les conférences et les rencontres (débats, cafés des sciences, séminaires, tables rondes) ; on écarte
 expositions, ateliers, spectacles, films, visites et jeux, qui ne sont pas des événements de recherche.
-Usage : python collecte/echosciences.py sortie.json [--deja ids.txt] [--cache fichier.json] [--sites grenoble,normandie] [--max 600]
+Usage : python collecte/echosciences.py sortie.json [--deja ids.txt] [--cache fichier.json] [--ecartes ids.txt] [--sites grenoble,normandie] [--max 600]
+--ecartes : y ajoute les fiches écartées (expositions, ateliers...), pour ne plus les rouvrir aux passages suivants.
 """
 import json, re, sys, time, html
-from poli import Poli, MOIS, nettoyer, dans_un_an
+from poli import Poli, MOIS, nettoyer, dans_un_an, deux_phrases
 
 SITES = {
     'grenoble': 'https://www.echosciences-grenoble.fr', 'auvergne': 'https://www.echosciences-auvergne.fr',
@@ -23,7 +24,7 @@ GARDER = re.compile(r'(?i)conf[ée]rence|rencontre|d[ée]bat|caf[ée]|s[ée]mina
 # Dans un type fourre-tout (« Événements »), le titre doit dire ce qu'est l'événement.
 OUI = re.compile(r"(?i)conf[ée]rence|rencontre|d[ée]bat|caf[ée][ -]?(des )?sciences?|bar des sciences|s[ée]minaire|colloque|journ[ée]e d['’][ée]tude|"
                  r"table[ -]ronde|symposium|congr[èe]s|controverse|discussion|causerie|midi[s]? (de|des)|conf[ée]rence[- ]d[ée]bat|lecture publique|soutenance")
-NON = re.compile(r"(?i)exposition|\bexpo\b|atelier|spectacle|th[ée][âa]tre|concert|projection|film|cin[ée]|plan[ée]tarium|visite|balade|sortie|"
+NON = re.compile(r"(?i)exposition|familial|\bexpo\b|atelier|spectacle|th[ée][âa]tre|concert|projection|film|cin[ée]|plan[ée]tarium|visite|balade|sortie|"
                  r"escape|jeu\b|jeux|festival|stage|f[êe]te\b|march[ée]|salon|hackathon|animation|enfant|famille|serious game|fresque")
 
 
@@ -93,6 +94,8 @@ def lire_evenement(poli, cle, base, chemin):
             m = re.match(r'(\d{5})\s+(.+)', p)
             if m: cp, ville = m.group(1), m.group(2).strip()
         if not ville and parties: ville = re.sub(r'^\d{5}\s*', '', parties[-1]).strip()
+        m = re.search(r'\b\d{5}\s+([^\d,]+)$', ville)   # « 2 ter Faubourg de la Bade 63200 Riom »
+        if m: ville = m.group(1).strip()
         if adresse and adresse not in lieu: lieu = f'{lieu}, {adresse}' if lieu else adresse
         lieu = re.sub(r',\s*France$', '', lieu)
     en_ligne = bool(re.search(r'(?i)en ligne', categorie)) or bool(re.fullmatch(r'(?i)(100 ?%|uniquement|exclusivement)? ?en ligne.*', modalites))
@@ -100,7 +103,7 @@ def lire_evenement(poli, cle, base, chemin):
     e = {
         'id': f'echosciences-{cle}-{slug}', 'titre': titre, 'type': type_de(titre, categorie), 'date': jours[0],
         'lien': base + chemin, 'source_url': base + chemin, 'source': 'echosciences', 'verifie_par': 'echosciences',
-        'lieu': '' if en_ligne else lieu, 'ville': '' if en_ligne else ville, 'pays': 'FR', 'en_ligne': en_ligne, 'resume': '',
+        'lieu': '' if en_ligne else lieu, 'ville': '' if en_ligne else ville, 'pays': 'FR', 'en_ligne': en_ligne, 'resume': deux_phrases(corps),
         'themes': [html.unescape(x) for x in re.findall(r'class="button button--tag" title="([^"]+)"', h)][:8],
         'verifie_le': time.strftime('%Y-%m-%d'),
         'texte_source': '\n'.join(filter(None, [categorie, titre, corps, f'Lieu : {lieu}' if lieu else '', f'Tarifs : {tarifs}' if tarifs else '',
@@ -125,6 +128,10 @@ def main():
     poli = Poli(cache=arg('--cache'))
     aujourdhui = time.strftime('%Y-%m-%d')
     resultats, ouvertes, ecartes = [], 0, 0
+    fichier_ecartes = arg('--ecartes')
+    def noter(ident):
+        if fichier_ecartes:
+            with open(fichier_ecartes, 'a', encoding='utf-8') as f: f.write(ident + chr(10))
     for cle in choisis:
         base = SITES[cle]
         accueil, _ = poli.lire(base + '/evenements', conditionnel=False)
@@ -152,10 +159,10 @@ def main():
             if not e: continue
             fourre_tout = not re.search(r'(?i)conf[ée]rence|rencontre|d[ée]bat|caf[ée]|s[ée]minaire|colloque', e['_categorie'])
             if NON.search(e['titre']) and not OUI.search(e['titre']) or (fourre_tout and not OUI.search(e['titre'] + ' ' + e['texte_source'][:400])):
-                ecartes += 1; continue
+                ecartes += 1; noter(e['id']); continue
             if e.get('date_fin') and e['date_fin'] > e['date'] and not OUI.search(e['titre']) and \
                (time.mktime(time.strptime(e['date_fin'], '%Y-%m-%d')) - time.mktime(time.strptime(e['date'], '%Y-%m-%d'))) > 14 * 86400:
-                ecartes += 1; continue   # plusieurs semaines : exposition ou cycle mal classé
+                ecartes += 1; noter(e['id']); continue   # plusieurs semaines : exposition ou cycle mal classé
             if not (dans_un_an(e['date'], aujourdhui) or (e.get('date_fin') or '') >= aujourdhui >= e['date']): continue
             del e['_categorie']
             resultats.append(e); lus += 1

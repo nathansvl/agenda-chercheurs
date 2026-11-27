@@ -5,9 +5,13 @@
 - requêtes conditionnelles (ETag, Last-Modified) : une page qui n'a pas changé n'est pas re-téléchargée.
   Le cache est un petit fichier JSON (gardé d'un passage à l'autre par la tâche GitHub).
 """
-import json, os, re, time, urllib.parse, urllib.request, urllib.robotparser, urllib.error
+import http.cookiejar, json, os, re, time, urllib.parse, urllib.request, urllib.robotparser, urllib.error
 
 UA = 'aux-aguets-collecte/1.0 (https://auxaguets.org)'
+
+
+class TropDeRequetes(Exception):
+    """Le site répond 429 : on s'arrête pour ce passage, sans insister."""
 
 
 class Poli:
@@ -22,6 +26,8 @@ class Poli:
             except Exception: self.cache = {}
         self.requetes = 0
         self.inchangees = 0
+        # Témoin de session accepté (certains sites redirigent vers eux-mêmes pour en poser un), jamais conservé.
+        self.ouvreur = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def _attendre(self, site):
         pause = max(self.delai, self.robots[site].crawl_delay(UA) or 0) if site in self.robots and self.robots[site] else self.delai
@@ -35,7 +41,7 @@ class Poli:
             try:
                 self._attendre(site)
                 req = urllib.request.Request(site + '/robots.txt', headers={'User-Agent': UA})
-                with urllib.request.urlopen(req, timeout=30) as r:
+                with self.ouvreur.open(req, timeout=30) as r:
                     rp.parse(r.read().decode('utf-8', 'replace').splitlines())
             except urllib.error.HTTPError as e:
                 rp.parse([] if e.code in (404, 410) else ['User-agent: *', 'Disallow: /'])
@@ -62,7 +68,7 @@ class Poli:
         self._attendre(site)
         self.requetes += 1
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=entetes), timeout=60) as r:
+            with self.ouvreur.open(urllib.request.Request(url, headers=entetes), timeout=60) as r:
                 corps = r.read()
                 jeu = r.headers.get_content_charset() or 'utf-8'
                 if conditionnel and (r.headers.get('ETag') or r.headers.get('Last-Modified')):
@@ -72,6 +78,8 @@ class Poli:
             if e.code == 304:
                 self.inchangees += 1
                 return None, False
+            if e.code in (429, 503):
+                raise TropDeRequetes(f'{e.code} sur {url}')
             raise
 
     def lire_json(self, url, conditionnel=True):
@@ -112,3 +120,11 @@ def dans_un_an(iso, aujourdhui):
     a = time.strptime(aujourdhui, '%Y-%m-%d')
     limite = f'{a.tm_year + 1}-{aujourdhui[5:]}'
     return aujourdhui <= iso <= limite
+
+
+def deux_phrases(texte, maxi=400):
+    """Les deux premières phrases du texte de la source, recopiées telles quelles (comme le résumé Calenda)."""
+    t = re.sub(r'\s+', ' ', texte or '').strip()
+    phrases = re.split(r'(?<=[.!?])\s', t)
+    r = ' '.join(phrases[:2])
+    return r if len(r) <= maxi else r[:maxi].rsplit(' ', 1)[0] + '…'
