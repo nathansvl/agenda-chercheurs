@@ -1,0 +1,13 @@
+{
+  "_pourquoi": "Plateformes de conférences prédatrices ou payantes (annonces en série, frais d'inscription élevés, comités fictifs). Tout événement dont le lien, la page source ou le texte renvoie à l'un de ces domaines est écarté à l'import, quelle que soit la source.",
+  "domaines": [
+    "waset.org", "conferenceindex.org", "conferencealerts.com", "conferencealerts.co.in", "conferencealert.com", "allconferencealert.com",
+    "allconferencealert.net", "internationalconferencealerts.com", "conferencenext.com", "conferencemonkey.org", "omicsonline.org",
+    "omicsgroup.com", "conferenceseries.com", "scientificfederation.com", "iser.org.in", "theiier.org", "iastem.com", "researchfora.com",
+    "eurasiaresearch.org", "academicsera.com", "ocean-conferences.com", "isteams.net", "worldresearchlibrary.org", "itrdc.com",
+    "tiikmconferences.com", "socialsciencesconference.org", "worldconferences.net", "academics.world", "iaeme.com", "aircconline.com",
+    "sciencegate.app", "conferencelists.com", "10times.com", "clocate.com", "allconferences.com",
+    "eventsinamerica.com", "worldacademyofresearchers.com", "globalconference.info", "papersconference.com", "iarjournals.com",
+    "irfconferences.com", "pearlconferences.com", "multiresearch.net", "researchworld.org", "ioraj.org", "iirst.com"
+  ]
+}

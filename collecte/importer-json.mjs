@@ -50,10 +50,27 @@ async function coords(ville, lieu, pays = 'FR') {
   return r;
 }
 
+// Plateformes prédatrices ou payantes : tout événement qui y renvoie est écarté, quelle que soit la source.
+const EXCLUS = JSON.parse(fs.readFileSync(new URL('./domaines-exclus.json', import.meta.url), 'utf8')).domaines;
+const exclu = (e) => {
+  const t = `${e.lien ?? ''} ${e.source_url ?? ''} ${e.texte_source ?? ''}`.toLowerCase();
+  return EXCLUS.find(d => new RegExp('(^|[^a-z0-9-])' + d.split('.').join('\\.') + '(?![a-z0-9-])').test(t));
+};
+
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
-let n = 0;
+let n = 0, doublons = 0, ecartes = 0;
 for (const e of liste) {
+  const domaine = exclu(e);
+  if (domaine) { ecartes++; console.log(`écarté (${domaine}) : ${e.id}`); continue; }
+  // Même titre et même date qu'un événement déjà en base sous un autre identifiant (autre source) : doublon, on garde le premier.
+  // Titres comparés sans accents, sans casse ni ponctuation.
+  if (!ancien) {
+    const d = await c.query(`select id from evenements where id <> $1 and date_debut = $2::date
+        and regexp_replace(lower(public.unaccent_immutable(titre)), '[^a-z0-9]+', '', 'g') = regexp_replace(lower(public.unaccent_immutable($3)), '[^a-z0-9]+', '', 'g')
+        and not exists (select 1 from evenements x where x.id = $1) limit 1`, [e.id, e.date, e.titre]);
+    if (d.rowCount) { doublons++; continue; }
+  }
   const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
   const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
   const [lat, lon] = e.lat != null ? [e.lat, e.lon] : await coords(e.ville, e.lieu, (e.pays || 'FR').toUpperCase());
@@ -73,5 +90,5 @@ for (const e of liste) {
       [e.id, (e.texte_source ?? '').slice(0, 8000), e.visio ?? null, e.visio_citation ?? '', e.prix ?? '', e.gratuit ?? null, e.jauge ?? '']);
   n++;
 }
-console.log(`${n} événements insérés ou mis à jour.`);
+console.log(`${n} événements insérés ou mis à jour, ${doublons} doublons d'une autre source laissés de côté, ${ecartes} écartés (plateformes prédatrices).`);
 await c.end();
