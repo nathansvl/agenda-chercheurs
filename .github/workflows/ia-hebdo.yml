@@ -32,7 +32,8 @@ jobs:
       - run: npm ci && npm install -g @anthropic-ai/claude-code
       - id: plan
         name: Zones à explorer ce passage
-        run: echo "zones=$(node collecte/plan-zones.mjs '${{ inputs.zones || 'auto' }}')" >> "$GITHUB_OUTPUT"
+        env: { DEMANDE: '${{ inputs.zones }}' }
+        run: echo "zones=$(node collecte/plan-zones.mjs "${DEMANDE:-auto}")" >> "$GITHUB_OUTPUT"
       - name: Ponts (nouveaux sujets seulement)
         run: |
           mkdir -p travail && node collecte/ponts.mjs lister travail/sujets.json
@@ -79,7 +80,8 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm install -g @anthropic-ai/claude-code
       - name: Recherche de sources et d'événements (${{ matrix.zone }})
-        env: { ZONE: '${{ matrix.zone }}' }
+        env:
+          ZONE: ${{ matrix.zone }}
         run: |
           d=travail/zone-x; mkdir -p "$d"
           node collecte/cibles.mjs "$d/cibles.json"
