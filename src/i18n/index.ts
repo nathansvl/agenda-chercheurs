@@ -37,7 +37,8 @@ export function langueDepuis(req: Request, cookie?: string, profil?: string): La
 /** Date lisible dans la langue choisie. */
 export function dateLongue(l: Langue, iso: string) {
   const d = new Date(iso + 'T12:00:00');
-  return new Intl.DateTimeFormat(l, { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+  const autreAnnee = iso.slice(0, 4) !== new Date().toISOString().slice(0, 4);
+  return new Intl.DateTimeFormat(l, { weekday: 'long', day: 'numeric', month: 'long', ...(autreAnnee ? { year: 'numeric' } : {}) }).format(d);
 }
 export function jourMois(l: Langue, iso: string) {
   const d = new Date(iso + 'T12:00:00');

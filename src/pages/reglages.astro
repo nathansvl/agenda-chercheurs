@@ -5,6 +5,7 @@ import { profilDe, enregistrerProfil } from '../lib/profil';
 import { commeUtilisateur } from '../lib/db';
 import { pontsProposes } from '../lib/ponts';
 import { nouveauJetonAgenda } from '../lib/agenda-ics';
+import { compteurs } from '../lib/tri';
 
 const { t, user } = Astro.locals;
 if (!user) return Astro.redirect('/');
@@ -25,7 +26,9 @@ if (Astro.request.method === 'POST') {
 }
 if (Astro.url.searchParams.has('ok')) message = t('profil.enregistre');
 const profil = await profilDe(user.id);
-const ponts = profil ? await commeUtilisateur(user.id, c => pontsProposes(c, user.id, profil.mots)) : [];
+const ponts = profil ? await commeUtilisateur(user.id, c => pontsProposes(c, user.id, profil.mots, profil.discipline)) : [];
+const comptes = profil ? await commeUtilisateur(user.id, c => compteurs(c, profil)) : undefined;
+const mauvaisMot = Astro.url.searchParams.has('confirmation');
 const aUneAdresse = await commeUtilisateur(user.id, async c => (await c.query('select 1 from jetons_agenda where user_id = $1', [user.id])).rowCount! > 0);
 const origine = Astro.url.origin;
 ---
@@ -33,7 +36,8 @@ const origine = Astro.url.origin;
   <h1>{t('profil.titre_reglages')}</h1>
   {message && <p class="message ok" role="status">{message}</p>}
   {erreur && <p class="message erreur" role="alert">{erreur}</p>}
-  <FormProfil profil={profil} action="/reglages" reglages />
+  <p class="note">{t('profil.couverture', { n: comptes?.total ?? 0 })}</p>
+  <FormProfil profil={profil} action="/reglages" reglages comptes={comptes} />
 
   <h2 id="ponts">{t('profil.ponts_titre')}</h2>
   <p class="aide">{t('profil.ponts_aide')}</p>
@@ -55,7 +59,14 @@ const origine = Astro.url.origin;
   <h2 id="abonnement">{t('profil.agenda_titre')}</h2>
   <p class="aide">{t('profil.agenda_aide')}</p>
   {nouvelleAdresse && (
-    <p class="message ok"><span>{t('profil.agenda_nouvelle')}</span><br><input type="text" readonly value={`${origine}/api/agenda/${nouvelleAdresse}.ics`} aria-label={t('profil.agenda_titre')} onfocus="this.select()"></p>
+    <div class="message ok">
+      <p>{t('profil.agenda_nouvelle')}</p>
+      <div class="adresse-agenda">
+        <input id="adresse-agenda" type="text" readonly value={`${origine}/api/agenda/${nouvelleAdresse}.ics`} aria-label={t('profil.agenda_titre')} onfocus="this.select()">
+        <button class="bouton discret" type="button" style="margin:0" onclick="navigator.clipboard.writeText(document.getElementById('adresse-agenda').value).then(()=>{this.textContent=this.dataset.ok})" data-ok={t('profil.copie')}>{t('profil.copier')}</button>
+      </div>
+      <p><a href={`${origine.replace(/^https?/, 'webcal')}/api/agenda/${nouvelleAdresse}.ics`}>webcal</a> · <a href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`${origine.replace(/^https?/, 'webcal')}/api/agenda/${nouvelleAdresse}.ics`)}`} rel="noopener">Google Agenda</a></p>
+    </div>
   )}
   <form method="post" action="/reglages#abonnement">
     <input type="hidden" name="action" value="jeton">
@@ -64,6 +75,7 @@ const origine = Astro.url.origin;
 
   <h2 id="donnees">{t('profil.donnees_titre')}</h2>
   <p><a href="/api/export">{t('profil.exporter')}</a></p>
+  {mauvaisMot && <p class="message erreur" role="alert">{t('profil.supprimer_mauvais_mot')}</p>}
   <form method="post" action="/api/supprimer">
     <label class="champ" for="confirmer">{t('profil.supprimer_confirmer')}</label>
     <input id="confirmer" name="confirmer" type="text" autocomplete="off" required>

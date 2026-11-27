@@ -48,7 +48,7 @@ with sync_playwright() as p:
 
         page.fill('#discipline', 'droit public')
         page.fill('#mots', 'droit de l\'environnement\ndémocratie\nÉtats-Unis\nPalestine')
-        page.fill('#depart', 'Saint-Étienne')
+        page.fill('#depart', 'Saint-Étienne Châteaucreux')
         page.check('input[name=transport][value=train]')
         page.select_option('#temps_max', '120')
         page.click('form[action="/bienvenue"] button.bouton:not(.discret)')
@@ -74,8 +74,10 @@ with sync_playwright() as p:
         # Réglages et abonnement
         page.goto(BASE + '/reglages')
         ok(page.input_value('#discipline') == 'droit public', 'réglages relus')
+        ok(page.input_value('#depart').startswith('Saint-Étienne (Loire)'), f"point de départ retenu : la commune ({page.input_value('#depart')})")
+        ok(page.locator('ul.compte li').count() >= 4, "chaque sujet indique ce qu'il trouve")
         page.click('form[action="/reglages#abonnement"] button')
-        adresse = page.locator('.message.ok input').input_value()
+        adresse = page.locator('#adresse-agenda').input_value()
         ok(adresse.endswith('.ics'), 'adresse d\'abonnement affichée une fois')
         ics = page.request.get(adresse.replace('http://localhost:4790', BASE))
         ok(ics.status == 200 and 'BEGIN:VCALENDAR' in ics.text(), 'abonnement iCal lisible')
@@ -98,9 +100,13 @@ with sync_playwright() as p:
         page.goto(BASE + '/agenda')
         page.locator('details.question summary').last.click()
         page.locator('details.question textarea').last.fill('Test automatique : une question')
+        url_avant = page.url
         page.locator('details.question button').last.click()
-        page.wait_for_load_state('networkidle')
-        ok('Test automatique' in page.content(), 'question envoyée et visible dans « Mes questions et retours »')
+        page.wait_for_timeout(1500)
+        ok(page.url == url_avant, 'la question part sans quitter la page')
+        ok(page.locator('details.question .etat').last.inner_text().strip() != '', 'confirmation de la question affichée sur place')
+        page.goto(BASE + '/retours')
+        ok('Test automatique' in page.content(), 'question visible dans « Mes questions et retours »')
 
         # Export
         with page.expect_download() as tel:

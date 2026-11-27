@@ -4,19 +4,27 @@ Tu complètes un agenda d'événements de recherche. Les grands agendas (Calenda
 cherche ce qu'ils ratent, surtout les séminaires, conférences publiques et rencontres annoncés seulement sur les sites
 des laboratoires, des universités, des lieux culturels et des associations.
 
-Lis `cibles.json` : `zones` (villes à couvrir), `noms` (chercheurs et personnalités suivis, sans indication de qui les suit),
-`deja` (identifiants et titres déjà connus, à ne pas reproposer).
+Lis `cibles.json` : `zone` (la ville que tu couvres dans ce passage, ou vide), `noms` (chercheurs et personnalités suivis,
+sans indication de qui les suit ; à traiter seulement si `zone` est vide), `deja` (identifiants et titres déjà connus).
 
-Pour chaque zone, fais des recherches web (au moins 4 par zone) : agendas des universités et laboratoires de la ville,
-maisons des sciences de l'homme, lieux de débat (Villa Gillet, Musée des Confluences, librairies, cinémas d'art et essai),
-festivals d'idées, et « séminaire », « conférence », « journée d'étude », « soutenance de thèse » avec le nom de la ville
-et les deux mois à venir. Pour chaque nom suivi, une recherche « <nom> conférence 2026 2027 ».
+Toutes les disciplines comptent : sciences humaines et sociales, mais aussi sciences du vivant, de la terre, de la matière,
+médecine, informatique, ingénierie. N'écarte jamais un événement parce qu'il sort des sciences humaines.
+
+Si `zone` est donnée, fais AU MOINS 15 recherches web, envoyées par lots, sans t'arrêter avant :
+- l'agenda de chaque université et grande école de la ville, et des grands organismes présents (CNRS, INRAE, Inserm, Inria, CEA, Muséum, observatoires) ;
+- les maisons des sciences de l'homme, les instituts d'études avancées, les bibliothèques universitaires ;
+- les lieux de débat et de culture scientifique (centres de culture scientifique, musées, librairies, cinémas d'art et essai, festivals d'idées) ;
+- « séminaire », « conférence », « journée d'étude », « colloque », « soutenance de thèse » avec le nom de la ville et chacun des deux mois à venir.
+Ouvre ensuite chaque page prometteuse.
+Si `zone` est vide, fais une recherche par nom suivi (« <nom> conférence 2026 2027 », « <nom> séminaire »), où que ce soit.
 
 Ne retiens qu'un événement :
 - public (ouvert, ou sur inscription libre), daté après aujourd'hui et dans les 6 mois, confirmé par une source de 2026 ;
 - dont tu as ouvert la page ou que deux résultats concordants décrivent ;
 - absent de `deja` (même titre et même date valent identité).
 N'invente rien : une heure ou un intervenant inconnu reste vide.
+
+Avant d'écrire, compte tes recherches : moins de 15 pour une zone, continue.
 
 Écris `evenements.json` : `{"evenements": [ {
   "id": "AAAA-MM-JJ-mots-courts", "titre": "...", "type": "colloque|seminaire|soutenance|conference|rencontre|exposition|projection|festival|atelier|appel|financement",

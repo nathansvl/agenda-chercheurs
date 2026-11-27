@@ -6,7 +6,7 @@ export const POST: APIRoute = async (ctx) => {
   const user = ctx.locals.user;
   if (!user) return ctx.redirect('/');
   const f = await ctx.request.formData();
-  if (!['SUPPRIMER', 'DELETE', 'LÖSCHEN', 'ELIMINAR', 'ELIMINA'].includes(String(f.get('confirmer') ?? '').trim().toUpperCase())) return ctx.redirect('/reglages#donnees');
+  if (!['SUPPRIMER', 'DELETE', 'LÖSCHEN', 'ELIMINAR', 'ELIMINA'].includes(String(f.get('confirmer') ?? '').trim())) return ctx.redirect('/reglages?confirmation#donnees');
   await commeUtilisateur(user.id, async c => {
     await c.query('select app.oublier_moi()');
     for (const t of ['avis', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'profils']) await c.query(`delete from ${t} where user_id = $1`, [user.id]);

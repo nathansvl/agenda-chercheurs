@@ -5,38 +5,46 @@ import Question from '../components/Question.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil } from '../lib/profil';
 import { trier, type Trie } from '../lib/tri';
+import { dureeLisible } from '../lib/lieux';
+import { dateLongue } from '../i18n';
 
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
 const vue = ['liste', 'calendrier', 'carte', 'loin'].includes(Astro.url.searchParams.get('vue') ?? '') ? Astro.url.searchParams.get('vue')! : 'liste';
-
-// Mois affiché dans le calendrier
-const maintenant = new Date();
-const moisParam = Astro.url.searchParams.get('mois');
-const [an, mo] = moisParam && /^\d{4}-\d{2}$/.test(moisParam) ? moisParam.split('-').map(Number) : [maintenant.getFullYear(), maintenant.getMonth() + 1];
+const avecEcartes = Astro.url.searchParams.has('ecartes');
 
 const { profil, evenements } = await commeUtilisateur(user.id, async c => {
   const profil = await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[] };
-  return { profil, evenements: await trier(c, profil) };
+  return { profil, evenements: await trier(c, profil, { avecEcartes }) };
 });
 if (!profil) return Astro.redirect('/bienvenue');
 
+const ajd = new Date().toISOString().slice(0, 10);
 const retour = Astro.url.pathname + Astro.url.search;
 const proches = evenements.filter(e => e.zone === 'proche');
-const echeances = proches.filter(e => (e.type === 'appel' || e.type === 'financement') && e.date_limite);
-const principaux = proches.filter(e => !echeances.includes(e));
+const estEcheance = (e: Trie) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
+const suivies = evenements.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
+const principaux = proches.filter(e => !estEcheance(e) && !suivies.includes(e));
+const echeances = evenements.filter(e => estEcheance(e) && e.zone !== 'loin').sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
 const ailleurs = evenements.filter(e => e.zone === 'ailleurs');
+const sansLieu = evenements.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
 const loin = evenements.filter(e => e.zone === 'loin');
 
 const parMois = (liste: Trie[]) => {
   const m = new Map<string, Trie[]>();
-  for (const e of liste) { const k = e.date_debut.slice(0, 7); m.set(k, [...(m.get(k) ?? []), e]); }
+  for (const e of liste) { const k = e.prochaine.slice(0, 7); m.set(k, [...(m.get(k) ?? []), e]); }
   return [...m.entries()];
 };
 const nomMois = (k: string) => new Intl.DateTimeFormat(langue, { month: 'long', year: 'numeric' }).format(new Date(k + '-15T12:00:00'));
 
-// Calendrier : semaines du mois
+// Calendrier : seules les séances réelles ; ouvre sur le mois du prochain événement.
+const visibles = [...suivies, ...principaux, ...ailleurs, ...echeances];
+const joursDe = (e: Trie) => e.seances.length ? e.seances : (e.date_fin && e.date_fin !== e.date_debut ? [e.date_debut, e.date_fin] : [e.date_debut]);
+const prochainJour = visibles.flatMap(joursDe).filter(d => d >= ajd).sort()[0];
+const moisParam = Astro.url.searchParams.get('mois');
+const base = moisParam && /^\d{4}-\d{2}$/.test(moisParam) ? moisParam : (prochainJour ?? ajd).slice(0, 7);
+const [an, mo] = base.split('-').map(Number);
 const premier = new Date(Date.UTC(an, mo - 1, 1));
 const decalage = (premier.getUTCDay() + 6) % 7;
 const nbJours = new Date(Date.UTC(an, mo, 0)).getUTCDate();
@@ -47,52 +55,77 @@ while (cases.length % 7) cases.push({ iso: null, jour: null });
 const semaines = Array.from({ length: cases.length / 7 }, (_, i) => cases.slice(i * 7, i * 7 + 7));
 const joursSemaine = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(langue, { weekday: 'short' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
 const moisVoisin = (d: number) => { const x = new Date(Date.UTC(an, mo - 1 + d, 1)); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };
-const evtJour = (iso: string) => [...proches, ...ailleurs].filter(e => e.date_debut <= iso && (e.date_fin ?? e.date_debut) >= iso);
+const evtJour = (iso: string) => visibles.filter(e => joursDe(e).includes(iso) || e.date_limite === iso);
+const jourChoisi = Astro.url.searchParams.get('jour');
 
 const cercles = ['france', 'voisins', 'europe', 'monde'];
-const pourCarte = [...proches, ...ailleurs, ...loin].filter(e => e.lat != null && e.lon != null && !e.en_ligne)
-  .map(e => ({ id: e.id, titre: e.titre, date: e.date_debut, lat: e.lat, lon: e.lon, ville: e.ville, loin: e.zone === 'loin' }));
-const rayonKm = Math.round(profil.temps_max_min / 60 * (profil.transport === 'voiture' ? 60 : 80));
+const pourCarte = [...suivies, ...principaux, ...ailleurs, ...loin, ...echeances].filter(e => e.lat != null && e.lon != null && !e.en_ligne)
+  .map(e => ({ id: e.id, titre: e.titre, date: dateLongue(langue, e.prochaine), lat: e.lat, lon: e.lon, ville: e.ville, loin: e.zone === 'loin' }));
+const nbSansLieuCarte = [...principaux, ...suivies, ...ailleurs].filter(e => !e.en_ligne && (e.lat == null || e.lon == null)).length + sansLieu.length;
+const rayonKm = Math.round(profil.temps_max_min / 60 * (profil.transport === 'voiture' ? 65 : 80));
+const bienvenue = Astro.url.searchParams.has('bienvenue');
+const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ecartes=1`);
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
   <h1>{t('agenda.titre')}</h1>
+  {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{t('agenda.bienvenue', { depart: profil.depart_libelle || '?' })}</p>}
   <ul class="vues" role="list">
     {[['liste', 'agenda.vue.liste'], ['calendrier', 'agenda.vue.calendrier'], ['carte', 'agenda.vue.carte'], ['loin', 'agenda.vue.loin']].map(([v, cle]) => (
       <li><a href={`/agenda?vue=${v}`} aria-current={vue === v ? 'page' : undefined}>{t(cle)}</a></li>
     ))}
   </ul>
+  <p class="note" aria-live="polite" id="annonce-avis"></p>
 
   {profil.mots.length === 0 && profil.suivies.length === 0 && <p class="message">{t('agenda.profil_vide')} <a href="/reglages">{t('nav.reglages')}</a></p>}
 
   {vue === 'liste' && (
     <>
-      {principaux.length === 0 && echeances.length === 0 && <p class="vide">{t('agenda.vide')}</p>}
+      {profil.suivies.length > 0 && (
+        <section class="mois">
+          <h2>{t('agenda.suivies')}</h2>
+          {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
+        </section>
+      )}
+      {principaux.length === 0 && suivies.length === 0 && (
+        <div class="message">
+          <p>{t('agenda.vide')}</p>
+          <p class="note">{t('agenda.vide_detail', { depart: profil.depart_libelle || '?', temps: dureeLisible(profil.temps_max_min) })}</p>
+          <p><a href="/reglages">{t('nav.reglages')}</a></p>
+        </div>
+      )}
       {parMois(principaux).map(([k, liste]) => (
         <section class="mois" aria-label={nomMois(k)}>
           <h3>{nomMois(k)}</h3>
           <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} />)}</ol>
         </section>
       ))}
-      {ailleurs.length > 0 && (
-        <section class="mois">
-          <h2>{t('agenda.ailleurs')}</h2>
-          <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} />)}</ol>
-        </section>
-      )}
+      <section class="mois">
+        <h2>{t('agenda.ailleurs')}</h2>
+        {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
+      </section>
       {echeances.length > 0 && (
         <section class="mois">
           <h2>{t('agenda.a_preparer')}</h2>
-          <ol class="frise">{echeances.sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? '')).map(e => <Evenement e={e} retour={retour} />)}</ol>
+          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} />)}</ol>
         </section>
       )}
+      {sansLieu.length > 0 && (
+        <section class="mois">
+          <h2>{t('agenda.sans_lieu')}</h2>
+          <p class="note">{t('agenda.sans_lieu_intro')}</p>
+          <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} />)}</ol>
+        </section>
+      )}
+      <p><a href={lienEcartes}>{avecEcartes ? t('agenda.cacher_ecartes') : t('agenda.voir_ecartes')}</a></p>
     </>
   )}
 
   {vue === 'calendrier' && (
     <>
+      {prochainJour && <p class="note">{t('agenda.prochain_evt', { date: dateLongue(langue, prochainJour) })}</p>}
       <div class="cal-tete">
         <a href={`/agenda?vue=calendrier&mois=${moisVoisin(-1)}`}>← {t('agenda.mois_prec')}</a>
-        <h2 style="margin:0">{nomMois(`${an}-${String(mo).padStart(2, '0')}`)}</h2>
+        <h2 class="cal-titre">{nomMois(`${an}-${String(mo).padStart(2, '0')}`)}</h2>
         <a href={`/agenda?vue=calendrier&mois=${moisVoisin(1)}`}>{t('agenda.mois_suiv')} →</a>
       </div>
       <table class="cal">
@@ -100,19 +133,30 @@ const rayonKm = Math.round(profil.temps_max_min / 60 * (profil.transport === 'vo
         <tbody>
           {semaines.map(s => (
             <tr>{s.map(c => c.iso ? (
-              <td><span class="num">{c.jour}</span>{evtJour(c.iso).map(e => <a class="point" href={`/agenda?vue=liste#e-${e.id}`} title={e.titre}>{e.titre}</a>)}</td>
+              <td class:list={{ ajd: c.iso === ajd, choisi: c.iso === jourChoisi }}>
+                <a class="num" href={`/agenda?vue=calendrier&mois=${base}&jour=${c.iso}#jour`} aria-label={`${dateLongue(langue, c.iso)}${evtJour(c.iso).length ? ` (${evtJour(c.iso).length})` : ''}${c.iso === ajd ? `, ${t('agenda.aujourdhui')}` : ''}`}>{c.jour}</a>
+                {evtJour(c.iso).map(e => <span class="point" title={e.titre}>{e.titre}</span>)}
+              </td>
             ) : <td class="hors"></td>)}</tr>
           ))}
         </tbody>
       </table>
+      {jourChoisi && (
+        <section id="jour" class="mois">
+          <h3>{dateLongue(langue, jourChoisi)}</h3>
+          {evtJour(jourChoisi).length ? <ol class="frise">{evtJour(jourChoisi).map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{t('agenda.jour_vide')}</p>}
+        </section>
+      )}
     </>
   )}
 
   {vue === 'carte' && (
     <>
       <p class="note">{t('agenda.carte_intro')}</p>
-      <div id="carte" role="region" aria-label={t('agenda.vue.carte')} data-evenements={JSON.stringify(pourCarte)} data-depart={JSON.stringify(profil.depart_lat != null ? [profil.depart_lon, profil.depart_lat] : null)} data-rayon={rayonKm}></div>
-      <ol class="frise" style="margin-top:24px">{proches.filter(e => e.en_ligne).map(e => <Evenement e={e} retour={retour} />)}</ol>
+      <div id="carte" role="region" aria-label={t('agenda.vue.carte')} data-evenements={JSON.stringify(pourCarte)}
+        data-depart={JSON.stringify(profil.depart_lat != null ? [profil.depart_lon, profil.depart_lat] : null)} data-rayon={rayonKm}
+        data-toi={t('agenda.carte_toi', { lieu: profil.depart_libelle || '?' })}></div>
+      {nbSansLieuCarte > 0 && <p class="note">{t('agenda.carte_sans_lieu', { n: nbSansLieuCarte })} <a href="/agenda?vue=liste">{t('agenda.vue.liste')}</a></p>}
       <link rel="stylesheet" href="/vendor/maplibre-gl.css">
       <script is:inline src="/vendor/maplibre-gl.js"></script>
       <script is:inline src="/carte.js"></script>

@@ -5,7 +5,7 @@ const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encode
 await c.connect();
 const noms = (await c.query('select nom from app.noms_suivis() order by nb desc limit 60')).rows.map(r => r.nom);
 const deja = (await c.query("select id, titre, to_char(date_debut,'YYYY-MM-DD') date from evenements where date_debut >= current_date - 7")).rows;
-const zones = (process.env.ZONES ?? 'Lyon,Saint-Étienne,Grenoble,Clermont-Ferrand').split(',');
-fs.writeFileSync(process.argv[2], JSON.stringify({ zones, noms, deja }, null, 1));
-console.log(zones.length, 'zones,', noms.length, 'noms suivis,', deja.length, 'événements connus');
+const zone = process.env.ZONE ?? '';
+fs.writeFileSync(process.argv[2], JSON.stringify({ zone, noms: zone ? [] : noms, deja }, null, 1));
+console.log(zone || '(personnes suivies)', ':', noms.length, 'noms suivis,', deja.length, 'événements connus');
 await c.end();

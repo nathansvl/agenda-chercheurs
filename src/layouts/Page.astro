@@ -16,7 +16,7 @@ const nav = user
   : [['/comment-ca-marche', t('nav.comment')], ['/qui-est-derriere', t('nav.qui')]];
 ---
 <!doctype html>
-<html lang={langue}>
+<html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,13 +49,15 @@ const nav = user
       </nav>
       <form class="langue" method="get" action={chemin}>
         <label for="choix-langue">{t('nav.langue')}</label>
-        <select id="choix-langue" name="lang" onchange="this.form.submit()">
-          {LANGUES.map(l => <option value={l} selected={l === langue}>{NOMS_LANGUES[l]}</option>)}
+        <select id="choix-langue" name="lang">
+          {LANGUES.map(l => <option value={l} selected={l === langue} lang={l}>{NOMS_LANGUES[l]}</option>)}
         </select>
-        <noscript><button class="bouton discret" type="submit">OK</button></noscript>
+        <button class="bouton discret" type="submit" style="margin:0">{t('nav.appliquer')}</button>
       </form>
       {!RELUES.includes(langue) && <p>{t('pied.traduction_auto')} <a href="/retours">{t('pied.signaler_erreur')}</a></p>}
     </footer>
   </div>
+  <script is:inline src="/question.js" defer></script>
+  <script is:inline>document.querySelector('[data-focus]')?.focus();</script>
 </body>
 </html>

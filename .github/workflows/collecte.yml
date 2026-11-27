@@ -23,3 +23,6 @@ jobs:
       - run: node collecte/ids-connus.mjs ids.txt
       - run: python collecte/calenda.py calenda.json --deja ids.txt --max 200
       - run: node collecte/importer-json.mjs calenda.json
+      - run: npx tsx collecte/etiqueter.ts
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -47,13 +47,13 @@ for (const e of liste) {
   const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
   const [lat, lon] = e.lat != null ? [e.lat, e.lon] : await coords(e.ville, e.lieu);
   await c.query(`insert into evenements (id, titre, type, date_debut, heure_debut, heure_fin, date_fin, date_limite, lieu, ville, pays, lat, lon, en_ligne,
-      intervenants, resume, langue, themes, disciplines, acces, lien, source, verifie_le, masque)
-    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+      intervenants, resume, langue, themes, disciplines, acces, lien, source, verifie_le, masque, seances)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
     on conflict (id) do update set titre=$2, type=$3, date_debut=$4, heure_debut=$5, heure_fin=$6, date_fin=$7, date_limite=$8, lieu=$9, ville=$10, pays=$11,
-      lat=$12, lon=$13, en_ligne=$14, intervenants=$15, resume=$16, langue=$17, themes=$18, disciplines=$19, acces=$20, lien=$21, source=$22, verifie_le=$23, masque=$24`,
+      lat=$12, lon=$13, en_ligne=$14, intervenants=$15, resume=$16, langue=$17, themes=$18, disciplines=$19, acces=$20, lien=$21, source=$22, verifie_le=$23, masque=$24, seances=$25`,
     [e.id, e.titre, devinerType(e), e.date, e.heure ?? e.heure_debut ?? '', e.fin ?? e.heure_fin ?? '', e.date_fin || null, e.date_limite || null,
       e.lieu ?? '', enLigne ? '' : (e.ville ?? ''), e.pays ?? 'FR', lat, lon, enLigne, e.intervenants ?? '', e.resume ?? '', e.langue ?? 'fr',
-      e.themes ?? [], e.disciplines ?? [], e.acces ?? '', e.lien, e.source ?? (ancien ? 'ancien-agenda' : ''), e.verifie_le ?? e.ajoute_le ?? null, masque]);
+      e.themes ?? [], e.disciplines ?? [], e.acces ?? '', e.lien, e.source ?? (ancien ? 'ancien-agenda' : ''), e.verifie_le ?? e.ajoute_le ?? null, masque, e.seances ?? []]);
   n++;
 }
 console.log(`${n} événements insérés ou mis à jour.`);

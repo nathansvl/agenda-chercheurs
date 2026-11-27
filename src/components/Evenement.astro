@@ -6,41 +6,51 @@ import { jourMois, dateLongue } from '../i18n';
 interface Props { e: Trie; retour: string; }
 const { e, retour } = Astro.props;
 const { t, langue } = Astro.locals;
-const { jour, mois } = jourMois(langue, e.date_debut);
+const quand = e.prochaine;
+const { jour, mois } = jourMois(langue, quand);
+const annee = quand.slice(0, 4);
+const anneeAffichee = annee !== new Date().toISOString().slice(0, 4);
 const heure = e.heure_debut ? (e.heure_fin ? `${e.heure_debut} - ${e.heure_fin}` : e.heure_debut) : '';
 const lieu = e.en_ligne ? t('agenda.en_ligne') : [e.lieu, e.ville].filter(Boolean).join(', ');
 const raisonsMot = e.raisons.filter(r => r.genre === 'mot');
 const raisonsPers = e.raisons.filter(r => r.genre === 'personne');
 const pont = e.raisons.find(r => r.genre === 'pont');
-const boutons = [['interesse', 'agenda.interesse'], ['jyvais', 'agenda.jyvais'], ['pas_pour_moi', 'agenda.pas_pour_moi']] as const;
+const appel = e.type === 'appel' || e.type === 'financement';
+const boutons = appel
+  ? [['interesse', 'agenda.interesse'], ['jyvais', 'type.appel_soumettre'], ['pas_pour_moi', 'agenda.pas_pour_moi']] as const
+  : [['interesse', 'agenda.interesse'], ['jyvais', 'agenda.jyvais'], ['pas_pour_moi', 'agenda.pas_pour_moi']] as const;
+const futures = e.seances.filter(s => s >= new Date().toISOString().slice(0, 10));
+const idAide = `aide-${e.id}`;
 ---
-<li class:list={['evt', { ecarte: e.avis === 'pas_pour_moi' }]} id={`e-${e.id}`}>
+<li class:list={['evt', { ecarte: e.avis === 'pas_pour_moi', suivie: raisonsPers.length > 0 }]} id={`e-${e.id}`} lang={undefined}>
   <div class="quand">
     <span class="jour">{jour}</span>
-    <span class="sem">{mois}</span>
+    <span class="sem">{mois}{anneeAffichee && ` ${annee}`}</span>
     {heure && <span class="heure">{heure}</span>}
   </div>
   <div class="quoi">
-    {e.type === 'appel' || e.type === 'financement' ? <span class="etiquette">{t('type.' + e.type)}</span> : null}
+    {appel && <span class="etiquette">{t('type.' + e.type)}</span>}
     <h4><a href={e.lien} rel="noopener">{e.titre}</a></h4>
     <p class="meta">
       {lieu && <span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-4.6 5-8.5A5 5 0 0 0 3 6.5C3 10.4 8 15 8 15z"/><circle cx="8" cy="6.5" r="1.8"/></svg>{lieu}</span>}
-      {e.minutes != null && <span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="9"/><path d="M5 14l1.5-3M11 14l-1.5-3M3 7h10"/></svg>{t('agenda.trajet', { duree: dureeLisible(e.minutes) })} <span class="sr">({t('agenda.trajet_estime')})</span></span>}
-      {!heure && !e.date_fin && <span>{t('agenda.horaire_inconnu')}</span>}
-      {e.date_fin && e.date_fin !== e.date_debut && <span>{t('agenda.jusqua', { date: dateLongue(langue, e.date_fin) })}</span>}
+      {e.minutes != null && <span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="9"/><path d="M5 14l1.5-3M11 14l-1.5-3M3 7h10"/></svg>{t('agenda.trajet', { duree: dureeLisible(e.minutes) })}{e.exceptionnel && `, ${t('agenda.exceptionnel')}`}</span>}
+      {!heure && !e.date_fin && !appel && <span>{t('agenda.horaire_inconnu')}</span>}
+      {futures.length > 1 && <span>{t('agenda.seances', { n: futures.length, date: dateLongue(langue, futures[futures.length - 1]) })}</span>}
+      {futures.length <= 1 && e.date_fin && e.date_fin !== e.date_debut && <span>{t('agenda.jusqua', { date: dateLongue(langue, e.date_fin) })}</span>}
       {e.date_limite && <span><strong>{t('agenda.date_limite', { date: dateLongue(langue, e.date_limite) })}</strong></span>}
     </p>
     {e.intervenants && <p class="qui">{e.intervenants}</p>}
     {e.resume && <p class="resume">{e.resume}</p>}
-    {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} : {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
-    {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} : {raisonsMot.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
-    {pont && <p class="pourquoi">{t('agenda.pont', { discipline: pont.discipline! })} : {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
+    {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
+    {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {raisonsMot.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
+    {pont && <p class="pourquoi">{t('agenda.pont', { discipline: pont.discipline! })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
     {e.acces && <p class="note">{e.acces}</p>}
-    <form class="avis" method="post" action="/api/avis" data-avis>
+    <form class="avis" method="post" action="/api/avis" data-avis aria-describedby={idAide}>
       <input type="hidden" name="evenement" value={e.id}>
       <input type="hidden" name="retour" value={retour}>
       {boutons.map(([v, cle]) => <button type="submit" name="valeur" value={v} class={v} aria-pressed={String(e.avis === v)}>{t(cle)}</button>)}
     </form>
+    <p class="sr" id={idAide}>{t('agenda.avis_aide')}</p>
     <p class="liens-evt"><a href={e.lien} rel="noopener">{t('agenda.source')}</a>{e.verifie_le && <span>{t('agenda.verifie', { date: dateLongue(langue, e.verifie_le) })}</span>}</p>
   </div>
 </li>

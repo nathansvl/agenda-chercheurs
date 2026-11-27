@@ -136,3 +136,22 @@ form.langue select { inline-size: auto; min-height: 36px; padding: 4px 8px; }
 .texte-long h2 { font-size: 24px; }
 .texte-long ul { padding-inline-start: 20px; max-width: 64ch; }
 .texte-long li { margin-block: 6px; }
+
+/* Corrections de la passe 1 */
+.cal-titre { margin: 0; font-size: 22px; }
+table.cal td.ajd { outline: 2px solid var(--tampon); outline-offset: -2px; }
+table.cal td.choisi { background: var(--surligneur); }
+table.cal a.num { display: inline-grid; place-items: center; min-inline-size: 32px; min-block-size: 32px; font-weight: 600; text-decoration: none; color: var(--encre); }
+table.cal span.point { display: block; font-size: 13px; line-height: 1.25; margin-block-start: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tampon); }
+@media (max-width: 600px) {
+  table.cal span.point { font-size: 0; block-size: 8px; inline-size: 8px; background: var(--tampon); border-radius: 50%; display: inline-block; margin-inline-end: 2px; }
+  table.cal a.num { min-inline-size: 40px; min-block-size: 40px; }
+  .avis button { min-height: 44px; }
+  .vues a { min-height: 44px; }
+}
+.evt.suivie .quand .jour { color: var(--tampon); }
+.question .etat { margin: 6px 0 0; color: var(--gris); }
+.compte { color: var(--gris); font-size: 14px; }
+.compte.vague { color: var(--erreur); }
+.adresse-agenda { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adresse-agenda input { flex: 1 1 320px; }

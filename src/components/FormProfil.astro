@@ -6,8 +6,8 @@ import { LANGUES, NOMS_LANGUES } from '../i18n';
 import Question from './Question.astro';
 import QuestionsExternes from './QuestionsExternes.astro';
 
-interface Props { profil: Profil | null; action: string; reglages?: boolean; }
-const { profil: p, action, reglages } = Astro.props;
+interface Props { profil: Profil | null; action: string; reglages?: boolean; comptes?: { sujets: Record<string, number>; noms: Record<string, number> } }
+const { profil: p, action, reglages, comptes } = Astro.props;
 const { t, langue } = Astro.locals;
 const types = p?.types ?? ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'en_ligne'];
 ---
@@ -18,17 +18,28 @@ const types = p?.types ?? ['colloque', 'seminaire', 'appel', 'soutenance', 'conf
 
   <label class="champ" for="mots">{t('profil.mots')}</label>
   <p class="aide" id="aide-mots">{t('profil.mots_aide')}</p>
-  <textarea id="mots" name="mots" aria-describedby="aide-mots" rows="6">{p?.mots.join('\n') ?? ''}</textarea>
+  <textarea id="mots" name="mots" aria-describedby="aide-mots" rows={Math.max(6, (p?.mots.length ?? 0) + 2)}>{p?.mots.join('\n') ?? ''}</textarea>
+  {comptes && p && p.mots.length > 0 && (
+    <ul class="compte" aria-label={t('profil.mots')}>
+      {p.mots.map(m => <li>{m} : {comptes.sujets[m] ? t('profil.compte_sujet', { n: comptes.sujets[m] }) : t('profil.compte_zero')}</li>)}
+    </ul>
+  )}
   <Question fonction="mots" externe />
 
   <label class="champ" for="suivies">{t('profil.personnes')}</label>
   <p class="aide" id="aide-suivies">{t('profil.personnes_aide')}</p>
-  <textarea id="suivies" name="suivies" aria-describedby="aide-suivies" rows="3">{p?.suivies.join('\n') ?? ''}</textarea>
+  <textarea id="suivies" name="suivies" aria-describedby="aide-suivies" rows={Math.max(3, (p?.suivies.length ?? 0) + 2)}>{p?.suivies.join('\n') ?? ''}</textarea>
+  {comptes && p && p.suivies.length > 0 && (
+    <ul class="compte" aria-label={t('profil.personnes')}>
+      {p.suivies.map(n => <li class:list={{ vague: comptes.noms[n] === -1 }}>{n} : {comptes.noms[n] === -1 ? t('profil.nom_vague') : comptes.noms[n] ? t('profil.compte_sujet', { n: comptes.noms[n] }) : t('profil.compte_zero')}</li>)}
+    </ul>
+  )}
   <Question fonction="personnes" externe />
 
   <label class="champ" for="depart">{t('profil.depart')}</label>
   <p class="aide" id="aide-depart">{t('profil.depart_aide')}</p>
   <input id="depart" name="depart" type="text" value={p?.depart_libelle ?? ''} aria-describedby="aide-depart" maxlength="120" autocomplete="address-level2">
+  {p?.depart_libelle && <p class="compte">{t('profil.depart_retenu', { lieu: p.depart_libelle })}</p>}
 
   <fieldset>
     <legend>{t('profil.transport')}</legend>

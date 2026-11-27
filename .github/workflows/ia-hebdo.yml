@@ -1,6 +1,8 @@
-# Une fois par semaine : ponts entre disciplines et recherche des événements ratés, par Claude Code sur l'API Anthropic
-# (crédits de la Console). Haiku 5.5 pour les ponts, Sonnet 5.5 pour la recherche ; nombre de tours plafonné.
-# Ni l'un ni l'autre ne voit de profil : ils reçoivent des mots et des noms seuls (fonctions sujets_sans_pont et noms_suivis).
+# Une fois par semaine, sur l'API Anthropic (crédits de la Console) :
+#  1. ponts entre disciplines pour les nouveaux sujets (Sonnet 5.5 : ces équivalents sont montrés aux chercheurs) ;
+#  2. recherche des événements que les agendas ratent, une ville à la fois, puis les personnes suivies (Sonnet 5.5) ;
+#  3. relecture de chaque événement trouvé contre sa page par Opus 5.5 : écarté au moindre doute, rien n'est publié sans elle.
+# Aucune étape ne voit de profil : elles reçoivent des mots et des noms seuls (fonctions sujets_sans_pont et noms_suivis).
 name: ia-hebdo
 on:
   schedule: [{ cron: '0 2 * * 0' }]
@@ -9,12 +11,13 @@ permissions: { contents: read }
 jobs:
   ia:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     env:
       ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
       DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
       DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ZONES: 'Lyon,Saint-Étienne,Grenoble,Clermont-Ferrand'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,12 +26,25 @@ jobs:
       - name: Ponts
         run: |
           mkdir -p travail && node collecte/ponts.mjs lister travail/sujets.json
-          if [ "$(cat travail/sujets.json)" != "[]" ]; then
-            cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-haiku-5-5 --allowedTools "Read,Write" --max-turns 20 && cd ..
+          if [ "$(tr -d ' \n' < travail/sujets.json)" != "[]" ]; then
+            (cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20)
             node collecte/ponts.mjs importer travail/ponts.json
           fi
-      - name: Recherche des événements ratés
+      - name: Recherche, une ville à la fois, puis les personnes suivies
         run: |
-          node collecte/cibles.mjs travail/cibles.json
-          cd travail && claude -p "$(cat ../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 80 && cd ..
-          node collecte/importer-json.mjs travail/evenements.json
+          IFS=',' read -ra Z <<< "$ZONES"
+          for zone in "${Z[@]}" ""; do
+            d="travail/zone-${zone:-noms}"; mkdir -p "$d"
+            ZONE="$zone" node collecte/cibles.mjs "$d/cibles.json"
+            (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60) || true
+          done
+      - name: Relecture par Opus 5.5, puis publication
+        run: |
+          for d in travail/zone-*; do
+            [ -s "$d/evenements.json" ] || continue
+            (cd "$d" && claude -p "$(cat ../../collecte/consignes-verification.md)" --model claude-opus-5-5 --allowedTools "Read,Write,WebFetch" --max-turns 60) || continue
+            [ -s "$d/verifies.json" ] && node collecte/importer-json.mjs "$d/verifies.json"
+            [ -s "$d/ecartes.json" ] && echo "Écartés à la relecture ($d) :" && cat "$d/ecartes.json"
+          done
+      - name: Étiquettes de tri
+        run: npx tsx collecte/etiqueter.ts

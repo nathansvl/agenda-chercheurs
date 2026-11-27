@@ -28,20 +28,24 @@ export async function calendrier(jeton: string): Promise<string | null> {
     if (!(await c.query('select app.jeton_valide($1) ok', [h])).rows[0].ok) return null;
     const r = await c.query('select * from app.agenda_par_jeton($1)', [h]);
     const maintenant = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-    const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${NOM}//FR`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${echapper(NOM)}`, 'X-PUBLISHED-TTL:PT6H'];
+    const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${NOM}//FR`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${echapper(NOM)}`, 'X-WR-TIMEZONE:Europe/Paris', 'X-PUBLISHED-TTL:PT6H',
+      'BEGIN:VTIMEZONE', 'TZID:Europe/Paris',
+      'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+      'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+      'END:VTIMEZONE'];
     for (const e of r.rows) {
       const d = String(e.date_debut).replace(/-/g, '');
       lignes.push('BEGIN:VEVENT', `UID:${e.id}@agenda-chercheurs`, `DTSTAMP:${maintenant}`);
       if (/^\d{2}:\d{2}$/.test(e.heure_debut)) {
         lignes.push(`DTSTART;TZID=Europe/Paris:${d}T${e.heure_debut.replace(':', '')}00`);
-        const fin = /^\d{2}:\d{2}$/.test(e.heure_fin) ? e.heure_fin : `${String(Math.min(23, +e.heure_debut.slice(0, 2) + 2)).padStart(2, '0')}:${e.heure_debut.slice(3)}`;
-        lignes.push(`DTEND;TZID=Europe/Paris:${String(e.date_fin ?? e.date_debut).replace(/-/g, '')}T${fin.replace(':', '')}00`);
+        // Aucune heure de fin inventée : sans fin connue, l'événement n'a qu'un début.
+        if (/^\d{2}:\d{2}$/.test(e.heure_fin)) lignes.push(`DTEND;TZID=Europe/Paris:${String(e.date_fin ?? e.date_debut).replace(/-/g, '')}T${e.heure_fin.replace(':', '')}00`);
       } else {
         const fin = new Date((e.date_fin ?? e.date_debut) + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() + 1);
         lignes.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${fin.toISOString().slice(0, 10).replace(/-/g, '')}`);
       }
       lignes.push(`SUMMARY:${echapper(e.titre)}`, `LOCATION:${echapper([e.lieu, e.ville].filter(Boolean).join(', '))}`,
-        `DESCRIPTION:${echapper([e.intervenants, e.resume, e.lien].filter(Boolean).join('\n\n'))}`, `URL:${e.lien}`, 'END:VEVENT');
+        `DESCRIPTION:${echapper([e.intervenants, e.resume, e.lien].filter(Boolean).join('\n\n'))}`, `URL:${e.lien}`, `STATUS:${e.valeur === 'jyvais' ? 'CONFIRMED' : 'TENTATIVE'}`, 'END:VEVENT');
     }
     lignes.push('END:VCALENDAR');
     return lignes.map(plier).join('\r\n') + '\r\n';

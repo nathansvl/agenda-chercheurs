@@ -8,7 +8,7 @@ if (!user) return Astro.redirect('/');
 let erreur = '';
 if (Astro.request.method === 'POST') {
   const r = await enregistrerProfil(user.id, await Astro.request.formData());
-  if (r.ok) return Astro.redirect('/agenda');
+  if (r.ok) return Astro.redirect('/agenda?bienvenue');
   erreur = t('profil.depart_introuvable');
 }
 const profil = await profilDe(user.id);

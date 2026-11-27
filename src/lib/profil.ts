@@ -1,6 +1,8 @@
 import type pg from 'pg';
 import { commeUtilisateur } from './db';
 import { chercherLieu } from './lieux';
+import { etiqueterSujets } from './ia';
+import { normaliser } from './tri';
 import { LANGUES } from '../i18n';
 
 export const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'projection',
@@ -65,10 +67,38 @@ export async function enregistrerProfil(userId: string, f: FormData): Promise<Re
       await c.query(`delete from ${table} where user_id = $1 and ${filtre} = $2`, [userId, valeur]);
       for (const x of liste) await c.query(`insert into ${table} (user_id, ${colonne}, ${filtre}) values ($1,$2,$3) on conflict do nothing`, [userId, x, valeur]);
     };
+    // Les sujets déjà traduits gardent leurs équivalents ; seuls les nouveaux partent chez Sonnet 5.5 (mots seuls, sans identité).
+    const anciens = new Map((await c.query(`select mot, expansions from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.map(r => [r.mot, r.expansions]));
     await remplacer('mots_cles', 'mot', 'liste', 'privilegier', lignes(f.get('mots')));
+    for (const [mot, exp] of anciens) if (exp?.length) await c.query(`update mots_cles set expansions = $3 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, mot, exp]);
     await remplacer('mots_cles', 'mot', 'liste', 'eviter', lignes(f.get('eviter')));
     await remplacer('personnes', 'nom', 'sens', 'suivre', lignes(f.get('suivies'), 40));
     await remplacer('personnes', 'nom', 'sens', 'eviter', lignes(f.get('evitees'), 40));
   });
+  await etiqueterNouveauxSujets(userId);
   return { ok: true };
+}
+
+/** Traduit les sujets sans équivalents (synonymes, traductions) et ajoute leurs ponts. Une panne du modèle ne bloque pas l'enregistrement. */
+export async function etiqueterNouveauxSujets(userId: string) {
+  try {
+    const { sujets, discipline } = await commeUtilisateur(userId, async c => ({
+      sujets: (await c.query(`select mot from mots_cles where user_id = $1 and liste = 'privilegier' and cardinality(expansions) = 0`, [userId])).rows.map(r => r.mot as string),
+      discipline: (await c.query('select discipline from profils where user_id = $1', [userId])).rows[0]?.discipline ?? '',
+    }));
+    if (!sujets.length) return;
+    const resultats = await etiqueterSujets(sujets, discipline);
+    const discNorm = normaliser(discipline);
+    await commeUtilisateur(userId, async c => {
+      for (const r of resultats) {
+        if (!sujets.includes(r.sujet)) continue;
+        const exp = [...new Set(r.expansions.map(x => x.trim()).filter(x => x.length > 1 && x.length < 80))].slice(0, 20);
+        await c.query(`update mots_cles set expansions = $3 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, r.sujet, exp.length ? exp : [r.sujet]]);
+        for (const p of r.ponts) {
+          if (!p.discipline || !p.equivalent || normaliser(p.discipline) === discNorm || sujets.some(s => normaliser(s) === normaliser(p.equivalent))) continue;
+          await c.query(`insert into ponts (mot_source, discipline, equivalent) values ($1,$2,$3) on conflict do nothing`, [r.sujet, p.discipline.trim().toLowerCase(), p.equivalent.trim()]);
+        }
+      }
+    });
+  } catch (e) { console.error('étiquetage des sujets :', (e as Error).message); }
 }

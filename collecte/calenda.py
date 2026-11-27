@@ -78,6 +78,8 @@ def lire_page(pg, url, type_flux):
     else:
         e['date'] = dates[0]
         if len(dates) > 1: e['date_fin'] = dates[-1]
+        # Séances réelles d'un cycle (séminaire sur plusieurs mois) : le calendrier ne montre que ces jours-là.
+        if len(dates) > 2: e['seances'] = dates
     if ville and not en_ligne:
         e['lat'], e['lon'], e['pays'] = geocoder(ville, cp, pays)
     if len(e['pays']) != 2: e['pays'] = '??'
@@ -86,13 +88,25 @@ def lire_page(pg, url, type_flux):
 def main():
     sortie = sys.argv[1]
     deja = set(open(arg('--deja')).read().split()) if arg('--deja') else set()
+    # --relire ids.txt : relit ces pages Calenda précises (correction de données déjà importées)
+    relire = [l.strip() for l in open(arg('--relire')).read().split() if l.strip().startswith('calenda-')] if arg('--relire') else []
     maxi = int(arg('--max', '120'))
     aujourdhui = time.strftime('%Y-%m-%d')
     resultats, vus = [], set()
     with sync_playwright() as p:
         nav = p.chromium.launch()
         pg = nav.new_page(user_agent=UA)
-        for type_num, type_flux in FLUX.items():
+        for ident in relire:
+            url = 'https://calenda.org/' + ident.split('-', 1)[1]
+            try:
+                pg.goto(url, wait_until='domcontentloaded', timeout=60000)
+                m = re.search(r'ftype=(\d+)', pg.content())
+                e = lire_page(pg, url, FLUX.get(int(m.group(1)), 'colloque') if m else 'colloque')
+                if e: resultats.append(e)
+            except Exception as err:
+                print('échec', url, err, file=sys.stderr)
+            time.sleep(2)
+        for type_num, type_flux in ({} if relire else FLUX).items():
             pg.goto(f'https://calenda.org/feed.php?type={type_num}', timeout=60000)
             liens = list(dict.fromkeys(re.findall(r'https://calenda\.org/\d+', pg.content())))
             for url in liens:

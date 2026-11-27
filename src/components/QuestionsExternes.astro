@@ -4,7 +4,7 @@ const { fonctions } = Astro.props;
 const page = Astro.url.pathname;
 ---
 {fonctions.map(f => (
-  <form id={`q-${f}`} method="post" action="/api/retour" hidden>
+  <form id={`q-${f}`} method="post" action="/api/retour" hidden data-question>
     <input type="hidden" name="page" value={page}>
     <input type="hidden" name="fonction" value={f}>
   </form>
