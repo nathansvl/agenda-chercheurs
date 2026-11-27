@@ -1,16 +1,31 @@
-// Bascule clair / sombre à la main ; sans choix, l'outil suit le réglage de l'appareil.
+// Bascule clair / sombre (bouton de l'en-tête) ; sans choix, l'outil suit le réglage de l'appareil.
+// Le nom du bouton dit ce qu'il fera (« Passer en mode sombre »), l'icône montre le mode visé (lune ou soleil).
 (() => {
   const b = document.querySelector('[data-theme-bouton]');
   if (!b) return;
   const racine = document.documentElement;
   const sombre = () => racine.dataset.theme ? racine.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  const peindre = () => { const s = sombre(); b.textContent = s ? b.dataset.clair : b.dataset.sombre; b.setAttribute('aria-pressed', String(s)); };
+  const peindre = () => {
+    const s = sombre();
+    const nom = s ? b.dataset.versClair : b.dataset.versSombre;
+    b.setAttribute('aria-label', nom); b.title = nom;
+    b.dataset.etat = s ? 'sombre' : 'clair';
+  };
   b.addEventListener('click', () => {
     const vers = sombre() ? 'light' : 'dark';
     racine.dataset.theme = vers;
     try { localStorage.setItem('theme', vers); } catch (e) {}
     peindre();
+    document.dispatchEvent(new CustomEvent('theme', { detail: vers }));
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', peindre);
   peindre();
+})();
+
+// Menu des langues : se ferme à Échap ou au clic ailleurs.
+(() => {
+  const m = document.querySelector('details.langues');
+  if (!m) return;
+  document.addEventListener('click', ev => { if (m.open && !m.contains(ev.target)) m.open = false; });
+  m.addEventListener('keydown', ev => { if (ev.key === 'Escape' && m.open) { m.open = false; m.querySelector('summary').focus(); } });
 })();

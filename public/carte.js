@@ -1,44 +1,85 @@
 // Carte libre (MapLibre, fond OpenFreeMap), sans pistage.
+// Cadrée au chargement sur le point de départ et les événements ; fond clair ou sombre selon le thème.
 (function () {
   const el = document.getElementById('carte');
   if (!el || !window.maplibregl) return;
-  const evts = JSON.parse(el.dataset.evenements || '[]');
-  const depart = JSON.parse(el.dataset.depart || 'null');
-  const rayon = Number(el.dataset.rayon || 0);
+  const d = el.dataset;
+  const evts = JSON.parse(d.evenements || '[]');
+  const depart = JSON.parse(d.depart || 'null');
+  const rayon = Number(d.rayon || 0);
   const echapper = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const racine = document.documentElement;
+  const sombre = () => racine.dataset.theme ? racine.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const style = () => 'https://tiles.openfreemap.org/styles/' + (sombre() ? 'dark' : 'positron');
+  const encre = () => getComputedStyle(racine).getPropertyValue('--encre').trim() || '#151515';
+
   const carte = new maplibregl.Map({
-    container: el, style: 'https://tiles.openfreemap.org/styles/positron',
+    container: el, style: style(),
     center: depart || [2.5, 46.5], zoom: depart ? 7 : 4.5, attributionControl: { compact: true },
-    locale: { 'NavigationControl.ZoomIn': '+', 'NavigationControl.ZoomOut': '−' },
+    locale: {
+      'Map.Title': d.nom || 'Carte',
+      'NavigationControl.ZoomIn': d.zoomPlus || '+', 'NavigationControl.ZoomOut': d.zoomMoins || '-',
+      'Popup.Close': d.fermer || 'Fermer', 'Marker.Title': d.nom || 'Carte',
+      'AttributionControl.ToggleAttribution': d.credits || 'Crédits', 'AttributionControl.MapFeedback': d.credits || 'Crédits',
+    },
   });
   carte.addControl(new maplibregl.NavigationControl({ showCompass: false }));
-  carte.on('load', () => {
-    const bornes = new maplibregl.LngLatBounds();
-    if (depart && rayon) {
-      const pts = [];
-      for (let i = 0; i <= 64; i++) {
-        const a = (i / 64) * 2 * Math.PI;
-        const p = [depart[0] + (rayon / (111 * Math.cos(depart[1] * Math.PI / 180))) * Math.cos(a), depart[1] + (rayon / 111) * Math.sin(a)];
-        pts.push(p); bornes.extend(p);
-      }
-      carte.addSource('rayon', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] } } });
-      carte.addLayer({ id: 'rayon', type: 'line', source: 'rayon', paint: { 'line-color': '#17201c', 'line-width': 1.5, 'line-dasharray': [2, 2] } });
-      const toi = document.createElement('div');
-      toi.setAttribute('role', 'img'); toi.setAttribute('aria-label', el.dataset.toi || '');
-      toi.style.cssText = 'width:16px;height:16px;background:#17201c;border:3px solid #f1df3f;transform:rotate(45deg)';
-      new maplibregl.Marker({ element: toi }).setLngLat(depart).setPopup(new maplibregl.Popup({ offset: 10 }).setText(el.dataset.toi || '')).addTo(carte);
+
+  // Cercle (voiture seulement) : redessiné après chaque changement de fond.
+  const ajouterRayon = () => {
+    if (!depart || !rayon || carte.getSource('rayon')) return;
+    const pts = [];
+    for (let i = 0; i <= 64; i++) {
+      const a = (i / 64) * 2 * Math.PI;
+      pts.push([depart[0] + (rayon / (111 * Math.cos(depart[1] * Math.PI / 180))) * Math.cos(a), depart[1] + (rayon / 111) * Math.sin(a)]);
     }
-    const groupes = new Map();
-    for (const e of evts) { const k = e.lat + ',' + e.lon; groupes.set(k, [...(groupes.get(k) || []), e]); }
-    for (const [, liste] of groupes) {
-      const point = document.createElement('button');
-      point.type = 'button';
-      point.setAttribute('aria-label', liste.map(e => `${e.titre}, ${e.date}`).join(' ; '));
-      point.style.cssText = `width:16px;height:16px;border-radius:50%;border:2px solid #fff;padding:0;cursor:pointer;background:${liste.every(e => e.loin) ? '#8b938e' : '#2a4c9b'}`;
-      const html = liste.map(e => `<p style="margin:0 0 6px"><a href="/agenda?vue=liste#e-${encodeURIComponent(e.id)}">${echapper(e.titre)}</a><br><small>${echapper(e.date)}${e.ville ? ', ' + echapper(e.ville) : ''}</small></p>`).join('');
-      new maplibregl.Marker({ element: point }).setLngLat([liste[0].lon, liste[0].lat]).setPopup(new maplibregl.Popup({ offset: 10, maxWidth: '280px' }).setHTML(html)).addTo(carte);
-      if (!liste.every(e => e.loin)) bornes.extend([liste[0].lon, liste[0].lat]);
-    }
-    if (!bornes.isEmpty()) carte.fitBounds(bornes, { padding: 40, maxZoom: 10, duration: 0 });
-  });
+    carte.addSource('rayon', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] } } });
+    carte.addLayer({ id: 'rayon', type: 'line', source: 'rayon', paint: { 'line-color': encre(), 'line-width': 1.5, 'line-dasharray': [2, 2] } });
+  };
+  carte.on('style.load', ajouterRayon);
+
+  // Un bouton par lieu ; ouvre sa bulle au clic, à Entrée ou à Espace.
+  const bornes = new maplibregl.LngLatBounds();
+  const groupes = new Map();
+  for (const e of evts) { const k = e.lat + ',' + e.lon; groupes.set(k, [...(groupes.get(k) || []), e]); }
+  for (const [, liste] of groupes) {
+    const loin = liste.every(e => e.loin);
+    const point = document.createElement('button');
+    point.type = 'button';
+    point.className = 'carte-point' + (loin ? ' loin' : '') + (liste.some(e => e.jyvais) ? ' jyvais' : '');
+    point.setAttribute('aria-label', liste.map(e => `${e.titre}, ${e.date}${e.ville ? ', ' + e.ville : ''}`).join(' ; '));
+    if (liste.length > 1) point.textContent = String(liste.length);
+    const html = liste.map(e => `<p><a href="${echapper(e.href)}">${echapper(e.titre)}</a><br><small>${echapper(e.date)}${e.ville ? ', ' + echapper(e.ville) : ''}</small></p>`).join('');
+    const bulle = new maplibregl.Popup({ offset: 12, maxWidth: '300px', className: 'bulle-carte' }).setHTML(html);
+    const marque = new maplibregl.Marker({ element: point }).setLngLat([liste[0].lon, liste[0].lat]).setPopup(bulle).addTo(carte);
+    // Souris : on ouvre ici. Clavier (Entrée, Espace) : MapLibre ouvre déjà la bulle ; le clic simulé (detail = 0) est ignoré.
+    point.addEventListener('click', ev => { ev.stopPropagation(); if (ev.detail) marque.togglePopup(); });
+    if (!loin) bornes.extend([liste[0].lon, liste[0].lat]);
+  }
+  // Si tout est loin, on cadre quand même sur ces points plutôt que sur un fond vide.
+  if (bornes.isEmpty()) for (const e of evts) bornes.extend([e.lon, e.lat]);
+
+  // Point de départ : toujours dessiné, au-dessus des points.
+  if (depart) {
+    const toi = document.createElement('button');
+    toi.type = 'button'; toi.className = 'carte-depart';
+    toi.appendChild(document.createElement('span'));   // le losange tourne à l'intérieur : MapLibre pose sa propre transformation sur le bouton
+    toi.setAttribute('aria-label', d.toi || '');
+    const marque = new maplibregl.Marker({ element: toi }).setLngLat(depart)
+      .setPopup(new maplibregl.Popup({ offset: 14, className: 'bulle-carte' }).setText(d.toi || '')).addTo(carte);
+    marque.getElement().style.zIndex = '3';
+    toi.addEventListener('click', ev => { ev.stopPropagation(); if (ev.detail) marque.togglePopup(); });
+    bornes.extend(depart);
+  }
+
+  // Marges : les boutons de zoom sont en haut à droite, les crédits en bas à droite.
+  const sw = bornes.getSouthWest(), ne = bornes.getNorthEast();
+  if (!bornes.isEmpty()) {
+    if (sw.lng === ne.lng && sw.lat === ne.lat) carte.jumpTo({ center: sw, zoom: 9 });
+    else carte.fitBounds(bornes, { padding: { top: 60, bottom: 48, left: 36, right: 76 }, maxZoom: 10, duration: 0 });
+  }
+
+  // Changement de thème : on change de fond sans recréer la carte (les points restent).
+  document.addEventListener('theme', () => carte.setStyle(style()));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!racine.dataset.theme) carte.setStyle(style()); });
 })();

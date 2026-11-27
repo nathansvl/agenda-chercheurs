@@ -1,12 +1,39 @@
 ---
 import Page from '../layouts/Page.astro';
-const { t, user } = Astro.locals;
+import { pool } from '../lib/db';
+import { NOM } from '../lib/marque';
+import { dateLongue, jourMois } from '../i18n';
+const { t, user, langue } = Astro.locals;
 if (user) return Astro.redirect('/agenda');
 const envoye = Astro.url.searchParams.get('envoye');
 const erreur = Astro.url.searchParams.has('erreur');
 const expire = Astro.url.searchParams.has('lien-expire') || Astro.url.searchParams.has('error');
 const supprime = Astro.url.searchParams.has('supprime');
 const trop = Astro.url.searchParams.has('trop');
+
+// Avant l'inscription : deux événements réels à venir (lieu et horaire connus, deux types différents si possible),
+// et la couverture réelle lue dans la base. Rien d'inventé : si la base ne répond pas, ces blocs ne s'affichent pas.
+type Ex = { id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; lieu: string; ville: string; intervenants: string; lien: string; gratuit: boolean | null };
+let exemples: Ex[] = [];
+let couverture: { n: number; villes: string[] } | null = null;
+if (!envoye) {
+  try {
+    const db = pool('role_app');
+    const r = (await db.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, lieu, ville, intervenants, lien, gratuit
+      from evenements where not masque and source <> 'ancien-agenda' and type in ('seminaire','colloque','conference','rencontre','exposition','projection')
+        and date_debut >= current_date and coalesce(ville,'') <> '' and coalesce(heure_debut,'') <> '' and not en_ligne and length(titre) < 110
+      order by date_debut, heure_debut limit 30`)).rows as Ex[];
+    const premier = r[0];
+    const second = r.find(e => premier && e.type !== premier.type && e.ville !== premier.ville) ?? r[1];
+    exemples = [premier, second].filter(Boolean);
+    const n = (await db.query(`select count(*)::int n from evenements where not masque and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows[0].n;
+    const villes = (await db.query(`select zone, count(*)::int n from app.sources_publiques where coalesce(zone,'') <> '' group by zone order by n desc, zone`)).rows.map((x: any) => x.zone);
+    couverture = { n, villes };
+  } catch { /* la base ne répond pas : l'accueil reste utilisable sans exemple */ }
+}
+const liste = (v: string[]) => new Intl.ListFormat(langue, { style: 'long', type: 'conjunction' }).format(v);
+const semaine = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+const dansLaSemaine = exemples.length > 0 && exemples.every(e => e.date_debut <= semaine);
 ---
 <Page>
   {envoye ? (
@@ -19,6 +46,7 @@ const trop = Astro.url.searchParams.has('trop');
     <>
       <h1>{t('accueil.titre')}</h1>
       <p class="chapeau">{t('accueil.intro')}</p>
+      <p>{t('accueil.aussi')}</p>
       <p>{t('accueil.points')}</p>
       {erreur && <p class="message erreur" role="alert">{t('accueil.erreur')}</p>}
       {expire && <p class="message erreur" role="alert">{t('accueil.lien_expire')}</p>}
@@ -26,10 +54,66 @@ const trop = Astro.url.searchParams.has('trop');
       {supprime && <p class="message ok" role="status">{t('accueil.supprime')}</p>}
       <form method="post" action="/connexion">
         <label class="champ" for="email">{t('accueil.email')}</label>
-        <input id="email" name="email" type="email" autocomplete="email" required inputmode="email">
+        <input id="email" name="email" type="email" autocomplete="email" required inputmode="email" aria-describedby="aide-email">
         <div><button class="bouton" type="submit">{t('accueil.bouton')}</button></div>
-        <p class="aide">{t('accueil.deja')}</p>
+        <p class="aide" id="aide-email">{t('accueil.deja')}</p>
       </form>
+
+      {couverture && (
+        <p class="couverture">
+          {couverture.villes.length
+            ? t('accueil.couverture', { n: couverture.n, villes: liste(couverture.villes) })
+            : t('accueil.couverture_sans_villes', { n: couverture.n })}
+          {' '}<a href="/sources">{t('accueil.couverture_lien')}</a>
+        </p>
+      )}
+
+      {exemples.length > 0 && (
+        <section class="apercu" aria-labelledby="apercu-titre">
+          <h2 id="apercu-titre">{t('accueil.exemple.titre')}</h2>
+          <div class="apercu-grille">
+            <div class="apercu-bloc">
+              <p class="apercu-legende"><span class="badge-exemple">{t('accueil.exemple.etiquette')}</span> {t('accueil.exemple.fiches')}</p>
+              <ol class="frise" role="list">
+                {exemples.map(e => {
+                  const { jour, mois } = jourMois(langue, e.date_debut);
+                  const heure = e.heure_fin ? `${e.heure_debut} - ${e.heure_fin}` : e.heure_debut;
+                  return (
+                    <li class="evt">
+                      <div class="quand"><span class="jour">{jour}</span><span class="sem">{mois}</span><span class="heure">{heure}</span></div>
+                      <div class="quoi">
+                        <span class={`type-evt t-${e.type}`}>{t('etiq.' + e.type)}</span>
+                        <h3 class="apercu-titre-evt"><a href={e.lien} rel="noopener">{e.titre}</a></h3>
+                        <ul class="meta" role="list"><li>{[e.lieu, e.ville].filter(Boolean).join(', ')}</li><li class="heure-m">{heure}</li></ul>
+                        {e.intervenants && <p class="qui">{e.intervenants}</p>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+            <div class="apercu-bloc">
+              <p class="apercu-legende"><span class="badge-exemple">{t('accueil.exemple.etiquette')}</span> {t('accueil.exemple.mail')}</p>
+              <div class="mail-maquette" role="group" aria-label={t('accueil.exemple.mail_nom')}>
+                <p class="mail-entete"><span>{t('accueil.exemple.de')}</span> {NOM}</p>
+                <p class="mail-entete"><span>{t('accueil.exemple.objet')}</span> {t('mail.lundi.objet', { nom: NOM })}</p>
+                <div class="mail-corps">
+                  <p>{t('mail.lundi.bonjour')}</p>
+                  <p class="mail-section">{dansLaSemaine ? t('mail.lundi.semaine') : t('mail.lundi.nouveau')}</p>
+                  {exemples.map(e => (
+                    <div class="mail-evt">
+                      <p class="note">{dateLongue(langue, e.date_debut)}, {e.heure_debut}, {e.ville}</p>
+                      <p class="mail-titre">{e.titre}</p>
+                    </div>
+                  ))}
+                  <p class="note">{t('accueil.exemple.mail_raison')}</p>
+                  <p class="mail-lien">{t('mail.lundi.voir')}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
     </>
   )}
 </Page>

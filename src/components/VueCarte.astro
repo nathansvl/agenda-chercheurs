@@ -1,0 +1,60 @@
+---
+// Vue carte (F13 du test d'ergonomie) : ce qui est placé et ce qui ne l'est pas est dit au-dessus de la carte,
+// le point de départ est toujours dessiné, et la même information existe en liste sous la carte.
+import type { Trie } from '../lib/tri';
+import type { Profil } from '../lib/profil';
+import { dateLongue } from '../i18n';
+
+interface Props { evenements: Trie[]; profil: Profil; }
+const { evenements, profil } = Astro.props;
+const { t, langue } = Astro.locals;
+
+const lien = (e: Trie) => `/agenda?vue=${e.zone === 'loin' ? 'loin' : 'liste'}#e-${encodeURIComponent(e.id)}`;
+const places = evenements.filter(e => e.lat != null && e.lon != null && !e.en_ligne);
+const pourCarte = places.map(e => ({ id: e.id, titre: e.titre, date: dateLongue(langue, e.prochaine), lat: e.lat, lon: e.lon, ville: e.ville,
+  loin: e.zone === 'loin', jyvais: e.avis === 'jyvais', href: lien(e) }));
+const horsCarte = evenements.filter(e => e.zone !== 'loin' && !places.includes(e));
+const enLigne = horsCarte.filter(e => e.en_ligne).length;
+const sansLieu = horsCarte.length - enLigne;
+const nbIci = places.filter(e => e.zone !== 'loin').length;
+const nbLoin = places.length - nbIci;
+const rayonKm = profil.transport === 'voiture' ? Math.round(profil.temps_max_min / 60 * 65) : 0;
+const aDepart = profil.depart_lat != null && profil.depart_lon != null;
+const compte = (n: number, cle: string) => n === 1 ? t(cle + '_1') : t(cle, { n });
+const phrase = [
+  nbIci ? compte(nbIci, 'agenda.carte.ici') : t('agenda.carte.ici_0'),
+  nbLoin ? compte(nbLoin, 'agenda.carte.loin') : '',
+  enLigne ? compte(enLigne, 'agenda.carte.en_ligne') : '',
+  sansLieu ? compte(sansLieu, 'agenda.carte.sans_lieu') : '',
+].filter(Boolean);
+const triees = [...places].sort((a, b) => a.prochaine.localeCompare(b.prochaine));
+---
+<div class="vue-carte">
+  <p class="carte-resume" role="status">
+    {phrase.join(' ; ')}.
+    {horsCarte.length > 0 && <> <a href="/agenda?vue=liste">{t('agenda.carte.voir_liste')}</a></>}
+  </p>
+  <p class="note carte-legende">
+    <span class="leg-item"><span class="leg leg-pres" aria-hidden="true"></span>{t('agenda.carte.leg_pres')}</span>
+    <span class="leg-item"><span class="leg leg-loin" aria-hidden="true"></span>{t('agenda.carte.leg_loin')}</span>
+    {aDepart && <span class="leg-item"><span class="leg leg-depart" aria-hidden="true"></span>{t('agenda.carte.leg_depart', { lieu: profil.depart_libelle || '?' })}</span>}
+    {rayonKm > 0 && <span class="leg-item">{t('agenda.carte.cercle')}</span>}
+  </p>
+  {!aDepart && <p class="note">{t('agenda.carte.sans_depart')} <a href="/reglages">{t('nav.reglages')}</a></p>}
+  <div id="carte" role="region" aria-label={t('agenda.carte.nom')} data-evenements={JSON.stringify(pourCarte)}
+    data-depart={JSON.stringify(aDepart ? [profil.depart_lon, profil.depart_lat] : null)} data-rayon={rayonKm}
+    data-toi={t('agenda.carte_toi', { lieu: profil.depart_libelle || '?' })}
+    data-nom={t('agenda.carte.nom')} data-zoom-plus={t('agenda.carte.zoom_plus')} data-zoom-moins={t('agenda.carte.zoom_moins')}
+    data-fermer={t('agenda.carte.fermer')} data-credits={t('agenda.carte.credits')}></div>
+  {triees.length > 0 && (
+    <details class="carte-liste">
+      <summary>{t('agenda.carte.liste', { n: triees.length })}</summary>
+      <ul role="list">
+        {triees.map(e => <li><a href={lien(e)}>{e.titre}</a> <span class="note">{dateLongue(langue, e.prochaine)}{e.ville ? `, ${e.ville}` : ''}{e.zone === 'loin' ? `, ${t('agenda.carte.leg_loin')}` : ''}</span></li>)}
+      </ul>
+    </details>
+  )}
+  <link rel="stylesheet" href="/vendor/maplibre-gl.css">
+  <script is:inline src="/vendor/maplibre-gl.js"></script>
+  <script is:inline src="/carte.js"></script>
+</div>
