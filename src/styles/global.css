@@ -172,3 +172,7 @@ footer.pied .partage .bouton { margin: 0; min-height: 40px; }
 
 .simple-liste { padding-inline-start: 20px; max-width: 64ch; }
 .simple-liste li { margin-block: 4px; }
+
+/* Dons : petit cœur rouge en pixels (même famille que le logo) */
+.pied .dons { display: flex; gap: 8px; align-items: baseline; }
+.pied .dons .coeur { flex: none; shape-rendering: crispEdges; transform: translateY(2px); }

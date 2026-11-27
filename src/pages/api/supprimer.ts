@@ -16,6 +16,8 @@ export const POST: APIRoute = async (ctx) => {
   // Retours et signalements : gardés sans le lien vers la personne (ils servent à améliorer l'outil).
   const a = pool('role_auth');
   await a.query('delete from "session" where "userId" = $1', [user.id]);
+  // Les liens de connexion encore valides pour cette adresse ne doivent pas recréer le compte.
+  await a.query('delete from verification where value like $1', ['%"email":' + JSON.stringify(String(user.email).toLowerCase()) + '%']);
   await a.query('delete from "account" where "userId" = $1', [user.id]);
   await a.query('delete from "user" where id = $1', [user.id]);
   try { await envoyer({ a: user.email, objet: ctx.locals.t('mail.suppression.objet', { nom: NOM }), texte: ctx.locals.t('mail.suppression.texte', { nom: NOM }) }); } catch {}
