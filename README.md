@@ -1,4 +1,4 @@
-# Agenda des chercheurs (nom provisoire)
+# Aux aguets
 
 Les séminaires, colloques, soutenances, appels et rencontres qui comptent pour une recherche, triés par sujet,
 par personnes suivies et par temps de trajet, avec des ponts entre disciplines. Gratuit, sans publicité, sans pistage.
