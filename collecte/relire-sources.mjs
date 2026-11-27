@@ -40,6 +40,9 @@ const texteDe = (html) => html
 
 const dues = (await c.query(`select * from sources where actif and (lue_le is null or lue_le + make_interval(days => intervalle_jours) <= now()) order by lue_le nulls first limit 300`)).rows;
 const modifiees = [];
+// Pages déjà lues mais jamais analysées par l'IA (lecture interrompue, première mise en route) : envoyées une fois, en entier.
+for (const s of (await c.query(`select url, nom, zone, texte from sources where actif and analysee_le is null and texte <> ''`)).rows)
+  if (!dues.some(d => d.url === s.url)) modifiees.push({ url: s.url, nom: s.nom, zone: s.zone, premiere_lecture: true, texte: s.texte.slice(0, 15000) });
 let inchangees = 0, echecs = 0;
 for (const s of dues) {
   try {
