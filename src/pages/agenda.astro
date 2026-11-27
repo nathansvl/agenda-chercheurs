@@ -12,13 +12,17 @@ const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
 const vue = ['liste', 'calendrier', 'carte', 'loin'].includes(Astro.url.searchParams.get('vue') ?? '') ? Astro.url.searchParams.get('vue')! : 'liste';
 const avecEcartes = Astro.url.searchParams.has('ecartes');
+const formatParam = Astro.url.searchParams.get('format');
+const gratuit = Astro.url.searchParams.has('gratuit');
 
 const { profil, evenements } = await commeUtilisateur(user.id, async c => {
   const profil = await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[] };
-  return { profil, evenements: await trier(c, profil, { avecEcartes }) };
+  const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as any;
+  return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }) };
 });
 if (!profil) return Astro.redirect('/bienvenue');
+const format = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as string;
 
 const ajd = new Date().toISOString().slice(0, 10);
 const retour = Astro.url.pathname + Astro.url.search;
@@ -74,7 +78,17 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
       <li><a href={`/agenda?vue=${v}`} aria-current={vue === v ? 'page' : undefined}>{t(cle)}</a></li>
     ))}
   </ul>
-  <p class="note" aria-live="polite" id="annonce-avis"></p>
+  <form class="filtres-rapides" method="get" action="/agenda">
+    <input type="hidden" name="vue" value={vue}>
+    <fieldset class="choix-ligne">
+      <legend class="sr">{t('agenda.format')}</legend>
+      {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f} onchange="this.form.submit()">{t('agenda.format.' + f)}</label>)}
+      <label><input type="checkbox" name="gratuit" value="1" checked={gratuit} onchange="this.form.submit()">{t('agenda.gratuit_seulement')}</label>
+    </fieldset>
+    <noscript><button class="bouton discret" type="submit">{t('nav.appliquer')}</button></noscript>
+  </form>
+  <p class="note">{t('agenda.avis_aide')}</p>
+  <p class="sr" aria-live="polite" id="annonce-avis"></p>
 
   {profil.mots.length === 0 && profil.suivies.length === 0 && <p class="message">{t('agenda.profil_vide')} <a href="/reglages">{t('nav.reglages')}</a></p>}
 
@@ -156,7 +170,8 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
       <div id="carte" role="region" aria-label={t('agenda.vue.carte')} data-evenements={JSON.stringify(pourCarte)}
         data-depart={JSON.stringify(profil.depart_lat != null ? [profil.depart_lon, profil.depart_lat] : null)} data-rayon={rayonKm}
         data-toi={t('agenda.carte_toi', { lieu: profil.depart_libelle || '?' })}></div>
-      {nbSansLieuCarte > 0 && <p class="note">{t('agenda.carte_sans_lieu', { n: nbSansLieuCarte })} <a href="/agenda?vue=liste">{t('agenda.vue.liste')}</a></p>}
+      <p class="note">{t('agenda.carte_legende')} {t('agenda.carte_en_ligne')}</p>
+      {nbSansLieuCarte > 0 && <p class="note">{nbSansLieuCarte === 1 ? t('agenda.carte_sans_lieu_1') : t('agenda.carte_sans_lieu', { n: nbSansLieuCarte })} <a href="/agenda?vue=liste">{t('agenda.vue.liste')}</a></p>}
       <link rel="stylesheet" href="/vendor/maplibre-gl.css">
       <script is:inline src="/vendor/maplibre-gl.js"></script>
       <script is:inline src="/carte.js"></script>

@@ -14,12 +14,12 @@ Si `zone` est donnée, fais AU MOINS 15 recherches web, envoyées par lots, sans
 - l'agenda de chaque université et grande école de la ville, et des grands organismes présents (CNRS, INRAE, Inserm, Inria, CEA, Muséum, observatoires) ;
 - les maisons des sciences de l'homme, les instituts d'études avancées, les bibliothèques universitaires ;
 - les lieux de débat et de culture scientifique (centres de culture scientifique, musées, librairies, cinémas d'art et essai, festivals d'idées) ;
-- « séminaire », « conférence », « journée d'étude », « colloque », « soutenance de thèse » avec le nom de la ville et chacun des deux mois à venir.
+- « séminaire », « conférence », « journée d'étude », « colloque », « soutenance de thèse » avec le nom de la ville, pour les trois prochains mois un par un, puis « programme » ou « saison » de l'année à venir (les colloques et cycles se programment souvent de longs mois à l'avance).
 Ouvre ensuite chaque page prometteuse.
-Si `zone` est vide, fais une recherche par nom suivi (« <nom> conférence 2026 2027 », « <nom> séminaire »), où que ce soit.
+Si `zone` est vide, fais une recherche par nom suivi (« <nom> conférence » et « <nom> séminaire » avec l'année en cours et la suivante), où que ce soit, sur les douze prochains mois.
 
 Ne retiens qu'un événement :
-- public (ouvert, ou sur inscription libre), daté après aujourd'hui et dans les 6 mois, confirmé par une source de 2026 ;
+- public (ouvert, ou sur inscription libre), daté après aujourd'hui et au plus tard un an après la date du jour (`aujourdhui` et `jusqua` sont donnés dans `cibles.json`), confirmé par une source récente ;
 - dont tu as ouvert la page ou que deux résultats concordants décrivent ;
 - absent de `deja` (même titre et même date valent identité).
 N'invente rien : une heure ou un intervenant inconnu reste vide.

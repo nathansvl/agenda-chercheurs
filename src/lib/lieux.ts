@@ -65,6 +65,13 @@ export function tempsEstime(km: number, transport: 'train' | 'voiture' | 'les_de
   return Math.round(m / 5) * 5;
 }
 
+/** Au-delà de 150 km, l'estimation ignore les correspondances et les lignes lentes : on affiche une fourchette prudente
+ *  (de l'estimation grande vitesse à 1,8 fois plus), en attendant la table des vrais horaires SNCF. */
+export function fourchette(km: number, minutes: number): [number, number] | null {
+  if (km < 150) return null;
+  return [minutes, Math.round(minutes * 1.8 / 15) * 15];
+}
+
 export function dureeLisible(min: number) {
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60), m = min % 60;

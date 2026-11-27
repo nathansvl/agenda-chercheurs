@@ -17,6 +17,7 @@ if (profil?.onboarding_fini && Astro.request.method === 'GET') return Astro.redi
 <Page titre={t('profil.titre_bienvenue')}>
   <h1>{t('profil.titre_bienvenue')}</h1>
   <p class="chapeau">{t('profil.intro_bienvenue')}</p>
+  <p class="note">{t('profil.couverture_courte')}</p>
   {erreur && <p class="message erreur" role="alert">{erreur}</p>}
   <FormProfil profil={profil} action="/bienvenue" />
 </Page>

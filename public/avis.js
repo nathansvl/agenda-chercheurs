@@ -17,7 +17,9 @@ document.addEventListener('submit', async (ev) => {
     if (valeur === 'pas_pour_moi' && li && !montrerEcartes) {
       const annonce = document.getElementById('annonce-avis');
       const suivant = li.nextElementSibling || li.previousElementSibling;
+      const section = li.closest('section');
       li.remove();
+      if (section && !section.querySelector('.evt')) section.remove();
       if (annonce) annonce.textContent = document.documentElement.dataset.ecarte || '';
       suivant?.querySelector('h4 a')?.focus();
     } else li?.classList.toggle('ecarte', valeur === 'pas_pour_moi');

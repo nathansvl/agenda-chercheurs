@@ -20,7 +20,8 @@ const SujetsSchema = z.object({
 
 /** Pour chaque sujet : formes, synonymes et traductions (pour le tri), et équivalents dans d'autres disciplines (ponts). */
 export async function etiqueterSujets(sujets: string[], discipline: string) {
-  if (!sujets.length || !env('ANTHROPIC_API_KEY')) return [];
+  if (!sujets.length) return [];
+  if (!env('ANTHROPIC_API_KEY')) throw new Error('ANTHROPIC_API_KEY absente : les sujets ne peuvent pas être traduits');
   const r = await ia().messages.parse({
     model: MODELE,
     max_tokens: 8000,

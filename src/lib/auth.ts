@@ -20,6 +20,10 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24,
   },
   rateLimit: { enabled: true, window: 60, max: limiteLarge ? 1000 : 30 },
+  // La limite par adresse IP reste active (sécurité), mais la session n'enregistre ni l'IP ni le navigateur.
+  databaseHooks: {
+    session: { create: { before: async (session: any) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
+  },
   advanced: {
     useSecureCookies: (env('BETTER_AUTH_URL') ?? '').startsWith('https'),
   },

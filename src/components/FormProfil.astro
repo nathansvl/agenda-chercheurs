@@ -9,7 +9,7 @@ import QuestionsExternes from './QuestionsExternes.astro';
 interface Props { profil: Profil | null; action: string; reglages?: boolean; comptes?: { sujets: Record<string, number>; noms: Record<string, number> } }
 const { profil: p, action, reglages, comptes } = Astro.props;
 const { t, langue } = Astro.locals;
-const types = p?.types ?? ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'en_ligne'];
+const types = p?.types ?? ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition'];
 ---
 <form method="post" action={action}>
   <label class="champ" for="discipline">{t('profil.discipline')}</label>
@@ -59,6 +59,13 @@ const types = p?.types ?? ['colloque', 'seminaire', 'appel', 'soutenance', 'conf
     {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m)}</option>)}
   </select>
   <Question fonction="trajet" externe />
+
+  <fieldset>
+    <legend>{t('profil.format')}</legend>
+    <div class="choix-ligne">
+      {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={(p?.format ?? 'les_deux') === f}>{t('profil.format.' + f)}</label>)}
+    </div>
+  </fieldset>
 
   <fieldset>
     <legend>{t('profil.types')}</legend>

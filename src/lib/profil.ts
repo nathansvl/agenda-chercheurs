@@ -6,13 +6,13 @@ import { normaliser } from './tri';
 import { LANGUES } from '../i18n';
 
 export const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'projection',
-  'festival', 'ecole', 'atelier', 'financement', 'en_ligne', 'audience', 'visite', 'spectacle'] as const;
+  'festival', 'ecole', 'atelier', 'financement', 'audience', 'visite', 'spectacle'] as const;
 export const TEMPS = [30, 60, 90, 120, 180, 240, 300, 420];
 
 export type Profil = {
   user_id: string; langue: string; discipline: string; depart_libelle: string;
   depart_lat: number | null; depart_lon: number | null; transport: 'train' | 'voiture' | 'les_deux';
-  temps_max_min: number; temps_exception_min: number; curiosite: number; types: string[]; onboarding_fini: boolean; recevoir_mail: boolean; jour_mail: number;
+  temps_max_min: number; temps_exception_min: number; curiosite: number; types: string[]; onboarding_fini: boolean; recevoir_mail: boolean; jour_mail: number; format: 'les_deux' | 'sur_place' | 'visio';
   mots: string[]; eviter: string[]; suivies: string[]; evitees: string[];
 };
 
@@ -56,12 +56,13 @@ export async function enregistrerProfil(userId: string, f: FormData): Promise<Re
 
   await commeUtilisateur(userId, async c => {
     await c.query(`
-      insert into profils (user_id, langue, discipline, depart_libelle, depart_lat, depart_lon, transport, temps_max_min, temps_exception_min, curiosite, types, recevoir_mail, jour_mail, onboarding_fini, maj_le)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true,now())
+      insert into profils (user_id, langue, discipline, depart_libelle, depart_lat, depart_lon, transport, temps_max_min, temps_exception_min, curiosite, types, recevoir_mail, jour_mail, format, onboarding_fini, maj_le)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,now())
       on conflict (user_id) do update set langue=$2, discipline=$3, depart_libelle=$4, depart_lat=$5, depart_lon=$6, transport=$7,
-        temps_max_min=$8, temps_exception_min=$9, curiosite=$10, types=$11, recevoir_mail=$12, jour_mail=$13, onboarding_fini=true, maj_le=now()`,
+        temps_max_min=$8, temps_exception_min=$9, curiosite=$10, types=$11, recevoir_mail=$12, jour_mail=$13, format=$14, onboarding_fini=true, maj_le=now()`,
       [userId, langue, String(f.get('discipline') ?? '').trim().slice(0, 120), lieu.libelle, lieu.lat, lieu.lon, transport,
-        entier('temps_max', 120), entier('temps_exception', 300), curiosite, types.length ? types : [...TYPES], f.get('recevoir_mail') !== 'non', Math.min(7, Math.max(1, parseInt(String(f.get('jour_mail') ?? actuel?.jour_mail ?? 1), 10) || 1))]);
+        entier('temps_max', 120), entier('temps_exception', 300), curiosite, types.length ? types : [...TYPES], f.get('recevoir_mail') !== 'non', Math.min(7, Math.max(1, parseInt(String(f.get('jour_mail') ?? actuel?.jour_mail ?? 1), 10) || 1)),
+        ['les_deux', 'sur_place', 'visio'].includes(String(f.get('format'))) ? String(f.get('format')) : (actuel?.format ?? 'les_deux')]);
 
     const remplacer = async (table: string, colonne: string, filtre: string, valeur: string, liste: string[]) => {
       await c.query(`delete from ${table} where user_id = $1 and ${filtre} = $2`, [userId, valeur]);

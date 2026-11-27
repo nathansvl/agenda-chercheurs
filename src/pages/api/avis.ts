@@ -9,6 +9,8 @@ export const POST: APIRoute = async (ctx) => {
   const id = String(f.get('evenement') ?? '');
   const valeur = String(f.get('valeur') ?? '');
   if (!['interesse', 'jyvais', 'pas_pour_moi'].includes(valeur) || !id) return new Response(null, { status: 400 });
+  const existe = await commeUtilisateur(user.id, async c => (await c.query('select 1 from evenements where id = $1', [id])).rowCount! > 0);
+  if (!existe) return new Response(null, { status: 404 });
   const etat = await commeUtilisateur(user.id, async c => {
     const avant = (await c.query('select valeur from avis where user_id = $1 and evenement_id = $2', [user.id, id])).rows[0]?.valeur;
     if (avant === valeur) { await c.query('delete from avis where user_id = $1 and evenement_id = $2', [user.id, id]); return null; }
@@ -16,5 +18,8 @@ export const POST: APIRoute = async (ctx) => {
     return valeur;
   });
   if (ctx.request.headers.get('accept')?.includes('application/json')) return Response.json({ valeur: etat });
-  return ctx.redirect((String(f.get('retour') ?? '/agenda') || '/agenda') + '#e-' + encodeURIComponent(id));
+  // Retour seulement vers une page du site (jamais une adresse extérieure).
+  const retour = String(f.get('retour') ?? '');
+  const sur = retour.startsWith('/') && !retour.startsWith('//') && !retour.includes(String.fromCharCode(92)) ? retour : '/agenda';
+  return ctx.redirect(sur + '#e-' + encodeURIComponent(id));
 };

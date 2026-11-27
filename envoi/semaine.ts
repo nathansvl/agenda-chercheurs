@@ -56,11 +56,16 @@ for (const { id, email } of comptes) {
 
   const ligne = (e: Trie) => {
     const lieu = e.en_ligne ? t('agenda.en_ligne') : [e.lieu, e.ville].filter(Boolean).join(', ');
-    const trajet = e.minutes != null ? t('mail.lundi.trajet', { duree: dureeLisible(e.minutes) }) : '';
+    const trajet = e.minutes == null ? '' : e.minutesMax
+      ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes), max: dureeLisible(e.minutesMax) })
+      : t('mail.lundi.trajet', { duree: dureeLisible(e.minutes) });
+    const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? e.prix : e.gratuit === false ? t('acces.payant') : t('acces.prix_inconnu');
+    const visio = e.en_ligne ? t('acces.en_ligne') : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : '';
+    const acces = [prix, visio, e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge }) : ''].filter(Boolean).join(' · ').replace(/ · /g, ', ');
     const pont = e.raisons.find(r => r.genre === 'pont');
-    const raison = pont ? `${t('agenda.pont', { discipline: pont.discipline! })} ${pont.libelle}`
+    const raison = pont ? `${t('agenda.pont', { discipline: pont.discipline! })} ${t('agenda.pont_detail', { equivalent: pont.libelle, source: pont.source ?? '' })}`
       : [e.raisons.some(r => r.genre === 'personne') ? `${t('agenda.personne')} ${e.raisons.filter(r => r.genre === 'personne').map(r => r.libelle).join(', ')}` : '',
-         e.raisons.some(r => r.genre === 'mot') ? `${t('agenda.pour_toi')} ${e.raisons.filter(r => r.genre === 'mot').map(r => r.libelle).join(', ')}` : ''].filter(Boolean).join(' ; ');
+         e.raisons.some(r => r.genre === 'mot') ? `${t('agenda.pour_toi')} ${e.raisons.filter(r => r.genre === 'mot').map(r => r.terme ? `${r.libelle} (${t('agenda.trouve.' + r.ou, { terme: r.terme })})` : r.libelle).join(' ; ')}` : ''].filter(Boolean).join(' ; ');
     const quand = `${dateLongue(l, e.prochaine)}${e.heure_debut ? ', ' + e.heure_debut : ''}`;
     const infos = [quand, lieu, trajet].filter(Boolean).join(', ');
     return {
@@ -68,8 +73,9 @@ for (const { id, email } of comptes) {
 <p style="${P}"><a href="${echapper(e.lien)}" style="color:#2a4c9b;font-weight:600">${echapper(e.titre)}</a></p>
 ${e.intervenants ? `<p style="${P}">${echapper(e.intervenants)}</p>` : ''}
 ${e.date_limite ? `<p style="${P}"><strong>${echapper(t('agenda.date_limite', { date: dateLongue(l, e.date_limite) }))}</strong></p>` : ''}
+<p style="${P}">${echapper(acces)}</p>
 <p style="margin:0 0 20px;font-size:14px;color:#5b6560">${echapper(raison)}</p>`,
-      texte: [infos, e.titre, e.intervenants, e.date_limite ? t('agenda.date_limite', { date: dateLongue(l, e.date_limite) }) : '', raison, e.lien]
+      texte: [infos, e.titre, acces, e.intervenants, e.date_limite ? t('agenda.date_limite', { date: dateLongue(l, e.date_limite) }) : '', raison, e.lien]
         .filter(Boolean).join(String.fromCharCode(10)) + String.fromCharCode(10),
     };
   };

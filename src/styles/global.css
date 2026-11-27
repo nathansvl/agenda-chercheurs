@@ -155,3 +155,11 @@ table.cal span.point { display: block; font-size: 13px; line-height: 1.25; margi
 .compte.vague { color: var(--erreur); }
 .adresse-agenda { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .adresse-agenda input { flex: 1 1 320px; }
+
+.meta { list-style: none; padding: 0; }
+.meta.acces li + li::before { content: ""; }
+.meta.acces { font-weight: 500; color: var(--encre); }
+.heure-m { display: none; }
+@media (max-width: 600px) { .heure-m { display: list-item; } }
+.filtres-rapides { margin: 0 0 16px; }
+.filtres-rapides fieldset { margin: 0; }

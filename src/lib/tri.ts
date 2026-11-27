@@ -3,17 +3,17 @@
 // et aux étiquettes des événements posées à la collecte. La raison affichée est toujours le mot de la personne.
 import type pg from 'pg';
 import type { Profil } from './profil';
-import { distanceKm, tempsEstime, cercle } from './lieux';
+import { distanceKm, tempsEstime, cercle, fourchette } from './lieux';
 
-export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string };
+export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' };
 export type Evenement = {
   id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; date_fin: string | null;
   date_limite: string | null; lieu: string; ville: string; pays: string; lat: number | null; lon: number | null; en_ligne: boolean;
   intervenants: string; resume: string; themes: string[]; disciplines: string[]; acces: string; lien: string; verifie_le: string | null;
-  etiquettes: string[]; seances: string[];
+  etiquettes: string[]; seances: string[]; prix: string; gratuit: boolean | null; jauge: string; visio: boolean | null;
 };
 export type Zone = 'proche' | 'ailleurs' | 'loin' | 'sans_lieu';
-export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string };
+export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string };
 
 export const normaliser = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 const dans = (texte: string, terme: string) => terme.length > 1 && (' ' + texte + ' ').includes(' ' + terme + ' ');
@@ -49,7 +49,7 @@ const aujourdhui = () => new Date().toISOString().slice(0, 10);
 export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui()) {
   return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants, resume, themes, disciplines, acces, lien,
-      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
+      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, prix, gratuit, jauge, visio, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
     from evenements where not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
     order by date_debut, heure_debut`, [depuis])).rows as Evenement[];
 }
@@ -60,15 +60,28 @@ export async function sujetsDe(c: pg.PoolClient, userId: string): Promise<Sujet[
   return r.rows.map(x => ({ mot: x.mot, termes: [...new Set([x.mot, ...x.expansions].map(normaliser).filter(t => t.length > 1))] }));
 }
 
-function correspond(s: Sujet, titre: string, corps: string, etiq: string[]) {
-  if (s.termes.some(t => dans(titre, t))) return 'titre';
-  // Un terme du sujet doit se retrouver dans le texte ou dans une étiquette de l'événement, jamais l'inverse :
-  // l'étiquette « territoires » ne doit pas faire remonter le sujet « territoires palestiniens ».
-  if (s.termes.some(t => dans(corps, t) || etiq.some(e => e === t || dans(e, t)))) return 'corps';
+/** Un sujet correspond s'il figure (lui ou un équivalent strict : synonyme, traduction) dans le TEXTE VISIBLE de l'événement :
+ *  titre, résumé ou mots-clés donnés par la source. Les étiquettes de l'IA ne suffisent jamais à affirmer « Pour toi ».
+ *  Renvoie le terme trouvé et l'endroit, pour l'afficher. */
+function correspond(s: Sujet, titre: string, resume: string, motsCles: string) {
+  // L'expression doit être entière : « grande guerre » ne correspond pas à « grande guerre coloniale ».
+  const entier = (texte: string, t: string) => {
+    if (!dans(texte, t)) return false;
+    const apres = (' ' + texte + ' ').split(' ' + t + ' ').slice(1).map(x => x.split(' ')[0]);
+    return apres.some(m => !QUALIFIANTS.has(m));
+  };
+  for (const [ou, texte] of [['titre', titre], ['resume', resume], ['mots_cles', motsCles]] as const) {
+    const t = s.termes.find(t => entier(texte, t));
+    if (t) return { ou, terme: t };
+  }
   return null;
 }
+// Mots qui, collés après une expression, en changent le sens (« guerre coloniale », « territoires saints »).
+const QUALIFIANTS = new Set(['coloniale', 'coloniales', 'colonial', 'saint', 'saints', 'sainte', 'saintes', 'froide', 'civile', 'mondiale', 'sainte', 'numerique', 'virtuel', 'virtuelle']);
 
-export async function trier(c: pg.PoolClient, p: Profil, opts: { avecEcartes?: boolean } = {}) {
+export type Format = 'les_deux' | 'sur_place' | 'visio';
+export async function trier(c: pg.PoolClient, p: Profil, opts: { avecEcartes?: boolean; format?: Format; gratuit?: boolean } = {}) {
+  const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const ev = await chargerEvenements(c);
   const avis = new Map((await c.query('select evenement_id, valeur from avis where user_id = $1', [p.user_id])).rows.map(r => [r.evenement_id, r.valeur]));
   const ponts = (await c.query(`select p.mot_source, p.discipline, p.equivalent from ponts_gardes g join ponts p on p.id = g.pont_id where g.user_id = $1 and g.garde`, [p.user_id])).rows;
@@ -78,17 +91,21 @@ export async function trier(c: pg.PoolClient, p: Profil, opts: { avecEcartes?: b
   const ajd = aujourdhui();
 
   // Textes préparés une fois ; le lieu n'entre pas dans la correspondance des sujets.
-  const prep = ev.map(e => ({ e, titre: normaliser(e.titre), corps: normaliser(`${e.resume} ${e.themes.join(' ')}`), etiq: e.etiquettes.map(normaliser) }));
+  const prep = ev.map(e => ({ e, titre: normaliser(e.titre), resume: normaliser(e.resume), motsCles: normaliser(e.themes.join(' , ')) }));
   // Un sujet qui correspond à plus de 12 % des événements est trop général : il pèse moins et ne suffit pas seul.
-  const general = new Map(sujets.map(s => [s.mot, prep.filter(x => correspond(s, x.titre, x.corps, x.etiq)).length > Math.max(6, ev.length * 0.12)]));
+  const general = new Map(sujets.map(s => [s.mot, prep.filter(x => correspond(s, x.titre, x.resume, x.motsCles)).length > Math.max(6, ev.length * 0.12)]));
 
   const resultat: Trie[] = [];
-  for (const { e, titre, corps, etiq } of prep) {
-    const typeVu = e.en_ligne ? 'en_ligne' : e.type;
-    if (!p.types.includes(typeVu) && !(e.en_ligne && p.types.includes(e.type))) continue;
+  for (const { e, titre, resume, motsCles } of prep) {
+    if (!p.types.includes(e.type)) continue;
+    // Format : en visio, seuls les événements qu'on peut suivre à distance ; sur place, pas ceux uniquement en ligne.
+    const aDistance = e.en_ligne || e.visio === true;
+    if (format === 'visio' && !aDistance) continue;
+    if (format === 'sur_place' && e.en_ligne) continue;
+    if (opts.gratuit && e.gratuit !== true) continue;
     const valeurAvis = avis.get(e.id) ?? null;
     if (valeurAvis === 'pas_pour_moi' && !opts.avecEcartes) continue;
-    const tout = `${titre} ${corps} ${etiq.join(' ')}`;
+    const tout = `${titre} ${resume} ${motsCles}`;
     if (eviter.some(m => dans(tout, m))) continue;
     if (p.evitees.some(n => nomPresent(e.intervenants, n))) continue;
 
@@ -96,16 +113,16 @@ export async function trier(c: pg.PoolClient, p: Profil, opts: { avecEcartes?: b
     let score = 0;
     for (const n of p.suivies) if (nomPresent(e.intervenants, n)) { raisons.push({ genre: 'personne', libelle: n }); score += 10; }
     for (const s of sujets) {
-      const ou = correspond(s, titre, corps, etiq);
-      if (!ou) continue;
-      raisons.push({ genre: 'mot', libelle: s.mot });
-      score += (ou === 'titre' ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1);
+      const m = correspond(s, titre, resume, motsCles);
+      if (!m) continue;
+      raisons.push({ genre: 'mot', libelle: s.mot, terme: m.terme, ou: m.ou });
+      score += (m.ou === 'titre' ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1);
     }
     let parPont = false;
     if (score < 2 && p.curiosite > 0) {
       for (const pt of ponts) {
         const t = normaliser(pt.equivalent);
-        if (dans(titre, t) || dans(corps, t) || etiq.includes(t)) {
+        if (dans(titre, t) || dans(resume, t) || dans(motsCles, t)) {
           raisons.splice(0, raisons.length, { genre: 'pont', libelle: pt.equivalent, source: pt.mot_source, discipline: pt.discipline });
           score = 2; parPont = true; break;
         }
@@ -113,20 +130,24 @@ export async function trier(c: pg.PoolClient, p: Profil, opts: { avecEcartes?: b
     }
     if (score < 2) continue;
 
-    let minutes: number | null = null;
-    if (!e.en_ligne && depart && e.lat != null && e.lon != null) minutes = tempsEstime(distanceKm(depart, { lat: e.lat, lon: e.lon }), p.transport);
+    let minutes: number | null = null, minutesMax: number | null = null;
+    if (!e.en_ligne && depart && e.lat != null && e.lon != null) {
+      const km = distanceKm(depart, { lat: e.lat, lon: e.lon });
+      minutes = tempsEstime(km, p.transport);
+      minutesMax = fourchette(km, minutes)?.[1] ?? null;
+    }
     const personne = raisons.some(r => r.genre === 'personne');
     const tresPertinent = score >= 6 || personne;
     let zone: Zone, exceptionnel = false;
-    if (e.en_ligne) zone = parPont ? 'ailleurs' : 'proche';
+    if (e.en_ligne || (format === 'visio' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
     else if (minutes == null) zone = 'sans_lieu';
     else if (minutes <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
-    else if (minutes <= p.temps_exception_min && tresPertinent) { zone = 'proche'; exceptionnel = true; }
+    else if (minutes <= p.temps_exception_min) { zone = tresPertinent ? 'proche' : 'loin'; exceptionnel = true; }
     else if (tresPertinent) zone = 'loin';
     else continue;
 
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
-    resultat.push({ ...e, score, raisons, minutes, zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine });
+    resultat.push({ ...e, score, raisons, minutes, minutesMax, zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine });
   }
   const ailleursMax = p.curiosite === 2 ? 12 : p.curiosite === 1 ? 4 : 0;
   const ailleurs = new Set(resultat.filter(r => r.zone === 'ailleurs').sort((a, b) => b.score - a.score).slice(0, ailleursMax).map(r => r.id));
@@ -137,9 +158,9 @@ export async function trier(c: pg.PoolClient, p: Profil, opts: { avecEcartes?: b
 export async function compteurs(c: pg.PoolClient, p: Profil) {
   const ev = await chargerEvenements(c);
   const sujets = await sujetsDe(c, p.user_id);
-  const prep = ev.map(e => ({ e, titre: normaliser(e.titre), corps: normaliser(`${e.resume} ${e.themes.join(' ')}`), etiq: e.etiquettes.map(normaliser) }));
+  const prep = ev.map(e => ({ e, titre: normaliser(e.titre), resume: normaliser(e.resume), motsCles: normaliser(e.themes.join(' , ')) }));
   return {
-    sujets: Object.fromEntries(sujets.map(s => [s.mot, prep.filter(x => correspond(s, x.titre, x.corps, x.etiq)).length])),
+    sujets: Object.fromEntries(sujets.map(s => [s.mot, prep.filter(x => correspond(s, x.titre, x.resume, x.motsCles)).length])),
     noms: Object.fromEntries(p.suivies.map(n => [n, nomTropVague(n) ? -1 : ev.filter(e => nomPresent(e.intervenants, n)).length])),
     total: ev.length,
   };
