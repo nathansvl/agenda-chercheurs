@@ -54,7 +54,9 @@ for (const e of liste) {
     [e.id, e.titre, devinerType(e), e.date, e.heure ?? e.heure_debut ?? '', e.fin ?? e.heure_fin ?? '', e.date_fin || null, e.date_limite || null,
       e.lieu ?? '', enLigne ? '' : (e.ville ?? ''), e.pays ?? 'FR', lat, lon, enLigne, e.intervenants ?? '', e.resume ?? '', e.langue ?? 'fr',
       e.themes ?? [], e.disciplines ?? [], e.acces ?? '', e.lien, e.source ?? (ancien ? 'ancien-agenda' : ''), e.verifie_le ?? e.ajoute_le ?? null, masque, e.seances ?? []]);
-    if (e.texte_source || e.visio != null || e.prix || e.jauge)
+    if (e.source_url || e.verifie_par) await c.query(`update evenements set source_url = coalesce(nullif($2,''), source_url), verifie_par = coalesce(nullif($3,''), verifie_par) where id = $1`,
+    [e.id, e.source_url ?? '', e.verifie_par ?? (process.env.VERIFIE_PAR ?? '')]);
+  if (e.texte_source || e.visio != null || e.prix || e.jauge)
     await c.query(`update evenements set texte_source = coalesce(nullif($2,''), texte_source), visio = coalesce($3, visio), visio_citation = coalesce(nullif($4,''), visio_citation),
         prix = coalesce(nullif($5,''), prix), gratuit = coalesce($6, gratuit), jauge = coalesce(nullif($7,''), jauge) where id = $1`,
       [e.id, (e.texte_source ?? '').slice(0, 8000), e.visio ?? null, e.visio_citation ?? '', e.prix ?? '', e.gratuit ?? null, e.jauge ?? '']);

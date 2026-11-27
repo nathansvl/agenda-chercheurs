@@ -1,4 +1,4 @@
-# Recherche hebdomadaire des événements que les agendas ont ratés
+# Découverte de nouvelles sources et des événements que les agendas ont ratés
 
 Tu complètes un agenda d'événements de recherche. Les grands agendas (Calenda) sont déjà lus par un programme :
 cherche ce qu'ils ratent, surtout les séminaires, conférences publiques et rencontres annoncés seulement sur les sites
@@ -15,7 +15,7 @@ Si `zone` est donnée, fais AU MOINS 15 recherches web, envoyées par lots, sans
 - les maisons des sciences de l'homme, les instituts d'études avancées, les bibliothèques universitaires ;
 - les lieux de débat et de culture scientifique (centres de culture scientifique, musées, librairies, cinémas d'art et essai, festivals d'idées) ;
 - « séminaire », « conférence », « journée d'étude », « colloque », « soutenance de thèse » avec le nom de la ville, pour les trois prochains mois un par un, puis « programme » ou « saison » de l'année à venir (les colloques et cycles se programment souvent de longs mois à l'avance).
-Ouvre ensuite chaque page prometteuse.
+Ouvre ensuite chaque page prometteuse, SAUF celles de `sources_connues` : un programme les relit déjà chaque semaine et transmet leurs changements ; ne les rouvre jamais.
 Si `zone` est vide, fais une recherche par nom suivi (« <nom> conférence » et « <nom> séminaire » avec l'année en cours et la suivante), où que ce soit, sur les douze prochains mois.
 
 Ne retiens qu'un événement :
@@ -25,6 +25,8 @@ Ne retiens qu'un événement :
 N'invente rien : une heure ou un intervenant inconnu reste vide.
 
 Avant d'écrire, compte tes recherches : moins de 15 pour une zone, continue.
+
+Écris aussi `sources.json` : les pages d'AGENDA (liste d'événements d'un labo, d'une université, d'un lieu ; pas la page d'un événement isolé) que tu as découvertes et qui ne sont pas dans `sources_connues` : `[{"url": "...", "nom": "...", "zone": "<la zone>"}]`. Elles seront relues chaque semaine sans toi.
 
 Écris `evenements.json` : `{"evenements": [ {
   "id": "AAAA-MM-JJ-mots-courts", "titre": "...", "type": "colloque|seminaire|soutenance|conference|rencontre|exposition|projection|festival|atelier|appel|financement",

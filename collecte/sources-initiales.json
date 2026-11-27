@@ -1,0 +1,16 @@
+[
+ {"url": "https://aussitotdit.net/agenda-2026-2027/", "nom": "Aussitôt dit", "zone": "Saint-Étienne", "decouverte_par": "manuel"},
+ {"url": "https://triangle.ens-lyon.fr/spip.php?rubrique1411", "nom": "Triangle, séminaire Politique aux États-Unis", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://triangle.ens-lyon.fr/", "nom": "Triangle (ENS de Lyon)", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://facdedroit.univ-lyon3.fr/2026-2027", "nom": "Faculté de droit, Lyon 3", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://popsciences.universite-lyon.fr/agenda/", "nom": "Pop'Sciences", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://www.museedesconfluences.fr/fr/agenda", "nom": "Musée des Confluences", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://www.villagillet.net/", "nom": "Villa Gillet", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://www.collegesuperieur.fr/", "nom": "Collège supérieur", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://www.lemelies.com/evenements", "nom": "Le Méliès", "zone": "Saint-Étienne", "decouverte_par": "manuel"},
+ {"url": "https://www.maison-environnement.fr/", "nom": "Maison de l'environnement", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://ihrim.ens-lyon.fr/", "nom": "IHRIM", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://edpl.univ-lyon3.fr/", "nom": "Équipe de droit public de Lyon", "zone": "Lyon", "decouverte_par": "manuel"},
+ {"url": "https://cercrid.univ-st-etienne.fr/", "nom": "CERCRID", "zone": "Saint-Étienne", "decouverte_par": "manuel"},
+ {"url": "https://www.univ-st-etienne.fr/fr/agenda.html", "nom": "Université Jean Monnet", "zone": "Saint-Étienne", "decouverte_par": "manuel"}
+]

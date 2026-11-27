@@ -1,12 +1,17 @@
-# Une fois par semaine, sur l'API Anthropic (crédits de la Console) :
-#  1. ponts entre disciplines pour les nouveaux sujets (Sonnet 5.5 : ces équivalents sont montrés aux chercheurs) ;
-#  2. recherche des événements que les agendas ratent, une ville à la fois, puis les personnes suivies (Sonnet 5.5) ;
-#  3. relecture de chaque événement trouvé contre sa page par Opus 5.5 : écarté au moindre doute, rien n'est publié sans elle.
-# Aucune étape ne voit de profil : elles reçoivent des mots et des noms seuls (fonctions sujets_sans_pont et noms_suivis).
+# Une fois par semaine, sur l'API Anthropic (crédits de la Console). Principe : ne jamais faire relire par l'IA ce qui n'a pas changé.
+#  1. Ponts pour les nouveaux sujets seulement (Sonnet 5.5).
+#  2. Relecture des sources connues SANS IA : un programme compare chaque page à sa dernière version ;
+#     seules les lignes nouvelles des pages modifiées partent chez Sonnet 5.5 pour en tirer les événements.
+#  3. Découverte de nouvelles sources par recherche web (Sonnet 5.5) : la première semaine du mois seulement, une ville à la fois ;
+#     les personnes suivies, elles, sont cherchées chaque semaine.
+#  4. Relecture par Opus 5.5 des seuls événements nouveaux, contre leur page : écartés au moindre doute.
+# Aucune étape ne voit de profil : elles reçoivent des mots et des noms seuls.
 name: ia-hebdo
 on:
   schedule: [{ cron: '0 2 * * 0' }]
   workflow_dispatch:
+    inputs:
+      decouverte: { description: 'Forcer la découverte de nouvelles sources', type: boolean, default: false }
 permissions: { contents: read }
 jobs:
   ia:
@@ -23,28 +28,42 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm install -g @anthropic-ai/claude-code
-      - name: Ponts
+      - name: Ponts (nouveaux sujets seulement)
         run: |
           mkdir -p travail && node collecte/ponts.mjs lister travail/sujets.json
           if [ "$(tr -d ' \n' < travail/sujets.json)" != "[]" ]; then
             (cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20)
             node collecte/ponts.mjs importer travail/ponts.json
           fi
-      - name: Recherche, une ville à la fois, puis les personnes suivies
+      - name: Relecture des sources connues, sans IA ; extraction des seules nouveautés
         run: |
-          IFS=',' read -ra Z <<< "$ZONES"
+          mkdir -p travail/zone-sources
+          node collecte/relire-sources.mjs travail/zone-sources/pages.json
+          if node -e "process.exit(require('./travail/zone-sources/pages.json').pages.length ? 0 : 1)"; then
+            (cd travail/zone-sources && claude -p "$(cat ../../collecte/consignes-extraction.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebFetch" --max-turns 60) || true
+            node -e "console.log(JSON.stringify(require('./travail/zone-sources/pages.json').pages.map(p => p.url)))" > travail/analysees.json
+            node collecte/relire-sources.mjs --analysees travail/analysees.json
+          else echo "Aucune source n'a changé : rien à faire lire à l'IA cette semaine."; fi
+      - name: Découverte de nouvelles sources (première semaine du mois) et personnes suivies (chaque semaine)
+        run: |
+          zones=""
+          if [ "$(date +%d)" -le 7 ] || [ "${{ inputs.decouverte }}" = "true" ]; then zones="$ZONES"; fi
+          IFS=',' read -ra Z <<< "$zones"
           for zone in "${Z[@]}" ""; do
             d="travail/zone-${zone:-noms}"; mkdir -p "$d"
             ZONE="$zone" node collecte/cibles.mjs "$d/cibles.json"
+            if [ -z "$zone" ] && node -e "process.exit(require('./$d/cibles.json').noms.length ? 1 : 0)"; then echo "Aucun nom suivi."; continue; fi
             (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60) || true
+            [ -s "$d/sources.json" ] && node collecte/relire-sources.mjs --ajouter "$d/sources.json"
           done
-      - name: Relecture par Opus 5.5, puis publication
+      - name: Relecture des événements nouveaux par Opus 5.5, puis publication
         run: |
           for d in travail/zone-*; do
             [ -s "$d/evenements.json" ] || continue
+            node -e "process.exit(require('./$d/evenements.json').evenements?.length ? 0 : 1)" || continue
             (cd "$d" && claude -p "$(cat ../../collecte/consignes-verification.md)" --model claude-opus-5-5 --allowedTools "Read,Write,WebFetch" --max-turns 60) || continue
-            [ -s "$d/verifies.json" ] && node collecte/importer-json.mjs "$d/verifies.json"
+            [ -s "$d/verifies.json" ] && VERIFIE_PAR=opus node collecte/importer-json.mjs "$d/verifies.json"
             [ -s "$d/ecartes.json" ] && echo "Écartés à la relecture ($d) :" && cat "$d/ecartes.json"
           done
-      - name: Étiquettes de tri, puis prix, jauge et visio (citations vérifiées)
+      - name: Étiquettes de tri, puis prix, jauge et visio (citations vérifiées), nouveaux événements seulement
         run: npx tsx collecte/etiqueter.ts && npx tsx collecte/acces.ts
