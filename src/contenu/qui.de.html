@@ -1,36 +1,38 @@
-
 <p>Dieser Kalender wurde zu zweit entwickelt: von einem Webentwickler und Produktdesigner und von einer Doktorandin.</p>
-<p>Alles begann mit einer Beobachtung. Auf der einen Seite stecken Vereine, Forschungslabore und Kulturorte enorm viel Zeit in spannende Veranstaltungen mit seltenen Gästen. Auf der anderen Seite wären Forschende gern dabei gewesen und haben nie davon erfahren. Dazwischen fehlen oft die Mittel, um sich bekannt zu machen: Zeit, ein Kommunikationsbudget oder jemand, der sich darum kümmert.</p>
-<p>Dieses Tool versucht, diese Lücke zu schließen. Es sucht Veranstaltungen dort, wo sie angekündigt werden, auch wenn das unauffällig geschieht, und bringt sie zu den Menschen, die sie weiterbringen können. Es übersetzt außerdem Themen von einer Disziplin in die andere, damit eine Juristin auf das Seminar von Ökologinnen und Ökologen stößt, die an derselben Frage arbeiten wie sie.</p>
+<p>Alles begann mit einer Beobachtung. Auf der einen Seite stecken Vereine, Forschungslabore und Kulturorte enorm viel Zeit in spannende Veranstaltungen mit seltenen Gästen. Auf der anderen Seite wären Forschende gern dabei gewesen und haben nie davon erfahren. Dazwischen fehlen oft die Mittel, um sich bekannt zu machen: Zeit, ein Budget für Kommunikation oder jemand, der sich darum kümmert.</p>
+<p>Dieses Werkzeug versucht, diese Lücke zu schließen. Es sucht die Veranstaltungen dort, wo sie angekündigt werden, auch wenn das unauffällig geschieht, und bringt sie zu denen, die sie weiterbringen können. Es übersetzt auch Themen von einer Disziplin in die andere, damit eine Juristin auf das Seminar von Ökologinnen und Ökologen stößt, die an derselben Frage arbeiten wie sie.</p>
 <p>Es ist kostenlos, ohne Werbung, und verkauft oder teilt keinerlei Daten.</p>
 
 <h2>Deine Daten</h2>
 <h3>Was der Kalender speichert</h3>
 <ul>
-  <li>deine E-Mail-Adresse, um dir den Anmeldelink und die Montags-E-Mail zu schicken;</li>
+  <li>deine E-Mail-Adresse, um dir den Anmeldelink und die Montagsmail zu schicken;</li>
   <li>deine Disziplin, deine Themen, deine ausgeschlossenen Wörter, die Personen, denen du folgst oder die du ausschließt;</li>
   <li>deinen Ausgangspunkt, auf den Kilometer gerundet: nie deine Adresse;</li>
-  <li>deine Bewertungen von Veranstaltungen und die Fragen, die du schickst.</li>
+  <li>deine Reaktionen auf Veranstaltungen und die Fragen, die du schickst.</li>
 </ul>
 <h3>Wer sie sehen kann</h3>
-<p>Niemand außer dir. Die Datenbank selbst weigert sich, das Profil einer Person einer anderen zu zeigen: Es ist nicht nur die Seite, die es verbirgt. Der Entwickler, der das Tool betreut, greift nur darauf zu, um eine Hilfeanfrage von dir zu beantworten. Der Agent, der die Veranstaltungen sammelt, hat keinen Zugriff auf die Profile.</p>
+<p>Niemand außer dir. Die Datenbank selbst verweigert es, das Profil einer Person einer anderen zu zeigen: Es ist nicht nur die Seite, die es verbirgt. Der Entwickler, der das Werkzeug betreut, greift nur darauf zu, um auf eine Hilfeanfrage von dir zu antworten. Der Agent, der die Veranstaltungen sammelt, hat keinen Zugriff auf die Profile.</p>
 <h3>Wo sie liegen</h3>
 <ul>
   <li>die Datenbank: Neon, in Frankfurt (Deutschland);</li>
   <li>die Website: Vercel, ausgeliefert aus Frankfurt;</li>
   <li>die E-Mails: während des Tests über Gmail verschickt, ab dem Start über einen europäischen Dienst (Scaleway, in Frankreich).</li>
 </ul>
-<p>Wenn du deinen Ausgangspunkt angibst, wird der Name des Ortes (nicht deine Identität) in der nationalen französischen Adressdatenbank (Base adresse nationale), einem öffentlichen Dienst Frankreichs, oder in OpenStreetMap gesucht.</p>
+<p>Wenn du deinen Ausgangspunkt angibst, wird der Name des Ortes (nicht deine Identität) in der Base adresse nationale, einem öffentlichen französischen Dienst, oder in OpenStreetMap gesucht. Die Karte wird mit OpenFreeMap gezeichnet, einem freien Dienst ohne Werbung: Dein Browser fragt dort die Kartenkacheln an, wie bei jeder Online-Karte.</p>
+<h3>Was die Server sehen</h3>
+<p>Wie jede Website erhält der Hoster (Vercel) bei jedem Besuch die IP-Adresse und den Browsertyp, in technischen Protokollen, die aus Sicherheitsgründen einige Tage aufbewahrt werden. Der Kalender macht nichts anderes damit. Es wird nur ein Cookie gesetzt: der, der dich angemeldet hält (und ein zweiter, optionaler, der sich deine Sprache merkt). Besuchsstatistiken kommen später und funktionieren dann ohne Cookie und ohne jemanden zu verfolgen.</p>
 <h3>Was an Anthropic geht, das Unternehmen hinter der künstlichen Intelligenz</h3>
-<p>Die öffentlichen Seiten der Veranstaltungen, um daraus einen Eintrag zu machen. Und für die Brücken zwischen Disziplinen nur Themen, ohne Namen, ohne Adresse und vermischt mit denen der anderen Angemeldeten. Während des Tests laufen diese Verarbeitungen über das Claude-Konto des Entwicklers; ab dem Start über die API von Anthropic, deren Daten nicht zum Training der Modelle verwendet werden.</p>
+<p>Die öffentlichen Seiten der Veranstaltungen, um daraus einen Eintrag und Sortierthemen zu gewinnen. Und deine Themen, für sich allein, ohne deinen Namen oder deine Adresse, wenn du sie speicherst: Das Modell Claude Sonnet liefert dazu Synonyme, Übersetzungen und Entsprechungen in anderen Disziplinen. Alles läuft über die API von Anthropic, deren Daten nicht zum Training der Modelle verwendet werden.</p>
+<p>Was du über eine Veranstaltung liest (Titel, Datum, Ort, Vortragende), wird aus ihrer Quelle übernommen und nie von einem Modell umgeschrieben. Veranstaltungen, die über eine Websuche gefunden werden, gleicht ein zweites Modell, Claude Opus, einzeln mit ihrer Seite ab und sortiert sie beim geringsten Zweifel aus.</p>
 <h3>Deine Rechte</h3>
-<p>In deinen Einstellungen kannst du alle deine Daten in einer Datei herunterladen oder dein Konto löschen: Alles, was dich betrifft, wird gelöscht, und die Fragen, die du geschickt hast, bleiben ohne jede Verbindung zu dir.</p>
+<p>In deinen Einstellungen kannst du alle deine Daten als eine Datei herunterladen oder dein Konto löschen: Alles, was dich betrifft, wird gelöscht, und die Fragen, die du geschickt hast, bleiben ohne jede Verbindung zu dir.</p>
 
 <h2>Kosten und Spenden</h2>
-<p>Das Tool kostet während des Tests ein paar Euro im Monat. Die Kosten des Monats und die erhaltenen Spenden werden hier in zwei Zahlen veröffentlicht, sobald Spenden möglich sind.</p>
+<p>Das Werkzeug kostet während des Tests ein paar Euro im Monat. Die Kosten des Monats und die erhaltenen Spenden werden hier als zwei Zahlen veröffentlicht, sobald Spenden möglich sind.</p>
 
 <h2>Der Code</h2>
-<p>Der Code des Tools wird während des Tests als Open Source veröffentlicht, damit alle prüfen können, was auf dieser Seite steht.</p>
+<p>Der Code des Werkzeugs wird während des Tests frei zugänglich veröffentlicht, damit alle prüfen können, was auf dieser Seite steht.</p>
 
 <h2>Kontakt und Impressum</h2>
-<p>Eine Frage? Nutze die Seite <a href="/retours">Meine Fragen und Rückmeldungen</a> oder das „?“ neben jeder Funktion.</p>
+<p>Eine Frage? Nutze die Seite <a href="/retours">Meine Fragen und Rückmeldungen</a> oder das „?“ neben jeder Funktion: Jede Nachricht wird vom Entwickler gelesen, meist innerhalb von 48 Stunden. Nach dem Löschen eines Kontos bleibt nichts davon in der Datenbank; der Anbieter der Datenbank bewahrt nur einen kurzlebigen Wiederherstellungsverlauf auf, der sich von selbst löscht.</p>

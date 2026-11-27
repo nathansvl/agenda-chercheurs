@@ -7,14 +7,14 @@
   <li>the major research calendars, such as Calenda for the humanities and social sciences;</li>
   <li>the calendars of universities, research labs, schools and major research organisations (CNRS, INRAE, Muséum…);</li>
   <li>the programmes of venues that host talks and gatherings: bookshops, museums, science centres, associations;</li>
-  <li>events that researchers and organisers suggest themselves.</li>
+  <li>events that researchers and organisers report themselves.</li>
 </ul>
-<p>Artificial intelligence is used for two things only: reading these public pages to produce a clean entry (date, place, speakers, topic), and searching the web for what the calendars have missed. Each event keeps the link to its source and the date it was last checked. When a piece of information is missing, the agenda says so (“time not announced”) instead of guessing.</p>
+<p>An artificial intelligence (Claude, by Anthropic) is used for three things: tagging each event with the topics it covers, in several languages, for sorting; turning your topics into synonyms and equivalents from other disciplines; and searching the web for what the calendars have missed. The facts you read (title, date, place, speakers) are copied from the source, never rewritten. Events found on the web are checked one by one against their page by a second model before being published, and dropped at the slightest doubt. When a piece of information is missing, the agenda says so (“time not announced”) instead of guessing.</p>
 
 <h2>How the sorting works</h2>
-<p>The sorting happens in the database, without artificial intelligence, when you open the page. It compares each event with your profile:</p>
+<p>The sorting happens in the database when you open the page, without calling an artificial intelligence: it relies on the tags and equivalents already computed. It compares each event with your profile:</p>
 <ul>
-  <li><strong>your topics</strong>: a topic in the title counts more than one in the summary;</li>
+  <li><strong>your topics</strong>, with their synonyms and translations: a topic in the title counts more than one in the summary, and a very general topic (“history”) weighs less than a precise one;</li>
   <li><strong>the people you follow</strong>: their talks come before everything else, even far away;</li>
   <li><strong>your words and people to avoid</strong>: an event containing one is left out;</li>
   <li><strong>travel time</strong> from your starting point;</li>
@@ -26,17 +26,14 @@
 <p>The same question goes by different names from one discipline to another: a lawyer's “environmental law” meets ecologists' “ecosystem services”. For each of your topics, the agenda suggests equivalents in other disciplines; you tick the ones you want to follow. Events that come through a bridge are listed separately, under “Elsewhere, on your topic”.</p>
 
 <h2>Travel time</h2>
-<p>In this test version, travel time is an <strong>estimate</strong> based on distance, the usual detour of roads or railways, and a cautious average speed. It will be replaced by real train timetables. An event slightly beyond your usual travel time may appear if it is very close to your topics.</p>
+<p>In this test version, travel time is an <strong>estimate</strong> (hence the ≈ sign) calculated from your town to the event's town, based on distance, the usual detour of roads or railways and an average speed (regional or high-speed train). On the journeys we have checked, it differs from real timetables by 5 to 15 minutes. It will be replaced by real train timetables. An event beyond your usual travel time appears in your list if it is very close to your topics and within your exceptional travel time; further away, it goes to “Far but relevant”. The people you follow come first, whatever the distance.</p>
 
 <h2>What the agenda never does</h2>
 <ul>
-  <li>The artificial intelligence never reads your profile and knows neither your name nor your address. To suggest bridges, it receives topics alone, mixed with those of all users.</li>
-  <li>No advertising, no tracking, no cookie other than the one that keeps you signed in.</li>
+  <li>The artificial intelligence never reads your profile and knows neither your name nor your address: it receives only your topics, on their own, to find their equivalents.</li>
+  <li>No advertising, no tracking, no cookie other than the one that keeps you signed in and the one that remembers your language.</li>
   <li>No data is sold or shared.</li>
 </ul>
 
 <h2>Why an event may be missing</h2>
-<p>Some seminars are only announced on a mailing list or a poster. If you know of one, <a href="/signaler">suggest it</a>: it will be checked, then offered to everyone it concerns.</p>
-
-<h2 id="questions">Frequently asked questions</h2>
-<p>Questions sent from the tool will be gathered here, without names, as the test goes on.</p>
+<p>Some seminars are only announced on a mailing list or a poster. If you know of one, <a href="/signaler">report it</a>: it will be checked, then offered to everyone it concerns.</p>

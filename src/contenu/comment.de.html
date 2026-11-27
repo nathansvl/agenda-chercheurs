@@ -9,34 +9,31 @@
   <li>die Programme von Orten, die Veranstaltungen ausrichten: Buchhandlungen, Museen, Wissenschaftshäuser, Vereine;</li>
   <li>Veranstaltungen, die Forschende und Veranstalter selbst melden.</li>
 </ul>
-<p>Künstliche Intelligenz wird nur für zwei Dinge eingesetzt: um diese öffentlichen Seiten zu lesen und daraus einen sauberen Eintrag zu machen (Datum, Ort, Vortragende, Thema), und um im Netz zu suchen, was die Kalender übersehen haben. Jede Veranstaltung behält den Link zu ihrer Quelle und das Datum ihrer letzten Prüfung. Fehlt eine Angabe, schreibt der Kalender das hin („Uhrzeit nicht angegeben“), statt zu raten.</p>
+<p>Eine künstliche Intelligenz (Claude, von Anthropic) dient drei Zwecken: jede Veranstaltung für die Sortierung mit ihren Themen zu versehen, in mehreren Sprachen; deine Themen in Synonyme und Entsprechungen aus anderen Disziplinen zu übersetzen; im Web zu suchen, was die Kalender übersehen haben. Die Fakten, die du liest (Titel, Datum, Ort, Vortragende), werden aus der Quelle übernommen und nie umgeschrieben. Im Web gefundene Veranstaltungen werden vor der Veröffentlichung von einem zweiten Modell einzeln mit ihrer Seite abgeglichen und beim geringsten Zweifel aussortiert. Wenn eine Angabe fehlt, schreibt der Kalender das hin („Uhrzeit nicht angegeben“), statt sie zu raten.</p>
 
-<h2>Wie sortiert wird</h2>
-<p>Sortiert wird in der Datenbank, ohne künstliche Intelligenz, in dem Moment, in dem du die Seite öffnest. Dabei wird jede Veranstaltung mit deinem Profil verglichen:</p>
+<h2>Wie die Sortierung auswählt</h2>
+<p>Die Sortierung erfolgt in der Datenbank, wenn du die Seite öffnest, ohne Aufruf einer künstlichen Intelligenz: Sie stützt sich auf die bereits berechneten Themen und Entsprechungen. Sie vergleicht jede Veranstaltung mit deinem Profil:</p>
 <ul>
-  <li><strong>deine Themen</strong>: Ein Thema im Titel zählt mehr als eines in der Zusammenfassung;</li>
-  <li><strong>die Personen, denen du folgst</strong>: Ihre Beiträge stehen vor allem anderen, auch wenn sie weit weg sind;</li>
+  <li><strong>deine Themen</strong>, mit ihren Synonymen und Übersetzungen: Ein Thema im Titel zählt mehr als in der Zusammenfassung, und ein sehr allgemeines Thema („Geschichte“) wiegt weniger als ein genaues;</li>
+  <li><strong>die Personen, denen du folgst</strong>: Ihre Beiträge kommen vor allem anderen, auch wenn sie weit weg sind;</li>
   <li><strong>deine ausgeschlossenen Wörter und Personen</strong>: Eine Veranstaltung, die eines davon enthält, wird aussortiert;</li>
-  <li><strong>die Reisezeit</strong> ab deinem Ausgangspunkt;</li>
+  <li><strong>die Reisezeit</strong> von deinem Ausgangspunkt aus;</li>
   <li><strong>die Brücken</strong> zu anderen Disziplinen, die du behalten hast.</li>
 </ul>
-<p>Unter jeder Veranstaltung sagt die hervorgehobene Zeile, warum sie nach oben gekommen ist. Wenn sie dir falsch vorkommt, sortiert „Nichts für mich“ sie aus, und du kannst das betreffende Thema in deinen Einstellungen entfernen.</p>
+<p>Unter jeder Veranstaltung sagt die hervorgehobene Zeile, warum sie oben steht. Wenn sie dir falsch vorkommt, sortiert „Nichts für mich“ sie aus, und du kannst das betreffende Thema in deinen Einstellungen entfernen.</p>
 
 <h2>Brücken zwischen Disziplinen</h2>
-<p>Dieselbe Frage trägt von Disziplin zu Disziplin verschiedene Namen: Das „Umweltrecht“ einer Juristin trifft auf die „Ökosystemleistungen“ der Ökologinnen und Ökologen. Für jedes deiner Themen schlägt der Kalender Entsprechungen in anderen Disziplinen vor; du kreuzt an, denen du folgen möchtest. Veranstaltungen, die über eine Brücke kommen, stehen gesondert unter „Anderswo, zu deinem Thema“.</p>
+<p>Dieselbe Frage trägt von einer Disziplin zur anderen verschiedene Namen: Das „Umweltrecht“ einer Juristin trifft auf die „Ökosystemleistungen“ der Ökologinnen und Ökologen. Für jedes deiner Themen schlägt der Kalender Entsprechungen in anderen Disziplinen vor; du kreuzt die an, denen du folgen möchtest. Veranstaltungen, die über eine Brücke kommen, stehen getrennt unter „Anderswo, zu deinem Thema“.</p>
 
 <h2>Die Reisezeit</h2>
-<p>In dieser Testversion ist die Reisezeit eine <strong>Schätzung</strong>, berechnet aus der Entfernung, dem üblichen Umweg von Straße oder Schiene und einer vorsichtigen Durchschnittsgeschwindigkeit. Sie wird durch echte Zugfahrpläne ersetzt. Eine Veranstaltung etwas jenseits deiner üblichen Reisezeit kann erscheinen, wenn sie deinen Themen sehr nahe ist.</p>
+<p>In dieser Testversion ist die Reisezeit eine <strong>Schätzung</strong> (daher das Zeichen ≈), berechnet von deinem Ort zum Ort der Veranstaltung, aus der Entfernung, dem üblichen Umweg von Straße oder Schiene und einer Durchschnittsgeschwindigkeit (Regionalzug oder Hochgeschwindigkeitszug). Auf den Strecken, die wir geprüft haben, weicht sie um 5 bis 15 Minuten von den echten Fahrplänen ab. Sie wird durch echte Zugfahrpläne ersetzt. Eine Veranstaltung jenseits deiner üblichen Reisezeit erscheint in deiner Liste, wenn sie deinen Themen sehr nahe ist und innerhalb deiner Reisezeit für Ausnahmen liegt; noch weiter weg kommt sie unter „Weit weg, aber relevant“. Die Personen, denen du folgst, kommen zuerst, egal wie weit.</p>
 
 <h2>Was der Kalender nie tut</h2>
 <ul>
-  <li>Die künstliche Intelligenz liest nie dein Profil und kennt weder deinen Namen noch deine Adresse. Um Brücken vorzuschlagen, erhält sie nur Themen, vermischt mit denen aller Angemeldeten.</li>
-  <li>Keine Werbung, kein Tracking, kein Cookie außer dem, der dich angemeldet hält.</li>
+  <li>Die künstliche Intelligenz liest nie dein Profil und kennt weder deinen Namen noch deine Adresse: Sie erhält nur deine Themen, für sich allein, um ihre Entsprechungen zu finden.</li>
+  <li>Keine Werbung, kein Tracking, kein Cookie außer dem, der dich angemeldet hält, und dem, der sich deine Sprache merkt.</li>
   <li>Keine Daten werden verkauft oder weitergegeben.</li>
 </ul>
 
 <h2>Warum eine Veranstaltung fehlen kann</h2>
 <p>Manche Seminare werden nur über eine Mailingliste oder ein Plakat angekündigt. Wenn du eines kennst, <a href="/signaler">melde es</a>: Es wird geprüft und dann allen Personen vorgeschlagen, die es betrifft.</p>
-
-<h2 id="questions">Häufige Fragen</h2>
-<p>Die Fragen, die über das Tool gestellt werden, werden hier im Lauf des Tests gesammelt, ohne Namen.</p>

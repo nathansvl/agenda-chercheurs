@@ -1,4 +1,3 @@
-
 <p>This agenda was designed by two people: a web developer and product designer, and a PhD researcher.</p>
 <p>It all started from one observation. On one side, associations, research labs and venues spend a huge amount of time organising fascinating events with rare speakers. On the other, researchers would have loved to attend and never knew about them. In between, what is often missing is the means to get the word out: time, a communication budget or someone to take care of it.</p>
 <p>This tool tries to close that gap. It looks for events wherever they are announced, even quietly, and brings them to the people they can help move forward. It also translates topics from one discipline to another, so that a lawyer comes across a seminar by ecologists working on the same question as her.</p>
@@ -20,9 +19,12 @@
   <li>the website: Vercel, served from Frankfurt;</li>
   <li>emails: sent through Gmail during the test, then through a European service (Scaleway, in France) at launch.</li>
 </ul>
-<p>When you enter your starting point, the name of the place (not your identity) is looked up in the French national address database (Base adresse nationale), a French public service, or in OpenStreetMap.</p>
+<p>When you enter your starting point, the name of the place (not your identity) is looked up in the Base adresse nationale, a French public service, or in OpenStreetMap. The map is drawn with OpenFreeMap, a free, ad-free service: your browser requests the map tiles from it, as with any online map.</p>
+<h3>What the servers see</h3>
+<p>Like any website, the host (Vercel) receives the IP address and browser type of each visit, in technical logs kept for a few days for security. The agenda does nothing else with them. Only one cookie is set: the one that keeps you signed in (and a second, optional one that remembers your language). Visit statistics, when they come, will work without cookies and without tracking anyone.</p>
 <h3>What goes to Anthropic, the artificial intelligence company</h3>
-<p>Public event pages, to produce an entry from them. And, for bridges between disciplines, topics alone, without names or addresses and mixed with those of other users. During the test, this processing goes through the developer's Claude account; at launch, through Anthropic's API, whose data is not used to train the models.</p>
+<p>Public event pages, to produce an entry and sorting tags from them. And your topics, alone, without your name or address, when you save them: the Claude Sonnet model provides their synonyms, translations and equivalents in other disciplines. Everything goes through Anthropic's API, whose data is not used to train the models.</p>
+<p>What you read about an event (title, date, place, speakers) is copied from its source, never rewritten by a model. Events found through a web search are checked one by one against their page by a second model, Claude Opus, and dropped at the slightest doubt.</p>
 <h3>Your rights</h3>
 <p>In your settings, you can download all your data as one file, or delete your account: everything about you is erased, and the questions you sent remain with no link to you.</p>
 
@@ -33,4 +35,4 @@
 <p>The tool's code will be published as open source during the test, so that anyone can check what this page says.</p>
 
 <h2>Contact and legal notice</h2>
-<p>A question? Use the <a href="/retours">My questions and feedback</a> page, or the “?” next to each feature.</p>
+<p>A question? Use the <a href="/retours">My questions and feedback</a> page, or the “?” next to each feature: every message is read by the developer, usually within 48 hours. Once an account is deleted, nothing of it remains in the database; the database host only keeps a short-lived restore history, which erases itself.</p>

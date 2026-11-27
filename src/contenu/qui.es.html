@@ -1,7 +1,6 @@
-
-<p>Esta agenda se pensó entre dos personas: un desarrollador web y diseñador de producto, y una investigadora doctoranda.</p>
-<p>Todo partió de una constatación. Por un lado, asociaciones, laboratorios y espacios dedican muchísimo tiempo a organizar encuentros apasionantes con ponentes poco habituales. Por otro, hay investigadores a quienes les habría gustado estar y nunca se enteraron. Entre ambos, a menudo faltan los medios para darse a conocer: tiempo, un presupuesto de comunicación o alguien que se ocupe de ello.</p>
-<p>Esta herramienta intenta cerrar esa brecha. Busca los eventos allí donde se anuncian, aunque sea discretamente, y los lleva a las personas a quienes pueden ayudar a avanzar. También traduce los temas de una disciplina a otra, para que una jurista se encuentre con el seminario de unos ecólogos que trabajan sobre su misma pregunta.</p>
+<p>Esta agenda la han pensado dos personas: un desarrollador web y diseñador de productos, y una investigadora doctoranda.</p>
+<p>Todo partió de una constatación. Por un lado, asociaciones, laboratorios y espacios dedican muchísimo tiempo a organizar encuentros apasionantes con ponentes poco habituales. Por otro, hay investigadores a quienes les habría gustado asistir y nunca se enteraron. Entre ambos, a menudo faltan los medios para darse a conocer: tiempo, un presupuesto de comunicación o alguien que se ocupe de ello.</p>
+<p>Esta herramienta intenta salvar esa distancia. Va a buscar los eventos allí donde se anuncian, aunque sea discretamente, y los lleva a quienes pueden hacer avanzar. También traduce los temas de una disciplina a otra, para que una jurista se cruce con el seminario de unos ecólogos que trabajan sobre la misma pregunta que ella.</p>
 <p>Es gratuita, sin publicidad, y no vende ni comparte ningún dato.</p>
 
 <h2>Tus datos</h2>
@@ -18,19 +17,22 @@
 <ul>
   <li>la base de datos: Neon, en Fráncfort (Alemania);</li>
   <li>el sitio: Vercel, servido desde Fráncfort;</li>
-  <li>los correos: enviados por Gmail durante la prueba y, a partir del lanzamiento, por un servicio europeo (Scaleway, en Francia).</li>
+  <li>los correos: enviados por Gmail durante la prueba, y después por un servicio europeo (Scaleway, en Francia) en la apertura.</li>
 </ul>
-<p>Cuando indicas tu punto de partida, el nombre del lugar (no tu identidad) se busca en la base nacional de direcciones de Francia (Base adresse nationale), un servicio público francés, o en OpenStreetMap.</p>
-<h3>Lo que se envía a Anthropic, la empresa de la inteligencia artificial</h3>
-<p>Las páginas públicas de los eventos, para sacar de ellas una ficha. Y, para los puentes entre disciplinas, solo temas, sin nombre, sin dirección y mezclados con los de las demás personas inscritas. Durante la prueba, estos procesos pasan por la cuenta de Claude del desarrollador; a partir del lanzamiento, por la API de Anthropic, cuyos datos no se usan para entrenar los modelos.</p>
+<p>Cuando indicas tu punto de partida, el nombre del lugar (no tu identidad) se busca en la Base adresse nationale, un servicio público francés, o en OpenStreetMap. El mapa se dibuja con OpenFreeMap, un servicio libre sin publicidad: tu navegador le pide los fondos de mapa, como con cualquier mapa en línea.</p>
+<h3>Lo que ven pasar los servidores</h3>
+<p>Como cualquier sitio, el alojamiento (Vercel) recibe la dirección IP y el tipo de navegador de cada visita, en registros técnicos que se conservan unos días por seguridad. La agenda no hace nada más con ellos. Solo se instala una cookie: la que mantiene tu sesión abierta (y una segunda, opcional, que recuerda tu idioma). Las estadísticas de visitas, cuando lleguen, se harán sin cookies y sin seguir a nadie.</p>
+<h3>Lo que va a Anthropic, la empresa de la inteligencia artificial</h3>
+<p>Las páginas públicas de los eventos, para sacar de ellas una ficha y unas etiquetas de clasificación. Y tus temas, sueltos, sin tu nombre ni tu dirección, cuando los guardas: el modelo Claude Sonnet da sus sinónimos, sus traducciones y sus equivalentes en otras disciplinas. Todo pasa por la API de Anthropic, cuyos datos no se usan para entrenar los modelos.</p>
+<p>Lo que lees sobre un evento (título, fecha, lugar, ponentes) se copia de su fuente, nunca lo reescribe un modelo. Los eventos encontrados mediante una búsqueda en la web los revisa uno a uno un segundo modelo, Claude Opus, comparándolos con su página, y se descartan ante la menor duda.</p>
 <h3>Tus derechos</h3>
-<p>En tus ajustes, puedes descargar todos tus datos en un archivo o eliminar tu cuenta: se borra todo lo que te concierne, y las preguntas que enviaste quedan sin ningún vínculo contigo.</p>
+<p>En tus ajustes, puedes descargar todos tus datos en un archivo o eliminar tu cuenta: todo lo que te concierne se borra, y las preguntas que enviaste se conservan sin ningún vínculo contigo.</p>
 
 <h2>Los costes y las donaciones</h2>
 <p>La herramienta cuesta unos pocos euros al mes durante la prueba. Los costes del mes y las donaciones recibidas se publicarán aquí, en dos cifras, cuando se abran las donaciones.</p>
 
 <h2>El código</h2>
-<p>El código de la herramienta se publicará en abierto durante la prueba, para que cualquiera pueda comprobar lo que dice esta página.</p>
+<p>El código de la herramienta se publicará en acceso abierto durante la prueba, para que cualquiera pueda comprobar lo que dice esta página.</p>
 
 <h2>Contacto y aviso legal</h2>
-<p>¿Una pregunta? Usa la página <a href="/retours">Mis preguntas y comentarios</a>, o el «?» junto a cada función.</p>
+<p>¿Una pregunta? Usa la página <a href="/retours">Mis preguntas y comentarios</a>, o el «?» junto a cada función: el desarrollador lee cada mensaje, por lo general en 48 horas. Tras eliminar una cuenta, no queda nada de ella en la base de datos; el proveedor de la base solo conserva un historial de restauración de corta duración, que se borra solo.</p>
