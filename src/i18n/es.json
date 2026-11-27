@@ -183,7 +183,7 @@
   "accueil.supprime": "Tu cuenta y todos tus datos se han borrado. Las preguntas que enviaste se conservan, sin ningún vínculo contigo.",
   "accueil.trop_de_liens": "Se han pedido demasiados enlaces para esta dirección. Espera un cuarto de hora y vuelve a intentarlo.",
   "accueil.recommencer": "Empezar de nuevo con otra dirección",
-  "profil.compte_sujet": "{n} próximos (a cualquier distancia)",
+  "profil.compte_sujet": "{n} por venir (a cualquier distancia)",
   "profil.compte_zero": "ninguno próximo por ahora",
   "profil.nom_vague": "se necesitan nombre y apellido",
   "profil.depart_retenu": "Seleccionado: {lieu}",

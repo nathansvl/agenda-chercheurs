@@ -13,6 +13,9 @@ interface Props { titre?: string; courant?: string; }
 const { titre, courant } = Astro.props;
 const { t, langue, user } = Astro.locals;
 const chemin = Astro.url.pathname;
+const sens = langue === 'fr' ? '' : t('marque.sens');
+// Lien vers la même page dans une autre langue (les autres paramètres sont gardés).
+const versLangue = (l: string) => { const u = new URL(Astro.url); u.searchParams.set('lang', l); return u.pathname + u.search; };
 const nav = user
   ? [['/agenda', t('nav.agenda')], ['/reglages', t('nav.reglages')], ['/retours', t('nav.retours')]]
   : [['/comment-ca-marche', t('nav.comment')], ['/qui-est-derriere', t('nav.qui')]];
@@ -35,40 +38,51 @@ const nav = user
   <a class="lien-evitement" href="#contenu">{t('nav.aller_contenu')}</a>
   <div class="page">
     <header class="bandeau">
-      <a class="marque-site" href={user ? '/agenda' : '/'}><Logo />{NOM}</a>
-      <nav class="principale" aria-label="Navigation">
+      <a class="marque-site" href={user ? '/agenda' : '/'}><Logo /><span class="marque-texte">{NOM}{sens && <span class="marque-sens" lang={langue}>{sens}</span>}</span></a>
+      <nav class="principale" aria-label={t('nav.principale')}>
         {nav.map(([href, label]) => <a href={href} aria-current={(courant ?? chemin) === href ? 'page' : undefined}>{label}</a>)}
       </nav>
+      <div class="outils-tete">
+        <details class="langues">
+          <summary aria-label={t('nav.langue_actuelle', { langue: NOMS_LANGUES[langue] })}><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c2 2 2.8 4 2.8 6.5S10 12.5 8 14.5M8 1.5C6 3.5 5.2 5.5 5.2 8S6 12.5 8 14.5"/></svg><span aria-hidden="true">{langue.toUpperCase()}</span></summary>
+          <ul role="list">
+            {LANGUES.map(l => <li><a href={versLangue(l)} hreflang={l} lang={l} aria-current={l === langue ? 'true' : undefined}>{NOMS_LANGUES[l]}</a></li>)}
+          </ul>
+        </details>
+        <button type="button" class="bouton-theme" data-theme-bouton data-vers-sombre={t('theme.vers_sombre')} data-vers-clair={t('theme.vers_clair')} aria-label={t('theme.vers_sombre')}>
+          <svg class="lune" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z"/></svg>
+          <svg class="soleil" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3"/></svg>
+        </button>
+      </div>
     </header>
     <main id="contenu">
       <slot />
     </main>
     <footer class="pied">
-      <p class="dons"><svg class="coeur" viewBox="0 0 7 6" width="16" height="14" aria-hidden="true"><path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z" fill="#d62b2b"/></svg>{t('pied.dons')}</p>
-      <p class="partage">
-        <span>{t('partage.phrase')}</span>
-        <button type="button" class="bouton discret" data-partage data-titre={NOM} data-texte={t('partage.texte', { url: Astro.url.origin })} data-url={Astro.url.origin} data-copie={t('partage.copie')}>{t('partage.bouton')}</button>
-        <a href={`mailto:?subject=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`}>{t('partage.par_mail')}</a>
-        <span class="sr" role="status" aria-live="polite" data-partage-etat></span>
-      </p>
-      <nav aria-label="Pied de page">
-        <a href="/comment-ca-marche">{t('nav.comment')}</a>
-        <a href="/qui-est-derriere">{t('nav.qui')}</a>
-        <a href="/sources">{t('nav.sources')}</a>
-        <a href="/nouveautes">{t('pied.version', { v: VERSION })}</a>
-        <a href="/signaler">{t('nav.signaler')}</a>
-        <a href="/organisateurs">{t('nav.organisateurs')}</a>
-        {user && <a href="/deconnexion">{t('nav.deconnexion')}</a>}
-      </nav>
-      <form class="langue" method="get" action={chemin}>
-        <label for="choix-langue">{t('nav.langue')}</label>
-        <select id="choix-langue" name="lang">
-          {LANGUES.map(l => <option value={l} selected={l === langue} lang={l}>{NOMS_LANGUES[l]}</option>)}
-        </select>
-        <button class="bouton discret" type="submit" style="margin:0">{t('nav.appliquer')}</button>
-      </form>
-      <p><button type="button" class="bouton discret theme" data-theme-bouton data-sombre={t('theme.sombre')} data-clair={t('theme.clair')} aria-pressed="false">{t('theme.sombre')}</button></p>
-      {!RELUES.includes(langue) && <p>{t('pied.traduction_auto')} <a href="/retours">{t('pied.signaler_erreur')}</a></p>}
+      <div class="pied-colonnes">
+        <nav aria-label={t('pied.nav')}>
+          <p class="pied-titre" aria-hidden="true">{t('pied.a_propos')}</p>
+          <ul role="list">
+            <li><a href="/comment-ca-marche">{t('nav.comment')}</a></li>
+            <li><a href="/qui-est-derriere">{t('nav.qui')}</a></li>
+            <li><a href="/sources">{t('nav.sources')}</a></li>
+            <li><a href="/signaler">{t('nav.signaler')}</a></li>
+            <li><a href="/organisateurs">{t('nav.organisateurs')}</a></li>
+            <li><a href="/nouveautes">{t('pied.version', { v: VERSION })}</a></li>
+            {user && <li><a href="/deconnexion">{t('nav.deconnexion')}</a></li>}
+          </ul>
+        </nav>
+        <section class="soutenir" aria-labelledby="pied-soutenir">
+          <p class="pied-titre" id="pied-soutenir">{t('pied.soutenir')}</p>
+          <p class="dons"><svg class="coeur" viewBox="0 0 7 6" width="16" height="14" aria-hidden="true"><path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z" fill="#d62b2b"/></svg><span>{t('pied.dons')}</span></p>
+          <p class="partage">
+            <button type="button" class="bouton discret" data-partage data-titre={NOM} data-texte={t('partage.texte', { url: Astro.url.origin })} data-url={Astro.url.origin} data-copie={t('partage.copie')}>{t('partage.recommander')}</button>
+            <a href={`mailto:?subject=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`}>{t('partage.recommander_mail')}</a>
+            <span class="partage-etat" role="status" aria-live="polite" data-partage-etat></span>
+          </p>
+        </section>
+      </div>
+      {!RELUES.includes(langue) && <p class="note">{t('pied.traduction_auto')} <a href="/retours">{t('pied.signaler_erreur')}</a></p>}
     </footer>
   </div>
   <script is:inline src="/question.js" defer></script>

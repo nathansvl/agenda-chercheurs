@@ -53,3 +53,10 @@ export function jourMois(l: Langue, iso: string) {
     mois: new Intl.DateTimeFormat(l, { month: 'short' }).format(d).replace('.', ''),
   };
 }
+
+/** Nom d'une discipline (écrit en français dans la base) dans la langue affichée ; le français si la traduction manque. */
+export function nomDiscipline(t: (cle: string) => string, d: string) {
+  const cle = 'discipline.' + d.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const r = t(cle);
+  return r === cle ? d : r;
+}

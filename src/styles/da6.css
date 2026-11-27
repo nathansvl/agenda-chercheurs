@@ -117,3 +117,154 @@ footer.pied { border-block-start: 2px solid var(--encre); }
 @keyframes coche { from { opacity: 0; transform: translateY(-3px) rotate(-45deg) scale(.4); } }
 @keyframes glisse { from { opacity: 0; transform: translateY(12px); } }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 16px); } 12%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* ===== Lot « vues et accueil » (F12, F13, F15, F16 du test d'ergonomie) ===== */
+
+/* En-tête : marque, navigation, puis langue et thème à droite */
+.bandeau { align-items: center; }
+.marque-texte { display: inline-grid; line-height: 1; }
+.marque-sens { font: 600 12px/1.2 var(--sans); letter-spacing: .02em; color: var(--gris); margin-block-start: 4px; }
+.outils-tete { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+nav.principale + .outils-tete { margin-inline-start: 0; }
+.bouton-theme, details.langues > summary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 44px; min-inline-size: 44px;
+  padding: 0 8px; background: transparent; color: var(--encre); border: 2px solid transparent; cursor: pointer; font: 700 13px/1 var(--sans); letter-spacing: .04em;
+}
+.bouton-theme:hover, details.langues > summary:hover { border-color: var(--encre); }
+.bouton-theme svg, details.langues > summary svg { fill: none; stroke: currentColor; stroke-width: 1.6; }
+.bouton-theme .lune { fill: currentColor; stroke: none; }
+.bouton-theme .soleil { display: none; }
+:root[data-theme="dark"] .bouton-theme .lune { display: none; }
+:root[data-theme="dark"] .bouton-theme .soleil { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .bouton-theme .lune { display: none; }
+  :root:not([data-theme="light"]) .bouton-theme .soleil { display: block; }
+}
+details.langues { position: relative; }
+details.langues > summary { list-style: none; }
+details.langues > summary::-webkit-details-marker { display: none; }
+details.langues[open] > summary { border-color: var(--encre); }
+details.langues ul { position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 4px); z-index: 30; margin: 0; padding: 6px 0; list-style: none;
+  background: var(--papier); border: 2px solid var(--encre); min-inline-size: 160px; }
+details.langues li a { display: block; padding: 10px 16px; text-decoration: none; font-weight: 600; }
+details.langues li a:hover, details.langues li a:focus-visible { background: var(--encre); color: var(--papier); }
+details.langues li a[aria-current="true"]::after { content: ""; display: inline-block; inline-size: .7em; block-size: .35em; margin-inline-start: 10px;
+  border-inline-start: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: translateY(-3px) rotate(-45deg); }
+@media (prefers-reduced-motion: no-preference) {
+  details.langues[open] ul { animation: glisse 200ms cubic-bezier(.3,0,.2,1) both; }
+}
+@media (max-width: 600px) {
+  .bandeau { row-gap: 4px; }
+  .marque-site { font-size: 22px; }
+  nav.principale { order: 3; inline-size: 100%; }
+}
+
+/* Pied de page : deux colonnes, « À propos » puis « Soutenir » */
+.pied-colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; align-items: start; }
+@media (max-width: 600px) { .pied-colonnes { grid-template-columns: 1fr; } }
+.pied-titre { font: 700 12px/1.2 var(--sans) !important; letter-spacing: .1em; text-transform: uppercase; color: var(--encre); margin: 0 0 10px !important; }
+footer.pied nav { display: block; }
+footer.pied nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+footer.pied nav a { display: inline-block; padding-block: 5px; color: var(--encre); }
+.soutenir { display: grid; gap: 12px; }
+.soutenir .dons { color: var(--encre); }
+footer.pied .partage { gap: 8px 14px; }
+.partage-etat { font-weight: 600; color: var(--encre); min-block-size: 1.5em; }
+
+/* Calendrier : titres sur deux lignes, en entier au survol ou au focus du jour, « J'y vais » coché en vert */
+.vue-cal { --vert: var(--t-seminaire); }
+table.cal td { block-size: 96px; }
+table.cal td.passe { background: transparent; }
+table.cal td.passe .num { color: var(--passe); }
+/* Même boîte pour tous les numéros, avec ou sans événement : aucun chiffre décalé */
+table.cal .num, table.cal a.num { display: inline-flex; align-items: center; justify-content: flex-start; min-inline-size: 32px; min-block-size: 28px; padding-inline-start: 2px; }
+@media (max-width: 600px) { table.cal .num, table.cal a.num { min-inline-size: 40px; min-block-size: 40px; } }
+table.cal ul.points { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 3px; }
+table.cal a.point {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal;
+  font-size: 12.5px; line-height: 1.25; margin: 0; padding: 2px 4px; color: var(--encre); text-decoration: none; overflow-wrap: anywhere;
+  border-inline-start: 3px solid var(--t-colloque); background: var(--papier);
+}
+table.cal a.point.loin { border-inline-start-color: var(--passe); color: var(--gris); }
+table.cal a.point.limite { border-inline-start-color: var(--erreur); font-style: italic; }
+table.cal a.point.jyvais { border-inline-start-color: var(--vert); font-weight: 600; }
+table.cal a.point.jyvais::before, .cal-coche, .cal-longs li.jyvais::before {
+  content: ""; display: inline-block; inline-size: .7em; block-size: .35em; margin-inline-end: 5px;
+  border-inline-start: 2.5px solid var(--vert); border-block-end: 2.5px solid var(--vert); transform: translateY(-2px) rotate(-45deg);
+}
+table.cal a.point:hover, table.cal td:focus-within a.point { -webkit-line-clamp: unset; line-clamp: none; display: block; }
+table.cal td:focus-within { background: var(--carte); outline: 2px solid var(--encre); outline-offset: -2px; }
+.cal-legende { display: flex; align-items: baseline; gap: 2px; }
+.cal-longs { margin: 8px 0 0; padding: 10px 14px; border: 2px solid var(--encre); }
+.cal-longs-titre { font: 700 12px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; margin: 0 0 6px; }
+.cal-longs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cal-longs li a { font-weight: 600; }
+.cal-liste > h2 { margin-block-start: 8px; }
+.cal-liste .mois { scroll-margin-block-start: 16px; }
+@media (max-width: 600px) {
+  table.cal td { block-size: 58px; padding: 2px; }
+  table.cal ul.points { display: flex; flex-wrap: wrap; gap: 3px; margin-block-start: 0; }
+  table.cal a.point { font-size: 0; inline-size: 8px; block-size: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--t-colloque); pointer-events: none; }
+  table.cal a.point.jyvais { background: var(--vert); }
+  table.cal a.point.jyvais::before { display: none; }
+  table.cal a.point.limite { background: var(--erreur); }
+  table.cal a.point.loin { background: var(--passe); }
+  table.cal td:focus-within a.point { display: block; -webkit-line-clamp: unset; }
+}
+
+/* Carte : résumé au-dessus, légende, points et losange aux couleurs du thème, bulle lisible en sombre */
+.carte-resume { font-weight: 600; margin-block-end: 6px; }
+.carte-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.leg-item { display: inline-flex; align-items: center; gap: 6px; }
+.leg { display: inline-block; inline-size: 12px; block-size: 12px; flex: none; }
+.leg-pres { background: var(--t-colloque); border-radius: 50%; }
+.leg-loin { background: var(--passe); border-radius: 50%; }
+.leg-depart { background: var(--encre); border: 2px solid var(--surligneur); transform: rotate(45deg); inline-size: 11px; block-size: 11px; }
+.carte-point { inline-size: 22px; block-size: 22px; border-radius: 50%; border: 2px solid var(--papier); padding: 0; cursor: pointer;
+  background: var(--t-colloque); color: var(--papier); font: 700 11px/1 var(--sans); box-shadow: 0 0 0 1px var(--encre); }
+.carte-point.loin { background: var(--passe); }
+.carte-point.jyvais { background: var(--t-seminaire); }
+.carte-point:focus-visible, .carte-depart:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
+.carte-depart { inline-size: 30px; block-size: 30px; padding: 0; cursor: pointer; background: transparent; border: 0; display: grid; place-items: center; }
+.carte-depart > span { display: block; inline-size: 18px; block-size: 18px; background: var(--encre); border: 3px solid var(--surligneur); box-shadow: 0 0 0 1.5px var(--papier); transform: rotate(45deg); }
+.bulle-carte .maplibregl-popup-content { background: var(--papier); color: var(--encre); border: 2px solid var(--encre); border-radius: 0; padding: 12px 30px 6px 14px; font: 400 14px/1.35 var(--sans); box-shadow: none; }
+.bulle-carte .maplibregl-popup-content p { margin: 0 0 8px; }
+.bulle-carte .maplibregl-popup-content a { color: var(--encre); font-weight: 700; }
+.bulle-carte .maplibregl-popup-content small { color: var(--gris); }
+.bulle-carte .maplibregl-popup-close-button { color: var(--encre); font-size: 20px; inline-size: 32px; block-size: 32px; }
+.bulle-carte.maplibregl-popup-anchor-bottom .maplibregl-popup-tip, .bulle-carte.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip, .bulle-carte.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--encre); }
+.bulle-carte.maplibregl-popup-anchor-top .maplibregl-popup-tip, .bulle-carte.maplibregl-popup-anchor-top-left .maplibregl-popup-tip, .bulle-carte.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--encre); }
+.bulle-carte.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--encre); }
+.bulle-carte.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--encre); }
+#carte { border: 2px solid var(--encre); }
+#carte .maplibregl-ctrl-group { border-radius: 0; }
+#carte .maplibregl-ctrl-group button { inline-size: 36px; block-size: 36px; }
+.carte-liste { margin-block: 12px 24px; }
+.carte-liste > summary { cursor: pointer; font-weight: 600; min-block-size: 44px; display: flex; align-items: center; }
+.carte-liste ul { margin: 8px 0 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+
+/* Accueil : couverture réelle, exemple de fiche et de mail marqués « Exemple » */
+.couverture { margin-block-start: 28px; padding-block-start: 14px; border-block-start: 2px solid var(--encre); }
+.apercu { margin-block-start: 40px; }
+.apercu > h2 { margin-block: 0 16px; }
+.apercu-grille { display: grid; grid-template-columns: 1.15fr 1fr; gap: 32px; align-items: start; }
+@media (max-width: 860px) { .apercu-grille { grid-template-columns: 1fr; } }
+.apercu-legende { font-size: 14px; color: var(--gris); }
+.badge-exemple { display: block; inline-size: fit-content; font: 700 11px/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; padding: 5px 8px; border: 2px dashed var(--encre); color: var(--encre); margin-block-end: 10px; }
+.apercu .evt { grid-template-columns: 76px 1fr; gap: 16px; padding-block: 16px; }
+.apercu .quand .jour { font-size: 44px; }
+.apercu-titre-evt { font: 700 20px/1.15 var(--sans); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.apercu-titre-evt a { color: var(--encre); text-decoration: none; }
+.apercu-titre-evt a:hover { text-decoration: underline; }
+.mail-maquette { border: 2px dashed var(--encre); background: var(--carte); font-size: 14px; }
+.mail-entete { margin: 0; padding: 8px 14px; border-block-end: 1px solid var(--filet); max-width: none; }
+.mail-entete span { color: var(--gris); display: inline-block; min-inline-size: 4.5em; }
+.mail-corps { padding: 14px; }
+.mail-corps p { margin-block-end: 8px; }
+.mail-section { font: 700 12px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); margin-block-start: 14px !important; }
+.mail-evt { margin-block-end: 10px; }
+.mail-evt p { margin: 0; }
+.mail-titre { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.mail-lien { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 600px) { .apercu .evt { grid-template-columns: 52px 1fr; } .apercu .quand .jour { font-size: 32px; } }
+form[action="/connexion"] input#email { margin-block-start: 8px; }

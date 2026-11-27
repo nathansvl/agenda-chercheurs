@@ -1,0 +1,150 @@
+---
+// Vue calendrier (F12 du test d'ergonomie) : tous les événements de l'agenda à leurs vrais jours, les « J'y vais » cochés,
+// titres sur deux lignes (en entier au survol et au focus), ouverture sur le mois du prochain événement avec explication,
+// et la liste complète du mois sous la grille.
+import Evenement from './Evenement.astro';
+import type { Trie } from '../lib/tri';
+import { dateLongue } from '../i18n';
+
+interface Props { evenements: Trie[]; retour: string; }
+const { evenements, retour } = Astro.props;
+const { t, langue } = Astro.locals;
+
+const ajd = new Date().toISOString().slice(0, 10);
+const estEcheance = (e: Trie) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
+// Tout ce que montre la liste ; les événements lointains seulement si la personne y a répondu.
+const tous = evenements.filter(e => e.zone !== 'loin' || e.avis === 'jyvais' || e.avis === 'interesse');
+
+const plus = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const ecartJours = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+const finDe = (e: Trie) => (e.date_fin && e.date_fin > e.date_debut ? e.date_fin : e.date_debut);
+// Plus de deux semaines d'affilée (exposition, festival) : listé au-dessus de la grille plutôt que dans chaque case.
+const estLong = (e: Trie) => !estEcheance(e) && !e.seances.length && ecartJours(e.date_debut, finDe(e)) > 14;
+const aLieuLe = (e: Trie, iso: string) => estEcheance(e) ? e.date_limite === iso
+  : e.seances.length ? e.seances.includes(iso) : iso >= e.date_debut && iso <= finDe(e);
+/** Premier jour où l'événement a lieu à partir de `de` (inclus), ou undefined. */
+const premierDepuis = (e: Trie, de: string): string | undefined => {
+  if (estEcheance(e)) return e.date_limite! >= de ? e.date_limite! : undefined;
+  if (e.seances.length) return e.seances.find(s => s >= de);
+  return finDe(e) >= de ? (e.date_debut > de ? e.date_debut : de) : undefined;
+};
+const premierUtile = (de: string) => tous.map(e => premierDepuis(e, de)).filter((x): x is string => !!x).sort()[0];
+
+const prochainJour = premierUtile(ajd);
+const moisAjd = ajd.slice(0, 7);
+const moisParam = Astro.url.searchParams.get('mois');
+const base = moisParam && /^\d{4}-\d{2}$/.test(moisParam) ? moisParam : (prochainJour ?? ajd).slice(0, 7);
+const ouvertAilleurs = !moisParam && base !== moisAjd;
+const [an, mo] = base.split('-').map(Number);
+const debutMois = `${base}-01`;
+const nbJours = new Date(Date.UTC(an, mo, 0)).getUTCDate();
+const finMois = `${base}-${String(nbJours).padStart(2, '0')}`;
+const decalage = (new Date(Date.UTC(an, mo - 1, 1)).getUTCDay() + 6) % 7;
+const cases: (string | null)[] = [...Array(decalage).fill(null)];
+for (let j = 1; j <= nbJours; j++) cases.push(`${base}-${String(j).padStart(2, '0')}`);
+while (cases.length % 7) cases.push(null);
+const semaines = Array.from({ length: cases.length / 7 }, (_, i) => cases.slice(i * 7, i * 7 + 7));
+const joursSemaine = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(langue, { weekday: 'short' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
+const joursLongs = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
+const nomMois = (k: string) => new Intl.DateTimeFormat(langue, { month: 'long', year: 'numeric' }).format(new Date(k + '-15T12:00:00'));
+const moisVoisin = (d: number) => { const x = new Date(Date.UTC(an, mo - 1 + d, 1)); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };
+
+// Ce mois-ci : chaque événement une seule fois, rangé à son premier jour dans le mois (à partir d'aujourd'hui si on y est).
+const plancher = ajd > debutMois && ajd <= finMois ? ajd : debutMois;
+const duMois = tous.map(e => {
+  const j = premierDepuis(e, plancher) ?? premierDepuis(e, debutMois);
+  return j && j <= finMois ? { e, j } : null;
+}).filter((x): x is { e: Trie; j: string } => !!x).sort((a, b) => a.j.localeCompare(b.j));
+const longs = duMois.filter(x => estLong(x.e));
+const parJour = new Map<string, Trie[]>();
+for (const { e, j } of duMois.filter(x => !estLong(x.e))) parJour.set(j, [...(parJour.get(j) ?? []), e]);
+const evtJour = (iso: string) => tous.filter(e => !estLong(e) && aLieuLe(e, iso));
+const prochainApres = premierUtile(plus(finMois, 1));
+// Mois vide sans rien après : on renvoie vers le prochain événement à partir d'aujourd'hui.
+const precedentAvant = prochainJour && prochainJour < debutMois ? prochainJour : undefined;
+const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', { n });
+---
+<div class="vue-cal">
+  {ouvertAilleurs && prochainJour && (
+    <p class="message">{t('agenda.cal.ouvert_sur', { mois_actuel: nomMois(moisAjd), mois: nomMois(base), date: dateLongue(langue, prochainJour) })}</p>
+  )}
+  {!ouvertAilleurs && prochainJour && !moisParam && <p class="note">{t('agenda.prochain_evt', { date: dateLongue(langue, prochainJour) })}</p>}
+  <div class="cal-tete">
+    <a href={`/agenda?vue=calendrier&mois=${moisVoisin(-1)}#cal`} rel="prev"><span aria-hidden="true">← </span>{t('agenda.mois_prec')}</a>
+    <h2 class="cal-titre" id="cal" tabindex="-1">{nomMois(base)}</h2>
+    <a href={`/agenda?vue=calendrier&mois=${moisVoisin(1)}#cal`} rel="next">{t('agenda.mois_suiv')}<span aria-hidden="true"> →</span></a>
+  </div>
+  {duMois.length === 0 && (
+    <p class="message">
+      {t('agenda.cal.mois_vide', { mois: nomMois(base) })}
+      {prochainApres && <> <a href={`/agenda?vue=calendrier&mois=${prochainApres.slice(0, 7)}#cal`}>{t('agenda.cal.aller', { mois: nomMois(prochainApres.slice(0, 7)) })}</a></>}
+      {!prochainApres && precedentAvant && <> <a href={`/agenda?vue=calendrier&mois=${precedentAvant.slice(0, 7)}#cal`}>{t('agenda.cal.aller', { mois: nomMois(precedentAvant.slice(0, 7)) })}</a></>}
+    </p>
+  )}
+  {longs.length > 0 && (
+    <div class="cal-longs">
+      <p class="cal-longs-titre">{t('agenda.cal.longs')}</p>
+      <ul role="list">
+        {longs.map(({ e }) => (
+          <li class:list={{ jyvais: e.avis === 'jyvais' }}>
+            <a href={`#e-${e.id}`}>{e.titre}</a>
+            {e.avis === 'jyvais' && <span class="sr"> ({t('agenda.jyvais')})</span>}
+            <span class="note"> {t('agenda.cal.du_au', { debut: dateLongue(langue, e.date_debut), fin: dateLongue(langue, finDe(e)) })}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )}
+  <table class="cal">
+    <caption class="sr">{nomMois(base)}, {nombre(duMois.length)}</caption>
+    <thead><tr>{joursSemaine.map((j, i) => <th scope="col"><abbr title={joursLongs[i]}>{j}</abbr></th>)}</tr></thead>
+    <tbody>
+      {semaines.map(s => (
+        <tr>{s.map(iso => {
+          if (!iso) return <td class="hors"></td>;
+          const liste = evtJour(iso);
+          const jour = Number(iso.slice(8));
+          const cible = parJour.has(iso) ? `#j-${iso}` : liste[0] ? `#e-${liste[0].id}` : '';
+          return (
+            <td class:list={{ ajd: iso === ajd, passe: iso < ajd, plein: liste.length > 0 }}>
+              {liste.length
+                ? <a class="num" href={cible} aria-label={`${dateLongue(langue, iso)}, ${nombre(liste.length)}${iso === ajd ? `, ${t('agenda.aujourdhui')}` : ''}`}>{jour}</a>
+                : <span class="num"><span aria-hidden="true">{jour}</span><span class="sr">{dateLongue(langue, iso)}{iso === ajd ? `, ${t('agenda.aujourdhui')}` : ''}</span></span>}
+              {liste.length > 0 && (
+                <ul class="points" role="list">
+                  {liste.map(e => (
+                    <li>
+                      <a href={`#e-${e.id}`} class:list={['point', { limite: estEcheance(e), jyvais: e.avis === 'jyvais', loin: e.zone === 'loin' }]} title={e.titre} tabindex="-1">
+                        {e.avis === 'jyvais' && <span class="sr">{t('agenda.jyvais')} : </span>}
+                        {estEcheance(e) ? `${t('agenda.date_limite_cal')} : ` : ''}{e.titre}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </td>
+          );
+        })}</tr>
+      ))}
+    </tbody>
+  </table>
+  <p class="note cal-legende"><span class="cal-coche" aria-hidden="true"></span>{t('agenda.cal.legende')}</p>
+
+  {duMois.length > 0 && (
+    <section class="cal-liste" aria-labelledby="cal-liste-titre">
+      <h2 id="cal-liste-titre">{t('agenda.cal.liste', { mois: nomMois(base) })}</h2>
+      {longs.length > 0 && (
+        <section class="mois">
+          <h3>{t('agenda.cal.longs')}</h3>
+          <ol class="frise">{longs.map(({ e }) => <Evenement e={e} retour={retour} />)}</ol>
+        </section>
+      )}
+      {[...parJour.entries()].map(([j, liste]) => (
+        <section class="mois" id={`j-${j}`} tabindex="-1">
+          <h3>{dateLongue(langue, j)}</h3>
+          <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} />)}</ol>
+        </section>
+      ))}
+    </section>
+  )}
+</div>

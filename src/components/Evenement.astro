@@ -1,7 +1,7 @@
 ---
 import { estRevue, type Trie } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
-import { jourMois, dateLongue } from '../i18n';
+import { jourMois, dateLongue, nomDiscipline } from '../i18n';
 
 interface Props { e: Trie; retour: string; }
 const { e, retour } = Astro.props;
@@ -60,7 +60,7 @@ const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge 
     {resume && <p class="resume">{resume}</p>}
     {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
     {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {raisonsMot.map((r, i) => <>{i > 0 && ' ; '}<mark>{r.libelle}</mark>{r.terme && <span class="note"> ({t('agenda.trouve.' + r.ou, { terme: r.terme })})</span>}</>)}</p>}
-    {pont && <p class="pourquoi">{t('agenda.pont', { discipline: pont.discipline! })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
+    {pont && <p class="pourquoi">{t('agenda.pont', { discipline: nomDiscipline(t, pont.discipline!) })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
     <form class="avis" method="post" action="/api/avis" data-avis aria-labelledby={idTitre} aria-describedby={idAide}>
       <input type="hidden" name="evenement" value={e.id}>
       <input type="hidden" name="retour" value={retour}>

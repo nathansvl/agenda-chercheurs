@@ -6,6 +6,7 @@ import { commeUtilisateur } from '../lib/db';
 import { pontsProposes } from '../lib/ponts';
 import { nouveauJetonAgenda } from '../lib/agenda-ics';
 import { compteurs } from '../lib/tri';
+import { nomDiscipline } from '../i18n';
 
 const { t, user } = Astro.locals;
 if (!user) return Astro.redirect('/');
@@ -47,7 +48,7 @@ const origine = Astro.url.origin;
         <fieldset>
           <legend>{source}</legend>
           <div class="choix-liste">
-            {liste!.map(p => <label><input type="checkbox" name="pont" value={p.id} checked={p.garde}>{p.equivalent} <span class="note">({p.discipline})</span></label>)}
+            {liste!.map(p => <label><input type="checkbox" name="pont" value={p.id} checked={p.garde}>{p.equivalent} <span class="note">({nomDiscipline(t, p.discipline)})</span></label>)}
           </div>
           <input type="hidden" name="vus" value={liste!.map(p => p.id).join(',')}>
         </fieldset>
@@ -65,7 +66,7 @@ const origine = Astro.url.origin;
         <input id="adresse-agenda" type="text" readonly value={`${origine}/api/agenda/${nouvelleAdresse}.ics`} aria-label={t('profil.agenda_titre')} onfocus="this.select()">
         <button class="bouton discret" type="button" style="margin:0" onclick="navigator.clipboard.writeText(document.getElementById('adresse-agenda').value).then(()=>{this.textContent=this.dataset.ok})" data-ok={t('profil.copie')}>{t('profil.copier')}</button>
       </div>
-      <p><a href={`${origine.replace(/^https?/, 'webcal')}/api/agenda/${nouvelleAdresse}.ics`}>webcal</a> · <a href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`${origine.replace(/^https?/, 'webcal')}/api/agenda/${nouvelleAdresse}.ics`)}`} rel="noopener">Google Agenda</a></p>
+      <p><a href={`${origine.replace(/^https?/, 'webcal')}/api/agenda/${nouvelleAdresse}.ics`}>webcal</a> · <a href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`${origine.replace(/^https?/, 'webcal')}/api/agenda/${nouvelleAdresse}.ics`)}`} rel="noopener">{t('service.google_agenda')}</a></p>
     </div>
   )}
   <form method="post" action="/reglages#abonnement">
