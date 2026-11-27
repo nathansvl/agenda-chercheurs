@@ -1,4 +1,5 @@
-# Une fois par semaine : ponts entre disciplines et recherche des événements ratés, par Claude Code.
+# Une fois par semaine : ponts entre disciplines et recherche des événements ratés, par Claude Code sur l'API Anthropic
+# (crédits de la Console). Haiku 5.5 pour les ponts, Sonnet 5.5 pour la recherche ; nombre de tours plafonné.
 # Ni l'un ni l'autre ne voit de profil : ils reçoivent des mots et des noms seuls (fonctions sujets_sans_pont et noms_suivis).
 name: ia-hebdo
 on:
@@ -13,7 +14,7 @@ jobs:
       ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
       DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
       DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
-      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,11 +24,11 @@ jobs:
         run: |
           mkdir -p travail && node collecte/ponts.mjs lister travail/sujets.json
           if [ "$(cat travail/sujets.json)" != "[]" ]; then
-            cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --allowedTools "Read,Write" --max-turns 20 && cd ..
+            cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-haiku-5-5 --allowedTools "Read,Write" --max-turns 20 && cd ..
             node collecte/ponts.mjs importer travail/ponts.json
           fi
       - name: Recherche des événements ratés
         run: |
           node collecte/cibles.mjs travail/cibles.json
-          cd travail && claude -p "$(cat ../collecte/consignes-recherche.md)" --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 120 && cd ..
+          cd travail && claude -p "$(cat ../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 80 && cd ..
           node collecte/importer-json.mjs travail/evenements.json
