@@ -10,3 +10,4 @@ playwright-report
 collecte/ancien-historique.json
 __pycache__
 .mails
+dev-passes.log

@@ -7,6 +7,8 @@ import { NOM } from './marque';
 import { traduire, LANGUES, type Langue } from '../i18n';
 
 const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
+// Tests locaux à plusieurs testeurs simultanés : limite élargie, seulement si la variable est posée et le site en http local.
+const limiteLarge = env('AUTH_LIMITE_LOCALE') === 'large' && (env('BETTER_AUTH_URL') ?? '').startsWith('http://localhost');
 
 export const auth = betterAuth({
   appName: NOM,
@@ -17,7 +19,7 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24 * 60,      // 60 jours : on ne redemande pas un lien à chaque visite
     updateAge: 60 * 60 * 24,
   },
-  rateLimit: { enabled: true, window: 60, max: 30 },
+  rateLimit: { enabled: true, window: 60, max: limiteLarge ? 1000 : 30 },
   advanced: {
     useSecureCookies: (env('BETTER_AUTH_URL') ?? '').startsWith('https'),
   },
@@ -25,7 +27,7 @@ export const auth = betterAuth({
     magicLink({
       expiresIn: 15 * 60,
       storeToken: 'hashed',
-      rateLimit: { window: 60, max: 3 },
+      rateLimit: { window: 60, max: limiteLarge ? 100 : 3 },
       async sendMagicLink({ email, url, metadata }) {
         const l = (LANGUES as readonly string[]).includes(metadata?.langue) ? (metadata!.langue as Langue) : 'fr';
         const t = traduire(l);

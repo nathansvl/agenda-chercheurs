@@ -39,7 +39,9 @@ export async function envoyer(m: Mail) {
   if (env('MAIL_MODE') === 'fichier') {
     const dossier = path.resolve('.mails');
     fs.mkdirSync(dossier, { recursive: true });
-    fs.writeFileSync(path.join(dossier, `${Date.now()}-${m.a.replace(/[^a-z0-9]/gi, '_')}.txt`), `À : ${m.a}\nObjet : ${m.objet}\n\n${m.texte}\n`);
+    const base = path.join(dossier, `${Date.now()}-${m.a.replace(/[^a-z0-9]/gi, '_')}`);
+    fs.writeFileSync(base + '.txt', `À : ${m.a}\nObjet : ${m.objet}\n\n${m.texte}\n`);
+    if (m.html) fs.writeFileSync(base + '.html', m.html);
     return;
   }
   const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
