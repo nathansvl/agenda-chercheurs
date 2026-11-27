@@ -13,7 +13,7 @@ import { estRevue } from '../src/lib/tri';
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const essai = arg('--essai');
 const sansEnvoi = process.argv.includes('--sans-envoi');
-const SITE = process.env.SITE_URL ?? process.env.BETTER_AUTH_URL ?? 'https://agenda-chercheurs.vercel.app';
+const SITE = process.env.SITE_URL ?? process.env.BETTER_AUTH_URL ?? 'https://auxaguets.org';
 const MAX_NOUVEAUX = 6;
 
 const c = new pg.Client({ connectionString: `postgresql://role_envoi:${encodeURIComponent(process.env.ROLE_ENVOI_MDP!)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
