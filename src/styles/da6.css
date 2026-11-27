@@ -1,0 +1,119 @@
+/* Direction artistique DA6 « L'affiche de conférence » (choisie par Nathan le 27/11/2026).
+   Élan, envie d'y aller : grands jours, titres affirmés, une couleur désaturée par type d'événement, filets francs.
+   Reste sobre : aucune image, aucun ornement, fond blanc, une seule famille (Instrument Sans). */
+:root {
+  --papier: #ffffff; --carte: #ffffff; --encre: #151515; --gris: #5f5f5c; --filet: #e2e2df;
+  --tampon: #151515; --surligneur: #f3e7a4; --sur-surligneur: #151515; --passe: #9a9a96; --erreur: #a3271d;
+  --serif: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --t-colloque: #5b6f8f; --t-seminaire: #5f8364; --t-conference: #8f6f5b; --t-rencontre: #84688a; --t-appel: #8f7f33;
+  --t-autre: #6e6e6a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --papier: #121212; --carte: #1a1a1a; --encre: #f0f0ec; --gris: #a9a9a4; --filet: #333331; --tampon: #f0f0ec;
+    --surligneur: #8a7a2a; --sur-surligneur: #ffffff; --passe: #77776f; --erreur: #ff8a7d;
+    --t-colloque: #7f94b8; --t-seminaire: #84a989; --t-conference: #b8957f; --t-rencontre: #a98fae; --t-appel: #b5a458; --t-autre: #8f8f8a;
+    color-scheme: dark;
+  }
+}
+/* Choix manuel (bouton du pied de page), prioritaire sur le réglage de l'appareil */
+:root[data-theme="dark"] {
+    --papier: #121212; --carte: #1a1a1a; --encre: #f0f0ec; --gris: #a9a9a4; --filet: #333331; --tampon: #f0f0ec;
+    --surligneur: #8a7a2a; --sur-surligneur: #ffffff; --passe: #77776f; --erreur: #ff8a7d;
+    --t-colloque: #7f94b8; --t-seminaire: #84a989; --t-conference: #b8957f; --t-rencontre: #a98fae; --t-appel: #b5a458; --t-autre: #8f8f8a;
+    color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+body { font-family: var(--sans); }
+a { color: var(--encre); text-decoration-thickness: 1.5px; }
+a:hover { text-decoration-thickness: 3px; }
+
+/* En-tête : la marque comme un titre d'affiche */
+.bandeau { border-block-end: 2px solid var(--encre); padding-block-end: 14px; }
+.marque-site { font: 700 26px/1 var(--sans); letter-spacing: -.02em; }
+nav.principale { font-weight: 600; }
+nav.principale a { text-decoration: none; }
+nav.principale a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+
+h1 { font: 700 56px/1 var(--sans); letter-spacing: -.035em; margin-block: 36px 14px; }
+@media (max-width: 600px) { h1 { font-size: 40px; } }
+h2 { font: 700 30px/1.1 var(--sans); letter-spacing: -.02em; }
+h3 { font: 700 20px/1.2 var(--sans); letter-spacing: -.01em; }
+.chapeau { font-size: 19px; color: var(--encre); }
+
+/* Boutons et filtres : pleins, francs */
+.bouton, button.bouton { font-weight: 700; border-width: 2px; }
+.vues a { border: 2px solid var(--encre); font-weight: 600; }
+.vues a[aria-current="page"] { background: var(--encre); color: var(--papier); }
+.filtres-rapides label { font-weight: 600; }
+
+/* Mois : en-tête d'affiche */
+.mois > h3 { font: 700 14px/1.2 var(--sans); letter-spacing: .08em; color: var(--encre); border-block-end: 2px solid var(--encre); }
+
+/* Événement : le jour en très grand, le titre affirmé, l'étiquette de type en couleur */
+.evt { grid-template-columns: 120px 1fr; gap: 24px; padding-block: 24px; border-block-end: 0; border-block-start: 2px solid var(--encre); }
+ol.frise > .evt:first-child { border-block-start: 0; }
+.quand .jour { font: 700 64px/.9 var(--sans); letter-spacing: -.045em; }
+.quand .sem { font: 700 14px/1.2 var(--sans); letter-spacing: .02em; text-transform: uppercase; color: var(--encre); }
+.quand .heure { font-weight: 600; font-size: 15px; }
+.evt.suivie .quand .jour { color: var(--t-rencontre); }
+.quoi h4 { font: 700 26px/1.12 var(--sans); letter-spacing: -.015em; }
+.evt.fort .quoi h4 { font-size: 32px; }
+.quoi h4 a { color: var(--encre); }
+.qui { font-weight: 600; }
+.meta { color: var(--gris); }
+.meta.acces { color: var(--encre); font-weight: 600; }
+.pourquoi { font-size: 14.5px; }
+.pourquoi mark { background: var(--surligneur); font-weight: 600; }
+.type-evt { display: inline-block; justify-self: start; font: 700 11px/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: #fff; padding: 5px 9px; background: var(--t-autre); }
+.type-evt.t-colloque { background: var(--t-colloque); }
+.type-evt.t-seminaire { background: var(--t-seminaire); }
+.type-evt.t-conference, .type-evt.t-projection, .type-evt.t-festival { background: var(--t-conference); }
+.type-evt.t-rencontre, .type-evt.t-exposition, .type-evt.t-visite, .type-evt.t-spectacle { background: var(--t-rencontre); }
+.type-evt.t-appel, .type-evt.t-financement, .type-evt.t-ecole { background: var(--t-appel); }
+.etiquette { display: none; }
+@media (max-width: 600px) {
+  .evt { grid-template-columns: 64px 1fr; gap: 14px; }
+  .quand .jour { font-size: 40px; }
+  .quoi h4 { font-size: 21px; }
+  .evt.fort .quoi h4 { font-size: 24px; }
+}
+
+/* Avis : contour franc, plein quand choisi */
+.avis button { border: 2px solid var(--encre); font-weight: 600; }
+.avis button[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+.avis button.jyvais[aria-pressed="true"] { background: var(--t-seminaire); border-color: var(--t-seminaire); color: #fff; }
+
+/* Calendrier et messages */
+table.cal td { border-color: var(--filet); }
+table.cal .num { font-weight: 700; }
+.message { border-inline-start-width: 6px; }
+
+/* Pied de page */
+footer.pied { border-block-start: 2px solid var(--encre); }
+
+/* Logo Y1d : les yeux prennent la couleur de l'encre, les reflets celle du papier (juste en clair comme en sombre) */
+.marque-site { display: inline-flex; align-items: center; gap: 12px; color: var(--encre); }
+.marque-site .logo { --logo-reflet: var(--papier); flex: none; }
+.type-evt { color: var(--papier); margin-block-end: 8px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .type-evt { color: #121212; } }
+:root[data-theme="dark"] .type-evt { color: #121212; }
+
+/* Motion M5 « Le geste qui répond » (choisie par Nathan le 27/11/2026) : transform et opacity seulement. */
+.avis button:not(.pas_pour_moi)[aria-pressed="true"]::before {
+  content: ""; display: inline-block; inline-size: .75em; block-size: .4em; margin-inline-end: 8px;
+  border-inline-start: 2.5px solid currentColor; border-block-end: 2.5px solid currentColor; transform: translateY(-3px) rotate(-45deg);
+}
+.toast-avis { position: fixed; inset-inline-start: 50%; inset-block-end: 24px; z-index: 20; background: var(--encre); color: var(--papier);
+  padding: 12px 18px; font-weight: 600; transform: translateX(-50%); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  button, .bouton, .vues a { transition: transform 90ms cubic-bezier(.3,0,.2,1); }
+  button:active, .bouton:active, .vues a:active { transform: scale(.96); transition-duration: 60ms; }
+  .avis button:not(.pas_pour_moi)[aria-pressed="true"]::before { animation: coche 260ms cubic-bezier(.3,0,.2,1) both; }
+  .message { animation: glisse 320ms cubic-bezier(.3,0,.2,1) both; }
+  .toast-avis { animation: toast 2400ms cubic-bezier(.3,0,.2,1) both; }
+}
+@keyframes coche { from { opacity: 0; transform: translateY(-3px) rotate(-45deg) scale(.4); } }
+@keyframes glisse { from { opacity: 0; transform: translateY(12px); } }
+@keyframes toast { 0% { opacity: 0; transform: translate(-50%, 16px); } 12%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 8px); } }

@@ -1,9 +1,11 @@
 ---
-import '@fontsource/public-sans/400.css';
-import '@fontsource/public-sans/500.css';
-import '@fontsource/public-sans/600.css';
-import '@fontsource/spectral/600.css';
+import '@fontsource/instrument-sans/400.css';
+import '@fontsource/instrument-sans/500.css';
+import '@fontsource/instrument-sans/600.css';
+import '@fontsource/instrument-sans/700.css';
 import '../styles/global.css';
+import '../styles/da6.css';
+import Logo from '../components/Logo.astro';
 import { NOM, VERSION } from '../lib/marque';
 import { LANGUES, NOMS_LANGUES, RELUES } from '../i18n';
 
@@ -16,20 +18,24 @@ const nav = user
   : [['/comment-ca-marche', t('nav.comment')], ['/qui-est-derriere', t('nav.qui')]];
 ---
 <!doctype html>
-<html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')}>
+<html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')} data-enregistre={t('profil.enregistre')}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{titre ? `${titre}, ${NOM}` : NOM}</title>
   <meta name="description" content={t('meta.description')}>
-  <meta name="theme-color" content="#f5f6f3">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script is:inline>try { const th = localStorage.getItem('theme'); if (th === 'dark' || th === 'light') document.documentElement.dataset.theme = th; } catch (e) {}</script>
 </head>
 <body>
   <a class="lien-evitement" href="#contenu">{t('nav.aller_contenu')}</a>
   <div class="page">
     <header class="bandeau">
-      <a class="marque-site" href={user ? '/agenda' : '/'}>{NOM}</a>
+      <a class="marque-site" href={user ? '/agenda' : '/'}><Logo />{NOM}</a>
       <nav class="principale" aria-label="Navigation">
         {nav.map(([href, label]) => <a href={href} aria-current={(courant ?? chemin) === href ? 'page' : undefined}>{label}</a>)}
       </nav>
@@ -61,12 +67,14 @@ const nav = user
         </select>
         <button class="bouton discret" type="submit" style="margin:0">{t('nav.appliquer')}</button>
       </form>
+      <p><button type="button" class="bouton discret theme" data-theme-bouton data-sombre={t('theme.sombre')} data-clair={t('theme.clair')} aria-pressed="false">{t('theme.sombre')}</button></p>
       {!RELUES.includes(langue) && <p>{t('pied.traduction_auto')} <a href="/retours">{t('pied.signaler_erreur')}</a></p>}
     </footer>
   </div>
   <script is:inline src="/question.js" defer></script>
   <script is:inline src="/partage.js" defer></script>
   <script is:inline src="/focus.js" defer></script>
+  <script is:inline src="/theme.js" defer></script>
   <script is:inline>document.querySelector('[data-focus]')?.focus();</script>
 </body>
 </html>

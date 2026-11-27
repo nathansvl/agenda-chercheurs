@@ -31,7 +31,7 @@ const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? e.prix : e.gratu
 const visio = e.en_ligne ? t('acces.en_ligne') : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : t('acces.visio_inconnu');
 const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge }) : '';
 ---
-<li class:list={['evt', { ecarte: e.avis === 'pas_pour_moi', suivie: raisonsPers.length > 0 }]} id={`e-${e.id}`}>
+<li class:list={['evt', { ecarte: e.avis === 'pas_pour_moi', suivie: raisonsPers.length > 0, fort: e.score >= 6 }]} id={`e-${e.id}`}>
   <div class="quand">
     {appel && <span class="sem">{t('agenda.appel_limite')}</span>}
     <span class="jour">{jour}</span>
@@ -39,6 +39,7 @@ const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge 
     {heure && <span class="heure">{heure}</span>}
   </div>
   <div class="quoi">
+    <span class={`type-evt t-${revue ? 'appel' : e.type}`}>{t('etiq.' + (revue ? 'revue' : e.type))}</span>
     {appel && <span class="etiquette">{revue ? t('type.appel_revue') : t('type.' + e.type)}</span>}
     <h4 id={idTitre}><a href={e.lien} rel="noopener">{e.titre}</a></h4>
     <ul class="meta" role="list">

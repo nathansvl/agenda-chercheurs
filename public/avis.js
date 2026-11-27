@@ -23,5 +23,13 @@ document.addEventListener('submit', async (ev) => {
       if (annonce) annonce.textContent = document.documentElement.dataset.ecarte || '';
       suivant?.querySelector('h4 a')?.focus();
     } else li?.classList.toggle('ecarte', valeur === 'pas_pour_moi');
+    // Confirmation qui glisse du bas (motion M5), seulement quand on garde un événement
+    if (valeur === 'jyvais' || valeur === 'interesse') {
+      document.querySelector('.toast-avis')?.remove();
+      const toast = Object.assign(document.createElement('div'), { className: 'toast-avis', textContent: document.documentElement.dataset.enregistre || '' });
+      toast.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 2500);
+    }
   } catch { form.submit(); }
 });
