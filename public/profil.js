@@ -1,0 +1,245 @@
+// Profil (bienvenue et réglages) : étiquettes (F03), compteurs en direct et sujets voisins (F01, F02), noms connus et
+// reconnaissance des personnes suivies (F10), commune retenue (F14), modifications non enregistrées et envoi (F07, F14).
+// Sans ce script, les zones de texte et les compteurs calculés au chargement suffisent.
+(function () {
+  'use strict';
+  var norm = function (s) {
+    return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+  };
+  var fmt = function (s, v) { return String(s || '').replace(/\{(\w+)\}/g, function (m, k) { return k in v ? v[k] : m; }); };
+  var el = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+  function etiquettes(div, T, quandChange) {
+    var ta = div.querySelector('textarea');
+    var genre = div.getAttribute('data-etiquettes');
+    var label = div.querySelector('label.champ');
+    var aide = div.querySelector('.aide');
+    var valeurs = [];
+    var vus = {};
+    ta.value.split(/[\n,;]+/).forEach(function (s) {
+      s = s.trim().replace(/\s+/g, ' ');
+      if (s.length >= 2 && s.length <= 80 && !vus[norm(s)]) { vus[norm(s)] = 1; valeurs.push(s); }
+    });
+    var comptes = {};
+
+    var ul = el('ul', 'etiquettes'); ul.setAttribute('role', 'list'); ul.setAttribute('aria-label', label.textContent);
+    var saisie = el('div', 'etq-saisie');
+    var input = el('input'); input.type = 'text'; input.id = ta.id + '-saisie'; input.autocomplete = 'off'; input.maxLength = 80;
+    input.setAttribute('enterkeyhint', 'enter'); input.setAttribute('aria-describedby', aide ? aide.id : '');
+    if (genre === 'noms') input.setAttribute('autocapitalize', 'words');
+    var bouton = el('button', 'bouton discret', T.ajouter); bouton.type = 'button';
+    saisie.appendChild(input); saisie.appendChild(bouton);
+    var suggestions = el('div', 'etq-voisins etq-suggestions'); suggestions.hidden = true;
+    var annonce = el('p', 'sr'); annonce.setAttribute('role', 'status'); annonce.setAttribute('aria-live', 'polite');
+    var apres = aide || label;
+    apres.after(ul, saisie, suggestions, annonce);
+    label.htmlFor = input.id;
+    // Garder le focus dans le champ quand on clique un bouton voisin (Safari ne donne pas le focus aux boutons).
+    [bouton, suggestions].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
+    ta.tabIndex = -1; ta.setAttribute('aria-hidden', 'true');
+    div.classList.add('actif');
+
+    function dire(s) { annonce.textContent = ''; setTimeout(function () { annonce.textContent = s; }, 30); }
+    function sync() { ta.value = valeurs.join('\n'); }
+
+    function ligne(v, nouvelle) {
+      var li = el('li', 'etq' + (nouvelle ? ' nouvelle' : '')); li.setAttribute('data-cle', norm(v));
+      li.appendChild(el('span', 'etq-texte', v));
+      if (genre === 'sujets' || genre === 'noms') { var c = el('span', 'etq-compte', comptes[norm(v)] ? '' : (genre === 'sujets' ? T.calcul : '')); li.appendChild(c); }
+      var x = el('button', 'etq-retirer', '×'); x.type = 'button'; x.setAttribute('aria-label', fmt(T.retirer, { x: v }));
+      x.addEventListener('click', function () { retirer(v); });
+      li.appendChild(x);
+      if (comptes[norm(v)]) peindre(li, comptes[norm(v)]);
+      return li;
+    }
+    function rendre(nouvelle) {
+      ul.textContent = '';
+      valeurs.forEach(function (v) { ul.appendChild(ligne(v, v === nouvelle)); });
+      sync();
+    }
+    function ajouter(texte, garderFocus) {
+      var ajoutes = [];
+      String(texte).split(/[\n,;]+/).forEach(function (s) {
+        s = s.trim().replace(/\s+/g, ' ');
+        if (s.length < 2) return;
+        s = s.slice(0, 80);
+        if (valeurs.some(function (v) { return norm(v) === norm(s); })) { dire(fmt(T.deja, { x: s })); return; }
+        valeurs.push(s); ajoutes.push(s);
+      });
+      if (!ajoutes.length) return false;
+      rendre(ajoutes[ajoutes.length - 1]);
+      dire(fmt(T.ajoute, { x: ajoutes.join(', ') }));
+      suggestions.hidden = true;
+      quandChange();
+      if (garderFocus) input.focus();
+      return true;
+    }
+    function retirer(v) {
+      var i = valeurs.indexOf(v);
+      if (i < 0) return;
+      valeurs.splice(i, 1);
+      rendre();
+      dire(fmt(T.retire, { x: v }));
+      var boutons = ul.querySelectorAll('.etq-retirer');
+      (boutons[Math.min(i, boutons.length - 1)] || input).focus();
+      quandChange();
+    }
+    function vider() { var v = input.value; input.value = ''; return ajouter(v, false); }
+
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ',' || e.key === ';') { e.preventDefault(); if (input.value.trim()) { var v = input.value; input.value = ''; ajouter(v, true); } }
+      else if (e.key === 'Backspace' && !input.value && valeurs.length) { /* rien : on ne retire jamais sans le vouloir */ }
+    });
+    // Claviers de téléphone : la virgule n'envoie pas toujours de touche, on la lit dans le texte.
+    input.addEventListener('input', function () {
+      if (/[,;\n]/.test(input.value)) { var v = input.value; input.value = ''; ajouter(v, true); }
+      else if (genre === 'noms') chercherNoms();
+    });
+    // Un clic à côté du champ ne perd plus rien : le texte en cours devient une étiquette (et c'est annoncé).
+    input.addEventListener('blur', function () {
+      setTimeout(function () { if (input.value.trim() && document.activeElement !== bouton && !suggestions.contains(document.activeElement)) vider(); }, 150);
+    });
+    bouton.addEventListener('click', function () { var v = input.value; input.value = ''; ajouter(v, true); });
+
+    // Noms connus (F10) : intervenants des événements publiés.
+    var tmNoms, dernier = '';
+    function chercherNoms() {
+      clearTimeout(tmNoms);
+      tmNoms = setTimeout(function () {
+        var q = input.value.trim();
+        if (q.length < 2) { suggestions.hidden = true; return; }
+        if (q === dernier) return; dernier = q;
+        fetch('/api/noms?q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : { noms: [] }; }).then(function (j) {
+          if (input.value.trim() !== q) return;
+          suggestions.textContent = '';
+          var dejaLa = valeurs.map(norm);
+          var noms = (j.noms || []).filter(function (n) { return dejaLa.indexOf(norm(n.nom)) < 0; });
+          if (!noms.length) { suggestions.hidden = true; return; }
+          suggestions.appendChild(el('span', '', T.noms_connus));
+          noms.forEach(function (n) {
+            var b = el('button', '', '+ ' + n.nom + (n.precision ? ', ' + n.precision : '') + ' (' + fmt(n.avenir ? T.nom_avenir : T.nom_passe, { n: n.avenir || n.total }) + ')');
+            b.type = 'button';
+            b.addEventListener('click', function () { input.value = ''; ajouter(n.nom, true); });
+            suggestions.appendChild(b);
+          });
+          suggestions.hidden = false;
+        }).catch(function () {});
+      }, 250);
+    }
+
+    function peindre(li, c) {
+      var span = li.querySelector('.etq-compte');
+      var anciens = li.querySelector('.etq-voisins'); if (anciens) anciens.remove();
+      if (!span) return;
+      span.classList.remove('zero');
+      if (genre === 'noms') {
+        span.textContent = c.vague ? T.nom_vague : c.avenir ? fmt(T.nom_avenir, { n: c.avenir }) : c.passes ? fmt(T.nom_passe, { n: c.passes }) : T.nom_inconnu;
+        if (c.vague) span.classList.add('zero');
+        return;
+      }
+      var parts = [];
+      if (c.liste) parts.push(fmt(T.liste, { n: c.liste }));
+      if (c.loin) parts.push(fmt(T.loin, { n: c.loin }));
+      if (c.masques) parts.push(fmt(T.masques, { n: c.masques }));
+      if (parts.length) { span.textContent = parts.join(', '); return; }
+      span.textContent = c.enregistre ? T.zero : T.zero_brouillon;
+      span.classList.add('zero');
+      var box = el('div', 'etq-voisins');
+      if (c.voisins && c.voisins.length) {
+        box.appendChild(el('span', '', T.voisins));
+        c.voisins.forEach(function (v) {
+          var b = el('button', '', '+ ' + v.terme + ' (' + (v.liste || v.loin) + ')'); b.type = 'button';
+          b.setAttribute('aria-label', fmt(T.ajouter_voisin, { terme: v.terme }));
+          b.addEventListener('click', function () { ajouter(v.terme, true); });
+          box.appendChild(b);
+        });
+      } else box.appendChild(el('span', '', T.voisins_aucun));
+      li.appendChild(box);
+    }
+
+    rendre();
+    return {
+      genre: genre,
+      valeurs: function () { return valeurs.slice(); },
+      vider: vider,
+      attente: function () { ul.querySelectorAll('.etq-compte').forEach(function (s) { if (!s.textContent) s.textContent = T.calcul; }); },
+      comptes: function (liste) {
+        liste.forEach(function (c) { comptes[norm(c.mot || c.nom)] = c; });
+        ul.querySelectorAll('li.etq').forEach(function (li) { var c = comptes[li.getAttribute('data-cle')]; if (c) peindre(li, c); });
+      },
+    };
+  }
+
+  document.querySelectorAll('form[data-profil]').forEach(function (form) {
+    var T = {};
+    try { T = JSON.parse(form.getAttribute('data-textes') || '{}'); } catch (e) {}
+    var etat = form.querySelector('[data-etat-envoi]');
+    var champs = {};
+    var modifie = false, envoi = false;
+    var tmC, ctrl, coord = null;
+
+    function marquer() { if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
+    function changement() { marquer(); planifier(); }
+    form.querySelectorAll('.champ-etiquettes').forEach(function (div) { champs[div.getAttribute('data-champ')] = etiquettes(div, T, changement); });
+    form.addEventListener('change', function (e) { if (!e.target.closest('.etq-saisie')) changement(); });
+    form.addEventListener('input', function (e) { if (!e.target.closest('.etq-saisie') && e.target.type === 'text') marquer(); });
+
+    // Point de départ : la commune retenue est confirmée tout de suite (F14).
+    var depart = form.querySelector('[data-depart]');
+    var etatDepart = form.querySelector('[data-etat-depart]');
+    if (depart && etatDepart) {
+      var dernierLieu = depart.value.trim(), tmL;
+      var chercher = function () {
+        var q = depart.value.trim();
+        if (q.length < 2 || q === dernierLieu) return;
+        dernierLieu = q;
+        etatDepart.textContent = T.lieu_cherche;
+        fetch('/api/lieu?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) {
+          if (depart.value.trim() !== q) return;
+          if (j.trouve) { coord = j.trouve; etatDepart.textContent = fmt(T.lieu_retenu, { lieu: j.trouve.libelle }); planifier(); }
+          else etatDepart.textContent = T.lieu_introuvable;
+        }).catch(function () { etatDepart.textContent = ''; });
+      };
+      depart.addEventListener('input', function () { clearTimeout(tmL); coord = null; tmL = setTimeout(chercher, 900); });
+      depart.addEventListener('blur', function () { clearTimeout(tmL); chercher(); });
+    }
+
+    // Compteurs en direct : même tri que la liste (F02).
+    function planifier() { if (!champs.mots && !champs.suivies) return; clearTimeout(tmC); tmC = setTimeout(compter, 350); }
+    function compter() {
+      var fd = new FormData(form);
+      var corps = { sujets: champs.mots ? champs.mots.valeurs() : [], suivies: champs.suivies ? champs.suivies.valeurs() : [] };
+      ['transport', 'temps_max', 'temps_exception', 'format'].forEach(function (k) { if (fd.has(k)) corps[k] = fd.get(k); });
+      if (form.querySelector('[name=types_presents]')) corps.types = fd.getAll('types');
+      if (coord) { corps.lat = coord.lat; corps.lon = coord.lon; }
+      if (ctrl) ctrl.abort();
+      ctrl = 'AbortController' in window ? new AbortController() : null;
+      if (champs.mots) champs.mots.attente();
+      fetch('/api/compter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), signal: ctrl ? ctrl.signal : undefined })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j) return;
+          if (champs.mots) champs.mots.comptes(j.sujets || []);
+          if (champs.suivies) champs.suivies.comptes(j.noms || []);
+          // Les compteurs allongent la section : la confirmation d'enregistrement reste sous les yeux.
+          var conf = form.querySelector('#enregistre');
+          if (conf && !conf.dataset.vu && location.hash === '#enregistre') { conf.dataset.vu = '1'; conf.scrollIntoView({ block: 'center' }); }
+        }).catch(function () {});
+    }
+    if (champs.mots || champs.suivies) compter();
+    // Une requête en cours est annulée avant de quitter la page (sinon Safari la signale comme une erreur).
+    window.addEventListener('pagehide', function () { clearTimeout(tmC); if (ctrl) ctrl.abort(); });
+
+    form.addEventListener('submit', function (e) {
+      if (envoi) { e.preventDefault(); return; }
+      Object.keys(champs).forEach(function (k) { champs[k].vider(); });
+      clearTimeout(tmC); if (ctrl) ctrl.abort();
+      envoi = true;
+      var b = form.querySelector('button[type=submit]');
+      if (b) { b.setAttribute('aria-busy', 'true'); b.textContent = T.enregistrement; }
+      if (etat) etat.textContent = T.enregistrement;
+    });
+    // Retour arrière du navigateur (page restaurée depuis le cache) : le bouton redevient utilisable.
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+  });
+})();

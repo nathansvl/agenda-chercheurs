@@ -1,116 +1,238 @@
 ---
+// Profil : page de bienvenue (court, le reste dans « Affiner », F14) et sections des réglages (un formulaire et un
+// bouton par section, F07). Les listes se saisissent en étiquettes (F03) avec compteurs en direct (F01, F02, F10) :
+// public/profil.js, sans lequel tout marche encore (zones de texte, compteurs calculés au chargement).
 import type { Profil } from '../lib/profil';
-import { TYPES, TEMPS } from '../lib/profil';
+import { TYPES, TYPES_DEFAUT, TEMPS } from '../lib/profil';
+import type { CompteSujet } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { LANGUES, NOMS_LANGUES } from '../i18n';
 import Question from './Question.astro';
 import QuestionsExternes from './QuestionsExternes.astro';
+import ChampEtiquettes from './ChampEtiquettes.astro';
 
-interface Props { profil: Profil | null; action: string; reglages?: boolean; comptes?: { sujets: Record<string, number>; noms: Record<string, number> } }
-const { profil: p, action, reglages, comptes } = Astro.props;
+type Section = 'bienvenue' | 'sujets' | 'trajet' | 'mail' | 'compte';
+interface Props {
+  profil: Profil | null; action: string; section: Section;
+  comptes?: { sujets: Record<string, CompteSujet>; voisins: Record<string, { terme: string; liste: number; loin: number }[]>; noms: Record<string, { vague: boolean; avenir: number; passes: number }> };
+  enregistre?: boolean; lieuRamene?: string;
+}
+const { profil: p, action, section, comptes, enregistre, lieuRamene } = Astro.props;
 const { t, langue } = Astro.locals;
-const types = p?.types ?? ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition'];
+const types = p?.types ?? TYPES_DEFAUT;
+const bienvenue = section === 'bienvenue';
+const avec = (s: Section) => bienvenue || section === s;
+const idForm = `profil-${section}`;
+const textes = {
+  liste: t('compte.liste'), loin: t('compte.loin'), masques: t('compte.masques'), zero: t('compte.zero'), zero_brouillon: t('compte.zero_brouillon'),
+  voisins: t('compte.voisins'), voisins_aucun: t('compte.voisins_aucun'), ajouter: t('etiq_saisie.ajouter'), retirer: t('etiq_saisie.retirer'),
+  ajoute: t('etiq_saisie.ajoute'), retire: t('etiq_saisie.retire'), deja: t('etiq_saisie.deja'), vide: t('etiq_saisie.liste_vide'),
+  nom_avenir: t('compte.nom_avenir'), nom_passe: t('compte.nom_passe'), nom_inconnu: t('compte.nom_inconnu'), nom_vague: t('profil.nom_vague'),
+  calcul: t('compte.calcul'), non_enregistre: t('profil.non_enregistre'), enregistrement: t(bienvenue || section === 'sujets' ? 'profil.enregistrement_sujets' : 'profil.enregistrement'),
+  lieu_retenu: t('profil.lieu_retenu'), lieu_introuvable: t('profil.depart_introuvable'), lieu_cherche: t('profil.lieu_cherche'),
+  ajouter_voisin: t('vide.ajouter_sujet'), noms_connus: t('compte.noms_connus'),
+};
+const detailSujet = (m: string) => {
+  const c = comptes?.sujets[m];
+  if (!c) return t('compte.zero');
+  const parts = [c.liste ? t('compte.liste', { n: c.liste }) : '', c.loin ? t('compte.loin', { n: c.loin }) : '', c.masques ? t('compte.masques', { n: c.masques }) : ''].filter(Boolean);
+  const v = comptes?.voisins[m] ?? [];
+  return parts.length ? parts.join(', ') : t('compte.zero') + (v.length ? ` ${t('compte.voisins')} ${v.map(x => `${x.terme} (${x.liste || x.loin})`).join(', ')}` : '');
+};
+const detailNom = (n: string) => {
+  const c = comptes?.noms[n];
+  if (!c) return '';
+  return c.vague ? t('profil.nom_vague') : c.avenir ? t('compte.nom_avenir', { n: c.avenir }) : c.passes ? t('compte.nom_passe', { n: c.passes }) : t('compte.nom_inconnu');
+};
+const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.enregistrer_' + section);
 ---
-<form method="post" action={action}>
-  <label class="champ" for="discipline">{t('profil.discipline')}</label>
-  <p class="aide" id="aide-discipline">{t('profil.discipline_aide')}</p>
-  <input id="discipline" name="discipline" type="text" value={p?.discipline ?? ''} aria-describedby="aide-discipline" maxlength="120">
+<form method="post" action={action} id={idForm} class="form-profil" data-profil={section} data-textes={JSON.stringify(textes)} novalidate>
+  <input type="hidden" name="section" value={section}>
 
-  <label class="champ" for="mots">{t('profil.mots')}</label>
-  <p class="aide" id="aide-mots">{t('profil.mots_aide')}</p>
-  <textarea id="mots" name="mots" aria-describedby="aide-mots" rows={Math.max(6, (p?.mots.length ?? 0) + 2)}>{p?.mots.join('\n') ?? ''}</textarea>
-  {comptes && p && p.mots.length > 0 && (
-    <ul class="compte" aria-label={t('profil.mots')}>
-      {p.mots.map(m => <li>{m} : {comptes.sujets[m] ? t('profil.compte_sujet', { n: comptes.sujets[m] }) : t('profil.compte_zero')}</li>)}
-    </ul>
-  )}
-  <Question fonction="mots" externe />
-
-  <label class="champ" for="suivies">{t('profil.personnes')}</label>
-  <p class="aide" id="aide-suivies">{t('profil.personnes_aide')}</p>
-  <textarea id="suivies" name="suivies" aria-describedby="aide-suivies" rows={Math.max(3, (p?.suivies.length ?? 0) + 2)}>{p?.suivies.join('\n') ?? ''}</textarea>
-  {comptes && p && p.suivies.length > 0 && (
-    <ul class="compte" aria-label={t('profil.personnes')}>
-      {p.suivies.map(n => <li class:list={{ vague: comptes.noms[n] === -1 }}>{n} : {comptes.noms[n] === -1 ? t('profil.nom_vague') : comptes.noms[n] ? t('profil.compte_sujet', { n: comptes.noms[n] }) : t('profil.compte_zero')}</li>)}
-    </ul>
-  )}
-  <Question fonction="personnes" externe />
-
-  <label class="champ" for="depart">{t('profil.depart')}</label>
-  <p class="aide" id="aide-depart">{t('profil.depart_aide')}</p>
-  <input id="depart" name="depart" type="text" value={p?.depart_libelle ?? ''} aria-describedby="aide-depart" maxlength="120" autocomplete="address-level2">
-  {p?.depart_libelle && <p class="compte">{t('profil.depart_retenu', { lieu: p.depart_libelle })}</p>}
-
-  <fieldset>
-    <legend>{t('profil.transport')}</legend>
-    <div class="choix-ligne">
-      {(['train', 'voiture', 'les_deux'] as const).map(x => (
-        <label><input type="radio" name="transport" value={x} checked={(p?.transport ?? 'train') === x}>{t('profil.transport.' + x)}</label>
-      ))}
-    </div>
-  </fieldset>
-
-  <label class="champ" for="temps_max">{t('profil.temps')}</label>
-  <select id="temps_max" name="temps_max">
-    {TEMPS.slice(0, 6).map(m => <option value={m} selected={(p?.temps_max_min ?? 120) === m}>{dureeLisible(m)}</option>)}
-  </select>
-  <label class="champ" for="temps_exception">{t('profil.temps_exception')}</label>
-  <select id="temps_exception" name="temps_exception">
-    {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m)}</option>)}
-  </select>
-  <Question fonction="trajet" externe />
-
-  <fieldset>
-    <legend>{t('profil.format')}</legend>
-    <div class="choix-ligne">
-      {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={(p?.format ?? 'les_deux') === f}>{t('profil.format.' + f)}</label>)}
-    </div>
-  </fieldset>
-
-  <fieldset>
-    <legend>{t('profil.types')}</legend>
-    <div class="choix-liste">
-      {TYPES.map(x => <label><input type="checkbox" name="types" value={x} checked={types.includes(x)}>{t('type.' + x)}</label>)}
-    </div>
-  </fieldset>
-
-  <fieldset>
-    <legend>{t('profil.curiosite')}</legend>
-    <div class="choix-ligne">
-      {[0, 1, 2].map(n => <label><input type="radio" name="curiosite" value={n} checked={(p?.curiosite ?? 1) === n}>{t('profil.curiosite.' + n)}</label>)}
-    </div>
-  </fieldset>
-  <Question fonction="ponts" externe />
-
-  {reglages && (
+  {avec('sujets') && (
     <>
-      <label class="champ" for="eviter">{t('profil.eviter')}</label>
-      <p class="aide" id="aide-eviter">{t('profil.eviter_aide')}</p>
-      <textarea id="eviter" name="eviter" aria-describedby="aide-eviter" rows="3">{p?.eviter.join('\n') ?? ''}</textarea>
+      <label class="champ" for="discipline">{t('profil.discipline')}</label>
+      <p class="aide" id="aide-discipline">{t('profil.discipline_aide')}</p>
+      <input id="discipline" name="discipline" type="text" value={p?.discipline ?? ''} aria-describedby="aide-discipline" maxlength="120">
 
-      <label class="champ" for="evitees">{t('profil.personnes_eviter')}</label>
-      <p class="aide" id="aide-evitees">{t('profil.personnes_eviter_aide')}</p>
-      <textarea id="evitees" name="evitees" aria-describedby="aide-evitees" rows="2">{p?.evitees.join('\n') ?? ''}</textarea>
+      <ChampEtiquettes id="mots" genre="sujets" label={t('profil.mots')} aide={t('profil.mots_aide_etiquettes')} valeurs={p?.mots ?? []}
+        details={comptes ? (p?.mots ?? []).map(m => ({ texte: m, detail: detailSujet(m) })) : []} />
+    </>
+  )}
+
+  {avec('trajet') && (
+    <>
+      <label class="champ" for="depart">{t('profil.depart')}</label>
+      <p class="aide" id="aide-depart">{t('profil.depart_aide')}</p>
+      <input id="depart" name="depart" type="text" value={p?.depart_libelle ?? ''} aria-describedby="aide-depart etat-depart" maxlength="120" autocomplete="address-level2" data-depart>
+      <p class="compte" id="etat-depart" role="status" aria-live="polite" data-etat-depart>
+        {lieuRamene ? t('profil.lieu_retenu', { lieu: lieuRamene }) : p?.depart_libelle ? t('profil.depart_retenu', { lieu: p.depart_libelle }) : ''}
+      </p>
 
       <fieldset>
-        <legend>{t('profil.recevoir')}</legend>
+        <legend>{t('profil.transport')}</legend>
         <div class="choix-ligne">
-          <label><input type="radio" name="recevoir_mail" value="oui" checked={p?.recevoir_mail !== false}>{t('commun.oui')}</label>
-          <label><input type="radio" name="recevoir_mail" value="non" checked={p?.recevoir_mail === false}>{t('commun.non')}</label>
+          {(['train', 'voiture', 'les_deux'] as const).map(x => (
+            <label><input type="radio" name="transport" value={x} checked={(p?.transport ?? 'train') === x}>{t('profil.transport.' + x)}</label>
+          ))}
         </div>
       </fieldset>
-      <label class="champ" for="jour_mail">{t('profil.jour_mail')}</label>
-      <select id="jour_mail" name="jour_mail">
-        {[1, 2, 3, 4, 5, 6, 7].map(j => <option value={j} selected={(p?.jour_mail ?? 1) === j}>{new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, j)))}</option>)}
-      </select>
-      <label class="champ" for="langue">{t('profil.langue')}</label>
-      <select id="langue" name="langue">
-        {LANGUES.map(l => <option value={l} selected={(p?.langue ?? langue) === l}>{NOMS_LANGUES[l]}</option>)}
+
+      <label class="champ" for="temps_max">{t('profil.temps')}</label>
+      <select id="temps_max" name="temps_max">
+        {TEMPS.slice(0, 7).map(m => <option value={m} selected={(p?.temps_max_min ?? 120) === m}>{dureeLisible(m)}</option>)}
       </select>
     </>
   )}
-  {!reglages && <input type="hidden" name="langue" value={langue}>}
 
-  <div><button class="bouton" type="submit">{t('profil.enregistrer')}</button></div>
+  {bienvenue ? (
+    <details class="affiner">
+      <summary>{t('profil.affiner')}</summary>
+      <p class="aide">{t('profil.affiner_aide')}</p>
+      <ChampEtiquettes id="suivies" genre="noms" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []} />
+      <p class="note">{t('profil.personnes_promesse')}</p>
+      <label class="champ" for="temps_exception">{t('profil.temps_exception')}</label>
+      <select id="temps_exception" name="temps_exception">
+        {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m)}</option>)}
+      </select>
+      <fieldset>
+        <legend>{t('profil.format')}</legend>
+        <div class="choix-ligne">
+          {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={(p?.format ?? 'les_deux') === f}>{t('profil.format.' + f)}</label>)}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>{t('profil.types')}</legend>
+        <input type="hidden" name="types_presents" value="1">
+        <div class="choix-liste">
+          {TYPES.map(x => <label><input type="checkbox" name="types" value={x} checked={types.includes(x)}>{t('type.' + x)}</label>)}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>{t('profil.curiosite')}</legend>
+        <div class="choix-ligne">
+          {[0, 1, 2].map(n => <label><input type="radio" name="curiosite" value={n} checked={(p?.curiosite ?? 1) === n}>{t('profil.curiosite.' + n)}</label>)}
+        </div>
+      </fieldset>
+    </details>
+  ) : (
+    <>
+      {section === 'sujets' && (
+        <>
+          <ChampEtiquettes id="suivies" genre="noms" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []}
+            details={comptes ? (p?.suivies ?? []).map(n => ({ texte: n, detail: detailNom(n), classe: comptes.noms[n]?.vague ? 'vague' : undefined })) : []} />
+          <p class="note">{t('profil.personnes_promesse')}</p>
+          <fieldset>
+            <legend>{t('profil.types')}</legend>
+            <input type="hidden" name="types_presents" value="1">
+            <div class="choix-liste">
+              {TYPES.map(x => <label><input type="checkbox" name="types" value={x} checked={types.includes(x)}>{t('type.' + x)}</label>)}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>{t('profil.curiosite')}</legend>
+            <div class="choix-ligne">
+              {[0, 1, 2].map(n => <label><input type="radio" name="curiosite" value={n} checked={(p?.curiosite ?? 1) === n}>{t('profil.curiosite.' + n)}</label>)}
+            </div>
+          </fieldset>
+          <details class="affiner" open={(p?.eviter.length ?? 0) + (p?.evitees.length ?? 0) > 0}>
+            <summary>{t('profil.eviter_titre')}</summary>
+            <ChampEtiquettes id="eviter" label={t('profil.eviter')} aide={t('profil.eviter_aide_etiquettes')} valeurs={p?.eviter ?? []} />
+            <ChampEtiquettes id="evitees" label={t('profil.personnes_eviter')} aide={t('profil.personnes_eviter_aide_etiquettes')} valeurs={p?.evitees ?? []} />
+          </details>
+        </>
+      )}
+      {section === 'trajet' && (
+        <>
+          <label class="champ" for="temps_exception">{t('profil.temps_exception')}</label>
+          <select id="temps_exception" name="temps_exception">
+            {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m)}</option>)}
+          </select>
+          <fieldset>
+            <legend>{t('profil.format')}</legend>
+            <div class="choix-ligne">
+              {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={(p?.format ?? 'les_deux') === f}>{t('profil.format.' + f)}</label>)}
+            </div>
+          </fieldset>
+        </>
+      )}
+      {section === 'mail' && (
+        <>
+          <fieldset>
+            <legend>{t('profil.recevoir')}</legend>
+            <div class="choix-ligne">
+              <label><input type="radio" name="recevoir_mail" value="oui" checked={p?.recevoir_mail !== false}>{t('commun.oui')}</label>
+              <label><input type="radio" name="recevoir_mail" value="non" checked={p?.recevoir_mail === false}>{t('commun.non')}</label>
+            </div>
+          </fieldset>
+          <label class="champ" for="jour_mail">{t('profil.jour_mail')}</label>
+          <select id="jour_mail" name="jour_mail">
+            {[1, 2, 3, 4, 5, 6, 7].map(j => <option value={j} selected={(p?.jour_mail ?? 1) === j}>{new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, j)))}</option>)}
+          </select>
+        </>
+      )}
+      {section === 'compte' && (
+        <>
+          <label class="champ" for="langue">{t('profil.langue_site_mail')}</label>
+          <select id="langue" name="langue">
+            {LANGUES.map(l => <option value={l} selected={(p?.langue ?? langue) === l} lang={l}>{NOMS_LANGUES[l]}</option>)}
+          </select>
+        </>
+      )}
+    </>
+  )}
+  {bienvenue && <input type="hidden" name="langue" value={langue}>}
+
+  <div class="envoi-profil">
+    <button class="bouton" type="submit">{libelleBouton}</button>
+    <span class="etat-envoi" role="status" aria-live="polite" data-etat-envoi>
+      {enregistre && <span class="ok-envoi" id="enregistre" tabindex="-1">{t('profil.enregistre_section')}</span>}
+    </span>
+  </div>
 </form>
-<QuestionsExternes fonctions={['mots', 'personnes', 'trajet', 'ponts']} />
+{(section === 'sujets' || bienvenue) && (
+  <div class="aides-profil">
+    <Question fonction="mots" externe libelle={t('aide.question_mots')} />
+    <Question fonction="personnes" externe libelle={t('aide.question_personnes')} />
+    {bienvenue && <Question fonction="trajet" externe libelle={t('aide.question_trajet')} />}
+  </div>
+)}
+{section === 'trajet' && <div class="aides-profil"><Question fonction="trajet" externe libelle={t('aide.question_trajet')} /></div>}
+{bienvenue && <QuestionsExternes fonctions={['mots', 'personnes', 'trajet']} />}
+{section === 'sujets' && <QuestionsExternes fonctions={['mots', 'personnes']} />}
+{section === 'trajet' && <QuestionsExternes fonctions={['trajet']} />}
+
+<style is:global>
+  .form-profil .affiner { margin-block-start: 28px; border-block-start: 2px solid var(--filet); padding-block-start: 12px; }
+  .form-profil .affiner > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 10px; list-style: none; }
+  .form-profil .affiner > summary::-webkit-details-marker { display: none; }
+  .form-profil .affiner > summary::before { content: "+"; display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; border: 2px solid currentColor; font-weight: 700; line-height: 1; }
+  .form-profil .affiner[open] > summary::before { content: "−"; }
+  .envoi-profil { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block-start: 24px; }
+  .envoi-profil .bouton { margin-block-start: 0; }
+  .etat-envoi { color: var(--gris); font-size: 14px; }
+  .ok-envoi { display: inline-flex; align-items: center; gap: 8px; color: var(--encre); font-weight: 600; }
+  .ok-envoi::before { content: ""; inline-size: .7em; block-size: .38em; border-inline-start: 2.5px solid currentColor; border-block-end: 2.5px solid currentColor; transform: translateY(-2px) rotate(-45deg); }
+  .aides-profil { display: grid; gap: 4px; margin-block-start: 16px; }
+
+  /* Étiquettes (F03) */
+  .champ-etiquettes.actif textarea, .champ-etiquettes.actif ul[data-serveur] { display: none; }
+  .etiquettes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; max-width: 560px; }
+  .etiquettes:empty { display: none; }
+  .etq { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; padding: 8px 8px 8px 12px; border: 2px solid var(--encre); background: var(--carte); }
+  .etq-texte { font-weight: 700; overflow-wrap: anywhere; }
+  .etq-compte { grid-column: 1; font-size: 14px; color: var(--gris); }
+  .etq-compte.zero { color: var(--erreur); }
+  .etq-retirer { grid-row: 1 / span 2; grid-column: 2; inline-size: 44px; block-size: 44px; border: 0; background: transparent; color: var(--encre); font: 700 22px/1 var(--sans); cursor: pointer; }
+  .etq-retirer:hover { background: var(--filet); }
+  .etq-voisins { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; color: var(--gris); }
+  .etq-voisins button { font: 600 14px/1 var(--sans); color: var(--encre); background: var(--papier); border: 1.5px solid var(--encre); padding: 0 10px; min-height: 36px; cursor: pointer; }
+  .etq-saisie { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; max-width: 560px; }
+  .etq-saisie input { flex: 1 1 220px; }
+  .etq-saisie .bouton { margin-block-start: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .etq.nouvelle { animation: etq-arrive 260ms cubic-bezier(.3,0,.2,1) both; }
+    .ok-envoi { animation: etq-arrive 320ms cubic-bezier(.3,0,.2,1) both; }
+  }
+  @keyframes etq-arrive { from { opacity: 0; transform: translateY(8px); } }
+</style>

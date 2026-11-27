@@ -1,23 +1,26 @@
 ---
 import Page from '../layouts/Page.astro';
 import FormProfil from '../components/FormProfil.astro';
-import { profilDe, enregistrerProfil } from '../lib/profil';
+import { profilDe, enregistrerProfil, type Profil } from '../lib/profil';
 
 const { t, user } = Astro.locals;
 if (!user) return Astro.redirect('/');
 let erreur = '';
+let brouillon: Profil | null = null;
 if (Astro.request.method === 'POST') {
   const r = await enregistrerProfil(user.id, await Astro.request.formData());
   if (r.ok) return Astro.redirect('/agenda?bienvenue');
   erreur = t('profil.depart_introuvable');
+  brouillon = r.brouillon;   // la saisie est réaffichée telle quelle : rien n'est perdu
 }
-const profil = await profilDe(user.id);
+const profil = brouillon ?? await profilDe(user.id);
 if (profil?.onboarding_fini && Astro.request.method === 'GET') return Astro.redirect('/agenda');
 ---
 <Page titre={t('profil.titre_bienvenue')}>
   <h1>{t('profil.titre_bienvenue')}</h1>
   <p class="chapeau">{t('profil.intro_bienvenue')}</p>
   <p class="note">{t('profil.couverture_courte')} <a href="/sources">{t('nav.sources')}</a></p>
-  {erreur && <p class="message erreur" role="alert">{erreur}</p>}
-  <FormProfil profil={profil} action="/bienvenue" />
+  {erreur && <p class="message erreur" role="alert" tabindex="-1" data-focus>{erreur}</p>}
+  <FormProfil profil={profil} action="/bienvenue" section="bienvenue" />
+  <script is:inline src="/profil.js" defer></script>
 </Page>

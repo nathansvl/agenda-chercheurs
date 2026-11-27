@@ -1,0 +1,118 @@
+---
+// F01 et F09 : jamais d'agenda vide. Quand la liste n'a rien, on montre ce qui existe quand même sur les sujets de la
+// personne (plus loin, en visio non précisée, d'un type non coché…), avec la raison et un bouton qui ajuste CE réglage.
+// Même tri que la liste (classer en mode relâché) : les nombres annoncés sont ceux qu'on obtiendra.
+import Evenement from './Evenement.astro';
+import { commeUtilisateur } from '../lib/db';
+import { chargerDonnees, classer, sujetsDe, voisins, type Format, type Trie, type Motif } from '../lib/tri';
+import { TEMPS, type Profil } from '../lib/profil';
+import { dureeLisible } from '../lib/lieux';
+
+interface Props { profil: Profil; format: string; gratuit: boolean; avecEcartes: boolean; retour: string }
+const { profil, format, gratuit, avecEcartes, retour } = Astro.props;
+const { t } = Astro.locals;
+const opts = { format: format as Format, gratuit, avecEcartes };
+const { base, masques, aides } = await commeUtilisateur(profil.user_id, async c => {
+  const d = await chargerDonnees(c, profil);
+  const sujets = await sujetsDe(c, profil.user_id);
+  const base = classer(d, profil, sujets, opts);
+  const ids = new Set(base.map(e => e.id));
+  const masques = classer(d, profil, sujets, { ...opts, relache: true }).filter(e => !ids.has(e.id));
+  // Rien du tout, même en relâchant tout : des sujets voisins qui trouvent quelque chose, pris dans les données.
+  const aides = masques.length || base.some(e => e.zone === 'loin') ? [] : sujets.map(s => ({ mot: s.mot, voisins: voisins(d, profil, s, profil.mots) })).filter(x => x.voisins.length);
+  return { base, masques, aides };
+});
+const ORDRE: Motif[] = ['format', 'gratuit', 'ecarte', 'type', 'trajet'];
+const premier = (e: Trie) => ORDRE.find(m => e.motifs?.includes(m));
+const groupe = (m: Motif) => masques.filter(e => premier(e) === m);
+const loin = [...base.filter(e => e.zone === 'loin'), ...groupe('trajet')].sort((a, b) => a.prochaine.localeCompare(b.prochaine));
+const minLoin = Math.min(...loin.map(e => e.minutes ?? Infinity));
+const tempsPropose = Number.isFinite(minLoin) ? (TEMPS.find(x => x >= minLoin) ?? TEMPS[TEMPS.length - 1]) : null;
+const parType = groupe('type');
+const typesManquants = [...new Set(parType.map(e => e.type))];
+const parFormat = groupe('format');
+const visioInconnue = parFormat.filter(e => !e.en_ligne && e.visio == null).length;
+const parGratuit = groupe('gratuit');
+const ecartes = groupe('ecarte');
+const filtreUrl = (f: string) => `/agenda?vue=liste&format=${f}${gratuit ? '&gratuit=1' : ''}`;
+const voir = (liste: Trie[]) => liste.slice(0, 3);
+const rien = !loin.length && !parType.length && !parFormat.length && !parGratuit.length && !ecartes.length;
+---
+<section class="vide-secours" aria-labelledby="vide-titre">
+  <h2 id="vide-titre" class="vide-titre">{t('vide.titre')}</h2>
+  {format === 'visio' && parFormat.length > 0 && (
+    <div class="message">
+      <p>{t('vide.visio_inconnue', { n: visioInconnue || parFormat.length })}</p>
+      <p><a class="bouton discret" href={filtreUrl('les_deux')}>{t('vide.voir_visio_inconnue', { n: parFormat.length })}</a></p>
+    </div>
+  )}
+  {format === 'sur_place' && parFormat.length > 0 && (
+    <div class="message">
+      <p>{t('vide.en_ligne', { n: parFormat.length })}</p>
+      <p><a class="bouton discret" href={filtreUrl('les_deux')}>{t('vide.voir_en_ligne', { n: parFormat.length })}</a></p>
+    </div>
+  )}
+  {loin.length > 0 && (
+    <div class="vide-groupe">
+      <p class="message">{t('vide.loin', { n: loin.length, temps: dureeLisible(profil.temps_max_min) })}</p>
+      {tempsPropose && (
+        <form method="post" action="/api/ajuster" class="vide-action">
+          <input type="hidden" name="temps" value={tempsPropose}>
+          <input type="hidden" name="retour" value={retour}>
+          <button class="bouton" type="submit">{t('vide.elargir', { temps: dureeLisible(tempsPropose) })}</button>
+          <a href="/agenda?vue=loin">{t('vide.voir_loin')}</a>
+        </form>
+      )}
+      <ol class="frise">{voir(loin).map(e => <Evenement e={e} retour={retour} />)}</ol>
+    </div>
+  )}
+  {parType.length > 0 && (
+    <div class="vide-groupe">
+      <p class="message">{t('vide.types', { n: parType.length, types: typesManquants.map(x => t('type.' + x)).join(', ') })}</p>
+      <form method="post" action="/api/ajuster" class="vide-action">
+        <input type="hidden" name="types" value={typesManquants.join(',')}>
+        <input type="hidden" name="retour" value={retour}>
+        <button class="bouton" type="submit">{t('vide.ajouter_types')}</button>
+      </form>
+      <ol class="frise">{voir(parType).map(e => <Evenement e={e} retour={retour} />)}</ol>
+    </div>
+  )}
+  {parGratuit.length > 0 && (
+    <p class="message">{t('vide.gratuit', { n: parGratuit.length })} <a href={`/agenda?vue=liste&format=${format}`}>{t('vide.voir_tous_prix')}</a></p>
+  )}
+  {ecartes.length > 0 && (
+    <p class="message">{t('vide.ecartes', { n: ecartes.length })} <a href={`/agenda?vue=liste&ecartes=1`}>{t('agenda.voir_ecartes')}</a></p>
+  )}
+  {rien && aides.length > 0 && (
+    <div class="message">
+      <p>{t('vide.voisins_intro')}</p>
+      {aides.map(a => (
+        <div class="vide-ligne">
+          <span class="vide-mot">{a.mot}</span> : {t('vide.voisins_essaie')}
+          {a.voisins.map(v => (
+            <form method="post" action="/api/ajuster" class="vide-voisin">
+              <input type="hidden" name="sujet" value={v.terme}>
+              <input type="hidden" name="retour" value={retour}>
+              <button class="bouton discret" type="submit" aria-label={t('vide.ajouter_sujet', { terme: v.terme })}>+ {v.terme} <span class="note">({v.liste || v.loin})</span></button>
+            </form>
+          ))}
+        </div>
+      ))}
+    </div>
+  )}
+  {rien && (
+    <div class="message">
+      <p>{aides.length ? t('vide.rien_suite') : t('vide.rien')}</p>
+      <p class="note">{t('vide.couverture')} <a href="/sources">{t('nav.sources')}</a>, <a href="/reglages#sujets">{t('vide.mes_sujets')}</a></p>
+    </div>
+  )}
+</section>
+<style>
+  .vide-titre { font-size: 24px; margin-block: 8px 0; }
+  .vide-groupe { margin-block-end: 24px; }
+  .vide-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-block: -8px 8px; }
+  .vide-action .bouton { margin-block-start: 0; }
+  .vide-voisin { display: inline-block; margin-inline-start: 8px; }
+  .vide-voisin .bouton { margin-block-start: 8px; min-height: 40px; }
+  .vide-mot { font-weight: 700; }
+</style>
