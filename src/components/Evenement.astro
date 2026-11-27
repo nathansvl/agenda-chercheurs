@@ -1,5 +1,5 @@
 ---
-import type { Trie } from '../lib/tri';
+import { estRevue, type Trie } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { jourMois, dateLongue } from '../i18n';
 
@@ -7,6 +7,8 @@ interface Props { e: Trie; retour: string; }
 const { e, retour } = Astro.props;
 const { t, langue } = Astro.locals;
 const appel = e.type === 'appel' || e.type === 'financement';
+const revue = estRevue(e);
+const resume = e.resume;
 // Pour un appel, la date mise en avant est la date limite d'envoi (la date du colloque n'est pas toujours connue).
 const quand = appel && e.date_limite ? e.date_limite : e.prochaine;
 const { jour, mois } = jourMois(langue, quand);
@@ -22,7 +24,7 @@ const boutons = appel
   : [['interesse', 'agenda.interesse'], ['jyvais', 'agenda.jyvais'], ['pas_pour_moi', 'agenda.pas_pour_moi']] as const;
 const futures = e.seances.filter(s => s >= new Date().toISOString().slice(0, 10));
 const idTitre = `t-${e.id}`, idAide = `aide-${e.id}`;
-const trajet = e.minutes == null ? '' : e.minutesMax
+const trajet = appel ? '' : e.minutes == null ? '' : e.minutesMax
   ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes), max: dureeLisible(e.minutesMax) })
   : t('agenda.trajet', { duree: dureeLisible(e.minutes) });
 const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? e.prix : e.gratuit === false ? t('acces.payant') : t('acces.prix_inconnu');
@@ -37,11 +39,11 @@ const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge 
     {heure && <span class="heure">{heure}</span>}
   </div>
   <div class="quoi">
-    {appel && <span class="etiquette">{t('type.' + e.type)}</span>}
+    {appel && <span class="etiquette">{revue ? t('type.appel_revue') : t('type.' + e.type)}</span>}
     <h4 id={idTitre}><a href={e.lien} rel="noopener">{e.titre}</a></h4>
     <ul class="meta" role="list">
       {heure && <li class="heure-m">{heure}</li>}
-      {lieu && <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-4.6 5-8.5A5 5 0 0 0 3 6.5C3 10.4 8 15 8 15z"/><circle cx="8" cy="6.5" r="1.8"/></svg>{lieu}</li>}
+      {lieu && !revue && <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-4.6 5-8.5A5 5 0 0 0 3 6.5C3 10.4 8 15 8 15z"/><circle cx="8" cy="6.5" r="1.8"/></svg>{lieu}</li>}
       {trajet && <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="9"/><path d="M5 14l1.5-3M11 14l-1.5-3M3 7h10"/></svg>{trajet}{e.exceptionnel && `, ${t('agenda.exceptionnel')}`}</li>}
       {!heure && !e.date_fin && !appel && <li>{t('agenda.horaire_inconnu')}</li>}
       {futures.length > 1 && <li>{t('agenda.prochaine', { date: dateLongue(langue, futures[0]) })}, {t('agenda.seances', { n: futures.length, date: dateLongue(langue, futures[futures.length - 1]) })}</li>}
@@ -52,9 +54,9 @@ const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge 
       <li>{visio}</li>
       {jauge && <li>{jauge}</li>}
     </ul>
-    {appel && <p class="note">{t('agenda.appel_info')}</p>}
+    {appel && !revue && <p class="note">{t('agenda.appel_info')}</p>}
     {e.intervenants && <p class="qui">{e.intervenants}</p>}
-    {e.resume && <p class="resume">{e.resume}</p>}
+    {resume && <p class="resume">{resume}</p>}
     {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
     {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {raisonsMot.map((r, i) => <>{i > 0 && ' ; '}<mark>{r.libelle}</mark>{r.terme && <span class="note"> ({t('agenda.trouve.' + r.ou, { terme: r.terme })})</span>}</>)}</p>}
     {pont && <p class="pourquoi">{t('agenda.pont', { discipline: pont.discipline! })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}

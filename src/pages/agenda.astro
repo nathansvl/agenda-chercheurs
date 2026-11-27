@@ -15,10 +15,12 @@ const avecEcartes = Astro.url.searchParams.has('ecartes');
 const formatParam = Astro.url.searchParams.get('format');
 const gratuit = Astro.url.searchParams.has('gratuit');
 
+let nbPonts = 0;
 const { profil, evenements } = await commeUtilisateur(user.id, async c => {
   const profil = await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[] };
   const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as any;
+  nbPonts = (await c.query('select count(*)::int n from ponts_gardes where user_id = $1 and garde', [user.id])).rows[0].n;
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }) };
 });
 if (!profil) return Astro.redirect('/bienvenue');
@@ -44,8 +46,8 @@ const nomMois = (k: string) => new Intl.DateTimeFormat(langue, { month: 'long', 
 
 // Calendrier : seules les séances réelles ; ouvre sur le mois du prochain événement.
 const visibles = [...suivies, ...principaux, ...ailleurs, ...echeances];
-const joursDe = (e: Trie) => e.seances.length ? e.seances : (e.date_fin && e.date_fin !== e.date_debut ? [e.date_debut, e.date_fin] : [e.date_debut]);
-const prochainJour = visibles.flatMap(joursDe).filter(d => d >= ajd).sort()[0];
+const joursDe = (e: Trie) => estEcheance(e) ? [] : e.seances.length ? e.seances : (e.date_fin && e.date_fin !== e.date_debut ? [e.date_debut, e.date_fin] : [e.date_debut]);
+const prochainJour = visibles.filter(e => !estEcheance(e)).flatMap(joursDe).filter(d => d >= ajd).sort()[0];
 const moisParam = Astro.url.searchParams.get('mois');
 const base = moisParam && /^\d{4}-\d{2}$/.test(moisParam) ? moisParam : (prochainJour ?? ajd).slice(0, 7);
 const [an, mo] = base.split('-').map(Number);
@@ -82,10 +84,10 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
     <input type="hidden" name="vue" value={vue}>
     <fieldset class="choix-ligne">
       <legend class="sr">{t('agenda.format')}</legend>
-      {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f} onchange="this.form.submit()">{t('agenda.format.' + f)}</label>)}
-      <label><input type="checkbox" name="gratuit" value="1" checked={gratuit} onchange="this.form.submit()">{t('agenda.gratuit_seulement')}</label>
+      {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f}>{t('agenda.format.' + f)}</label>)}
+      <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}>{t('agenda.gratuit_seulement')}</label>
     </fieldset>
-    <noscript><button class="bouton discret" type="submit">{t('nav.appliquer')}</button></noscript>
+    <button class="bouton discret" type="submit" style="margin:0">{t('nav.appliquer')}</button>
   </form>
   <p class="note">{t('agenda.avis_aide')}</p>
   <p class="sr" aria-live="polite" id="annonce-avis"></p>
@@ -115,7 +117,7 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
       ))}
       <section class="mois">
         <h2>{t('agenda.ailleurs')}</h2>
-        {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
+        {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{nbPonts ? t('agenda.ailleurs_vide_n', { n: nbPonts }) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
       </section>
       {echeances.length > 0 && (
         <section class="mois">
@@ -149,7 +151,7 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
             <tr>{s.map(c => c.iso ? (
               <td class:list={{ ajd: c.iso === ajd, choisi: c.iso === jourChoisi }}>
                 <a class="num" href={`/agenda?vue=calendrier&mois=${base}&jour=${c.iso}#jour`} aria-label={`${dateLongue(langue, c.iso)}${evtJour(c.iso).length ? ` (${evtJour(c.iso).length})` : ''}${c.iso === ajd ? `, ${t('agenda.aujourdhui')}` : ''}`}>{c.jour}</a>
-                {evtJour(c.iso).map(e => <span class="point" title={e.titre}>{e.titre}</span>)}
+                {evtJour(c.iso).map(e => <span class:list={['point', { limite: estEcheance(e) }]} title={e.titre}>{estEcheance(e) ? `${t('agenda.date_limite_cal')} : ` : ''}{e.titre}</span>)}
               </td>
             ) : <td class="hors"></td>)}</tr>
           ))}

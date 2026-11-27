@@ -114,7 +114,7 @@
   "agenda.cercle.europe": "Europe",
   "agenda.cercle.monde": "Monde",
   "agenda.loin_intro": "Les événements au-delà de ton temps de trajet, seulement quand ils sont très proches de tes sujets.",
-  "agenda.carte_intro": "Le cercle montre approximativement la distance correspondant à ton trajet habituel (à vol d'oiseau, convertie depuis le temps).",
+  "agenda.carte_intro": "Les points bleus sont dans ton trajet habituel, les gris plus loin. Le losange marque ton point de départ.",
   "agenda.mois_prec": "Mois précédent",
   "agenda.mois_suiv": "Mois suivant",
   "aide.question": "Une question ou une remarque sur ce point ?",
@@ -223,6 +223,11 @@
   "agenda.appel_info": "La date et le lieu du colloque sont dans l'annonce.",
   "agenda.carte_sans_lieu_1": "1 événement sans lieu connu n'apparaît pas sur la carte.",
   "agenda.carte_en_ligne": "Les événements uniquement en ligne ne sont pas sur la carte.",
-  "agenda.carte_legende": "Losange : ton point de départ. Points bleus : dans ton trajet. Points gris : plus loin.",
-  "profil.couverture_courte": "Pendant le test, l'agenda couvre surtout les sciences humaines et sociales, en France et dans les pays voisins. Les autres disciplines arrivent : si tes sujets ne trouvent encore rien, c'est la couverture, pas toi."
+  "agenda.carte_legende": "",
+  "profil.couverture_courte": "Pendant le test, l'agenda couvre surtout les sciences humaines et sociales, en France et dans les pays voisins. Les autres disciplines arrivent : si tes sujets ne trouvent encore rien, c'est la couverture, pas toi.",
+  "agenda.ailleurs_vide_n": "Tes {n} ponts n'ont rien trouvé pour l'instant.",
+  "type.appel_revue": "Appel à articles (revue)",
+  "agenda.appel_limite_titre": "Date limite : {date}",
+  "agenda.date_limite_cal": "date limite",
+  "agenda.trajet_train": "{duree} de train, correspondances comprises"
 }

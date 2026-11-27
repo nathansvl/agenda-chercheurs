@@ -34,6 +34,16 @@ export async function calendrier(jeton: string): Promise<string | null> {
       'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
       'END:VTIMEZONE'];
     for (const e of r.rows) {
+      // Un appel ou une bourse : une échéance d'une journée à la date limite, avec un rappel 3 jours avant.
+      if (e.date_limite && (e.type === 'appel' || e.type === 'financement')) {
+        const dl = String(e.date_limite).replace(/-/g, '');
+        const lendemain = new Date(e.date_limite + 'T12:00:00Z'); lendemain.setUTCDate(lendemain.getUTCDate() + 1);
+        lignes.push('BEGIN:VEVENT', `UID:${e.id}-limite@agenda-chercheurs`, `DTSTAMP:${maintenant}`, `DTSTART;VALUE=DATE:${dl}`,
+          `DTEND;VALUE=DATE:${lendemain.toISOString().slice(0, 10).replace(/-/g, '')}`, `SUMMARY:${echapper('Date limite : ' + e.titre)}`,
+          `DESCRIPTION:${echapper(e.lien)}`, `URL:${e.lien}`, 'TRANSP:TRANSPARENT',
+          'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${echapper('Date limite dans 3 jours : ' + e.titre)}`, 'TRIGGER:-P3D', 'END:VALARM', 'END:VEVENT');
+        continue;
+      }
       const d = String(e.date_debut).replace(/-/g, '');
       lignes.push('BEGIN:VEVENT', `UID:${e.id}@agenda-chercheurs`, `DTSTAMP:${maintenant}`);
       if (/^\d{2}:\d{2}$/.test(e.heure_debut)) {

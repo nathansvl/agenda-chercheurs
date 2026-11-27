@@ -8,6 +8,7 @@ import { traduire, dateLongue, type Langue } from '../src/i18n';
 import { envoyer } from '../src/lib/mail';
 import { NOM } from '../src/lib/marque';
 import { dureeLisible } from '../src/lib/lieux';
+import { estRevue } from '../src/lib/tri';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const essai = arg('--essai');
@@ -48,7 +49,7 @@ for (const { id, email } of comptes) {
   // Ordre : ce que tu as choisi cette semaine, les personnes suivies, les nouveautés proches, les ponts, les échéances.
   const semaineEvt = prendre(tous.filter(e => (e.avis === 'jyvais' || e.avis === 'interesse') && e.prochaine >= semaine && e.prochaine < fin7), 10);
   const suivies = prendre(tous.filter(e => !deja.has(e.id) && e.raisons.some(r => r.genre === 'personne')), 10);
-  const principaux = prendre(tous.filter(e => e.zone === 'proche' && !deja.has(e.id) && !estEcheance(e)).sort((a, b) => b.score - a.score), MAX_NOUVEAUX)
+  const principaux = prendre(tous.filter(e => e.zone === 'proche' && !deja.has(e.id) && !estEcheance(e) && !e.avis && e.prochaine > semaine).sort((a, b) => b.score - a.score), MAX_NOUVEAUX)
     .sort((a, b) => a.prochaine.localeCompare(b.prochaine));
   const ailleurs = prendre(tous.filter(e => e.zone === 'ailleurs' && !deja.has(e.id)), profil.curiosite === 2 ? 3 : profil.curiosite === 1 ? 2 : 0);
   const echeances = prendre(tous.filter(e => estEcheance(e) && e.zone !== 'loin' && !deja.has(e.id)).sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? '')), 4);
@@ -66,16 +67,16 @@ for (const { id, email } of comptes) {
     const raison = pont ? `${t('agenda.pont', { discipline: pont.discipline! })} ${t('agenda.pont_detail', { equivalent: pont.libelle, source: pont.source ?? '' })}`
       : [e.raisons.some(r => r.genre === 'personne') ? `${t('agenda.personne')} ${e.raisons.filter(r => r.genre === 'personne').map(r => r.libelle).join(', ')}` : '',
          e.raisons.some(r => r.genre === 'mot') ? `${t('agenda.pour_toi')} ${e.raisons.filter(r => r.genre === 'mot').map(r => r.terme ? `${r.libelle} (${t('agenda.trouve.' + r.ou, { terme: r.terme })})` : r.libelle).join(' ; ')}` : ''].filter(Boolean).join(' ; ');
-    const quand = `${dateLongue(l, e.prochaine)}${e.heure_debut ? ', ' + e.heure_debut : ''}`;
-    const infos = [quand, lieu, trajet].filter(Boolean).join(', ');
+    const echeance = !!e.date_limite && (e.type === 'appel' || e.type === 'financement');
+    const quand = echeance ? t('agenda.appel_limite_titre', { date: dateLongue(l, e.date_limite!) }) : `${dateLongue(l, e.prochaine)}${e.heure_debut ? ', ' + e.heure_debut : ''}`;
+    const infos = echeance ? [quand, estRevue(e) ? t('type.appel_revue') : t('type.' + e.type)].join(', ') : [quand, lieu, trajet].filter(Boolean).join(', ');
     return {
       html: `<p style="${P}"><span style="color:#5b6560">${echapper(infos)}</span></p>
 <p style="${P}"><a href="${echapper(e.lien)}" style="color:#2a4c9b;font-weight:600">${echapper(e.titre)}</a></p>
 ${e.intervenants ? `<p style="${P}">${echapper(e.intervenants)}</p>` : ''}
-${e.date_limite ? `<p style="${P}"><strong>${echapper(t('agenda.date_limite', { date: dateLongue(l, e.date_limite) }))}</strong></p>` : ''}
 <p style="${P}">${echapper(acces)}</p>
 <p style="margin:0 0 20px;font-size:14px;color:#5b6560">${echapper(raison)}</p>`,
-      texte: [infos, e.titre, acces, e.intervenants, e.date_limite ? t('agenda.date_limite', { date: dateLongue(l, e.date_limite) }) : '', raison, e.lien]
+      texte: [infos, e.titre, acces, e.intervenants, raison, e.lien]
         .filter(Boolean).join(String.fromCharCode(10)) + String.fromCharCode(10),
     };
   };

@@ -163,3 +163,6 @@ table.cal span.point { display: block; font-size: 13px; line-height: 1.25; margi
 @media (max-width: 600px) { .heure-m { display: list-item; } }
 .filtres-rapides { margin: 0 0 16px; }
 .filtres-rapides fieldset { margin: 0; }
+
+table.cal span.point.limite { color: var(--erreur); font-style: italic; }
+.filtres-rapides .choix-ligne { align-items: center; }

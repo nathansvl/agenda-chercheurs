@@ -9,9 +9,10 @@ export const POST: APIRoute = async (ctx) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return ctx.redirect('/?erreur');
   // S7 : au plus 3 liens par adresse en 15 minutes (la clé est un haché, jamais l'adresse en clair).
   const cle = 'lien:' + crypto.createHash('sha256').update(email).digest('hex');
-  const local = (process.env.AUTH_LIMITE_LOCALE ?? import.meta.env.AUTH_LIMITE_LOCALE) === 'large';
-  const permis = local || (await pool('role_app').query("select app.autoriser($1, 3, interval '15 minutes') ok", [cle])).rows[0].ok;
+  const permis = (await pool('role_app').query("select app.autoriser($1, 3, interval '15 minutes') ok", [cle])).rows[0].ok;
   if (!permis) return ctx.redirect('/?trop');
+  // Un nouveau lien annule les précédents encore valides pour cette adresse.
+  await pool('role_auth').query(`delete from verification where value like $1`, ['%"email":' + JSON.stringify(email) + '%']);
   try {
     await auth.api.signInMagicLink({
       body: { email, callbackURL: '/agenda', newUserCallbackURL: '/bienvenue', errorCallbackURL: '/?lien-expire', metadata: { langue: ctx.locals.langue } } as any,
