@@ -33,6 +33,10 @@ const boutons = appel
   ? [['interesse', 'agenda.interesse'], ['jyvais', 'type.appel_soumettre'], ['pas_pour_moi', 'agenda.pas_pour_moi']] as const
   : [['interesse', 'agenda.interesse'], ['jyvais', 'agenda.jyvais'], ['pas_pour_moi', 'agenda.pas_pour_moi']] as const;
 const idTitre = `t-${e.id}`;
+// K5 (28/11/2026) : la carte sert au moment où l'on se demande comment y aller, dans la fiche, chargée à l'ouverture.
+const depart: [number, number] | null = (Astro.locals as any).depart ?? null;
+const departLibelle: string = (Astro.locals as any).departLibelle ?? '';
+const yAller = !appel && !revue && !e.en_ligne && e.lat != null && e.lon != null;
 const trajet = appel ? '' : e.minutes == null ? '' : e.minutesMax
   ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes, t), max: dureeLisible(e.minutesMax, t) })
   : t('agenda.trajet', { duree: dureeLisible(e.minutes, t) });
@@ -84,6 +88,18 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       {enCours && <li>{t('fiche.en_cours', { date: dateLongue(langue, e.date_fin!) })}</li>}
       {!enCours && futures.length <= 1 && e.date_fin && e.date_fin !== e.date_debut && !appel && <li>{t('agenda.jusqua', { date: dateLongue(langue, e.date_fin) })}</li>}
     </ul>
+    {yAller && (
+      <details class="y-aller" data-lieu-carte data-lat={e.lat} data-lon={e.lon} data-depart={depart ? JSON.stringify(depart) : ''}
+        data-nom-lieu={lieu} data-toi={t('agenda.carte_toi', { lieu: departLibelle || '?' })}>
+        <summary>{t('fiche.y_aller')}</summary>
+        <div class="mini-carte" hidden></div>
+        <p class="y-aller-liens">
+          <a href={`https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lon}#map=15/${e.lat}/${e.lon}`} rel="noopener">{t('fiche.voir_lieu')}</a>
+          {depart && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${depart[1]}%2C${depart[0]}%3B${e.lat}%2C${e.lon}`} rel="noopener">{t('fiche.itineraire_voiture')}</a>}
+          {depart && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${depart[1]}%2C${depart[0]}%3B${e.lat}%2C${e.lon}`} rel="noopener" hidden={(e.minutes ?? 99) > 40}>{t('fiche.itineraire_pied')}</a>}
+        </p>
+      </details>
+    )}
     <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
       <li class:list={{ 'acces-long': prix.length > 40 }}>{prix}</li>
       <li>{visio}</li>

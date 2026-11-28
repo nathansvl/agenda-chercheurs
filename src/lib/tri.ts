@@ -76,6 +76,24 @@ export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; 
   };
 }
 
+/** Carte des trajets (K3, 28/11/2026) : gares réellement atteignables en train depuis le point de départ, avec leur temps
+ *  (horaires SNCF, même calcul que le tri). Sert à dessiner les « anneaux » vrais au lieu de cercles géométriques. */
+export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number; lon: number }, max: number) {
+  const gares = (await c.query('select id, lat, lon from gares')).rows as { id: string; lat: number; lon: number }[];
+  const departs = gares.map(g => ({ g, km: distanceKm(depart, g) })).filter(x => x.km < 20).sort((a, b) => a.km - b.km).slice(0, 3);
+  if (!departs.length) return [];
+  const acces = (km: number) => (km < 1.5 ? 10 : 10 + km * 2);
+  const table = new Map<string, number>();
+  for (const d of departs) {
+    for (const r of (await c.query('select a, minutes from temps_train where de = $1 and minutes <= $2', [d.g.id, max])).rows) {
+      const m = r.minutes + acces(d.km);
+      if (m < (table.get(r.a) ?? Infinity)) table.set(r.a, m);
+    }
+  }
+  const parId = new Map(gares.map(g => [g.id, g]));
+  return [...table].filter(([, m]) => m <= max).map(([id, m]) => { const g = parId.get(id)!; return [Math.round(g.lon * 1e4) / 1e4, Math.round(g.lat * 1e4) / 1e4, Math.round(m)]; });
+}
+
 export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui()) {
   return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,

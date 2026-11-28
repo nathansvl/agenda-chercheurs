@@ -10,9 +10,7 @@
   const impossible = () => { el.hidden = true; const m = document.querySelector('[data-carte-impossible]'); if (m) m.hidden = false; if (pli) pli.open = true; };
   if (!window.maplibregl || !webgl) return impossible();
   const d = el.dataset;
-  const evts = JSON.parse(d.evenements || '[]');
   const depart = JSON.parse(d.depart || 'null');
-  const rayon = Number(d.rayon || 0);
   const echapper = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const reduit = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sombre = () => racine.dataset.theme ? racine.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -55,46 +53,64 @@
     }
   };
 
-  // Cercle (voiture seulement) : redessiné après chaque changement de fond.
-  const ajouterRayon = () => {
-    if (!depart || !rayon || carte.getSource('rayon')) return;
-    const pts = [];
-    for (let i = 0; i <= 64; i++) {
-      const a = (i / 64) * 2 * Math.PI;
-      pts.push([depart[0] + (rayon / (111 * Math.cos(depart[1] * Math.PI / 180))) * Math.cos(a), depart[1] + (rayon / 111) * Math.sin(a)]);
-    }
-    carte.addSource('rayon', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] } } });
-    carte.addLayer({ id: 'rayon', type: 'line', source: 'rayon', paint: { 'line-color': encre(), 'line-width': 1.5, 'line-dasharray': [2, 2] } });
+  // K3 : gares réellement atteignables en train, teintées par leur temps de trajet (horaires SNCF). Elles dessinent les
+  // vrais « anneaux » de temps, déformés par les lignes, là où un cercle mentirait.
+  const gares = JSON.parse(d.gares || '[]');
+  const tMax = Number(d.max || 120), tExc = Number(d.exception || 300);
+  const couleurGare = () => getComputedStyle(racine).getPropertyValue('--t-colloque').trim() || '#2f5bd3';
+  const ajouterGares = () => {
+    if (!gares.length || carte.getSource('gares')) return;
+    carte.addSource('gares', { type: 'geojson', data: { type: 'FeatureCollection', features: gares.map(g => ({ type: 'Feature', properties: { m: g[2] }, geometry: { type: 'Point', coordinates: [g[0], g[1]] } })) } });
+    carte.addLayer({ id: 'gares', type: 'circle', source: 'gares', paint: {
+      'circle-color': couleurGare(),
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 5.5],
+      'circle-opacity': ['case', ['<=', ['get', 'm'], tMax], 0.75, 0.35],
+    } });
   };
-  carte.on('style.load', () => { localiser(); ajouterRayon(); });
+  carte.on('style.load', () => { localiser(); ajouterGares(); });
 
-  // Un bouton par lieu ; ouvre sa bulle au clic, à Entrée ou à Espace.
+  // Une pastille par ville : nom, nombre d'événements et temps de trajet écrits sur la carte ; la bulle liste les événements.
   const bornes = new maplibregl.LngLatBounds();
-  const groupes = new Map();
   const marques = [];
-  for (const e of evts) { const k = e.lat + ',' + e.lon; groupes.set(k, [...(groupes.get(k) || []), e]); }
-  for (const [, liste] of groupes) {
-    const loin = liste.every(e => e.loin);
+  const villes = JSON.parse(d.villes || '[]');
+  const nb = n => n === 1 ? (d.n1 || '1') : String(d.n || '{n}').replace('{n}', n);
+  for (const v of villes) {
     const point = document.createElement('button');
     point.type = 'button';
-    point.className = 'carte-point' + (loin ? ' loin' : '') + (liste.some(e => e.jyvais) ? ' jyvais' : '');
-    point.setAttribute('aria-label', liste.map(e => `${e.titre}, ${e.date}${e.ville ? ', ' + e.ville : ''}`).join(' ; '));
-    if (liste.length > 1) point.textContent = String(liste.length);
-    const html = liste.map(e => `<p><a href="${echapper(e.href)}">${echapper(e.titre)}</a><br><small>${echapper(e.date)}${e.ville ? ', ' + echapper(e.ville) : ''}</small></p>`).join('');
-    const bulle = new maplibregl.Popup({ offset: 12, maxWidth: '300px', className: 'bulle-carte' }).setHTML(html);
-    const marque = new maplibregl.Marker({ element: point }).setLngLat([liste[0].lon, liste[0].lat]).setPopup(bulle).addTo(carte);
+    point.className = 'carte-ville ' + v.bande + (v.jyvais ? ' jyvais' : '');
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = v.n; point.appendChild(n);
+    const nom = document.createElement('span'); nom.className = 'nom'; nom.textContent = v.nom; point.appendChild(nom);
+    if (v.trajet) { const t = document.createElement('span'); t.className = 'duree'; t.textContent = v.trajet; point.appendChild(t); }
+    point.setAttribute('aria-label', v.nom + ', ' + nb(v.n) + (v.trajet ? ', ' + v.trajet : ''));
+    const html = '<p><b>' + echapper(v.nom) + '</b>' + (v.trajet ? ' <small>(' + echapper(v.trajet) + ')</small>' : '') + '</p>'
+      + v.evts.map(e => '<p><a href="' + echapper(e.href) + '">' + echapper(e.titre) + '</a><br><small>' + echapper(e.date) + (e.visio ? ', ' + echapper(d.visio || '') : '') + '</small></p>').join('')
+      + (v.plus ? '<p><small>' + echapper(String(d.plus || '').replace('{n}', v.plus)) + '</small></p>' : '');
+    const bulle = new maplibregl.Popup({ offset: 16, maxWidth: '320px', className: 'bulle-carte' }).setHTML(html);
+    const marque = new maplibregl.Marker({ element: point, anchor: 'left', offset: [-14, 0] }).setLngLat([v.lon, v.lat]).setPopup(bulle).addTo(carte);
     marques.push(marque);
-    // Souris : on ouvre ici. Clavier (Entrée, Espace) : MapLibre ouvre déjà la bulle ; le clic simulé (detail = 0) est ignoré.
     point.addEventListener('click', ev => { ev.stopPropagation(); if (ev.detail) marque.togglePopup(); });
-    // A13 : un repère qui reçoit le focus est ramené dans la vue.
     point.addEventListener('focus', () => {
       if (!carte.getBounds().contains(marque.getLngLat())) carte.easeTo({ center: marque.getLngLat(), duration: reduit() ? 0 : 300 });
     });
-    // A11 : tous les points dessinés entrent dans le cadre, proches comme plus loin.
-    bornes.extend([liste[0].lon, liste[0].lat]);
+    bornes.extend([v.lon, v.lat]);
   }
-  // MO7 : les points apparaissent en courte cascade (fondu seul : MapLibre place chaque point par sa propre transformation).
-  if (window.AuxMouvement) [...el.querySelectorAll('.carte-point')].forEach((p, i) => window.AuxMouvement.anim(p, [{ opacity: 0 }, { opacity: 1 }], { d: 300, delai: 150 + Math.min(i, 5) * 40 }));
+  // Étiquettes qui se recouvrent : la plus prioritaire (trajet habituel, puis le plus d'événements) garde son nom et son temps,
+  // les autres ne gardent que leur nombre ; le nom reste dans l'étiquette lue et dans la bulle.
+  const ordre = marques.map((m, i) => ({ m, v: villes[i] })).sort((a, b) => (a.v.bande === 'habituel' ? 0 : 1) - (b.v.bande === 'habituel' ? 0 : 1) || b.v.n - a.v.n);
+  const eviter = () => {
+    const pris = [];
+    for (const { m } of ordre) {
+      const e = m.getElement(); e.classList.remove('compact');
+      const r = e.getBoundingClientRect();
+      const touche = x => !(r.right + 4 < x.left || r.left - 4 > x.right || r.bottom + 2 < x.top || r.top - 2 > x.bottom);
+      // Les noms passent au-dessus des pastilles réduites, jamais l'inverse.
+      if (pris.some(touche)) { e.classList.add('compact'); e.style.zIndex = '1'; pris.push(e.getBoundingClientRect()); }
+      else { e.style.zIndex = '3'; pris.push(r); }
+    }
+  };
+  carte.on('moveend', eviter);
+  carte.once('idle', eviter);
+  if (window.AuxMouvement) [...el.querySelectorAll('.carte-ville')].forEach((p, i) => window.AuxMouvement.anim(p, [{ opacity: 0 }, { opacity: 1 }], { d: 300, delai: 150 + Math.min(i, 5) * 40 }));
 
   // Point de départ : toujours dessiné, au-dessus des points.
   if (depart) {

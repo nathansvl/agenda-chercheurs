@@ -1,59 +1,147 @@
 ---
-// Vue carte (F13 du test d'ergonomie) : ce qui est placé et ce qui ne l'est pas est dit au-dessus de la carte,
-// le point de départ est toujours dessiné, et la même information existe en liste sous la carte.
+// Carte des trajets (K3 + K4, choix de Nathan du 28/11/2026). L'ancienne carte colorait « proche » tout ce qui était dans
+// la liste, visio comprise (Washington en bleu depuis Saint-Étienne), et dézoomait sur le monde pour un seul point lointain.
+// Ici : la couleur dit le vrai temps de trajet, la carte reste centrée sur le point de départ, une pastille par ville porte
+// son nom, son nombre d'événements et son temps de trajet, et les villes au-delà du trajet exceptionnel passent en encart.
+// Au-dessus : les séjours qui valent le déplacement (plusieurs événements dans la même ville la même semaine).
 import type { Trie } from '../lib/tri';
 import type { Profil } from '../lib/profil';
-import { dateLongue } from '../i18n';
+import { garesAtteignables, normaliser } from '../lib/tri';
+import { commeUtilisateur } from '../lib/db';
+import { dureeLisible } from '../lib/lieux';
+import { dateLongue, jourMois } from '../i18n';
 
 interface Props { evenements: Trie[]; profil: Profil; }
 const { evenements, profil } = Astro.props;
-const { t, langue } = Astro.locals;
+const { t, langue, user } = Astro.locals;
 
 const lien = (e: Trie) => `/agenda?vue=${e.zone === 'loin' ? 'loin' : 'liste'}#e-${encodeURIComponent(e.id)}`;
 const places = evenements.filter(e => e.lat != null && e.lon != null && !e.en_ligne);
-const pourCarte = places.map(e => ({ id: e.id, titre: e.titre, date: dateLongue(langue, e.prochaine), lat: e.lat, lon: e.lon, ville: e.ville,
-  loin: e.zone === 'loin', jyvais: e.avis === 'jyvais', href: lien(e) }));
-const horsCarte = evenements.filter(e => e.zone !== 'loin' && !places.includes(e));
-const enLigne = horsCarte.filter(e => e.en_ligne).length;
-const sansLieu = horsCarte.length - enLigne;
-const nbIci = places.filter(e => e.zone !== 'loin').length;
-const nbLoin = places.length - nbIci;
-const rayonKm = profil.transport === 'voiture' ? Math.round(profil.temps_max_min / 60 * 65) : 0;
+const enLigne = evenements.filter(e => e.zone !== 'loin' && e.en_ligne).length;
 const aDepart = profil.depart_lat != null && profil.depart_lon != null;
-const compte = (n: number, cle: string) => n === 1 ? t(cle + '_1') : t(cle, { n });
-const phrase = [
-  nbIci ? compte(nbIci, 'agenda.carte.ici') : t('agenda.carte.ici_0'),
-  nbLoin ? compte(nbLoin, 'agenda.carte.loin') : '',
-  enLigne ? compte(enLigne, 'agenda.carte.en_ligne') : '',
-  sansLieu ? compte(sansLieu, 'agenda.carte.sans_lieu') : '',
+const train = profil.transport !== 'voiture';
+
+type Bande = 'habituel' | 'exception' | 'loin';
+const bande = (m: number | null): Bande => m == null ? 'loin' : m <= profil.temps_max_min ? 'habituel' : m <= profil.temps_exception_min ? 'exception' : 'loin';
+
+// Une pastille par ville (nom normalisé, sinon coordonnées arrondies).
+// minutesMax : haut de la fourchette quand le temps n'est qu'estimé (hors réseau SNCF) ; c'est lui qui classe, pour ne jamais
+// promettre Rome à 4 h.
+type Ville = { cle: string; nom: string; pays: string; lat: number; lon: number; minutes: number | null; minutesMax: number | null; bande: Bande; evts: Trie[] };
+const villes = new Map<string, Ville>();
+for (const e of places) {
+  const cle = e.ville ? normaliser(e.ville) : `${e.lat!.toFixed(2)},${e.lon!.toFixed(2)}`;
+  const v = villes.get(cle) ?? { cle, nom: e.ville || e.lieu || '?', pays: e.pays ?? '', lat: e.lat!, lon: e.lon!, minutes: e.minutes, minutesMax: e.minutesMax, bande: 'loin' as Bande, evts: [] };
+  v.evts.push(e);
+  if (e.minutes != null && (v.minutes == null || e.minutes < v.minutes)) { v.minutes = e.minutes; v.minutesMax = e.minutesMax; }
+  villes.set(cle, v);
+}
+for (const v of villes.values()) { v.bande = bande(v.minutesMax ?? v.minutes); v.evts.sort((a, b) => a.prochaine.localeCompare(b.prochaine)); }
+const toutes = [...villes.values()].sort((a, b) => (a.minutes ?? 1e9) - (b.minutes ?? 1e9));
+const surCarte = aDepart ? toutes.filter(v => v.bande !== 'loin') : toutes;
+const encart = aDepart ? toutes.filter(v => v.bande === 'loin') : [];
+
+// K4 : séjours. Dans une même ville hors de chez soi, au moins deux événements dont les dates tiennent en 7 jours.
+const jours = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 864e5;
+type Sejour = { ville: Ville; evts: Trie[]; du: string; au: string };
+const sejours: Sejour[] = [];
+for (const v of toutes) {
+  if (v.minutes != null && v.minutes < 45) continue;   // sa propre ville : pas un déplacement
+  const ev = v.evts.filter(e => e.type !== 'appel' && e.type !== 'financement');
+  let i = 0;
+  while (i < ev.length) {
+    let j = i;
+    while (j + 1 < ev.length && jours(ev[i].prochaine, ev[j + 1].prochaine) <= 7) j++;
+    if (j > i) { sejours.push({ ville: v, evts: ev.slice(i, j + 1), du: ev[i].prochaine, au: ev[j].prochaine }); i = j + 1; }
+    else i++;
+  }
+}
+sejours.sort((a, b) => b.evts.length - a.evts.length || a.du.localeCompare(b.du));
+const periode = (du: string, au: string) => {
+  if (du === au) return dateLongue(langue, du);
+  const a = jourMois(langue, du), b = jourMois(langue, au);
+  a.jour = String(Number(a.jour)); b.jour = String(Number(b.jour));
+  return a.mois === b.mois ? t('carte2.periode_meme_mois', { de: a.jour, a: b.jour, mois: b.mois }) : t('carte2.periode', { de: `${a.jour} ${a.mois}`, a: `${b.jour} ${b.mois}` });
+};
+const duree = (v: { minutes: number | null; minutesMax: number | null }) => v.minutes == null ? '' : v.minutesMax ? t('agenda.trajet_fourchette', { min: dureeLisible(v.minutes, t), max: dureeLisible(v.minutesMax, t) }) : dureeLisible(v.minutes, t);
+const trajetDe = (v: { minutes: number | null; minutesMax: number | null }) => v.minutes == null ? '' : v.minutesMax ? duree(v) : t(train ? 'carte2.en_train' : 'carte2.en_voiture', { duree: dureeLisible(v.minutes, t) });
+
+// Gares atteignables (train seulement) : le vrai dessin des temps de trajet.
+const gares = aDepart && train && user
+  ? await commeUtilisateur(user.id, c => garesAtteignables(c, { lat: profil.depart_lat!, lon: profil.depart_lon! }, profil.temps_exception_min))
+  : [];
+
+const pourCarte = surCarte.map(v => ({
+  nom: v.nom, lat: v.lat, lon: v.lon, bande: v.bande, n: v.evts.length, trajet: v.minutesMax ? `${dureeLisible(v.minutes!, t)}-${dureeLisible(v.minutesMax, t)}` : v.minutes != null ? dureeLisible(v.minutes, t) : '',
+  jyvais: v.evts.some(e => e.avis === 'jyvais'),
+  evts: v.evts.slice(0, 12).map(e => ({ titre: e.titre, date: dateLongue(langue, e.prochaine), href: lien(e), visio: e.visio === true })),
+  plus: Math.max(0, v.evts.length - 12),
+}));
+const nbHabituel = surCarte.filter(v => v.bande === 'habituel').reduce((s, v) => s + v.evts.length, 0);
+const nbException = surCarte.filter(v => v.bande === 'exception').reduce((s, v) => s + v.evts.length, 0);
+const nbEncart = encart.reduce((s, v) => s + v.evts.length, 0);
+const sansLieu = evenements.filter(e => e.zone !== 'loin' && !e.en_ligne && (e.lat == null || e.lon == null)).length;
+const resume = [
+  t('carte2.resume_habituel', { n: nbHabituel, duree: dureeLisible(profil.temps_max_min, t) }),
+  nbException ? t('carte2.resume_exception', { n: nbException, duree: dureeLisible(profil.temps_exception_min, t) }) : '',
+  nbEncart ? t('carte2.resume_loin', { n: nbEncart }) : '',
+  enLigne ? t('carte2.resume_en_ligne', { n: enLigne }) : '',
+  sansLieu ? t('carte2.resume_sans_lieu', { n: sansLieu }) : '',
 ].filter(Boolean);
-const triees = [...places].sort((a, b) => a.prochaine.localeCompare(b.prochaine));
 ---
 <div class="vue-carte">
-  <p class="carte-resume" role="status">
-    {phrase.join(' ; ')}.
-    {horsCarte.length > 0 && <> <a href="/agenda?vue=liste">{t('agenda.carte.voir_liste')}</a></>}
-  </p>
-  <p class="note carte-legende">
-    <span class="leg-item"><span class="leg leg-pres" aria-hidden="true"></span>{t('agenda.carte.leg_pres')}</span>
-    <span class="leg-item"><span class="leg leg-loin" aria-hidden="true"></span>{t('agenda.carte.leg_loin')}</span>
-    {aDepart && <span class="leg-item"><span class="leg leg-depart" aria-hidden="true"></span>{t('agenda.carte.leg_depart', { lieu: profil.depart_libelle || '?' })}</span>}
-    {rayonKm > 0 && <span class="leg-item">{t('agenda.carte.cercle')}</span>}
-  </p>
-  {!aDepart && <p class="note">{t('agenda.carte.sans_depart')} <a href="/reglages">{t('nav.reglages')}</a></p>}
-  {/* A12 : la carte n'apparaît que si le navigateur sait la dessiner (carte.js) ; sinon la liste est ouverte d'office. */}
+  {sejours.length > 0 && (
+    <section class="sejours" aria-labelledby="titre-sejours">
+      <h2 id="titre-sejours">{t('carte2.sejours_titre')}</h2>
+      <p class="note">{t('carte2.sejours_aide')}</p>
+      <ul role="list" class="sejours-liste">
+        {sejours.slice(0, 6).map(s => (
+          <li class="sejour">
+            <p class="sejour-tete"><b>{s.ville.nom}</b>, {periode(s.du, s.au)}{t('ponct.deux_points')}{t('carte2.n_evenements', { n: s.evts.length })}
+              {s.ville.minutes != null && <span class="note"> ({trajetDe(s.ville)})</span>}</p>
+            <ul role="list">{s.evts.map(e => <li><a href={lien(e)}>{e.titre}</a> <span class="note">{dateLongue(langue, e.prochaine)}</span></li>)}</ul>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <p class="carte-resume" role="status">{resume.join(' ; ')}. <a href="/agenda?vue=liste">{t('agenda.carte.voir_liste')}</a></p>
+  {aDepart ? (
+    <p class="note carte-legende">
+      <span class="leg-item"><span class="leg leg-habituel" aria-hidden="true"></span>{t('carte2.leg_habituel', { duree: dureeLisible(profil.temps_max_min, t) })}</span>
+      <span class="leg-item"><span class="leg leg-exception" aria-hidden="true"></span>{t('carte2.leg_exception', { duree: dureeLisible(profil.temps_exception_min, t) })}</span>
+      {gares.length > 0 && <span class="leg-item"><span class="leg leg-gare" aria-hidden="true"></span>{t('carte2.leg_gares')}</span>}
+      <span class="leg-item"><span class="leg leg-depart" aria-hidden="true"></span>{t('agenda.carte.leg_depart', { lieu: profil.depart_libelle || '?' })}</span>
+    </p>
+  ) : <p class="note">{t('agenda.carte.sans_depart')} <a href="/reglages#trajet">{t('nav.reglages')}</a></p>}
   <noscript><p class="message">{t('agenda.carte.sans_carte')}</p></noscript>
   <p class="message" hidden data-carte-impossible>{t('agenda.carte.sans_carte')}</p>
-  <div id="carte" hidden role="region" aria-label={t('agenda.carte.nom')} data-evenements={JSON.stringify(pourCarte)}
-    data-depart={JSON.stringify(aDepart ? [profil.depart_lon, profil.depart_lat] : null)} data-rayon={rayonKm}
-    data-toi={t('agenda.carte_toi', { lieu: profil.depart_libelle || '?' })}
+  <div id="carte" hidden role="region" aria-label={t('agenda.carte.nom')} data-villes={JSON.stringify(pourCarte)} data-gares={JSON.stringify(gares)}
+    data-depart={JSON.stringify(aDepart ? [profil.depart_lon, profil.depart_lat] : null)}
+    data-max={profil.temps_max_min} data-exception={profil.temps_exception_min}
+    data-toi={t('agenda.carte_toi', { lieu: profil.depart_libelle || '?' })} data-visio={t('carte2.aussi_visio')} data-plus={t('carte2.et_plus')}
+    data-n1={t('carte2.n_evenements_1')} data-n={t('carte2.n_evenements')}
     data-nom={t('agenda.carte.nom')} data-zoom-plus={t('agenda.carte.zoom_plus')} data-zoom-moins={t('agenda.carte.zoom_moins')}
     data-fermer={t('agenda.carte.fermer')} data-credits={t('agenda.carte.credits')}></div>
-  {triees.length > 0 && (
-    <details class="carte-liste" open data-carte-liste>
-      <summary>{t('agenda.carte.liste', { n: triees.length })}</summary>
+
+  {encart.length > 0 && (
+    <section class="encart-loin" aria-labelledby="titre-encart">
+      <h2 id="titre-encart">{t('carte2.encart_titre', { duree: dureeLisible(profil.temps_exception_min, t) })}</h2>
       <ul role="list">
-        {triees.map(e => <li><a href={lien(e)}>{e.titre}</a> <span class="note">{dateLongue(langue, e.prochaine)}{e.ville ? `, ${e.ville}` : ''}{e.zone === 'loin' ? `, ${t('agenda.carte.leg_loin')}` : ''}</span></li>)}
+        {encart.map(v => (
+          <li><b>{v.nom}</b>{t('ponct.deux_points')}{v.evts.slice(0, 3).map((e, i) => <>{i > 0 && ', '}<a href={lien(e)}>{e.titre}</a> <span class="note">({dateLongue(langue, e.prochaine)})</span></>)}{v.evts.length > 3 && <span class="note"> {t('carte2.et_plus', { n: v.evts.length - 3 })}</span>}</li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {surCarte.length > 0 && (
+    <details class="carte-liste" open data-carte-liste>
+      <summary>{t('carte2.villes_liste', { n: surCarte.length })}</summary>
+      <ul role="list">
+        {surCarte.map(v => <li><b>{v.nom}</b> <span class="note">{trajetDe(v)}{v.minutes != null ? ', ' : ''}{v.evts.length === 1 ? t('carte2.n_evenements_1') : t('carte2.n_evenements', { n: v.evts.length })}</span>
+          <ul role="list">{v.evts.map(e => <li><a href={lien(e)}>{e.titre}</a> <span class="note">{dateLongue(langue, e.prochaine)}</span></li>)}</ul></li>)}
       </ul>
     </details>
   )}
@@ -61,3 +149,27 @@ const triees = [...places].sort((a, b) => a.prochaine.localeCompare(b.prochaine)
   <script is:inline src="/vendor/maplibre-gl.js"></script>
   <script is:inline src="/carte.js"></script>
 </div>
+<style>
+  .sejours { border: 2px solid var(--encre); padding: 16px; margin-block: 0 24px; background: var(--carte); }
+  .sejours h2 { margin: 0 0 4px; font-size: 1.25rem; }
+  .sejours-liste { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 14px; }
+  .sejour-tete { margin: 0 0 4px; }
+  .sejour ul, .encart-loin ul, .carte-liste ul ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+  .encart-loin { margin-block: 16px; }
+  .encart-loin h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  .encart-loin > ul { list-style: none; padding: 0; gap: 8px; }
+  .carte-liste > ul { list-style: none; padding: 0; }
+  :global(.leg-habituel) { background: var(--encre); border-radius: 50%; }
+  :global(.leg-exception) { background: var(--papier); border: 2px solid var(--encre); border-radius: 50%; }
+  :global(.leg-gare) { inline-size: 6px !important; block-size: 6px !important; border-radius: 50%; background: var(--t-colloque); opacity: .6; }
+  :global(.carte-ville) { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border: 2px solid var(--encre); background: var(--encre); color: var(--papier);
+    font: 700 .8125rem/1.1 var(--sans); cursor: pointer; white-space: nowrap; min-block-size: 30px; }
+  :global(.carte-ville.exception) { background: var(--papier); color: var(--encre); }
+  :global(.carte-ville .n) { display: inline-grid; place-items: center; min-inline-size: 22px; block-size: 22px; padding: 0 4px; background: var(--papier); color: var(--encre); }
+  :global(.carte-ville.exception .n) { background: var(--encre); color: var(--papier); }
+  :global(.carte-ville .duree) { font-weight: 400; opacity: .85; }
+  :global(.carte-ville.compact) { padding-inline-end: 3px; gap: 0; }
+  :global(.carte-ville.compact .nom), :global(.carte-ville.compact .duree) { display: none; }
+  :global(.carte-ville.jyvais) { box-shadow: 0 0 0 3px var(--t-seminaire); }
+  :global(.carte-ville:focus-visible) { outline: 3px solid var(--surligneur, var(--encre)); outline-offset: 2px; }
+</style>

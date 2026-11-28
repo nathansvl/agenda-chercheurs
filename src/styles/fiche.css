@@ -141,3 +141,12 @@ details.question .qui-repond { margin: 8px 0 12px; }
 }
 @keyframes fiche-apparait { from { opacity: 0; } }
 @keyframes fiche-glisse { from { opacity: 0; transform: translateY(12px); } }
+
+/* K5 : Comment y aller (28/11/2026) */
+.y-aller { margin-block: 4px 8px; }
+.y-aller > summary { cursor: pointer; font-weight: 600; min-block-size: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.mini-carte { block-size: 180px; max-inline-size: 520px; border: 2px solid var(--encre); margin-block: 4px 8px; }
+.y-aller-liens { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+.y-aller-liens a { min-block-size: 44px; display: inline-flex; align-items: center; }
+.mini-lieu { inline-size: 16px; block-size: 16px; background: var(--encre); border: 3px solid var(--papier); border-radius: 50%; box-shadow: 0 0 0 1px var(--encre); }
+.mini-depart { inline-size: 11px; block-size: 11px; background: var(--encre); border: 2px solid var(--surligneur, #ffd400); transform: rotate(45deg); }
