@@ -10,6 +10,8 @@ import { LANGUES, NOMS_LANGUES } from '../i18n';
 import Question from './Question.astro';
 import QuestionsExternes from './QuestionsExternes.astro';
 import ChampEtiquettes from './ChampEtiquettes.astro';
+import { textesProfil } from '../lib/textes-profil';
+import '../styles/profil.css';
 
 type Section = 'bienvenue' | 'sujets' | 'trajet' | 'mail' | 'compte';
 interface Props {
@@ -25,15 +27,7 @@ const types = p?.types ?? TYPES_DEFAUT;
 const bienvenue = section === 'bienvenue';
 const avec = (s: Section) => bienvenue || section === s;
 const idForm = `profil-${section}`;
-const textes = {
-  liste: t('compte.liste'), loin: t('compte.loin'), masques: t('compte.masques'), zero: t('compte.zero'), zero_brouillon: t('compte.zero_brouillon'),
-  voisins: t('compte.voisins'), voisins_aucun: t('compte.voisins_aucun'), ajouter: t('etiq_saisie.ajouter'), retirer: t('etiq_saisie.retirer'),
-  ajoute: t('etiq_saisie.ajoute'), retire: t('etiq_saisie.retire'), deja: t('etiq_saisie.deja'), vide: t('etiq_saisie.liste_vide'),
-  nom_avenir: t('compte.nom_avenir'), nom_passe: t('compte.nom_passe'), nom_inconnu: t('compte.nom_inconnu'), nom_vague: t('profil.nom_vague'),
-  calcul: t('compte.calcul'), non_enregistre: t('profil.non_enregistre'), enregistrement: t(bienvenue || section === 'sujets' ? 'profil.enregistrement_sujets' : 'profil.enregistrement'),
-  lieu_retenu: t('profil.lieu_retenu'), lieu_introuvable: t('profil.depart_introuvable'), lieu_cherche: t('profil.lieu_cherche'),
-  ajouter_voisin: t('vide.ajouter_sujet'), noms_connus: t('compte.noms_connus'),
-};
+const textes = textesProfil(t, bienvenue || section === 'sujets');
 const detailSujet = (m: string) => {
   const c = comptes?.sujets[m];
   if (!c) return t('compte.zero');
@@ -204,42 +198,3 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
 {bienvenue && <QuestionsExternes fonctions={['mots', 'personnes', 'trajet']} />}
 {section === 'sujets' && <QuestionsExternes fonctions={['mots', 'personnes']} />}
 {section === 'trajet' && <QuestionsExternes fonctions={['trajet']} />}
-
-<style is:global>
-  .form-profil .affiner { margin-block-start: 28px; border-block-start: 2px solid var(--filet); padding-block-start: 12px; }
-  .form-profil .affiner > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 10px; list-style: none; }
-  .form-profil .affiner > summary::-webkit-details-marker { display: none; }
-  .form-profil .affiner > summary::before { content: "+"; display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; border: 2px solid currentColor; font-weight: 700; line-height: 1; }
-  .form-profil .affiner[open] > summary::before { content: "−"; }
-  .envoi-profil { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block-start: 24px; }
-  .envoi-profil .bouton { margin-block-start: 0; }
-  .etat-envoi { color: var(--gris); font-size: .875rem; }
-  .ok-envoi { display: inline-flex; align-items: center; gap: 8px; color: var(--encre); font-weight: 600; }
-  .ok-envoi::before { content: ""; inline-size: .7em; block-size: .38em; border-inline-start: 2.5px solid currentColor; border-block-end: 2.5px solid currentColor; transform: translateY(-2px) rotate(-45deg); }
-  .aides-profil { display: grid; gap: 4px; margin-block-start: 16px; }
-
-  /* Étiquettes (F03) */
-  .champ-etiquettes.actif textarea, .champ-etiquettes.actif ul[data-serveur] { display: none; }
-  .etiquettes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; max-width: 560px; }
-  .etiquettes:empty { display: none; }
-  .etq { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; padding: 8px 8px 8px 12px; border: 2px solid var(--encre); background: var(--carte); }
-  .etq-texte { font-weight: 700; overflow-wrap: anywhere; }
-  .etq-compte { grid-column: 1; font-size: .875rem; color: var(--gris); }
-  .etq-compte.zero { color: var(--erreur); }
-  .etq-retirer { grid-row: 1 / span 2; grid-column: 2; inline-size: 44px; block-size: 44px; border: 0; background: transparent; color: var(--encre); font: 700 1.375rem/1 var(--sans); cursor: pointer; }
-  .etq-retirer:hover { background: var(--filet); }
-  .etq-voisins { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: .875rem; color: var(--gris); }
-  .etq-voisins button { font: 600 .875rem/1 var(--sans); color: var(--encre); background: var(--papier); border: 1.5px solid var(--encre); padding: 0 10px; min-height: 36px; cursor: pointer; }
-  .etq-saisie { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; max-width: 560px; }
-  .etq-saisie input { flex: 1 1 220px; }
-  .etq-saisie .bouton { margin-block-start: 0; }
-  @media (prefers-reduced-motion: no-preference) {
-    .etq.nouvelle { animation: etq-arrive 300ms cubic-bezier(.3,0,.2,1); }
-    .ok-envoi, .suite-envoi { animation: etq-arrive 320ms cubic-bezier(.3,0,.2,1); }
-    .form-profil .affiner[open] > :not(summary) { animation: etq-fondu 300ms cubic-bezier(.3,0,.2,1); }
-    .etq-suggestions:not([hidden]) { animation: etq-fondu 220ms cubic-bezier(.3,0,.2,1); }
-  }
-  @keyframes etq-arrive { from { opacity: 0; transform: translateY(8px); } }
-  @keyframes etq-fondu { from { opacity: 0; } }
-  .suite-envoi { font-weight: 600; }
-</style>

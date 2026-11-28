@@ -1,26 +1,248 @@
 ---
+// Accueil pas à pas (demande de Nathan du 28/11/2026) : un réglage par écran, chacun peut être passé.
+// Passer un écran ne perd rien : il est nommé à l'arrivée sur l'agenda, avec un lien vers les réglages.
+// Sans JavaScript, chaque écran est un formulaire ordinaire ; « Passer » est un simple lien.
 import Page from '../layouts/Page.astro';
-import FormProfil from '../components/FormProfil.astro';
-import { profilDe, enregistrerProfil, type Profil } from '../lib/profil';
+import ChampEtiquettes from '../components/ChampEtiquettes.astro';
+import AjoutCalendrier from '../components/AjoutCalendrier.astro';
+import Question from '../components/Question.astro';
+import QuestionsExternes from '../components/QuestionsExternes.astro';
+import { profilDe, enregistrerProfil, TYPES, TYPES_DEFAUT, TEMPS, type Profil } from '../lib/profil';
+import { commeUtilisateur } from '../lib/db';
+import { pontsProposes } from '../lib/ponts';
+import { dureeLisible } from '../lib/lieux';
+import { textesProfil } from '../lib/textes-profil';
+import { nomDiscipline } from '../i18n';
+import '../styles/profil.css';
 
-const { t, user } = Astro.locals;
+const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
+
+const ORDRE = ['sujets', 'personnes', 'ponts', 'trajet', 'formats', 'eviter', 'mail', 'calendrier'] as const;
+type Etape = typeof ORDRE[number];
+// Écran des réglages où se retrouve chaque écran passé.
+const ANCRE: Record<Etape, string> = { sujets: 'sujets', personnes: 'sujets', ponts: 'ponts', trajet: 'trajet', formats: 'trajet', eviter: 'sujets', mail: 'mail', calendrier: 'abonnement' };
+
+const url = Astro.url;
+const passes = (url.searchParams.get('passe') ?? '').split(',').filter((x): x is Etape => (ORDRE as readonly string[]).includes(x));
 let erreur = '';
 let brouillon: Profil | null = null;
-if (Astro.request.method === 'POST') {
-  const r = await enregistrerProfil(user.id, await Astro.request.formData());
-  if (r.ok) return Astro.redirect('/agenda?bienvenue');
-  erreur = t('profil.depart_introuvable');
-  brouillon = r.brouillon;   // la saisie est réaffichée telle quelle : rien n'est perdu
+
+const enBase0 = await profilDe(user.id);
+if (Astro.request.method === 'GET' && !url.searchParams.has('etape') && enBase0?.onboarding_fini) return Astro.redirect('/agenda');
+
+// Les ponts n'existent qu'une fois les sujets enregistrés : l'écran n'apparaît que s'il a quelque chose à montrer.
+const pontsDe = async (p: Profil | null) => p ? await commeUtilisateur(user.id, c => pontsProposes(c, user.id, p.mots, p.discipline)) : [];
+const etapesDe = (nbPonts: number) => ORDRE.filter(e => e !== 'ponts' || nbPonts > 0);
+
+const lienAgenda = (liste: Etape[]) => '/agenda?bienvenue' + (liste.length ? '&passe=' + [...new Set(liste)].join(',') : '');
+const lienEtape = (e: Etape, liste: Etape[]) => `/bienvenue?etape=${e}` + (liste.length ? '&passe=' + [...new Set(liste)].join(',') : '');
+
+const demandee = String(url.searchParams.get('etape') ?? 'sujets');
+let etape: Etape = (ORDRE as readonly string[]).includes(demandee) ? demandee as Etape : 'sujets';
+
+async function finir(liste: Etape[]) {
+  // Un profil existe toujours en arrivant sur l'agenda, même si tout a été passé.
+  if (!(await profilDe(user!.id))) { const f = new FormData(); f.set('langue', langue); await enregistrerProfil(user!.id, f); }
+  return Astro.redirect(lienAgenda(liste));
 }
-const profil = brouillon ?? await profilDe(user.id);
-if (profil?.onboarding_fini && Astro.request.method === 'GET') return Astro.redirect('/agenda');
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  if (f.get('action') === 'tout_passer') {
+    const p = await profilDe(user.id);
+    const etapes = etapesDe((await pontsDe(p)).length);
+    const i = etapes.indexOf(etape);
+    return await finir([...passes, ...etapes.slice(Math.max(0, i))]);
+  }
+  const r = await enregistrerProfil(user.id, f);
+  if (r.ok) {
+    const p = await profilDe(user.id);
+    const etapes = etapesDe((await pontsDe(p)).length);
+    const suivante = etapes[etapes.indexOf(etape) + 1];
+    return suivante ? Astro.redirect(lienEtape(suivante, passes)) : await finir(passes);
+  }
+  erreur = t('profil.depart_introuvable');
+  brouillon = r.brouillon;
+}
+
+const enBase = await profilDe(user.id);
+const p = brouillon ?? enBase;
+const ponts = await pontsDe(enBase);
+const etapes = etapesDe(ponts.length);
+if (!etapes.includes(etape)) etape = etapes[etapes.indexOf('trajet')];
+const rang = etapes.indexOf(etape);
+const suivante = etapes[rang + 1];
+const precedente = etapes[rang - 1];
+const lienPasser = suivante ? lienEtape(suivante, [...passes, etape]) : lienAgenda([...passes, etape]);
+const types = p?.types ?? TYPES_DEFAUT;
+const textes = JSON.stringify(textesProfil(t, etape === 'sujets'));
+const action = `/bienvenue?etape=${etape}` + (passes.length ? '&passe=' + passes.join(',') : '');
+const dernier = !suivante;
+const boutonSuite = dernier ? t('onb.terminer') : t('onb.continuer');
+const titre = t(`onb.${etape}.titre`);
+const intros: Record<Etape, string> = {
+  sujets: t('onb.sujets.intro'), personnes: t('onb.personnes.intro'), ponts: t('profil.ponts_aide'), trajet: t('onb.trajet.intro'),
+  formats: t('onb.formats.intro'), eviter: t('onb.eviter.intro'), mail: t('reglages.mail_aide'), calendrier: t('onb.calendrier.intro'),
+};
 ---
-<Page titre={t('profil.titre_bienvenue')}>
-  <h1>{t('profil.titre_bienvenue')}</h1>
-  <p class="chapeau">{t('profil.intro_bienvenue')}</p>
-  <p class="note">{t('profil.couverture_courte')} <a href="/sources">{t('nav.sources')}</a></p>
-  {erreur && <p class="message erreur" role="alert" tabindex="-1" data-focus>{erreur}</p>}
-  <FormProfil profil={profil} action="/bienvenue" section="bienvenue" />
+<Page titre={`${titre} | ${t('profil.titre_bienvenue')}`}>
+  <div class="onb">
+    <p class="onb-etape">{t('onb.etape', { n: rang + 1, total: etapes.length })}</p>
+    <ol class="onb-barre" role="list" aria-label={t('onb.progression')}>
+      {etapes.map((e, i) => <li class:list={[i < rang && 'fait', i === rang && 'ici', passes.includes(e) && 'passe']} aria-current={i === rang ? 'step' : undefined}><span class="sr">{t(`onb.${e}.titre`)}</span></li>)}
+    </ol>
+    <h1 data-focus tabindex="-1">{titre}</h1>
+    <p class="chapeau">{intros[etape]}</p>
+    {etape === 'sujets' && <p class="note">{t('profil.couverture_courte')} <a href="/sources">{t('nav.sources')}</a></p>}
+    {erreur && <p class="message erreur" role="alert" tabindex="-1" data-focus>{erreur}</p>}
+
+    {etape === 'ponts' ? (
+      <form method="post" action="/api/ponts" class="form-profil">
+        <input type="hidden" name="retour" value={suivante ? lienEtape(suivante, passes) : lienAgenda(passes)}>
+        {Object.entries(Object.groupBy(ponts, x => x.mot_source)).map(([source, liste]) => (
+          <fieldset class="onb-ponts">
+            <legend>{source}</legend>
+            <div class="choix-liste">
+              {liste!.map(x => <label><input type="checkbox" name="pont" value={x.id} checked={x.garde}><span><span lang="fr">{x.equivalent}</span> <span class="note">({nomDiscipline(t, x.discipline)})</span></span></label>)}
+            </div>
+            <input type="hidden" name="vus" value={liste!.map(x => x.id).join(',')}>
+          </fieldset>
+        ))}
+        <div class="onb-actions"><button class="bouton" type="submit">{boutonSuite}</button><a class="onb-passer" href={lienPasser}>{t('onb.passer')}</a></div>
+      </form>
+    ) : etape === 'calendrier' ? (
+      <>
+        <AjoutCalendrier retour={action} />
+        <div class="onb-actions"><a class="bouton" href={lienAgenda(passes)}>{t('onb.terminer')}</a><a class="onb-passer" href={lienAgenda([...passes, 'calendrier'])}>{t('onb.passer')}</a></div>
+      </>
+    ) : (
+      <form method="post" action={action} class="form-profil" data-profil={etape} data-textes={textes} novalidate>
+        <input type="hidden" name="section" value={etape}>
+        {etape === 'sujets' && (
+          <>
+            <input type="hidden" name="langue" value={langue}>
+            <label class="champ" for="discipline">{t('profil.discipline')}</label>
+            <p class="aide" id="aide-discipline">{t('profil.discipline_aide')}</p>
+            <input id="discipline" name="discipline" type="text" value={p?.discipline ?? ''} aria-describedby="aide-discipline" maxlength="120">
+            <ChampEtiquettes id="mots" genre="sujets" label={t('profil.mots')} aide={t('profil.mots_aide_etiquettes')} valeurs={p?.mots ?? []} />
+          </>
+        )}
+        {etape === 'personnes' && (
+          <>
+            <ChampEtiquettes id="suivies" genre="noms" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []} />
+            <p class="note">{t('profil.personnes_promesse')}</p>
+          </>
+        )}
+        {etape === 'trajet' && (
+          <>
+            <label class="champ" for="depart">{t('profil.depart')}</label>
+            <p class="aide" id="aide-depart">{t('profil.depart_aide')}</p>
+            <input id="depart" name="depart" type="text" value={p?.depart_libelle ?? ''} aria-describedby="aide-depart etat-depart" maxlength="120" autocomplete="address-level2" data-depart>
+            <p class="compte" id="etat-depart" role="status" aria-live="polite" data-etat-depart>{p?.depart_libelle ? t('profil.depart_retenu', { lieu: p.depart_libelle }) : ''}</p>
+            <fieldset>
+              <legend>{t('profil.transport')}</legend>
+              <div class="choix-ligne">
+                {(['train', 'voiture', 'les_deux'] as const).map(x => <label><input type="radio" name="transport" value={x} checked={(p?.transport ?? 'train') === x}>{t('profil.transport.' + x)}</label>)}
+              </div>
+            </fieldset>
+            <label class="champ" for="temps_max">{t('profil.temps')}</label>
+            <select id="temps_max" name="temps_max">
+              {TEMPS.slice(0, 7).map(m => <option value={m} selected={(p?.temps_max_min ?? 120) === m}>{dureeLisible(m, t)}</option>)}
+            </select>
+            <label class="champ" for="temps_exception">{t('profil.temps_exception')}</label>
+            <select id="temps_exception" name="temps_exception">
+              {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m, t)}</option>)}
+            </select>
+          </>
+        )}
+        {etape === 'formats' && (
+          <>
+            <fieldset>
+              <legend>{t('profil.format')}</legend>
+              <div class="choix-ligne">
+                {(['les_deux', 'sur_place', 'visio'] as const).map(x => <label><input type="radio" name="format" value={x} checked={(p?.format ?? 'les_deux') === x}>{t('profil.format.' + x)}</label>)}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>{t('profil.types')}</legend>
+              <input type="hidden" name="types_presents" value="1">
+              <div class="choix-liste">
+                {TYPES.map(x => <label><input type="checkbox" name="types" value={x} checked={types.includes(x)}>{t('type.' + x)}</label>)}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>{t('profil.curiosite')}</legend>
+              <div class="choix-ligne">
+                {[0, 1, 2].map(n => <label><input type="radio" name="curiosite" value={n} checked={(p?.curiosite ?? 1) === n}>{t('profil.curiosite.' + n)}</label>)}
+              </div>
+            </fieldset>
+          </>
+        )}
+        {etape === 'eviter' && (
+          <>
+            <ChampEtiquettes id="eviter" label={t('profil.eviter')} aide={t('profil.eviter_aide_etiquettes')} valeurs={p?.eviter ?? []} />
+            <ChampEtiquettes id="evitees" label={t('profil.personnes_eviter')} aide={t('profil.personnes_eviter_aide_etiquettes')} valeurs={p?.evitees ?? []} />
+          </>
+        )}
+        {etape === 'mail' && (
+          <>
+            <fieldset>
+              <legend>{t('profil.recevoir')}</legend>
+              <div class="choix-ligne">
+                <label><input type="radio" name="recevoir_mail" value="oui" checked={p?.recevoir_mail !== false}>{t('commun.oui')}</label>
+                <label><input type="radio" name="recevoir_mail" value="non" checked={p?.recevoir_mail === false}>{t('commun.non')}</label>
+              </div>
+            </fieldset>
+            <label class="champ" for="jour_mail">{t('profil.jour_mail')}</label>
+            <select id="jour_mail" name="jour_mail">
+              {[1, 2, 3, 4, 5, 6, 7].map(j => <option value={j} selected={(p?.jour_mail ?? 1) === j}>{new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, j)))}</option>)}
+            </select>
+          </>
+        )}
+        <div class="onb-actions envoi-profil">
+          <button class="bouton" type="submit">{boutonSuite}</button>
+          <a class="onb-passer" href={lienPasser}>{t('onb.passer')}</a>
+          <span class="etat-envoi" role="status" aria-live="polite" data-etat-envoi></span>
+        </div>
+      </form>
+    )}
+
+    {etape === 'sujets' && <div class="aides-profil"><Question fonction="mots" externe libelle={t('aide.question_mots')} /></div>}
+    {etape === 'personnes' && <div class="aides-profil"><Question fonction="personnes" externe libelle={t('aide.question_personnes')} /></div>}
+    {etape === 'trajet' && <div class="aides-profil"><Question fonction="trajet" externe libelle={t('aide.question_trajet')} /></div>}
+    {etape === 'sujets' && <QuestionsExternes fonctions={['mots']} />}
+    {etape === 'personnes' && <QuestionsExternes fonctions={['personnes']} />}
+    {etape === 'trajet' && <QuestionsExternes fonctions={['trajet']} />}
+
+    <div class="onb-pied">
+      {precedente && <a href={lienEtape(precedente, passes.filter(x => x !== precedente))}><span aria-hidden="true" class="onb-fleche">←</span>{t('onb.precedent')}</a>}
+      {!dernier && (
+        <form method="post" action={action}>
+          <input type="hidden" name="action" value="tout_passer">
+          <button class="lien-bouton" type="submit">{t('onb.passer_tout')}</button>
+        </form>
+      )}
+    </div>
+    <p class="note">{t('onb.passer_note')}</p>
+  </div>
   <script is:inline src="/profil.js" defer></script>
 </Page>
+<style>
+  .onb { max-inline-size: 640px; }
+  .onb-etape { font-weight: 700; font-size: .875rem; letter-spacing: .04em; text-transform: uppercase; margin-block-end: 8px; }
+  .onb-barre { list-style: none; margin: 0 0 24px; padding: 0; display: flex; gap: 4px; }
+  .onb-barre li { flex: 1; block-size: 6px; background: var(--filet); }
+  .onb-barre li.fait { background: var(--encre); }
+  .onb-barre li.fait.passe { background: repeating-linear-gradient(90deg, var(--encre) 0 4px, transparent 4px 8px); }
+  .onb-barre li.ici { background: var(--accent, var(--encre)); }
+  .onb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-block-start: 28px; }
+  .onb-actions .bouton { margin-block-start: 0; }
+  .onb-passer { font-weight: 600; color: var(--encre); min-block-size: 44px; display: inline-flex; align-items: center; }
+  .onb-fleche { margin-inline-end: 6px; }
+  .onb-ponts { margin-block: 0 16px; }
+  .onb-ponts legend { font-weight: 700; }
+  .onb-pied { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; margin-block-start: 40px; padding-block-start: 16px; border-block-start: 2px solid var(--filet); }
+  .onb-pied a, .lien-bouton { min-block-size: 44px; display: inline-flex; align-items: center; }
+  .lien-bouton { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--encre); text-decoration: underline; cursor: pointer; }
+</style>

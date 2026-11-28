@@ -17,5 +17,8 @@ export const POST: APIRoute = async (ctx) => {
     for (const id of vus.filter(id => permis.has(id))) await c.query(`insert into ponts_gardes (user_id, pont_id, garde) values ($1,$2,$3) on conflict (user_id, pont_id) do update set garde = $3`, [user.id, id, coches.has(id)]);
     await c.query('select app.recompter_ponts()');
   });
+  const retour = String(f.get('retour') ?? '');
+  // Accueil pas à pas : retour vers l'écran suivant (chemin local seulement).
+  if (retour.startsWith('/bienvenue') && !retour.includes(String.fromCharCode(92))) return ctx.redirect(retour);
   return ctx.redirect('/reglages?ok=ponts#enregistre');
 };

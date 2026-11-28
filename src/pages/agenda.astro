@@ -64,6 +64,9 @@ const nomMois = (k: string) => nomMoisI18n(langue, k);
 
 const cercles = ['france', 'voisins', 'europe', 'monde'];
 const bienvenue = Astro.url.searchParams.has('bienvenue');
+// Écrans de l'accueil pas à pas qui ont été passés : nommés une fois, avec le chemin vers les réglages.
+const ANCRE_ONB: Record<string, string> = { sujets: 'sujets', personnes: 'sujets', ponts: 'ponts', trajet: 'trajet', formats: 'trajet', eviter: 'sujets', mail: 'mail', calendrier: 'abonnement' };
+const passesOnb = (Astro.url.searchParams.get('passe') ?? '').split(',').filter(x => x in ANCRE_ONB);
 const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ecartes=1`);
 // F08 : nombre d'événements affichés dans la vue, annoncé après chaque filtre.
 const visibles = [...new Set([...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu])];
@@ -82,7 +85,8 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
   <h1>{t('agenda.titre')}</h1>
-  {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{t('agenda.bienvenue', { depart: profil.depart_libelle || '?', n: visibles.length + sansLieu.length })}</p>}
+  {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length + sansLieu.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length + sansLieu.length })}
+    {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })} <a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`}>{t('onb.ouvrir_reglages')}</a></>}</p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
     <ul class="vues" role="list">

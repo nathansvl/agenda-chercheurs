@@ -131,8 +131,13 @@
           suggestions.textContent = '';
           var dejaLa = valeurs.map(norm);
           var noms = (j.noms || []).filter(function (n) { return dejaLa.indexOf(norm(n.nom)) < 0; });
-          if (!noms.length) { suggestions.hidden = true; return; }
-          suggestions.appendChild(el('span', '', T.noms_connus));
+          // N'importe quel nom se suit, même absent des programmes : le nom tapé est toujours proposé en premier.
+          var libre = el('button', 'etq-libre', '+ ' + fmt(T.suivre_libre || '{x}', { x: q })); libre.type = 'button';
+          libre.addEventListener('click', function () { input.value = ''; ajouter(q, true); });
+          suggestions.appendChild(libre);
+          if (!noms.length && T.nom_libre) suggestions.appendChild(el('span', 'etq-libre-note', T.nom_libre));
+          if (!noms.length) { suggestions.hidden = false; return; }
+          suggestions.appendChild(el('span', 'etq-connus', T.noms_connus));
           noms.forEach(function (n) {
             var b = el('button', '', '+ ' + n.nom + (n.precision ? ', ' + n.precision : '') + ' (' + fmt(n.avenir ? T.nom_avenir : T.nom_passe, { n: n.avenir || n.total }) + ')');
             b.type = 'button';
