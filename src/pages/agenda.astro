@@ -73,7 +73,9 @@ const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ec
 // F08 : nombre d'événements affichés dans la vue, annoncé après chaque filtre.
 const visibles = [...new Set([...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu])];
 const pourCarte = [...new Set([...suivies, ...principaux, ...ailleurs, ...loin, ...echeances])].filter(e => e.lat != null && e.lon != null && !e.en_ligne);
-const nbVue = vue === 'loin' ? loin.length : vue === 'carte' ? pourCarte.length : vue === 'calendrier' ? visibles.length
+// Carte des trajets : ne compte que ce qui est dessiné (jusqu'au trajet exceptionnel) ; le reste est sous la carte.
+const surLaCarte = profil.depart_lat == null ? pourCarte.length : pourCarte.filter(e => { const m = e.minutesMax ?? e.minutes; return m != null && m <= profil.temps_exception_min; }).length;
+const nbVue = vue === 'loin' ? loin.length : vue === 'carte' ? surLaCarte : vue === 'calendrier' ? visibles.length
   : new Set([...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu]).size;
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
