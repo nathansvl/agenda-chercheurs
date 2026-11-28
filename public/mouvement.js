@@ -86,10 +86,11 @@
       setTimeout(curieux, 1300);
     }
   } catch (e) {}
-  // Clignement de repos, de loin en loin (20 à 40 s), seulement si la page est vue et qu'on n'écrit pas.
-  (function repos() {
-    setTimeout(() => { if (!document.hidden && Date.now() - derniereFrappe > 3000) cligner(); repos(); }, 20000 + Math.random() * 20000);
-  })();
+  // Boucle (demande de Nathan du 28/11/2026) : S1 tout seul, un départ toutes les 3 à 4 s (téléphone compris), le premier
+  // peu après l'arrivée. Jamais onglet caché, pendant une saisie ou une attente (balayage), ni en mouvement réduit (jouer() refuse).
+  (function boucle(delai) {
+    setTimeout(() => { if (!document.hidden && !enCours && Date.now() - derniereFrappe > 1500) { dernierS1 = Date.now(); jouer('s1', S1); } boucle(3000 + Math.random() * 1000); }, delai);
+  })(1300);
   // Changement de thème : un clignement, le temps que les yeux s'habituent (MO11).
   document.addEventListener('theme', () => setTimeout(cligner, 120));
 
