@@ -19,6 +19,7 @@ export const POST: APIRoute = async (ctx) => {
   });
   const retour = String(f.get('retour') ?? '');
   // Accueil pas à pas : retour vers l'écran suivant (chemin local seulement).
-  if (retour.startsWith('/bienvenue') && !retour.includes(String.fromCharCode(92))) return ctx.redirect(retour);
+  // Depuis le 29/11/2026, l'écran des ponts vient en dernier : il mène aussi à l'agenda.
+  if ((retour.startsWith('/bienvenue') || retour.startsWith('/agenda?bienvenue')) && !retour.includes(String.fromCharCode(92))) return ctx.redirect(retour);
   return ctx.redirect('/reglages?ok=ponts#enregistre');
 };

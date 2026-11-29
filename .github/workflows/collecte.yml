@@ -46,6 +46,10 @@ jobs:
       - name: CLACSO
         continue-on-error: true
         run: python collecte/clacso.py clacso.json --deja ids.txt --cache cache-http/clacso.json && node collecte/importer-json.mjs clacso.json --doublons cache-http/doublons.txt
+      - name: Événements sans lieu situés par la ville nommée dans leur texte (gratuit, sans IA)
+        if: always()
+        continue-on-error: true
+        run: node collecte/localiser.mjs
       - run: npx tsx collecte/etiqueter.ts
         if: always()
         env:

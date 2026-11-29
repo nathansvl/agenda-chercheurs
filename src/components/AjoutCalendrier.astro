@@ -14,24 +14,29 @@ const id = 'adresse-agenda-' + Math.random().toString(36).slice(2, 8);
   <p class="ajout-cal-intro">{t('fiche.cal_intro')}</p>
   {liens ? (
     <>
+      <fieldset class="choix-ligne cal-contenu" data-cal-contenu>
+        <legend>{t('cal3.contenu')}</legend>
+        <label><input type="radio" name={`contenu-${id}`} value="choix" checked>{t('cal3.choix')}</label>
+        <label><input type="radio" name={`contenu-${id}`} value="tout">{t('cal3.tout')}</label>
+      </fieldset>
       <ul class="cal-boutons" role="list">
         <li>
-          <a class="bouton" href={liens.google} rel="noopener" data-premier-lien>{t('service.google_agenda')}</a>
+          <a class="bouton" href={liens.google} data-choix={liens.google} data-tout={liens.tout.google} rel="noopener" data-premier-lien>{t('service.google_agenda')}</a>
           <p class="note">{t('fiche.cal_google')}</p>
         </li>
         <li>
-          <a class="bouton" href={liens.apple}>{t('fiche.cal_apple_nom')}</a>
+          <a class="bouton" href={liens.apple} data-choix={liens.apple} data-tout={liens.tout.apple}>{t('fiche.cal_apple_nom')}</a>
           <p class="note">{t('fiche.cal_apple')}</p>
         </li>
         <li>
-          <a class="bouton" href={liens.outlook} rel="noopener">Outlook</a>
-          <p class="note">{t('fiche.cal_outlook')} <a href={liens.outlookPerso} rel="noopener">Outlook.com</a>.</p>
+          <a class="bouton" href={liens.outlook} data-choix={liens.outlook} data-tout={liens.tout.outlook} rel="noopener">Outlook</a>
+          <p class="note">{t('fiche.cal_outlook')} <a href={liens.outlookPerso} data-choix={liens.outlookPerso} data-tout={liens.tout.outlookPerso} rel="noopener">Outlook.com</a>.</p>
         </li>
       </ul>
       <p class="note">{t('fiche.cal_autre')}</p>
       <div class="adresse-agenda">
         <label class="sr" for={id}>{t('fiche.cal_adresse')}</label>
-        <input id={id} type="text" readonly value={liens.adresse} data-adresse>
+        <input id={id} type="text" readonly value={liens.adresse} data-adresse data-choix={liens.adresse} data-tout={liens.tout.adresse}>
         <button class="bouton discret" type="button" style="margin:0" data-copier={id} data-ok={t('profil.copie')} data-echec={t('fiche.cal_copie_echec')}>{t('profil.copier')}</button>
       </div>
       <p class="etat-copie" role="status" aria-live="polite" data-copie-etat></p>

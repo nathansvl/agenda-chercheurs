@@ -34,5 +34,5 @@ const compte = Object.fromEntries((await pool('role_app').query(`select source, 
       </ul>
     </section>
   ))}
-  <p><a href="/signaler">{t('sources.signaler')}</a></p>
+  <p><a href="/signaler?source">{t('sources.signaler')}</a></p>
 </Page>

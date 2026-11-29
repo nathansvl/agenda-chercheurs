@@ -131,5 +131,22 @@
   "onb2.eviter_lien": "Jemand oder ein Wort, das du lieber nicht sehen willst?",
   "accueil2.couverture_test": "Während des Tests deckt der Kalender vor allem die Geistes- und Sozialwissenschaften ab. Für andere Disziplinen startet eine zusätzliche Suche, sobald deine Themen wenig finden.",
   "agenda.gratuit_seulement": "Ohne kostenpflichtige",
-  "analyse.resultat_vide": "Füge ein Thema hinzu, um deinen Kalender zu füllen"
+  "analyse.resultat_vide": "Füge ein Thema hinzu, um deinen Kalender zu füllen",
+  "agenda2.chercher": "Im ganzen Kalender suchen",
+  "agenda2.chercher_exemple": "Suchen: ein Name, ein Ort, ein Wort…",
+  "agenda2.resultats": "Suche: „{q}“",
+  "agenda2.resultats_0": "Keine kommende Veranstaltung enthält diese Wörter.",
+  "agenda2.resultats_1": "1 kommende Veranstaltung im ganzen Kalender (nicht nur deinem).",
+  "agenda2.resultats_n": "{n} kommende Veranstaltungen im ganzen Kalender (nicht nur deinem).",
+  "agenda2.effacer_recherche": "Zurück zu meinem Kalender",
+  "signaler.genre": "Du meldest",
+  "signaler.genre_evenement": "eine Veranstaltung",
+  "signaler.genre_source": "einen ganzen Kalender (Labor, Fachgesellschaft, Ort)",
+  "signaler.titre": "Eine Veranstaltung oder einen Kalender melden",
+  "signaler.intro": "Ein Seminar, eine Tagung oder ein ganzer Kalender, den das Tool noch nicht liest? Füge den Link ein: Die Seite wird jede Woche gelesen, und was sie ankündigt, wird vor dem Vorschlagen geprüft.",
+  "signaler.merci": "Danke. Die Seite wird beim nächsten wöchentlichen Durchgang gelesen, ihre Veranstaltungen werden vor dem Vorschlagen geprüft.",
+  "signaler.lien": "Link zur Seite (Veranstaltung oder Kalender)",
+  "cal3.contenu": "Was dein Kalender erhält",
+  "cal3.choix": "deine „Ich gehe hin“ und „Interessiert mich“",
+  "cal3.tout": "deinen ganzen Kalender"
 }

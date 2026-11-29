@@ -55,3 +55,14 @@
     }
   });
 })();
+
+// Tout l'agenda ou seulement les choix (022) : les liens et l'adresse suivent le bouton coché.
+document.addEventListener('change', function (ev) {
+  var f = ev.target.closest && ev.target.closest('[data-cal-contenu]');
+  if (!f) return;
+  var bloc = f.closest('.ajout-cal'); var tout = ev.target.value === 'tout';
+  bloc.querySelectorAll('[data-choix][data-tout]').forEach(function (x) {
+    var v = tout ? x.getAttribute('data-tout') : x.getAttribute('data-choix');
+    if (x.tagName === 'INPUT') x.value = v; else x.setAttribute('href', v);
+  });
+});

@@ -2,6 +2,8 @@
 import crypto from 'node:crypto';
 import { commeUtilisateur, pool } from './db';
 import { NOM } from './marque';
+import { lireProfil } from './profil';
+import { trier } from './tri';
 
 export const hacher = (jeton: string) => crypto.createHash('sha256').update(jeton).digest('hex');
 
@@ -41,7 +43,11 @@ export function liensAgenda(origine: string, jeton: string) {
   const https = `${origine}/api/agenda/${jeton}.ics`;
   const webcal = https.replace(/^https?/, 'webcal');
   const nom = encodeURIComponent(NOM);
+  const tout = https + '?tout=1', webcalTout = webcal + '?tout=1';
   return {
+    tout: { adresse: tout, google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcalTout)}`, apple: webcalTout,
+      outlook: `https://outlook.office.com/calendar/0/addfromweb?url=${encodeURIComponent(tout)}&name=${nom}`,
+      outlookPerso: `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(tout)}&name=${nom}` },
     adresse: https,
     google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`,
     apple: webcal,
@@ -58,12 +64,30 @@ const plier = (ligne: string) => {
 };
 
 /** Calendrier iCal d'une personne, retrouvée par le haché de son jeton (fonction SECURITY DEFINER côté base). */
-export async function calendrier(jeton: string): Promise<string | null> {
+export async function calendrier(jeton: string, tout = false): Promise<string | null> {
   const c = await pool('role_app').connect();
   try {
     const h = hacher(jeton);
     if (!(await c.query('select app.jeton_valide($1) ok', [h])).rows[0].ok) return null;
     const r = await c.query('select * from app.agenda_par_jeton($1)', [h]);
+    // Tout l'agenda : ce que la liste montre (hors « plus loin », sauf personnes suivies), en plus des choix de la personne.
+    if (tout) {
+      const uid = (await c.query('select app.utilisateur_par_jeton($1) u', [h])).rows[0]?.u as string | undefined;
+      if (uid) {
+        const deja = new Set(r.rows.map((x: any) => x.id));
+        const evts = await commeUtilisateur(uid, async c2 => {
+          const p = await lireProfil(c2, uid);
+          return p ? await trier(c2, p, {}) : [];
+        });
+        for (const e of evts) {
+          if (deja.has(e.id) || e.avis === 'pas_pour_moi') continue;
+          if (e.zone === 'loin' && !e.raisons.some(x => x.genre === 'personne')) continue;
+          r.rows.push({ id: e.id, titre: e.titre, date_debut: e.date_debut, date_fin: e.date_fin, heure_debut: e.heure_debut, heure_fin: e.heure_fin,
+            lieu: e.lieu, ville: e.ville, intervenants: e.intervenants, resume: e.resume, lien: e.lien, type: e.type, date_limite: e.date_limite, propose: true });
+        }
+        r.rows.sort((a: any, b: any) => String(a.date_debut).localeCompare(String(b.date_debut)));
+      }
+    }
     const maintenant = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
     const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${NOM}//FR`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${echapper(NOM)}`, 'X-WR-TIMEZONE:Europe/Paris', 'X-PUBLISHED-TTL:PT6H',
       'BEGIN:VTIMEZONE', 'TZID:Europe/Paris',

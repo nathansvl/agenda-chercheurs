@@ -10,7 +10,7 @@ import QuestionEvenement from '../components/QuestionEvenement.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil } from '../lib/profil';
-import { trier, type Trie } from '../lib/tri';
+import { trier, chercherDans, type Trie } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
@@ -29,6 +29,8 @@ const gratuit = filtresEnvoyes ? Astro.url.searchParams.has('gratuit') : (Astro.
 if (filtresEnvoyes) Astro.cookies.set('filtres_agenda', JSON.stringify({ format: formatParam ?? undefined, gratuit }), { path: '/agenda', maxAge: 60 * 60 * 24 * 90, sameSite: 'lax', httpOnly: true });
 
 let nbPonts = 0, nbEcartes = 0, nbLus = 0;
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
+let trouves: Trie[] = [];
 let evtEcarte: { id: string; titre: string } | null = null;
 const { profil, evenements: tousEvenements } = await commeUtilisateur(user.id, async c => {
   const profil = await lireProfil(c, user.id);
@@ -42,6 +44,7 @@ const { profil, evenements: tousEvenements } = await commeUtilisateur(user.id, a
   // Sans JavaScript, l'événement qu'on vient d'écarter (il n'est plus dans la liste) : « Événement écarté. Annuler ».
   const ec = Astro.url.searchParams.get('ecarte');
   if (ec) evtEcarte = (await c.query(`select e.id, e.titre from evenements e join avis a on a.evenement_id = e.id and a.user_id = $2 and a.valeur = 'pas_pour_moi' where e.id = $1`, [ec, user.id])).rows[0] ?? null;
+  if (q) trouves = await chercherDans(c, profil, q);
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }) };
 });
 if (!profil) return Astro.redirect('/bienvenue');
@@ -111,7 +114,7 @@ const visibles = [...new Set([...suivies, ...principaux, ...ailleurs, ...echeanc
 const pourCarte = [...new Set([...suivies, ...principaux, ...ailleurs, ...loin, ...echeances])].filter(e => e.lat != null && e.lon != null && !e.en_ligne);
 // Carte des trajets : ne compte que ce qui est dessiné (jusqu'au trajet exceptionnel) ; le reste est sous la carte.
 const surLaCarte = profil.depart_lat == null ? pourCarte.length : pourCarte.filter(e => { const m = e.minutesMax ?? e.minutes; return m != null && m <= profil.temps_exception_min; }).length;
-const nbVue = vue === 'loin' ? loin.length : vue === 'carte' ? surLaCarte : vue === 'calendrier' ? visibles.length
+const nbVue = q && vue === 'liste' ? trouves.length : vue === 'loin' ? loin.length : vue === 'carte' ? surLaCarte : vue === 'calendrier' ? visibles.length
   : new Set([...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu]).size;
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
@@ -200,6 +203,9 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
         {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f}>{t('agenda.format.' + f)}</label>)}
         <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}>{t('agenda.gratuit_seulement')}</label>
       </fieldset>
+      <label class="recherche-agenda"><span class="sr">{t('agenda2.chercher')}</span>
+        <input type="search" name="q" value={q} placeholder={t('agenda2.chercher_exemple')} maxlength="80" enterkeyhint="search">
+      </label>
       <label class="filtre-type"><span class="sr">{t('agenda2.type')}</span>
         <select name="type">
           <option value="">{t('agenda2.tous_types')}</option>
@@ -248,10 +254,17 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
 
   {profil.mots.length === 0 && profil.suivies.length === 0 && <p class="message">{t('agenda.profil_vide')} <a href="/reglages">{t('nav.reglages')}</a></p>}
 
-  {vue === 'liste' && (
+  {vue === 'liste' && q && (
+    <section class="mois resultats-recherche">
+      <h2>{t('agenda2.resultats', { q })}</h2>
+      <p class="note">{trouves.length === 0 ? t('agenda2.resultats_0') : trouves.length === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouves.length })} <a href={`/agenda?vue=liste`}>{t('agenda2.effacer_recherche')}</a></p>
+      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} />)}</ol>}
+    </section>
+  )}
+  {vue === 'liste' && !q && (
     <>
       {profil.suivies.length > 0 && (
-        <section class="mois">
+        <section class="mois" data-section-suivies>
           <h2>{t('agenda.suivies')}</h2>
           {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
         </section>
@@ -324,6 +337,8 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   .analyse-etapes li { overflow-wrap: anywhere; }
   .filtres-actifs { margin-block: 8px; font-weight: 600; }
   .filtre-type select { min-block-size: 44px; max-inline-size: 100%; }
+  .recherche-agenda { display: block; margin-block: 8px; }
+  .recherche-agenda input { inline-size: 100%; max-inline-size: 520px; min-block-size: 44px; font: inherit; padding-inline: 12px; border: 2px solid var(--champ, var(--encre)); background: var(--carte); color: var(--encre); }
   .analyse-titre { font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 20px; }
   .analyse-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
   .analyse-etapes li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: center; color: var(--gris); opacity: .35; transition: opacity .3s cubic-bezier(.3,0,.2,1), color .3s; }

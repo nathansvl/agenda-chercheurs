@@ -41,6 +41,8 @@ jobs:
             (cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20 --output-format json > cout-ponts.json; node -e "console.log('cout_usd ponts', require('./cout-ponts.json').total_cost_usd)") || true
             node collecte/ponts.mjs importer travail/ponts.json
           fi
+      - name: Signalements versés dans les sources (021)
+        run: node collecte/signalements.mjs
       - name: Relecture des sources connues, sans IA ; extraction des seules nouveautés
         run: |
           mkdir -p travail/zone-sources

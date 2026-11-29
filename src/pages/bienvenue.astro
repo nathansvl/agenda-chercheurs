@@ -18,7 +18,7 @@ if (!user) return Astro.redirect('/');
 // Retour arrière : jamais une copie périmée de l'écran (P6 : écran vide alors que la saisie était enregistrée).
 Astro.response.headers.set('Cache-Control', 'no-store');
 
-const ORDRE = ['sujets', 'personnes', 'ponts', 'trajet'] as const;
+const ORDRE = ['sujets', 'personnes', 'trajet', 'ponts'] as const;
 type Etape = typeof ORDRE[number];
 // A5 : un seul temps de trajet, en boutons.
 const DUREES = [30, 60, 120, 180, 300];
@@ -93,7 +93,7 @@ const jour = (j: number) => new Intl.DateTimeFormat(langue, { weekday: 'long' })
 const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t('onb2.compteur_0'), zeroAvec: t('onb2.compteur_0_avec') };
 const principales = ORDRE.filter(e => e !== 'ponts');
 // Sur l'écran bonus des ponts, la barre montre les sujets faits et les personnes en cours.
-const rangPrincipal = etape === 'ponts' ? principales.indexOf('trajet') - 0.5 : principales.indexOf(etape);
+const rangPrincipal = etape === 'ponts' ? principales.length : principales.indexOf(etape);
 ---
 <Page titre={`${titre} | ${t('profil.titre_bienvenue')}`}>
   <div class="onb">

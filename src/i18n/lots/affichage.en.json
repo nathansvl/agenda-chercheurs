@@ -131,5 +131,22 @@
   "onb2.eviter_lien": "Someone or a word you would rather not see?",
   "accueil2.couverture_test": "During the test, the calendar mostly covers the humanities and social sciences. For other disciplines, an extra search starts as soon as your topics find little.",
   "agenda.gratuit_seulement": "Hide paid events",
-  "analyse.resultat_vide": "Add a topic to fill your calendar"
+  "analyse.resultat_vide": "Add a topic to fill your calendar",
+  "agenda2.chercher": "Search the whole calendar",
+  "agenda2.chercher_exemple": "Search: a name, a place, a word…",
+  "agenda2.resultats": "Search: “{q}”",
+  "agenda2.resultats_0": "No upcoming event contains these words.",
+  "agenda2.resultats_1": "1 upcoming event, across the whole calendar (not just yours).",
+  "agenda2.resultats_n": "{n} upcoming events, across the whole calendar (not just yours).",
+  "agenda2.effacer_recherche": "Back to my calendar",
+  "signaler.genre": "You are suggesting",
+  "signaler.genre_evenement": "an event",
+  "signaler.genre_source": "a whole calendar (lab, learned society, venue)",
+  "signaler.titre": "Suggest an event or a calendar",
+  "signaler.intro": "A seminar, a conference, or a whole calendar the tool does not read yet? Paste the link: the page is read every week and what it announces is checked before being suggested.",
+  "signaler.merci": "Thank you. The page will be read at the next weekly pass, and its events checked before being suggested.",
+  "signaler.lien": "Link to the page (event or calendar)",
+  "cal3.contenu": "What your calendar receives",
+  "cal3.choix": "your “I’m going” and “Interested”",
+  "cal3.tout": "your whole calendar"
 }

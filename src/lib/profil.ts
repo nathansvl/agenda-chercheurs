@@ -5,6 +5,11 @@ import { etiqueterSujets } from './ia';
 import { normaliser } from './tri';
 import { disciplinesDe } from './ponts';
 import { LANGUES } from '../i18n';
+import { waitUntil } from '@vercel/functions';
+
+/** Traductions et ponts des nouveaux sujets : en tâche de fond, la page répond tout de suite (test en personas : 8 à 30 s
+ *  d'attente à chaque enregistrement). Sur Vercel, waitUntil garde la fonction en vie jusqu'à la fin ; en local, la tâche suit son cours. */
+function enFond(tache: Promise<unknown>) { try { waitUntil(tache); } catch { /* hors Vercel */ } }
 
 export const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'projection',
   'festival', 'ecole', 'atelier', 'financement', 'audience', 'visite', 'spectacle'] as const;
@@ -122,7 +127,7 @@ export async function enregistrerProfil(userId: string, f: FormData): Promise<Re
     if (f.has('suivies')) await remplacer('personnes', 'nom', 'sens', 'suivre', v.suivies);
     if (f.has('evitees')) await remplacer('personnes', 'nom', 'sens', 'eviter', v.evitees);
   });
-  if (f.has('mots')) await etiqueterNouveauxSujets(userId);
+  if (f.has('mots')) enFond(etiqueterNouveauxSujets(userId));
   return { ok: true, lieu: ramene };
 }
 
@@ -134,7 +139,7 @@ export async function ajouterSujet(userId: string, mot: string) {
     const deja = (await c.query(`select mot from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.some(r => normaliser(r.mot) === normaliser(m));
     if (!deja) await c.query(`insert into mots_cles (user_id, mot, liste) values ($1,$2,'privilegier') on conflict do nothing`, [userId, m]);
   });
-  await etiqueterNouveauxSujets(userId);
+  enFond(etiqueterNouveauxSujets(userId));
   return true;
 }
 

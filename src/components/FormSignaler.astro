@@ -3,10 +3,19 @@ interface Props { organisateur?: boolean; }
 const { organisateur } = Astro.props;
 const { t } = Astro.locals;
 const manque = Astro.url.searchParams.has('manque');
+// 29/11/2026 : on peut proposer tout un agenda (laboratoire, société savante), pas seulement un événement.
+const source = Astro.url.searchParams.has('source');
 ---
 {manque && <p class="message erreur" role="alert">{t('signaler.il_faut')}</p>}
 <form method="post" action="/api/signaler">
   <input type="hidden" name="organisateur" value={organisateur ? '1' : ''}>
+  {!organisateur && (
+    <fieldset class="choix-ligne">
+      <legend>{t('signaler.genre')}</legend>
+      <label><input type="radio" name="genre" value="evenement" checked={!source}>{t('signaler.genre_evenement')}</label>
+      <label><input type="radio" name="genre" value="source" checked={source}>{t('signaler.genre_source')}</label>
+    </fieldset>
+  )}
   <label class="champ" for="lien">{t('signaler.lien')}</label>
   <input id="lien" name="lien" type="url" placeholder="https://" maxlength="500">
   <label class="champ" for="description">{t('signaler.description')}</label>

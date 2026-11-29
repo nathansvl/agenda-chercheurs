@@ -200,7 +200,7 @@ table.cal .num, table.cal a.num { display: inline-flex; align-items: center; jus
 table.cal ul.points { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 3px; }
 table.cal a.point {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal;
-  font-size: .7812rem; line-height: 1.25; margin: 0; padding: 2px 4px; color: var(--encre); text-decoration: none; overflow-wrap: anywhere;
+  font-size: .7812rem; line-height: 1.25; margin: 0; padding: 2px 4px; color: var(--encre); text-decoration: none; overflow-wrap: break-word; hyphens: auto;
   border-inline-start: 3px solid var(--t-colloque); background: var(--papier);
 }
 table.cal a.point.loin { border-inline-start-color: var(--passe); color: var(--gris); }

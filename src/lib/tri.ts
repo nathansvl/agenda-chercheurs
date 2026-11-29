@@ -281,6 +281,41 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
 }
 
 export type Options = { avecEcartes?: boolean; format?: Format; gratuit?: boolean; relache?: boolean };
+/** Temps de trajet d'un événement depuis le point de départ (vrais horaires SNCF quand ils existent, sinon une estimation et sa fourchette). */
+function trajetDe(d: Donnees, p: Profil, e: Evenement, depart: { lat: number; lon: number } | null) {
+  let minutes: number | null = null, minutesMax: number | null = null;
+  if (!e.en_ligne && depart && e.lat != null && e.lon != null) {
+    const km = distanceKm(depart, { lat: e.lat, lon: e.lon });
+    const voiture = tempsEstime(km, 'voiture');
+    const train = d.trains ? d.trains(e.lat, e.lon) : undefined;
+    if (p.transport === 'voiture') { minutes = voiture; minutesMax = fourchette(km, voiture)?.[1] ?? null; }
+    else if (train != null) minutes = p.transport === 'les_deux' ? Math.min(train, voiture) : train;   // vrais horaires SNCF
+    else if (p.transport === 'les_deux') { minutes = voiture; minutesMax = fourchette(km, voiture)?.[1] ?? null; }
+    else { minutes = tempsEstime(km, 'train'); minutesMax = fourchette(km, minutes)?.[1] ?? null; }
+  }
+  return { minutes, minutesMax };
+}
+
+/** Recherche libre (demandée par 6 personas sur 8, 29/11/2026) : dans TOUS les événements à venir, pas seulement ceux du tri.
+ *  Chaque mot tapé doit commencer un mot du titre, des intervenants, du lieu, de la ville, du résumé ou des mots-clés. */
+export function rechercher(d: Donnees, p: Profil, q: string, max = 80): Trie[] {
+  const mots = normaliser(q).split(' ').filter(m => m.length > 1);
+  if (!mots.length) return [];
+  const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
+  const ajd = aujourdhui();
+  const res: Trie[] = [];
+  for (const { e } of d.prep) {
+    const texte = ' ' + normaliser(`${e.titre} ${e.intervenants} ${e.lieu} ${e.ville} ${e.resume} ${e.themes.join(' ')}`) + ' ';
+    if (!mots.every(m => texte.includes(' ' + m))) continue;
+    const { minutes, minutesMax } = trajetDe(d, p, e, depart);
+    const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
+    res.push({ ...e, score: 0, raisons: [], minutes, minutesMax, zone: 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine });
+  }
+  return res.sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, max);
+}
+export async function chercherDans(c: pg.PoolClient, p: Profil, q: string) {
+  return rechercher(await chargerDonnees(c, p), p, q);
+}
 /** Classe les événements. En mode « relâché », rien n'est retiré pour le type, le format, la gratuité, l'écart ou la
  *  distance : chaque événement porte alors les motifs qui l'auraient masqué (agenda jamais vide, compteurs justes). */
 export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = {}): Trie[] {
@@ -334,16 +369,7 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
     }
     if (score < 2) continue;
 
-    let minutes: number | null = null, minutesMax: number | null = null;
-    if (!e.en_ligne && depart && e.lat != null && e.lon != null) {
-      const km = distanceKm(depart, { lat: e.lat, lon: e.lon });
-      const voiture = tempsEstime(km, 'voiture');
-      const train = d.trains ? d.trains(e.lat, e.lon) : undefined;
-      if (p.transport === 'voiture') { minutes = voiture; minutesMax = fourchette(km, voiture)?.[1] ?? null; }
-      else if (train != null) minutes = p.transport === 'les_deux' ? Math.min(train, voiture) : train;   // vrais horaires SNCF
-      else if (p.transport === 'les_deux') { minutes = voiture; minutesMax = fourchette(km, voiture)?.[1] ?? null; }
-      else { minutes = tempsEstime(km, 'train'); minutesMax = fourchette(km, minutes)?.[1] ?? null; }
-    }
+    const { minutes, minutesMax } = trajetDe(d, p, e, depart);
     const personne = raisons.some(r => r.genre === 'personne');
     const tresPertinent = score >= 6 || personne;
     let zone: Zone, exceptionnel = false;
@@ -360,6 +386,12 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
     resultat.push({ ...e, score, raisons, minutes, minutesMax, zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}) });
   }
+  const vus = new Set<string>();
+  const sansDoublon = resultat.filter(r => {
+    const k = r.date_debut + '|' + normaliser(r.titre).slice(0, 48);
+    if (vus.has(k)) return false; vus.add(k); return true;
+  });
+  resultat.splice(0, resultat.length, ...sansDoublon);
   const ailleursMax = opts.relache ? Infinity : p.curiosite === 2 ? 12 : p.curiosite === 1 ? 4 : 0;
   const ailleurs = new Set(resultat.filter(r => r.zone === 'ailleurs').sort((a, b) => b.score - a.score).slice(0, ailleursMax).map(r => r.id));
   return resultat.filter(r => r.zone !== 'ailleurs' || ailleurs.has(r.id)).sort((a, b) => a.prochaine.localeCompare(b.prochaine));

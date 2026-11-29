@@ -203,6 +203,34 @@
     try { await navigator.clipboard.writeText(texte); dire(d.copie || ''); b.textContent = d.copie || b.textContent; } catch (e) { dire(texte); }
   });
 
+  // La section « Les personnes que tu suis » est relue seule, sans toucher au reste de la page ni au focus (P8).
+  async function majSuivies() {
+    try {
+      const r = await fetch(location.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+      if (!r.ok) return;
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const neuf = doc.querySelector('[data-section-suivies]'), ancien = document.querySelector('[data-section-suivies]');
+      if (neuf && ancien && !ancien.contains(document.activeElement)) ancien.replaceWith(neuf);
+      else if (neuf && !ancien) { const liste = document.querySelector('main .mois'); if (liste) liste.before(neuf); }
+    } catch (e) { /* la page complète se mettra à jour au prochain chargement */ }
+  }
+
+  // ---------- Calendrier au clavier : les flèches passent d'un jour à l'autre (P8) ----------
+  document.addEventListener('keydown', (ev) => {
+    const a = ev.target.closest && ev.target.closest('table.cal a.num');
+    if (!a || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)) return;
+    const jours = [...document.querySelectorAll('table.cal a.num')];
+    const cellules = [...document.querySelectorAll('table.cal td')];
+    const ici = cellules.indexOf(a.closest('td'));
+    const pas = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key];
+    // Le jour suivant qui a un événement, dans la direction choisie.
+    for (let i = ici + pas; i >= 0 && i < cellules.length; i += Math.sign(pas)) {
+      const cible = cellules[i].querySelector('a.num');
+      if (cible && (Math.abs(pas) === 1 || (i - ici) % 7 === 0 || Math.abs(i - ici) >= 7)) { ev.preventDefault(); cible.focus(); return; }
+    }
+    ev.preventDefault();
+  });
+
   // ---------- F10 : suivre un intervenant depuis la fiche ----------
   document.addEventListener('submit', async (ev) => {
     const form = ev.target.closest && ev.target.closest('form[data-suivre]');
@@ -219,6 +247,7 @@
         const p = x.querySelector('.pastille'); if (p) p.textContent = suivi ? p.dataset.oui : p.dataset.non;
       }
       dire(remplir(suivi ? T.annonceSuivi : T.annoncePlusSuivi, { nom: b.value }));
+      majSuivies();
     } catch (e) {
       if (e.status === 409) dire(T.suiviLimite || '');
       else if (e.status === 401) soumettre(form, 'nom', b.value);

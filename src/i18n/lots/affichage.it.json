@@ -131,5 +131,22 @@
   "onb2.eviter_lien": "Qualcuno o una parola che preferisci non vedere?",
   "accueil2.couverture_test": "Durante il test, l’agenda copre soprattutto le scienze umane e sociali. Per le altre discipline, parte una ricerca complementare appena i tuoi temi trovano poco.",
   "agenda.gratuit_seulement": "Senza quelli a pagamento",
-  "analyse.resultat_vide": "Aggiungi un tema per riempire la tua agenda"
+  "analyse.resultat_vide": "Aggiungi un tema per riempire la tua agenda",
+  "agenda2.chercher": "Cerca in tutta l’agenda",
+  "agenda2.chercher_exemple": "Cerca: un nome, un luogo, una parola…",
+  "agenda2.resultats": "Ricerca: «{q}»",
+  "agenda2.resultats_0": "Nessun evento in arrivo contiene queste parole.",
+  "agenda2.resultats_1": "1 evento in arrivo, in tutta l’agenda (non solo la tua).",
+  "agenda2.resultats_n": "{n} eventi in arrivo, in tutta l’agenda (non solo la tua).",
+  "agenda2.effacer_recherche": "Torna alla mia agenda",
+  "signaler.genre": "Segnali",
+  "signaler.genre_evenement": "un evento",
+  "signaler.genre_source": "un'intera agenda (laboratorio, società scientifica, luogo)",
+  "signaler.titre": "Segnala un evento o un'agenda",
+  "signaler.intro": "Un seminario, un convegno o un'intera agenda che lo strumento non legge ancora? Incolla il link: la pagina viene letta ogni settimana e ciò che annuncia viene verificato prima di essere proposto.",
+  "signaler.merci": "Grazie. La pagina sarà letta al prossimo passaggio settimanale e i suoi eventi verificati prima di essere proposti.",
+  "signaler.lien": "Link della pagina (evento o agenda)",
+  "cal3.contenu": "Cosa riceve il tuo calendario",
+  "cal3.choix": "i tuoi «Ci vado» e «Mi interessa»",
+  "cal3.tout": "tutta la tua agenda"
 }
