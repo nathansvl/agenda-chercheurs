@@ -32,6 +32,9 @@ Ne retiens qu'un événement :
   - pour un `sujet` précis, le sujet ou un synonyme clair dans le titre ou le programme ; et si le sujet est trop pointu pour avoir
     ses propres événements (une espèce, une technique), les événements du champ qui l'englobe directement comptent aussi
     (pour « nudibranches » : biologie des invertébrés marins, malacologie, écologie benthique) ;
+  - un sujet qui nomme un pays ou une aire (« droit américain », « études chinoises ») couvre aussi ce qui porte sur ses
+    institutions, sa vie politique et son histoire récente (pour les États-Unis : présidence, Cour suprême, Congrès, élections) ;
+    cherche-le aussi auprès des centres et sociétés savantes consacrés à cette aire, en France comme à l'étranger ;
   - jamais un mot pris au hasard dans une page sans rapport ;
 - dont tu as ouvert la page ou que deux résultats concordants décrivent ;
 - absent de `deja`.
