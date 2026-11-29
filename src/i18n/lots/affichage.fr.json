@@ -110,5 +110,8 @@
   "analyse.trajets": "Calcul des trajets en train depuis {lieu}",
   "analyse.trajets_voiture": "Calcul des trajets depuis {lieu}",
   "analyse.resultat": "{n} événements pour toi",
-  "analyse.resultat_1": "1 événement pour toi"
+  "analyse.resultat_1": "1 événement pour toi",
+  "themes.en_recherche": "Peu d'événements pour l'instant sur {liste} : une recherche complémentaire est en cours sur le web. Ce qu'elle trouve arrivera ici sous 24 heures environ.",
+  "analyse.recherche": "Recherche complémentaire lancée sur tes sujets peu couverts",
+  "analyse.resultat_0": "Ton agenda se remplira avec la recherche complémentaire"
 }

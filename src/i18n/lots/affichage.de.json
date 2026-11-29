@@ -111,5 +111,8 @@
   "analyse.trajets": "Zugverbindungen ab {lieu} werden berechnet",
   "analyse.trajets_voiture": "Fahrzeiten ab {lieu} werden berechnet",
   "analyse.resultat": "{n} Veranstaltungen für dich",
-  "analyse.resultat_1": "1 Veranstaltung für dich"
+  "analyse.resultat_1": "1 Veranstaltung für dich",
+  "themes.en_recherche": "Bisher wenige Veranstaltungen zu {liste}: Eine zusätzliche Websuche läuft. Was sie findet, erscheint hier in etwa 24 Stunden.",
+  "analyse.recherche": "Zusätzliche Suche zu deinen wenig abgedeckten Themen gestartet",
+  "analyse.resultat_0": "Dein Kalender füllt sich mit der zusätzlichen Suche"
 }

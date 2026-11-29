@@ -14,6 +14,7 @@ import { trier, type Trie } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
+import { disciplinesDe } from '../lib/ponts';
 
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
@@ -61,6 +62,27 @@ const ailleurs = evenements.filter(e => e.zone === 'ailleurs');
 const sansLieu = evenements.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
 const loin = evenements.filter(e => e.zone === 'loin');
 
+// Recherche complémentaire (019) : un sujet qui trouve moins de 3 événements (liste et « plus loin » comptés), et le domaine
+// quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
+// La file ne reçoit que les mots et la commune de départ, jamais qui les a demandés.
+const SEUIL_SUJET = 3, SEUIL_DOMAINE = 5;
+const sansFiltre = !gratuit && format === profil.format && !avecEcartes;
+const parMot = (m: string) => evenements.filter(e => e.raisons.some(r => r.genre === 'mot' && r.libelle === m)).length;
+const pourToi = evenements.filter(e => e.raisons.length > 0).length;
+const aChercher = sansFiltre ? [
+  ...profil.mots.filter(m => parMot(m) < SEUIL_SUJET).map(m => ({ terme: m, genre: 'sujet' })),
+  ...(pourToi < SEUIL_DOMAINE ? disciplinesDe(profil.discipline).map(d => ({ terme: d, genre: 'domaine' })) : []),
+] : [];
+const regionTheme = profil.depart_libelle.replace(/\s*\(.*\)$/, '');
+let enRecherche: string[] = [];
+try {
+  enRecherche = await commeUtilisateur(user.id, async c => {
+    if (aChercher.length) await c.query('select app.demander_themes($1, $2, $3)', [aChercher.map(x => x.terme), aChercher.map(x => x.genre), regionTheme]);
+    const tous = [...profil.mots, ...disciplinesDe(profil.discipline)];
+    return tous.length ? (await c.query('select terme from app.themes_en_recherche($1, $2)', [tous, regionTheme])).rows.map(r => r.terme as string) : [];
+  });
+} catch (e) { console.error('recherche par thème :', (e as Error).message); }
+
 const parMois = (liste: Trie[]) => {
   const m = new Map<string, Trie[]>();
   for (const e of liste) { const k = (e.prochaine < ajd && e.date_fin && e.date_fin >= ajd ? ajd : e.prochaine).slice(0, 7); m.set(k, [...(m.get(k) ?? []), e]); }
@@ -106,7 +128,8 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
           {profil.mots.length > 0 && <li>{t(profil.mots.length === 1 ? 'analyse.sujets_1' : 'analyse.sujets', { n: profil.mots.length })}</li>}
           {profil.suivies.length > 0 && <li>{t(profil.suivies.length === 1 ? 'analyse.personnes_1' : 'analyse.personnes', { n: profil.suivies.length })}</li>}
           {profil.depart_libelle && <li>{t(profil.transport === 'voiture' ? 'analyse.trajets_voiture' : 'analyse.trajets', { lieu: profil.depart_libelle.replace(/\s*\(.*\)$/, '') })}</li>}
-          <li class="analyse-fin">{(visibles.length) === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length })}</li>
+          {enRecherche.length > 0 && <li>{t('analyse.recherche')}</li>}
+          <li class="analyse-fin">{visibles.length === 0 ? t('analyse.resultat_0') : visibles.length === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length })}</li>
         </ol>
         <div class="analyse-barre" aria-hidden="true"><span></span></div>
       </div>
@@ -145,6 +168,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
     {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
     {' '}{t('onb2.reste_reglages')} <a href={passesOnb.length ? `/reglages#${ANCRE_ONB[passesOnb[0]]}` : '/reglages'}>{t('onb.ouvrir_reglages')}</a></p>}
+  {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format(enRecherche.slice(0, 4)) })}</p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
     <ul class="vues" role="list">

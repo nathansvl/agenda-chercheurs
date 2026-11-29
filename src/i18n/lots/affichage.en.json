@@ -111,5 +111,8 @@
   "analyse.trajets": "Working out train journeys from {lieu}",
   "analyse.trajets_voiture": "Working out journeys from {lieu}",
   "analyse.resultat": "{n} events for you",
-  "analyse.resultat_1": "1 event for you"
+  "analyse.resultat_1": "1 event for you",
+  "themes.en_recherche": "Few events so far on {liste}: an extra web search is under way. What it finds will appear here within about 24 hours.",
+  "analyse.recherche": "Extra search started on your little-covered topics",
+  "analyse.resultat_0": "Your calendar will fill up with the extra search"
 }

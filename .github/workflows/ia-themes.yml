@@ -1,0 +1,48 @@
+# Recherche complémentaire par thème (demande de Nathan du 29/11/2026) : quand un sujet ou un domaine d'un inscrit trouve moins
+# de 3 événements, le site le met en file (mots et commune seulement, migration 019). Toutes les heures, un lot de 8 thèmes
+# d'une même région part chez Sonnet 5.5 (recherche web), puis Opus 5.5 relit chaque événement contre sa page avant publication.
+# Les agendas découverts rejoignent les sources relues chaque semaine sans IA. Budget : 30 $ par mois (BUDGET_THEMES_USD),
+# arrêt automatique ; un thème cherché il y a moins de 30 jours n'est pas recherché de nouveau.
+name: ia-themes
+on:
+  schedule: [{ cron: '23 * * * *' }]
+  workflow_dispatch:
+concurrency: { group: ia-themes, cancel-in-progress: false }
+permissions: { contents: read }
+env:
+  ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+  DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+  DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  BUDGET_THEMES_USD: '30'
+jobs:
+  themes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - id: lot
+        name: Thèmes en attente (et budget du mois)
+        run: |
+          set +e; node collecte/themes.mjs lister travail/zone-themes; r=$?; set -e
+          if [ $r -eq 0 ]; then echo "a_faire=1" >> "$GITHUB_OUTPUT"; elif [ $r -eq 2 ]; then echo "a_faire=0" >> "$GITHUB_OUTPUT"; else exit $r; fi
+      - if: steps.lot.outputs.a_faire == '1'
+        run: npm install -g @anthropic-ai/claude-code
+      - if: steps.lot.outputs.a_faire == '1'
+        name: Recherche web sur les thèmes (Sonnet 5.5)
+        run: |
+          d=travail/zone-themes
+          (cd "$d" && claude -p "$(cat ../../collecte/consignes-themes.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 70 --output-format json > cout.json; node -e "console.log('cout_usd themes', require('./cout.json').total_cost_usd)") || true
+          [ -s "$d/sources.json" ] && node -e "const f='$d/sources.json',s=require('./'+f);require('fs').writeFileSync(f,JSON.stringify(s.map(x=>({...x,decouverte_par:'recherche-themes'}))))" && node collecte/relire-sources.mjs --ajouter "$d/sources.json" || true
+      - if: steps.lot.outputs.a_faire == '1'
+        name: Relecture par Opus 5.5 et publication
+        run: bash collecte/verifier-publier.sh travail
+      - if: steps.lot.outputs.a_faire == '1'
+        name: Étiquettes de tri, puis prix, jauge et visio
+        run: npx tsx collecte/etiqueter.ts && npx tsx collecte/acces.ts
+      - if: always() && steps.lot.outputs.a_faire == '1'
+        name: Coût journalisé et lot marqué fait
+        run: node collecte/themes.mjs cout travail/zone-themes && node collecte/themes.mjs marquer travail/zone-themes

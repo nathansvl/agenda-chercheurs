@@ -111,5 +111,8 @@
   "analyse.trajets": "Cálculo de los trayectos en tren desde {lieu}",
   "analyse.trajets_voiture": "Cálculo de los trayectos desde {lieu}",
   "analyse.resultat": "{n} eventos para ti",
-  "analyse.resultat_1": "1 evento para ti"
+  "analyse.resultat_1": "1 evento para ti",
+  "themes.en_recherche": "Pocos eventos por ahora sobre {liste}: hay una búsqueda complementaria en curso en la web. Lo que encuentre aparecerá aquí en unas 24 horas.",
+  "analyse.recherche": "Búsqueda complementaria lanzada sobre tus temas poco cubiertos",
+  "analyse.resultat_0": "Tu agenda se llenará con la búsqueda complementaria"
 }
