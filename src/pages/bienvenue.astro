@@ -15,6 +15,8 @@ import '../styles/profil.css';
 
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
+// Retour arrière : jamais une copie périmée de l'écran (P6 : écran vide alors que la saisie était enregistrée).
+Astro.response.headers.set('Cache-Control', 'no-store');
 
 const ORDRE = ['sujets', 'personnes', 'ponts', 'trajet'] as const;
 type Etape = typeof ORDRE[number];
@@ -88,7 +90,10 @@ const titre = t(`onb.${etape}.titre`);
 const intros: Record<Etape, string> = { sujets: t('onb2.sujets_intro'), personnes: t('onb2.personnes_intro'), ponts: t('profil.ponts_aide'), trajet: t('onb2.trajet_intro') };
 const tempsChoisi = DUREES.includes(p?.temps_max_min ?? 120) ? (p?.temps_max_min ?? 120) : DUREES.reduce((a, b) => Math.abs(b - (p?.temps_max_min ?? 120)) < Math.abs(a - (p?.temps_max_min ?? 120)) ? b : a);
 const jour = (j: number) => new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, j)));
-const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t('onb2.compteur_0') };
+const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t('onb2.compteur_0'), zeroAvec: t('onb2.compteur_0_avec') };
+const principales = ORDRE.filter(e => e !== 'ponts');
+// Sur l'écran bonus des ponts, la barre montre les sujets faits et les personnes en cours.
+const rangPrincipal = etape === 'ponts' ? principales.indexOf('trajet') - 0.5 : principales.indexOf(etape);
 ---
 <Page titre={`${titre} | ${t('profil.titre_bienvenue')}`}>
   <div class="onb">
@@ -96,7 +101,7 @@ const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t('o
       {precedente
         ? <a class="onb-retour" href={lienEtape(precedente, passes.filter(x => x !== precedente))} aria-label={t('onb.precedent')}><span aria-hidden="true">←</span></a>
         : <span></span>}
-      <p class="onb-etape">{t('onb.etape', { n: rang + 1, total: etapes.length })}</p>
+      <p class="onb-etape">{etape === 'ponts' ? t('onb2.etape_bonus') : t('onb.etape', { n: principales.indexOf(etape) + 1, total: principales.length })}</p>
       {!dernier ? (
         <form method="post" action={action} class="onb-tout">
           <input type="hidden" name="action" value="tout_passer">
@@ -105,7 +110,7 @@ const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t('o
       ) : <span></span>}
     </div>
     <ol class="onb-barre" role="list" aria-label={t('onb.progression')}>
-      {etapes.map((e, i) => <li class:list={[i < rang && 'fait', i === rang && 'ici', passes.includes(e) && 'passe']} aria-current={i === rang ? 'step' : undefined}><span class="sr">{t(`onb.${e}.titre`)}</span></li>)}
+      {principales.map((e, i) => <li class:list={[i < rangPrincipal && 'fait', i === rangPrincipal && 'ici', passes.includes(e) && 'passe']} aria-current={i === rangPrincipal ? 'step' : undefined}><span class="sr">{t(`onb.${e}.titre`)}</span></li>)}
     </ol>
     <h1 data-focus tabindex="-1">{titre}</h1>
     <p class="chapeau">{intros[etape]}</p>
@@ -136,14 +141,17 @@ const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t('o
           </>
         )}
         {etape === 'personnes' && (
-          <ChampEtiquettes id="suivies" genre="noms" label={t('profil.personnes')} aide={t('onb2.aide_personnes')} valeurs={p?.suivies ?? []} />
+          <>
+            <ChampEtiquettes id="suivies" genre="noms" label={t('profil.personnes')} aide={t('onb2.aide_personnes')} valeurs={p?.suivies ?? []} />
+            <p class="note">{t('onb2.eviter_lien')} <a href="/reglages#sujets">{t('onb.ouvrir_reglages')}</a></p>
+          </>
         )}
         {etape === 'trajet' && (
           <>
             <label class="champ" for="depart">{t('profil.depart')}</label>
             <p class="aide" id="aide-depart">{t('onb2.aide_depart')}</p>
             <input id="depart" name="depart" type="text" value={p?.depart_libelle ?? ''} aria-describedby="aide-depart etat-depart" maxlength="120" autocomplete="address-level2" data-depart>
-            <p class="compte" id="etat-depart" role="status" aria-live="polite" data-etat-depart>{p?.depart_libelle ? t('profil.depart_retenu', { lieu: p.depart_libelle }) : ''}</p>
+            <p class="compte" id="etat-depart" role="status" aria-live="polite" data-etat-depart>{p?.depart_libelle && p.depart_lat != null ? t('profil.depart_retenu', { lieu: p.depart_libelle }) : ''}</p>
             <fieldset>
               <legend>{t('onb2.temps')}</legend>
               <div class="choix-pastilles">
@@ -169,7 +177,7 @@ const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t('o
             </select>
           </>
         )}
-        <p class="onb-compteur" aria-live="polite" data-compteur data-n={compteur.n} data-un={compteur.un} data-zero={compteur.zero}></p>
+        <p class="onb-compteur" aria-live="polite" data-compteur data-n={compteur.n} data-un={compteur.un} data-zero={compteur.zero} data-zero-avec={compteur.zeroAvec}></p>
         <div class="onb-actions envoi-profil">
           <button class="bouton" type="submit">{boutonSuite}</button>
           <a class="onb-passer" href={lienPasser}>{t('onb.passer')}</a>

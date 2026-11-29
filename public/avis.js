@@ -193,6 +193,16 @@
     invite.querySelector('a[data-ouvrir]').addEventListener('click', () => { invite.hidden = true; });
   }
 
+  // ---------- Partager un événement (test en personas du 29/11/2026) : menu de partage du téléphone, sinon copie ----------
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target.closest && ev.target.closest('[data-partager]');
+    if (!b) return;
+    const d = b.dataset;
+    const texte = [d.titre, [d.quand, d.lieu].filter(Boolean).join(', '), d.lien].filter(Boolean).join(String.fromCharCode(10));
+    if (navigator.share) { try { await navigator.share({ title: d.titre, text: texte, url: d.lien }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(texte); dire(d.copie || ''); b.textContent = d.copie || b.textContent; } catch (e) { dire(texte); }
+  });
+
   // ---------- F10 : suivre un intervenant depuis la fiche ----------
   document.addEventListener('submit', async (ev) => {
     const form = ev.target.closest && ev.target.closest('form[data-suivre]');

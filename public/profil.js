@@ -18,7 +18,14 @@
     var aide = div.querySelector('.aide');
     var valeurs = [];
     var vus = {};
-    ta.value.split(/[\n,;]+/).forEach(function (s) {
+    // Saisie en cours gardée dans l'onglet (test en personas du 29/11/2026 : sujets et domaine perdus quand on rechargeait,
+    // revenait en arrière ou passait par une autre appli avant « Continuer »). Effacée à l'envoi du formulaire.
+    var cleBrouillon = 'aux-aguets-saisie:' + location.pathname + ':' + ta.id;
+    var brouillon = null;
+    try { brouillon = JSON.parse(sessionStorage.getItem(cleBrouillon) || 'null'); } catch (e) {}
+    // Un domaine peut contenir une virgule (« Ethnologie, anthropologie ») : une ligne par valeur.
+    var texteInitial = Array.isArray(brouillon) ? brouillon.join('\n') : ta.value;
+    texteInitial.split(genre === 'domaines' ? /\n+/ : /[\n,;]+/).forEach(function (s) {
       s = s.trim().replace(/\s+/g, ' ');
       if (s.length >= 2 && s.length <= 80 && !vus[norm(s)]) { vus[norm(s)] = 1; valeurs.push(s); }
     });
@@ -36,7 +43,7 @@
     // Sujets sans résultat : le conseil (sujets voisins) vient sous les pastilles, pas dedans.
     var aides = el('div', 'etq-aides');
     var apres = aide || label;
-    apres.after(ul, aides, saisie, suggestions, annonce);
+    apres.after(ul, saisie, suggestions, aides, annonce);
     label.htmlFor = input.id;
     // Garder le focus dans le champ quand on clique un bouton voisin (Safari ne donne pas le focus aux boutons).
     [bouton, suggestions].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
@@ -44,7 +51,11 @@
     div.classList.add('actif');
 
     function dire(s) { annonce.textContent = ''; setTimeout(function () { annonce.textContent = s; }, 30); }
-    function sync() { ta.value = valeurs.join('\n'); }
+    var restaure = Array.isArray(brouillon) && brouillon.join('\n') !== ta.value;
+    function sync() {
+      ta.value = valeurs.join('\n');
+      try { sessionStorage.setItem(cleBrouillon, JSON.stringify(valeurs)); } catch (e) {}
+    }
 
     function ligne(v, nouvelle) {
       var li = el('li', 'etq' + (nouvelle ? ' nouvelle' : '')); li.setAttribute('data-cle', norm(v)); li.title = v;
@@ -242,6 +253,8 @@
     rendre();
     return {
       genre: genre,
+      restaure: restaure,
+      oublier: function () { try { sessionStorage.removeItem(cleBrouillon); } catch (e) {} },
       valeurs: function () { return valeurs.slice(); },
       vider: vider,
       attente: function () { ul.querySelectorAll('.etq-compte').forEach(function (s) { if (!s.textContent) s.textContent = T.calcul; }); },
@@ -264,6 +277,8 @@
     function marquer() { if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
     function changement() { marquer(); planifier(); }
     form.querySelectorAll('.champ-etiquettes').forEach(function (div) { champs[div.getAttribute('data-champ')] = etiquettes(div, T, changement); });
+    // Une saisie retrouvée (rechargement, retour arrière) compte comme une modification non enregistrée.
+    if (Object.keys(champs).some(function (k) { return champs[k].restaure; })) setTimeout(changement, 0);
     form.addEventListener('change', function (e) { if (!e.target.closest('.etq-saisie')) changement(); });
     form.addEventListener('input', function (e) { if (!e.target.closest('.etq-saisie') && e.target.type === 'text') marquer(); });
 
@@ -301,6 +316,7 @@
       var corps = {};
       if (champs.mots) corps.sujets = champs.mots.valeurs();
       if (champs.suivies) corps.suivies = champs.suivies.valeurs();
+      if (champs.discipline) corps.disciplines = champs.discipline.valeurs();
       ['transport', 'temps_max', 'temps_exception', 'format'].forEach(function (k) { if (fd.has(k)) corps[k] = fd.get(k); });
       if (form.querySelector('[name=types_presents]')) corps.types = fd.getAll('types');
       if (coord) { corps.lat = coord.lat; corps.lon = coord.lon; }
@@ -316,7 +332,8 @@
           if (compteurEl && typeof j.pour_toi === 'number') {
             var n = j.pour_toi, d = compteurEl.dataset;
             var avant = compteurEl.textContent;
-            compteurEl.textContent = n === 0 ? d.zero : n === 1 ? d.un : fmt(d.n, { n: n });
+            var rempli = (champs.mots && champs.mots.valeurs().length) || (champs.suivies && champs.suivies.valeurs().length) || (!champs.mots && !champs.suivies);
+            compteurEl.textContent = n === 0 ? (rempli && d.zeroAvec ? d.zeroAvec : d.zero) : n === 1 ? d.un : fmt(d.n, { n: n });
             compteurEl.classList.toggle('zero', n === 0);
             if (avant && avant !== compteurEl.textContent) anim(compteurEl, [{ opacity: .4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { d: 260 });
           }
@@ -331,7 +348,7 @@
 
     form.addEventListener('submit', function (e) {
       if (envoi) { e.preventDefault(); return; }
-      Object.keys(champs).forEach(function (k) { champs[k].vider(); });
+      Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); });
       clearTimeout(tmC); if (ctrl) ctrl.abort();
       envoi = true;
       var b = form.querySelector('button[type=submit]');

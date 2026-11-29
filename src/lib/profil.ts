@@ -8,9 +8,9 @@ import { LANGUES } from '../i18n';
 
 export const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'projection',
   'festival', 'ecole', 'atelier', 'financement', 'audience', 'visite', 'spectacle'] as const;
-/** Cochés par défaut (F14) : les rendez-vous de recherche ; les sorties culturelles (expositions, projections, festivals,
- *  visites, spectacles, audiences) restent à cocher, toutes au même régime. */
-export const TYPES_DEFAUT = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'ecole', 'atelier', 'financement'];
+/** Cochés par défaut : tous les types (29/11/2026, test en personas : une médiatrice culturelle avait un agenda vide, ses
+ *  expositions étant décochées sans qu'elle le sache ; l'accueil ne pose plus la question). Chacun décoche dans les réglages. */
+export const TYPES_DEFAUT: string[] = [...TYPES];
 export const TEMPS = [30, 60, 90, 120, 180, 240, 300, 420];
 /** Accueil (A5) : un seul temps demandé ; l'exceptionnel en est le double, arrondi au palier supérieur. */
 export const exceptionPour = (max: number) => TEMPS.find(m => m >= max * 2) ?? TEMPS[TEMPS.length - 1];

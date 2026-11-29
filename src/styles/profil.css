@@ -19,7 +19,12 @@
   .etq { display: inline-flex; align-items: center; gap: 2px 8px; min-block-size: 44px; max-inline-size: 100%; padding-inline: 16px 4px; border: 2px solid var(--encre); border-radius: 999px; background: var(--carte); }
   .etq.zero { border-style: dashed; }
   .etq-texte { font-weight: 700; overflow-wrap: anywhere; line-height: 1.2; padding-block: 6px; }
-  .etq-compte { font-size: .8125rem; color: var(--gris); white-space: nowrap; }
+  .etq-compte { font-size: .8125rem; color: var(--gris); }
+  /* P4 : un statut long (« inconnu pour l'instant : tu seras prévenu… ») ne coupe plus le nom en morceaux ; il passe dessous. */
+  .etq { flex-wrap: wrap; border-radius: 22px; }
+  .etq-texte { flex: 0 1 auto; overflow-wrap: normal; word-break: normal; }
+  .etq-compte { flex: 1 1 14ch; min-inline-size: 0; }
+  .etq-retirer { inline-size: 44px; block-size: 44px; }
   .etq-compte:empty { display: none; }
   .etq-compte.zero { color: var(--erreur); }
   .etq-retirer { flex: none; inline-size: 36px; block-size: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--encre); font: 700 1.25rem/1 var(--sans); cursor: pointer; display: grid; place-items: center; }

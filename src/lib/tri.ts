@@ -7,12 +7,12 @@ import type pg from 'pg';
 import type { Profil } from './profil';
 import { distanceKm, tempsEstime, cercle, fourchette } from './lieux';
 
-export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' };
+export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles'; domaine?: boolean };
 export type Evenement = {
   id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; date_fin: string | null;
   date_limite: string | null; lieu: string; ville: string; pays: string; lat: number | null; lon: number | null; en_ligne: boolean;
   intervenants: string; resume: string; themes: string[]; disciplines: string[]; acces: string; lien: string; verifie_le: string | null;
-  etiquettes: string[]; seances: string[]; prix: string; gratuit: boolean | null; jauge: string; visio: boolean | null; source: string;
+  etiquettes: string[]; langue?: string; seances: string[]; prix: string; gratuit: boolean | null; jauge: string; visio: boolean | null; source: string;
 };
 /** Un appel à contributions pour une revue (pas de colloque derrière). */
 export const estRevue = (e: Evenement) => (e.type === 'appel') && /(revue|journal|numéro|numero|dossier thématique|special issue|themed collection|varia|ouvrage collectif)/i.test(`${e.titre} ${e.resume}`);
@@ -99,7 +99,7 @@ export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui())
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
       -- Résumés de l'ancien agenda rédigés par un modèle : ni affichés ni utilisés pour le tri (règle des faits recopiés).
       case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
-      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, prix, gratuit, jauge, visio, source, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
+      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
     from evenements where not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
     order by date_debut, heure_debut`, [depuis])).rows as Evenement[];
 }
@@ -127,7 +127,7 @@ const INSTITUTIONS = [
 export const sansInstitutions = (s: string) => INSTITUTIONS.reduce((x, re) => x.replace(re, ' '), s);
 
 type Terme = { n: string; porteurs: string[]; forts: string[] };
-export type Sujet = { mot: string; termes: Terme[]; affichage: Map<string, string>; contexte: Set<string> };
+export type Sujet = { mot: string; termes: Terme[]; affichage: Map<string, string>; contexte: Set<string>; domaine?: boolean };
 
 const porteursDe = (n: string) => n.split(' ').filter(m => m.length > 2 && !VIDES.has(m));
 /** Un sujet et ses équivalents (synonymes, traductions). Le contexte sert à lever l'ambiguïté d'un mot isolé :
@@ -146,7 +146,7 @@ export async function sujetsDe(c: pg.PoolClient, userId: string): Promise<Sujet[
   return r.rows.map(x => construireSujet(x.mot, x.expansions));
 }
 
-type Champs = { titre: string; resume: string; mots_cles: string; themes: string[]; tout: Set<string>; propres: Set<string>;
+type Champs = { titre: string; resume: string; mots_cles: string; themes: string[]; etiquettes: string; tout: Set<string>; propres: Set<string>;
   r: { titre: string[]; resume: string[]; themes: string[][] } };
 /** Noms propres du résumé : mots en capitale au milieu d'une phrase (« Spinoza », « Fukushima »), hors noms d'organisateurs.
  *  Ignoré si le texte met des capitales partout (titres à l'anglaise). */
@@ -167,7 +167,9 @@ export const champsDe = (e: Evenement): Champs => {
   const themes = e.themes.map(normaliser).filter(Boolean);
   const tout = new Set(`${titre} ${resume} ${themes.join(' ')}`.split(' ').map(racine));
   const rac = (x: string) => x.split(' ').map(racine);
-  return { titre, resume, mots_cles: themes.join(SEP), themes, tout, propres: nomsPropres(resumeBrut),
+  // Étiquettes tirées du titre et du résumé (etiqueter.ts) : servent à confirmer un mot-clé de source, jamais seules.
+  const etiquettes = ' ' + (e.etiquettes ?? []).map(normaliser).join(' | ') + ' ';
+  return { titre, resume, mots_cles: themes.join(SEP), themes, etiquettes, tout, propres: nomsPropres(resumeBrut),
     r: { titre: rac(titre), resume: rac(resume), themes: themes.map(rac) } };
 };
 
@@ -199,6 +201,17 @@ export function correspond(s: Sujet, ch: Champs): Trouve {
   m.set(ch, r);
   return r;
 }
+/** Le sujet (ou un équivalent) figure dans les étiquettes tirées du contenu ; sans étiquettes, on garde le mot-clé. */
+function confirme(s: Sujet, ch: Champs) {
+  if (ch.etiquettes.trim() === '') return true;
+  return s.termes.some(t => ch.etiquettes.includes(' ' + t.n + ' ') || ch.etiquettes.includes(' ' + t.n + ' |') || ch.etiquettes.includes('| ' + t.n + ' '));
+}
+/** Pour une correspondance partielle, on montre les mots réellement trouvés, jamais l'expression entière qui n'y est pas. */
+function motsTrouves(s: Sujet, t: Terme) {
+  const brut = s.affichage.get(t.n) ?? t.n;
+  const mots = brut.split(/\s+/).filter(w => t.forts.includes(normaliser(w)));
+  return mots.length >= 2 ? mots.join(' » + « ') : brut;
+}
 function correspondre(s: Sujet, ch: Champs): Trouve {
   const ctx = [...s.contexte].some(r => ch.tout.has(r));
   for (const ou of ['titre', 'resume', 'mots_cles'] as const) {
@@ -206,7 +219,9 @@ function correspondre(s: Sujet, ch: Champs): Trouve {
       const terme = s.affichage.get(t.n) ?? t.n;
       if (t.porteurs.length <= 1) {
         const u = t.porteurs[0] ?? t.n;
-        if (ch.themes.includes(t.n)) return { ou: 'mots_cles' as const, terme, partiel: false };
+        // Un mot-clé de source seul (« patrimoine », « IA » posés en nuage sur toute une rubrique) ne suffit que si le
+        // contenu le confirme : les étiquettes tirées du titre et du résumé contiennent le sujet ou un équivalent (test du 29/11/2026).
+        if (ch.themes.includes(t.n) && confirme(s, ch)) return { ou: 'mots_cles' as const, terme, partiel: false };
         if (ou === 'mots_cles') continue;
         if (!expressionDans(ch[ou], t.n)) continue;
         if (ctx || (ou === 'resume' && ch.propres.has(racine(u)))) return { ou, terme, partiel: false };
@@ -215,12 +230,12 @@ function correspondre(s: Sujet, ch: Champs): Trouve {
       if (ou === 'mots_cles') {
         for (const th of ch.themes) {
           if (expressionDans(th, t.n)) return { ou, terme, partiel: false };
-          if (t.forts.length >= 2 && rapproches(ch.r.themes[ch.themes.indexOf(th)], t.forts)) return { ou, terme, partiel: true };
+          if (t.forts.length >= 2 && rapproches(ch.r.themes[ch.themes.indexOf(th)], t.forts)) return { ou, terme: motsTrouves(s, t), partiel: true };
         }
         continue;
       }
       if (expressionDans(ch[ou], t.n)) return { ou, terme, partiel: false };
-      if (t.forts.length >= 2 && rapproches(ch.r[ou], t.forts)) return { ou, terme, partiel: true };
+      if (t.forts.length >= 2 && rapproches(ch.r[ou], t.forts)) return { ou, terme: motsTrouves(s, t), partiel: true };
     }
   }
   return null;
@@ -290,17 +305,21 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
     if (valeurAvis === 'pas_pour_moi' && !opts.avecEcartes) motifs.push('ecarte');
     if (motifs.length && !opts.relache) continue;
     const tout = `${titre} ${resume} ${motsCles}`;
-    if (eviter.some(m => dans(tout, m))) continue;
-    if (p.evitees.some(nm => nomPresent(e.intervenants, nm))) continue;
+    // Une personne suivie passe avant un mot à éviter (P4 : « climat » faisait disparaître l'intervention d'un collègue suivi).
+    const suiviesIci = p.suivies.filter(nm => nomPresent(e.intervenants, nm));
+    if (!suiviesIci.length && eviter.some(m => dans(tout, m))) continue;
+    // Personne à éviter : intervenants, mais aussi titre et résumé (« Par Bruno Boidin, professeur… », P6).
+    if (p.evitees.some(nm => nomPresent(e.intervenants, nm) || nomPresent(`${e.titre} ${e.resume}`, nm))) continue;
 
     const raisons: Raison[] = [];
     let score = 0;
-    for (const nm of p.suivies) if (nomPresent(e.intervenants, nm)) { raisons.push({ genre: 'personne', libelle: nm }); score += 10; }
+    for (const nm of suiviesIci) { raisons.push({ genre: 'personne', libelle: nm }); score += 10; }
     for (const s of sujets) {
       const m = correspond(s, champs);
       if (!m) continue;
-      raisons.push({ genre: 'mot', libelle: s.mot, terme: m.terme, ou: m.ou });
-      score += (m.ou === 'titre' ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1) * (m.partiel ? 0.75 : 1);
+      raisons.push({ genre: 'mot', libelle: s.mot, terme: m.terme, ou: m.ou, ...(s.domaine ? { domaine: true } : {}) });
+      // Un domaine (discipline) compte moitié : il suffit dans un titre, pas dans un résumé seul (P2 : le domaine ne servait à rien).
+      score += (m.ou === 'titre' ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1) * (m.partiel ? 0.75 : 1) * (s.domaine ? 0.5 : 1);
     }
     let parPont = false;
     if (score < 2 && p.curiosite > 0) {
@@ -347,7 +366,12 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
 
 export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}) {
   const d = await chargerDonnees(c, p);
-  return classer(d, p, await sujetsDe(c, p.user_id), opts);
+  const sujets = await sujetsDe(c, p.user_id);
+  // Le domaine (une ou plusieurs disciplines) entre dans le tri comme un sujet léger, sauf s'il est déjà un sujet.
+  const deja = new Set(sujets.map(s => normaliser(s.mot)));
+  const domaines = String(p.discipline || '').split(/\s*;\s*|\n/).map(x => x.trim()).filter(x => x.length > 2 && !deja.has(normaliser(x)))
+    .map(x => ({ ...construireSujet(x), domaine: true }));
+  return classer(d, p, [...sujets, ...domaines], opts);
 }
 
 // ---------- Compteurs (F02) et sujets voisins (F01) ----------
@@ -377,6 +401,9 @@ export function compterSujets(d: Donnees, p: Profil, sujets: Sujet[]): CompteSuj
 
 /** Termes voisins d'un sujet qui ne trouve rien, pris dans les DONNÉES RÉELLES (mots-clés des sources et mots du sujet
  *  lui-même), jamais inventés par un modèle. Chacun est compté par la même correspondance que la liste. */
+const TROP_LARGES = new Set(['france', 'etat', 'etats', 'europe', 'monde', 'juif', 'juifs', 'juive', 'ocean', 'mer', 'histoire', 'societe',
+  'politique', 'science', 'sciences', 'recherche', 'culture', 'patrimoine', 'conference', 'conferences', 'seminaire', 'colloque', 'ia', 'sante',
+  'droit', 'art', 'arts', 'nature', 'environnement', 'education', 'femmes', 'hommes', 'ville', 'villes', 'territoire', 'territoires']);
 export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], max = 3) {
   const memeFamille = (a: string, b: string) => {
     const ra = racine(a), rb = racine(b);
@@ -391,6 +418,8 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], max = 3
   const ajouter = (brut: string, proximite: number) => {
     const n = normaliser(brut);
     if (n.length < 4 || exclus.has(n) || n.split(' ').length > 4) return;
+    if (/^[a-z0-9]+(-[a-z0-9]+)+$/.test(String(brut).trim())) return;   // identifiant de rubrique, pas un mot (P1, P2)
+    if (!n.includes(' ') && TROP_LARGES.has(n)) return;                    // « France », « État », « juif », « ocean » (P2, P4)
     const porteurs = porteursDe(n);
     if (!porteurs.length || porteurs.every(m => GENERIQUES.has(m))) return;
     const x = candidats.get(n);

@@ -12,6 +12,7 @@ import { compteurs } from '../lib/tri';
 import { nomDiscipline } from '../i18n';
 
 const { t, user } = Astro.locals;
+Astro.response.headers.set('Cache-Control', 'no-store');
 if (!user) return Astro.redirect('/');
 const SECTIONS = ['sujets', 'trajet', 'mail', 'compte'] as const;
 let erreur = '', nouvelleAdresse = '';

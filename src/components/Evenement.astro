@@ -37,7 +37,15 @@ const idTitre = `t-${e.id}`;
 const depart: [number, number] | null = (Astro.locals as any).depart ?? null;
 const departLibelle: string = (Astro.locals as any).departLibelle ?? '';
 const yAller = !appel && !revue && !e.en_ligne && e.lat != null && e.lon != null;
-const trajet = appel ? '' : e.minutes == null ? '' : e.minutesMax
+const kmDepart = depart && e.lat != null && e.lon != null
+  ? Math.hypot((depart[0] - e.lon) * 111 * Math.cos(e.lat * Math.PI / 180), (depart[1] - e.lat) * 111) : null;
+const tempsMax: number | null = (Astro.locals as any).tempsMax ?? null;
+// P3 : un événement lointain gardé parce qu'il est aussi en visio le dit, au lieu d'afficher un trajet hors de la limite.
+const pourVisio = !appel && !e.en_ligne && e.visio === true && tempsMax != null && e.minutes != null && e.minutes > tempsMax && e.zone !== 'loin';
+// P5 : la langue d'un événement qui n'est pas dans celle de l'interface.
+const LANGUES_CONNUES: Record<string, string> = { fr: 'FR', en: 'EN', de: 'DE', es: 'ES', it: 'IT', pt: 'PT', nl: 'NL' };
+const langueEvt = e.langue && e.langue !== langue && LANGUES_CONNUES[e.langue] ? LANGUES_CONNUES[e.langue] : '';
+const trajet = appel ? '' : pourVisio ? t('fiche.retenu_visio') : e.minutes == null ? '' : e.minutesMax
   ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes, t), max: dureeLisible(e.minutesMax, t) })
   : t('agenda.trajet', { duree: dureeLisible(e.minutes, t) });
 // A04 : un prix recopié long est coupé à la fin d'un mot (« … »), et n'est plus en gras au-delà de 40 caractères.
@@ -76,13 +84,14 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
   <div class="quoi">
     <p class="tete-evt">
       <span class={`type-evt t-${revue ? 'appel' : e.type}`}>{etiquette}</span>
+      {langueEvt && <span class="langue-evt" title={t('fiche.langue_evt')}>{langueEvt}</span>}
       <span class="marque-ecarte" hidden={!ecarte}>{t('fiche.ecarte_marque')}</span>
     </p>
     <h3 class="titre-evt" id={idTitre}><a href={e.lien} rel="noopener">{e.titre}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg><span class="sr"> ({t('fiche.lien_externe')})</span></a></h3>
     <ul class="meta" role="list">
       {heure && <li class="heure-m">{heure}</li>}
       {lieu && !revue && <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-4.6 5-8.5A5 5 0 0 0 3 6.5C3 10.4 8 15 8 15z"/><circle cx="8" cy="6.5" r="1.8"/></svg>{lieu}</li>}
-      {trajet && <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="9"/><path d="M5 14l1.5-3M11 14l-1.5-3M3 7h10"/></svg>{trajet}{e.exceptionnel && `, ${t('agenda.exceptionnel')}`}</li>}
+      {trajet && <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="9"/><path d="M5 14l1.5-3M11 14l-1.5-3M3 7h10"/></svg>{trajet}{e.exceptionnel && !pourVisio && `, ${t('agenda.exceptionnel')}`}</li>}
       {!heure && !e.date_fin && !appel && <li>{t('agenda.horaire_inconnu')}</li>}
       {futures.length > 1 && <li>{t('agenda.prochaine', { date: dateLongue(langue, futures[0]) })}, {t('agenda.seances', { n: futures.length, date: dateLongue(langue, futures[futures.length - 1]) })}</li>}
       {enCours && <li>{t('fiche.en_cours', { date: dateLongue(langue, e.date_fin!) })}</li>}
@@ -95,8 +104,9 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         <div class="mini-carte" hidden></div>
         <p class="y-aller-liens">
           <a href={`https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lon}#map=15/${e.lat}/${e.lon}`} rel="noopener">{t('fiche.voir_lieu')}</a>
+          {depart && <a href={`https://www.google.com/maps/dir/?api=1&origin=${depart[1]},${depart[0]}&destination=${e.lat},${e.lon}&travelmode=transit`} rel="noopener">{t('fiche.itineraire_transports')}</a>}
           {depart && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${depart[1]}%2C${depart[0]}%3B${e.lat}%2C${e.lon}`} rel="noopener">{t('fiche.itineraire_voiture')}</a>}
-          {depart && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${depart[1]}%2C${depart[0]}%3B${e.lat}%2C${e.lon}`} rel="noopener" hidden={(e.minutes ?? 99) > 40}>{t('fiche.itineraire_pied')}</a>}
+          {depart && kmDepart != null && kmDepart <= 5 && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${depart[1]}%2C${depart[0]}%3B${e.lat}%2C${e.lon}`} rel="noopener">{t('fiche.itineraire_pied')}</a>}
         </p>
       </details>
     )}
@@ -110,8 +120,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <form class="qui" method="post" action="/api/suivre" data-suivre>
         <input type="hidden" name="retour" value={retour}>
         {morceaux.map(m => m.nom ? (
-          <button type="submit" name="nom" value={m.nom} class="nom-suivre" aria-pressed={String(estSuivi(m.nom))}
-            aria-label={t('fiche.suivre_nom', { nom: m.nom })} data-nom={normaliser(m.nom)}>{m.texte}<span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}>{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></button>
+          <span class="nom-et-suivre">{m.texte}<button type="submit" name="nom" value={m.nom} class="nom-suivre" aria-pressed={String(estSuivi(m.nom))}
+            aria-label={t('fiche.suivre_nom', { nom: m.nom })} data-nom={normaliser(m.nom)}><span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}>{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></button></span>
         ) : m.texte)}
       </form>
     ) : <p class="qui">{e.intervenants}</p>)}
@@ -136,6 +146,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     </form>
     <p class="liens-evt">
       <a href={e.lien} rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg></a>
+      <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
+        data-lieu={lieu} data-lien={e.lien} data-copie={t('fiche.partage_copie')}>{t('fiche.partager')}</button>
       <a href={`/retours?evenement=${encodeURIComponent(e.id)}#message`} class="poser-question" aria-describedby={idTitre} data-question-evt={e.id} data-titre={e.titre} data-date={dateQuestion} data-lien={e.lien}>{t('fiche.poser_question')}</a>
       {e.verifie_le && <span>{t('agenda.verifie', { date: dateLongue(langue, e.verifie_le) })}</span>}
     </p>

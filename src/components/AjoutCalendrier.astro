@@ -16,7 +16,7 @@ const id = 'adresse-agenda-' + Math.random().toString(36).slice(2, 8);
     <>
       <ul class="cal-boutons" role="list">
         <li>
-          <a class="bouton" href={liens.google} rel="noopener" data-premier-lien>Google Agenda</a>
+          <a class="bouton" href={liens.google} rel="noopener" data-premier-lien>{t('service.google_agenda')}</a>
           <p class="note">{t('fiche.cal_google')}</p>
         </li>
         <li>

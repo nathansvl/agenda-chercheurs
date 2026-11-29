@@ -30,7 +30,7 @@ if (filtresEnvoyes) Astro.cookies.set('filtres_agenda', JSON.stringify({ format:
 
 let nbPonts = 0, nbEcartes = 0, nbLus = 0;
 let evtEcarte: { id: string; titre: string } | null = null;
-const { profil, evenements } = await commeUtilisateur(user.id, async c => {
+const { profil, evenements: tousEvenements } = await commeUtilisateur(user.id, async c => {
   const profil = await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[] };
   const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as any;
@@ -45,6 +45,12 @@ const { profil, evenements } = await commeUtilisateur(user.id, async c => {
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }) };
 });
 if (!profil) return Astro.redirect('/bienvenue');
+// Filtre par type, directement sur l'agenda (test en personas : on ne le trouvait que dans les réglages).
+const typeParam = Astro.url.searchParams.get('type') ?? '';
+const typesPresents = [...new Set(tousEvenements.map(e => e.type))];
+const typeFiltre = typesPresents.includes(typeParam) ? typeParam : '';
+const evenements = typeFiltre ? tousEvenements.filter(e => e.type === typeFiltre) : tousEvenements;
+(Astro.locals as any).tempsMax = profil.temps_max_min;
 const format = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as string;
 
 const ajd = new Date().toISOString().slice(0, 10);
@@ -66,7 +72,7 @@ const loin = evenements.filter(e => e.zone === 'loin');
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
 // La file ne reçoit que les mots et la commune de départ, jamais qui les a demandés.
 const SEUIL_SUJET = 3, SEUIL_DOMAINE = 5;
-const sansFiltre = !gratuit && format === profil.format && !avecEcartes;
+const sansFiltre = !gratuit && format === profil.format && !avecEcartes && !typeFiltre;
 const parMot = (m: string) => evenements.filter(e => e.raisons.some(r => r.genre === 'mot' && r.libelle === m)).length;
 const pourToi = evenements.filter(e => e.raisons.length > 0).length;
 const aChercher = sansFiltre ? [
@@ -127,7 +133,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
           <li>{t('analyse.lus', { n: (nbLus || evenements.length).toLocaleString(langue) })}</li>
           {profil.mots.length > 0 && <li>{t(profil.mots.length === 1 ? 'analyse.sujets_1' : 'analyse.sujets', { n: profil.mots.length })}</li>}
           {profil.suivies.length > 0 && <li>{t(profil.suivies.length === 1 ? 'analyse.personnes_1' : 'analyse.personnes', { n: profil.suivies.length })}</li>}
-          {profil.depart_libelle && <li>{t(profil.transport === 'voiture' ? 'analyse.trajets_voiture' : 'analyse.trajets', { lieu: profil.depart_libelle.replace(/\s*\(.*\)$/, '') })}</li>}
+          {profil.depart_libelle && <li>{t(profil.transport === 'voiture' ? 'analyse.trajets_voiture' : profil.transport === 'les_deux' ? 'analyse.trajets_les_deux' : 'analyse.trajets', { lieu: profil.depart_libelle.replace(/\s*\(.*\)$/, '') })}</li>}
           {enRecherche.length > 0 && <li>{t('analyse.recherche')}</li>}
           <li class="analyse-fin">{visibles.length === 0 ? t('analyse.resultat_0') : visibles.length === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length })}</li>
         </ol>
@@ -168,6 +174,10 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
     {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
     {' '}{t('onb2.reste_reglages')} <a href={passesOnb.length ? `/reglages#${ANCRE_ONB[passesOnb[0]]}` : '/reglages'}>{t('onb.ouvrir_reglages')}</a></p>}
+  <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre)}>
+    {t('agenda2.filtres_actifs', { liste: [format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : '', typeFiltre ? t('type.' + typeFiltre) : ''].filter(Boolean).join(', ') })}
+    {' '}<a href={`/agenda?vue=${vue}&f=1&format=${profil.format}`}>{t('agenda2.retirer_filtres')}</a>
+  </p>
   {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format(enRecherche.slice(0, 4)) })}</p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
@@ -187,6 +197,12 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
         {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f}>{t('agenda.format.' + f)}</label>)}
         <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}>{t('agenda.gratuit_seulement')}</label>
       </fieldset>
+      <label class="filtre-type"><span class="sr">{t('agenda2.type')}</span>
+        <select name="type">
+          <option value="">{t('agenda2.tous_types')}</option>
+          {typesPresents.sort((a, b) => t('type.' + a).localeCompare(t('type.' + b), langue)).map(x => <option value={x} selected={typeFiltre === x}>{t('type.' + x)}</option>)}
+        </select>
+      </label>
       <button class="bouton discret sans-js" type="submit" style="margin:0">{t('nav.appliquer')}</button>
     </form>
     <div class="outils-agenda">
@@ -295,7 +311,10 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
 </Page>
 <style is:global>
   .analyse { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--papier); color: var(--encre); font-family: var(--sans); cursor: pointer; }
-  .analyse-boite { inline-size: min(440px, 100%); }
+  .analyse-boite { inline-size: min(440px, calc(100vw - 32px)); }
+  .analyse-etapes li { overflow-wrap: anywhere; }
+  .filtres-actifs { margin-block: 8px; font-weight: 600; }
+  .filtre-type select { min-block-size: 44px; max-inline-size: 100%; }
   .analyse-titre { font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 20px; }
   .analyse-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
   .analyse-etapes li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: center; color: var(--gris); opacity: .35; transition: opacity .3s cubic-bezier(.3,0,.2,1), color .3s; }

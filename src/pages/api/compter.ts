@@ -4,6 +4,7 @@
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 import { lireProfil, profilVide, TEMPS, TYPES, lignes, exceptionPour } from '../../lib/profil';
+import { disciplinesDe } from '../../lib/ponts';
 import { chargerDonnees, compterSujets, compterNoms, construireSujet, voisins, normaliser, classer, type Trie } from '../../lib/tri';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -43,7 +44,11 @@ export const POST: APIRoute = async ({ locals, request }) => {
     const comptes = compterSujets(d, p, sujets);
     // A7 : ce que la liste « pour toi » montrerait avec ces réglages (mêmes règles que la page Agenda).
     const echeance = (e: Trie) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
-    const pourToi = classer(d, p, sujets).filter(e => e.raisons.length > 0 && (e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !echeance(e)))).length;
+    // Le domaine compte comme dans l'agenda (sujet léger), pour que le compteur annonce ce que la liste montrera.
+    const domaines = (Array.isArray(b.disciplines) ? b.disciplines.map(String) : disciplinesDe(p.discipline))
+      .filter((x: string) => x.length > 2 && !sujetsDemandes.some(m => normaliser(m) === normaliser(x))).slice(0, 6)
+      .map((x: string) => ({ ...construireSujet(x), domaine: true }));
+    const pourToi = classer(d, p, [...sujets, ...domaines]).filter(e => e.raisons.length > 0 && (e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !echeance(e)))).length;
     return {
       total: d.prep.length,
       pour_toi: pourToi,

@@ -13,7 +13,8 @@ const { t, langue } = Astro.locals;
 const ajd = new Date().toISOString().slice(0, 10);
 const estEcheance = (e: Trie) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
 // Tout ce que montre la liste ; les événements lointains seulement si la personne y a répondu.
-const tous = evenements.filter(e => e.zone !== 'loin' || e.avis === 'jyvais' || e.avis === 'interesse');
+const tous = evenements.filter(e => e.zone !== 'loin' || e.avis === 'jyvais' || e.avis === 'interesse'
+  || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e)));
 
 const plus = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const ecartJours = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);

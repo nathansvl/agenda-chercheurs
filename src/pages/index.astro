@@ -43,6 +43,7 @@ if (!envoye) {
       {/* Accueil simplifié le 29/11/2026 (demande de Nathan : moins de texte, donner envie, guider vers les premiers réglages). */}
       <h1>{t('accueil.titre')}</h1>
       <p class="chapeau">{t('accueil2.chapeau')}</p>
+      <p class="note">{t('accueil2.couverture_test')}</p>
       <ol class="etapes-accueil" role="list" aria-label={t('accueil2.etapes_titre')}>
         {[1, 2, 3].map(n => (
           <li><span class="etape-n" aria-hidden="true">{n}</span><span><strong>{t(`accueil2.etape${n}`)}</strong> {t(`accueil2.etape${n}_detail`)}</span></li>
