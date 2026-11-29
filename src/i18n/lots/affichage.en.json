@@ -101,5 +101,15 @@
   "accueil2.bouton": "Get started",
   "accueil2.aide": "You receive a link to sign in, no password. Free, no ads, your data is never sold or shared.",
   "accueil2.exemple_titre": "Right now in the calendar",
-  "accueil2.couverture": "{n} upcoming events, for researchers and the curious alike."
+  "accueil2.couverture": "{n} upcoming events, for researchers and the curious alike.",
+  "analyse.titre": "Preparing your calendar",
+  "analyse.lus": "Reading {n} upcoming events",
+  "analyse.sujets": "Searching your {n} topics and their translations",
+  "analyse.sujets_1": "Searching your topic and its translations",
+  "analyse.personnes": "Spotting the {n} people you follow",
+  "analyse.personnes_1": "Spotting the person you follow",
+  "analyse.trajets": "Working out train journeys from {lieu}",
+  "analyse.trajets_voiture": "Working out journeys from {lieu}",
+  "analyse.resultat": "{n} events for you",
+  "analyse.resultat_1": "1 event for you"
 }

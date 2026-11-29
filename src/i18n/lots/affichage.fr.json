@@ -100,5 +100,15 @@
   "accueil2.bouton": "Commencer",
   "accueil2.aide": "Tu reçois un lien pour entrer, sans mot de passe. Gratuit, sans publicité, tes données ne sont ni vendues ni partagées.",
   "accueil2.exemple_titre": "En ce moment dans l'agenda",
-  "accueil2.couverture": "{n} événements à venir, pour les chercheurs comme pour les curieux."
+  "accueil2.couverture": "{n} événements à venir, pour les chercheurs comme pour les curieux.",
+  "analyse.titre": "On prépare ton agenda",
+  "analyse.lus": "Lecture de {n} événements à venir",
+  "analyse.sujets": "Recherche de tes {n} sujets et de leurs traductions",
+  "analyse.sujets_1": "Recherche de ton sujet et de ses traductions",
+  "analyse.personnes": "Repérage de tes {n} personnes suivies",
+  "analyse.personnes_1": "Repérage de la personne que tu suis",
+  "analyse.trajets": "Calcul des trajets en train depuis {lieu}",
+  "analyse.trajets_voiture": "Calcul des trajets depuis {lieu}",
+  "analyse.resultat": "{n} événements pour toi",
+  "analyse.resultat_1": "1 événement pour toi"
 }

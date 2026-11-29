@@ -101,5 +101,15 @@
   "accueil2.bouton": "Inizia",
   "accueil2.aide": "Ricevi un link per entrare, senza password. Gratuito, senza pubblicità, i tuoi dati non vengono né venduti né condivisi.",
   "accueil2.exemple_titre": "In questo momento nell'agenda",
-  "accueil2.couverture": "{n} eventi in arrivo, per ricercatori e curiosi."
+  "accueil2.couverture": "{n} eventi in arrivo, per ricercatori e curiosi.",
+  "analyse.titre": "Prepariamo la tua agenda",
+  "analyse.lus": "Lettura di {n} eventi in arrivo",
+  "analyse.sujets": "Ricerca dei tuoi {n} temi e delle loro traduzioni",
+  "analyse.sujets_1": "Ricerca del tuo tema e delle sue traduzioni",
+  "analyse.personnes": "Individuazione delle {n} persone che segui",
+  "analyse.personnes_1": "Individuazione della persona che segui",
+  "analyse.trajets": "Calcolo dei tragitti in treno da {lieu}",
+  "analyse.trajets_voiture": "Calcolo dei tragitti da {lieu}",
+  "analyse.resultat": "{n} eventi per te",
+  "analyse.resultat_1": "1 evento per te"
 }

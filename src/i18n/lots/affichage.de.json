@@ -101,5 +101,15 @@
   "accueil2.bouton": "Loslegen",
   "accueil2.aide": "Du bekommst einen Link zum Anmelden, ohne Passwort. Kostenlos, ohne Werbung, deine Daten werden weder verkauft noch weitergegeben.",
   "accueil2.exemple_titre": "Gerade im Kalender",
-  "accueil2.couverture": "{n} kommende Veranstaltungen, für Forschende wie für Neugierige."
+  "accueil2.couverture": "{n} kommende Veranstaltungen, für Forschende wie für Neugierige.",
+  "analyse.titre": "Wir bereiten deinen Kalender vor",
+  "analyse.lus": "{n} kommende Veranstaltungen werden gelesen",
+  "analyse.sujets": "Suche nach deinen {n} Themen und ihren Übersetzungen",
+  "analyse.sujets_1": "Suche nach deinem Thema und seinen Übersetzungen",
+  "analyse.personnes": "Die {n} Personen, denen du folgst, werden gesucht",
+  "analyse.personnes_1": "Die Person, der du folgst, wird gesucht",
+  "analyse.trajets": "Zugverbindungen ab {lieu} werden berechnet",
+  "analyse.trajets_voiture": "Fahrzeiten ab {lieu} werden berechnet",
+  "analyse.resultat": "{n} Veranstaltungen für dich",
+  "analyse.resultat_1": "1 Veranstaltung für dich"
 }

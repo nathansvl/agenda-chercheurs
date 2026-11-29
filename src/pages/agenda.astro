@@ -1,5 +1,6 @@
 ---
 import Page from '../layouts/Page.astro';
+import Logo from '../components/Logo.astro';
 import Evenement from '../components/Evenement.astro';
 import Question from '../components/Question.astro';
 import VueCalendrier from '../components/VueCalendrier.astro';
@@ -26,13 +27,15 @@ const formatParam = filtresEnvoyes ? Astro.url.searchParams.get('format') : (Ast
 const gratuit = filtresEnvoyes ? Astro.url.searchParams.has('gratuit') : (Astro.url.searchParams.has('gratuit') || memo.gratuit === true);
 if (filtresEnvoyes) Astro.cookies.set('filtres_agenda', JSON.stringify({ format: formatParam ?? undefined, gratuit }), { path: '/agenda', maxAge: 60 * 60 * 24 * 90, sameSite: 'lax', httpOnly: true });
 
-let nbPonts = 0, nbEcartes = 0;
+let nbPonts = 0, nbEcartes = 0, nbLus = 0;
 let evtEcarte: { id: string; titre: string } | null = null;
 const { profil, evenements } = await commeUtilisateur(user.id, async c => {
   const profil = await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[] };
   const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as any;
   nbPonts = (await c.query('select count(*)::int n from ponts_gardes where user_id = $1 and garde', [user.id])).rows[0].n;
+  // Analyse de fin d'accueil : le vrai nombre d'événements à venir lus pour ce tri.
+  if (Astro.url.searchParams.has('bienvenue')) nbLus = (await c.query(`select count(*)::int n from evenements where not masque and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows[0].n;
   nbEcartes = (await c.query(`select count(*)::int n from avis a join evenements e on e.id = a.evenement_id where a.user_id = $1 and a.valeur = 'pas_pour_moi'
     and not e.masque and (coalesce(e.date_fin, e.date_debut) >= current_date or e.date_limite >= current_date)`, [user.id])).rows[0].n;
   // Sans JavaScript, l'événement qu'on vient d'écarter (il n'est plus dans la liste) : « Événement écarté. Annuler ».
@@ -91,6 +94,53 @@ const vueEcartesAilleurs = vue === 'liste' ? 'loin' : 'liste';
 const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')], ['carte', t('agenda.vue.carte')], ['loin', t('fiche.vue_loin', { n: loin.length })]];
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
+  {bienvenue && (
+    /* Fin de l'accueil (demande de Nathan du 29/11/2026) : quelques secondes où l'on voit le tri se faire, avec les vrais
+       chiffres de ce tri. Sans JavaScript, rien ne s'affiche ; un clic ou une touche passe l'écran. */
+    <div class="analyse" data-analyse hidden role="status" aria-live="polite">
+      <div class="analyse-boite">
+        <div class="analyse-yeux" aria-hidden="true"><Logo taille={96} /></div>
+        <p class="analyse-titre">{t('analyse.titre')}</p>
+        <ol class="analyse-etapes" role="list">
+          <li>{t('analyse.lus', { n: (nbLus || evenements.length).toLocaleString(langue) })}</li>
+          {profil.mots.length > 0 && <li>{t(profil.mots.length === 1 ? 'analyse.sujets_1' : 'analyse.sujets', { n: profil.mots.length })}</li>}
+          {profil.suivies.length > 0 && <li>{t(profil.suivies.length === 1 ? 'analyse.personnes_1' : 'analyse.personnes', { n: profil.suivies.length })}</li>}
+          {profil.depart_libelle && <li>{t(profil.transport === 'voiture' ? 'analyse.trajets_voiture' : 'analyse.trajets', { lieu: profil.depart_libelle.replace(/\s*\(.*\)$/, '') })}</li>}
+          <li class="analyse-fin">{(visibles.length + sansLieu.length) === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length + sansLieu.length })}</li>
+        </ol>
+        <div class="analyse-barre" aria-hidden="true"><span></span></div>
+      </div>
+    </div>
+  )}
+  {bienvenue && <script is:inline set:html={`(function(){
+    var a=document.querySelector('main [data-analyse]'); if(!a) return;
+    // La liste peut être rechargée sans quitter la page (filtres, avis.js) : ce script repasse alors, sans rejouer l'analyse.
+    if(window.__analyseFaite){ a.remove(); return; } window.__analyseFaite=1;
+    try{ if(sessionStorage.getItem('analyse-vue')) { a.remove(); return; } sessionStorage.setItem('analyse-vue','1'); }catch(e){}
+    document.body.appendChild(a);
+    var reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var etapes=[].slice.call(a.querySelectorAll('li')), pas=reduit?320:620, fini=false, stop=null;
+    a.hidden=false; document.documentElement.classList.add('analyse-en-cours');
+    var barre=a.querySelector('.analyse-barre span');
+    var total=pas*etapes.length+(reduit?400:700);
+    if(!reduit) barre.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:pas*etapes.length,easing:'cubic-bezier(.3,0,.2,1)',fill:'forwards'});
+    else barre.style.transform='scaleX(1)';
+    etapes.forEach(function(li,i){ setTimeout(function(){ if(!fini) li.classList.add('fait'); }, pas*(i+1)-(i===etapes.length-1?0:pas/2)); });
+    // Les grands yeux du centre recopient chaque image du logo de l'en-tête, animé par mouvement.js.
+    var source=document.querySelector('.marque-site svg.logo'), copie=a.querySelector('.analyse-yeux svg');
+    window.__analyseImages=0; var miroir=source&&copie?new MutationObserver(function(){ copie.innerHTML=source.innerHTML; window.__analyseImages++; }):null;
+    if(miroir) miroir.observe(source,{childList:true});
+    var yeux=setInterval(function(){ if(window.AuxYeux){ clearInterval(yeux); if(!fini) stop=window.AuxYeux.attendre(); } },60);
+    function finir(){
+      if(fini) return; fini=true; clearInterval(yeux); if(stop) stop(); if(miroir) setTimeout(function(){ miroir.disconnect(); },400);
+      etapes.forEach(function(li){ li.classList.add('fait'); });
+      var fin=function(){ a.remove(); document.documentElement.classList.remove('analyse-en-cours'); var m=document.querySelector('.message.ok[data-focus]'); if(m) m.focus(); };
+      if(reduit) return fin();
+      a.animate([{opacity:1},{opacity:0}],{duration:320,easing:'cubic-bezier(.3,0,.2,1)',fill:'forwards'}).onfinish=fin;
+    }
+    setTimeout(finir,total);
+    a.addEventListener('click',finir); addEventListener('keydown',function(){ finir(); },{once:true});
+  })();`}></script>}
   <h1>{t('agenda.titre')}</h1>
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length + sansLieu.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length + sansLieu.length })}
     {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
@@ -219,3 +269,19 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   <script is:inline src="/avis.js" defer></script>
   <script is:inline src="/lieu.js" defer></script>
 </Page>
+<style is:global>
+  .analyse { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--papier); color: var(--encre); font-family: var(--sans); cursor: pointer; }
+  .analyse-boite { inline-size: min(440px, 100%); }
+  .analyse-titre { font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 20px; }
+  .analyse-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .analyse-etapes li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: center; color: var(--gris); opacity: .35; transition: opacity .3s cubic-bezier(.3,0,.2,1), color .3s; }
+  .analyse-etapes li::before { content: ""; inline-size: 18px; block-size: 18px; border: 2px solid currentColor; border-radius: 50%; box-sizing: border-box; }
+  .analyse-etapes li.fait { opacity: 1; color: var(--encre); }
+  .analyse-etapes li.fait::before { background: var(--encre); border-color: var(--encre); box-shadow: inset 0 0 0 3px var(--papier); }
+  .analyse-etapes li.analyse-fin { font-weight: 700; font-size: 1.125rem; }
+  .analyse-barre { margin-block-start: 24px; block-size: 6px; background: var(--filet); overflow: hidden; }
+  .analyse-barre span { display: block; block-size: 100%; background: var(--encre); transform-origin: left; transform: scaleX(0); }
+  html.analyse-en-cours { overflow: hidden; }
+  .analyse-yeux { color: var(--encre); margin-block-end: 20px; }
+  .analyse-yeux svg { inline-size: 96px; block-size: auto; display: block; }
+</style>
