@@ -148,5 +148,6 @@
   "signaler.lien": "Enlace de la página (evento o agenda)",
   "cal3.contenu": "Lo que recibe tu calendario",
   "cal3.choix": "tus «Voy» y «Me interesa»",
-  "cal3.tout": "toda tu agenda"
+  "cal3.tout": "toda tu agenda",
+  "agenda.voisin": "tema afín"
 }

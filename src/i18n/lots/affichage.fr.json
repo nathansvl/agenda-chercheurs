@@ -147,5 +147,6 @@
   "signaler.lien": "Lien de la page (événement ou agenda)",
   "cal3.contenu": "Ce que ton calendrier reçoit",
   "cal3.choix": "tes « J’y vais » et « Ça m’intéresse »",
-  "cal3.tout": "tout ton agenda"
+  "cal3.tout": "tout ton agenda",
+  "agenda.voisin": "sujet voisin"
 }

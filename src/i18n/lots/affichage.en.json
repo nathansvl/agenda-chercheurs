@@ -148,5 +148,6 @@
   "signaler.lien": "Link to the page (event or calendar)",
   "cal3.contenu": "What your calendar receives",
   "cal3.choix": "your “I’m going” and “Interested”",
-  "cal3.tout": "your whole calendar"
+  "cal3.tout": "your whole calendar",
+  "agenda.voisin": "related topic"
 }

@@ -14,6 +14,7 @@ const SujetsSchema = z.object({
   sujets: z.array(z.object({
     sujet: z.string(),
     expansions: z.array(z.string()),
+    proches: z.array(z.string()),
     ponts: z.array(z.object({ discipline: z.string(), equivalent: z.string() })),
   })),
 });
@@ -31,7 +32,8 @@ export async function etiqueterSujets(sujets: string[], discipline: string) {
       content: `Un chercheur en « ${discipline || 'discipline non précisée'} » suit ces sujets de recherche : ${JSON.stringify(sujets)}.
 Pour chaque sujet, donne :
 1. "expansions" : 6 à 15 expressions qui désignent le même objet dans des titres de séminaires et de colloques : formes au singulier et au pluriel, synonymes exacts, sigles, traductions en français, anglais, allemand, espagnol et italien. Seulement des équivalents stricts, jamais un thème plus large (pour « éthique du care » : care, éthique de la sollicitude, ethics of care, Care-Ethik..., mais pas « éthique » ni « philosophie »).
-2. "ponts" : 3 à 5 équivalents dans d'AUTRES disciplines que « ${discipline} » : le nom que des chercheurs d'une autre discipline donnent à la même question, tel qu'il apparaît dans leurs séminaires. Discipline nommée simplement. Jamais une traduction, jamais un synonyme de la même discipline, jamais un autre sujet de la liste. Rien si le sujet ne s'y prête pas.
+2. "proches" : 5 à 12 termes très proches, DANS LA MÊME discipline, tels qu'ils apparaissent dans les titres et programmes : notions voisines, institutions, textes, objets ou méthodes typiques du sujet, chacun en français ET en anglais (pour « droit américain » : Cour suprême des États-Unis, Supreme Court, Constitution américaine, US Constitution, executive orders, Congrès américain, présidence américaine, fédéralisme américain ; pour « apprentissage automatique » : deep learning, réseaux de neurones, neural networks, reinforcement learning). Jamais un terme plus large que le sujet (pas « droit », « États-Unis », « intelligence artificielle » seuls), jamais un mot isolé trop courant.
+3. "ponts" : 3 à 5 équivalents dans d'AUTRES disciplines que « ${discipline} » : le nom que des chercheurs d'une autre discipline donnent à la même question, tel qu'il apparaît dans leurs séminaires. Discipline nommée simplement. Jamais une traduction, jamais un synonyme de la même discipline, jamais un autre sujet de la liste. Rien si le sujet ne s'y prête pas.
 Garde le sujet exactement tel qu'écrit dans "sujet". Expressions courtes, en minuscules sauf noms propres.`,
     }],
   });

@@ -38,8 +38,14 @@ export const POST: APIRoute = async ({ locals, request }) => {
     p.suivies = nomsDemandes;
     p.mots = sujetsDemandes;
     // Équivalents déjà connus pour un sujet enregistré ; sinon le sujet tel qu'écrit.
-    const connus = new Map((await c.query(`select mot, expansions from mots_cles where user_id = $1 and liste = 'privilegier'`, [user.id])).rows.map(x => [normaliser(x.mot), x.expansions as string[]]));
-    const sujets = sujetsDemandes.map(m => construireSujet(m, connus.get(normaliser(m)) ?? []));
+    const connus = new Map((await c.query(`select mot, expansions, proches from mots_cles where user_id = $1 and liste = 'privilegier'`, [user.id])).rows.map(x => [normaliser(x.mot), x.expansions as string[]]));
+    const proches = new Map<string, string[]>();
+    for (const x of (await c.query(`select mot, proches from mots_cles where user_id = $1 and liste = 'privilegier'`, [user.id])).rows) proches.set(normaliser(x.mot), x.proches ?? []);
+    // Pas encore enregistré : les traductions déjà calculées pour le même sujet sur un autre compte (023), sans attendre.
+    const manquants = sujetsDemandes.filter(m => !connus.get(normaliser(m))?.length);
+    if (manquants.length) for (const x of (await c.query('select mot, expansions, proches from app.expansions_connues($1)', [manquants])).rows)
+      for (const m of manquants) if (normaliser(m) === normaliser(x.mot)) { connus.set(normaliser(m), x.expansions); proches.set(normaliser(m), x.proches ?? []); }
+    const sujets = sujetsDemandes.map(m => construireSujet(m, connus.get(normaliser(m)) ?? [], proches.get(normaliser(m)) ?? []));
     const d = await chargerDonnees(c, p);
     const comptes = compterSujets(d, p, sujets);
     // A7 : ce que la liste « pour toi » montrerait avec ces réglages (mêmes règles que la page Agenda).
@@ -52,7 +58,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     return {
       total: d.prep.length,
       pour_toi: pourToi,
-      sujets: comptes.map((x, i) => ({ ...x, enregistre: connus.has(normaliser(x.mot)), voisins: x.liste + x.loin === 0 ? voisins(d, p, sujets[i], sujetsDemandes) : [] })),
+      sujets: comptes.map((x, i) => ({ ...x, enregistre: connus.has(normaliser(x.mot)) && !manquants.includes(x.mot), voisins: x.liste + x.loin === 0 ? voisins(d, p, sujets[i], sujetsDemandes) : [] })),
       noms: await compterNoms(c, nomsDemandes),
     };
   });

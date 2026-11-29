@@ -119,9 +119,9 @@ export async function enregistrerProfil(userId: string, f: FormData): Promise<Re
     };
     if (f.has('mots')) {
       // Les sujets déjà traduits gardent leurs équivalents ; seuls les nouveaux partent chez Sonnet 5.5 (mots seuls, sans identité).
-      const anciens = new Map((await c.query(`select mot, expansions from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.map(r => [r.mot, r.expansions]));
+      const anciens = new Map((await c.query(`select mot, expansions, proches from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.map(r => [r.mot, r]));
       await remplacer('mots_cles', 'mot', 'liste', 'privilegier', v.mots);
-      for (const [mot, exp] of anciens) if (exp?.length) await c.query(`update mots_cles set expansions = $3 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, mot, exp]);
+      for (const [mot, x] of anciens) if (x.expansions?.length) await c.query(`update mots_cles set expansions = $3, proches = $4 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, mot, x.expansions, x.proches ?? []]);
     }
     if (f.has('eviter')) await remplacer('mots_cles', 'mot', 'liste', 'eviter', v.eviter);
     if (f.has('suivies')) await remplacer('personnes', 'nom', 'sens', 'suivre', v.suivies);
@@ -165,13 +165,27 @@ export async function etiqueterNouveauxSujets(userId: string) {
       discipline: (await c.query('select discipline from profils where user_id = $1', [userId])).rows[0]?.discipline ?? '',
     }));
     if (!sujets.length) return;
-    const resultats = await etiqueterSujets(sujets, discipline);
+    // Un sujet déjà traduit sur un autre compte reprend ses équivalents (023) : pas d'appel au modèle, ses ponts existent déjà.
+    const partages = await commeUtilisateur(userId, async c => (await c.query('select mot, expansions, proches from app.expansions_connues($1)', [sujets])).rows as { mot: string; expansions: string[]; proches: string[] }[]);
+    const repris = new Set<string>();
+    if (partages.length) await commeUtilisateur(userId, async c => {
+      for (const s of sujets) {
+        const x = partages.find(p => normaliser(p.mot) === normaliser(s));
+        if (!x) continue;
+        await c.query(`update mots_cles set expansions = $3, proches = $4 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, s, x.expansions, x.proches ?? []]);
+        repris.add(s);
+      }
+    });
+    const aTraduire = sujets.filter(s => !repris.has(s));
+    if (!aTraduire.length) return;
+    const resultats = await etiqueterSujets(aTraduire, discipline);
     const discNorm = disciplinesDe(discipline).map(normaliser);
     await commeUtilisateur(userId, async c => {
       for (const r of resultats) {
-        if (!sujets.includes(r.sujet)) continue;
+        if (!aTraduire.includes(r.sujet)) continue;
         const exp = [...new Set(r.expansions.map(x => x.trim()).filter(x => x.length > 1 && x.length < 80))].slice(0, 20);
-        await c.query(`update mots_cles set expansions = $3 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, r.sujet, exp.length ? exp : [r.sujet]]);
+        const pro = [...new Set((r.proches ?? []).map(x => x.trim()).filter(x => x.length > 3 && x.length < 80))].slice(0, 16);
+        await c.query(`update mots_cles set expansions = $3, proches = $4 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, r.sujet, exp.length ? exp : [r.sujet], pro]);
         for (const p of r.ponts) {
           if (!p.discipline || !p.equivalent || discNorm.includes(normaliser(p.discipline)) || sujets.some(s => normaliser(s) === normaliser(p.equivalent))) continue;
           await c.query(`insert into ponts (mot_source, discipline, equivalent) values ($1,$2,$3) on conflict do nothing`, [r.sujet, p.discipline.trim().toLowerCase(), p.equivalent.trim()]);

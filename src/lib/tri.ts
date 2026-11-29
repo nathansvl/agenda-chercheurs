@@ -7,7 +7,7 @@ import type pg from 'pg';
 import type { Profil } from './profil';
 import { distanceKm, tempsEstime, cercle, fourchette } from './lieux';
 
-export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles'; domaine?: boolean };
+export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles'; domaine?: boolean; proche?: boolean };
 export type Evenement = {
   id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; date_fin: string | null;
   date_limite: string | null; lieu: string; ville: string; pays: string; lat: number | null; lon: number | null; en_ligne: boolean;
@@ -127,23 +127,28 @@ const INSTITUTIONS = [
 export const sansInstitutions = (s: string) => INSTITUTIONS.reduce((x, re) => x.replace(re, ' '), s);
 
 type Terme = { n: string; porteurs: string[]; forts: string[] };
-export type Sujet = { mot: string; termes: Terme[]; affichage: Map<string, string>; contexte: Set<string>; domaine?: boolean };
+export type Sujet = { mot: string; termes: Terme[]; affichage: Map<string, string>; contexte: Set<string>; domaine?: boolean;
+  /** Termes proches du même domaine (024) : trouvés seulement en expression entière, ils comptent moitié moins. */
+  proches: { n: string; brut: string; mots: number }[] };
 
 const porteursDe = (n: string) => n.split(' ').filter(m => m.length > 2 && !VIDES.has(m));
 /** Un sujet et ses équivalents (synonymes, traductions). Le contexte sert à lever l'ambiguïté d'un mot isolé :
  *  les mots porteurs des expressions équivalentes (pour « genre » : sexe, femmes…), sauf les traductions du mot lui-même. */
-export function construireSujet(mot: string, expansions: string[] = []): Sujet {
+export function construireSujet(mot: string, expansions: string[] = [], proches: string[] = []): Sujet {
   const affichage = new Map<string, string>();
   for (const t of [mot, ...expansions]) { const n = normaliser(t); if (n.length > 1 && !affichage.has(n)) affichage.set(n, t); }
   const termes = [...affichage.keys()].map(n => { const porteurs = porteursDe(n); return { n, porteurs, forts: porteurs.filter(m => !GENERIQUES.has(m)) }; });
   const seuls = new Set(termes.filter(t => t.porteurs.length <= 1).flatMap(t => t.porteurs.map(racine)));
   const contexte = new Set(termes.filter(t => t.porteurs.length >= 2).flatMap(t => t.forts.map(racine)).filter(r => !seuls.has(r) && r.length > 3));
-  return { mot, termes, affichage, contexte };
+  const pris = new Set(affichage.keys());
+  const pro = proches.map(t => ({ n: normaliser(t), brut: t })).filter(x => x.n.length > 3 && !pris.has(x.n) && (pris.add(x.n), true))
+    .map(x => ({ ...x, mots: porteursDe(x.n).length })).filter(x => x.mots >= 2);   // un mot seul ramène trop de bruit (« écoconception » pour « chimie verte »)
+  return { mot, termes, affichage, contexte, proches: pro };
 }
 
 export async function sujetsDe(c: pg.PoolClient, userId: string): Promise<Sujet[]> {
-  const r = await c.query(`select mot, expansions from mots_cles where user_id = $1 and liste = 'privilegier' order by id`, [userId]);
-  return r.rows.map(x => construireSujet(x.mot, x.expansions));
+  const r = await c.query(`select mot, expansions, proches from mots_cles where user_id = $1 and liste = 'privilegier' order by id`, [userId]);
+  return r.rows.map(x => construireSujet(x.mot, x.expansions, x.proches ?? []));
 }
 
 type Champs = { titre: string; resume: string; mots_cles: string; themes: string[]; etiquettes: string; tout: Set<string>; propres: Set<string>;
@@ -191,13 +196,13 @@ function rapproches(mots: string[], forts: string[]) {
  *  Un mot isolé (« genre », « droit », « patrimoine ») : seulement s'il est un mot-clé de la source à lui seul, s'il est
  *  employé comme nom propre, ou si le texte contient aussi un mot du même sens (contexte). Les étiquettes de l'IA ne
  *  suffisent jamais. Renvoie ce qui a été trouvé et où, pour l'afficher. */
-type Trouve = { ou: 'titre' | 'resume' | 'mots_cles'; terme: string; partiel: boolean } | null;
+type Trouve = { ou: 'titre' | 'resume' | 'mots_cles'; terme: string; partiel: boolean; proche?: boolean } | null;
 const memo = new WeakMap<Sujet, WeakMap<Champs, Trouve>>();
 export function correspond(s: Sujet, ch: Champs): Trouve {
   let m = memo.get(s);
   if (!m) { m = new WeakMap(); memo.set(s, m); }
   if (m.has(ch)) return m.get(ch)!;
-  const r = correspondre(s, ch);
+  const r = correspondre(s, ch) ?? procheDans(s, ch);
   m.set(ch, r);
   return r;
 }
@@ -211,6 +216,15 @@ function motsTrouves(s: Sujet, t: Terme) {
   const brut = s.affichage.get(t.n) ?? t.n;
   const mots = brut.split(/\s+/).filter(w => t.forts.includes(normaliser(w)));
   return mots.length >= 2 ? mots.join(' » + « ') : brut;
+}
+/** Terme proche (024) : l'expression entière (deux mots porteurs au moins), dans le titre, le résumé ou un mot-clé de la source. */
+function procheDans(s: Sujet, ch: Champs): Trouve {
+  for (const p of s.proches ?? []) {
+    if (expressionDans(ch.titre, p.n)) return { ou: 'titre', terme: p.brut, partiel: false, proche: true };
+    if (ch.themes.some(th => expressionDans(th, p.n))) return { ou: 'mots_cles', terme: p.brut, partiel: false, proche: true };
+    if (expressionDans(ch.resume, p.n)) return { ou: 'resume', terme: p.brut, partiel: false, proche: true };
+  }
+  return null;
 }
 function correspondre(s: Sujet, ch: Champs): Trouve {
   const ctx = [...s.contexte].some(r => ch.tout.has(r));
@@ -353,9 +367,9 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
     for (const s of sujets) {
       const m = correspond(s, champs);
       if (!m) continue;
-      raisons.push({ genre: 'mot', libelle: s.mot, terme: m.terme, ou: m.ou, ...(s.domaine ? { domaine: true } : {}) });
+      raisons.push({ genre: 'mot', libelle: s.mot, terme: m.terme, ou: m.ou, ...(s.domaine ? { domaine: true } : {}), ...(m.proche ? { proche: true } : {}) });
       // Un domaine (discipline) compte moitié : il suffit dans un titre, pas dans un résumé seul (P2 : le domaine ne servait à rien).
-      score += (m.ou === 'titre' ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1) * (m.partiel ? 0.75 : 1) * (s.domaine ? 0.5 : 1);
+      score += (m.ou === 'titre' ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1) * (m.partiel ? 0.75 : 1) * (m.proche ? 0.5 : 1) * (s.domaine ? 0.5 : 1);
     }
     let parPont = false;
     if (score < 2 && p.curiosite > 0) {
