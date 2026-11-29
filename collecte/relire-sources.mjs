@@ -58,9 +58,10 @@ for (const s of dues) {
     if (empreinte === s.empreinte) { inchangees++; await marquerInchangee(s, r); continue; }
     // Page déjà lue : seules les lignes nouvelles partent chez l'IA (souvent quelques lignes au lieu de toute la page).
     const anciennes = new Set(String(s.texte || '').split(NL).map(l => l.trim()));
-    const ajouts = s.texte ? texte.split(NL).filter(l => l.trim() && !anciennes.has(l.trim())) : null;
+    // Une page jamais analysée par l'IA part en entier, même si son texte est déjà connu (30/11/2026 : 231 agendas perdus ainsi).
+    const ajouts = s.texte && s.analysee_le ? texte.split(NL).filter(l => l.trim() && !anciennes.has(l.trim())) : null;
     if (ajouts && ajouts.join('').replace(/\W/g, '').length < 30) { inchangees++; await marquerInchangee(s, r, empreinte, texte); continue; }
-    modifiees.push({ url: s.url, nom: s.nom, zone: s.zone, premiere_lecture: !s.texte, texte: (ajouts ? ajouts.join(NL) : texte).slice(0, 15000) });
+    modifiees.push({ url: s.url, nom: s.nom, zone: s.zone, premiere_lecture: !s.analysee_le, texte: (ajouts ? ajouts.join(NL) : texte).slice(0, 15000) });
     await c.query(`update sources set lue_le = now(), modifiee_le = now(), empreinte = $2, etag = $3, last_modified = $4, texte = $5, inchangee_fois = 0, intervalle_jours = 7, echecs = 0 where url = $1`,
       [s.url, empreinte, r.headers.get('etag') ?? '', r.headers.get('last-modified') ?? '', texte.slice(0, 30000)]);
   } catch (e) {
