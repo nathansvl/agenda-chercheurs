@@ -89,5 +89,17 @@
   "onb2.reste_reglages": "Los tipos de eventos, las palabras que evitar y el calendario están en los ajustes.",
   "cal2.invite": "Tus «Voy» pueden aparecer en tu calendario y actualizarse solos.",
   "cal2.invite_lien": "Añadir a mi calendario",
-  "cal2.plus_tard": "Más tarde"
+  "cal2.plus_tard": "Más tarde",
+  "accueil2.chapeau": "Seminarios, congresos, defensas de tesis y convocatorias sobre tus temas, a tu alcance. Un correo por semana, solo si hay novedades.",
+  "accueil2.etapes_titre": "Cómo funciona",
+  "accueil2.etape1": "Tus temas",
+  "accueil2.etape1_detail": "y los investigadores que quieres seguir.",
+  "accueil2.etape2": "Tu trayecto",
+  "accueil2.etape2_detail": "hasta dónde te desplazas, en tren o en coche.",
+  "accueil2.etape3": "Tu agenda",
+  "accueil2.etape3_detail": "se llena, ordenada para ti. Bastan dos minutos.",
+  "accueil2.bouton": "Empezar",
+  "accueil2.aide": "Recibes un enlace para entrar, sin contraseña. Gratis, sin publicidad, tus datos no se venden ni se comparten.",
+  "accueil2.exemple_titre": "Ahora mismo en la agenda",
+  "accueil2.couverture": "{n} eventos próximos, para investigadores y curiosos."
 }

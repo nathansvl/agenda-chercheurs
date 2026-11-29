@@ -89,5 +89,17 @@
   "onb2.reste_reglages": "Tipi di eventi, parole da evitare e calendario si trovano nelle impostazioni.",
   "cal2.invite": "I tuoi «Ci vado» possono comparire nel tuo calendario e aggiornarsi da soli.",
   "cal2.invite_lien": "Aggiungi al mio calendario",
-  "cal2.plus_tard": "Più tardi"
+  "cal2.plus_tard": "Più tardi",
+  "accueil2.chapeau": "Seminari, convegni, discussioni di tesi e call sui tuoi temi, a portata di viaggio. Una email a settimana, solo se ci sono novità.",
+  "accueil2.etapes_titre": "Come funziona",
+  "accueil2.etape1": "I tuoi temi",
+  "accueil2.etape1_detail": "e i ricercatori che vuoi seguire.",
+  "accueil2.etape2": "Il tuo viaggio",
+  "accueil2.etape2_detail": "fin dove ti sposti, in treno o in auto.",
+  "accueil2.etape3": "La tua agenda",
+  "accueil2.etape3_detail": "si riempie, ordinata per te. Bastano due minuti.",
+  "accueil2.bouton": "Inizia",
+  "accueil2.aide": "Ricevi un link per entrare, senza password. Gratuito, senza pubblicità, i tuoi dati non vengono né venduti né condivisi.",
+  "accueil2.exemple_titre": "In questo momento nell'agenda",
+  "accueil2.couverture": "{n} eventi in arrivo, per ricercatori e curiosi."
 }

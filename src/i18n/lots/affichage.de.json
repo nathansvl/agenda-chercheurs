@@ -89,5 +89,17 @@
   "onb2.reste_reglages": "Veranstaltungsarten, auszuschließende Wörter und Kalender findest du in den Einstellungen.",
   "cal2.invite": "Deine „Ich gehe hin“ können in deinem Kalender erscheinen und sich selbst aktualisieren.",
   "cal2.invite_lien": "Zu meinem Kalender hinzufügen",
-  "cal2.plus_tard": "Später"
+  "cal2.plus_tard": "Später",
+  "accueil2.chapeau": "Seminare, Tagungen, Disputationen und Calls zu deinen Themen, in Reichweite. Eine E-Mail pro Woche, nur wenn es Neues gibt.",
+  "accueil2.etapes_titre": "So funktioniert's",
+  "accueil2.etape1": "Deine Themen",
+  "accueil2.etape1_detail": "und die Forschenden, denen du folgen willst.",
+  "accueil2.etape2": "Deine Anreise",
+  "accueil2.etape2_detail": "wie weit du fährst, mit Zug oder Auto.",
+  "accueil2.etape3": "Dein Kalender",
+  "accueil2.etape3_detail": "füllt sich, für dich sortiert. Zwei Minuten genügen.",
+  "accueil2.bouton": "Loslegen",
+  "accueil2.aide": "Du bekommst einen Link zum Anmelden, ohne Passwort. Kostenlos, ohne Werbung, deine Daten werden weder verkauft noch weitergegeben.",
+  "accueil2.exemple_titre": "Gerade im Kalender",
+  "accueil2.couverture": "{n} kommende Veranstaltungen, für Forschende wie für Neugierige."
 }

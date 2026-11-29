@@ -89,5 +89,17 @@
   "onb2.reste_reglages": "Event types, words to avoid and calendar are in the settings.",
   "cal2.invite": "Your “I’m going” events can appear in your calendar and update themselves.",
   "cal2.invite_lien": "Add to my calendar",
-  "cal2.plus_tard": "Later"
+  "cal2.plus_tard": "Later",
+  "accueil2.chapeau": "Seminars, conferences, defences and calls on your topics, within travelling distance. One email a week, only when there is something new.",
+  "accueil2.etapes_titre": "How it works",
+  "accueil2.etape1": "Your topics",
+  "accueil2.etape1_detail": "and the researchers you want to follow.",
+  "accueil2.etape2": "Your journey",
+  "accueil2.etape2_detail": "how far you travel, by train or by car.",
+  "accueil2.etape3": "Your calendar",
+  "accueil2.etape3_detail": "fills up, sorted for you. Two minutes is enough.",
+  "accueil2.bouton": "Get started",
+  "accueil2.aide": "You receive a link to sign in, no password. Free, no ads, your data is never sold or shared.",
+  "accueil2.exemple_titre": "Right now in the calendar",
+  "accueil2.couverture": "{n} upcoming events, for researchers and the curious alike."
 }

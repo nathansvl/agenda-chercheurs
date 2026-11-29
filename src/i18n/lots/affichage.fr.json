@@ -88,5 +88,17 @@
   "onb2.reste_reglages": "Types d'événements, mots à éviter et calendrier se règlent dans les réglages.",
   "cal2.invite": "Tes « J’y vais » peuvent apparaître dans ton calendrier, et se mettre à jour seuls.",
   "cal2.invite_lien": "Ajouter à mon calendrier",
-  "cal2.plus_tard": "Plus tard"
+  "cal2.plus_tard": "Plus tard",
+  "accueil2.chapeau": "Séminaires, colloques, soutenances et appels sur tes sujets, à portée de trajet. Un mail par semaine, seulement s'il y a du nouveau.",
+  "accueil2.etapes_titre": "Comment ça marche",
+  "accueil2.etape1": "Tes sujets",
+  "accueil2.etape1_detail": "et les chercheurs que tu veux suivre.",
+  "accueil2.etape2": "Ton trajet",
+  "accueil2.etape2_detail": "jusqu'où tu te déplaces, en train ou en voiture.",
+  "accueil2.etape3": "Ton agenda",
+  "accueil2.etape3_detail": "se remplit, trié pour toi. Deux minutes suffisent.",
+  "accueil2.bouton": "Commencer",
+  "accueil2.aide": "Tu reçois un lien pour entrer, sans mot de passe. Gratuit, sans publicité, tes données ne sont ni vendues ni partagées.",
+  "accueil2.exemple_titre": "En ce moment dans l'agenda",
+  "accueil2.couverture": "{n} événements à venir, pour les chercheurs comme pour les curieux."
 }
