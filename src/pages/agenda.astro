@@ -12,6 +12,7 @@ import { lireProfil } from '../lib/profil';
 import { trier, type Trie } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
+import { jetonAgenda } from '../lib/agenda-ics';
 
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
@@ -66,8 +67,10 @@ const nomMois = (k: string) => nomMoisI18n(langue, k);
 
 const cercles = ['france', 'voisins', 'europe', 'monde'];
 const bienvenue = Astro.url.searchParams.has('bienvenue');
+// A6 : le calendrier est proposé au premier « J'y vais » ou « Ça m'intéresse », seulement sans adresse d'abonnement.
+const sansCalendrier = !(await jetonAgenda(user.id)).existe;
 // Écrans de l'accueil pas à pas qui ont été passés : nommés une fois, avec le chemin vers les réglages.
-const ANCRE_ONB: Record<string, string> = { sujets: 'sujets', personnes: 'sujets', ponts: 'ponts', trajet: 'trajet', formats: 'trajet', eviter: 'sujets', mail: 'mail', calendrier: 'abonnement' };
+const ANCRE_ONB: Record<string, string> = { sujets: 'sujets', personnes: 'sujets', ponts: 'ponts', trajet: 'trajet' };
 const passesOnb = (Astro.url.searchParams.get('passe') ?? '').split(',').filter(x => x in ANCRE_ONB);
 const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ecartes=1`);
 // F08 : nombre d'événements affichés dans la vue, annoncé après chaque filtre.
@@ -90,7 +93,8 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
 <Page titre={t('agenda.titre')} courant="/agenda">
   <h1>{t('agenda.titre')}</h1>
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length + sansLieu.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length + sansLieu.length })}
-    {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })} <a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`}>{t('onb.ouvrir_reglages')}</a></>}</p>}
+    {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
+    {' '}{t('onb2.reste_reglages')} <a href={passesOnb.length ? `/reglages#${ANCRE_ONB[passesOnb[0]]}` : '/reglages'}>{t('onb.ouvrir_reglages')}</a></p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
     <ul class="vues" role="list">
@@ -133,6 +137,15 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     </div>
   )}
   <p class="note">{t('fiche.avis_aide')} <a href="/reglages#abonnement" data-ouvrir="ajout-calendrier">{t('fiche.avis_aide_lien')}</a></p>
+  {sansCalendrier && (
+    <div class="invite-cal" hidden data-invite-cal>
+      <p>{t('cal2.invite')}</p>
+      <div class="invite-cal-actions">
+        <a href="/reglages#abonnement" class="bouton" data-ouvrir="ajout-calendrier">{t('cal2.invite_lien')}</a>
+        <button type="button" class="bouton discret" data-fermer-invite>{t('cal2.plus_tard')}</button>
+      </div>
+    </div>
+  )}
   <p class="sr" aria-live="polite" id="annonce-avis" data-ecarte-barre={t('fiche.ecarte_barre')} data-annuler={t('fiche.annuler')}
     data-annonce-ecarte={t('fiche.annonce_ecarte')} data-annonce-remis={t('fiche.annonce_remis')} data-annonce-avis={t('fiche.annonce_avis')}
     data-annonce-retire={t('fiche.annonce_retire')} data-annonce-suivi={t('fiche.annonce_suivi')} data-annonce-plus-suivi={t('fiche.annonce_plus_suivi')}

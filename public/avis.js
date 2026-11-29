@@ -170,11 +170,28 @@
     majBoutons(form, valeur);
     if (avant !== 'pas_pour_moi' && valeur === 'pas_pour_moi') compterEcartes(1);
     if (avant === 'pas_pour_moi' && valeur !== 'pas_pour_moi') compterEcartes(-1);
+    inviterCalendrier(form, valeur);
     // F19 : la confirmation est sur le bouton (coche) et dans la zone de statut, jamais dans un bandeau par-dessus la fiche.
     const titre = titreDe(li);
     if (bouton.value === 'pas_pour_moi') dire(valeur ? (T.ecarteBarre || '') : (T.annonceRemis || ''));
     else dire(remplir(valeur ? T.annonceAvis : T.annonceRetire, { avis: bouton.textContent.trim(), titre }));
   });
+
+  // ---------- A6 : au premier « J'y vais » ou « Ça m'intéresse », proposer le calendrier, sous la fiche touchée ----------
+  const invite = document.querySelector('[data-invite-cal]');
+  const CLE_INVITE = 'aux-aguets-invite-cal';
+  function inviterCalendrier(form, valeur) {
+    if (!invite || !(valeur === 'jyvais' || valeur === 'interesse')) return;
+    try { if (localStorage.getItem(CLE_INVITE)) return; localStorage.setItem(CLE_INVITE, '1'); } catch (e) {}
+    if (!invite.hidden) return;
+    form.after(invite);
+    invite.hidden = false;
+    if (!reduit()) invite.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: COURBE });
+  }
+  if (invite) {
+    invite.querySelector('[data-fermer-invite]').addEventListener('click', () => { invite.hidden = true; });
+    invite.querySelector('a[data-ouvrir]').addEventListener('click', () => { invite.hidden = true; });
+  }
 
   // ---------- F10 : suivre un intervenant depuis la fiche ----------
   document.addEventListener('submit', async (ev) => {

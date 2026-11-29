@@ -150,3 +150,9 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .y-aller-liens a { min-block-size: 44px; display: inline-flex; align-items: center; }
 .mini-lieu { inline-size: 16px; block-size: 16px; background: var(--encre); border: 3px solid var(--papier); border-radius: 50%; box-shadow: 0 0 0 1px var(--encre); }
 .mini-depart { inline-size: 11px; block-size: 11px; background: var(--encre); border: 2px solid var(--surligneur, #ffd400); transform: rotate(45deg); }
+
+/* A6 : proposition d'ajout au calendrier, sous la fiche du premier « J'y vais » (29/11/2026) */
+.invite-cal { margin-block: 12px 4px; padding: 12px 16px; border: 2px solid var(--encre); border-radius: 12px; background: var(--surligneur); color: var(--sur-surligneur); }
+.invite-cal p { margin: 0 0 8px; font-weight: 600; }
+.invite-cal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.invite-cal-actions .bouton { margin: 0; }

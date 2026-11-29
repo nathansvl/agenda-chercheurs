@@ -12,6 +12,8 @@ export const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conferenc
  *  visites, spectacles, audiences) restent à cocher, toutes au même régime. */
 export const TYPES_DEFAUT = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'ecole', 'atelier', 'financement'];
 export const TEMPS = [30, 60, 90, 120, 180, 240, 300, 420];
+/** Accueil (A5) : un seul temps demandé ; l'exceptionnel en est le double, arrondi au palier supérieur. */
+export const exceptionPour = (max: number) => TEMPS.find(m => m >= max * 2) ?? TEMPS[TEMPS.length - 1];
 
 export type Profil = {
   user_id: string; langue: string; discipline: string; depart_libelle: string;

@@ -292,10 +292,15 @@
     }
 
     // Compteurs en direct : même tri que la liste (F02).
-    function planifier() { if (!champs.mots && !champs.suivies) return; clearTimeout(tmC); tmC = setTimeout(compter, 350); }
+    // A7 (accueil) : « 34 événements pour toi », recalculé à chaque sujet, personne ou trajet changé.
+    var compteurEl = form.querySelector('[data-compteur]');
+    function planifier() { if (!champs.mots && !champs.suivies && !compteurEl) return; clearTimeout(tmC); tmC = setTimeout(compter, 350); }
     function compter() {
       var fd = new FormData(form);
-      var corps = { sujets: champs.mots ? champs.mots.valeurs() : [], suivies: champs.suivies ? champs.suivies.valeurs() : [] };
+      // Un champ absent de l'écran n'est pas envoyé : le serveur prend alors ce qui est enregistré.
+      var corps = {};
+      if (champs.mots) corps.sujets = champs.mots.valeurs();
+      if (champs.suivies) corps.suivies = champs.suivies.valeurs();
       ['transport', 'temps_max', 'temps_exception', 'format'].forEach(function (k) { if (fd.has(k)) corps[k] = fd.get(k); });
       if (form.querySelector('[name=types_presents]')) corps.types = fd.getAll('types');
       if (coord) { corps.lat = coord.lat; corps.lon = coord.lon; }
@@ -308,12 +313,19 @@
           if (!j) return;
           if (champs.mots) champs.mots.comptes(j.sujets || []);
           if (champs.suivies) champs.suivies.comptes(j.noms || []);
+          if (compteurEl && typeof j.pour_toi === 'number') {
+            var n = j.pour_toi, d = compteurEl.dataset;
+            var avant = compteurEl.textContent;
+            compteurEl.textContent = n === 0 ? d.zero : n === 1 ? d.un : fmt(d.n, { n: n });
+            compteurEl.classList.toggle('zero', n === 0);
+            if (avant && avant !== compteurEl.textContent) anim(compteurEl, [{ opacity: .4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { d: 260 });
+          }
           // Les compteurs allongent la section : la confirmation d'enregistrement reste sous les yeux.
           var conf = form.querySelector('#enregistre');
           if (conf && !conf.dataset.vu && location.hash === '#enregistre') { conf.dataset.vu = '1'; conf.scrollIntoView({ block: 'center' }); }
         }).catch(function () {});
     }
-    if (champs.mots || champs.suivies) compter();
+    if (champs.mots || champs.suivies || compteurEl) compter();
     // Une requête en cours est annulée avant de quitter la page (sinon Safari la signale comme une erreur).
     window.addEventListener('pagehide', function () { clearTimeout(tmC); if (ctrl) ctrl.abort(); });
 
