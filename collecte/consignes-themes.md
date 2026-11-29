@@ -25,8 +25,14 @@ Pour chaque thème, fais au moins 3 recherches web, dans la langue du thème ET 
 Au total, au moins 20 recherches. Ouvre ensuite chaque page prometteuse, SAUF celles de `sources_connues`.
 
 Ne retiens qu'un événement :
-- public (ouvert, ou sur inscription libre), daté entre `aujourdhui` et `jusqua`, confirmé par une page récente ;
-- qui porte vraiment sur l'un des thèmes (le thème, ou un synonyme clair, dans son titre ou son programme ; pas un mot pris au hasard) ;
+- public (ouvert, ou sur inscription libre), daté entre `aujourdhui` et `jusqua`, confirmé par une page récente. Un séminaire
+  de laboratoire ou d'équipe annoncé sur une page publique compte comme public, sauf mention contraire (« réservé », « interne ») ;
+- qui correspond à un thème :
+  - pour un `domaine` (une discipline), tout événement de cette discipline compte : séminaires, colloques, journées d'étude, soutenances ;
+  - pour un `sujet` précis, le sujet ou un synonyme clair dans le titre ou le programme ; et si le sujet est trop pointu pour avoir
+    ses propres événements (une espèce, une technique), les événements du champ qui l'englobe directement comptent aussi
+    (pour « nudibranches » : biologie des invertébrés marins, malacologie, écologie benthique) ;
+  - jamais un mot pris au hasard dans une page sans rapport ;
 - dont tu as ouvert la page ou que deux résultats concordants décrivent ;
 - absent de `deja`.
 N'invente rien : une heure ou un intervenant inconnu reste vide.
