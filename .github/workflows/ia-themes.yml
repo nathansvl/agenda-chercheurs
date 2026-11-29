@@ -35,7 +35,8 @@ jobs:
         name: Recherche web sur les thèmes (Sonnet 5.5)
         run: |
           d=travail/zone-themes
-          (cd "$d" && claude -p "$(cat ../../collecte/consignes-themes.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 70 --output-format json > cout.json; node -e "console.log('cout_usd themes', require('./cout.json').total_cost_usd)") || true
+          (cd "$d" && claude -p "$(cat ../../collecte/consignes-themes.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 70 --output-format json > cout.json; node -e "const j=require('./cout.json');console.log('cout_usd themes', j.total_cost_usd);console.log('tours', j.num_turns, 'erreur', j.is_error, j.subtype);console.log(String(j.result||'').slice(-1500))") || true
+          ls -la "$d"
           [ -s "$d/sources.json" ] && node -e "const f='$d/sources.json',s=require('./'+f);require('fs').writeFileSync(f,JSON.stringify(s.map(x=>({...x,decouverte_par:'recherche-themes'}))))" && node collecte/relire-sources.mjs --ajouter "$d/sources.json" || true
       - if: steps.lot.outputs.a_faire == '1'
         name: Relecture par Opus 5.5 et publication
