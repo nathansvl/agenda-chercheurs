@@ -28,7 +28,7 @@
   "compte.zero": "nessuno in arrivo per ora",
   "compte.zero_brouillon": "nessuno con questa parola esatta; traduzioni e sinonimi saranno cercati al salvataggio",
   "compte.voisins": "Termini vicini che trovano eventi:",
-  "compte.voisins_aucun": "Niente di simile nelle fonti lette per ora.",
+  "compte.voisins_aucun": "Niente di simile per ora. Appena arrivi alla tua agenda parte una ricerca dedicata, e ciò che trova vi compare nelle ore successive.",
   "compte.calcul": "conteggio…",
   "compte.nom_avenir": "riconosciuto, interventi in arrivo: {n}",
   "compte.nom_passe": "riconosciuto in {n} eventi passati, niente in arrivo per ora",

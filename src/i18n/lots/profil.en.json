@@ -28,7 +28,7 @@
   "compte.zero": "none coming up for now",
   "compte.zero_brouillon": "none with this exact wording; translations and synonyms will be looked up when you save",
   "compte.voisins": "Related terms that find events:",
-  "compte.voisins_aucun": "Nothing similar in the sources read so far.",
+  "compte.voisins_aucun": "Nothing similar yet. A dedicated search starts as soon as you reach your calendar, and what it finds appears there within a few hours.",
   "compte.calcul": "counting…",
   "compte.nom_avenir": "recognised, upcoming talks: {n}",
   "compte.nom_passe": "recognised in {n} past events, nothing coming up for now",

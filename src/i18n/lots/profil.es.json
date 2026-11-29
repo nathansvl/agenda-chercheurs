@@ -28,7 +28,7 @@
   "compte.zero": "nada próximo por ahora",
   "compte.zero_brouillon": "nada con esta palabra exacta; sus traducciones y sinónimos se buscarán al guardar",
   "compte.voisins": "Términos cercanos que encuentran eventos:",
-  "compte.voisins_aucun": "Nada parecido en las fuentes leídas por ahora.",
+  "compte.voisins_aucun": "Nada parecido por ahora. En cuanto llegues a tu agenda empieza una búsqueda específica, y lo que encuentre aparecerá allí en pocas horas.",
   "compte.calcul": "contando…",
   "compte.nom_avenir": "reconocido, intervenciones próximas: {n}",
   "compte.nom_passe": "reconocido en {n} eventos pasados, nada próximo por ahora",

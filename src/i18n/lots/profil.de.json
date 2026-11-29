@@ -28,7 +28,7 @@
   "compte.zero": "derzeit nichts Anstehendes",
   "compte.zero_brouillon": "nichts mit genau diesem Wort; Übersetzungen und Synonyme werden beim Speichern gesucht",
   "compte.voisins": "Verwandte Begriffe mit Treffern:",
-  "compte.voisins_aucun": "Bisher nichts Ähnliches in den gelesenen Quellen.",
+  "compte.voisins_aucun": "Bisher nichts Ähnliches. Sobald du deinen Kalender öffnest, startet eine eigene Suche, und ihre Funde erscheinen dort in den folgenden Stunden.",
   "compte.calcul": "wird gezählt…",
   "compte.nom_avenir": "erkannt, kommende Auftritte: {n}",
   "compte.nom_passe": "in {n} vergangenen Veranstaltungen erkannt, derzeit nichts Anstehendes",

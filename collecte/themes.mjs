@@ -18,11 +18,13 @@ const depense = async () => Number((await c.query(`select coalesce(sum(cout_usd)
 if (action === 'lister') {
   const deja = await depense();
   if (deja >= BUDGET_MOIS) { console.log(`Budget du mois atteint (${deja.toFixed(2)} $ sur ${BUDGET_MOIS} $) : les thèmes attendent le mois prochain.`); await c.end(); process.exit(2); }
-  // Un lot = une même région (la recherche locale a un sens) ; on prend la région qui attend depuis le plus longtemps.
-  const premier = (await c.query(`select region from app.themes_a_chercher where statut = 'attente' order by demande_le limit 1`)).rows[0];
+  // Un lot = une même région (la recherche locale a un sens). La demande la plus RÉCENTE passe d'abord : c'est la personne
+  // qui vient de s'inscrire et attend son agenda (30/11/2026 : le droit américain d'une vraie inscrite attendait derrière
+  // 40 thèmes des personas de test).
+  const premier = (await c.query(`select region from app.themes_a_chercher where statut = 'attente' order by demande_le desc limit 1`)).rows[0];
   if (!premier) { console.log('Aucun thème en attente.'); await c.end(); process.exit(2); }
   const lot = (await c.query(`update app.themes_a_chercher set statut = 'en_cours' where cle in (
-      select cle from app.themes_a_chercher where statut = 'attente' and region = $1 order by demandes desc, demande_le limit $2)
+      select cle from app.themes_a_chercher where statut = 'attente' and region = $1 order by demande_le desc, demandes desc limit $2)
     returning cle, terme, genre`, [premier.region, PAR_LOT])).rows;
   const evts = (await c.query("select id, titre, to_char(date_debut,'YYYY-MM-DD') date from evenements where date_debut >= current_date - 7")).rows;
   const sources_connues = (await c.query('select url from sources where actif')).rows.map(r => r.url);
