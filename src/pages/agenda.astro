@@ -67,6 +67,8 @@ const echeances = evenements.filter(e => estEcheance(e) && e.zone !== 'loin').so
 const ailleurs = evenements.filter(e => e.zone === 'ailleurs');
 const sansLieu = evenements.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
 const loin = evenements.filter(e => e.zone === 'loin');
+const dans30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+const echeancesUrgentes = echeances.some(e => (e.date_limite ?? '9999') <= dans30);
 
 // Recherche complémentaire (019) : un sujet qui trouve moins de 3 événements (liste et « plus loin » comptés), et le domaine
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
@@ -135,7 +137,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
           {profil.suivies.length > 0 && <li>{t(profil.suivies.length === 1 ? 'analyse.personnes_1' : 'analyse.personnes', { n: profil.suivies.length })}</li>}
           {profil.depart_libelle && <li>{t(profil.transport === 'voiture' ? 'analyse.trajets_voiture' : profil.transport === 'les_deux' ? 'analyse.trajets_les_deux' : 'analyse.trajets', { lieu: profil.depart_libelle.replace(/\s*\(.*\)$/, '') })}</li>}
           {enRecherche.length > 0 && <li>{t('analyse.recherche')}</li>}
-          <li class="analyse-fin">{visibles.length === 0 ? t('analyse.resultat_0') : visibles.length === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length })}</li>
+          <li class="analyse-fin">{visibles.length === 0 ? (enRecherche.length ? t('analyse.resultat_0') : t('analyse.resultat_vide')) : visibles.length === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length })}</li>
         </ol>
         <div class="analyse-barre" aria-hidden="true"><span></span></div>
       </div>
@@ -253,6 +255,12 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
           {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
         </section>
       )}
+      {echeancesUrgentes && (
+        <section class="mois">
+          <h2>{t('agenda.a_preparer')}</h2>
+          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} />)}</ol>
+        </section>
+      )}
       {principaux.length === 0 && suivies.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
         <AgendaVide profil={profil} format={format} gratuit={gratuit} avecEcartes={avecEcartes} retour={retour} />
       )}
@@ -266,7 +274,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
         <h2>{t('agenda.ailleurs')}</h2>
         {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
       </section>
-      {echeances.length > 0 && (
+      {echeances.length > 0 && !echeancesUrgentes && (
         <section class="mois">
           <h2>{t('agenda.a_preparer')}</h2>
           <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} />)}</ol>

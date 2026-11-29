@@ -300,7 +300,8 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
     // Format : en visio, seuls les événements qu'on peut suivre à distance ; sur place, pas ceux uniquement en ligne.
     const aDistance = e.en_ligne || e.visio === true;
     if ((format === 'visio' && !aDistance) || (format === 'sur_place' && e.en_ligne)) motifs.push('format');
-    if (opts.gratuit && e.gratuit !== true) motifs.push('gratuit');
+    // « Sans les payants » : un prix non communiqué (le cas le plus courant pour un colloque) reste visible (P7).
+    if (opts.gratuit && e.gratuit === false) motifs.push('gratuit');
     const valeurAvis = d.avis.get(e.id) ?? null;
     if (valeurAvis === 'pas_pour_moi' && !opts.avecEcartes) motifs.push('ecarte');
     if (motifs.length && !opts.relache) continue;
@@ -409,7 +410,7 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], max = 3
     const ra = racine(a), rb = racine(b);
     if (ra === rb) return true;
     let k = 0; while (k < ra.length && k < rb.length && ra[k] === rb[k]) k++;
-    return k >= 6 || (k >= 5 && Math.min(ra.length, rb.length) <= 6);
+    return k >= 6;
   };
   const cles = [...new Set(s.termes.flatMap(t => t.forts.length ? t.forts : t.porteurs))].filter(m => m.length > 3);
   if (!cles.length) return [];

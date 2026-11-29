@@ -129,5 +129,7 @@
   "onb2.etape_bonus": "Bonus",
   "onb2.compteur_0_avec": "Mit diesen Einstellungen noch nichts: Eine zusätzliche Suche zu deinen Themen startet.",
   "onb2.eviter_lien": "Jemand oder ein Wort, das du lieber nicht sehen willst?",
-  "accueil2.couverture_test": "Während des Tests deckt der Kalender vor allem die Geistes- und Sozialwissenschaften ab. Für andere Disziplinen startet eine zusätzliche Suche, sobald deine Themen wenig finden."
+  "accueil2.couverture_test": "Während des Tests deckt der Kalender vor allem die Geistes- und Sozialwissenschaften ab. Für andere Disziplinen startet eine zusätzliche Suche, sobald deine Themen wenig finden.",
+  "agenda.gratuit_seulement": "Ohne kostenpflichtige",
+  "analyse.resultat_vide": "Füge ein Thema hinzu, um deinen Kalender zu füllen"
 }

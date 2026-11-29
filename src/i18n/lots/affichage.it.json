@@ -129,5 +129,7 @@
   "onb2.etape_bonus": "Schermata bonus",
   "onb2.compteur_0_avec": "Ancora niente con queste impostazioni: partirà una ricerca complementare sui tuoi temi.",
   "onb2.eviter_lien": "Qualcuno o una parola che preferisci non vedere?",
-  "accueil2.couverture_test": "Durante il test, l’agenda copre soprattutto le scienze umane e sociali. Per le altre discipline, parte una ricerca complementare appena i tuoi temi trovano poco."
+  "accueil2.couverture_test": "Durante il test, l’agenda copre soprattutto le scienze umane e sociali. Per le altre discipline, parte una ricerca complementare appena i tuoi temi trovano poco.",
+  "agenda.gratuit_seulement": "Senza quelli a pagamento",
+  "analyse.resultat_vide": "Aggiungi un tema per riempire la tua agenda"
 }

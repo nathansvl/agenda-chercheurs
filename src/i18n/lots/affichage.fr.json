@@ -1,7 +1,7 @@
 {
   "accueil.bouton": "Recevoir mon lien",
   "profil.supprimer": "Supprimer mon compte et mes données",
-  "agenda.cal.legende": "Coche : tu y vas. En italique : une date limite. Passe sur un titre (ou va sur le jour au clavier) pour le lire en entier.",
+  "agenda.cal.legende": "Coche : tu y vas. En italique : une date limite. Touche ou survole un titre (ou va sur le jour au clavier) pour le lire en entier.",
   "agenda.cal.legende_toucher": "Coche : tu y vas. En italique : une date limite. Touche un jour pour voir ses événements dans la liste sous le calendrier.",
   "agenda.ailleurs_vide_1": "Ton pont n'a rien trouvé pour l'instant.",
   "retours.qui_repond": "C'est l'équipe d'Aux aguets qui te répond (pas l'organisateur), en général sous 48 h, ici même.",
@@ -128,5 +128,7 @@
   "onb2.etape_bonus": "Écran bonus",
   "onb2.compteur_0_avec": "Rien encore avec ces réglages : une recherche complémentaire partira sur tes sujets.",
   "onb2.eviter_lien": "Quelqu’un ou un mot que tu préfères ne pas voir ?",
-  "accueil2.couverture_test": "Pendant le test, l’agenda couvre surtout les sciences humaines et sociales. Pour les autres disciplines, une recherche complémentaire part dès que tes sujets trouvent peu."
+  "accueil2.couverture_test": "Pendant le test, l’agenda couvre surtout les sciences humaines et sociales. Pour les autres disciplines, une recherche complémentaire part dès que tes sujets trouvent peu.",
+  "agenda.gratuit_seulement": "Sans les payants",
+  "analyse.resultat_vide": "Ajoute un sujet pour remplir ton agenda"
 }

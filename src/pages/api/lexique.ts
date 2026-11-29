@@ -33,7 +33,7 @@ async function termesAgenda(userId: string) {
   const sujets = new Map<string, { t: string; n: number }>(), domaines = new Map<string, { t: string; n: number }>();
   for (const l of lignes) {
     for (const t of l.themes ?? []) compter(sujets, t);
-    for (const t of l.disciplines ?? []) { compter(domaines, t); compter(sujets, t); }
+    for (const t of l.disciplines ?? []) compter(domaines, t);
   }
   agenda = { quand: Date.now(), sujets, domaines };
   return agenda;

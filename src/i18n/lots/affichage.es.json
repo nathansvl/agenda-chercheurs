@@ -129,5 +129,7 @@
   "onb2.etape_bonus": "Pantalla extra",
   "onb2.compteur_0_avec": "Nada todavía con estos ajustes: se lanzará una búsqueda complementaria sobre tus temas.",
   "onb2.eviter_lien": "¿Alguien o una palabra que prefieres no ver?",
-  "accueil2.couverture_test": "Durante la prueba, la agenda cubre sobre todo las ciencias humanas y sociales. Para las demás disciplinas, se lanza una búsqueda complementaria en cuanto tus temas encuentran poco."
+  "accueil2.couverture_test": "Durante la prueba, la agenda cubre sobre todo las ciencias humanas y sociales. Para las demás disciplinas, se lanza una búsqueda complementaria en cuanto tus temas encuentran poco.",
+  "agenda.gratuit_seulement": "Sin los de pago",
+  "analyse.resultat_vide": "Añade un tema para llenar tu agenda"
 }

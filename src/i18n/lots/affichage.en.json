@@ -129,5 +129,7 @@
   "onb2.etape_bonus": "Bonus screen",
   "onb2.compteur_0_avec": "Nothing yet with these settings: an extra search will start on your topics.",
   "onb2.eviter_lien": "Someone or a word you would rather not see?",
-  "accueil2.couverture_test": "During the test, the calendar mostly covers the humanities and social sciences. For other disciplines, an extra search starts as soon as your topics find little."
+  "accueil2.couverture_test": "During the test, the calendar mostly covers the humanities and social sciences. For other disciplines, an extra search starts as soon as your topics find little.",
+  "agenda.gratuit_seulement": "Hide paid events",
+  "analyse.resultat_vide": "Add a topic to fill your calendar"
 }
