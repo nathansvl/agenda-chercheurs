@@ -351,8 +351,8 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
     // suivre en visio est dans l'agenda, sauf si la personne ne veut que du sur place.
     if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
     else if (minutes == null) zone = 'sans_lieu';
-    else if (minutes <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
-    else if (minutes <= p.temps_exception_min) { zone = tresPertinent ? 'proche' : 'loin'; exceptionnel = true; }
+    else if ((minutesMax ?? minutes) <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
+    else if ((minutesMax ?? minutes) <= p.temps_exception_min) { zone = tresPertinent ? 'proche' : 'loin'; exceptionnel = true; }
     else if (tresPertinent) zone = 'loin';
     else if (opts.relache) { zone = 'loin'; motifs.push('trajet'); }
     else continue;

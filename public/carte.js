@@ -36,6 +36,7 @@
         'AttributionControl.ToggleAttribution': d.credits || 'Crédits', 'AttributionControl.MapFeedback': d.credits || 'Crédits',
       },
     });
+    try { carte.getCanvas().setAttribute('aria-label', el.getAttribute('aria-label') || ''); carte.getContainer().removeAttribute('aria-roledescription'); } catch (e) {}
   } catch (e) { return impossible(); }
   carte.addControl(new maplibregl.NavigationControl({ showCompass: false }));
   carte.addControl(new maplibregl.AttributionControl({ compact: true }));
@@ -89,6 +90,11 @@
     const marque = new maplibregl.Marker({ element: point, anchor: 'left', offset: [-14, 0] }).setLngLat([v.lon, v.lat]).setPopup(bulle).addTo(carte);
     marques.push(marque);
     point.addEventListener('click', ev => { ev.stopPropagation(); if (ev.detail) marque.togglePopup(); });
+    bulle.on('open', () => {
+      const b = bulle.getElement();
+      if (b) b.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); bulle.remove(); point.focus(); } });
+    });
+    point.addEventListener('keydown', ev => { if (ev.key === 'Escape' && bulle.isOpen()) { ev.preventDefault(); bulle.remove(); } });
     point.addEventListener('focus', () => {
       if (!carte.getBounds().contains(marque.getLngLat())) carte.easeTo({ center: marque.getLngLat(), duration: reduit() ? 0 : 300 });
     });

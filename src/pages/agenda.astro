@@ -127,7 +127,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   {bienvenue && (
     /* Fin de l'accueil (demande de Nathan du 29/11/2026) : quelques secondes où l'on voit le tri se faire, avec les vrais
        chiffres de ce tri. Sans JavaScript, rien ne s'affiche ; un clic ou une touche passe l'écran. */
-    <div class="analyse" data-analyse hidden role="status" aria-live="polite">
+    <div class="analyse" data-analyse hidden aria-hidden="true">
       <div class="analyse-boite">
         <div class="analyse-yeux" aria-hidden="true"><Logo taille={96} /></div>
         <p class="analyse-titre">{t('analyse.titre')}</p>
@@ -165,6 +165,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     function finir(){
       if(fini) return; fini=true; clearInterval(yeux); if(stop) stop(); if(miroir) setTimeout(function(){ miroir.disconnect(); },400);
       etapes.forEach(function(li){ li.classList.add('fait'); });
+      var annonce=document.getElementById('annonce-avis'); var dernier=etapes[etapes.length-1]; if(annonce&&dernier){ annonce.textContent=''; setTimeout(function(){ annonce.textContent=dernier.textContent; },80); }
       var fin=function(){ a.remove(); document.documentElement.classList.remove('analyse-en-cours'); var m=document.querySelector('.message.ok[data-focus]'); if(m) m.focus(); };
       if(reduit) return fin();
       a.animate([{opacity:1},{opacity:0}],{duration:320,easing:'cubic-bezier(.3,0,.2,1)',fill:'forwards'}).onfinish=fin;
@@ -180,7 +181,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     {t('agenda2.filtres_actifs', { liste: [format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : '', typeFiltre ? t('type.' + typeFiltre) : ''].filter(Boolean).join(', ') })}
     {' '}<a href={`/agenda?vue=${vue}&f=1&format=${profil.format}`}>{t('agenda2.retirer_filtres')}</a>
   </p>
-  {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format(enRecherche.slice(0, 4)) })}</p>}
+  {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}</p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
     <ul class="vues" role="list">

@@ -37,6 +37,7 @@
     input.setAttribute('enterkeyhint', 'enter'); input.setAttribute('aria-describedby', aide ? aide.id : '');
     if (genre === 'noms') input.setAttribute('autocapitalize', 'words');
     var bouton = el('button', 'bouton discret', T.ajouter); bouton.type = 'button';
+    bouton.setAttribute('aria-label', T.ajouter.replace(/^\+\s*/, '') + ' : ' + label.textContent.trim());
     saisie.appendChild(input); saisie.appendChild(bouton);
     var suggestions = el('div', 'etq-voisins etq-suggestions'); suggestions.hidden = true;
     var annonce = el('p', 'sr'); annonce.setAttribute('role', 'status'); annonce.setAttribute('aria-live', 'polite');
@@ -304,6 +305,12 @@
       };
       depart.addEventListener('input', function () { clearTimeout(tmL); coord = null; tmL = setTimeout(chercher, 900); });
       depart.addEventListener('blur', function () { clearTimeout(tmL); chercher(); });
+      depart.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault(); clearTimeout(tmL); chercher();
+        var champs2 = [].slice.call(form.querySelectorAll('input:not([type=hidden]), select, button, textarea')).filter(function (x) { return !x.disabled && x.offsetParent !== null; });
+        var suivant = champs2[champs2.indexOf(depart) + 1]; if (suivant) suivant.focus();
+      });
     }
 
     // Compteurs en direct : même tri que la liste (F02).
