@@ -3,6 +3,7 @@
 // Passer un écran ne perd rien : il est nommé à l'arrivée sur l'agenda, avec un lien vers les réglages.
 // Sans JavaScript, chaque écran est un formulaire ordinaire ; « Passer » est un simple lien.
 import Page from '../layouts/Page.astro';
+import { disciplinesDe } from '../lib/ponts';
 import ChampEtiquettes from '../components/ChampEtiquettes.astro';
 import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import Question from '../components/Question.astro';
@@ -122,9 +123,7 @@ const intros: Record<Etape, string> = {
         {etape === 'sujets' && (
           <>
             <input type="hidden" name="langue" value={langue}>
-            <label class="champ" for="discipline">{t('profil.discipline')}</label>
-            <p class="aide" id="aide-discipline">{t('profil.discipline_aide')}</p>
-            <input id="discipline" name="discipline" type="text" value={p?.discipline ?? ''} aria-describedby="aide-discipline" maxlength="120">
+            <ChampEtiquettes id="discipline" genre="domaines" label={t('profil.discipline')} aide={t('profil.discipline_aide')} valeurs={disciplinesDe(p?.discipline ?? '')} />
             <ChampEtiquettes id="mots" genre="sujets" label={t('profil.mots')} aide={t('profil.mots_aide_etiquettes')} valeurs={p?.mots ?? []} />
           </>
         )}

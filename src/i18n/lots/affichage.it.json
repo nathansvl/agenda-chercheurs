@@ -66,5 +66,10 @@
   "fiche.y_aller": "Come arrivare",
   "fiche.voir_lieu": "Vedi il luogo su OpenStreetMap",
   "fiche.itineraire_voiture": "Percorso in auto",
-  "fiche.itineraire_pied": "Percorso a piedi"
+  "fiche.itineraire_pied": "Percorso a piedi",
+  "profil.discipline": "Il tuo campo",
+  "profil.discipline_aide": "Una o più discipline, un mestiere o un interesse. Inizia a scrivere: compaiono proposte da tutte le discipline; scegline una o premi Invio.",
+  "profil.mots_aide_etiquettes": "Inizia a scrivere un tema: le proposte vengono da tutte le discipline, e quelle già presenti nell'agenda compaiono per prime. Scegline una o premi Invio. Ogni tema diventa un'etichetta, che si toglie con la croce. Traduzioni e sinonimi vengono cercati al salvataggio.",
+  "etiq_saisie.dans_agenda": "nell'agenda",
+  "compte.zero_court": "0 per ora"
 }

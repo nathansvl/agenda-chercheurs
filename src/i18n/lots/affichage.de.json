@@ -66,5 +66,10 @@
   "fiche.y_aller": "Anreise",
   "fiche.voir_lieu": "Ort auf OpenStreetMap ansehen",
   "fiche.itineraire_voiture": "Route mit dem Auto",
-  "fiche.itineraire_pied": "Route zu Fuß"
+  "fiche.itineraire_pied": "Route zu Fuß",
+  "profil.discipline": "Dein Fachgebiet",
+  "profil.discipline_aide": "Eine oder mehrere Disziplinen, ein Beruf oder ein Interessengebiet. Beginne zu tippen: Vorschläge aus allen Disziplinen erscheinen; wähle einen aus oder drücke die Eingabetaste.",
+  "profil.mots_aide_etiquettes": "Beginne, ein Thema zu tippen: Die Vorschläge stammen aus allen Disziplinen, und die bereits im Kalender vorhandenen stehen vorne. Wähle einen aus oder drücke die Eingabetaste. Jedes Thema wird zu einem Etikett, das du mit dem Kreuz entfernst. Übersetzungen und Synonyme werden beim Speichern gesucht.",
+  "etiq_saisie.dans_agenda": "im Kalender",
+  "compte.zero_court": "vorerst 0"
 }

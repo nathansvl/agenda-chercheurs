@@ -3,6 +3,7 @@ import { commeUtilisateur } from './db';
 import { chercherLieu } from './lieux';
 import { etiqueterSujets } from './ia';
 import { normaliser } from './tri';
+import { disciplinesDe } from './ponts';
 import { LANGUES } from '../i18n';
 
 export const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'projection',
@@ -62,7 +63,7 @@ export function fusionner(userId: string, f: FormData, actuel: Profil | null): P
   return {
     ...a,
     langue: has('langue') && (LANGUES as readonly string[]).includes(String(f.get('langue'))) ? String(f.get('langue')) : a.langue,
-    discipline: has('discipline') ? String(f.get('discipline') ?? '').trim().slice(0, 120) : a.discipline,
+    discipline: has('discipline') ? [...new Set(disciplinesDe(String(f.get('discipline') ?? '').replace(/\r/g, '')))].join(' ; ').slice(0, 300) : a.discipline,
     depart_libelle: has('depart') ? String(f.get('depart') ?? '').trim().slice(0, 120) : a.depart_libelle,
     transport: has('transport') && ['train', 'voiture', 'les_deux'].includes(String(f.get('transport'))) ? String(f.get('transport')) as Profil['transport'] : a.transport,
     temps_max_min, temps_exception_min,
@@ -158,14 +159,14 @@ export async function etiqueterNouveauxSujets(userId: string) {
     }));
     if (!sujets.length) return;
     const resultats = await etiqueterSujets(sujets, discipline);
-    const discNorm = normaliser(discipline);
+    const discNorm = disciplinesDe(discipline).map(normaliser);
     await commeUtilisateur(userId, async c => {
       for (const r of resultats) {
         if (!sujets.includes(r.sujet)) continue;
         const exp = [...new Set(r.expansions.map(x => x.trim()).filter(x => x.length > 1 && x.length < 80))].slice(0, 20);
         await c.query(`update mots_cles set expansions = $3 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, r.sujet, exp.length ? exp : [r.sujet]]);
         for (const p of r.ponts) {
-          if (!p.discipline || !p.equivalent || normaliser(p.discipline) === discNorm || sujets.some(s => normaliser(s) === normaliser(p.equivalent))) continue;
+          if (!p.discipline || !p.equivalent || discNorm.includes(normaliser(p.discipline)) || sujets.some(s => normaliser(s) === normaliser(p.equivalent))) continue;
           await c.query(`insert into ponts (mot_source, discipline, equivalent) values ($1,$2,$3) on conflict do nothing`, [r.sujet, p.discipline.trim().toLowerCase(), p.equivalent.trim()]);
         }
       }

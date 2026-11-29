@@ -65,5 +65,10 @@
   "fiche.y_aller": "Comment y aller",
   "fiche.voir_lieu": "Voir le lieu sur OpenStreetMap",
   "fiche.itineraire_voiture": "Itinéraire en voiture",
-  "fiche.itineraire_pied": "Itinéraire à pied"
+  "fiche.itineraire_pied": "Itinéraire à pied",
+  "profil.discipline": "Ton domaine",
+  "profil.discipline_aide": "Une ou plusieurs disciplines, un métier ou un centre d'intérêt. Commence à taper : des propositions de toutes les disciplines s'affichent, choisis-en une ou appuie sur Entrée.",
+  "profil.mots_aide_etiquettes": "Commence à taper un sujet : les propositions viennent de toutes les disciplines, et celles déjà présentes dans l'agenda passent devant. Choisis-en une ou appuie sur Entrée. Chaque sujet ajouté devient une pastille, que la croix retire. Ses traductions et synonymes sont cherchés à l'enregistrement.",
+  "etiq_saisie.dans_agenda": "dans l'agenda",
+  "compte.zero_court": "0 pour l'instant"
 }

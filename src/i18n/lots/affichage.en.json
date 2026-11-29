@@ -66,5 +66,10 @@
   "fiche.y_aller": "How to get there",
   "fiche.voir_lieu": "See the venue on OpenStreetMap",
   "fiche.itineraire_voiture": "Route by car",
-  "fiche.itineraire_pied": "Route on foot"
+  "fiche.itineraire_pied": "Route on foot",
+  "profil.discipline": "Your field",
+  "profil.discipline_aide": "One or more disciplines, a profession or an interest. Start typing: suggestions from every discipline appear; pick one or press Enter.",
+  "profil.mots_aide_etiquettes": "Start typing a topic: suggestions come from every discipline, and those already in the calendar come first. Pick one or press Enter. Each topic becomes a tag, removed with its cross. Its translations and synonyms are looked up when you save.",
+  "etiq_saisie.dans_agenda": "in the calendar",
+  "compte.zero_court": "0 for now"
 }

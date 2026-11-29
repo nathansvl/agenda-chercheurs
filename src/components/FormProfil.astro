@@ -9,6 +9,7 @@ import { dureeLisible } from '../lib/lieux';
 import { LANGUES, NOMS_LANGUES } from '../i18n';
 import Question from './Question.astro';
 import QuestionsExternes from './QuestionsExternes.astro';
+import { disciplinesDe } from '../lib/ponts';
 import ChampEtiquettes from './ChampEtiquettes.astro';
 import { textesProfil } from '../lib/textes-profil';
 import '../styles/profil.css';
@@ -47,9 +48,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
 
   {avec('sujets') && (
     <>
-      <label class="champ" for="discipline">{t('profil.discipline')}</label>
-      <p class="aide" id="aide-discipline">{t('profil.discipline_aide')}</p>
-      <input id="discipline" name="discipline" type="text" value={p?.discipline ?? ''} aria-describedby="aide-discipline" maxlength="120">
+      <ChampEtiquettes id="discipline" genre="domaines" label={t('profil.discipline')} aide={t('profil.discipline_aide')} valeurs={disciplinesDe(p?.discipline ?? '')} />
 
       <ChampEtiquettes id="mots" genre="sujets" label={t('profil.mots')} aide={t('profil.mots_aide_etiquettes')} valeurs={p?.mots ?? []}
         details={comptes ? (p?.mots ?? []).map(m => ({ texte: m, detail: detailSujet(m) })) : []} />
