@@ -33,7 +33,7 @@ async function annuaire(cle: string, url: string, lire: (j: any) => Nom[]) {
   const c = cache.get(cle);
   if (c && Date.now() - c.quand < 3_600_000) return c.noms;
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'AuxAguets/1.0 (+https://auxaguets.org)', Accept: 'application/json' }, signal: AbortSignal.timeout(cle.startsWith('o:') ? 2500 : 1500) });
+    const r = await fetch(url, { headers: { 'User-Agent': 'AuxAguets/1.0 (+https://auxaguets.org)', Accept: 'application/json' }, signal: AbortSignal.timeout(3500) });
     if (!r.ok) return [];
     const noms = lire(await r.json());
     if (cache.size > 5000) cache.clear();
