@@ -46,6 +46,10 @@ jobs:
       - name: theses.fr
         continue-on-error: true
         run: python collecte/theses.py theses.json --deja ids.txt --cache cache-http/theses.json && node collecte/importer-json.mjs theses.json --doublons cache-http/doublons.txt
+      # 30/11/2026 : soutenances annoncées une à trois semaines avant par Bordeaux, Lorraine, ENS de Lyon et Paris 1 (theses.fr ne les date que le jour même).
+      - name: Soutenances annoncées (Bordeaux, Lorraine, ENS de Lyon, Paris 1)
+        continue-on-error: true
+        run: python collecte/soutenances.py soutenances.json --deja ids.txt --cache cache-http/soutenances.json && node collecte/importer-json.mjs soutenances.json --doublons cache-http/doublons.txt
       - name: Echosciences
         continue-on-error: true
         run: python collecte/echosciences.py echosciences.json --deja ids.txt --cache cache-http/echosciences.json --ecartes cache-http/doublons.txt && node collecte/importer-json.mjs echosciences.json --doublons cache-http/doublons.txt
