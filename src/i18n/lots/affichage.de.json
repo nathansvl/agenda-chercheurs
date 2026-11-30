@@ -163,5 +163,10 @@
   "accueil.code.titre": "Auf einem anderen Gerät?",
   "accueil.code.aide": "Gib hier den 6-stelligen Code aus der E-Mail ein.",
   "accueil.code.bouton": "Anmelden",
-  "accueil.code.faux": "Dieser Code funktioniert nicht: falsch, abgelaufen oder schon benutzt. Nimm die letzte E-Mail oder fang neu an."
+  "accueil.code.faux": "Dieser Code funktioniert nicht: falsch, abgelaufen oder schon benutzt. Nimm die letzte E-Mail oder fang neu an.",
+  "sujets_agenda.titre": "Nach Thema sortieren",
+  "sujets_agenda.tous": "Alle",
+  "sujets_agenda.ajouter_label": "Thema hinzufügen",
+  "sujets_agenda.ajouter_exemple": "Thema hinzufügen, z. B. US-Recht",
+  "sujets_agenda.ajouter": "Hinzufügen"
 }

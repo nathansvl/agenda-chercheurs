@@ -163,5 +163,10 @@
   "accueil.code.titre": "¿En otro dispositivo?",
   "accueil.code.aide": "Escribe aquí el código de 6 cifras del correo.",
   "accueil.code.bouton": "Entrar",
-  "accueil.code.faux": "Este código no funciona: es incorrecto, ha caducado o ya se usó. Usa el último correo o empieza de nuevo."
+  "accueil.code.faux": "Este código no funciona: es incorrecto, ha caducado o ya se usó. Usa el último correo o empieza de nuevo.",
+  "sujets_agenda.titre": "Ordenar por tema",
+  "sujets_agenda.tous": "Todos",
+  "sujets_agenda.ajouter_label": "Añadir un tema",
+  "sujets_agenda.ajouter_exemple": "Añadir un tema, p. ej. derecho estadounidense",
+  "sujets_agenda.ajouter": "Añadir"
 }

@@ -163,5 +163,10 @@
   "accueil.code.titre": "On another device?",
   "accueil.code.aide": "Type the 6-digit code from the email here.",
   "accueil.code.bouton": "Sign in",
-  "accueil.code.faux": "This code does not work: it is wrong, expired or already used. Use the latest email, or start again."
+  "accueil.code.faux": "This code does not work: it is wrong, expired or already used. Use the latest email, or start again.",
+  "sujets_agenda.titre": "Sort by topic",
+  "sujets_agenda.tous": "All",
+  "sujets_agenda.ajouter_label": "Add a topic",
+  "sujets_agenda.ajouter_exemple": "Add a topic, e.g. US law",
+  "sujets_agenda.ajouter": "Add"
 }

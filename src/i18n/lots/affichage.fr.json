@@ -162,5 +162,10 @@
   "accueil.code.titre": "Sur un autre appareil ?",
   "accueil.code.aide": "Tape ici le code à 6 chiffres reçu dans le mail.",
   "accueil.code.bouton": "Me connecter",
-  "accueil.code.faux": "Ce code ne marche pas : il est faux, expiré ou déjà utilisé. Reprends le dernier mail reçu, ou recommence."
+  "accueil.code.faux": "Ce code ne marche pas : il est faux, expiré ou déjà utilisé. Reprends le dernier mail reçu, ou recommence.",
+  "sujets_agenda.titre": "Trier par sujet",
+  "sujets_agenda.tous": "Tous",
+  "sujets_agenda.ajouter_label": "Ajouter un sujet",
+  "sujets_agenda.ajouter_exemple": "Ajouter un sujet, ex. droit américain",
+  "sujets_agenda.ajouter": "Ajouter"
 }

@@ -10,7 +10,7 @@ import QuestionEvenement from '../components/QuestionEvenement.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil } from '../lib/profil';
-import { trier, chercherDans, type Trie } from '../lib/tri';
+import { trier, chercherDans, normaliser, type Trie } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
@@ -52,7 +52,26 @@ if (!profil) return Astro.redirect('/bienvenue');
 const typeParam = Astro.url.searchParams.get('type') ?? '';
 const typesPresents = [...new Set(tousEvenements.map(e => e.type))];
 const typeFiltre = typesPresents.includes(typeParam) ? typeParam : '';
-const evenements = typeFiltre ? tousEvenements.filter(e => e.type === typeFiltre) : tousEvenements;
+const parType = typeFiltre ? tousEvenements.filter(e => e.type === typeFiltre) : tousEvenements;
+// Tri par sujet ou personne suivie (30/11/2026, demande de Nathan : « comme c'était le cas avant pour Agathe ») : une rangée
+// de pastilles au-dessus des vues, chacune avec son nombre ; on y ajoute aussi un sujet sans passer par les réglages.
+const sujetParam = normaliser(Astro.url.searchParams.get('sujet') ?? '');
+const interets = [
+  ...profil.mots.map(m => ({ genre: 'mot' as const, libelle: m })),
+  ...profil.suivies.map(p => ({ genre: 'personne' as const, libelle: p })),
+];
+const sujetFiltre = interets.find(i => normaliser(i.libelle) === sujetParam) ?? null;
+const touche = (i: { genre: string; libelle: string }) => (e: Trie) => e.raisons.some(r => r.genre === i.genre && normaliser(r.libelle) === normaliser(i.libelle));
+const evenements = sujetFiltre ? parType.filter(touche(sujetFiltre)) : parType;
+// Même composition que la liste (suivies, ici, ailleurs, échéances, sans lieu) : le nombre de la pastille est celui qu'on verra.
+const dansLaListe = (e: Trie) => e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !((e.type === 'appel' || e.type === 'financement') && !!e.date_limite));
+const nbInteret = (i: { genre: string; libelle: string }) => parType.filter(e => dansLaListe(e) && touche(i)(e)).length;
+const lienSujet = (s: string) => {
+  const u = new URLSearchParams(Astro.url.search);
+  for (const k of ['ecarte', 'ajuste', 'bienvenue', 'q', 'passe']) u.delete(k);
+  if (s) u.set('sujet', s); else u.delete('sujet');
+  return '/agenda' + (u.size ? '?' + u : '');
+};
 (Astro.locals as any).tempsMax = profil.temps_max_min;
 const format = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as string;
 
@@ -77,7 +96,7 @@ const echeancesUrgentes = echeances.some(e => (e.date_limite ?? '9999') <= dans3
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
 // La file ne reçoit que les mots et la commune de départ, jamais qui les a demandés.
 const SEUIL_SUJET = 3, SEUIL_DOMAINE = 5;
-const sansFiltre = !gratuit && format === profil.format && !avecEcartes && !typeFiltre;
+const sansFiltre = !gratuit && format === profil.format && !avecEcartes && !typeFiltre && !sujetFiltre;
 const parMot = (m: string) => evenements.filter(e => e.raisons.some(r => r.genre === 'mot' && r.libelle === m)).length;
 const pourToi = evenements.filter(e => e.raisons.length > 0).length;
 const aChercher = sansFiltre ? [
@@ -186,10 +205,31 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   </p>
   {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}</p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
+  {(
+    <section class="tri-sujets" aria-label={t('sujets_agenda.titre')}>
+      <ul class="sujets-agenda" role="list" data-maj="sujets-agenda">
+        <li><a href={lienSujet('')} data-nav-agenda aria-current={!sujetFiltre ? 'true' : undefined}>{t('sujets_agenda.tous')}</a></li>
+        {interets.map(i => {
+          const n = nbInteret(i);
+          return <li><a href={lienSujet(i.libelle)} data-nav-agenda class={n === 0 ? 'sans-resultat' : undefined} aria-current={sujetFiltre && normaliser(sujetFiltre.libelle) === normaliser(i.libelle) ? 'true' : undefined}>
+            {i.genre === 'personne' && <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>}
+            <span>{i.libelle}</span> <span class="nb-sujet">{n}</span></a></li>;
+        })}
+      </ul>
+      <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet>
+        <input type="hidden" name="retour" value={lienSujet('')}>
+        <input type="hidden" name="filtrer" value="1">
+        <label><span class="sr">{t('sujets_agenda.ajouter_label')}</span>
+          <input type="text" name="sujet" required maxlength="80" autocomplete="off" list="lexique-agenda" placeholder={t('sujets_agenda.ajouter_exemple')} enterkeyhint="done"></label>
+        <datalist id="lexique-agenda"></datalist>
+        <button class="bouton discret" type="submit"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>{t('sujets_agenda.ajouter')}</button>
+      </form>
+    </section>
+  )}
   <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
     <ul class="vues" role="list">
       {VUES.map(([v, libelle]) => (
-        <li><a href={`/agenda?vue=${v}`} aria-current={vue === v ? 'page' : undefined} data-nav-agenda data-maj={`vue-${v}`}>{libelle}</a></li>
+        <li><a href={`/agenda?vue=${v}${sujetFiltre ? '&sujet=' + encodeURIComponent(sujetFiltre.libelle) : ''}`} aria-current={vue === v ? 'page' : undefined} data-nav-agenda data-maj={`vue-${v}`}>{libelle}</a></li>
       ))}
     </ul>
   </nav>
@@ -197,6 +237,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     <form class="filtres-rapides" method="get" action="/agenda" data-filtres>
       <input type="hidden" name="vue" value={vue} data-maj="filtre-vue">
       <input type="hidden" name="f" value="1">
+      <input type="hidden" name="sujet" value={sujetFiltre?.libelle ?? ''} disabled={!sujetFiltre} data-maj="filtre-sujet">
       <input type="hidden" name="ecartes" value="1" disabled={!avecEcartes} data-maj="filtre-ecartes">
       <fieldset class="choix-ligne">
         <legend class="sr">{t('agenda.format')}</legend>
@@ -338,6 +379,22 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   .analyse { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--papier); color: var(--encre); font-family: var(--sans); cursor: pointer; }
   .analyse-boite { inline-size: min(440px, calc(100vw - 32px)); }
   .analyse-etapes li { overflow-wrap: anywhere; }
+  .tri-sujets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px 4px; }
+  .sujets-agenda { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .sujets-agenda a { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 6px 10px; background: var(--filet); color: var(--encre); font: 600 .875rem/1.2 var(--sans); text-decoration: none; max-inline-size: 100%; }
+  .sujets-agenda a > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-inline-size: 26ch; }
+  .sujets-agenda a[aria-current="true"] { background: var(--encre); color: var(--papier); }
+  .sujets-agenda .nb-sujet { font-weight: 400; font-variant-numeric: tabular-nums; opacity: .75; }
+  .sujets-agenda a.sans-resultat:not([aria-current]) { background: transparent; box-shadow: inset 0 0 0 1px var(--filet); }
+  .ajout-sujet { display: flex; gap: 6px; flex: 1 1 260px; max-inline-size: 420px; }
+  .ajout-sujet label { flex: 1 1 auto; }
+  .ajout-sujet input[type=text] { inline-size: 100%; min-block-size: 40px; font: inherit; padding-inline: 10px; border: 2px solid var(--champ, var(--encre)); background: var(--carte); color: var(--encre); box-sizing: border-box; }
+  .ajout-sujet .bouton { margin: 0; min-block-size: 40px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  @media (max-width: 640px) {
+    .sujets-agenda { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; inline-size: calc(100% + 32px); }
+    .sujets-agenda li { flex: none; }
+    .ajout-sujet { flex-basis: 100%; max-inline-size: none; }
+  }
   .filtres-actifs { margin-block: 8px; font-weight: 600; }
   .filtre-type select { min-block-size: 44px; max-inline-size: 100%; }
   .recherche-agenda { display: block; margin-block: 8px; }

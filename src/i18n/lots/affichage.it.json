@@ -163,5 +163,10 @@
   "accueil.code.titre": "Su un altro dispositivo?",
   "accueil.code.aide": "Digita qui il codice di 6 cifre ricevuto per email.",
   "accueil.code.bouton": "Accedi",
-  "accueil.code.faux": "Questo codice non funziona: è sbagliato, scaduto o già usato. Usa l’ultima email o ricomincia."
+  "accueil.code.faux": "Questo codice non funziona: è sbagliato, scaduto o già usato. Usa l’ultima email o ricomincia.",
+  "sujets_agenda.titre": "Ordina per argomento",
+  "sujets_agenda.tous": "Tutti",
+  "sujets_agenda.ajouter_label": "Aggiungi un argomento",
+  "sujets_agenda.ajouter_exemple": "Aggiungi un argomento, es. diritto americano",
+  "sujets_agenda.ajouter": "Aggiungi"
 }

@@ -475,3 +475,25 @@ document.addEventListener('click', function (ev) {
   b.setAttribute('aria-expanded', String(ouvrir));
   var barre = document.getElementById('barre-agenda'); if (barre) barre.classList.toggle('filtres-ouverts', ouvrir);
 });
+
+// Ajout d'un sujet depuis l'agenda (30/11/2026) : propositions du lexique, comme dans les réglages.
+(function () {
+  var minuterie = null, dernier = '';
+  document.addEventListener('input', function (ev) {
+    var i = ev.target;
+    if (!i.closest || !i.closest('[data-ajout-sujet]') || i.name !== 'sujet') return;
+    var q = i.value.trim();
+    clearTimeout(minuterie);
+    if (q.length < 2 || q === dernier) return;
+    minuterie = setTimeout(function () {
+      dernier = q;
+      fetch('/api/lexique?genre=sujets&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : { termes: [] }; })
+        .then(function (j) {
+          var dl = document.getElementById('lexique-agenda'); if (!dl) return;
+          dl.textContent = '';
+          (j.termes || []).forEach(function (x) { var o = document.createElement('option'); o.value = x.t; dl.appendChild(o); });
+        }).catch(function () {});
+    }, 180);
+  });
+})();

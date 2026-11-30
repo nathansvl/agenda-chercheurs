@@ -18,5 +18,7 @@ export const POST: APIRoute = async (ctx) => {
   });
   const u = new URL(vers, ctx.url);
   u.searchParams.set('ajuste', sujet ? 'sujet' : '1');
+  // Ajouté depuis la rangée des sujets de l'agenda : on montre tout de suite les événements de ce sujet.
+  if (sujet && f.get('filtrer')) u.searchParams.set('sujet', sujet);
   return ctx.redirect(u.pathname + u.search + u.hash);
 };
