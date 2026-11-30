@@ -1,0 +1,20 @@
+{
+  "compte.liste": "{n} upcoming",
+  "compte.masques_court": "{n} outside your settings",
+  "compte.masques_aide": "events exist, but beyond your travel time or excluded by your settings (types, format)",
+  "compte.nom_inconnu": "no talk known yet",
+  "onb2.compteur_n_partout": "{n} events on your topics, at any distance: your travel time will sort them on screen 3.",
+  "onb2.compteur_1_partout": "1 event on your topics, at any distance: your travel time will sort it on screen 3.",
+  "onb2.compteur_0": "None yet: add a field or a topic.",
+  "onb2.compteur_0_personnes": "None yet: add a person, or skip this screen.",
+  "etiq_saisie.tel_quel": "“{x}” as typed",
+  "profil.lieu_choix": "Which one?",
+  "profil.lieu_a_choisir": "Choose your town in the list below.",
+  "agenda.sans_trajet": "Venue unclear, travel time not calculated",
+  "agenda.sans_trajet_intro": "These events match your topics, but their venue is not precise enough to calculate the travel time.",
+  "agenda.trouve_extrait": "“{extrait}”",
+  "agenda.trouve.traduction": "(translation of your topic: “{terme}”)",
+  "agenda.trouve.pont": "via “{equivalent}”, equivalent of “{source}”",
+  "carte2.villes_liste_1": "The city on the map, as a list",
+  "onb.passes_1": "Skipped screen: {liste}. It is waiting in your settings."
+}

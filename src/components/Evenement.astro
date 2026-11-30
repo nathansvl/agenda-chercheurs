@@ -68,7 +68,7 @@ const tempsMax: number | null = (Astro.locals as any).tempsMax ?? null;
 // P3 : un événement lointain gardé parce qu'il est aussi en visio le dit, au lieu d'afficher un trajet hors de la limite.
 const pourVisio = !appel && !e.en_ligne && e.visio === true && tempsMax != null && e.minutes != null && e.minutes > tempsMax && e.zone !== 'loin';
 // P5 : la langue d'un événement qui n'est pas dans celle de l'interface.
-const LANGUES_CONNUES: Record<string, string> = { fr: 'FR', en: 'EN', de: 'DE', es: 'ES', it: 'IT', pt: 'PT', nl: 'NL' };
+const LANGUES_CONNUES: Record<string, string> = { fr: 'FR', en: 'EN', de: 'DE', es: 'ES', it: 'IT', pt: 'PT', nl: 'NL', ro: 'RO', hu: 'HU', pl: 'PL', cs: 'CS' };
 const langueEvt = e.langue && e.langue !== langue && LANGUES_CONNUES[e.langue] ? LANGUES_CONNUES[e.langue] : '';
 const trajet = appel || pourVisio ? '' : e.minutes == null ? '' : e.minutesMax
   ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes, t), max: dureeLisible(e.minutesMax, t) })
@@ -115,7 +115,36 @@ const pLieu = appel || revue ? '' : [villeCourte, !pourVisio && e.minutes != nul
 const pAcces = [e.gratuit === true ? t('acces.gratuit') : e.gratuit === false ? t('acces.payant') : '', e.en_ligne ? '' : e.visio === true ? t('fiche.puce_visio') : ''].filter(Boolean).join(', ') || t('fiche.puce_acces');
 const nomsQui = morceaux.filter(m => m.nom).map(m => m.nom as string);
 const pQui = !e.intervenants ? '' : nomsQui.length ? (nomsQui.length > 1 ? t('fiche.puce_qui_plus', { nom: nomsQui[0], n: nomsQui.length - 1 }) : nomsQui[0]) : t('fiche.puce_qui');
-const pPourquoi = raisonsPers[0]?.libelle ?? raisonsMot[0]?.libelle ?? (pont ? nomDiscipline(t, pont.discipline!) : '');
+// Tests à l'aveugle du 01/12/2026 (T2) : la puce d'un pont portait le nom de la discipline (« histoire »), qu'on prenait pour
+// un de ses sujets ; elle porte désormais le terme équivalent qui a été trouvé.
+const pPourquoi = raisonsPers[0]?.libelle ?? raisonsMot[0]?.libelle ?? (pont ? pont.libelle : '');
+// Tests à l'aveugle du 01/12/2026 (T2 : « Pour toi : syndicalisme » sur un séminaire dont le texte visible n'en parle pas) :
+// chaque raison dit où le terme a été trouvé, et cite le passage du résumé quand c'est là.
+const brutNorm = (texte: string) => {
+  // Texte normalisé caractère par caractère, avec la position de chaque caractère dans le texte d'origine.
+  let n = '', pos: number[] = [];
+  for (let i = 0; i < texte.length; i++) {
+    const c = normaliser(texte[i]) || ' ';
+    for (const x of c) { if (x === ' ' && n.endsWith(' ')) continue; n += x; pos.push(i); }
+  }
+  return { n, pos };
+};
+const extrait = (texte: string, terme: string) => {
+  const cle = normaliser(terme); if (!cle || !texte) return '';
+  const { n, pos } = brutNorm(texte);
+  const k = (' ' + n + ' ').indexOf(' ' + cle + ' ');
+  if (k < 0) return '';
+  const deb = pos[k], fin = pos[Math.min(pos.length - 1, k + cle.length - 1)] + 1;
+  let a = Math.max(0, deb - 70), b = Math.min(texte.length, fin + 70);
+  while (a > 0 && !/\s/.test(texte[a - 1])) a--;
+  while (b < texte.length && !/\s/.test(texte[b])) b++;
+  return (a > 0 ? '… ' : '') + texte.slice(a, b).trim() + (b < texte.length ? ' …' : '');
+};
+const ouTrouve = (r: typeof raisonsMot[number]) => {
+  if (!r.ou || !r.terme) return '';
+  if (r.ou === 'resume') { const x = extrait(e.resume, r.terme); if (x) return t('agenda.trouve_extrait', { extrait: x }); }
+  return t(`agenda.trouve.${r.ou}`, { terme: r.terme });
+};
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
 <li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 }]} id={`e-${e.id}`} hidden={cache} data-type={e.type}
@@ -199,6 +228,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     <div class="volet" id={vid('pourquoi')}>
     {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
     {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {raisonsMot.map((r, i) => <>{i > 0 && ' ; '}<mark>{r.libelle}</mark></>)}</p>}
+    {raisonsMot.map(r => ouTrouve(r)).filter(Boolean).map(x => <p class="pourquoi trouve">{x}</p>)}
     {pont && <p class="pourquoi">{t('agenda.pont', { discipline: nomDiscipline(t, pont.discipline!) })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
     </div>
     <form class="avis" method="post" action="/api/avis" data-avis aria-labelledby={idTitre} data-avis-avant={e.avis ?? ''}>

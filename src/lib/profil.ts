@@ -163,6 +163,19 @@ export async function ajusterReglage(userId: string, a: { temps?: number; types?
   });
 }
 
+/** Tests à l'aveugle du 01/12/2026 : quand le plafond de dépense du mois est atteint (constaté le 30/11 au soir : 53 $ sur 50),
+ *  la traduction d'un nouveau sujet est sautée, et rien ne la relançait avant le prochain enregistrement des sujets. L'agenda
+ *  la relance en tâche de fond, au plus une fois toutes les 10 minutes par compte et par instance ; les limites et le
+ *  plafond restent ceux d'etiqueterNouveauxSujets. */
+const relances = new Map<string, number>();
+export function relancerTraductions(userId: string) {
+  const t = relances.get(userId) ?? 0;
+  if (Date.now() - t < 600_000) return;
+  if (relances.size > 5000) relances.clear();
+  relances.set(userId, Date.now());
+  enFond(etiqueterNouveauxSujets(userId));
+}
+
 /** Traduit les sujets sans équivalents (synonymes, traductions) et ajoute leurs ponts. Une panne du modèle ne bloque pas l'enregistrement. */
 export async function etiqueterNouveauxSujets(userId: string) {
   try {

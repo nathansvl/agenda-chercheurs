@@ -4,6 +4,7 @@ import Page from '../layouts/Page.astro';
 import { pool } from '../lib/db';
 import { jourMois } from '../i18n';
 import { CODE_MINUTES } from '../lib/code-connexion';
+import { langueDuTitre } from '../lib/tri';
 const { t, user, langue } = Astro.locals;
 if (user) return Astro.redirect('/agenda');
 const envoye = Astro.url.searchParams.get('envoye');
@@ -24,10 +25,14 @@ let couverture: { n: number; villes: string[] } | null = null;
 if (!envoye) {
   try {
     const db = pool('role_app');
-    const r = (await db.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, lieu, ville, intervenants, lien, gratuit
+    const r0 = (await db.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, lieu, ville, intervenants, lien, gratuit, langue
       from evenements where not masque and source <> 'ancien-agenda' and type in ('seminaire','colloque','conference','rencontre','exposition','projection')
         and date_debut >= current_date and coalesce(ville,'') <> '' and coalesce(heure_debut,'') <> '' and not en_ligne and length(titre) < 110 and titre <> upper(titre)
-      order by date_debut <= current_date + 10 desc, (pays = 'FR' and langue = 'fr') desc, type in ('seminaire','colloque','conference') desc, date_debut, heure_debut limit 30`)).rows as Ex[];
+      order by date_debut <= current_date + 10 desc, (pays = 'FR' and langue = 'fr') desc, type in ('seminaire','colloque','conference') desc, date_debut, heure_debut limit 30`)).rows as (Ex & { langue: string })[];
+    // Test à l'aveugle du 01/12/2026 (T3) : dans l'interface anglaise, les deux exemples étaient des titres français.
+    // Hors du français, les événements dont le titre est dans la langue de l'interface passent devant (ordre gardé sinon).
+    const dansLaLangue = (e: Ex & { langue: string }) => (langueDuTitre(e.titre) ?? e.langue) === langue;
+    const r = langue === 'fr' ? r0 : [...r0.filter(dansLaLangue), ...r0.filter(e => !dansLaLangue(e))];
     const premier = r[0];
     const second = r.find(e => premier && e.type !== premier.type && e.ville !== premier.ville) ?? r[1];
     exemples = [premier, second].filter(Boolean);

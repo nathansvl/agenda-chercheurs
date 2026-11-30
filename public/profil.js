@@ -94,7 +94,7 @@
       sync();
     }
     // brut : une proposition choisie dans la liste garde ses virgules (« ethnologie, anthropologie »).
-    function ajouter(texte, garderFocus, brut) {
+    function ajouter(texte, garderFocus, brut, garderListe) {
       var ajoutes = [];
       (brut ? [String(texte)] : String(texte).split(/[\n,;]+/)).forEach(function (s) {
         s = s.trim().replace(/\s+/g, ' ');
@@ -113,7 +113,13 @@
       saisi = true;
       rendre(ajoutes[ajoutes.length - 1]);
       dire(fmt(T.ajoute, { x: ajoutes.join(', ') }));
-      suggestions.hidden = true;
+      // Choisi dans la liste : les autres propositions restent là, pour un second domaine ou sujet (test T3).
+      if (garderListe) {
+        [].slice.call(suggestions.querySelectorAll('.etq-libre, .etq-libre-note')).forEach(function (x) { x.remove(); });
+        propositions().forEach(function (b) { if (b.dataset.terme && valeurs.some(function (v) { return norm(v) === norm(b.dataset.terme); })) b.remove(); });
+        suggestions.hidden = !propositions().length;
+        dernierLex = ''; dernier = '';
+      } else suggestions.hidden = true;
       quandChange();
       if (garderFocus) input.focus();
       return true;
@@ -132,11 +138,18 @@
     function vider() { var v = input.value; input.value = ''; return ajouter(v, false); }
 
     input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && input.value.trim() && !suggestions.hidden) {
+        var c = completion(input.value);
+        if (c) { e.preventDefault(); input.value = ''; ajouter(c, true, true); return; }
+      }
       if (e.key === 'Enter' || e.key === ',' || e.key === ';') { e.preventDefault(); if (input.value.trim()) { var v = input.value; input.value = ''; ajouter(v, true); } }
       else if (e.key === 'Backspace' && !input.value && valeurs.length) { /* rien : on ne retire jamais sans le vouloir */ }
     });
     // Claviers de téléphone : la virgule n'envoie pas toujours de touche, on la lit dans le texte.
     input.addEventListener('input', function () {
+      // Le texte change : la proposition « tel quel » de l'ancien texte disparaît aussitôt (jamais un ajout tronqué).
+      [].slice.call(suggestions.querySelectorAll('.etq-libre, .etq-libre-note')).forEach(function (x) { x.remove(); });
+      if (!suggestions.querySelector('button')) suggestions.hidden = true;
       if (/[,;\n]/.test(input.value)) { var v = input.value; input.value = ''; ajouter(v, true); }
       else if (genre === 'noms') chercherNoms();
       else if (genre === 'sujets' || genre === 'domaines') chercherLexique();
@@ -152,10 +165,27 @@
       else if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (i > 0 ? bs[i - 1] : input).focus(); }
       else if (e.key === 'Escape') { e.preventDefault(); suggestions.hidden = true; input.focus(); }
     });
-    // Un clic à côté du champ ne perd plus rien : le texte en cours devient une étiquette (et c'est annoncé).
-    input.addEventListener('blur', function () {
-      setTimeout(function () { if (input.value.trim() && document.activeElement !== bouton && !suggestions.contains(document.activeElement)) vider(); }, 150);
-    });
+    // Tests à l'aveugle du 01/12/2026 (T2, T4) : un clic à côté, ou sur une proposition remplacée pendant la frappe, ajoutait
+    // le texte tronqué (« sociologie du trav »). Le texte en cours reste désormais dans le champ, sans rien perdre : il
+    // devient une étiquette par Entrée, « + Ajouter », ou à l'envoi du formulaire.
+    var pointeur = false, enAttente = null;
+    suggestions.addEventListener('pointerdown', function () { pointeur = true; });
+    document.addEventListener('pointerup', function () { if (!pointeur) return; setTimeout(function () { pointeur = false; if (enAttente) { var f = enAttente; enAttente = null; f(); } }, 0); }, true);
+    document.addEventListener('pointercancel', function () { pointeur = false; }, true);
+    // Les propositions ne changent jamais sous le doigt : un rendu demandé pendant un appui attend qu'il soit fini.
+    function rendreSuggestions(f) { if (pointeur) enAttente = f; else f(); }
+    function propositions() { return [].slice.call(suggestions.querySelectorAll('button:not(.etq-libre)')); }
+    // Entrée sur un mot inachevé (« sociologie du trav ») complète par la première proposition qui le prolonge.
+    function completion(q) {
+      var mq = norm(q).split(' ');
+      var b = propositions().filter(function (x) { return x.dataset.terme; })[0];
+      if (!b) return null;
+      var mt = norm(b.dataset.terme).split(' ');
+      if (mt.length < mq.length) return null;
+      for (var i = 0; i < mq.length - 1; i++) if (mq[i] !== mt[i]) return null;
+      var d = mq[mq.length - 1], w = mt[mq.length - 1];
+      return d && w !== d && w.indexOf(d) === 0 ? b.dataset.terme : null;
+    }
     bouton.addEventListener('click', function () { var v = input.value; input.value = ''; ajouter(v, true); });
 
     // Noms connus (F10) : intervenants des événements publiés.
@@ -166,17 +196,20 @@
         var q = input.value.trim();
         if (q.length < 2) { suggestions.hidden = true; return; }
         if (q === dernier) return; dernier = q;
-        fetch('/api/noms?q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : { noms: [] }; }).then(function (j) {
+        fetch('/api/noms?q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : { noms: [] }; }).then(function (j) { rendreSuggestions(function () {
           if (input.value.trim() !== q) return;
           suggestions.textContent = '';
           var dejaLa = valeurs.map(norm);
           var noms = (j.noms || []).filter(function (n) { return dejaLa.indexOf(norm(n.nom)) < 0; });
-          // N'importe quel nom se suit, même absent des programmes : le nom tapé est toujours proposé en premier.
+          // N'importe quel nom se suit, même absent des programmes. Tests à l'aveugle du 01/12/2026 (T1) : le nom tapé,
+          // tronqué (« Michelle Zanca »), venait en premier et se touchait par erreur ; il vient désormais en dernier.
           var libre = el('button', 'etq-libre', '+ ' + fmt(T.suivre_libre || '{x}', { x: q })); libre.type = 'button';
           libre.addEventListener('click', function () { input.value = ''; ajouter(q, true); });
-          suggestions.appendChild(libre);
-          if (!noms.length && T.nom_libre) suggestions.appendChild(el('span', 'etq-libre-note', T.nom_libre));
-          if (!noms.length) { suggestions.hidden = false; return; }
+          if (!noms.length) {
+            // Aucun nom connu : la proposition du texte tapé n'apparaît qu'une fois la frappe arrêtée.
+            setTimeout(function () { if (input.value.trim() !== q) return; suggestions.textContent = ''; suggestions.appendChild(libre); if (T.nom_libre) suggestions.appendChild(el('span', 'etq-libre-note', T.nom_libre)); suggestions.hidden = false; }, 600);
+            return;
+          }
           // Agenda d'abord (interventions), puis les annuaires de la recherche (theses.fr, OpenAlex), chacun sous son titre.
           var titre = '';
           noms.forEach(function (n) {
@@ -185,12 +218,13 @@
             var detail = agenda ? fmt(n.avenir ? T.nom_avenir : T.nom_passe, { n: n.avenir || n.total })
               : n.source === 'openalex' && n.total ? (n.total === 1 && T.nom_travail_1 ? T.nom_travail_1 : fmt(T.nom_travaux || '{n}', { n: n.total })) : '';
             var b = el('button', '', '+ ' + n.nom + (n.precision ? ', ' + n.precision : '') + (detail ? ' (' + detail + ')' : ''));
-            b.type = 'button';
-            b.addEventListener('click', function () { input.value = ''; ajouter(n.nom, true); });
+            b.type = 'button'; b.dataset.terme = n.nom;
+            b.addEventListener('click', function () { input.value = ''; ajouter(n.nom, true, false, true); });
             suggestions.appendChild(b);
           });
+          if (!noms.some(function (n) { return norm(n.nom) === norm(q); })) suggestions.appendChild(libre);
           suggestions.hidden = false;
-        }).catch(function () {});
+        }); }).catch(function () {});
       }, 250);
     }
 
@@ -202,25 +236,30 @@
         var q = input.value.trim();
         if (q.length < 2) { suggestions.hidden = true; dernierLex = ''; return; }
         if (q === dernierLex) return; dernierLex = q;
-        fetch('/api/lexique?genre=' + genre + '&q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : { termes: [] }; }).then(function (j) {
+        fetch('/api/lexique?genre=' + genre + '&q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : { termes: [] }; }).then(function (j) { rendreSuggestions(function () {
           if (input.value.trim() !== q) return;
           suggestions.textContent = '';
           var dejaLa = valeurs.map(norm);
           var termes = (j.termes || []).filter(function (x) { return dejaLa.indexOf(norm(x.t)) < 0; });
           termes.forEach(function (x) {
-            var b = el('button', x.n ? 'etq-dans' : '', '+ ' + x.t); b.type = 'button';
+            var b = el('button', x.n ? 'etq-dans' : '', '+ ' + x.t); b.type = 'button'; b.dataset.terme = x.t;
             if (x.n) b.appendChild(el('span', 'etq-n', T.dans_agenda));
-            b.addEventListener('click', function () { input.value = ''; ajouter(x.t, true, true); });
+            b.addEventListener('click', function () { input.value = ''; ajouter(x.t, true, true, true); });
             suggestions.appendChild(b);
           });
-          // Le texte tapé tel quel vient en dernier : la flèche bas choisit d'abord la meilleure proposition.
-          if (!termes.some(function (x) { return norm(x.t) === norm(q); })) {
-            var b0 = el('button', 'etq-libre', '+ ' + q); b0.type = 'button';
+          // Le texte tapé tel quel vient toujours en dernier, marqué « tel quel » (tests à l'aveugle du 01/12/2026, T2 et T4 :
+          // seul ou en tête pendant le chargement, il était touché par réflexe et ajoutait un mot coupé). Sans autre
+          // proposition, il n'apparaît qu'une fois la frappe arrêtée.
+          var libre = function () {
+            var b0 = el('button', 'etq-libre', '+ ' + (T.tel_quel ? fmt(T.tel_quel, { x: q }) : q)); b0.type = 'button';
             b0.addEventListener('click', function () { input.value = ''; ajouter(q, true, true); });
-            suggestions.appendChild(b0);
-          }
-          suggestions.hidden = !suggestions.children.length;
-        }).catch(function () {});
+            return b0;
+          };
+          var exact = termes.some(function (x) { return norm(x.t) === norm(q); });
+          if (termes.length) { if (!exact) suggestions.appendChild(libre()); suggestions.hidden = false; return; }
+          suggestions.hidden = true;
+          setTimeout(function () { if (input.value.trim() !== q || propositions().length) return; suggestions.textContent = ''; suggestions.appendChild(libre()); suggestions.hidden = false; }, 700);
+        }); }).catch(function () {});
       }, 160);
     }
 
@@ -234,6 +273,8 @@
       };
       valeurs.forEach(function (v) {
         var c = comptes[norm(v)];
+        // Un sujet sans rien dans la liste dit toujours pourquoi, en une ligne (tests à l'aveugle, T3).
+        if (c && !c.liste && !c.loin && c.masques && T.masques_aide) { aides.appendChild(phrase(v, T.masques_aide + '.')); return; }
         if (!c || c.liste || c.loin || c.masques) return;
         if (!c.enregistre) brouillon = true;
         if (!c.voisins || !c.voisins.length) { seuls.push(v); return; }
@@ -262,6 +303,8 @@
       var parts = [];
       if (c.liste) parts.push(fmt(T.liste, { n: c.liste }));
       else if (c.loin) parts.push(fmt(T.loin, { n: c.loin }));
+      // Test à l'aveugle T3 : « 0 pour l'instant » alors que des événements existaient, masqués par le trajet ou les réglages.
+      else if (c.masques && T.masques_court) parts.push(fmt(T.masques_court, { n: c.masques }));
       if (parts.length) { span.textContent = parts.join(', '); return; }
       span.textContent = T.zero_court;
       span.classList.add('zero'); li.classList.add('zero');
@@ -303,7 +346,8 @@
     var depart = form.querySelector('[data-depart]');
     var etatDepart = form.querySelector('[data-etat-depart]');
     if (depart && etatDepart) {
-      var dernierLieu = depart.value.trim(), tmL, ctrlLieu = null;
+      var dernierLieu = depart.value.trim(), tmL, ctrlLieu = null, choixLieu = null;
+      var viderChoix = function () { if (choixLieu) { choixLieu.remove(); choixLieu = null; } };
       var chercher = function () {
         var q = depart.value.trim();
         if (q.length < 2 || q === dernierLieu) return;
@@ -314,6 +358,23 @@
         ctrlLieu = 'AbortController' in window ? new AbortController() : null;
         fetch('/api/lieu?q=' + encodeURIComponent(q), ctrlLieu ? { signal: ctrlLieu.signal } : {}).then(function (r) { return r.json(); }).then(function (j) {
           if (depart.value.trim() !== q) return;
+          viderChoix();
+          // Plusieurs communes possibles (« Clermont ») : la personne choisit, rien n'est retenu à sa place (test T4).
+          if (j.choix && j.choix.length) {
+            etatDepart.textContent = T.lieu_choix || '';
+            choixLieu = el('div', 'etq-voisins choix-lieu'); choixLieu.setAttribute('role', 'group'); choixLieu.setAttribute('aria-label', T.lieu_choix || '');
+            j.choix.forEach(function (x) {
+              var b = el('button', '', x.libelle); b.type = 'button';
+              b.addEventListener('click', function () {
+                depart.value = x.libelle; dernierLieu = x.libelle; coord = { lat: x.lat, lon: x.lon, libelle: x.libelle };
+                viderChoix(); etatDepart.textContent = fmt(T.lieu_retenu, { lieu: x.libelle }); planifier(); marquer();
+                anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
+              });
+              choixLieu.appendChild(b);
+            });
+            etatDepart.after(choixLieu);
+            return;
+          }
           if (j.trouve) {
             coord = j.trouve; etatDepart.textContent = fmt(T.lieu_retenu, { lieu: j.trouve.libelle }); planifier();
             // MO3 : la commune retenue monte de 8 px et apparaît, sous le champ, sans rien pousser.
@@ -323,6 +384,13 @@
         }).catch(function (e) { if (!e || e.name !== 'AbortError') etatDepart.textContent = ''; });
       };
       depart.addEventListener('input', function () { clearTimeout(tmL); coord = null; tmL = setTimeout(chercher, 900); });
+      // Envoi pendant qu'un choix de commune attend : on ne retient rien à la place de la personne.
+      form.addEventListener('submit', function (e) {
+        if (!choixLieu) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        etatDepart.textContent = T.lieu_a_choisir || T.lieu_choix || '';
+        var b = choixLieu.querySelector('button'); if (b) b.focus();
+      }, true);
       depart.addEventListener('blur', function () { clearTimeout(tmL); chercher(); });
       depart.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter') return;
@@ -359,7 +427,8 @@
             var n = j.pour_toi, d = compteurEl.dataset;
             var avant = compteurEl.textContent;
             var rempli = (champs.mots && champs.mots.valeurs().length) || (champs.suivies && champs.suivies.valeurs().length) || (!champs.mots && !champs.suivies);
-            compteurEl.textContent = n === 0 ? (rempli && d.zeroAvec ? d.zeroAvec : d.zero) : n === 1 ? d.un : fmt(d.n, { n: n });
+            var partout = j.avec_trajet === false && d.nPartout;
+            compteurEl.textContent = n === 0 ? (rempli && d.zeroAvec ? d.zeroAvec : d.zero) : n === 1 ? (partout ? d.unPartout : d.un) : fmt(partout ? d.nPartout : d.n, { n: n });
             compteurEl.classList.toggle('zero', n === 0);
             if (avant && avant !== compteurEl.textContent) anim(compteurEl, [{ opacity: .4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { d: 260 });
           }

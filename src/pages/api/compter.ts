@@ -58,6 +58,8 @@ export const POST: APIRoute = async ({ locals, request }) => {
     const pourToi = base.filter(e => e.raisons.length > 0 && dansLaListe(e)).length;
     return {
       total: d.prep.length,
+      // Sans point de départ, le compte est fait à toutes distances (l'écran le dit).
+      avec_trajet: p.depart_lat != null && p.depart_lon != null,
       pour_toi: pourToi,
       sujets: comptes.map((x, i) => ({ ...x, enregistre: connus.has(normaliser(x.mot)) && !manquants.includes(x.mot), voisins: x.liste + x.loin === 0 ? voisins(d, p, sujets[i], sujetsDemandes, domaines) : [] })),
       noms: await compterNoms(c, nomsDemandes),

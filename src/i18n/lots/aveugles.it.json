@@ -1,0 +1,20 @@
+{
+  "compte.liste": "{n} in arrivo",
+  "compte.masques_court": "{n} fuori dalle tue impostazioni",
+  "compte.masques_aide": "ci sono eventi, ma oltre il tuo tempo di viaggio o esclusi dalle tue impostazioni (tipi, formato)",
+  "compte.nom_inconnu": "nessun intervento noto",
+  "onb2.compteur_n_partout": "{n} eventi sui tuoi temi, a qualsiasi distanza: il tuo tempo di viaggio li filtrerà nella schermata 3.",
+  "onb2.compteur_1_partout": "1 evento sui tuoi temi, a qualsiasi distanza: il tuo tempo di viaggio filtrerà nella schermata 3.",
+  "onb2.compteur_0": "Nessuno per ora: aggiungi una disciplina o un tema.",
+  "onb2.compteur_0_personnes": "Nessuno per ora: aggiungi una persona o salta questa schermata.",
+  "etiq_saisie.tel_quel": "«{x}» così com'è",
+  "profil.lieu_choix": "Quale?",
+  "profil.lieu_a_choisir": "Scegli il tuo comune nell'elenco qui sotto.",
+  "agenda.sans_trajet": "Luogo impreciso, viaggio non calcolato",
+  "agenda.sans_trajet_intro": "Questi eventi corrispondono ai tuoi temi, ma il luogo non è abbastanza preciso per calcolare il viaggio.",
+  "agenda.trouve_extrait": "«{extrait}»",
+  "agenda.trouve.traduction": "(traduzione del tuo tema: «{terme}»)",
+  "agenda.trouve.pont": "tramite «{equivalent}», equivalente di «{source}»",
+  "carte2.villes_liste_1": "La città sulla mappa, in elenco",
+  "onb.passes_1": "Schermata saltata: {liste}. Ti aspetta nelle impostazioni."
+}

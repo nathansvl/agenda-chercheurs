@@ -1,0 +1,20 @@
+{
+  "compte.liste": "{n} anstehend",
+  "compte.masques_court": "{n} außerhalb deiner Einstellungen",
+  "compte.masques_aide": "es gibt Veranstaltungen, aber jenseits deiner Reisezeit oder durch deine Einstellungen ausgeschlossen (Arten, Format)",
+  "compte.nom_inconnu": "noch kein Auftritt bekannt",
+  "onb2.compteur_n_partout": "{n} Veranstaltungen zu deinen Themen, in jeder Entfernung: deine Reisezeit sortiert sie auf Schritt 3.",
+  "onb2.compteur_1_partout": "1 Veranstaltung zu deinen Themen, in jeder Entfernung: deine Reisezeit sortiert auf Schritt 3.",
+  "onb2.compteur_0": "Noch keine: füge ein Fach oder ein Thema hinzu.",
+  "onb2.compteur_0_personnes": "Noch keine: füge eine Person hinzu oder überspringe diesen Schritt.",
+  "etiq_saisie.tel_quel": "„{x}“ wie getippt",
+  "profil.lieu_choix": "Welcher?",
+  "profil.lieu_a_choisir": "Wähle deinen Ort in der Liste unten.",
+  "agenda.sans_trajet": "Ort ungenau, Reisezeit nicht berechnet",
+  "agenda.sans_trajet_intro": "Diese Veranstaltungen passen zu deinen Themen, aber ihr Ort ist zu ungenau, um die Reisezeit zu berechnen.",
+  "agenda.trouve_extrait": "„{extrait}“",
+  "agenda.trouve.traduction": "(Übersetzung deines Themas: „{terme}“)",
+  "agenda.trouve.pont": "über „{equivalent}“, Entsprechung von „{source}“",
+  "carte2.villes_liste_1": "Die Stadt auf der Karte, als Liste",
+  "onb.passes_1": "Übersprungener Schritt: {liste}. Er wartet in den Einstellungen."
+}

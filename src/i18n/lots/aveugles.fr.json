@@ -1,0 +1,20 @@
+{
+  "compte.liste": "{n} à venir",
+  "compte.masques_court": "{n} hors de tes réglages",
+  "compte.masques_aide": "des événements existent, mais au-delà de ton trajet ou écartés par tes réglages (types, format)",
+  "compte.nom_inconnu": "aucune intervention connue",
+  "onb2.compteur_n_partout": "{n} événements sur tes sujets, toutes distances : ton trajet fera le tri à l'écran 3.",
+  "onb2.compteur_1_partout": "1 événement sur tes sujets, toutes distances : ton trajet fera le tri à l'écran 3.",
+  "onb2.compteur_0": "Aucun pour l'instant : ajoute un domaine ou un sujet.",
+  "onb2.compteur_0_personnes": "Aucun pour l'instant : ajoute une personne, ou passe cet écran.",
+  "etiq_saisie.tel_quel": "« {x} » tel quel",
+  "profil.lieu_choix": "Laquelle ?",
+  "profil.lieu_a_choisir": "Choisis ta commune dans la liste ci-dessous.",
+  "agenda.sans_trajet": "Lieu imprécis, trajet non calculé",
+  "agenda.sans_trajet_intro": "Ces événements correspondent à tes sujets, mais leur lieu n'est pas assez précis pour calculer le trajet.",
+  "agenda.trouve_extrait": "« {extrait} »",
+  "agenda.trouve.traduction": "(traduction de ton sujet : « {terme} »)",
+  "agenda.trouve.pont": "via « {equivalent} », équivalent de « {source} »",
+  "carte2.villes_liste_1": "La ville de la carte, en liste",
+  "onb.passes_1": "Écran passé : {liste}. Il t'attend dans les réglages."
+}

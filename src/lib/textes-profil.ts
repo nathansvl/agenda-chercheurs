@@ -10,4 +10,6 @@ export const textesProfil = (t: T, sujets: boolean) => ({
   lieu_retenu: t('profil.lieu_retenu'), lieu_introuvable: t('profil.depart_introuvable'), lieu_cherche: t('profil.lieu_cherche'),
   ajouter_voisin: t('vide.ajouter_sujet'), noms_connus: t('compte.noms_connus'), noms_annuaires: t('compte.noms_annuaires'), nom_travaux: t('compte.nom_travaux'), nom_travail_1: t('compte.nom_travail_1'),
   suivre_libre: t('etiq_saisie.suivre_libre'), nom_libre: t('compte.nom_libre'), dans_agenda: t('etiq_saisie.dans_agenda'), zero_court: t('compte.zero_court'), deux_points: t('ponct.deux_points'),
+  masques_court: t('compte.masques_court'), masques_aide: t('compte.masques_aide'), tel_quel: t('etiq_saisie.tel_quel'),
+  lieu_choix: t('profil.lieu_choix'), lieu_a_choisir: t('profil.lieu_a_choisir'),
 });

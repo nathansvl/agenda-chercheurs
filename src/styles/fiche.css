@@ -299,3 +299,6 @@ html:not(.js) .titre-deplier .plus { display: none; }
   border: solid var(--papier); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .bascule-loin a:hover span:not(.case):not(.nb-sujet) { text-decoration: underline; text-underline-offset: 4px; }
 .section-loin .sous-cercle { font: 700 1rem/1.3 var(--sans); margin: 16px 0 4px; text-transform: none; }
+
+/* Tests à l'aveugle du 01/12/2026 : où le sujet a été trouvé (passage du résumé ou mots-clés de l'annonce). */
+.pourquoi.trouve { color: var(--gris); margin-block-start: 4px; }

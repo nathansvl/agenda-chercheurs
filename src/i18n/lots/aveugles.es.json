@@ -1,0 +1,20 @@
+{
+  "compte.liste": "{n} próximos",
+  "compte.masques_court": "{n} fuera de tus ajustes",
+  "compte.masques_aide": "hay eventos, pero más allá de tu tiempo de trayecto o descartados por tus ajustes (tipos, formato)",
+  "compte.nom_inconnu": "ninguna intervención conocida",
+  "onb2.compteur_n_partout": "{n} eventos sobre tus temas, a cualquier distancia: tu trayecto los filtrará en la pantalla 3.",
+  "onb2.compteur_1_partout": "1 evento sobre tus temas, a cualquier distancia: tu trayecto filtrará en la pantalla 3.",
+  "onb2.compteur_0": "Ninguno por ahora: añade una disciplina o un tema.",
+  "onb2.compteur_0_personnes": "Ninguno por ahora: añade una persona o salta esta pantalla.",
+  "etiq_saisie.tel_quel": "«{x}» tal cual",
+  "profil.lieu_choix": "¿Cuál?",
+  "profil.lieu_a_choisir": "Elige tu municipio en la lista de abajo.",
+  "agenda.sans_trajet": "Lugar impreciso, trayecto no calculado",
+  "agenda.sans_trajet_intro": "Estos eventos corresponden a tus temas, pero su lugar no es lo bastante preciso para calcular el trayecto.",
+  "agenda.trouve_extrait": "«{extrait}»",
+  "agenda.trouve.traduction": "(traducción de tu tema: «{terme}»)",
+  "agenda.trouve.pont": "vía «{equivalent}», equivalente de «{source}»",
+  "carte2.villes_liste_1": "La ciudad del mapa, en lista",
+  "onb.passes_1": "Pantalla saltada: {liste}. Te espera en los ajustes."
+}

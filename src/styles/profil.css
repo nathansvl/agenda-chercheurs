@@ -30,6 +30,13 @@
   .etq-retirer { flex: none; inline-size: 36px; block-size: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--encre); font: 700 1.25rem/1 var(--sans); cursor: pointer; display: grid; place-items: center; }
   .etq-retirer:hover, .etq-retirer:focus-visible { background: var(--filet); }
   @media (max-width: 480px) { .etq-compte { display: none; } .etq.zero .etq-compte { display: inline; } }
+  /* Tests à l'aveugle du 01/12/2026 (T1, T2) : la pastille passait sur deux ou trois lignes (nombre seul, croix dessous).
+     Une seule ligne : le texte peut se couper sur lui-même, le compte (« 7 à venir ») et la croix restent à sa droite. */
+  .etq { flex-wrap: nowrap; }
+  .etq-texte { flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+  .etq-compte { flex: 0 0 auto; white-space: nowrap; }
+  .etq-compte::before { content: "·"; margin-inline-end: 6px; color: var(--gris); }
+  .etq-compte:empty::before { content: none; }
   .etq-aides { display: grid; gap: 6px 8px; margin-block-start: 10px; max-width: 640px; }
   .etq-aides:empty { display: none; }
   .etq-voisins { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: .875rem; color: var(--gris); }

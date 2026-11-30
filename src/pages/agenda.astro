@@ -9,7 +9,7 @@ import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import QuestionEvenement from '../components/QuestionEvenement.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
-import { lireProfil } from '../lib/profil';
+import { lireProfil, relancerTraductions } from '../lib/profil';
 import { trier, rechercher, chargerDonnees, normaliser, aujourdhui, jourPlus, estEcheance, dansLaListe, dansLeCalendrier, type Trie, type Donnees, type Format } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
@@ -58,6 +58,8 @@ const { profil, evenements: tousEvenements, donnees, formatTri } = await commeUt
 if (!profil || !donnees) return Astro.redirect('/bienvenue');
 // U8 (30/11/2026) : accueil commencé mais pas fini, on y revient (les écrans déjà remplis gardent leurs réponses).
 if (!profil.onboarding_fini) return Astro.redirect('/bienvenue');
+// Sujets restés sans traduction (plafond du mois atteint à leur enregistrement) : relancés en tâche de fond.
+if (profil.mots.length) relancerTraductions(user.id);
 // Filtre par type, directement sur l'agenda (test en personas : on ne le trouvait que dans les réglages).
 const typeParam = Astro.url.searchParams.get('type') ?? '';
 const typesPresents = [...new Set(tousEvenements.map(e => e.type))];
@@ -162,7 +164,11 @@ const bienvenue = Astro.url.searchParams.has('bienvenue');
 const sansCalendrier = !(await jetonAgenda(user.id)).existe;
 // Écrans de l'accueil pas à pas qui ont été passés : nommés une fois, avec le chemin vers les réglages.
 const ANCRE_ONB: Record<string, string> = { sujets: 'sujets', personnes: 'sujets', ponts: 'ponts', trajet: 'trajet' };
-const passesOnb = (Astro.url.searchParams.get('passe') ?? '').split(',').filter(x => x in ANCRE_ONB);
+// Tests à l'aveugle du 01/12/2026 (T1, T2) : « Tout passer » annonçait comme passés des écrans déjà remplis (« ils
+// t'attendent dans les réglages »), et l'on croyait avoir tout perdu. Seuls les écrans vraiment vides sont nommés ;
+// l'écran bonus des ponts, facultatif, ne l'est jamais.
+const ecranVide: Record<string, boolean> = { sujets: !profil.mots.length && !profil.discipline, personnes: !profil.suivies.length, trajet: !profil.depart_libelle, ponts: false };
+const passesOnb = [...new Set((Astro.url.searchParams.get('passe') ?? '').split(','))].filter(x => x in ANCRE_ONB && ecranVide[x]);
 // R32 (30/11/2026) : montrer ou cacher les écartés garde le sujet, le type et la recherche.
 const lienEcartes = lienAgenda({ ecartes: avecEcartes ? null : '1' });
 // F08 : nombre d'événements affichés dans la vue, annoncé après chaque filtre.
@@ -412,7 +418,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   })();`}></script>}
   <h1 class="sr">{t('agenda.titre')}</h1>
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
-    {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
+    {passesOnb.length > 0 && <> {t(passesOnb.length === 1 ? 'onb.passes_1' : 'onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
     {passesOnb.length > 0 && <>{' '}<a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`}>{t('onb.ouvrir_reglages')}</a></>}</p>}
   {bienvenue && (
     /* Invitation à installer l'application (30/11/2026), à la fin de l'accueil : public/installer.js choisit le mode
@@ -528,7 +534,8 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       )}
       {sansLieu.length > 0 && (
         <section class="mois" hidden={toutCache(sansLieu)}>
-          <h2>{t('agenda.sans_lieu')}</h2>
+          {/* Tests à l'aveugle du 01/12/2026 (T2) : « Lieu à préciser » au-dessus de fiches qui affichaient « Budapest ». */}
+          <h2>{sansLieu.some(e => e.ville) ? t('agenda.sans_trajet') : t('agenda.sans_lieu')}</h2>
           <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}

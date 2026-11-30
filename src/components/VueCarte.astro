@@ -137,7 +137,7 @@ const resume = [
 
   {surCarte.length > 0 && (
     <details class="carte-liste" open data-carte-liste>
-      <summary>{t('carte2.villes_liste', { n: surCarte.length })}</summary>
+      <summary>{surCarte.length === 1 ? t('carte2.villes_liste_1') : t('carte2.villes_liste', { n: surCarte.length })}</summary>
       <ul role="list">
         {surCarte.map(v => <li><b>{v.nom}</b> <span class="note">{trajetDe(v)}{v.minutes != null ? ', ' : ''}{v.evts.length === 1 ? t('carte2.n_evenements_1') : t('carte2.n_evenements', { n: v.evts.length })}</span>
           <ul role="list">{v.evts.map(e => <li><a href={lien(e)}>{e.titre}</a> <span class="note">{dateLongue(langue, e.prochaine)}</span></li>)}</ul></li>)}

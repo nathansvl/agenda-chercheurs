@@ -67,7 +67,9 @@ const { t, langue, user } = Astro.locals;
       h1.append(s); if (i < mots.length - 1) h1.append(' ');
       anim(s, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { d: 450, delai: 120 + i * 55 });
     });
-    liste.shift(); base = 120 + mots.length * 55 + 80;
+    // Test à l'aveugle du 01/12/2026 (T4, téléphone) : le reste attendait la fin du titre (près d'une seconde), et la page
+    // paraissait vide ; il part désormais pendant que le titre se compose.
+    liste.shift(); base = Math.min(120 + mots.length * 55 + 80, 260);
   }
   // Arrivée sur une page (MO8, fondu et montée) : six blocs en cascade de 50 ms, le reste avec le sixième.
   liste.forEach((el, i) => anim(el, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
