@@ -119,9 +119,10 @@ export async function enregistrerProfil(userId: string, f: FormData): Promise<Re
     };
     if (f.has('mots')) {
       // Les sujets déjà traduits gardent leurs équivalents ; seuls les nouveaux partent chez Sonnet 5.5 (mots seuls, sans identité).
-      const anciens = new Map((await c.query(`select mot, expansions, proches from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.map(r => [r.mot, r]));
+      const anciens = new Map((await c.query(`select mot, expansions, proches, partageable from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.map(r => [r.mot, r]));
       await remplacer('mots_cles', 'mot', 'liste', 'privilegier', v.mots);
-      for (const [mot, x] of anciens) if (x.expansions?.length) await c.query(`update mots_cles set expansions = $3, proches = $4 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, mot, x.expansions, x.proches ?? []]);
+      // R26 (30/11/2026) : la marque « partageable » suit les équivalents qu'on remet en place.
+      for (const [mot, x] of anciens) if (x.expansions?.length) await c.query(`update mots_cles set expansions = $3, proches = $4, partageable = $5 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, mot, x.expansions, x.proches ?? [], !!x.partageable]);
     }
     if (f.has('eviter')) await remplacer('mots_cles', 'mot', 'liste', 'eviter', v.eviter);
     if (f.has('suivies')) await remplacer('personnes', 'nom', 'sens', 'suivre', v.suivies);
@@ -160,34 +161,37 @@ export async function ajusterReglage(userId: string, a: { temps?: number; types?
 /** Traduit les sujets sans équivalents (synonymes, traductions) et ajoute leurs ponts. Une panne du modèle ne bloque pas l'enregistrement. */
 export async function etiqueterNouveauxSujets(userId: string) {
   try {
-    const { sujets, discipline } = await commeUtilisateur(userId, async c => ({
-      sujets: (await c.query(`select mot from mots_cles where user_id = $1 and liste = 'privilegier' and cardinality(expansions) = 0`, [userId])).rows.map(r => r.mot as string),
-      discipline: (await c.query('select discipline from profils where user_id = $1', [userId])).rows[0]?.discipline ?? '',
-    }));
+    const sujets = await commeUtilisateur(userId, async c =>
+      (await c.query(`select mot from mots_cles where user_id = $1 and liste = 'privilegier' and cardinality(expansions) = 0`, [userId])).rows.map(r => r.mot as string));
     if (!sujets.length) return;
-    // Un sujet déjà traduit sur un autre compte reprend ses équivalents (023) : pas d'appel au modèle, ses ponts existent déjà.
+    // Un sujet déjà traduit sur d'autres comptes reprend leurs équivalents (023, 029) : pas d'appel au modèle, ses ponts
+    // existent déjà. Depuis le 30/11/2026 (R26, R30), seulement des résultats obtenus à partir du sujet seul, et seulement
+    // quand au moins 3 autres comptes le suivent.
     const partages = await commeUtilisateur(userId, async c => (await c.query('select mot, expansions, proches from app.expansions_connues($1)', [sujets])).rows as { mot: string; expansions: string[]; proches: string[] }[]);
     const repris = new Set<string>();
     if (partages.length) await commeUtilisateur(userId, async c => {
       for (const s of sujets) {
         const x = partages.find(p => normaliser(p.mot) === normaliser(s));
         if (!x) continue;
-        await c.query(`update mots_cles set expansions = $3, proches = $4 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, s, x.expansions, x.proches ?? []]);
+        await c.query(`update mots_cles set expansions = $3, proches = $4, partageable = true where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, s, x.expansions, x.proches ?? []]);
         repris.add(s);
       }
     });
     const aTraduire = sujets.filter(s => !repris.has(s));
     if (!aTraduire.length) return;
-    const resultats = await etiqueterSujets(aTraduire, discipline);
-    const discNorm = disciplinesDe(discipline).map(normaliser);
+    // R26 : le modèle ne reçoit que chaque sujet seul, sans la discipline libre du profil.
+    const resultats = await etiqueterSujets(aTraduire);
     await commeUtilisateur(userId, async c => {
       for (const r of resultats) {
         if (!aTraduire.includes(r.sujet)) continue;
         const exp = [...new Set(r.expansions.map(x => x.trim()).filter(x => x.length > 1 && x.length < 80))].slice(0, 20);
         const pro = [...new Set((r.proches ?? []).map(x => x.trim()).filter(x => x.length > 3 && x.length < 80))].slice(0, 16);
-        await c.query(`update mots_cles set expansions = $3, proches = $4 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, r.sujet, exp.length ? exp : [r.sujet], pro]);
-        for (const p of r.ponts) {
-          if (!p.discipline || !p.equivalent || discNorm.includes(normaliser(p.discipline)) || sujets.some(s => normaliser(s) === normaliser(p.equivalent))) continue;
+        // R26 : calculé à partir du sujet seul, le résultat peut être repris par d'autres comptes (s'il n'est pas vide).
+        await c.query(`update mots_cles set expansions = $3, proches = $4, partageable = $5 where user_id = $1 and mot = $2 and liste = 'privilegier'`, [userId, r.sujet, exp.length ? exp : [r.sujet], pro, exp.length > 1]);
+        // Les ponts sont communs (app.ponts) : on n'écarte ici que l'équivalent qui reprend le sujet lui-même. Ceux qui mènent
+        // vers la discipline de la personne ou vers ses autres sujets sont filtrés à l'affichage (pontsProposes), pour chacun.
+        for (const p of r.ponts.slice(0, 5)) {
+          if (!p.discipline || !p.equivalent || p.equivalent.trim().length >= 80 || normaliser(p.equivalent) === normaliser(r.sujet)) continue;
           await c.query(`insert into ponts (mot_source, discipline, equivalent) values ($1,$2,$3) on conflict do nothing`, [r.sujet, p.discipline.trim().toLowerCase(), p.equivalent.trim()]);
         }
       }

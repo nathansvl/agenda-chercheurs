@@ -130,7 +130,10 @@ for (const t of themes) {
   mettre(sujets, t.n, 'en', poids(t.w) - 1);
   for (const k of t.k) mettre(sujets, k, 'en', poids(t.w) - 1.5);
 }
-const trier = m => [...m.values()].sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0]));
+// R42 (30/11/2026) : chaque terme porte en 4e case sa clé normalisée, pour que src/pages/api/lexique.ts n'ait rien à
+// calculer au premier appel d'une instance. Copie exacte de normaliser() de src/lib/tri.ts : à modifier avec elle.
+const normaliser = s => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const trier = m => [...m.values()].sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0])).map(([t, l, p]) => [t, l, p, normaliser(t)]);
 const sortie = { source: 'HAL (Licence ouverte), OpenAlex (CC0), Wikidata (CC0), sections du CNU', construit: new Date().toISOString().slice(0, 10), domaines: trier(domaines), sujets: trier(sujets) };
 mkdirSync('src/data', { recursive: true });
 writeFileSync('src/data/lexique.json', JSON.stringify(sortie));

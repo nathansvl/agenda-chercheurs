@@ -16,6 +16,8 @@ export const GET: APIRoute = async (ctx) => {
       avis: await q('select evenement_id, valeur, le from avis where user_id = $1'),
       retours: await q('select page, fonction, message, statut, reponse, cree_le from retours where user_id = $1'),
       envois: await q('select semaine, evenements, envoye_le from envois where user_id = $1'),
+      // R29 (30/11/2026) : les signalements sont rattachés au compte et relus sur /retours, ils font donc partie de l'export.
+      signalements: await q('select lien, note, organisateur, contact, genre, statut, cree_le from signalements where user_id = $1 order by cree_le'),
       abonnement_agenda: (await q('select cree_le from jetons_agenda where user_id = $1'))[0] ?? null,
     };
   });
