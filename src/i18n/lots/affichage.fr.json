@@ -158,5 +158,9 @@
   "fiche.puce_liens": "Lien, partage et question",
   "fiche.puce_details": "Détails",
   "fiche.puce_ou_visio": "ou visio",
-  "agenda2.filtres": "Filtres"
+  "agenda2.filtres": "Filtres",
+  "accueil.code.titre": "Sur un autre appareil ?",
+  "accueil.code.aide": "Tape ici le code à 6 chiffres reçu dans le mail.",
+  "accueil.code.bouton": "Me connecter",
+  "accueil.code.faux": "Ce code ne marche pas : il est faux, expiré ou déjà utilisé. Reprends le dernier mail reçu, ou recommence."
 }

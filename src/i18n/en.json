@@ -25,7 +25,7 @@
   "accueil.envoye.rien": "Nothing after a few minutes? Check your spam folder, or try again.",
   "accueil.erreur": "The email could not be sent. Check the address and try again in a minute.",
   "mail.lien.objet": "Your sign-in link to {nom}",
-  "mail.lien.texte": "Hello,\n\nHere is your link to sign in to {nom}. It is valid for 15 minutes and works only once:\n\n{url}\n\nIf you did not ask for it, simply ignore this email: without a click, nothing happens.",
+  "mail.lien.texte": "Hello,\n\nHere is your link to sign in to {nom}. It is valid for 15 minutes and works only once:\n\n{url}\n\nOn another device (your computer, for instance), type this code on the sign-in page instead: {code}\n\nIf you did not ask for it, simply ignore this email: without a click, nothing happens.",
   "profil.titre_bienvenue": "Your profile, in two minutes",
   "profil.intro_bienvenue": "You can change everything later in the settings, at any time.",
   "profil.titre_reglages": "Settings",

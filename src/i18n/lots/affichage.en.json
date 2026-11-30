@@ -159,5 +159,9 @@
   "fiche.puce_liens": "Link, share and question",
   "fiche.puce_details": "Details",
   "fiche.puce_ou_visio": "or online",
-  "agenda2.filtres": "Filters"
+  "agenda2.filtres": "Filters",
+  "accueil.code.titre": "On another device?",
+  "accueil.code.aide": "Type the 6-digit code from the email here.",
+  "accueil.code.bouton": "Sign in",
+  "accueil.code.faux": "This code does not work: it is wrong, expired or already used. Use the latest email, or start again."
 }

@@ -25,7 +25,7 @@
   "accueil.envoye.rien": "Nach ein paar Minuten nichts angekommen? Schau im Spam-Ordner nach oder versuche es noch einmal.",
   "accueil.erreur": "Die E-Mail konnte nicht gesendet werden. Prüfe die Adresse und versuche es in einer Minute erneut.",
   "mail.lien.objet": "Dein Anmeldelink für {nom}",
-  "mail.lien.texte": "Hallo,\n\nhier ist dein Link, um dich bei {nom} anzumelden. Er ist 15 Minuten gültig und funktioniert nur einmal:\n\n{url}\n\nWenn du nichts angefordert hast, ignoriere diese E-Mail einfach: Ohne Klick passiert nichts.",
+  "mail.lien.texte": "Hallo,\n\nhier ist dein Link, um dich bei {nom} anzumelden. Er ist 15 Minuten gültig und funktioniert nur einmal:\n\n{url}\n\nAuf einem anderen Gerät (zum Beispiel deinem Computer) gib stattdessen diesen Code auf der Anmeldeseite ein: {code}\n\nWenn du nichts angefordert hast, ignoriere diese E-Mail einfach: Ohne Klick passiert nichts.",
   "profil.titre_bienvenue": "Dein Profil, in zwei Minuten",
   "profil.intro_bienvenue": "Alles lässt sich später jederzeit in den Einstellungen ändern.",
   "profil.titre_reglages": "Einstellungen",

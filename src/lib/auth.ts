@@ -4,6 +4,7 @@ import { magicLink } from 'better-auth/plugins';
 import { pool } from './db';
 import { envoyer } from './mail';
 import { NOM } from './marque';
+import { creerCode } from './code-connexion';
 import { traduire, LANGUES, type Langue } from '../i18n';
 
 const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
@@ -38,7 +39,7 @@ export const auth = betterAuth({
         await envoyer({
           a: email,
           objet: t('mail.lien.objet', { nom: NOM }),
-          texte: t('mail.lien.texte', { nom: NOM, url }),
+          texte: t('mail.lien.texte', { nom: NOM, url, code: await creerCode(email, url) }),
         });
       },
     }),

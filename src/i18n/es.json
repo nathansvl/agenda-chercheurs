@@ -25,7 +25,7 @@
   "accueil.envoye.rien": "¿No has recibido nada tras unos minutos? Mira en la carpeta de spam o vuelve a intentarlo.",
   "accueil.erreur": "No se ha podido enviar el correo. Comprueba la dirección y vuelve a intentarlo en un minuto.",
   "mail.lien.objet": "Tu enlace de acceso a {nom}",
-  "mail.lien.texte": "Hola:\n\nAquí tienes tu enlace para entrar en {nom}. Es válido durante 15 minutos y solo funciona una vez:\n\n{url}\n\nSi no has pedido nada, simplemente ignora este correo: sin clic, no pasa nada.",
+  "mail.lien.texte": "Hola:\n\nAquí tienes tu enlace para entrar en {nom}. Es válido durante 15 minutos y solo funciona una vez:\n\n{url}\n\nEn otro dispositivo (tu ordenador, por ejemplo), escribe mejor este código en la página de acceso: {code}\n\nSi no has pedido nada, simplemente ignora este correo: sin clic, no pasa nada.",
   "profil.titre_bienvenue": "Tu perfil, en dos minutos",
   "profil.intro_bienvenue": "Después puedes cambiarlo todo en cualquier momento en los ajustes.",
   "profil.titre_reglages": "Ajustes",

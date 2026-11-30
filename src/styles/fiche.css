@@ -242,3 +242,4 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
   .js .vues-nav .vues a { inline-size: 100%; justify-content: center; font-size: .8125rem; padding: 8px 6px; min-block-size: 40px; }
   .js #resultats .mois > h2:not(.titre-mois) { font-size: 1.375rem; }
 }
+

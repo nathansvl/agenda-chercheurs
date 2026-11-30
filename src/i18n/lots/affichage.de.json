@@ -159,5 +159,9 @@
   "fiche.puce_liens": "Link, Teilen und Frage",
   "fiche.puce_details": "Details",
   "fiche.puce_ou_visio": "oder online",
-  "agenda2.filtres": "Filter"
+  "agenda2.filtres": "Filter",
+  "accueil.code.titre": "Auf einem anderen Gerät?",
+  "accueil.code.aide": "Gib hier den 6-stelligen Code aus der E-Mail ein.",
+  "accueil.code.bouton": "Anmelden",
+  "accueil.code.faux": "Dieser Code funktioniert nicht: falsch, abgelaufen oder schon benutzt. Nimm die letzte E-Mail oder fang neu an."
 }

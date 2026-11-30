@@ -159,5 +159,9 @@
   "fiche.puce_liens": "Enlace, compartir y pregunta",
   "fiche.puce_details": "Detalles",
   "fiche.puce_ou_visio": "o en línea",
-  "agenda2.filtres": "Filtros"
+  "agenda2.filtres": "Filtros",
+  "accueil.code.titre": "¿En otro dispositivo?",
+  "accueil.code.aide": "Escribe aquí el código de 6 cifras del correo.",
+  "accueil.code.bouton": "Entrar",
+  "accueil.code.faux": "Este código no funciona: es incorrecto, ha caducado o ya se usó. Usa el último correo o empieza de nuevo."
 }

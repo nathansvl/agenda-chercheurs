@@ -5,6 +5,7 @@ import { jourMois } from '../i18n';
 const { t, user, langue } = Astro.locals;
 if (user) return Astro.redirect('/agenda');
 const envoye = Astro.url.searchParams.get('envoye');
+const codeFaux = Astro.url.searchParams.has('code-faux');
 const erreur = Astro.url.searchParams.has('erreur');
 const expire = Astro.url.searchParams.has('lien-expire') || Astro.url.searchParams.has('error');
 const supprime = Astro.url.searchParams.has('supprime');
@@ -37,6 +38,17 @@ if (!envoye) {
       {/* A41 : l'adresse dans sa propre boîte, qui passe à la ligne n'importe où si elle est longue. */}
       <p class="chapeau">{t('accueil.envoye.texte').split('{email}').map((x, i) => <>{i > 0 && <span class="adresse-envoyee">{envoye}</span>}{x}</>)}</p>
       <p class="note">{t('accueil.envoye.rien')} <a href="/">{t('accueil.recommencer')}</a></p>
+      {/* Code à 6 chiffres (025) : se connecter sur cet appareil quand le mail est lu sur un autre. */}
+      <form class="code-connexion" method="post" action="/connexion-code">
+        <h2>{t('accueil.code.titre')}</h2>
+        {codeFaux && <p class="message erreur" role="alert">{t('accueil.code.faux')}</p>}
+        <label for="code">{t('accueil.code.aide')}</label>
+        <div class="code-ligne">
+          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
+          <input type="hidden" name="email" value={envoye}>
+          <button type="submit" class="bouton">{t('accueil.code.bouton')}</button>
+        </div>
+      </form>
     </>
   ) : (
     <>

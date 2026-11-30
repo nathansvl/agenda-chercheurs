@@ -25,7 +25,7 @@
   "accueil.envoye.rien": "Rien reçu après quelques minutes ? Regarde dans les indésirables, ou recommence.",
   "accueil.erreur": "L'envoi n'a pas pu se faire. Vérifie l'adresse et réessaie dans une minute.",
   "mail.lien.objet": "Ton lien de connexion à {nom}",
-  "mail.lien.texte": "Bonjour,\n\nVoici ton lien pour te connecter à {nom}. Il est valable 15 minutes et ne sert qu'une fois :\n\n{url}\n\nSi tu n'as rien demandé, ignore simplement ce mail : sans clic, rien ne se passe.",
+  "mail.lien.texte": "Bonjour,\n\nVoici ton lien pour te connecter à {nom}. Il est valable 15 minutes et ne sert qu'une fois :\n\n{url}\n\nSur un autre appareil (ton ordinateur par exemple), tape plutôt ce code sur la page de connexion : {code}\n\nSi tu n'as rien demandé, ignore simplement ce mail : sans clic, rien ne se passe.",
   "profil.titre_bienvenue": "Ton profil, en deux minutes",
   "profil.intro_bienvenue": "Tout se modifie ensuite à tout moment dans les réglages.",
   "profil.titre_reglages": "Réglages",

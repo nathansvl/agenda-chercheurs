@@ -440,3 +440,10 @@ select:not([multiple]) { appearance: none; -webkit-appearance: none; border-radi
 }
 /* A08 : sur téléphone étroit, les longs boutons gagnent un peu de place pour tenir sur une ligne dès 375 px. */
 @media (max-width: 420px) { .bouton, button.bouton { font-size: .9375rem; padding-inline: 14px; } }
+
+/* Code de connexion à 6 chiffres (025) */
+.code-connexion { margin-block-start: 32px; padding-block-start: 20px; border-block-start: 2px solid var(--encre); max-inline-size: 520px; }
+.code-connexion h2 { font-size: 1.25rem; margin: 0 0 6px; }
+.code-ligne { display: flex; gap: 8px; flex-wrap: wrap; }
+.code-ligne input { flex: 1 1 140px; min-block-size: 48px; font: 700 1.5rem/1 var(--sans); letter-spacing: .3em; text-align: center; }
+.code-ligne .bouton { margin: 0; }
