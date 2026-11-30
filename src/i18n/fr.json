@@ -269,10 +269,11 @@
   "etiq.revue": "Appel à articles",
   "theme.sombre": "Mode sombre",
   "theme.clair": "Mode clair",
-  "pied.soutenir_lien": "soutiens-le dès 1 €",
+  "pied.soutenir_lien": "fais un don",
   "soutenir.titre": "Soutenir Aux aguets",
-  "soutenir.texte": "L'agenda est gratuit, sans publicité, et le restera. Ce qu'il coûte (hébergement, base de données, lecture des sources) est payé par les soutiens. Tu choisis le montant, dès 1 €.",
-  "soutenir.bouton": "Soutenir",
+  "soutenir.texte": "L'agenda est gratuit, sans publicité, et le restera. Ce qu'il coûte (hébergement, base de données, lecture des sources) est payé par les dons.",
+  "soutenir.bouton": "Faire un don",
   "soutenir.note": "Paiement par carte sur la page sécurisée de Stripe. Aucun compte à créer.",
-  "soutenir.merci": "Merci pour ton soutien !"
+  "soutenir.merci": "Merci pour ton soutien !",
+  "mail.lundi.don": "Faire un don"
 }

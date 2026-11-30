@@ -269,10 +269,11 @@
   "etiq.revue": "Call for Papers",
   "theme.sombre": "Dunkler Modus",
   "theme.clair": "Heller Modus",
-  "pied.soutenir_lien": "unterstütze ihn ab 1 €",
+  "pied.soutenir_lien": "spende etwas",
   "soutenir.titre": "Aux aguets unterstützen",
-  "soutenir.texte": "Der Kalender ist kostenlos, werbefrei und bleibt es. Was er kostet (Hosting, Datenbank, Lesen der Quellen), zahlen die Unterstützenden. Du wählst den Betrag, ab 1 €.",
-  "soutenir.bouton": "Unterstützen",
+  "soutenir.texte": "Der Kalender ist kostenlos, werbefrei und bleibt es. Was er kostet (Hosting, Datenbank, Lesen der Quellen), wird durch Spenden bezahlt.",
+  "soutenir.bouton": "Spenden",
   "soutenir.note": "Kartenzahlung auf der sicheren Seite von Stripe. Kein Konto nötig.",
-  "soutenir.merci": "Danke für deine Unterstützung!"
+  "soutenir.merci": "Danke für deine Unterstützung!",
+  "mail.lundi.don": "Spenden"
 }

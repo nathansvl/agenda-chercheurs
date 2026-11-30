@@ -4,7 +4,10 @@
 # accès comptés dans le plafond mensuel commun de l'API (R03, R11, collecte/budget.mjs).
 name: collecte
 on:
-  schedule: [{ cron: '30 4 * * *' }]
+  # 30/11/2026 (Nathan) : GitHub décale beaucoup les tâches planifiées (prévue à 5 h 30, partie entre 14 h 30 et 17 h les trois
+  # derniers jours). Deux créneaux, hors des heures pleines : 2 h 17 et 10 h 47 UTC. Un passage ne relit que ce qui est
+  # nouveau (--deja), et un seul tourne à la fois (concurrency) ; l'étiquetage reste plafonné à 400 événements par passage.
+  schedule: [{ cron: '17 2 * * *' }, { cron: '47 10 * * *' }]
   workflow_dispatch:
 concurrency: { group: collecte, cancel-in-progress: false }
 permissions: { contents: read }

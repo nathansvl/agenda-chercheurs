@@ -112,13 +112,13 @@ for (const { id, email } of comptes) {
   <p><a href="${SITE}/agenda" style="color:#2a4c9b">${echapper(t('mail.lundi.voir'))}</a></p>
   ${blocs.map(b => b.html).join('')}
   <div style="border-top:3px solid #17201c;margin-top:32px;padding-top:12px;font-size:14px;color:#5b6560">
-  <p style="${P}">${echapper(t('mail.lundi.pied'))}</p>
+  <p style="${P}">${echapper(t('mail.lundi.pied'))} <a href="${SITE}/soutenir" style="color:#2a4c9b">${echapper(t('mail.lundi.don'))}</a></p>
   <p style="${P}">${echapper(t('mail.lundi.partage'))}${echapper(t('ponct.deux_points'))}<a href="mailto:?subject=${encodeURIComponent(t('partage.objet'))}&amp;body=${encodeURIComponent(t('partage.texte', { url: SITE }))}" style="color:#2a4c9b">${echapper(t('partage.par_mail'))}</a></p>
   <p style="${P}"><a href="${SITE}/reglages" style="color:#2a4c9b">${echapper(t('mail.lundi.reglages'))}</a></p>
   </div></div></body></html>`;
     // A31 et A45 : adresse du site sans protocole dans la phrase de partage, deux-points selon la langue.
     const dp = t('ponct.deux_points'), L = String.fromCharCode(10);
-    const texte = `${t('mail.lundi.bonjour')}${L}${t('mail.lundi.voir')}${dp}${SITE}/agenda${L}${blocs.map(b => b.texte).join('')}${L}---${L}${t('mail.lundi.pied')}${L}${t('mail.lundi.partage')}${dp}${SITE.replace(/^https?:\/\//, '')}${L}${t('mail.lundi.reglages')}${dp}${SITE}/reglages${L}`;
+    const texte = `${t('mail.lundi.bonjour')}${L}${t('mail.lundi.voir')}${dp}${SITE}/agenda${L}${blocs.map(b => b.texte).join('')}${L}---${L}${t('mail.lundi.pied')}${L}${t('mail.lundi.don')}${dp}${SITE}/soutenir${L}${t('mail.lundi.partage')}${dp}${SITE.replace(/^https?:\/\//, '')}${L}${t('mail.lundi.reglages')}${dp}${SITE}/reglages${L}`;
     const objet = t('mail.lundi.objet', { nom: NOM });
 
     if (sansEnvoi) { console.log(`--- ${email} (${l})\n${objet}\n${texte}`); continue; }

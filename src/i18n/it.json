@@ -269,10 +269,11 @@
   "etiq.revue": "Call for papers",
   "theme.sombre": "Modalità scura",
   "theme.clair": "Modalità chiara",
-  "pied.soutenir_lien": "sostienila da 1 €",
+  "pied.soutenir_lien": "fai una donazione",
   "soutenir.titre": "Sostenere Aux aguets",
-  "soutenir.texte": "L'agenda è gratuita, senza pubblicità, e lo resterà. Ciò che costa (hosting, database, lettura delle fonti) è pagato da chi la sostiene. Scegli tu l'importo, da 1 €.",
-  "soutenir.bouton": "Sostieni",
+  "soutenir.texte": "L'agenda è gratuita, senza pubblicità, e lo resterà. Ciò che costa (hosting, database, lettura delle fonti) è pagato dalle donazioni.",
+  "soutenir.bouton": "Fai una donazione",
   "soutenir.note": "Pagamento con carta sulla pagina sicura di Stripe. Nessun account da creare.",
-  "soutenir.merci": "Grazie per il tuo sostegno!"
+  "soutenir.merci": "Grazie per il tuo sostegno!",
+  "mail.lundi.don": "Fai una donazione"
 }
