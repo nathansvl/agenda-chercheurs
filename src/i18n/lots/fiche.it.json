@@ -72,6 +72,7 @@
   "fiche.ajouter_court": "Calendario",
   "fiche.ajouter_ics": "Apple o altro calendario (.ics)",
   "fiche.cal_limite": "Scadenza: {titre}",
+  "fiche.cal_rappel_limite": "Scadenza tra 3 giorni: {titre}",
   "mail_semaine.titre": "Ogni {jour}, una mail riassume le novità per te.",
   "mail_semaine.texte": "Niente di nuovo, nessuna mail.",
   "mail_semaine.regler": "Regola",

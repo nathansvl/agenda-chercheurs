@@ -4,6 +4,7 @@ import { estRevue, nomPresent, normaliser, type Trie } from '../lib/tri';
 import { dureeLisible, lieuLisible, prixCourt } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
 import { jourMois, dateLongue, nomDiscipline } from '../i18n';
+import { fuseauDe, lienHttp, versUtc } from '../lib/agenda-ics';
 
 interface Props { e: Trie; retour: string; }
 const { e, retour } = Astro.props;
@@ -29,6 +30,8 @@ const raisonsMot = e.raisons.filter(r => r.genre === 'mot');
 const raisonsPers = e.raisons.filter(r => r.genre === 'personne');
 const pont = e.raisons.find(r => r.genre === 'pont');
 const ecarte = e.avis === 'pas_pour_moi';
+// R14 (30/11/2026) : le lien de la source n'est cliquable que s'il est en http(s) ; sinon le titre reste du texte.
+const lien = lienHttp(e.lien);
 // Actions d'une fiche (30/11/2026, retour de Nathan : « J'y vais » n'apporte rien) : un signet pour enregistrer, comme sur
 // Instagram, l'ajout à son propre agenda, et l'œil fermé pour masquer. Un ancien « J'y vais » compte comme enregistré.
 const enregistre = e.avis === 'interesse' || e.avis === 'jyvais';
@@ -38,16 +41,21 @@ const hh = (h: string | null | undefined) => (h && /^\d{2}:\d{2}$/.test(h) ? h :
 const titreCal = appel && e.date_limite ? t('fiche.cal_limite', { titre: e.titre }) : e.titre;
 const debutCal = appel && e.date_limite ? e.date_limite : e.date_debut;
 const finCal = appel && e.date_limite ? e.date_limite : (e.date_fin ?? e.date_debut);
-const horaire = !appel && hh(e.heure_debut);
+// R04 (30/11/2026) : l'heure collectée est l'heure locale du lieu ; elle part avec le fuseau du lieu, pas celui de Paris.
+// Fuseau introuvable (États-Unis sans ville reconnue) : l'événement s'ajoute sur la journée, sans heure fausse.
+const fuseau = fuseauDe(e);
+const horaire = !appel && !!fuseau && hh(e.heure_debut);
 const lieuCal = e.en_ligne ? '' : [e.lieu, e.ville].filter(Boolean).join(', ');
-const detailsCal = [e.intervenants, e.lien].filter(Boolean).join(String.fromCharCode(10, 10));
+const detailsCal = [e.intervenants, lien].filter(Boolean).join(String.fromCharCode(10, 10));
 const compact = (d: string) => d.replace(/-/g, '');
 const gDates = horaire
   ? `${compact(debutCal)}T${hh(e.heure_debut).replace(':', '')}00/${compact(finCal)}T${(hh(e.heure_fin) || hh(e.heure_debut)).replace(':', '')}00`
   : `${compact(debutCal)}/${compact(jourPlus(finCal))}`;
-const lienGoogle = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: titreCal, dates: gDates, details: detailsCal, location: lieuCal, ctz: 'Europe/Paris' });
+const lienGoogle = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: titreCal, dates: gDates, details: detailsCal, location: lieuCal, ctz: fuseau ?? 'Europe/Paris' });
+// Outlook reçoit l'heure universelle (suffixe Z), qu'il ne relit pas dans le fuseau de la boîte mail.
+const outlookUtc = (d: string, h: string) => versUtc(d, h, fuseau ?? 'Europe/Paris').toISOString().slice(0, 19) + 'Z';
 const lienOutlook = 'https://outlook.live.com/calendar/0/deeplink/compose?' + new URLSearchParams({ path: '/calendar/action/compose', rru: 'addevent', subject: titreCal, body: detailsCal, location: lieuCal,
-  ...(horaire ? { startdt: `${debutCal}T${hh(e.heure_debut)}:00`, enddt: `${finCal}T${hh(e.heure_fin) || hh(e.heure_debut)}:00` } : { startdt: debutCal, enddt: jourPlus(finCal), allday: 'true' }) });
+  ...(horaire ? { startdt: outlookUtc(debutCal, hh(e.heure_debut)), enddt: outlookUtc(finCal, hh(e.heure_fin) || hh(e.heure_debut)) } : { startdt: debutCal, enddt: jourPlus(finCal), allday: 'true' }) });
 const lienIcs = `/api/evenement-ics/${encodeURIComponent(e.id)}.ics`;
 const idTitre = `t-${e.id}`;
 // K5 (28/11/2026) : la carte sert au moment où l'on se demande comment y aller, dans la fiche, chargée à l'ouverture.
@@ -126,7 +134,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       {langueEvt && <span class="langue-evt" title={t('fiche.langue_evt')}>{langueEvt}</span>}
       <span class="marque-ecarte" hidden={!ecarte}>{t('fiche.ecarte_marque')}</span>
     </p>
-    <h3 class="titre-evt" id={idTitre}><a href={e.lien} rel="noopener">{e.titre}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg><span class="sr"> ({t('fiche.lien_externe')})</span></a></h3>
+    <h3 class="titre-evt" id={idTitre}>{lien ? <a href={lien} rel="noopener">{e.titre}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg><span class="sr"> ({t('fiche.lien_externe')})</span></a> : e.titre}</h3>
     <div class="puces" role="group" aria-label={t('fiche.puces')}>
       {pPourquoi && <button type="button" class="puce puce-pourquoi" aria-expanded="false" aria-controls={vid('pourquoi')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={raisonsPers.length ? ICO.personne : ICO.oeil} /><span>{pPourquoi}</span></button>}
       {pLieu && <button type="button" class="puce" aria-expanded="false" aria-controls={`${vid('lieu')} ${vid('acces')}`}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.lieu} /><span>{pLieu}</span></button>}
@@ -198,17 +206,19 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         <ul class="ajout-evt-menu" role="list">
           <li><a href={lienGoogle} target="_blank" rel="noopener">Google Agenda</a></li>
           <li><a href={lienOutlook} target="_blank" rel="noopener">Outlook</a></li>
-          <li><a href={lienIcs} download>{t('fiche.ajouter_ics')}</a></li>
+          {/* Sans « download » : sur iPhone et iPad, le .ics servi en inline propose tout de suite « Ajouter au calendrier » ;
+            Android et les ordinateurs le téléchargent puis l'ouvrent avec leur agenda (30/11/2026). */}
+          <li><a href={lienIcs} type="text/calendar">{t('fiche.ajouter_ics')}</a></li>
         </ul>
       </details>
       <button type="submit" name="valeur" value="pas_pour_moi" class="pas_pour_moi" aria-pressed={String(ecarte)} data-non={t('fiche.masquer')} data-oui={t('fiche.remettre')} title={ecarte ? t('fiche.remettre') : t('fiche.masquer')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.pas_pour_moi} /><span class="libelle-avis">{ecarte ? t('fiche.remettre') : t('fiche.masquer')}</span></button>
     </form>
     <div class="volet" id={vid('liens')}>
     <p class="liens-evt">
-      <a href={e.lien} rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg></a>
+      {lien && <a href={lien} rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg></a>}
       <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
-        data-lieu={lieu} data-lien={e.lien} data-copie={t('fiche.partage_copie')}>{t('fiche.partager')}</button>
-      <a href={`/retours?evenement=${encodeURIComponent(e.id)}#message`} class="poser-question" aria-describedby={idTitre} data-question-evt={e.id} data-titre={e.titre} data-date={dateQuestion} data-lien={e.lien}>{t('fiche.poser_question')}</a>
+        data-lieu={lieu} data-lien={lien} data-copie={t('fiche.partage_copie')}>{t('fiche.partager')}</button>
+      <a href={`/retours?evenement=${encodeURIComponent(e.id)}#message`} class="poser-question" aria-describedby={idTitre} data-question-evt={e.id} data-titre={e.titre} data-date={dateQuestion} data-lien={lien}>{t('fiche.poser_question')}</a>
     </p>
     </div>
   </div>

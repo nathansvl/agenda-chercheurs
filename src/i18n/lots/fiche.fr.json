@@ -72,6 +72,7 @@
   "fiche.ajouter_court": "Agenda",
   "fiche.ajouter_ics": "Apple ou autre agenda (.ics)",
   "fiche.cal_limite": "Date limite : {titre}",
+  "fiche.cal_rappel_limite": "Date limite dans 3 jours : {titre}",
   "mail_semaine.titre": "Chaque {jour}, un mail récapitule les nouveautés pour toi.",
   "mail_semaine.texte": "Rien de nouveau, pas de mail.",
   "mail_semaine.regler": "Régler",

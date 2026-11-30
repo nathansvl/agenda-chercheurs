@@ -1,9 +1,11 @@
 // Abonnement d'agenda (S6) : adresse secrète, révocable, qui ne contient que les événements choisis.
 import crypto from 'node:crypto';
-import { commeUtilisateur, pool } from './db';
+import { commeUtilisateur } from './db';
 import { NOM } from './marque';
 import { lireProfil } from './profil';
 import { trier } from './tri';
+import { LANGUES, traduire, type Langue } from '../i18n';
+import localist from '../../collecte/localist.json';
 
 export const hacher = (jeton: string) => crypto.createHash('sha256').update(jeton).digest('hex');
 
@@ -56,73 +58,198 @@ export function liensAgenda(origine: string, jeton: string) {
   };
 }
 
-const echapper = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+// R04 (30/11/2026) : fuseau d'un événement. Les collecteurs gardent l'heure locale de la source (14 h à Chicago s'enregistre
+// « 14:00 »), alors que les liens d'agenda et le .ics la donnaient comme une heure de Paris : 7 h d'écart dans l'agenda de la
+// personne. On retrouve le fuseau du lieu : par le pays quand il n'en a qu'un, par la ville ou les coordonnées aux États-Unis
+// et au Canada. Pays inconnu (« ?? ») ou absent de la table : Europe/Paris, comme avant. États-Unis ou Canada sans ville ni
+// coordonnées reconnues : null, et l'événement part sans heure (journée entière) plutôt qu'à une heure fausse.
+const FUSEAU_PAYS: Record<string, string> = {
+  FR: 'Europe/Paris', MC: 'Europe/Monaco', AD: 'Europe/Andorra', BE: 'Europe/Brussels', LU: 'Europe/Luxembourg', NL: 'Europe/Amsterdam',
+  DE: 'Europe/Berlin', AT: 'Europe/Vienna', CH: 'Europe/Zurich', LI: 'Europe/Vaduz', IT: 'Europe/Rome', SM: 'Europe/San_Marino',
+  VA: 'Europe/Vatican', MT: 'Europe/Malta', ES: 'Europe/Madrid', PT: 'Europe/Lisbon', GB: 'Europe/London', IE: 'Europe/Dublin',
+  IS: 'Atlantic/Reykjavik', DK: 'Europe/Copenhagen', SE: 'Europe/Stockholm', NO: 'Europe/Oslo', FI: 'Europe/Helsinki',
+  EE: 'Europe/Tallinn', LV: 'Europe/Riga', LT: 'Europe/Vilnius', PL: 'Europe/Warsaw', CZ: 'Europe/Prague', SK: 'Europe/Bratislava',
+  HU: 'Europe/Budapest', SI: 'Europe/Ljubljana', HR: 'Europe/Zagreb', BA: 'Europe/Sarajevo', RS: 'Europe/Belgrade',
+  ME: 'Europe/Podgorica', MK: 'Europe/Skopje', AL: 'Europe/Tirane', RO: 'Europe/Bucharest', MD: 'Europe/Chisinau',
+  BG: 'Europe/Sofia', GR: 'Europe/Athens', CY: 'Asia/Nicosia', TR: 'Europe/Istanbul', UA: 'Europe/Kiev',
+  // Amérique latine (CLACSO) et quelques pays d'un seul fuseau souvent cités par les sources.
+  MX: 'America/Mexico_City', GT: 'America/Guatemala', SV: 'America/El_Salvador', HN: 'America/Tegucigalpa', NI: 'America/Managua',
+  CR: 'America/Costa_Rica', PA: 'America/Panama', CU: 'America/Havana', DO: 'America/Santo_Domingo', PR: 'America/Puerto_Rico',
+  CO: 'America/Bogota', VE: 'America/Caracas', EC: 'America/Guayaquil', PE: 'America/Lima', BO: 'America/La_Paz',
+  CL: 'America/Santiago', AR: 'America/Argentina/Buenos_Aires', UY: 'America/Montevideo', PY: 'America/Asuncion', BR: 'America/Sao_Paulo',
+  MA: 'Africa/Casablanca', DZ: 'Africa/Algiers', TN: 'Africa/Tunis', EG: 'Africa/Cairo', SN: 'Africa/Dakar', CI: 'Africa/Abidjan',
+  CM: 'Africa/Douala', ZA: 'Africa/Johannesburg', IL: 'Asia/Jerusalem', LB: 'Asia/Beirut', IN: 'Asia/Kolkata', CN: 'Asia/Shanghai',
+  HK: 'Asia/Hong_Kong', TW: 'Asia/Taipei', JP: 'Asia/Tokyo', KR: 'Asia/Seoul', SG: 'Asia/Singapore', NZ: 'Pacific/Auckland',
+};
+const groupe = (tz: string, villes: string) => Object.fromEntries(villes.split(',').map(v => [v.trim(), tz]));
+// Villes des universités Localist (collecte/localist.json) et grandes villes universitaires, en minuscules sans accents.
+const FUSEAU_VILLE: Record<string, Record<string, string>> = {
+  US: {
+    ...groupe('America/New_York', 'chestnut hill, hamilton, ithaca, greenville, boca raton, miami, coral gables, tallahassee, atlanta, washington, '
+      + 'cambridge, boston, oxford, raleigh, chapel hill, athens, west lafayette, syracuse, towson, albany, newark, pittsburgh, kingston, rochester, '
+      + 'knoxville, burlington, richmond, winston-salem, amherst, new york, philadelphia, princeton, new haven, providence, baltimore, '
+      + 'ann arbor, detroit, columbus, durham, charlottesville, gainesville, orlando, tampa, buffalo, indianapolis, bloomington'),
+    ...groupe('America/Chicago', 'auburn, chicago, evanston, baton rouge, stillwater, lawrence, denton, austin, richardson, dallas, houston, '
+      + 'tuscaloosa, birmingham, nashville, new orleans, saint louis, st. louis, st louis, minneapolis, madison, milwaukee, iowa city, urbana, champaign'),
+    ...groupe('America/Denver', 'boise, boulder, denver, salt lake city, albuquerque, fort collins'),
+    ...groupe('America/Phoenix', 'phoenix, tempe, tucson'),
+    ...groupe('America/Los_Angeles', 'corvallis, eugene, portland, seattle, san jose, stanford, palo alto, berkeley, san francisco, los angeles, '
+      + 'riverside, irvine, san diego, santa barbara, santa cruz, davis, sacramento, reno, las vegas'),
+    ...groupe('Pacific/Honolulu', 'honolulu'), ...groupe('America/Anchorage', 'anchorage'),
+  },
+  CA: {
+    ...groupe('America/Toronto', 'montreal, quebec, sherbrooke, trois-rivieres, gatineau, ottawa, toronto, kingston, hamilton, waterloo, london, windsor'),
+    ...groupe('America/Halifax', 'halifax, moncton, fredericton, charlottetown'), ...groupe('America/St_Johns', 'st. john’s, st john’s, st. johns, st johns'),
+    ...groupe('America/Winnipeg', 'winnipeg'), ...groupe('America/Regina', 'regina, saskatoon'),
+    ...groupe('America/Edmonton', 'edmonton, calgary'), ...groupe('America/Vancouver', 'vancouver, victoria, burnaby, kelowna'),
+  },
+};
+// Coordonnées, quand la ville n'est pas reconnue : bandes de longitude, approchées aux frontières entre fuseaux.
+function fuseauCoord(pays: string, lat: number, lon: number): string | null {
+  if (pays === 'US') {
+    if (lon < -140) return lat < 30 ? 'Pacific/Honolulu' : 'America/Anchorage';
+    if (lon < -114.5) return 'America/Los_Angeles';
+    if (lon < -109 && lat < 37) return 'America/Phoenix';
+    if (lon < -101) return 'America/Denver';
+    if (lon < -85) return 'America/Chicago';
+    return 'America/New_York';
+  }
+  if (pays === 'CA') {
+    if (lon < -120) return 'America/Vancouver';
+    if (lon < -110) return 'America/Edmonton';
+    if (lon < -102) return 'America/Regina';
+    if (lon < -90) return 'America/Winnipeg';
+    if (lon < -64) return 'America/Toronto';
+    return lon < -60 ? 'America/Halifax' : 'America/St_Johns';
+  }
+  return null;
+}
+// Un événement Localist en ligne n'a ni ville ni coordonnées : l'adresse de sa fiche donne l'université, donc sa ville.
+const VILLE_HOTE: Record<string, string> = Object.fromEntries((localist as { url: string; ville: string }[])
+  .map(s => { try { return [new URL(s.url).hostname, s.ville]; } catch { return null; } }).filter((x): x is [string, string] => !!x));
+const sansAccent = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/'/g, '’').trim();
+
+export function fuseauDe(e: { pays?: string | null; ville?: string | null; lat?: number | null; lon?: number | null; lien?: string | null }): string | null {
+  const pays = String(e.pays ?? '').toUpperCase();
+  if (FUSEAU_PAYS[pays]) return FUSEAU_PAYS[pays];
+  const villes = FUSEAU_VILLE[pays];
+  if (!villes) return 'Europe/Paris';
+  let ville = String(e.ville ?? '');
+  if (!ville && e.lien) { try { ville = VILLE_HOTE[new URL(e.lien).hostname] ?? ''; } catch { /* lien illisible */ } }
+  const parVille = villes[sansAccent(ville.split(',')[0])];
+  if (parVille) return parVille;
+  return e.lat != null && e.lon != null ? fuseauCoord(pays, e.lat, e.lon) : null;
+}
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+/** Décalage (ms) du fuseau sur l'heure universelle à l'instant donné. */
+function decalage(tz: string, ms: number) {
+  let f = formats.get(tz);
+  if (!f) formats.set(tz, f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - ms;
+}
+/** Instant universel d'une date et d'une heure « HH:MM » lues dans le fuseau du lieu (deux passes pour les changements d'heure). */
+export function versUtc(date: string, heure: string, tz: string): Date {
+  const [a, m, j] = date.slice(0, 10).split('-').map(Number), [h, mi] = heure.split(':').map(Number);
+  const brut = Date.UTC(a, m - 1, j, h, mi);
+  let ms = brut - decalage(tz, brut);
+  ms = brut - decalage(tz, ms);
+  return new Date(ms);
+}
+const icsUtc = (d: Date) => d.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+
+// R14 (30/11/2026) : seul un lien http(s) est rendu cliquable ou écrit dans un agenda ; un « javascript: » collecté n'en sort jamais.
+export function lienHttp(lien: string | null | undefined): string {
+  try { const u = new URL(String(lien ?? '').trim()); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
+}
+
+// R28 (30/11/2026) : un retour chariot seul et tout autre caractère de contrôle ne peuvent plus ouvrir une ligne (propriété
+// ou VEVENT injecté). Le texte échappe la barre oblique inverse, le point-virgule, la virgule et les sauts de ligne (RFC 5545, 3.3.11).
+// Une URI (propriété URL) ne s'échappe pas comme du texte : lienHttp la rend normalisée par new URL, sans contrôle ni espace.
+const CONTROLES = new RegExp('[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]', 'g');
+const echapper = (s: string) => String(s ?? '').replace(CONTROLES, '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
 const plier = (ligne: string) => {
   const out: string[] = []; let reste = ligne;
-  while (Buffer.byteLength(reste) > 74) { let n = 74; while (Buffer.byteLength(reste.slice(0, n)) > 74) n--; out.push(reste.slice(0, n)); reste = ' ' + reste.slice(n); }
+  while (Buffer.byteLength(reste) > 74) {
+    let n = 74; while (Buffer.byteLength(reste.slice(0, n)) > 74) n--;
+    // Ne jamais couper entre les deux moitiés d'un caractère hors du plan de base (emoji).
+    const c = reste.charCodeAt(n - 1); if (c >= 0xd800 && c <= 0xdbff) n--;
+    out.push(reste.slice(0, n)); reste = ' ' + reste.slice(n);
+  }
   out.push(reste); return out.join('\r\n');
 };
+const langueSure = (l: unknown): Langue => ((LANGUES as readonly string[]).includes(String(l)) ? (l as Langue) : 'fr');
 
-/** Calendrier iCal d'une personne, retrouvée par le haché de son jeton (fonction SECURITY DEFINER côté base). */
+/** Calendrier iCal d'une personne, retrouvée par le haché de son jeton (fonctions SECURITY DEFINER côté base). */
 export async function calendrier(jeton: string, tout = false): Promise<string | null> {
-  const c = await pool('role_app').connect();
-  try {
-    const h = hacher(jeton);
-    if (!(await c.query('select app.jeton_valide($1) ok', [h])).rows[0].ok) return null;
+  const h = hacher(jeton);
+  // R18 (30/11/2026) : une seule connexion du pool pour tout le calendrier. Avant, la connexion du jeton restait prise pendant
+  // que le tri en demandait une seconde au même pool (3 au plus) : trois abonnements « tout » simultanés se bloquaient.
+  return commeUtilisateur(null, async c => {
+    const uid = (await c.query('select app.utilisateur_par_jeton($1) u', [h])).rows[0]?.u as string | undefined;
+    if (!uid) return null;
     const r = await c.query('select * from app.agenda_par_jeton($1)', [h]);
+    // La suite (profil, tri) se lit sous l'identité de la personne, dans la même transaction.
+    await c.query("select set_config('app.user_id', $1, true)", [uid]);
+    const p = await lireProfil(c, uid);
     // Tout l'agenda : ce que la liste montre (hors « plus loin », sauf personnes suivies), en plus des choix de la personne.
-    if (tout) {
-      const uid = (await c.query('select app.utilisateur_par_jeton($1) u', [h])).rows[0]?.u as string | undefined;
-      if (uid) {
-        const deja = new Set(r.rows.map((x: any) => x.id));
-        const evts = await commeUtilisateur(uid, async c2 => {
-          const p = await lireProfil(c2, uid);
-          return p ? await trier(c2, p, {}) : [];
-        });
-        for (const e of evts) {
-          if (deja.has(e.id) || e.avis === 'pas_pour_moi') continue;
-          if (e.zone === 'loin' && !e.raisons.some(x => x.genre === 'personne')) continue;
-          r.rows.push({ id: e.id, titre: e.titre, date_debut: e.date_debut, date_fin: e.date_fin, heure_debut: e.heure_debut, heure_fin: e.heure_fin,
-            lieu: e.lieu, ville: e.ville, intervenants: e.intervenants, resume: e.resume, lien: e.lien, type: e.type, date_limite: e.date_limite, propose: true });
-        }
-        r.rows.sort((a: any, b: any) => String(a.date_debut).localeCompare(String(b.date_debut)));
+    if (tout && p) {
+      const deja = new Set(r.rows.map((x: any) => x.id));
+      for (const e of await trier(c, p, {})) {
+        if (deja.has(e.id) || e.avis === 'pas_pour_moi') continue;
+        if (e.zone === 'loin' && !e.raisons.some(x => x.genre === 'personne')) continue;
+        r.rows.push({ id: e.id, titre: e.titre, date_debut: e.date_debut, date_fin: e.date_fin, heure_debut: e.heure_debut, heure_fin: e.heure_fin,
+          lieu: e.lieu, ville: e.ville, pays: e.pays, lat: e.lat, lon: e.lon, en_ligne: e.en_ligne, intervenants: e.intervenants, resume: e.resume,
+          lien: e.lien, type: e.type, date_limite: e.date_limite, propose: true });
       }
+      r.rows.sort((a: any, b: any) => String(a.date_debut).localeCompare(String(b.date_debut)));
     }
-    return ics(r.rows);
-  } finally { c.release(); }
+    return ics(r.rows, langueSure(p?.langue));
+  });
 }
 
 /** Fichier iCal d'une liste d'événements (abonnement, ou un seul événement ajouté depuis sa fiche). */
-export function ics(rows: any[]): string {
-  const maintenant = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-  const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${NOM}//FR`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${echapper(NOM)}`, 'X-WR-TIMEZONE:Europe/Paris', 'X-PUBLISHED-TTL:PT6H',
+export function ics(rows: any[], langue: Langue = 'fr'): string {
+  // R37 (30/11/2026) : les libellés ajoutés par le site suivent la langue de la personne.
+  const t = traduire(langue);
+  const maintenant = icsUtc(new Date());
+  const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${NOM}//${langue.toUpperCase()}`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${echapper(NOM)}`, 'X-WR-TIMEZONE:Europe/Paris', 'X-PUBLISHED-TTL:PT6H',
     'BEGIN:VTIMEZONE', 'TZID:Europe/Paris',
     'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
     'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
     'END:VTIMEZONE'];
   for (const e of rows) {
+    const lien = lienHttp(e.lien);
     // Un appel ou une bourse : une échéance d'une journée à la date limite, avec un rappel 3 jours avant.
     if (e.date_limite && (e.type === 'appel' || e.type === 'financement')) {
       const dl = String(e.date_limite).replace(/-/g, '');
       const lendemain = new Date(e.date_limite + 'T12:00:00Z'); lendemain.setUTCDate(lendemain.getUTCDate() + 1);
       lignes.push('BEGIN:VEVENT', `UID:${e.id}-limite@agenda-chercheurs`, `DTSTAMP:${maintenant}`, `DTSTART;VALUE=DATE:${dl}`,
-        `DTEND;VALUE=DATE:${lendemain.toISOString().slice(0, 10).replace(/-/g, '')}`, `SUMMARY:${echapper('Date limite : ' + e.titre)}`,
-        `DESCRIPTION:${echapper(e.lien)}`, `URL:${e.lien}`, 'TRANSP:TRANSPARENT',
-        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${echapper('Date limite dans 3 jours : ' + e.titre)}`, 'TRIGGER:-P3D', 'END:VALARM', 'END:VEVENT');
+        `DTEND;VALUE=DATE:${lendemain.toISOString().slice(0, 10).replace(/-/g, '')}`, `SUMMARY:${echapper(t('fiche.cal_limite', { titre: e.titre }))}`);
+      if (lien) lignes.push(`DESCRIPTION:${echapper(lien)}`, `URL:${lien}`);
+      lignes.push('TRANSP:TRANSPARENT',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${echapper(t('fiche.cal_rappel_limite', { titre: e.titre }))}`, 'TRIGGER:-P3D', 'END:VALARM', 'END:VEVENT');
       continue;
     }
     const d = String(e.date_debut).replace(/-/g, '');
     lignes.push('BEGIN:VEVENT', `UID:${e.id}@agenda-chercheurs`, `DTSTAMP:${maintenant}`);
-    if (/^\d{2}:\d{2}$/.test(e.heure_debut)) {
-      lignes.push(`DTSTART;TZID=Europe/Paris:${d}T${e.heure_debut.replace(':', '')}00`);
+    const tz = /^\d{2}:\d{2}$/.test(e.heure_debut) ? fuseauDe(e) : null;
+    if (tz) {
+      // Paris garde son TZID (bloc VTIMEZONE ci-dessus) ; un autre fuseau part en heure universelle, que tout agenda convertit.
+      const quand = (date: string, heure: string) => tz === 'Europe/Paris'
+        ? `;TZID=Europe/Paris:${date.replace(/-/g, '')}T${heure.replace(':', '')}00` : `:${icsUtc(versUtc(date, heure, tz))}`;
+      lignes.push(`DTSTART${quand(String(e.date_debut), e.heure_debut)}`);
       // Aucune heure de fin inventée : sans fin connue, l'événement n'a qu'un début.
-      if (/^\d{2}:\d{2}$/.test(e.heure_fin)) lignes.push(`DTEND;TZID=Europe/Paris:${String(e.date_fin ?? e.date_debut).replace(/-/g, '')}T${e.heure_fin.replace(':', '')}00`);
+      if (/^\d{2}:\d{2}$/.test(e.heure_fin)) lignes.push(`DTEND${quand(String(e.date_fin ?? e.date_debut), e.heure_fin)}`);
     } else {
       const fin = new Date((e.date_fin ?? e.date_debut) + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() + 1);
       lignes.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${fin.toISOString().slice(0, 10).replace(/-/g, '')}`);
     }
     lignes.push(`SUMMARY:${echapper(e.titre)}`, `LOCATION:${echapper([e.lieu, e.ville].filter(Boolean).join(', '))}`,
-      `DESCRIPTION:${echapper([e.intervenants, e.resume, e.lien].filter(Boolean).join('\n\n'))}`, `URL:${e.lien}`, `STATUS:${e.valeur === 'jyvais' ? 'CONFIRMED' : 'TENTATIVE'}`, 'END:VEVENT');
+      `DESCRIPTION:${echapper([e.intervenants, e.resume, lien].filter(Boolean).join('\n\n'))}`);
+    if (lien) lignes.push(`URL:${lien}`);
+    lignes.push(`STATUS:${e.valeur === 'jyvais' ? 'CONFIRMED' : 'TENTATIVE'}`, 'END:VEVENT');
   }
   lignes.push('END:VCALENDAR');
   return lignes.map(plier).join('\r\n') + '\r\n';
