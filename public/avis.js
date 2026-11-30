@@ -497,3 +497,23 @@ document.addEventListener('click', function (ev) {
     }, 180);
   });
 })();
+
+// Mail de la semaine expliqué sur l'agenda : la croix le range pour de bon (sur cet appareil).
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('[data-fermer-mail]');
+  if (!b) return;
+  var a = b.closest('[data-mail-semaine]'); if (a) a.hidden = true;
+  try { localStorage.setItem('aux-aguets-mail-vu', '1'); } catch (e) {}
+});
+
+// « Ajouter à mon agenda » : un seul menu ouvert à la fois, refermé par un clic ailleurs, Échap ou un choix.
+document.addEventListener('click', function (ev) {
+  var dans = ev.target.closest && ev.target.closest('.ajout-evt');
+  document.querySelectorAll('.ajout-evt[open]').forEach(function (d) {
+    if (d !== dans || (ev.target.closest && ev.target.closest('.ajout-evt-menu a'))) d.open = false;
+  });
+});
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Escape') return;
+  document.querySelectorAll('.ajout-evt[open]').forEach(function (d) { d.open = false; var s = d.querySelector('summary'); if (s) s.focus(); });
+});

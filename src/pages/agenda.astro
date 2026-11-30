@@ -66,6 +66,8 @@ const evenements = sujetFiltre ? parType.filter(touche(sujetFiltre)) : parType;
 // Même composition que la liste (suivies, ici, ailleurs, échéances, sans lieu) : le nombre de la pastille est celui qu'on verra.
 const dansLaListe = (e: Trie) => e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !((e.type === 'appel' || e.type === 'financement') && !!e.date_limite));
 const nbInteret = (i: { genre: string; libelle: string }) => parType.filter(e => dansLaListe(e) && touche(i)(e)).length;
+// Mail récapitulatif de la semaine, expliqué sur l'agenda (30/11/2026, demande de Nathan : « explique clairement le truc du mail »).
+const jourMail = new Intl.DateTimeFormat(langue, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, profil.jour_mail || 1)));
 const lienSujet = (s: string) => {
   const u = new URLSearchParams(Astro.url.search);
   for (const k of ['ecarte', 'ajuste', 'bienvenue', 'q', 'passe']) u.delete(k);
@@ -206,6 +208,14 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}</p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   {(
+  <aside class="mail-semaine" data-mail-semaine>
+    <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10"/><path d="M1.5 3.5 8 9l6.5-5.5"/></svg>
+    <p>{profil.recevoir_mail
+      ? <><strong>{t('mail_semaine.titre', { jour: jourMail })}</strong> {t('mail_semaine.texte')} <a href="/reglages#mail">{t('mail_semaine.regler')}</a></>
+      : <><strong>{t('mail_semaine.titre_off')}</strong> {t('mail_semaine.texte_off')} <a href="/reglages#mail">{t('mail_semaine.activer')}</a></>}</p>
+    <button type="button" class="mail-semaine-fermer" data-fermer-mail aria-label={t('mail_semaine.fermer')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </aside>
+  <script is:inline>try{if(localStorage.getItem('aux-aguets-mail-vu')&&!location.search.includes('bienvenue'))document.querySelector('[data-mail-semaine]').hidden=true}catch(e){}</script>
     <section class="tri-sujets" aria-label={t('sujets_agenda.titre')}>
       <ul class="sujets-agenda" role="list" data-maj="sujets-agenda">
         <li><a href={lienSujet('')} data-nav-agenda aria-current={!sujetFiltre ? 'true' : undefined}>{t('sujets_agenda.tous')}</a></li>
@@ -379,6 +389,12 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   .analyse { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--papier); color: var(--encre); font-family: var(--sans); cursor: pointer; }
   .analyse-boite { inline-size: min(440px, calc(100vw - 32px)); }
   .analyse-etapes li { overflow-wrap: anywhere; }
+  .mail-semaine { display: grid; grid-template-columns: 18px minmax(0, 1fr) 40px; gap: 10px; align-items: start; margin-block: 12px; padding: 12px 8px 12px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
+  .mail-semaine[hidden] { display: none; }
+  .mail-semaine > .ico { inline-size: 18px; block-size: 18px; margin-block-start: 3px; }
+  .mail-semaine p { margin: 0; max-inline-size: 72ch; }
+  .mail-semaine-fermer { inline-size: 40px; block-size: 40px; display: grid; place-items: center; padding: 0; margin: -6px 0 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
+  .mail-semaine-fermer .ico { inline-size: 14px; block-size: 14px; }
   .tri-sujets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px 4px; }
   .sujets-agenda { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
   .sujets-agenda a { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 6px 10px; background: var(--filet); color: var(--encre); font: 600 .875rem/1.2 var(--sans); text-decoration: none; max-inline-size: 100%; }

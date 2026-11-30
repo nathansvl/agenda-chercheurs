@@ -13,7 +13,8 @@ export const POST: APIRoute = async (ctx) => {
   if (!existe) return new Response(null, { status: 404 });
   const etat = await commeUtilisateur(user.id, async c => {
     const avant = (await c.query('select valeur from avis where user_id = $1 and evenement_id = $2', [user.id, id])).rows[0]?.valeur;
-    if (avant === valeur) { await c.query('delete from avis where user_id = $1 and evenement_id = $2', [user.id, id]); return null; }
+    // Le signet retire aussi un ancien « J'y vais » (bouton retiré le 30/11/2026, compté comme enregistré).
+    if (avant === valeur || (valeur === 'interesse' && avant === 'jyvais')) { await c.query('delete from avis where user_id = $1 and evenement_id = $2', [user.id, id]); return null; }
     await c.query(`insert into avis (user_id, evenement_id, valeur) values ($1,$2,$3) on conflict (user_id, evenement_id) do update set valeur = $3, le = now()`, [user.id, id, valeur]);
     return valeur;
   });

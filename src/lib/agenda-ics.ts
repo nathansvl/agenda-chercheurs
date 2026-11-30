@@ -88,37 +88,42 @@ export async function calendrier(jeton: string, tout = false): Promise<string | 
         r.rows.sort((a: any, b: any) => String(a.date_debut).localeCompare(String(b.date_debut)));
       }
     }
-    const maintenant = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-    const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${NOM}//FR`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${echapper(NOM)}`, 'X-WR-TIMEZONE:Europe/Paris', 'X-PUBLISHED-TTL:PT6H',
-      'BEGIN:VTIMEZONE', 'TZID:Europe/Paris',
-      'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
-      'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
-      'END:VTIMEZONE'];
-    for (const e of r.rows) {
-      // Un appel ou une bourse : une échéance d'une journée à la date limite, avec un rappel 3 jours avant.
-      if (e.date_limite && (e.type === 'appel' || e.type === 'financement')) {
-        const dl = String(e.date_limite).replace(/-/g, '');
-        const lendemain = new Date(e.date_limite + 'T12:00:00Z'); lendemain.setUTCDate(lendemain.getUTCDate() + 1);
-        lignes.push('BEGIN:VEVENT', `UID:${e.id}-limite@agenda-chercheurs`, `DTSTAMP:${maintenant}`, `DTSTART;VALUE=DATE:${dl}`,
-          `DTEND;VALUE=DATE:${lendemain.toISOString().slice(0, 10).replace(/-/g, '')}`, `SUMMARY:${echapper('Date limite : ' + e.titre)}`,
-          `DESCRIPTION:${echapper(e.lien)}`, `URL:${e.lien}`, 'TRANSP:TRANSPARENT',
-          'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${echapper('Date limite dans 3 jours : ' + e.titre)}`, 'TRIGGER:-P3D', 'END:VALARM', 'END:VEVENT');
-        continue;
-      }
-      const d = String(e.date_debut).replace(/-/g, '');
-      lignes.push('BEGIN:VEVENT', `UID:${e.id}@agenda-chercheurs`, `DTSTAMP:${maintenant}`);
-      if (/^\d{2}:\d{2}$/.test(e.heure_debut)) {
-        lignes.push(`DTSTART;TZID=Europe/Paris:${d}T${e.heure_debut.replace(':', '')}00`);
-        // Aucune heure de fin inventée : sans fin connue, l'événement n'a qu'un début.
-        if (/^\d{2}:\d{2}$/.test(e.heure_fin)) lignes.push(`DTEND;TZID=Europe/Paris:${String(e.date_fin ?? e.date_debut).replace(/-/g, '')}T${e.heure_fin.replace(':', '')}00`);
-      } else {
-        const fin = new Date((e.date_fin ?? e.date_debut) + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() + 1);
-        lignes.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${fin.toISOString().slice(0, 10).replace(/-/g, '')}`);
-      }
-      lignes.push(`SUMMARY:${echapper(e.titre)}`, `LOCATION:${echapper([e.lieu, e.ville].filter(Boolean).join(', '))}`,
-        `DESCRIPTION:${echapper([e.intervenants, e.resume, e.lien].filter(Boolean).join('\n\n'))}`, `URL:${e.lien}`, `STATUS:${e.valeur === 'jyvais' ? 'CONFIRMED' : 'TENTATIVE'}`, 'END:VEVENT');
-    }
-    lignes.push('END:VCALENDAR');
-    return lignes.map(plier).join('\r\n') + '\r\n';
+    return ics(r.rows);
   } finally { c.release(); }
+}
+
+/** Fichier iCal d'une liste d'événements (abonnement, ou un seul événement ajouté depuis sa fiche). */
+export function ics(rows: any[]): string {
+  const maintenant = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${NOM}//FR`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${echapper(NOM)}`, 'X-WR-TIMEZONE:Europe/Paris', 'X-PUBLISHED-TTL:PT6H',
+    'BEGIN:VTIMEZONE', 'TZID:Europe/Paris',
+    'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+    'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+    'END:VTIMEZONE'];
+  for (const e of rows) {
+    // Un appel ou une bourse : une échéance d'une journée à la date limite, avec un rappel 3 jours avant.
+    if (e.date_limite && (e.type === 'appel' || e.type === 'financement')) {
+      const dl = String(e.date_limite).replace(/-/g, '');
+      const lendemain = new Date(e.date_limite + 'T12:00:00Z'); lendemain.setUTCDate(lendemain.getUTCDate() + 1);
+      lignes.push('BEGIN:VEVENT', `UID:${e.id}-limite@agenda-chercheurs`, `DTSTAMP:${maintenant}`, `DTSTART;VALUE=DATE:${dl}`,
+        `DTEND;VALUE=DATE:${lendemain.toISOString().slice(0, 10).replace(/-/g, '')}`, `SUMMARY:${echapper('Date limite : ' + e.titre)}`,
+        `DESCRIPTION:${echapper(e.lien)}`, `URL:${e.lien}`, 'TRANSP:TRANSPARENT',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${echapper('Date limite dans 3 jours : ' + e.titre)}`, 'TRIGGER:-P3D', 'END:VALARM', 'END:VEVENT');
+      continue;
+    }
+    const d = String(e.date_debut).replace(/-/g, '');
+    lignes.push('BEGIN:VEVENT', `UID:${e.id}@agenda-chercheurs`, `DTSTAMP:${maintenant}`);
+    if (/^\d{2}:\d{2}$/.test(e.heure_debut)) {
+      lignes.push(`DTSTART;TZID=Europe/Paris:${d}T${e.heure_debut.replace(':', '')}00`);
+      // Aucune heure de fin inventée : sans fin connue, l'événement n'a qu'un début.
+      if (/^\d{2}:\d{2}$/.test(e.heure_fin)) lignes.push(`DTEND;TZID=Europe/Paris:${String(e.date_fin ?? e.date_debut).replace(/-/g, '')}T${e.heure_fin.replace(':', '')}00`);
+    } else {
+      const fin = new Date((e.date_fin ?? e.date_debut) + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() + 1);
+      lignes.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${fin.toISOString().slice(0, 10).replace(/-/g, '')}`);
+    }
+    lignes.push(`SUMMARY:${echapper(e.titre)}`, `LOCATION:${echapper([e.lieu, e.ville].filter(Boolean).join(', '))}`,
+      `DESCRIPTION:${echapper([e.intervenants, e.resume, e.lien].filter(Boolean).join('\n\n'))}`, `URL:${e.lien}`, `STATUS:${e.valeur === 'jyvais' ? 'CONFIRMED' : 'TENTATIVE'}`, 'END:VEVENT');
+  }
+  lignes.push('END:VCALENDAR');
+  return lignes.map(plier).join('\r\n') + '\r\n';
 }

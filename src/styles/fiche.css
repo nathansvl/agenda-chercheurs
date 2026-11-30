@@ -152,7 +152,7 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .mini-depart { inline-size: 11px; block-size: 11px; background: var(--encre); border: 2px solid var(--surligneur, #ffd400); transform: rotate(45deg); }
 
 /* A6 : proposition d'ajout au calendrier, sous la fiche du premier « J'y vais » (29/11/2026) */
-.invite-cal { margin-block: 12px 4px; padding: 12px 16px; border: 2px solid var(--encre); border-radius: 12px; background: var(--surligneur); color: var(--sur-surligneur); }
+.invite-cal { margin-block: 12px 4px; padding: 12px 16px; border: 2px solid var(--encre); background: var(--surligneur); color: var(--sur-surligneur); }
 .invite-cal p { margin: 0 0 8px; font-weight: 600; }
 .invite-cal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .invite-cal-actions .bouton { margin: 0; }
@@ -243,3 +243,23 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
   .js #resultats .mois > h2:not(.titre-mois) { font-size: 1.375rem; }
 }
 
+
+/* Actions d'une fiche (30/11/2026) : signet, ajout à son agenda (menu Google, Outlook, .ics), œil fermé pour masquer. */
+.evt .avis .ajout-evt { position: relative; flex: 1 1 0; min-inline-size: max-content; display: flex; }
+.evt .avis .ajout-evt > summary { list-style: none; cursor: pointer; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  white-space: nowrap; min-height: 44px; padding: 4px 10px; border: 2px solid var(--encre); font: 600 .875rem/1.15 var(--sans); color: var(--encre); background: var(--papier); }
+.evt .avis .ajout-evt > summary::-webkit-details-marker { display: none; }
+.evt .avis .ajout-evt > summary .ico { inline-size: 14px; block-size: 14px; stroke-width: 2; }
+.evt .avis .ajout-evt[open] > summary { box-shadow: inset 0 -3px 0 var(--encre); }
+.evt .avis .ajout-evt .court { display: none; }
+.ajout-evt-menu { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-start: 0; min-inline-size: 100%; margin: 0; padding: 4px 0;
+  list-style: none; background: var(--carte, var(--papier)); border: 2px solid var(--encre); box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
+.ajout-evt-menu a { display: block; padding: 10px 14px; min-block-size: 44px; box-sizing: border-box; color: var(--encre); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.ajout-evt-menu a:hover, .ajout-evt-menu a:focus-visible { background: var(--filet); }
+@media (max-width: 640px) {
+  .js .evt .avis .ajout-evt { min-inline-size: 0; }
+  .js .evt .avis .ajout-evt > summary { min-height: 40px; font-size: .75rem; padding: 3px 6px; }
+  .js .evt .avis .ajout-evt .long { display: none; }
+  .js .evt .avis .ajout-evt .court { display: inline; }
+  .ajout-evt-menu { inset-inline-start: auto; inset-inline-end: 0; }
+}

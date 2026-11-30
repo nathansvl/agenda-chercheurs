@@ -173,7 +173,7 @@
   "agenda.jour_vide": "Rien ce jour-là.",
   "agenda.carte_toi": "Toi : {lieu}",
   "agenda.carte_sans_lieu": "{n} événements sans lieu connu n'apparaissent pas sur la carte.",
-  "agenda.avis_aide": "Visible de toi seul. « J'y vais » et « Ça m'intéresse » alimentent ton abonnement d'agenda.",
+  "agenda.avis_aide": "Visible de toi seul. Tes événements enregistrés alimentent ton abonnement d’agenda.",
   "agenda.bienvenue": "Ton profil est enregistré. Point de départ retenu : {depart}.",
   "aide.question_sur": "Une question sur ce point ?",
   "aide.envoi_en_cours": "Envoi…",

@@ -173,7 +173,7 @@
   "agenda.jour_vide": "An diesem Tag nichts.",
   "agenda.carte_toi": "Du: {lieu}",
   "agenda.carte_sans_lieu": "{n} Veranstaltungen ohne bekannten Ort erscheinen nicht auf der Karte.",
-  "agenda.avis_aide": "Nur für dich sichtbar. „Ich gehe hin“ und „Interessiert mich“ fließen in dein Kalenderabonnement ein.",
+  "agenda.avis_aide": "Nur für dich sichtbar. Deine gemerkten Veranstaltungen fließen in dein Kalender-Abo.",
   "agenda.bienvenue": "Dein Profil ist gespeichert. Gewählter Ausgangspunkt: {depart}.",
   "aide.question_sur": "Eine Frage dazu?",
   "aide.envoi_en_cours": "Wird gesendet…",

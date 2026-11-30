@@ -173,7 +173,7 @@
   "agenda.jour_vide": "Nothing that day.",
   "agenda.carte_toi": "You: {lieu}",
   "agenda.carte_sans_lieu": "{n} events with no known venue do not appear on the map.",
-  "agenda.avis_aide": "Visible only to you. “I'm going” and “Interested” feed your calendar subscription.",
+  "agenda.avis_aide": "Visible only to you. Your saved events feed your calendar subscription.",
   "agenda.bienvenue": "Your profile is saved. Starting point: {depart}.",
   "aide.question_sur": "A question about this?",
   "aide.envoi_en_cours": "Sending…",
