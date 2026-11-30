@@ -10,7 +10,7 @@ import QuestionEvenement from '../components/QuestionEvenement.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil } from '../lib/profil';
-import { trier, chercherDans, normaliser, type Trie } from '../lib/tri';
+import { trier, rechercher, chargerDonnees, normaliser, aujourdhui, jourPlus, estEcheance, dansLaListe, dansLeCalendrier, type Trie, type Donnees, type Format } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
@@ -30,28 +30,34 @@ if (filtresEnvoyes) Astro.cookies.set('filtres_agenda', JSON.stringify({ format:
 
 let nbPonts = 0, nbEcartes = 0, nbLus = 0;
 const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
-let trouves: Trie[] = [];
 let evtEcarte: { id: string; titre: string } | null = null;
-const { profil, evenements: tousEvenements } = await commeUtilisateur(user.id, async c => {
+// R36 (30/11/2026) : la date du jour est celle de Paris (aujourdhui), pas celle d'UTC.
+const ajd = aujourdhui();
+const { profil, evenements: tousEvenements, donnees, formatTri } = await commeUtilisateur(user.id, async c => {
   const profil = await lireProfil(c, user.id);
-  if (!profil) return { profil: null, evenements: [] as Trie[] };
-  const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as any;
+  if (!profil) return { profil: null, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: 'les_deux' as Format };
+  const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as Format;
   nbPonts = (await c.query('select count(*)::int n from ponts_gardes where user_id = $1 and garde', [user.id])).rows[0].n;
   // Analyse de fin d'accueil : le vrai nombre d'événements à venir lus pour ce tri.
   if (Astro.url.searchParams.has('bienvenue')) nbLus = (await c.query(`select count(*)::int n from evenements where not masque and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows[0].n;
+  // Mêmes bornes que chargerEvenements (jour de Paris, R36 ; appels clos écartés, R15).
   nbEcartes = (await c.query(`select count(*)::int n from avis a join evenements e on e.id = a.evenement_id where a.user_id = $1 and a.valeur = 'pas_pour_moi'
-    and not e.masque and (coalesce(e.date_fin, e.date_debut) >= current_date or e.date_limite >= current_date)`, [user.id])).rows[0].n;
+    and not e.masque and (coalesce(e.date_fin, e.date_debut) >= $2::date or e.date_limite >= $2::date)
+    and not (e.type in ('appel', 'financement') and e.date_limite is not null and e.date_limite < $2::date)`, [user.id, ajd])).rows[0].n;
   // Sans JavaScript, l'événement qu'on vient d'écarter (il n'est plus dans la liste) : « Événement écarté. Annuler ».
   const ec = Astro.url.searchParams.get('ecarte');
   if (ec) evtEcarte = (await c.query(`select e.id, e.titre from evenements e join avis a on a.evenement_id = e.id and a.user_id = $2 and a.valeur = 'pas_pour_moi' where e.id = $1`, [ec, user.id])).rows[0] ?? null;
-  if (q) trouves = await chercherDans(c, profil, q);
-  return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }) };
+  // R43 (30/11/2026) : avis et ponts lus une seule fois ; la recherche reprend ces mêmes données plus bas.
+  const donnees = await chargerDonnees(c, profil);
+  return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }, donnees), donnees, formatTri: f };
 });
-if (!profil) return Astro.redirect('/bienvenue');
+if (!profil || !donnees) return Astro.redirect('/bienvenue');
 // Filtre par type, directement sur l'agenda (test en personas : on ne le trouvait que dans les réglages).
 const typeParam = Astro.url.searchParams.get('type') ?? '';
 const typesPresents = [...new Set(tousEvenements.map(e => e.type))];
 const typeFiltre = typesPresents.includes(typeParam) ? typeParam : '';
+// R33 (30/11/2026) : la recherche libre respecte les filtres affichés comme actifs (format, sans les payants, type, écartés).
+const trouves: Trie[] = q ? rechercher(donnees, profil, q, { format: formatTri, gratuit, type: typeFiltre || undefined, avecEcartes }) : [];
 const parType = typeFiltre ? tousEvenements.filter(e => e.type === typeFiltre) : tousEvenements;
 // Tri par sujet ou personne suivie (30/11/2026, demande de Nathan : « comme c'était le cas avant pour Agathe ») : une rangée
 // de pastilles au-dessus des vues, chacune avec son nombre ; on y ajoute aussi un sujet sans passer par les réglages.
@@ -63,36 +69,41 @@ const interets = [
 const sujetFiltre = interets.find(i => normaliser(i.libelle) === sujetParam) ?? null;
 const touche = (i: { genre: string; libelle: string }) => (e: Trie) => e.raisons.some(r => r.genre === i.genre && normaliser(r.libelle) === normaliser(i.libelle));
 const evenements = sujetFiltre ? parType.filter(touche(sujetFiltre)) : parType;
-// Même composition que la liste (suivies, ici, ailleurs, échéances, sans lieu) : le nombre de la pastille est celui qu'on verra.
-const dansLaListe = (e: Trie) => e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !((e.type === 'appel' || e.type === 'financement') && !!e.date_limite));
-const nbInteret = (i: { genre: string; libelle: string }) => parType.filter(e => dansLaListe(e) && touche(i)(e)).length;
+// Le nombre d'une pastille est celui qu'on verra dans la vue affichée (R35, 30/11/2026 : en vue « plus loin », il
+// comptait encore la liste) ; même fonction que le nombre annoncé au-dessus des résultats (dansLaVue, plus bas).
+const nbInteret = (i: { genre: string; libelle: string }) => compteVue(parType.filter(touche(i)));
 // Mail récapitulatif de la semaine, expliqué sur l'agenda (30/11/2026, demande de Nathan : « explique clairement le truc du mail »).
 const jourMail = new Intl.DateTimeFormat(langue, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, profil.jour_mail || 1)));
-const lienSujet = (s: string) => {
+/** Lien vers l'agenda qui garde tous les choix en cours (vue, sujet, type, recherche, filtres) sauf les messages d'un
+ *  seul affichage, avec les changements demandés (null retire le paramètre). */
+const lienAgenda = (changes: Record<string, string | null>) => {
   const u = new URLSearchParams(Astro.url.search);
-  for (const k of ['ecarte', 'ajuste', 'bienvenue', 'q', 'passe']) u.delete(k);
-  if (s) u.set('sujet', s); else u.delete('sujet');
+  for (const k of ['ecarte', 'ajuste', 'bienvenue', 'passe']) u.delete(k);
+  for (const [k, v] of Object.entries(changes)) if (v == null || v === '') u.delete(k); else u.set(k, v);
   return '/agenda' + (u.size ? '?' + u : '');
 };
+const lienSujet = (s: string) => lienAgenda({ sujet: s || null, q: null });
+// R32 et R35 (30/11/2026) : changer de vue garde le sujet, le type et la recherche (seul le mois du calendrier tombe).
+const lienVue = (v: string) => lienAgenda({ vue: v, mois: null });
 (Astro.locals as any).tempsMax = profil.temps_max_min;
 const format = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as string;
 
-const ajd = new Date().toISOString().slice(0, 10);
 const sansEcarte = new URLSearchParams(Astro.url.search); sansEcarte.delete('ecarte');
 const retour = Astro.url.pathname + (sansEcarte.size ? '?' + sansEcarte : '');
 (Astro.locals as any).suivies = profil.suivies;
 (Astro.locals as any).depart = profil.depart_lat != null && profil.depart_lon != null ? [profil.depart_lon, profil.depart_lat] : null;
 (Astro.locals as any).departLibelle = profil.depart_libelle;
 const proches = evenements.filter(e => e.zone === 'proche');
-const estEcheance = (e: Trie) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
 const suivies = evenements.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
 const principaux = proches.filter(e => !estEcheance(e) && !suivies.includes(e));
 const echeances = evenements.filter(e => estEcheance(e) && e.zone !== 'loin').sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
-const ailleurs = evenements.filter(e => e.zone === 'ailleurs');
+// R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
+const ailleurs = evenements.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
 const sansLieu = evenements.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
 const loin = evenements.filter(e => e.zone === 'loin');
-const dans30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
-const echeancesUrgentes = echeances.some(e => (e.date_limite ?? '9999') <= dans30);
+const dans30 = jourPlus(ajd, 30);
+// R15 (30/11/2026) : urgent = date limite entre aujourd'hui et dans 30 jours (les appels clos sont déjà écartés par le tri).
+const echeancesUrgentes = echeances.some(e => !!e.date_limite && e.date_limite >= ajd && e.date_limite <= dans30);
 
 // Recherche complémentaire (019) : un sujet qui trouve moins de 3 événements (liste et « plus loin » comptés), et le domaine
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
@@ -129,14 +140,21 @@ const sansCalendrier = !(await jetonAgenda(user.id)).existe;
 // Écrans de l'accueil pas à pas qui ont été passés : nommés une fois, avec le chemin vers les réglages.
 const ANCRE_ONB: Record<string, string> = { sujets: 'sujets', personnes: 'sujets', ponts: 'ponts', trajet: 'trajet' };
 const passesOnb = (Astro.url.searchParams.get('passe') ?? '').split(',').filter(x => x in ANCRE_ONB);
-const lienEcartes = (avecEcartes ? `/agenda?vue=${vue}` : `/agenda?vue=${vue}&ecartes=1`);
+// R32 (30/11/2026) : montrer ou cacher les écartés garde le sujet, le type et la recherche.
+const lienEcartes = lienAgenda({ ecartes: avecEcartes ? null : '1' });
 // F08 : nombre d'événements affichés dans la vue, annoncé après chaque filtre.
-const visibles = [...new Set([...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu])];
-const pourCarte = [...new Set([...suivies, ...principaux, ...ailleurs, ...loin, ...echeances])].filter(e => e.lat != null && e.lon != null && !e.en_ligne);
-// Carte des trajets : ne compte que ce qui est dessiné (jusqu'au trajet exceptionnel) ; le reste est sous la carte.
-const surLaCarte = profil.depart_lat == null ? pourCarte.length : pourCarte.filter(e => { const m = e.minutesMax ?? e.minutes; return m != null && m <= profil.temps_exception_min; }).length;
-const nbVue = q && vue === 'liste' ? trouves.length : vue === 'loin' ? loin.length : vue === 'carte' ? surLaCarte : vue === 'calendrier' ? visibles.length
-  : new Set([...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu]).size;
+// Liste : suivies, ici, ailleurs, échéances et sans lieu, c'est-à-dire exactement dansLaListe.
+const visibles = evenements.filter(dansLaListe);
+// Carte : suivies, ici, ailleurs, plus loin et échéances, placés sur la carte ; seul ce qui est dessiné (jusqu'au trajet
+// exceptionnel) compte, le reste est sous la carte.
+const dessine = (e: Trie) => { const m = e.minutesMax ?? e.minutes; return profil.depart_lat == null || (m != null && m <= profil.temps_exception_min); };
+const surCarte = (e: Trie) => (e.zone !== 'sans_lieu' || estEcheance(e) || e.raisons.some(r => r.genre === 'personne'))
+  && e.lat != null && e.lon != null && !e.en_ligne && dessine(e);
+/** Ce que la vue affichée montre : sert au nombre au-dessus des résultats ET aux pastilles des sujets (R34, R35). */
+const dansLaVue: (e: Trie) => boolean = vue === 'loin' ? (e => e.zone === 'loin') : vue === 'carte' ? surCarte
+  : vue === 'calendrier' ? dansLeCalendrier : dansLaListe;
+const compteVue = (liste: Trie[]) => liste.filter(dansLaVue).length;
+const nbVue = q && vue === 'liste' ? trouves.length : compteVue(evenements);
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
 const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNb + '_1') : t(cleNb + '_n', { n: nbVue });
@@ -203,7 +221,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     {' '}{t('onb2.reste_reglages')} <a href={passesOnb.length ? `/reglages#${ANCRE_ONB[passesOnb[0]]}` : '/reglages'}>{t('onb.ouvrir_reglages')}</a></p>}
   <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre)}>
     {t('agenda2.filtres_actifs', { liste: [format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : '', typeFiltre ? t('type.' + typeFiltre) : ''].filter(Boolean).join(', ') })}
-    {' '}<a href={`/agenda?vue=${vue}&f=1&format=${profil.format}`}>{t('agenda2.retirer_filtres')}</a>
+    {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null })}>{t('agenda2.retirer_filtres')}</a>
   </p>
   {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}</p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
@@ -239,7 +257,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
     <ul class="vues" role="list">
       {VUES.map(([v, libelle]) => (
-        <li><a href={`/agenda?vue=${v}${sujetFiltre ? '&sujet=' + encodeURIComponent(sujetFiltre.libelle) : ''}`} aria-current={vue === v ? 'page' : undefined} data-nav-agenda data-maj={`vue-${v}`}>{libelle}</a></li>
+        <li><a href={lienVue(v)} aria-current={vue === v ? 'page' : undefined} data-nav-agenda data-maj={`vue-${v}`}>{libelle}</a></li>
       ))}
     </ul>
   </nav>
@@ -277,8 +295,8 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     </div>
   </div>
   <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNb + '_1')} data-nb-n={t(cleNb + '_n')}>{texteNb}</p>
-  <div data-maj="bandeau-ecartes">{avecEcartes && <p class="message bandeau-ecartes">{t('fiche.bandeau_ecartes')} <a href={`/agenda?vue=${vue}`} data-nav-agenda>{t('fiche.cacher_ecartes')}</a>
-    {ecartesAilleurs > 0 && <> {t('fiche.ecartes_ailleurs', { n: ecartesAilleurs })} <a href={`/agenda?vue=${vueEcartesAilleurs}&ecartes=1`} data-nav-agenda>{vueEcartesAilleurs === 'loin' ? t('fiche.vue_loin', { n: loin.length }) : t('agenda.vue.liste')}</a></>}</p>}</div>
+  <div data-maj="bandeau-ecartes">{avecEcartes && <p class="message bandeau-ecartes">{t('fiche.bandeau_ecartes')} <a href={lienAgenda({ ecartes: null })} data-nav-agenda>{t('fiche.cacher_ecartes')}</a>
+    {ecartesAilleurs > 0 && <> {t('fiche.ecartes_ailleurs', { n: ecartesAilleurs })} <a href={lienAgenda({ vue: vueEcartesAilleurs, mois: null, ecartes: '1' })} data-nav-agenda>{vueEcartesAilleurs === 'loin' ? t('fiche.vue_loin', { n: loin.length }) : t('agenda.vue.liste')}</a></>}</p>}</div>
   {evtEcarte && (
     <div class="message ok" id="annonce-ecart" role="status" tabindex="-1" data-focus>
       <form method="post" action="/api/avis" class="barre-ecarte-form">
@@ -311,7 +329,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   {vue === 'liste' && q && (
     <section class="mois resultats-recherche">
       <h2>{t('agenda2.resultats', { q })}</h2>
-      <p class="note">{trouves.length === 0 ? t('agenda2.resultats_0') : trouves.length === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouves.length })} <a href={`/agenda?vue=liste`}>{t('agenda2.effacer_recherche')}</a></p>
+      <p class="note">{trouves.length === 0 ? t('agenda2.resultats_0') : trouves.length === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouves.length })} <a href={lienAgenda({ q: null })}>{t('agenda2.effacer_recherche')}</a></p>
       {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} />)}</ol>}
     </section>
   )}
@@ -354,7 +372,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
           <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} />)}</ol>
         </section>
       )}
-      {principaux.length < 5 && loin.length > 0 && <p class="note plus-loin-indice"><a href="/agenda?vue=loin" data-nav-agenda>{loin.length === 1 ? t('fiche.plus_loin_1') : t('fiche.plus_loin_n', { n: loin.length })}</a></p>}
+      {principaux.length < 5 && loin.length > 0 && <p class="note plus-loin-indice"><a href={lienVue('loin')} data-nav-agenda>{loin.length === 1 ? t('fiche.plus_loin_1') : t('fiche.plus_loin_n', { n: loin.length })}</a></p>}
     </>
   )}
 
