@@ -72,6 +72,7 @@
   "fiche.ajouter_court": "Calendar",
   "fiche.ajouter_ics": "Apple or other calendar (.ics)",
   "fiche.cal_limite": "Deadline: {titre}",
+  "fiche.cal_rappel_limite": "Deadline in 3 days: {titre}",
   "mail_semaine.titre": "Every {jour}, an email sums up what is new for you.",
   "mail_semaine.texte": "Nothing new, no email.",
   "mail_semaine.regler": "Settings",
