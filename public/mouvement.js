@@ -101,7 +101,9 @@
     const t = setTimeout(() => { if (!fini) balaie = jouer('balayage', BALAYAGE, true); }, 400);
     return () => { if (fini) return; fini = true; clearTimeout(t); if (balaie && enCours === 'balayage') { arreter(); setTimeout(cligner, 60); } };
   }
-  window.AuxYeux = { attendre, cligner };
+  // Sourcil curieux à la demande (fin de l'écran d'analyse, 30/11/2026) : part même juste après un balayage.
+  const s1 = () => { dernierS1 = Date.now(); return jouer('s1', S1); };
+  window.AuxYeux = { attendre, cligner, curieux: s1 };
 
   /* ---------- Attente d'une navigation (lien ou formulaire qui charge une autre page) ---------- */
   const main = document.getElementById('contenu');

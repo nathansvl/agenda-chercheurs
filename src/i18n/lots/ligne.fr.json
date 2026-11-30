@@ -1,0 +1,22 @@
+{
+  "ligne.depart_train": "Ton départ, trajets en train",
+  "ligne.depart_voiture": "Ton départ, trajets en voiture",
+  "ligne.depart_les_deux": "Ton départ, en train et en voiture",
+  "ligne.sans_depart": "Partout",
+  "ligne.sans_depart_note": "Sans point de départ, pas de trajet calculé",
+  "ligne.pour_toi": "Pour toi",
+  "ligne.sur_place": "Sur place",
+  "ligne.au_dela": "{duree}, au-delà de {max}",
+  "ligne.autres_villes": "Et {n} autres villes",
+  "ligne.autres_villes_1": "Et 1 autre ville",
+  "ligne.jusqua": "Jusqu'à {duree}",
+  "ligne.en_plus": "En plus : {liste}",
+  "ligne.visio": "{n} en visio",
+  "ligne.visio_1": "1 en visio",
+  "ligne.appels": "{n} appels à préparer",
+  "ligne.appels_1": "1 appel à préparer",
+  "ligne.sans_lieu": "{n} sans lieu précis",
+  "ligne.sans_lieu_1": "1 sans lieu précis",
+  "ligne.plus_loin": "{n} au-delà de {max} qui valent le trajet",
+  "ligne.plus_loin_1": "1 au-delà de {max} qui vaut le trajet"
+}

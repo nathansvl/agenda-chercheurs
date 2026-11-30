@@ -1,0 +1,22 @@
+{
+  "ligne.depart_train": "Dein Startpunkt, mit dem Zug",
+  "ligne.depart_voiture": "Dein Startpunkt, mit dem Auto",
+  "ligne.depart_les_deux": "Dein Startpunkt, mit Zug und Auto",
+  "ligne.sans_depart": "Überall",
+  "ligne.sans_depart_note": "Ohne Startpunkt keine Fahrzeiten",
+  "ligne.pour_toi": "Für dich",
+  "ligne.sur_place": "Vor Ort",
+  "ligne.au_dela": "{duree}, mehr als {max}",
+  "ligne.autres_villes": "Und {n} weitere Städte",
+  "ligne.autres_villes_1": "Und 1 weitere Stadt",
+  "ligne.jusqua": "Bis zu {duree}",
+  "ligne.en_plus": "Dazu: {liste}",
+  "ligne.visio": "{n} online",
+  "ligne.visio_1": "1 online",
+  "ligne.appels": "{n} Calls vorzubereiten",
+  "ligne.appels_1": "1 Call vorzubereiten",
+  "ligne.sans_lieu": "{n} ohne genauen Ort",
+  "ligne.sans_lieu_1": "1 ohne genauen Ort",
+  "ligne.plus_loin": "{n} lohnende Ziele über {max}",
+  "ligne.plus_loin_1": "1 lohnendes Ziel über {max}"
+}

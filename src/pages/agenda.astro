@@ -168,6 +168,71 @@ const lienEcartes = lienAgenda({ ecartes: avecEcartes ? null : '1' });
 // F08 : nombre d'événements affichés dans la vue, annoncé après chaque filtre.
 // Liste : suivies, ici, ailleurs, échéances et sans lieu, c'est-à-dire exactement dansLaListe.
 const visibles = evenements.filter(dansLaListe);
+
+// Écran d'analyse A2 « La ligne » (choix de Nathan du 30/11/2026) : une ligne de train part de la commune de la personne et
+// dessert, dans l'ordre du temps de trajet réel, les villes des événements retenus (ceux de la liste), chacune avec son
+// nombre ; une ou deux villes au-delà du trajet restent grisées ; visio, appels et événements sans lieu sont comptés à part.
+// Arrêts + « autres villes » + comptes à part = visibles.length, le nombre annoncé à la fin.
+type Arret = { nom: string; n: number; min: number | null; estime: boolean; loin: boolean };
+const ARRETS_MAX = 6;
+const departNom = profil.depart_libelle.replace(/\s*\(.*\)$/, '').trim();
+const aDepart = !!departNom && profil.depart_lat != null;
+const nomLieu = (e: Trie) => (e.ville || '').trim() || (e.lieu || '').split(',')[0].trim().slice(0, 48);
+const enVisio = (e: Trie) => e.en_ligne || (e.visio === true && (format === 'visio' || e.minutes == null || e.minutes > profil.temps_max_min));
+const ligneVisio: Trie[] = [], ligneAppels: Trie[] = [], ligneSansLieu: Trie[] = [], lignePlusLoin: Trie[] = [];
+const grouper = (liste: Trie[], loinOk: boolean) => {
+  const m = new Map<string, Arret & { noms: Map<string, number> }>();
+  for (const e of liste) {
+    const nom = nomLieu(e);
+    const k = normaliser(nom);
+    const a = m.get(k) ?? { nom, n: 0, min: null, estime: false, loin: loinOk, noms: new Map() };
+    a.n++; a.noms.set(nom, (a.noms.get(nom) ?? 0) + 1);
+    // Temps classé sur le haut de la fourchette, comme le tri (minutesMax ?? minutes) et la carte (K3).
+    const duree = e.minutesMax ?? e.minutes;
+    if (duree != null && (a.min == null || duree < a.min)) { a.min = duree; a.estime = e.minutesMax != null; }
+    m.set(k, a);
+  }
+  // Le nom le plus fréquent de la ville (les sources l'écrivent parfois autrement).
+  return [...m.values()].map(a => ({ nom: [...a.noms.entries()].sort((x, y) => y[1] - x[1])[0][0], n: a.n, min: a.min, estime: a.estime, loin: a.loin }));
+};
+const ligneLieux: Trie[] = [];
+for (const e of visibles) {
+  if (estEcheance(e)) ligneAppels.push(e);
+  else if (enVisio(e)) ligneVisio.push(e);
+  else if (!nomLieu(e) || (aDepart && e.minutes == null)) ligneSansLieu.push(e);
+  // Retenus au-delà du trajet (personne suivie, ou très proche des sujets dans le trajet exceptionnel) : comptés à part,
+  // pour que la ligne noire s'arrête à la limite et que les villes grisées viennent bien après.
+  else if (aDepart && (e.minutesMax ?? e.minutes)! > profil.temps_max_min) lignePlusLoin.push(e);
+  else ligneLieux.push(e);
+}
+const parTemps = (a: Arret, b: Arret) => (a.min ?? 1e9) - (b.min ?? 1e9) || b.n - a.n;
+const villesRetenues = grouper(ligneLieux, false);
+// Les ARRETS_MAX villes les plus fournies (à égalité, la plus proche), dans l'ordre du trajet ; le reste en un seul arrêt.
+const villesGardees = [...villesRetenues].sort((a, b) => b.n - a.n || parTemps(a, b)).slice(0, ARRETS_MAX).sort(aDepart ? parTemps : (a, b) => b.n - a.n);
+const villesAutres = villesRetenues.filter(v => !villesGardees.includes(v));
+// Deux villes au plus au-delà du trajet, les plus proches, en gris (événements pour toi, mais trop loin).
+const villesLoin = aDepart ? grouper(evenements.filter(e => e.zone === 'loin' && !dansLaListe(e) && !estEcheance(e) && !e.en_ligne && (e.minutesMax ?? e.minutes) != null && nomLieu(e)), true)
+  .filter(v => !villesRetenues.some(r => normaliser(r.nom) === normaliser(v.nom))).sort(parTemps).slice(0, 2) : [];
+const dureeArret = (a: Arret) => a.min == null ? '' : (a.estime ? '≈ ' : '') + dureeLisible(a.min, t);
+const libelleArret = (a: Arret) => a.loin ? t('ligne.au_dela', { duree: dureeArret(a), max: dureeLisible(profil.temps_max_min, t) })
+  : aDepart && normaliser(a.nom) === normaliser(departNom) ? t('ligne.sur_place') : dureeArret(a);
+const autresMax = villesAutres.reduce((m, v) => Math.max(m, v.min ?? 0), 0);
+const lignePlus = [
+  ligneVisio.length ? t(ligneVisio.length === 1 ? 'ligne.visio_1' : 'ligne.visio', { n: ligneVisio.length }) : '',
+  ligneAppels.length ? t(ligneAppels.length === 1 ? 'ligne.appels_1' : 'ligne.appels', { n: ligneAppels.length }) : '',
+  lignePlusLoin.length ? t(lignePlusLoin.length === 1 ? 'ligne.plus_loin_1' : 'ligne.plus_loin', { n: lignePlusLoin.length, max: dureeLisible(profil.temps_max_min, t) }) : '',
+  ligneSansLieu.length ? t(ligneSansLieu.length === 1 ? 'ligne.sans_lieu_1' : 'ligne.sans_lieu', { n: ligneSansLieu.length }) : '',
+].filter(Boolean);
+const echapper = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+const gras = (v: string | number) => `<b>${echapper(String(v))}</b>`;
+const etapesLigne = bienvenue ? [
+  t('analyse.lus', { n: gras((nbLus || evenements.length).toLocaleString(langue)) }),
+  aDepart ? t(profil.transport === 'voiture' ? 'analyse.trajets_voiture' : profil.transport === 'les_deux' ? 'analyse.trajets_les_deux' : 'analyse.trajets', { lieu: gras(departNom) }) : '',
+  profil.mots.length === 1 ? t('analyse.sujets_1') : profil.mots.length > 1 ? t('analyse.sujets', { n: gras(profil.mots.length) }) : '',
+  profil.suivies.length === 1 ? t('analyse.personnes_1') : profil.suivies.length > 1 ? t('analyse.personnes', { n: gras(profil.suivies.length) }) : '',
+  enRecherche.length > 0 ? t('analyse.recherche') : '',
+].filter(Boolean) : [];
+const finLigne = visibles.length === 0 ? (enRecherche.length ? t('analyse.resultat_0') : t('analyse.resultat_vide')) : visibles.length === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length });
 // Carte : suivies, ici, ailleurs, plus loin et échéances, placés sur la carte ; seul ce qui est dessiné (jusqu'au trajet
 // exceptionnel) compte, le reste est sous la carte.
 const dessine = (e: Trie) => { const m = e.minutesMax ?? e.minutes; return profil.depart_lat == null || (m != null && m <= profil.temps_exception_min); };
@@ -189,21 +254,43 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
   {bienvenue && (
-    /* Fin de l'accueil (demande de Nathan du 29/11/2026) : quelques secondes où l'on voit le tri se faire, avec les vrais
-       chiffres de ce tri. Sans JavaScript, rien ne s'affiche ; un clic ou une touche passe l'écran. */
+    /* Fin de l'accueil : écran d'analyse A2 « La ligne » (choix de Nathan du 30/11/2026, maquette cadrage/ecrans-analyse).
+       Une ligne de train part des yeux (gare de départ = la commune), descend en freinant et dessert chaque ville dans l'ordre
+       du temps de trajet réel, avec son nombre d'événements ; les étapes du tri s'égrènent en bas. Vrais chiffres du tri.
+       Sans JavaScript, rien ne s'affiche ; un clic, un toucher ou une touche passe l'écran. */
     <div class="analyse" data-analyse hidden aria-hidden="true">
-      <div class="analyse-boite">
-        <div class="analyse-yeux" aria-hidden="true"><Logo taille={56} /></div>
-        <p class="analyse-titre">{t('analyse.titre')}</p>
-        <ol class="analyse-etapes" role="list">
-          <li>{t('analyse.lus', { n: (nbLus || evenements.length).toLocaleString(langue) })}</li>
-          {profil.mots.length > 0 && <li>{t(profil.mots.length === 1 ? 'analyse.sujets_1' : 'analyse.sujets', { n: profil.mots.length })}</li>}
-          {profil.suivies.length > 0 && <li>{t(profil.suivies.length === 1 ? 'analyse.personnes_1' : 'analyse.personnes', { n: profil.suivies.length })}</li>}
-          {profil.depart_libelle && <li>{t(profil.transport === 'voiture' ? 'analyse.trajets_voiture' : profil.transport === 'les_deux' ? 'analyse.trajets_les_deux' : 'analyse.trajets', { lieu: profil.depart_libelle.replace(/\s*\(.*\)$/, '') })}</li>}
-          {enRecherche.length > 0 && <li>{t('analyse.recherche')}</li>}
-          <li class="analyse-fin">{visibles.length === 0 ? (enRecherche.length ? t('analyse.resultat_0') : t('analyse.resultat_vide')) : visibles.length === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length })}</li>
-        </ol>
-        <div class="analyse-barre" aria-hidden="true"><span></span></div>
+      <div class="l-col">
+        <div class="l-tete">
+          <span class="analyse-yeux"><Logo taille={56} /></span>
+          <p class:list={['l-dep', { long: departNom.length > 22 }]}>{aDepart ? departNom : t('ligne.sans_depart')}<small>{aDepart ? t(profil.transport === 'voiture' ? 'ligne.depart_voiture' : profil.transport === 'les_deux' ? 'ligne.depart_les_deux' : 'ligne.depart_train') : t('ligne.sans_depart_note')}</small></p>
+          {(villesGardees.length + villesLoin.length) > 0 && <span class="l-pour">{t('ligne.pour_toi')}</span>}
+        </div>
+        {(villesGardees.length + villesLoin.length) > 0 && (
+          <div class="l-zone">
+            <span class="l-fond"></span><span class="l-rail"></span>
+            <ol class="l-arrets" role="list">
+              {villesGardees.map(v => (
+                <li class="l-arret" data-n={v.n} data-min={v.min ?? ''} data-duree={dureeArret(v)}><span class="l-pt"></span>
+                  <span class="l-v"><b title={v.nom}>{v.nom}</b>{libelleArret(v) && <small>{libelleArret(v)}</small>}</span><span class="l-n">{v.n}</span></li>
+              ))}
+              <li class="l-arret l-autres" hidden={villesAutres.length === 0} data-villes={villesAutres.length}
+                data-n={villesAutres.reduce((s, v) => s + v.n, 0)} data-min={autresMax || ''}
+                data-duree={autresMax ? dureeLisible(autresMax, t) : ''}
+                data-gab-un={t('ligne.autres_villes_1')} data-gab-n={t('ligne.autres_villes')} data-gab-max={aDepart ? t('ligne.jusqua') : ''}><span class="l-pt"></span>
+                <span class="l-v"><b>{t(villesAutres.length === 1 ? 'ligne.autres_villes_1' : 'ligne.autres_villes', { n: villesAutres.length })}</b>{aDepart && autresMax > 0 && <small>{t('ligne.jusqua', { duree: dureeLisible(autresMax, t) })}</small>}</span>
+                <span class="l-n">{villesAutres.reduce((s, v) => s + v.n, 0)}</span></li>
+              {villesLoin.map(v => (
+                <li class="l-arret loin" data-n={v.n}><span class="l-pt"></span>
+                  <span class="l-v"><b title={v.nom}>{v.nom}</b><small>{libelleArret(v)}</small></span><span class="l-n">{v.n}</span></li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <div class="l-bas">
+          <p class="l-etape" data-etapes={JSON.stringify(etapesLigne)} set:html={etapesLigne[0] ?? ''}></p>
+          <p class="l-fin" data-total={visibles.length}>{finLigne}</p>
+          {lignePlus.length > 0 && <p class="l-plus" data-n={ligneVisio.length + ligneAppels.length + lignePlusLoin.length + ligneSansLieu.length}>{t('ligne.en_plus', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format(lignePlus) })}</p>}
+        </div>
       </div>
     </div>
   )}
@@ -213,28 +300,99 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     if(window.__analyseFaite){ a.remove(); return; } window.__analyseFaite=1;
     try{ if(sessionStorage.getItem('analyse-vue')) { a.remove(); return; } sessionStorage.setItem('analyse-vue','1'); }catch(e){}
     document.body.appendChild(a);
-    var reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var etapes=[].slice.call(a.querySelectorAll('li')), pas=reduit?320:620, fini=false, stop=null;
+    var reduit=matchMedia('(prefers-reduced-motion: reduce)').matches, E='cubic-bezier(.3,0,.2,1)';
+    var fini=false, minuteurs=[], stop=null;
     a.hidden=false; document.documentElement.classList.add('analyse-en-cours');
-    var barre=a.querySelector('.analyse-barre span');
-    var total=pas*etapes.length+(reduit?400:700);
-    if(!reduit) barre.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:pas*etapes.length,easing:'cubic-bezier(.3,0,.2,1)',fill:'forwards'});
-    else barre.style.transform='scaleX(1)';
-    etapes.forEach(function(li,i){ setTimeout(function(){ if(!fini) li.classList.add('fait'); }, pas*(i+1)-(i===etapes.length-1?0:pas/2)); });
-    // Les grands yeux du centre recopient chaque image du logo de l'en-tête, animé par mouvement.js.
+    if(reduit) a.classList.add('calme');
+    var col=a.querySelector('.l-col'), zone=a.querySelector('.l-zone'), etape=a.querySelector('.l-etape');
+    function plus(ms,fn){ minuteurs.push(setTimeout(function(){ if(!fini) fn(); },ms)); }
+    function anim(n,kf,o){ if(!n||!n.animate) return null; return n.animate(kf,{duration:o.d,delay:o.delay||0,easing:o.e||E,fill:o.fill||'both'}); }
+    var arrets=function(){ return [].slice.call(a.querySelectorAll('.l-arret:not([hidden])')); };
+    // Tout doit tenir dans l'écran (téléphone, texte agrandi) : d'abord on retire les villes grisées, puis on resserre,
+    // puis les dernières villes rejoignent « et N autres villes », en gardant le total juste.
+    function deborde(){ var ol=a.querySelector('.l-arrets'); return (ol&&zone&&ol.scrollHeight>zone.clientHeight+1)||col.scrollHeight>col.clientHeight+1; }
+    // Mesures faites au départ du chronomètre, police chargée.
+    var liste=[], ys=[], H=0;
+    function mesurer(){
+    var ol=a.querySelector('.l-arrets'), compter=function(){ if(ol) ol.style.setProperty('--n',arrets().length); };
+    compter();
+    if(zone){
+      var gris=[].slice.call(a.querySelectorAll('.l-arret.loin'));
+      while(deborde()&&gris.length){ gris.pop().remove(); compter(); }
+      var autres=a.querySelector('.l-autres');
+      var villes=function(){ return [].slice.call(a.querySelectorAll('.l-arret:not(.l-autres):not(.loin)')); };
+      var regrouper=function(garder){ while(deborde()&&villes().length>garder){
+
+        var v=villes().pop(), nv=+autres.dataset.villes+1, n=+autres.dataset.n+(+v.dataset.n);
+        if(v.dataset.min!==''&&(+v.dataset.min)>=(+autres.dataset.min||0)){ autres.dataset.min=v.dataset.min; autres.dataset.duree=v.dataset.duree.replace(/^≈ /,''); }
+        v.remove(); autres.hidden=false; compter(); autres.dataset.villes=nv; autres.dataset.n=n;
+        autres.querySelector('b').textContent=(nv===1?autres.dataset.gabUn:autres.dataset.gabN).split('{n}').join(nv);
+        autres.querySelector('.l-n').textContent=n;
+        var sm=autres.querySelector('small');
+        if(autres.dataset.gabMax&&autres.dataset.duree){ if(!sm){ sm=document.createElement('small'); autres.querySelector('.l-v').appendChild(sm); } sm.textContent=autres.dataset.gabMax.split('{duree}').join(autres.dataset.duree); }
+      } };
+      // Les temps de trajet comptent plus que le nombre d'arrêts : on regroupe jusqu'à 4 villes avant de les cacher.
+      regrouper(4); if(deborde()) a.classList.add('serre'); regrouper(1);
+    }
+    // Géométrie de la ligne : du haut de la zone (sous les yeux) au centre du dernier arrêt.
+    liste=arrets(); ys=liste.map(function(li){ return li.offsetTop+li.offsetHeight/2; }); H=ys.length?ys[ys.length-1]:0;
+    if(zone){ zone.style.setProperty('--ligne',H+'px'); }
+    }
+    var rail=a.querySelector('.l-rail');
+    // Courbe du trait (départ progressif, long freinage) et son inverse : l'instant où le trait atteint chaque arrêt.
+    function bez(x){ var x1=.3,y1=0,x2=.2,y2=1,t=x; for(var i=0;i<12;i++){ var c=1-t, fx=3*x1*t*c*c+3*x2*t*t*c+t*t*t-x, d=3*x1*c*c+6*(x2-x1)*t*c+3*(1-x2)*t*t; if(Math.abs(fx)<1e-6||Math.abs(d)<1e-6) break; t=Math.min(1,Math.max(0,t-fx/d)); } var k=1-t; return 3*y1*t*k*k+3*y2*t*t*k+t*t*t; }
+    function quand(p){ var lo=0,hi=1; for(var i=0;i<30;i++){ var m=(lo+hi)/2; if(bez(m)<p) lo=m; else hi=m; } return hi; }
+    function allumer(li,d){ li.classList.add('actif'); var loin=li.classList.contains('loin');
+      anim(li.querySelector('.l-v'),[{opacity:.3,transform:'translateX(-6px)'},{opacity:loin?.55:1,transform:'none'}],{d:d});
+      anim(li.querySelector('.l-n'),[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{d:d,delay:d?80:0}); }
+    var etapes=[]; try{ etapes=JSON.parse(etape.dataset.etapes||'[]'); }catch(e){}
+    var fin=a.querySelector('.l-fin'), plusL=a.querySelector('.l-plus');
+    // Les yeux : ceux de l'écran recopient chaque image du logo de l'en-tête, animé par mouvement.js (window.AuxYeux).
     var source=document.querySelector('.marque-site svg.logo'), copie=a.querySelector('.analyse-yeux svg');
     window.__analyseImages=0; var miroir=source&&copie?new MutationObserver(function(){ copie.innerHTML=source.innerHTML; window.__analyseImages++; }):null;
     if(miroir) miroir.observe(source,{childList:true});
-    var yeux=setInterval(function(){ if(window.AuxYeux){ clearInterval(yeux); if(!fini) stop=window.AuxYeux.attendre(); } },60);
-    function finir(){
-      if(fini) return; fini=true; clearInterval(yeux); if(stop) stop(); if(miroir) setTimeout(function(){ miroir.disconnect(); },400);
-      etapes.forEach(function(li){ li.classList.add('fait'); });
-      var annonce=document.getElementById('annonce-avis'); var dernier=etapes[etapes.length-1]; if(annonce&&dernier){ annonce.textContent=''; setTimeout(function(){ annonce.textContent=dernier.textContent; },80); }
-      var fin=function(){ a.remove(); document.documentElement.classList.remove('analyse-en-cours'); var m=document.querySelector('.message.ok[data-focus]'); if(m) m.focus(); };
-      if(reduit) return fin();
-      a.animate([{opacity:1},{opacity:0}],{duration:320,easing:'cubic-bezier(.3,0,.2,1)',fill:'forwards'}).onfinish=fin;
+    var DUREE=4000;
+    // Le chronomètre part quand la page en dessous est lue (au plus 1,5 s), pour que la ligne ne se joue pas pendant ce travail.
+    function demarrer(){ if(fini||a.dataset.parti) return; a.dataset.parti=1; window.__ligneDepart=performance.now(); a.classList.remove('attente'); mesurer();
+    if(reduit){
+      liste.forEach(function(li){ allumer(li,0); });
+      DUREE=2200;
+    } else {
+      anim(a.querySelector('.l-tete'),[{opacity:0},{opacity:1}],{d:400});
+      if(zone) anim(zone,[{opacity:0},{opacity:1}],{d:400,delay:100});
+      anim(a.querySelector('.l-bas'),[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{d:420,delay:200});
+      // Balayage du regard pendant le trajet (attente vraie, mouvement.js), sourcil curieux S1 à l'arrivée.
+      var yeux=setInterval(function(){ if(window.AuxYeux){ clearInterval(yeux); if(!fini) stop=window.AuxYeux.attendre(); } },60);
+      minuteurs.push({stop:function(){ clearInterval(yeux); }});
+      if(rail&&H>0){
+        anim(rail,[{transform:'scaleY(0)'},{transform:'scaleY(1)'}],{d:2900,delay:300});
+        liste.forEach(function(li,i){ plus(300+2900*quand(Math.max(0,ys[i]-4)/H),function(){ allumer(li,360); }); });
+      }
+      // Les étapes du tri, une à la fois, pendant que la ligne descend.
+      etapes.slice(1).forEach(function(h,i){ var n=etapes.length-1; plus(n>1?900+i*2100/(n-1):900,function(){
+        var x=anim(etape,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-6px)'}],{d:220,fill:'forwards'});
+        var suite=function(){ if(fini) return; etape.innerHTML=h; anim(etape,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{d:330}); };
+        if(x) x.onfinish=suite; else suite(); }); });
+      anim(fin,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{d:420,delay:3300});
+      if(plusL) anim(plusL,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{d:420,delay:3420});
+      plus(3300,function(){ if(stop){ stop(); stop=null; } if(window.AuxYeux&&window.AuxYeux.curieux) window.AuxYeux.curieux(); });
     }
-    setTimeout(finir,total);
+      minuteurs.push(setTimeout(finir,DUREE));
+    }
+    if(document.readyState==='loading'){ a.classList.add('attente'); document.addEventListener('DOMContentLoaded',function(){ requestAnimationFrame(demarrer); }); setTimeout(demarrer,1500); } else demarrer();
+    function finir(){
+      if(fini) return; fini=true;
+      minuteurs.forEach(function(x){ if(typeof x==='object') x.stop(); else clearTimeout(x); });
+      if(stop) stop();
+      if(miroir) setTimeout(function(){ miroir.disconnect(); },1600);
+      var annonce=document.getElementById('annonce-avis'); if(annonce&&fin){ annonce.textContent=''; setTimeout(function(){ annonce.textContent=fin.textContent; },80); }
+      var partir=function(){ window.__ligneFin=performance.now(); a.remove(); document.documentElement.classList.remove('analyse-en-cours'); var m=document.querySelector('.message.ok[data-focus]'); if(m) m.focus({preventScroll:true}); };
+      var x=anim(a,reduit?[{opacity:1},{opacity:0}]:[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-24px)'}],{d:reduit?200:360,fill:'forwards'});
+      // L'agenda arrive en fondu et en montée pendant que l'écran s'en va (geste de navigation MO8).
+      var main=document.getElementById('contenu'), M=window.AuxMouvement;
+      if(main&&M&&M.blocs&&!reduit) M.blocs(main).forEach(function(el,i){ anim(el,[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{d:420,delay:80+Math.min(i,5)*50,fill:'backwards'}); });
+      if(x) x.onfinish=partir; else partir();
+    }
     a.addEventListener('click',finir); addEventListener('keydown',function(){ finir(); },{once:true});
   })();`}></script>}
   <h1>{t('agenda.titre')}</h1>
@@ -443,9 +601,6 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   <script is:inline src="/lieu.js" defer></script>
 </Page>
 <style is:global>
-  .analyse { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--papier); color: var(--encre); font-family: var(--sans); cursor: pointer; }
-  .analyse-boite { inline-size: min(440px, calc(100vw - 32px)); }
-  .analyse-etapes li { overflow-wrap: anywhere; }
   .mail-semaine { display: grid; grid-template-columns: 18px minmax(0, 1fr) 40px; gap: 10px; align-items: start; margin-block: 12px; padding: 12px 8px 12px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
   .mail-semaine[hidden] { display: none; }
   .mail-semaine > .ico { inline-size: 18px; block-size: 18px; margin-block-start: 3px; }
@@ -482,19 +637,47 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   .filtre-type select { min-block-size: 44px; max-inline-size: 100%; }
   .recherche-agenda { display: block; margin-block: 8px; }
   .recherche-agenda input { inline-size: 100%; max-inline-size: 520px; min-block-size: 44px; font: inherit; padding-inline: 12px; border: 2px solid var(--champ, var(--encre)); background: var(--carte); color: var(--encre); }
-  .analyse-titre { font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 20px; }
-  .analyse-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-  .analyse-etapes li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: center; color: var(--gris); opacity: .35; transition: opacity .3s cubic-bezier(.3,0,.2,1), color .3s; }
-  .analyse-etapes li::before { content: ""; inline-size: 18px; block-size: 18px; border: 2px solid currentColor; border-radius: 50%; box-sizing: border-box; }
-  .analyse-etapes li.fait { opacity: 1; color: var(--encre); }
-  .analyse-etapes li.fait::before { background: var(--encre); border-color: var(--encre); box-shadow: inset 0 0 0 3px var(--papier); }
-  .analyse-etapes li.analyse-fin { font-weight: 700; font-size: 1.125rem; }
-  .analyse-barre { margin-block-start: 24px; block-size: 6px; background: var(--filet); overflow: hidden; }
-  .analyse-barre span { display: block; block-size: 100%; background: var(--encre); transform-origin: left; transform: scaleX(0); }
-  html.analyse-en-cours { overflow: hidden; }
-  /* 30/11/2026 : les reflets des yeux prennent la couleur du papier, comme dans l'en-tête ; sans cela ils retombaient sur
-     le blanc par défaut, et en mode sombre (yeux #f0f0ec) les pupilles disparaissaient. */
-  /* 30/11/2026, retour de Nathan (« trop grands et collés à gauche ») : yeux plus petits, centrés au-dessus du texte. */
-  .analyse-yeux { color: var(--encre); --logo-reflet: var(--papier); display: flex; justify-content: center; margin-block-end: 32px; }
-  .analyse-yeux svg { inline-size: 56px; block-size: auto; display: block; }
+  /* scrollbar-gutter : la barre de défilement garde sa place, la page ne se recompose pas quand l'écran s'en va. */
+  html.analyse-en-cours { overflow: hidden; scrollbar-gutter: stable; }
+  /* Écran d'analyse A2 « La ligne » (30/11/2026). Rail et points sur l'axe des yeux ; tout en rem pour suivre le texte agrandi. */
+  .analyse { position: fixed; inset: 0; z-index: 50; padding-inline: 24px; background: var(--papier); color: var(--encre); font-family: var(--sans); cursor: pointer; --axe: 44px; }
+  .l-col { box-sizing: border-box; block-size: 100%; inline-size: min(600px, 100%); margin-inline: auto; display: flex; flex-direction: column; padding-block: clamp(24px, 9vh, 76px) clamp(24px, 5vh, 40px); overflow: hidden; }
+  .l-tete { display: grid; grid-template-columns: var(--axe) minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
+  /* Reflets des yeux à la couleur du papier, comme dans l'en-tête (sinon pupilles invisibles en mode sombre). */
+  .analyse-yeux { color: var(--encre); --logo-reflet: var(--papier); display: flex; justify-content: center; }
+  .analyse-yeux svg { inline-size: var(--axe); block-size: auto; display: block; }
+  .l-dep { margin: 0; font: 700 1.75rem/1.05 var(--sans); letter-spacing: -.02em; overflow-wrap: anywhere; }
+  /* Commune au nom long : corps réduit, pour que le départ ne mange pas la ligne. */
+  .l-dep.long { font-size: 1.25rem; line-height: 1.1; }
+  .l-dep small { display: block; margin-block-start: 4px; font: 600 .8125rem/1.3 var(--sans); letter-spacing: 0; color: var(--gris); }
+  .l-pour { align-self: end; font: 700 .6875rem/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+  /* La ligne occupe la hauteur libre ; peu d'arrêts restent espacés de 7rem au plus (pas de trait interminable). */
+  .l-zone { position: relative; margin-block-start: clamp(12px, 3vh, 28px); flex: 1 1 0; min-block-size: 0; }
+  .l-fond, .l-rail { position: absolute; inset-block-start: 0; inset-inline-start: calc(var(--axe) / 2 - 2px); inline-size: 4px; block-size: var(--ligne, 0); }
+  .l-fond { background: var(--filet); }
+  .l-rail { background: var(--encre); transform-origin: 50% 0; }
+  .analyse:not(.calme) .l-rail { transform: scaleY(0); }
+  .analyse.attente .l-col { opacity: 0; }
+  .l-arrets { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: minmax(min-content, 1fr); gap: clamp(2px, 1.2vh, 12px); block-size: 100%; max-block-size: calc(var(--n, 1) * 7rem); }
+  .l-arret { display: grid; grid-template-columns: var(--axe) minmax(0, 1fr) auto; column-gap: 16px; align-items: center; min-block-size: 2.625rem; }
+  .l-arret[hidden] { display: none; }
+  .l-pt { justify-self: center; inline-size: 14px; block-size: 14px; box-sizing: border-box; border: 3px solid var(--encre); background: var(--papier); }
+  .l-arret.actif .l-pt { background: var(--encre); }
+  .l-arret.loin .l-pt { border-color: var(--passe); background: var(--papier); }
+  .l-v { min-inline-size: 0; }
+  .l-v b, .l-v small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .l-v b { font: 600 1.0625rem/1.25 var(--sans); }
+  .l-v small { font: 400 .8125rem/1.3 var(--sans); color: var(--gris); }
+  .l-n { font: 700 1.5rem/1 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .l-arret.loin .l-n { color: var(--passe); }
+  .analyse:not(.calme) .l-v { opacity: .3; }
+  .analyse:not(.calme) .l-n { opacity: 0; }
+  .analyse.serre .l-arret { min-block-size: 1.75rem; }
+  .analyse.serre .l-v small { display: none; }
+  .l-bas { margin-block-start: auto; padding-block-start: 20px; }
+  .l-etape { margin: 0; min-block-size: 2.7em; font: 600 1rem/1.35 var(--sans); color: var(--gris); }
+  .l-etape b { color: var(--encre); }
+  .l-fin { margin: 8px 0 0; font: 700 1.75rem/1.1 var(--sans); letter-spacing: -.02em; }
+  .l-plus { margin: 6px 0 0; font: 400 .875rem/1.35 var(--sans); color: var(--gris); }
+  @media (min-width: 700px) { .analyse { --axe: 56px; } }
 </style>

@@ -1,0 +1,22 @@
+{
+  "ligne.depart_train": "Tu punto de partida, en tren",
+  "ligne.depart_voiture": "Tu punto de partida, en coche",
+  "ligne.depart_les_deux": "Tu punto de partida, en tren y en coche",
+  "ligne.sans_depart": "En todas partes",
+  "ligne.sans_depart_note": "Sin punto de partida no se calculan trayectos",
+  "ligne.pour_toi": "Para ti",
+  "ligne.sur_place": "Aquí mismo",
+  "ligne.au_dela": "{duree}, más de {max}",
+  "ligne.autres_villes": "Y {n} ciudades más",
+  "ligne.autres_villes_1": "Y 1 ciudad más",
+  "ligne.jusqua": "Hasta {duree}",
+  "ligne.en_plus": "Además: {liste}",
+  "ligne.visio": "{n} en línea",
+  "ligne.visio_1": "1 en línea",
+  "ligne.appels": "{n} convocatorias por preparar",
+  "ligne.appels_1": "1 convocatoria por preparar",
+  "ligne.sans_lieu": "{n} sin lugar preciso",
+  "ligne.sans_lieu_1": "1 sin lugar preciso",
+  "ligne.plus_loin": "{n} que merecen el viaje a más de {max}",
+  "ligne.plus_loin_1": "1 que merece el viaje a más de {max}"
+}
