@@ -17,7 +17,7 @@
   "fiche.ecartes_ailleurs": "Otros eventos descartados ({n}) están en otra vista:",
   "etiq_saisie.suivre_libre": "Seguir «{x}»",
   "compte.nom_libre": "Aún no aparece en los programas leídos: puedes seguirlo igualmente y te avisaremos en cuanto aparezca.",
-  "profil.personnes_aide_etiquettes": "Cualquier nombre y apellido, aunque todavía no figure en ningún programa, y luego Intro. Los nombres ya vistos se te proponen mientras escribes.",
+  "profil.personnes_aide_etiquettes": "Cualquier nombre y apellido, y luego Intro. Mientras escribes, te proponemos ponentes de la agenda e investigadoras e investigadores de los directorios de investigación (theses.fr, OpenAlex), doctorandos incluidos.",
   "onb.etape": "Pantalla {n} de {total}",
   "onb.continuer": "Continuar",
   "onb.passer": "Saltar esta pantalla",

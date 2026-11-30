@@ -75,5 +75,8 @@
   "aide.question_mots": "Una domanda sui temi?",
   "aide.question_personnes": "Una domanda sulle persone seguite?",
   "reglages.ponts_coches": "spuntati: {n} su {total}",
-  "aide.question_trajet": "Una domanda sul tragitto?"
+  "aide.question_trajet": "Una domanda sul tragitto?",
+  "compte.noms_annuaires": "Negli annuari della ricerca (theses.fr, OpenAlex):",
+  "compte.nom_travaux": "{n} lavori",
+  "compte.nom_travail_1": "1 lavoro"
 }

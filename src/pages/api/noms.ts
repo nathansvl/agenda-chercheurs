@@ -1,31 +1,79 @@
-// F10 : noms connus pendant la saisie d'une personne à suivre, pris parmi les intervenants des événements publiés
-// (données publiques, recopiées de la source ; aucun profil n'est lu).
+// Noms proposés pendant la saisie d'une personne à suivre (F10, élargi le 30/11/2026 ; ETAT-DE-L-ART.md « Autocomplétion
+// des personnes ») : intervenants des événements publiés d'abord, puis theses.fr (docteurs et doctorants inscrits en France,
+// directeurs, jurys) et OpenAlex (auteurs du monde entier). Seuls les caractères tapés partent vers les annuaires ;
+// aucun profil n'est lu.
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 import { normaliser, personnesDe } from '../../lib/tri';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+const env = (k: string) => ((import.meta as any).env?.[k] ?? process.env[k]) as string | undefined;
+export type Nom = { nom: string; precision: string; avenir: number; total: number; source: 'agenda' | 'theses' | 'openalex' };
+
+// Intervenants de l'agenda, recalculés toutes les 10 minutes.
+let agenda: { quand: number; noms: Map<string, Nom> } | null = null;
+async function nomsAgenda(userId: string) {
+  if (agenda && Date.now() - agenda.quand < 600_000) return agenda.noms;
+  const lignes = await commeUtilisateur(userId, async c => (await c.query(
+    `select intervenants, coalesce(date_fin, date_debut) >= current_date avenir from evenements where not masque and intervenants <> ''`)).rows as { intervenants: string; avenir: boolean }[]);
+  const noms = new Map<string, Nom>();
+  for (const l of lignes) for (const p of personnesDe(l.intervenants)) {
+    const k = normaliser(p.nom);
+    const x = noms.get(k) ?? { nom: p.nom, precision: '', avenir: 0, total: 0, source: 'agenda' as const };
+    x.precision ||= p.precision; x.total++; if (l.avenir) x.avenir++;
+    noms.set(k, x);
+  }
+  agenda = { quand: Date.now(), noms };
+  return noms;
+}
+
+// Réponses des annuaires gardées une heure (même saisie, même réponse).
+const cache = new Map<string, { quand: number; noms: Nom[] }>();
+async function annuaire(cle: string, url: string, lire: (j: any) => Nom[]) {
+  const c = cache.get(cle);
+  if (c && Date.now() - c.quand < 3_600_000) return c.noms;
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': 'AuxAguets/1.0 (+https://auxaguets.org)', Accept: 'application/json' }, signal: AbortSignal.timeout(cle.startsWith('o:') ? 2500 : 1500) });
+    if (!r.ok) return [];
+    const noms = lire(await r.json());
+    if (cache.size > 5000) cache.clear();
+    cache.set(cle, { quand: Date.now(), noms });
+    return noms;
+  } catch { return []; }
+}
+const premiers = (a: unknown, n = 1) => (Array.isArray(a) ? a : []).filter(Boolean).slice(0, n).join(', ');
+const theses = (q: string) => annuaire('t:' + q, `https://theses.fr/api/v1/personnes/recherche/?q=${encodeURIComponent(q)}&debut=0&nombre=12`,
+  j => (j.personnes ?? []).map((p: any) => ({
+    nom: `${p.prenom ?? ''} ${p.nom ?? ''}`.trim(), source: 'theses' as const, avenir: 0, total: 0,
+    precision: [premiers(p.disciplines), premiers(p.etablissements)].filter(Boolean).join(', '),
+  })));
+const openalex = (q: string) => {
+  const cle = env('OPENALEX_KEY');
+  return annuaire('o:' + q, `https://api.openalex.org/autocomplete/authors?q=${encodeURIComponent(q)}${cle ? '&api_key=' + encodeURIComponent(cle) : ''}`,
+    j => (j.results ?? []).map((r: any) => ({ nom: String(r.display_name ?? ''), source: 'openalex' as const, avenir: 0, total: Number(r.works_count) || 0, precision: String(r.hint ?? '') })));
+};
 
 export const GET: APIRoute = async ({ locals, url }) => {
   const user = locals.user;
   if (!user) return json({ erreur: 'connexion' }, 401);
-  const q = normaliser(url.searchParams.get('q') ?? '').slice(0, 60);
+  const brut = (url.searchParams.get('q') ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const q = normaliser(brut);
   if (q.length < 2) return json({ noms: [] });
-  const lignes = await commeUtilisateur(user.id, async c => {
-    if (!(await c.query('select app.autoriser($1, 400, $2::interval) ok', [`noms:${user.id}`, '10 minutes'])).rows[0].ok) return null;
-    return (await c.query(`select intervenants, coalesce(date_fin, date_debut) >= current_date avenir from evenements where not masque and intervenants <> ''`)).rows as { intervenants: string; avenir: boolean }[];
-  });
-  if (!lignes) return json({ erreur: 'limite' }, 429);
-  const parNom = new Map<string, { nom: string; precision: string; avenir: number; total: number }>();
-  for (const l of lignes) for (const p of personnesDe(l.intervenants)) {
-    const k = normaliser(p.nom);
-    const x = parNom.get(k) ?? { nom: p.nom, precision: '', avenir: 0, total: 0 };
-    x.precision ||= p.precision; x.total++; if (l.avenir) x.avenir++;
-    parNom.set(k, x);
-  }
+  const ok = await commeUtilisateur(user.id, async c => (await c.query('select app.autoriser($1, 400, $2::interval) ok', [`noms:${user.id}`, '10 minutes'])).rows[0].ok);
+  if (!ok) return json({ erreur: 'limite' }, 429);
   const mots = q.split(' ');
-  const noms = [...parNom.entries()]
-    .filter(([k]) => mots.every(m => k.split(' ').some(w => w.startsWith(m))))
-    .map(([, v]) => v).sort((a, b) => b.avenir - a.avenir || b.total - a.total || a.nom.localeCompare(b.nom)).slice(0, 8);
-  return json({ noms });
+  // Chaque mot tapé commence un mot du nom (« corine pell » trouve Corine Pelluchon, pas « Pellerin Corinne » seul).
+  const colle = (nom: string) => { const k = normaliser(nom).split(' '); return mots.every(m => k.some(w => w.startsWith(m))); };
+  // theses.fr ne cherche que des mots entiers : on l'interroge quand le dernier mot paraît complet (3 lettres et plus).
+  const [ag, th, oa] = await Promise.all([
+    nomsAgenda(user.id),
+    q.length >= 3 && mots[mots.length - 1].length >= 3 ? theses(brut) : Promise.resolve([] as Nom[]),
+    q.length >= 3 ? openalex(brut) : Promise.resolve([] as Nom[]),
+  ]);
+  const vus = new Set<string>(); const sortie: Nom[] = [];
+  const prendre = (n: Nom) => { const k = normaliser(n.nom); if (!n.nom || vus.has(k) || !colle(n.nom)) return; vus.add(k); sortie.push(n); };
+  [...ag.values()].filter(n => colle(n.nom)).sort((a, b) => b.avenir - a.avenir || b.total - a.total || a.nom.localeCompare(b.nom)).slice(0, 5).forEach(prendre);
+  th.slice(0, 6).forEach(prendre);
+  oa.sort((a, b) => b.total - a.total).slice(0, 6).forEach(prendre);
+  return json({ noms: sortie.slice(0, 10) });
 };

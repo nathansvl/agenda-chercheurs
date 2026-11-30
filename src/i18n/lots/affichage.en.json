@@ -17,7 +17,7 @@
   "fiche.ecartes_ailleurs": "Other dismissed events ({n}) are in another view:",
   "etiq_saisie.suivre_libre": "Follow \"{x}\"",
   "compte.nom_libre": "Not yet seen in the programmes we read: you can still follow this name, and you'll be told as soon as it appears.",
-  "profil.personnes_aide_etiquettes": "Any first name and surname, even one not in any programme yet, then Enter. Names already seen in programmes are suggested as you type.",
+  "profil.personnes_aide_etiquettes": "Any first and last name, then Enter. As you type, we suggest speakers from the calendar and researchers from research directories (theses.fr, OpenAlex), PhD students included.",
   "onb.etape": "Screen {n} of {total}",
   "onb.continuer": "Continue",
   "onb.passer": "Skip this screen",

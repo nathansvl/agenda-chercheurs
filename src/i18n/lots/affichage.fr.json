@@ -16,7 +16,7 @@
   "fiche.ecartes_ailleurs": "D'autres événements écartés ({n}) sont dans une autre vue :",
   "etiq_saisie.suivre_libre": "Suivre « {x} »",
   "compte.nom_libre": "Pas encore vu dans les programmes lus : tu peux le suivre quand même, tu seras prévenu dès qu'il y apparaît.",
-  "profil.personnes_aide_etiquettes": "N'importe quel prénom et nom, même absent des programmes pour l'instant, puis Entrée. Les noms déjà vus dans les programmes te sont proposés pendant la saisie.",
+  "profil.personnes_aide_etiquettes": "N'importe quel prénom et nom, puis Entrée. Pendant la saisie, on te propose les intervenants de l'agenda et les chercheuses et chercheurs des annuaires de la recherche (theses.fr, OpenAlex), doctorants compris.",
   "onb.etape": "Écran {n} sur {total}",
   "onb.continuer": "Continuer",
   "onb.passer": "Passer cet écran",

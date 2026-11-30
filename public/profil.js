@@ -165,9 +165,14 @@
           suggestions.appendChild(libre);
           if (!noms.length && T.nom_libre) suggestions.appendChild(el('span', 'etq-libre-note', T.nom_libre));
           if (!noms.length) { suggestions.hidden = false; return; }
-          suggestions.appendChild(el('span', 'etq-connus', T.noms_connus));
+          // Agenda d'abord (interventions), puis les annuaires de la recherche (theses.fr, OpenAlex), chacun sous son titre.
+          var titre = '';
           noms.forEach(function (n) {
-            var b = el('button', '', '+ ' + n.nom + (n.precision ? ', ' + n.precision : '') + ' (' + fmt(n.avenir ? T.nom_avenir : T.nom_passe, { n: n.avenir || n.total }) + ')');
+            var agenda = n.source === 'agenda' || !n.source, groupe = agenda ? T.noms_connus : T.noms_annuaires;
+            if (groupe && groupe !== titre) { suggestions.appendChild(el('span', 'etq-connus', groupe)); titre = groupe; }
+            var detail = agenda ? fmt(n.avenir ? T.nom_avenir : T.nom_passe, { n: n.avenir || n.total })
+              : n.source === 'openalex' && n.total ? (n.total === 1 && T.nom_travail_1 ? T.nom_travail_1 : fmt(T.nom_travaux || '{n}', { n: n.total })) : '';
+            var b = el('button', '', '+ ' + n.nom + (n.precision ? ', ' + n.precision : '') + (detail ? ' (' + detail + ')' : ''));
             b.type = 'button';
             b.addEventListener('click', function () { input.value = ''; ajouter(n.nom, true); });
             suggestions.appendChild(b);

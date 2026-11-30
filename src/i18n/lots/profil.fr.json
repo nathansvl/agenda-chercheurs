@@ -75,5 +75,8 @@
   "aide.question_mots": "Une question sur les sujets ?",
   "aide.question_personnes": "Une question sur les personnes suivies ?",
   "reglages.ponts_coches": "cochés : {n} sur {total}",
-  "aide.question_trajet": "Une question sur le trajet ?"
+  "aide.question_trajet": "Une question sur le trajet ?",
+  "compte.noms_annuaires": "Dans les annuaires de la recherche (theses.fr, OpenAlex) :",
+  "compte.nom_travaux": "{n} travaux",
+  "compte.nom_travail_1": "1 travail"
 }

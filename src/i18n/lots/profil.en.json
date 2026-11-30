@@ -75,5 +75,8 @@
   "aide.question_mots": "A question about topics?",
   "aide.question_personnes": "A question about people you follow?",
   "reglages.ponts_coches": "ticked: {n} of {total}",
-  "aide.question_trajet": "A question about travel?"
+  "aide.question_trajet": "A question about travel?",
+  "compte.noms_annuaires": "In research directories (theses.fr, OpenAlex):",
+  "compte.nom_travaux": "{n} works",
+  "compte.nom_travail_1": "1 work"
 }

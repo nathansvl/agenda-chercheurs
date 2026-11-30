@@ -17,7 +17,7 @@
   "fiche.ecartes_ailleurs": "Altri eventi scartati ({n}) sono in un'altra vista:",
   "etiq_saisie.suivre_libre": "Segui «{x}»",
   "compte.nom_libre": "Non ancora visto nei programmi letti: puoi seguirlo comunque e sarai avvisato appena compare.",
-  "profil.personnes_aide_etiquettes": "Qualsiasi nome e cognome, anche se non compare ancora in nessun programma, poi Invio. I nomi già visti ti vengono proposti mentre scrivi.",
+  "profil.personnes_aide_etiquettes": "Qualsiasi nome e cognome, poi Invio. Mentre scrivi, ti proponiamo i relatori dell'agenda e le ricercatrici e i ricercatori degli annuari della ricerca (theses.fr, OpenAlex), dottorandi compresi.",
   "onb.etape": "Schermata {n} di {total}",
   "onb.continuer": "Continua",
   "onb.passer": "Salta questa schermata",

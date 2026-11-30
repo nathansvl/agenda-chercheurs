@@ -17,7 +17,7 @@
   "fiche.ecartes_ailleurs": "Weitere ausgeblendete Veranstaltungen ({n}) sind in einer anderen Ansicht:",
   "etiq_saisie.suivre_libre": "„{x}“ folgen",
   "compte.nom_libre": "Noch in keinem gelesenen Programm gesehen: Du kannst trotzdem folgen und wirst benachrichtigt, sobald der Name auftaucht.",
-  "profil.personnes_aide_etiquettes": "Beliebiger Vor- und Nachname, auch wenn er noch in keinem Programm steht, dann Enter. Bereits gesehene Namen werden beim Tippen vorgeschlagen.",
+  "profil.personnes_aide_etiquettes": "Beliebiger Vor- und Nachname, dann Eingabe. Beim Tippen schlagen wir Vortragende aus dem Kalender und Forschende aus Forschungsverzeichnissen (theses.fr, OpenAlex) vor, Promovierende eingeschlossen.",
   "onb.etape": "Schritt {n} von {total}",
   "onb.continuer": "Weiter",
   "onb.passer": "Diesen Schritt überspringen",

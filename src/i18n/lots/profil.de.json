@@ -75,5 +75,8 @@
   "aide.question_mots": "Eine Frage zu den Themen?",
   "aide.question_personnes": "Eine Frage zu gefolgten Personen?",
   "reglages.ponts_coches": "angekreuzt: {n} von {total}",
-  "aide.question_trajet": "Eine Frage zur Anreise?"
+  "aide.question_trajet": "Eine Frage zur Anreise?",
+  "compte.noms_annuaires": "In Forschungsverzeichnissen (theses.fr, OpenAlex):",
+  "compte.nom_travaux": "{n} Arbeiten",
+  "compte.nom_travail_1": "1 Arbeit"
 }

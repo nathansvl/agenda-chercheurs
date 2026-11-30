@@ -8,6 +8,6 @@ export const textesProfil = (t: T, sujets: boolean) => ({
   nom_avenir: t('compte.nom_avenir'), nom_passe: t('compte.nom_passe'), nom_inconnu: t('compte.nom_inconnu'), nom_vague: t('profil.nom_vague'),
   calcul: t('compte.calcul'), non_enregistre: t('profil.non_enregistre'), enregistrement: t(sujets ? 'profil.enregistrement_sujets' : 'profil.enregistrement'),
   lieu_retenu: t('profil.lieu_retenu'), lieu_introuvable: t('profil.depart_introuvable'), lieu_cherche: t('profil.lieu_cherche'),
-  ajouter_voisin: t('vide.ajouter_sujet'), noms_connus: t('compte.noms_connus'),
+  ajouter_voisin: t('vide.ajouter_sujet'), noms_connus: t('compte.noms_connus'), noms_annuaires: t('compte.noms_annuaires'), nom_travaux: t('compte.nom_travaux'), nom_travail_1: t('compte.nom_travail_1'),
   suivre_libre: t('etiq_saisie.suivre_libre'), nom_libre: t('compte.nom_libre'), dans_agenda: t('etiq_saisie.dans_agenda'), zero_court: t('compte.zero_court'), deux_points: t('ponct.deux_points'),
 });
