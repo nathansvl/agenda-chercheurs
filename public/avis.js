@@ -391,8 +391,8 @@
     const memeVue = vueDe(url) === vueDe(location.href) && !opts.mois;
     // Une autre vue s'estompe tout de suite ; un filtre ou un mois ne s'estompe que si la réponse tarde (200 ms).
     let estompe = null;
-    if (zone) { if (memeVue || opts.mois) estompe = setTimeout(() => zone.setAttribute('aria-busy', 'true'), 200); else zone.setAttribute('aria-busy', 'true'); }
-    const finYeux = window.AuxYeux ? window.AuxYeux.attendre() : null;
+    if (zone && !opts.silencieux) { if (memeVue || opts.mois) estompe = setTimeout(() => zone.setAttribute('aria-busy', 'true'), 200); else zone.setAttribute('aria-busy', 'true'); }
+    const finYeux = window.AuxYeux && !opts.silencieux ? window.AuxYeux.attendre() : null;
     try {
       const r = await fetch(url, { signal: controleur.signal, credentials: 'same-origin', headers: { Accept: 'text/html' } });
       if (!r.ok || new URL(r.url).pathname !== '/agenda') throw new Error('page');
@@ -461,6 +461,43 @@
     const u = new URL(a.getAttribute('href'), location.href); u.hash = '';
     charger(u.toString(), true, { mois: a.rel === 'next' ? 1 : -1 });
   });
+  // Filtre par sujet instantané (30/11/2026) : en vue liste, la page contient tout le tri ; changer de sujet masque ou
+  // montre les fiches sur place, tout de suite, puis la page se resynchronise sans bruit avec le serveur (compteurs exacts).
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('.sujets-agenda a[data-cle]');
+    if (!a || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    const zone = document.getElementById('resultats');
+    const fiches = zone ? zone.querySelectorAll('.evt[data-interets]') : [];
+    if (!fiches.length || a.classList.contains('sans-resultat')) return;   // agenda vide ou sujet sans résultat : le serveur s'en charge
+    ev.preventDefault();
+    const cle = a.dataset.cle;
+    let n = 0;
+    for (const f of fiches) {
+      const garde = !cle || f.dataset.interets.split('|').includes(cle);
+      f.hidden = !garde;
+    }
+    for (const s of zone.querySelectorAll('.mois')) {
+      const ev2 = s.querySelectorAll('.evt[data-interets]');
+      if (ev2.length) s.hidden = ![...ev2].some(f => !f.hidden);
+      else if (s.querySelector('p.vide')) s.hidden = !!cle;
+    }
+    const vus = new Set(); for (const f of fiches) if (!f.hidden) vus.add(f.id); n = vus.size;
+    const nb = document.getElementById('nb-resultats');
+    if (nb && nb.dataset.nbN) { nb.dataset.n = String(n); nb.textContent = n === 0 ? nb.getAttribute('data-nb-0') : n === 1 ? nb.getAttribute('data-nb-1') : remplir(nb.dataset.nbN, { n }); }
+    for (const x of document.querySelectorAll('.sujets-agenda a')) { if (x === a) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }
+    const url = new URL(a.getAttribute('href'), location.href);
+    // Les onglets de vue et le formulaire des filtres gardent le sujet tout de suite, sans attendre la synchro.
+    const sujet = url.searchParams.get('sujet');
+    for (const v of document.querySelectorAll('.vues a[href]')) {
+      const u = new URL(v.getAttribute('href'), location.href);
+      if (sujet) u.searchParams.set('sujet', sujet); else u.searchParams.delete('sujet');
+      v.setAttribute('href', u.pathname + u.search);
+    }
+    const champ = document.querySelector('form[data-filtres] input[name="sujet"]');
+    if (champ) { champ.value = sujet || ''; champ.disabled = !sujet; }
+    history.pushState({ agenda: true }, '', url);
+    charger(url.toString(), false, { silencieux: true });
+  }, true);
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest && ev.target.closest('a[data-nav-agenda]');
     if (!a || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;

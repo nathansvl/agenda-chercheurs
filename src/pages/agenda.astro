@@ -95,13 +95,21 @@ const retour = Astro.url.pathname + (sansEcarte.size ? '?' + sansEcarte : '');
 (Astro.locals as any).suivies = profil.suivies;
 (Astro.locals as any).depart = profil.depart_lat != null && profil.depart_lon != null ? [profil.depart_lon, profil.depart_lat] : null;
 (Astro.locals as any).departLibelle = profil.depart_libelle;
-const proches = evenements.filter(e => e.zone === 'proche');
-const suivies = evenements.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
+// Filtre par sujet instantané (30/11/2026, Nathan : « ça met un peu longtemps à charger ») : en vue liste, la page contient
+// tout le tri, et les événements hors du sujet choisi sont seulement masqués (attribut hidden). Passer d'un sujet à l'autre
+// se fait alors dans le navigateur, sans attendre le serveur. Si le sujet ne trouve rien, la page garde son ancien rendu
+// (agenda vide avec ses propositions).
+const listeComplete = vue === 'liste' && !q && (!sujetFiltre || evenements.some(e => e.zone !== 'loin'));
+const base = listeComplete ? parType : evenements;
+const horsSujet = (e: Trie) => !!sujetFiltre && listeComplete && !touche(sujetFiltre)(e);
+const toutCache = (l: Trie[]) => l.length > 0 && l.every(horsSujet);
+const proches = base.filter(e => e.zone === 'proche');
+const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
 const principaux = proches.filter(e => !estEcheance(e) && !suivies.includes(e));
-const echeances = evenements.filter(e => estEcheance(e) && e.zone !== 'loin').sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
+const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin').sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
 // R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
-const ailleurs = evenements.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
-const sansLieu = evenements.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
+const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
+const sansLieu = base.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
 const loin = evenements.filter(e => e.zone === 'loin');
 const dans30 = jourPlus(ajd, 30);
 // R15 (30/11/2026) : urgent = date limite entre aujourd'hui et dans 30 jours (les appels clos sont déjà écartés par le tri).
@@ -253,10 +261,10 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   <script is:inline>try{if(localStorage.getItem('aux-aguets-mail-vu')&&!location.search.includes('bienvenue'))document.querySelector('[data-mail-semaine]').hidden=true}catch(e){}</script>
     <section class="tri-sujets" aria-label={t('sujets_agenda.titre')}>
       <ul class="sujets-agenda" role="list" data-maj="sujets-agenda">
-        <li><a href={lienSujet('')} data-nav-agenda aria-current={!sujetFiltre ? 'true' : undefined}>{t('sujets_agenda.tous')}</a></li>
+        <li><a href={lienSujet('')} data-nav-agenda data-cle="" aria-current={!sujetFiltre ? 'true' : undefined}>{t('sujets_agenda.tous')}</a></li>
         {interets.map(i => {
           const n = nbInteret(i);
-          return <li><a href={lienSujet(i.libelle)} data-nav-agenda class={n === 0 ? 'sans-resultat' : undefined} aria-current={sujetFiltre && normaliser(sujetFiltre.libelle) === normaliser(i.libelle) ? 'true' : undefined}>
+          return <li><a href={lienSujet(i.libelle)} data-nav-agenda data-cle={`${i.genre}:${normaliser(i.libelle)}`} class={n === 0 ? 'sans-resultat' : undefined} aria-current={sujetFiltre && normaliser(sujetFiltre.libelle) === normaliser(i.libelle) ? 'true' : undefined}>
             {i.genre === 'personne' && <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>}
             <span>{i.libelle}</span> <span class="nb-sujet">{n}</span></a></li>;
         })}
@@ -347,46 +355,46 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     <section class="mois resultats-recherche">
       <h2>{t('agenda2.resultats', { q })}</h2>
       <p class="note">{trouves.length === 0 ? t('agenda2.resultats_0') : trouves.length === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouves.length })} <a href={lienAgenda({ q: null })}>{t('agenda2.effacer_recherche')}</a></p>
-      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} />)}</ol>}
+      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>}
     </section>
   )}
   {vue === 'liste' && !q && (
     <>
       {profil.suivies.length > 0 && (
-        <section class="mois" data-section-suivies>
+        <section class="mois" data-section-suivies hidden={toutCache(suivies) || (!suivies.length && !!sujetFiltre)}>
           <h2>{t('agenda.suivies')}</h2>
-          {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
+          {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
         </section>
       )}
       {echeancesUrgentes && (
-        <section class="mois">
+        <section class="mois" hidden={toutCache(echeances)}>
           <h2>{t('agenda.a_preparer')}</h2>
-          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} />)}</ol>
+          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
       {principaux.length === 0 && suivies.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
         <AgendaVide profil={profil} donnees={donnees} format={format} gratuit={gratuit} avecEcartes={avecEcartes} retour={retour} />
       )}
       {parMois(principaux).map(([k, liste]) => (
-        <section class="mois" aria-label={nomMois(k)}>
+        <section class="mois" aria-label={nomMois(k)} hidden={toutCache(liste)}>
           <h2 class="titre-mois">{nomMois(k)}</h2>
-          <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} />)}</ol>
+          <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       ))}
-      <section class="mois">
+      <section class="mois" hidden={toutCache(ailleurs) || (!ailleurs.length && !!sujetFiltre)}>
         <h2>{t('agenda.ailleurs')}</h2>
-        {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
+        {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
       </section>
       {echeances.length > 0 && !echeancesUrgentes && (
-        <section class="mois">
+        <section class="mois" hidden={toutCache(echeances)}>
           <h2>{t('agenda.a_preparer')}</h2>
-          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} />)}</ol>
+          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
       {sansLieu.length > 0 && (
-        <section class="mois">
+        <section class="mois" hidden={toutCache(sansLieu)}>
           <h2>{t('agenda.sans_lieu')}</h2>
-          <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} />)}</ol>
+          <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
       {principaux.length < 5 && loin.length > 0 && <p class="note plus-loin-indice"><a href={lienVue('loin')} data-nav-agenda>{loin.length === 1 ? t('fiche.plus_loin_1') : t('fiche.plus_loin_n', { n: loin.length })}</a></p>}
@@ -405,7 +413,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
         return liste.length > 0 && (
           <section class="mois">
             <h2 class="titre-mois">{t('agenda.cercle.' + cl)}</h2>
-            <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} />)}</ol>
+            <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
           </section>
         );
       })}

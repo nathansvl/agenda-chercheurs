@@ -263,3 +263,6 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
   .js .evt .avis .ajout-evt .court { display: inline; }
   .ajout-evt-menu { inset-inline-start: auto; inset-inline-end: 0; }
 }
+
+/* Filtre par sujet instantané (30/11/2026) : une fiche ou une section masquée le reste, quel que soit son display. */
+.evt[hidden], .mois[hidden] { display: none !important; }

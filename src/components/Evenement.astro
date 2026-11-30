@@ -6,8 +6,8 @@ import { decouperIntervenants } from '../lib/intervenants';
 import { jourMois, dateLongue, nomDiscipline } from '../i18n';
 import { fuseauDe, lienHttp, versUtc } from '../lib/agenda-ics';
 
-interface Props { e: Trie; retour: string; }
-const { e, retour } = Astro.props;
+interface Props { e: Trie; retour: string; cache?: boolean; }
+const { e, retour, cache = false } = Astro.props;
 const { t, langue } = Astro.locals;
 // Noms suivis par la personne, posés par la page de l'agenda (F10) ; absents ailleurs.
 const suivies: string[] = (Astro.locals as any).suivies ?? [];
@@ -118,7 +118,8 @@ const pQui = !e.intervenants ? '' : nomsQui.length ? (nomsQui.length > 1 ? t('fi
 const pPourquoi = raisonsPers[0]?.libelle ?? raisonsMot[0]?.libelle ?? (pont ? nomDiscipline(t, pont.discipline!) : '');
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
-<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 }]} id={`e-${e.id}`}>
+<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 }]} id={`e-${e.id}`} hidden={cache}
+  data-interets={e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|')}>
   <div class="quand">
     {/* Recommandation du test d'affichage : la date est lue en entier, les chiffres d'affiche ne sont pas lus un à un. */}
     <span class="sr">{dateLue}</span>
