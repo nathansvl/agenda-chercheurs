@@ -1,23 +1,23 @@
 // Recherche complémentaire par thème (019) : prépare un lot de termes pour l'IA, tient le budget mensuel, marque le lot fait.
 //   node collecte/themes.mjs lister <dossier>     écrit <dossier>/cibles.json (code de sortie 2 : rien à faire ou budget atteint)
-//   node collecte/themes.mjs cout <dossier>       journalise le coût (cout.json, cout-verif.json) dans app.depenses_ia
-//   node collecte/themes.mjs marquer <dossier>    passe le lot en « fait »
+//   node collecte/themes.mjs marquer <dossier>    passe le lot en « fait », ou le remet en attente si la recherche n'a pas tourné
+// Les coûts sont notés par collecte/budget.mjs (30/11/2026, R03 et R11 : plafond commun de 50 $ par mois, dont 30 $ pour les
+// thèmes, qui compte aussi l'étiquetage, la lecture des accès et la relecture hebdomadaire).
 // Aucune donnée personnelle : la file ne contient que des mots et des communes.
-import pg from 'pg';
 import fs from 'node:fs';
 import path from 'node:path';
+import { connexion, depenses, reste, PLAFOND_THEMES } from './budget.mjs';
 
-const BUDGET_MOIS = Number(process.env.BUDGET_THEMES_USD ?? 30); // choix de Nathan du 29/11/2026
 const PAR_LOT = 8;
 const [, , action, dossier] = process.argv;
-if (!action || !dossier) { console.error('usage : themes.mjs lister|cout|marquer <dossier>'); process.exit(1); }
-const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
+if (!action || !dossier) { console.error('usage : themes.mjs lister|marquer <dossier>'); process.exit(1); }
+const c = connexion();
 await c.connect();
-const depense = async () => Number((await c.query(`select coalesce(sum(cout_usd), 0) s from app.depenses_ia where poste like 'themes%' and le >= date_trunc('month', now())`)).rows[0].s);
+const lireJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dossier, f), 'utf8')); } catch { return null; } };
 
 if (action === 'lister') {
-  const deja = await depense();
-  if (deja >= BUDGET_MOIS) { console.log(`Budget du mois atteint (${deja.toFixed(2)} $ sur ${BUDGET_MOIS} $) : les thèmes attendent le mois prochain.`); await c.end(); process.exit(2); }
+  const deja = (await depenses(c)).themes;
+  if ((await reste(c, 'themes')) <= 0) { console.log(`Budget du mois atteint (thèmes ${deja.toFixed(2)} $ sur ${PLAFOND_THEMES} $, ou plafond total) : les thèmes attendent le mois prochain.`); await c.end(); process.exit(2); }
   // Un lot = une même région (la recherche locale a un sens). La demande la plus RÉCENTE passe d'abord : c'est la personne
   // qui vient de s'inscrire et attend son agenda (30/11/2026 : le droit américain d'une vraie inscrite attendait derrière
   // 40 thèmes des personas de test).
@@ -36,28 +36,26 @@ if (action === 'lister') {
     themes: lot.map(x => ({ terme: x.terme, genre: x.genre })), deja: evts, sources_connues,
   }, null, 1));
   fs.writeFileSync(path.join(dossier, 'lot.json'), JSON.stringify(lot.map(x => x.cle)));
-  console.log(`Lot : ${lot.length} thèmes autour de « ${premier.region || 'sans région'} » ; dépensé ce mois : ${deja.toFixed(2)} $ sur ${BUDGET_MOIS} $.`);
+  console.log(`Lot : ${lot.length} thèmes autour de « ${premier.region || 'sans région'} » ; dépensé ce mois pour les thèmes : ${deja.toFixed(2)} $ sur ${PLAFOND_THEMES} $.`);
   console.log(lot.map(x => '  - ' + x.terme + ' (' + x.genre + ')').join('\n'));
-} else if (action === 'cout') {
-  for (const [f, poste] of [['cout.json', 'themes-recherche'], ['cout-verif.json', 'themes-verification']]) {
-    const p = path.join(dossier, f);
-    if (!fs.existsSync(p)) continue;
-    try {
-      const v = Number(JSON.parse(fs.readFileSync(p, 'utf8')).total_cost_usd);
-      if (Number.isFinite(v) && v > 0) { await c.query('insert into app.depenses_ia (poste, cout_usd) values ($1, $2)', [poste, v]); console.log(`cout_usd ${poste} ${v}`); }
-    } catch (e) { console.log(`coût illisible dans ${f} : ${e.message}`); }
-  }
-  console.log(`Dépensé ce mois pour les thèmes : ${(await depense()).toFixed(2)} $ sur ${BUDGET_MOIS} $.`);
 } else if (action === 'marquer') {
   const p = path.join(dossier, 'lot.json');
   const cles = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : [];
-  // Lot fait même si l'IA n'a rien trouvé : on ne repaie pas la même recherche avant 30 jours. Si la recherche n'a pas
-  // tourné du tout (pas de cout.json : panne, crédit épuisé), le lot repart en attente.
-  const aTourne = fs.existsSync(path.join(dossier, 'cout.json'));
+  // Lot fait même si l'IA n'a rien trouvé : on ne repaie pas la même recherche avant 30 jours. Mais seulement si la recherche
+  // a vraiment tourné (30/11/2026, R10) : cout.json existe dès la redirection, même quand claude échoue (crédit épuisé, panne),
+  // donc on lit son contenu (JSON lisible, au moins un tour, sans erreur autre que la limite de tours). Et si la recherche a trouvé des événements, leur
+  // relecture par Opus doit aussi avoir abouti (verif-ok, écrit par verifier-publier.sh), sinon ils seraient perdus 30 jours.
+  const cout = lireJson('cout.json');
+  // Un agent arrêté au nombre maximal de tours a bien cherché (ses fichiers sont écrits au fil de l'eau).
+  const recherche = !!cout && Number(cout.num_turns) > 0 && (cout.is_error === false || cout.subtype === 'error_max_turns');
+  const trouves = lireJson('evenements.json')?.evenements?.length ?? 0;
+  const relu = trouves === 0 || fs.existsSync(path.join(dossier, 'verif-ok'));
+  const aTourne = recherche && relu;
   if (aTourne) await c.query(`update app.themes_a_chercher set statut = 'fait', cherche_le = now() where cle = any($1)`, [cles]);
   else await c.query(`update app.themes_a_chercher set statut = 'attente' where cle = any($1)`, [cles]);
   // Un lot resté « en cours » plus de 6 h (tâche coupée) revient en attente.
   await c.query(`update app.themes_a_chercher set statut = 'attente' where statut = 'en_cours' and demande_le < now() - interval '6 hours' and not (cle = any($1))`, [cles]);
-  console.log(`${cles.length} thèmes ${aTourne ? 'marqués faits' : 'remis en attente (la recherche n’a pas tourné)'}.`);
+  const motif = !recherche ? 'la recherche n’a pas tourné' : 'la relecture n’a pas abouti';
+  console.log(`${cles.length} thèmes ${aTourne ? 'marqués faits' : `remis en attente (${motif})`}.`);
 }
 await c.end();

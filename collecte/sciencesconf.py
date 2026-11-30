@@ -8,7 +8,7 @@ La date limite d'un appel n'est écrite que dans le texte libre du site de chaqu
 Usage : python collecte/sciencesconf.py sortie.json [--deja ids.txt] [--cache fichier.json] [--max 400]
 """
 import json, re, sys, time, html
-from poli import Poli, PAYS, MOIS, nettoyer, dans_un_an
+from poli import Poli, TropDeRequetes, PAYS, MOIS, nettoyer, dans_un_an
 
 LISTE = 'https://portal.sciencesconf.org/browse/list'
 FICHE = 'https://portal.sciencesconf.org/browse/conference/?confid='
@@ -106,16 +106,26 @@ def main():
         print('Liste Sciencesconf inchangée depuis le dernier passage : rien à lire.')
         json.dump({'evenements': []}, open(sortie, 'w', encoding='utf-8')); poli.garder(); return
     ids = list(dict.fromkeys(re.findall(r'confid=(\d+)', h)))
-    resultats, ouvertes = [], 0
+    resultats, ouvertes, manquees = [], 0, 0
     for confid in ids:
-        if f'sciencesconf-{confid}' in deja or ouvertes >= maxi: continue
+        if f'sciencesconf-{confid}' in deja: continue
+        if ouvertes >= maxi: manquees += 1; continue
         ouvertes += 1
         try:
             e = lire_fiche(poli, confid)
+        except TropDeRequetes as err:
+            # 30/11/2026 (R25) : un 429 arrête le passage au lieu de solliciter le site fiche après fiche.
+            print('arrêt,', err, file=sys.stderr); manquees += 1; break
         except Exception as err:
-            print('échec', confid, err, file=sys.stderr); continue
+            print('échec', confid, err, file=sys.stderr); manquees += 1; continue
         if e and (dans_un_an(e['date'], aujourdhui) or (e.get('date_fin') or '') >= aujourdhui >= e['date']):
             resultats.append(e)
+    # 30/11/2026 (R25) : l'ETag de la liste n'est gardé que si toutes ses fiches nouvelles ont été lues ; sinon la liste
+    # répondrait 304 demain et les fiches manquées ne seraient jamais rattrapées. (Si l'import échoue ensuite, la tâche
+    # GitHub efface ce cache : voir collecte.yml.)
+    if manquees:
+        poli.cache.pop(LISTE, None)
+        print(f'{manquees} fiches non lues (plafond --max, échec ou 429) : la liste sera relue au prochain passage.')
     poli.garder()
     json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(f'Sciencesconf : {len(ids)} conférences listées, {ouvertes} fiches nouvelles ouvertes, {len(resultats)} événements à venir ({poli.requetes} requêtes).')

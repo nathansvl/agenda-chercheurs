@@ -1,9 +1,12 @@
 # Collecte quotidienne des sources structurées (sans IA), avec le rôle role_collecte : aucun accès aux profils.
 # Une source en panne ne bloque pas les autres (continue-on-error) ; l'étiquetage et l'accès passent ensuite sur tout.
+# 30/11/2026 : un passage à la fois (R23) ; un événement mal formé est écarté et l'étape passe en rouge (R13) ; étiquetage et
+# accès comptés dans le plafond mensuel commun de l'API (R03, R11, collecte/budget.mjs).
 name: collecte
 on:
   schedule: [{ cron: '30 4 * * *' }]
   workflow_dispatch:
+concurrency: { group: collecte, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
   calenda:
@@ -13,6 +16,8 @@ jobs:
       ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
       DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
       DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+      BUDGET_IA_USD: '50'
+      BUDGET_THEMES_USD: '30'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,7 +38,8 @@ jobs:
         run: python collecte/calenda.py calenda.json --deja ids.txt --max 200 && node collecte/importer-json.mjs calenda.json --doublons cache-http/doublons.txt
       - name: Sciencesconf
         continue-on-error: true
-        run: python collecte/sciencesconf.py sciencesconf.json --deja ids.txt --cache cache-http/sciencesconf.json && node collecte/importer-json.mjs sciencesconf.json --doublons cache-http/doublons.txt
+        # R25 : si l'import échoue, l'ETag de la liste est oublié, pour que les fiches non importées soient relues demain.
+        run: python collecte/sciencesconf.py sciencesconf.json --deja ids.txt --cache cache-http/sciencesconf.json && node collecte/importer-json.mjs sciencesconf.json --doublons cache-http/doublons.txt || { rm -f cache-http/sciencesconf.json; exit 1; }
       - name: theses.fr
         continue-on-error: true
         run: python collecte/theses.py theses.json --deja ids.txt --cache cache-http/theses.json && node collecte/importer-json.mjs theses.json --doublons cache-http/doublons.txt

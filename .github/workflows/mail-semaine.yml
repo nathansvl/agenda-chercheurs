@@ -1,8 +1,11 @@
 # Mail de la semaine : la tâche passe chaque matin à 7 h (Paris, hiver) et n'écrit qu'aux personnes dont c'est le jour. Rôle role_envoi : lit les profils, n'écrit que l'historique des envois.
+# 30/11/2026 (R12) : second créneau à 11 h et rattrapage dans semaine.ts (jusqu'à 6 jours) : un déclenchement sauté par GitHub
+# ou un envoi en échec est repris au passage suivant, jamais deux fois la même semaine. Un passage à la fois (concurrency).
 name: mail-semaine
 on:
-  schedule: [{ cron: '0 6 * * *' }]
+  schedule: [{ cron: '0 6,10 * * *' }]
   workflow_dispatch:
+concurrency: { group: mail-semaine, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
   envoi:

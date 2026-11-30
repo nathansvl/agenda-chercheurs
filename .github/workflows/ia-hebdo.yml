@@ -1,24 +1,31 @@
 # Une fois par semaine, sur l'API Anthropic (crédits de la Console). Principe : ne jamais faire relire par l'IA ce qui n'a pas changé.
 #  1. Ponts pour les nouveaux sujets seulement (Sonnet 5.5).
-#  2. Relecture des sources connues SANS IA : un programme compare chaque page à sa dernière version ;
+#  2. Relecture des sources connues SANS IA : un programme compare chaque page à sa dernière version analysée ;
 #     seules les lignes nouvelles des pages modifiées partent chez Sonnet 5.5 pour en tirer les événements.
 #  3. Personnes suivies, chaque semaine (Sonnet 5.5).
 #  4. Découverte de nouvelles sources par recherche web (Sonnet 5.5), une zone par tâche, en parallèle :
 #     la première semaine du mois (collecte/zones.json : mensuelles chaque mois, trimestrielles quatre fois par an, grands congrès).
 #  5. Relecture par Opus 5.5 des seuls événements nouveaux, contre leur page : écartés au moindre doute.
-# Aucune étape ne voit de profil : elles reçoivent des mots et des noms seuls. Le coût de chaque appel est écrit dans le journal (cout_usd).
+#  6. Étiquettes et accès, une seule fois à la fin (30/11/2026, R23 : plus lancés par chaque zone en parallèle).
+# Aucune étape ne voit de profil : elles reçoivent des mots et des noms seuls.
+# 30/11/2026 (R03) : plafond mensuel commun à toutes les tâches qui appellent l'API (collecte/budget.mjs, 50 $ dont 30 $ pour
+# les thèmes, règle de Nathan) : vérifié avant chaque appel, coût de chaque appel noté dans app.depenses_ia (postes hebdo-*).
 name: ia-hebdo
 on:
   schedule: [{ cron: '0 2 * * 0' }]
   workflow_dispatch:
     inputs:
       zones: { description: 'Découverte : auto, base, tout, ou des zones séparées par des points-virgules', type: string, default: 'auto' }
+concurrency: { group: ia-hebdo, cancel-in-progress: false }
 permissions: { contents: read }
 env:
   ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
   DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
   DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  BUDGET_IA_USD: '50'
+  BUDGET_THEMES_USD: '30'
+  POSTE_IA: hebdo
 jobs:
   semaine:
     runs-on: ubuntu-24.04
@@ -37,9 +44,10 @@ jobs:
       - name: Ponts (nouveaux sujets seulement)
         run: |
           mkdir -p travail && node collecte/ponts.mjs lister travail/sujets.json
-          if [ "$(tr -d ' \n' < travail/sujets.json)" != "[]" ]; then
-            (cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20 --output-format json > cout-ponts.json; node -e "console.log('cout_usd ponts', require('./cout-ponts.json').total_cost_usd)") || true
-            node collecte/ponts.mjs importer travail/ponts.json
+          if [ "$(tr -d ' \n' < travail/sujets.json)" != "[]" ] && node collecte/budget.mjs reste hebdo; then
+            (cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20 --output-format json > cout-ponts.json) || true
+            node collecte/budget.mjs noter hebdo-ponts travail/cout-ponts.json || true
+            [ -s travail/ponts.json ] && node collecte/ponts.mjs importer travail/ponts.json || true
           fi
       - name: Signalements versés dans les sources (021)
         run: node collecte/signalements.mjs
@@ -48,25 +56,27 @@ jobs:
           mkdir -p travail/zone-sources
           node collecte/relire-sources.mjs travail/zone-sources/pages.json
           if node -e "process.exit(require('./travail/zone-sources/pages.json').pages.length ? 0 : 1)"; then
-            # Par lots de 10 pages (30/11/2026) : extraction, relecture par Opus et publication lot par lot ; un lot sans résultat reste à analyser.
+            # Par lots de 10 pages : extraction, relecture par Opus et publication lot par lot ; un lot sans résultat reste à analyser.
             node collecte/decouper-pages.mjs travail/zone-sources/pages.json travail/lots 10 && rm -rf travail/zone-sources
             bash collecte/extraire-lots.sh travail/lots
           else echo "Aucune source n'a changé : rien à faire lire à l'IA cette semaine."; fi
       - name: Personnes suivies
+        if: ${{ !cancelled() }}
         run: |
           d=travail/zone-noms; mkdir -p "$d"
           ZONE="" node collecte/cibles.mjs "$d/cibles.json"
-          if node -e "process.exit(require('./$d/cibles.json').noms.length ? 0 : 1)"; then
-            (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json; node -e "console.log('cout_usd noms', require('./cout.json').total_cost_usd)") || true
-          else echo "Aucun nom suivi."; fi
+          if ! node -e "process.exit(require('./$d/cibles.json').noms.length ? 0 : 1)"; then echo "Aucun nom suivi."
+          elif node collecte/budget.mjs reste hebdo; then
+            (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json) || true
+            node collecte/budget.mjs noter hebdo-noms "$d/cout.json" || true
+          fi
       - name: Relecture par Opus 5.5 et publication
+        if: ${{ !cancelled() }}
         run: bash collecte/verifier-publier.sh travail
-      - name: Étiquettes de tri, puis prix, jauge et visio (citations vérifiées), nouveaux événements seulement
-        run: npx tsx collecte/etiqueter.ts && npx tsx collecte/acces.ts
 
   decouverte:
     needs: semaine
-    if: needs.semaine.outputs.zones != '[]'
+    if: ${{ !cancelled() && needs.semaine.outputs.zones != '' && needs.semaine.outputs.zones != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -84,10 +94,24 @@ jobs:
           ZONE: ${{ matrix.zone }}
         run: |
           d=travail/zone-x; mkdir -p "$d"
+          node collecte/budget.mjs reste hebdo || exit 0
           node collecte/cibles.mjs "$d/cibles.json"
-          (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json; node -e "console.log('cout_usd recherche', process.env.ZONE, require('./cout.json').total_cost_usd)") || true
+          (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json) || true
+          node collecte/budget.mjs noter hebdo-decouverte "$d/cout.json" || true
           [ -s "$d/sources.json" ] && node collecte/relire-sources.mjs --ajouter "$d/sources.json" || true
       - name: Relecture par Opus 5.5 et publication
         run: bash collecte/verifier-publier.sh travail
-      - name: Étiquettes de tri, puis prix, jauge et visio
+
+  # Une seule fois, après toutes les zones (R23) : quatre zones qui finissaient ensemble payaient quatre fois les mêmes événements.
+  etiquetage:
+    needs: [semaine, decouverte]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Étiquettes de tri, puis prix, jauge et visio (citations vérifiées), nouveaux événements seulement
         run: npx tsx collecte/etiqueter.ts && npx tsx collecte/acces.ts
