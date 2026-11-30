@@ -7,5 +7,16 @@
   "sources.desc.theses": ": las defensas de tesis en Francia, datos de la Abes bajo Licencia Abierta (fuente: theses.fr, Abes)",
   "sources.desc.echosciences": ": las agendas regionales de divulgación científica (licencia CC BY-NC-SA): conferencias, debates y cafés científicos",
   "sources.desc.hnet": ": anuncios de eventos y convocatorias en humanidades y ciencias sociales, sobre todo en Norteamérica (licencia CC BY-NC-ND)",
-  "sources.desc.clacso": ": la agenda del Consejo Latinoamericano de Ciencias Sociales"
+  "sources.desc.clacso": ": la agenda del Consejo Latinoamericano de Ciencias Sociales",
+  "sources.pays_titre": "Las {n} agendas que seguimos, en {p} países",
+  "sources.pays_chercher": "Buscar un país",
+  "sources.pays_voir": "Ver",
+  "sources.pays_n": "{n} agendas",
+  "sources.pays_choisir": "Elige un país en el mapa, en la lista o en la búsqueda para ver sus agendas.",
+  "sources.autres": "Temas y congresos internacionales",
+  "sources.carte_label": "Mapa del mundo de las agendas seguidas, por país",
+  "sources.carte_credit": "Mapa: Natural Earth, dominio público.",
+  "sources.vue_monde": "Mundo",
+  "sources.vue_europe": "Europa",
+  "sources.vue_amerique": "América del Norte"
 }

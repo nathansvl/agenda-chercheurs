@@ -7,5 +7,16 @@
   "sources.desc.theses": " : les soutenances de thèse en France, données de l'Abes sous Licence Ouverte (source : theses.fr, Abes)",
   "sources.desc.echosciences": " : les agendas régionaux de culture scientifique (licence CC BY-NC-SA) : conférences, débats et cafés des sciences",
   "sources.desc.hnet": " : les annonces d'événements et d'appels en humanités et sciences sociales, surtout en Amérique du Nord (licence CC BY-NC-ND)",
-  "sources.desc.clacso": " : l'agenda du Conseil latino-américain de sciences sociales"
+  "sources.desc.clacso": " : l'agenda du Conseil latino-américain de sciences sociales",
+  "sources.pays_titre": "Les {n} agendas suivis, dans {p} pays",
+  "sources.pays_chercher": "Chercher un pays",
+  "sources.pays_voir": "Voir",
+  "sources.pays_n": "{n} agendas",
+  "sources.pays_choisir": "Choisis un pays sur la carte, dans la liste ou dans la recherche pour voir ses agendas.",
+  "sources.autres": "Thèmes et congrès internationaux",
+  "sources.carte_label": "Carte du monde des agendas suivis, cliquable par pays",
+  "sources.carte_credit": "Carte : Natural Earth, domaine public.",
+  "sources.vue_monde": "Monde",
+  "sources.vue_europe": "Europe",
+  "sources.vue_amerique": "Amérique du Nord"
 }

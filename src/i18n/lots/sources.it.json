@@ -7,5 +7,16 @@
   "sources.desc.theses": ": le discussioni di tesi in Francia, dati dell'Abes con Licenza Aperta (fonte: theses.fr, Abes)",
   "sources.desc.echosciences": ": le agende regionali di divulgazione scientifica (licenza CC BY-NC-SA): conferenze, dibattiti e caffè scientifici",
   "sources.desc.hnet": ": annunci di eventi e call nelle scienze umane e sociali, soprattutto in Nord America (licenza CC BY-NC-ND)",
-  "sources.desc.clacso": ": l'agenda del Consiglio latinoamericano di scienze sociali"
+  "sources.desc.clacso": ": l'agenda del Consiglio latinoamericano di scienze sociali",
+  "sources.pays_titre": "Le {n} agende seguite, in {p} paesi",
+  "sources.pays_chercher": "Cerca un paese",
+  "sources.pays_voir": "Vedi",
+  "sources.pays_n": "{n} agende",
+  "sources.pays_choisir": "Scegli un paese sulla mappa, nell'elenco o nella ricerca per vederne le agende.",
+  "sources.autres": "Temi e congressi internazionali",
+  "sources.carte_label": "Mappa del mondo delle agende seguite, cliccabile per paese",
+  "sources.carte_credit": "Mappa: Natural Earth, pubblico dominio.",
+  "sources.vue_monde": "Mondo",
+  "sources.vue_europe": "Europa",
+  "sources.vue_amerique": "America del Nord"
 }

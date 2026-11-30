@@ -7,5 +7,16 @@
   "sources.desc.theses": ": PhD defences in France, Abes data under the Open Licence (source: theses.fr, Abes)",
   "sources.desc.echosciences": ": the regional science-outreach calendars (CC BY-NC-SA licence): talks, debates and science cafés",
   "sources.desc.hnet": ": announcements of events and calls in the humanities and social sciences, mostly in North America (CC BY-NC-ND licence)",
-  "sources.desc.clacso": ": the calendar of the Latin American Council of Social Sciences"
+  "sources.desc.clacso": ": the calendar of the Latin American Council of Social Sciences",
+  "sources.pays_titre": "The {n} calendars we follow, in {p} countries",
+  "sources.pays_chercher": "Search for a country",
+  "sources.pays_voir": "Show",
+  "sources.pays_n": "{n} calendars",
+  "sources.pays_choisir": "Pick a country on the map, in the list or in the search to see its calendars.",
+  "sources.autres": "Topics and international conferences",
+  "sources.carte_label": "World map of the calendars we follow, clickable by country",
+  "sources.carte_credit": "Map: Natural Earth, public domain.",
+  "sources.vue_monde": "World",
+  "sources.vue_europe": "Europe",
+  "sources.vue_amerique": "North America"
 }

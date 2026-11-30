@@ -7,5 +7,16 @@
   "sources.desc.theses": ": Disputationen in Frankreich, Daten der Abes unter offener Lizenz (Quelle: theses.fr, Abes)",
   "sources.desc.echosciences": ": die regionalen Kalender der Wissenschaftskommunikation (Lizenz CC BY-NC-SA): Vorträge, Debatten und Wissenschaftscafés",
   "sources.desc.hnet": ": Ankündigungen von Veranstaltungen und Calls in den Geistes- und Sozialwissenschaften, vor allem in Nordamerika (Lizenz CC BY-NC-ND)",
-  "sources.desc.clacso": ": der Kalender des Lateinamerikanischen Rats für Sozialwissenschaften"
+  "sources.desc.clacso": ": der Kalender des Lateinamerikanischen Rats für Sozialwissenschaften",
+  "sources.pays_titre": "Die {n} verfolgten Kalender in {p} Ländern",
+  "sources.pays_chercher": "Land suchen",
+  "sources.pays_voir": "Anzeigen",
+  "sources.pays_n": "{n} Kalender",
+  "sources.pays_choisir": "Wähle ein Land auf der Karte, in der Liste oder über die Suche, um seine Kalender zu sehen.",
+  "sources.autres": "Themen und internationale Kongresse",
+  "sources.carte_label": "Weltkarte der verfolgten Kalender, nach Land anklickbar",
+  "sources.carte_credit": "Karte: Natural Earth, gemeinfrei.",
+  "sources.vue_monde": "Welt",
+  "sources.vue_europe": "Europa",
+  "sources.vue_amerique": "Nordamerika"
 }

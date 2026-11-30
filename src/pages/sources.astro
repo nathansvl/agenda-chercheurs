@@ -3,9 +3,42 @@ import { lienHttp } from '../lib/agenda-ics';  // U9 (30/11/2026) : une source m
 import Page from '../layouts/Page.astro';
 import { pool } from '../lib/db';
 import { dateLongue } from '../i18n';
+import { normaliser } from '../lib/tri';
+import carteBrute from '../data/carte-monde.svg?raw';  // Natural Earth (domaine public), collecte/carte/generer-carte.mjs
 const { t, langue } = Astro.locals;
 const sources = (await pool('role_app').query(`select nom, url, zone, to_char(lue_le,'YYYY-MM-DD') lue from app.sources_publiques order by zone, nom`)).rows.sort((a: any, b: any) => String(a.zone ?? '').localeCompare(String(b.zone ?? ''), 'fr') || String(a.nom).localeCompare(String(b.nom), 'fr'));
-const parZone = Object.entries(Object.groupBy(sources, (s: any) => s.zone || '—'));
+// Par pays (30/11/2026, demande de Nathan : « le scroll est hyper long ») : une carte du monde cliquable et une recherche de
+// pays ; la page ne montre que les agendas du pays choisi. Le pays se lit dans la zone (« Ville, Pays ») ; une zone sans pays
+// est une ville française, sauf les quelques villes étrangères listées ; les zones thématiques vont dans « Autres ».
+const nomPays = new Intl.DisplayNames([langue, 'fr'], { type: 'region' });
+const nomPaysFr = new Intl.DisplayNames(['fr'], { type: 'region' });
+const CODES = [...carteBrute.matchAll(/id="([A-Z]{2})"/g)].map(m => m[1]);
+const parNomFr = new Map(CODES.map(c => [normaliser(nomPaysFr.of(c) ?? c), c]));
+const VILLES_ETRANGERES: Record<string, string> = { rome: 'IT', washington: 'US', oxford: 'GB', bristol: 'GB' };
+const paysDe = (zone: string) => {
+  const z = (zone ?? '').trim(), i = z.lastIndexOf(',');
+  if (i >= 0) return parNomFr.get(normaliser(z.slice(i + 1))) ?? 'AUTRES';
+  if (!z || /^th[eè]me\s*:|congr[eè]s/i.test(z)) return 'AUTRES';
+  return VILLES_ETRANGERES[normaliser(z)] ?? 'FR';
+};
+const nomDe = (c: string) => c === 'AUTRES' ? t('sources.autres') : (nomPays.of(c) ?? c);
+const parPays = new Map<string, any[]>();
+for (const x of sources) { const c = paysDe(x.zone); parPays.set(c, [...(parPays.get(c) ?? []), x]); }
+const pays = [...parPays.entries()].map(([code, liste]) => ({ code, nom: nomDe(code), n: liste.length }))
+  .sort((a, b) => (a.code === 'AUTRES' ? 1 : 0) - (b.code === 'AUTRES' ? 1 : 0) || b.n - a.n || a.nom.localeCompare(b.nom, langue));
+// Pays demandé : par code (carte, liste) ou par nom tapé dans la recherche.
+const demande = (Astro.url.searchParams.get('pays') ?? '').trim();
+const choisi = parPays.has(demande.toUpperCase()) ? demande.toUpperCase()
+  : pays.find(p => normaliser(p.nom) === normaliser(demande))?.code ?? pays.find(p => demande.length >= 2 && normaliser(p.nom).startsWith(normaliser(demande)))?.code ?? '';
+const parZone = choisi ? Object.entries(Object.groupBy(parPays.get(choisi)!, (x: any) => x.zone || '—')) : [];
+const nMax = Math.max(...pays.filter(p => p.code !== 'AUTRES').map(p => p.n), 1);
+// Carte : chaque pays qui a des agendas devient un lien, teinté selon leur nombre ; les autres restent gris.
+const carte = carteBrute.replace(/<svg [^>]*>/, '').replace('</svg>', '').replace(/<path id="([A-Z]{2})" d="([^"]*)"\/>/g, (_m: string, c: string, d: string) => {
+  const n = parPays.get(c)?.length ?? 0;
+  if (!n) return `<path class="sans" d="${d}"/>`;
+  const niveau = n >= nMax / 4 ? 3 : n >= 10 ? 2 : 1;
+  return `<a href="?pays=${c}#pays" data-pays="${c}" aria-label="${nomDe(c).replace(/"/g, '')} : ${n}"${c === choisi ? ' aria-current="true"' : ''}><title>${nomDe(c)} : ${n}</title><path class="avec n${niveau}" d="${d}"/></a>`;
+});
 // Grands agendas lus chaque jour par un programme, sans IA (collecte/*.py) : nom, adresse et nombre d'événements à venir.
 const AGENDAS = [
   { source: 'calenda', nom: 'Calenda', url: 'https://calenda.org' },
@@ -27,13 +60,83 @@ const compte = Object.fromEntries((await pool('role_app').query(`select source, 
       {AGENDAS.map(a => <li><a href={a.url} rel="noopener">{a.nom}</a>{t('sources.desc.' + a.source)} <span class="note">({t('sources.grands_n', { n: compte[a.source] ?? 0 })})</span></li>)}
     </ul>
   </section>
-  {parZone.map(([zone, liste]) => (
-    <section>
-      <h2>{zone}</h2>
-      <ul class="simple-liste">
-        {(liste as any[]).map(s => <li>{lienHttp(s.url) ? <a href={lienHttp(s.url)} rel="noopener">{s.nom || new URL(lienHttp(s.url)).hostname}</a> : (s.nom || s.url)}{s.lue && <span class="note"> ({t('sources.lue', { date: dateLongue(langue, s.lue) })})</span>}</li>)}
-      </ul>
-    </section>
-  ))}
+  <section id="pays" class="sources-pays">
+    <h2>{t('sources.pays_titre', { n: sources.length, p: pays.filter(p => p.code !== 'AUTRES').length })}</h2>
+    <form class="pays-chercher" method="get" action="/sources#pays" role="search">
+      <label for="pays-champ" class="sr">{t('sources.pays_chercher')}</label>
+      <input id="pays-champ" name="pays" list="pays-liste" autocomplete="off" placeholder={t('sources.pays_chercher')} value={choisi ? nomDe(choisi) : ''}>
+      <datalist id="pays-liste">{pays.map(p => <option value={p.nom}>{t('sources.pays_n', { n: p.n })}</option>)}</datalist>
+      <button class="bouton" type="submit">{t('sources.pays_voir')}</button>
+    </form>
+    <div class="carte-vues" role="group" aria-label={t('sources.carte_label')}>
+      <button type="button" class="bouton discret" data-vue="0 0 1000 487" aria-pressed="true">{t('sources.vue_monde')}</button>
+      <button type="button" class="bouton discret" data-vue="430 38 212 104" aria-pressed="false">{t('sources.vue_europe')}</button>
+      <button type="button" class="bouton discret" data-vue="140 70 236 115" aria-pressed="false">{t('sources.vue_amerique')}</button>
+    </div>
+    <div class="carte-monde"><svg viewBox="0 0 1000 487" role="img" aria-label={t('sources.carte_label')} set:html={carte} /></div>
+    <p class="note carte-credit">{t('sources.carte_credit')}</p>
+    <ul class="pays-puces" role="list">
+      {pays.map(p => <li><a href={`?pays=${p.code}#pays`} aria-current={p.code === choisi ? 'true' : undefined}>{p.nom} <span>{p.n}</span></a></li>)}
+    </ul>
+    {choisi ? (
+      <div class="pays-detail">
+        <h2>{nomDe(choisi)} <span class="note">{t('sources.pays_n', { n: parPays.get(choisi)!.length })}</span></h2>
+        {parZone.map(([zone, liste]) => (
+          <section>
+            <h3>{zone}</h3>
+            <ul class="simple-liste">
+              {(liste as any[]).map(s => <li>{lienHttp(s.url) ? <a href={lienHttp(s.url)} rel="noopener">{s.nom || new URL(lienHttp(s.url)).hostname}</a> : (s.nom || s.url)}{s.lue && <span class="note"> ({t('sources.lue', { date: dateLongue(langue, s.lue) })})</span>}</li>)}
+            </ul>
+          </section>
+        ))}
+      </div>
+    ) : <p class="pays-invite">{t('sources.pays_choisir')}</p>}
+  </section>
+  <script is:inline>
+    // Monde, Europe ou Amérique du Nord : le cadrage de la carte change, sans recharger la page.
+    (function () {
+      var svg = document.querySelector('.carte-monde svg'), bs = document.querySelectorAll('[data-vue]');
+      bs.forEach(function (b) { b.addEventListener('click', function () {
+        svg.setAttribute('viewBox', b.dataset.vue);
+        bs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        try { sessionStorage.setItem('aux-aguets-vue-carte', b.dataset.vue); } catch (e) {}
+      }); });
+      try { var v = sessionStorage.getItem('aux-aguets-vue-carte'); if (v) { var b = [].find.call(bs, function (x) { return x.dataset.vue === v; }); if (b) b.click(); } } catch (e) {}
+    })();
+    // Choisir un pays dans la recherche l'ouvre tout de suite, sans appuyer sur le bouton.
+    (function () {
+      var c = document.getElementById('pays-champ'), l = document.getElementById('pays-liste');
+      if (!c || !l) return;
+      c.addEventListener('change', function () {
+        var v = c.value.trim().toLowerCase();
+        for (var o of l.options) if (o.value.toLowerCase() === v) { c.form.submit(); return; }
+      });
+    })();
+  </script>
+  <style is:global>
+    .sources-pays { margin-block-start: 32px; }
+    .sources-pays:focus { outline: none; }  /* focus posé par focus.js après le clic sur un pays : pas de cadre autour de toute la section */
+    .pays-chercher { display: flex; gap: 8px; max-inline-size: 520px; margin-block: 12px 16px; }
+    .pays-chercher input { flex: 1 1 auto; min-inline-size: 0; min-block-size: 44px; font: inherit; padding-inline: 12px; border: 2px solid var(--champ, var(--encre)); background: var(--carte); color: var(--encre); }
+    .pays-chercher .bouton { margin: 0; min-block-size: 44px; }
+    .carte-vues { display: flex; gap: 6px; flex-wrap: wrap; margin-block-end: 8px; }
+    .carte-vues .bouton { margin: 0; min-block-size: 40px; }
+    .carte-vues .bouton[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+    .carte-monde svg { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 1000 / 487; }
+    .carte-monde path { stroke: var(--papier); stroke-width: .5; vector-effect: non-scaling-stroke; }
+    .carte-monde path.sans { fill: var(--filet); }
+    /* Une seule teinte pour les pays suivis (le dégradé tirait vers l'olive) ; le nombre est dans la liste et au survol. */
+    .carte-monde path.avec { fill: var(--surligneur); stroke: color-mix(in srgb, var(--surligneur) 60%, var(--encre)); }
+    .carte-monde a:hover path, .carte-monde a:focus-visible path { fill: var(--encre); }
+    .carte-monde a[aria-current] path { fill: var(--encre); }
+    .carte-monde a:focus-visible { outline: none; }
+    .carte-credit { margin-block: 4px 16px; font-size: .75rem; }
+    .pays-puces { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 24px; padding: 0; }
+    .pays-puces a { display: inline-flex; gap: 6px; align-items: center; min-block-size: 36px; padding: 4px 10px; background: var(--filet); color: var(--encre); text-decoration: none; font-weight: 600; font-size: .875rem; }
+    .pays-puces a span { font-weight: 400; opacity: .75; font-variant-numeric: tabular-nums; }
+    .pays-puces a[aria-current] { background: var(--encre); color: var(--papier); }
+    .pays-detail h3 { margin-block: 20px 6px; }
+    .pays-invite { font-weight: 600; }
+  </style>
   <p><a href="/signaler?source">{t('sources.signaler')}</a></p>
 </Page>
