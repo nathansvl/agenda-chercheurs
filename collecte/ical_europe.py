@@ -1,7 +1,12 @@
 """Collecte des agendas publics d'universités et d'instituts européens publiés en iCal (.ics) ou en JSON ouvert, sans IA.
 La liste des flux est dans collecte/ical_europe.json :
   [{"url": "...", "nom": "...", "ville": "...", "pays": "GB", "format": "ics", "nature": "recherche", "langue": "en"}]
-  format : "ics" (défaut), "tribe" (WordPress The Events Calendar, /wp-json/tribe/events/v1/events) ou "localist" (/api/2/events) ;
+  format : "ics" (défaut), "tribe" (WordPress The Events Calendar, /wp-json/tribe/events/v1/events), "localist" (/api/2/events),
+           ou un des formats RSS, Atom et JSON de collecte/flux_ouverts.py : "rss", "ethz", "memento", "wp-events", "infoclio", "arthist" ;
+  droits : "reserves" quand les mentions légales du site réservent les droits : faits et lien seulement (resume et texte_source vides) ;
+  groupe : nom commun à plusieurs flux d'un même agenda (Innsbruck publie un flux Atom par mois), pour les doublons et les identifiants ;
+  cat_ecartees : catégories de la source à écarter (sport, visites guidées...) ; options propres aux lecteurs RSS : date_de,
+  titres_jsonld, lieu_colle (voir collecte/flux_ouverts.py) ; infoclio : rss (flux des descriptions) ;
   nature : "recherche" (agenda de recherche, tout est gardé sauf la vie pratique) ou "mixte" (on ne garde que ce qui
   se dit séminaire, conférence, colloque, soutenance... dans la langue de l'agenda) ;
   langue : langue par défaut des annonces (sinon devinée sur le texte).
@@ -14,6 +19,7 @@ import datetime as dt, hashlib, html, json, os, re, sys, time, urllib.parse
 from zoneinfo import ZoneInfo
 from poli import Poli, TropDeRequetes, nettoyer, dans_un_an, deux_phrases
 from pays_europe import code_pays
+import flux_ouverts
 
 try:
     from dateutil.rrule import rrulestr   # présent sur le PC et dans l'image GitHub (python-dateutil) ; sinon séries ignorées
@@ -50,8 +56,34 @@ PRATIQUE = re.compile(r'(?i)open day|tag der offenen|\bcareers?\b|karriere|job f
                       r'cancel+ed|abgesagt|annulé|annullato|cancelado|postponed|verschoben|ausschuss|\bsitzung|gremium|assemblea|'
                       r'committee meeting|board meeting|bewerbung|führungskompetenz|internal meeting|group meeting|\bweekly meeting|'
                       r'berufseinst|career[- ]service|selbstmanagement|zeitmanagement|weiterbildung|fortbildung|'
-                      r'schulung|\btrainings?\b|im-studium|/verwaltung|personalentwicklung|studienberatung|studieninfo')
+                      r'schulung|\btrainings?\b|im-studium|/verwaltung|personalentwicklung|studienberatung|studieninfo|'
+                      r'blutspend|\bap[ée]ro\b|sprachtreff|sprachcaf|language caf|filmclub|schreibtreff|run club|bewegungseinheit|'
+                      r'company insights|campusluft|festakt|verabschiedung|führung durch|lgbtqia\+? lunch|hoodie day|cycling workshop|information session|repair caf|food day|guided tour|stadtführung')
 ENLIGNE = re.compile(r'(?i)\b(online|virtual|zoom|teams|webex|webinar|livestream|digital|en ligne|in linea|en línea)\b')
+
+
+class PoliRfc(Poli):
+    """Comme Poli, mais un robots.txt en 401 vaut « pas de règle », comme le dit la RFC 9309 (2.3.1.3, tout 4xx),
+    là où Poli le prend pour une interdiction : idapps.ethz.ch (API de l'agenda ETH) répond 401 sur /robots.txt.
+    Une page HTML servie à la place du robots.txt (redirection vers l'accueil, uni.lu) vaut aussi « pas de règle ».
+    Un 429, un 5xx ou une panne réseau restent une interdiction pour ce passage."""
+    def _robots(self, site):
+        if site not in self.robots:
+            import urllib.request, urllib.error, urllib.robotparser
+            from poli import UA
+            rp = urllib.robotparser.RobotFileParser()
+            try:
+                self._attendre(site)
+                with self.ouvreur.open(urllib.request.Request(site + '/robots.txt', headers={'User-Agent': UA}), timeout=30) as r:
+                    corps = r.read().decode('utf-8', 'replace')
+                    rp.parse([] if '<html' in corps[:2000].lower() else corps.splitlines())
+            except urllib.error.HTTPError as e:
+                # par prudence, seul 401 s'ajoute à 404 et 410 : un 403 peut être un blocage voulu des robots
+                rp.parse([] if e.code in (401, 404, 410) else ['User-agent: *', 'Disallow: /'])
+            except Exception:
+                rp.parse(['User-agent: *', 'Disallow: /'])
+            self.robots[site] = rp
+        return self.robots[site]
 
 
 def arg(nom, defaut=None):
@@ -78,7 +110,7 @@ def propriete(l):
 
 
 def valeur(v):
-    return v.replace('\\n', '\n').replace('\\N', '\n').replace('\\,', ',').replace('\\;', ';').replace('\\\\', '\\')
+    return v.replace('\\n', '\n').replace('\\N', '\n').replace('\\,', ',').replace('\\;', ';').replace('\\"', '"').replace('\\\\', '\\')
 
 
 def instant(v, params, fuseau_flux):
@@ -266,14 +298,17 @@ def convertir(f, e, aujourdhui):
     cats = ' '.join(e.get('cat') or [])
     if not titre or e.get('statut') == 'CANCELLED': return None
     if PRATIQUE.search(titre) or PRATIQUE.search(cats) or PRATIQUE.search(e.get('url') or ''): return None
+    if set(e.get('cat') or []) & set(f.get('cat_ecartees') or []): return None   # catégories de la source écartées (sport, visites...)
     if f.get('nature', 'mixte') != 'recherche' and not RECHERCHE.search(titre + ' ' + cats): return None
     debut, fin = e['debut'], e.get('fin')
     date = debut.strftime('%Y-%m-%d')
     date_fin = fin.strftime('%Y-%m-%d') if fin and fin.date() > debut.date() else None
-    if not (dans_un_an(date, aujourdhui) or (date_fin or '') >= aujourdhui >= date): return None
+    limite = e.get('date_limite')
+    if not (dans_un_an(date, aujourdhui) or (date_fin or '') >= aujourdhui >= date or (limite and dans_un_an(limite, aujourdhui))): return None
     if date_fin and (fin.date() - debut.date()).days > 60: return None   # « événement » de plusieurs mois : exposition ou semestre
     lieu = re.sub(r'\s+', ' ', e.get('lieu') or '').strip()
     en_ligne = bool(ENLIGNE.search(lieu)) and not re.search(r'(?i)hybrid', lieu + ' ' + titre) or e.get('experience') == 'virtual'
+    if e.get('en_ligne') is not None: en_ligne = bool(e['en_ligne'])   # le lecteur le sait (champ « online » de la source)
     lien = e.get('url') or ''
     talk = re.fullmatch(r'TALK(\d+)@talks\.cam\.ac\.uk', e.get('uid') or '')
     if talk: lien = f'https://talks.cam.ac.uk/talk/index/{talk.group(1)}'   # page de l'exposé, le flux ne donne pas d'URL
@@ -284,20 +319,23 @@ def convertir(f, e, aujourdhui):
     ville = '' if en_ligne else (e.get('ville_lieu') or f.get('ville', ''))
     if e.get('pays_lieu') and code_pays(e['pays_lieu']) != '??': pays = code_pays(e['pays_lieu'])
     uid = e.get('uid') or titre
-    ident = 'icaleu-' + hashlib.sha1(f"{f['url']}|{uid}|{date}".encode('utf-8')).hexdigest()[:14]
+    ident = e.get('ident') or 'icaleu-' + hashlib.sha1(f"{f.get('groupe') or f['url']}|{uid}|{date}".encode('utf-8')).hexdigest()[:14]
     r = {
-        'id': ident, 'titre': titre[:300], 'type': genre(titre + ' ' + cats), 'date': date,
+        'id': ident, 'titre': titre[:300], 'type': e.get('type') or genre(titre + ' ' + cats), 'date': date,
         'heure': '' if e['journee'] or debut.strftime('%H:%M') == '00:00' else debut.strftime('%H:%M'),
-        'fin': '' if e['journee'] or not fin or date_fin or fin.strftime('%H:%M') in ('23:59', '00:00') else fin.strftime('%H:%M'),
+        'fin': '' if e['journee'] or not fin or date_fin or fin.strftime('%H:%M') in ('23:59', '00:00', debut.strftime('%H:%M')) else fin.strftime('%H:%M'),
         'lieu': '' if en_ligne else lieu[:200], 'ville': ville, 'pays': pays, 'en_ligne': en_ligne,
-        'intervenants': (intervenants(desc) or orateur_titre(titre, talk))[:300],
+        'intervenants': (e.get('intervenants') or intervenants(desc) or orateur_titre(titre, talk))[:300],
         'resume': resume(re.sub(r'^\s*(?:https?://\S+\s*)+', '', desc), ligne_intervenants(desc)),
-        'langue': langue_de(titre + ' ' + desc, f.get('langue') or LANGUE_PAYS.get(pays, 'en')),
+        'langue': e.get('langue') or langue_de(titre + ' ' + desc, f.get('langue') or LANGUE_PAYS.get(pays, 'en')),
         'disciplines': [c for c in (e.get('cat') or [])][:6], 'themes': [], 'lien': lien, 'source_url': f['url'],
         'source': 'ical-europe', 'verifie_par': 'ical-europe', 'verifie_le': aujourdhui,
-        'texte_source': '\n'.join(filter(None, [f.get('nom', ''), titre, debut.isoformat(), fin.isoformat() if fin else '', lieu, cats, lien, desc]))[:8000],
+        'texte_source': '\n'.join(filter(None, [f.get('nom', ''), e.get('citation', ''), titre, debut.isoformat(), fin.isoformat() if fin else '',
+                                                lieu, cats, e.get('organisateur', ''), lien, desc]))[:8000],
     }
+    if f.get('droits') == 'reserves': r['resume'] = ''; r['texte_source'] = ''   # mentions légales : droits réservés, faits et lien seulement
     if date_fin: r['date_fin'] = date_fin
+    if limite: r['date_limite'] = limite
     if e.get('experience') == 'hybrid' or re.search(r'(?i)hybrid', lieu):
         r['visio'] = True; r['visio_citation'] = lieu or 'hybrid'
     elif en_ligne:
@@ -313,7 +351,7 @@ def main():
     deja = set(open(arg('--deja'), encoding='utf-8').read().split()) if arg('--deja') else set()
     flux = json.load(open(arg('--flux', os.path.join(ICI, 'ical_europe.json')), encoding='utf-8'))
     if arg('--seul'): flux = [f for f in flux if re.search(arg('--seul'), f['url'] + ' ' + f.get('nom', ''), re.I)]
-    poli = Poli(delai=1.0)
+    poli = PoliRfc(delai=1.0)
     aujourdhui = time.strftime('%Y-%m-%d')
     resultats, bilan, vus = [], [], set()
     for f in flux:
@@ -323,6 +361,13 @@ def main():
             fmt = f.get('format', 'ics')
             if fmt == 'tribe': bruts = evenements_tribe(poli, f['url'], fuseau_flux)
             elif fmt == 'localist': bruts = evenements_localist(poli, f['url'], fuseau_flux)
+            elif fmt == 'rss': bruts = flux_ouverts.evenements_rss(poli, f, fuseau_flux)
+            elif fmt == 'ethz': bruts = flux_ouverts.evenements_ethz(poli, f, fuseau_flux)
+            elif fmt == 'memento': bruts = flux_ouverts.evenements_memento(poli, f, fuseau_flux)
+            elif fmt == 'wp-events': bruts = flux_ouverts.evenements_wp(poli, f, fuseau_flux)
+            elif fmt == 'infoclio':
+                bruts = flux_ouverts.evenements_infoclio(poli, f, fuseau_flux, lambda t: evenements_ics(t, fuseau_flux, maintenant))
+            elif fmt == 'arthist': bruts = flux_ouverts.evenements_arthist(poli, f, fuseau_flux, deja)
             else:
                 texte, _ = poli.lire(f['url'], conditionnel=False)
                 if not texte or 'BEGIN:VCALENDAR' not in texte[:2000].upper():
@@ -336,9 +381,12 @@ def main():
         for e in bruts:
             r = convertir(f, e, aujourdhui)
             if not r or r['id'] in deja or r['id'] in vus: continue
-            cle = (f['url'], re.sub(r'\W+', '', r['titre'].lower()), r['date'])   # même annonce publiée deux fois dans le flux
+            cle = (f.get('groupe') or f['url'], re.sub(r'\W+', '', r['titre'].lower()), r['date'])   # même annonce publiée deux fois
             if cle in vus: continue
+            cle2 = (f.get('groupe'), e['doublon']) if f.get('groupe') and e.get('doublon') else None   # traductions d'une annonce
+            if cle2 and cle2 in vus: continue
             vus.add(r['id']); vus.add(cle); resultats.append(r); gardes += 1
+            if cle2: vus.add(cle2)
         bilan.append((f.get('nom', f['url']), f'{gardes} gardés sur {len(bruts)}'))
     json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     for nom, etat in bilan: print(f'  {nom} : {etat}')
