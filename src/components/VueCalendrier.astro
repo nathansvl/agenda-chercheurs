@@ -6,15 +6,15 @@ import Evenement from './Evenement.astro';
 import { aujourdhui, jourPlus, estEcheance, dansLeCalendrier, type Trie } from '../lib/tri';
 import { dateLongue, nomMois as nomMoisI18n, moisCourt } from '../i18n';
 
-interface Props { evenements: Trie[]; retour: string; }
-const { evenements, retour } = Astro.props;
+interface Props { evenements: Trie[]; retour: string; loin?: boolean; }
+const { evenements, retour, loin: avecLoin = false } = Astro.props;
 const { t, langue } = Astro.locals;
 
 // R36 (30/11/2026) : date du jour à Paris, pas en UTC.
 const ajd = aujourdhui();
 // Tout ce que montre la liste ; les événements lointains seulement si la personne les a enregistrés.
 // R34 (30/11/2026) : même fonction que le nombre annoncé au-dessus de la vue (agenda.astro).
-const tous = evenements.filter(dansLeCalendrier);
+const tous = evenements.filter(e => dansLeCalendrier(e) || (avecLoin && e.zone === 'loin'));
 
 const plus = jourPlus;
 // R32 (30/11/2026) : les flèches de mois gardent le sujet, le type, la recherche et les filtres choisis.

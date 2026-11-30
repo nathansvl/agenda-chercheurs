@@ -63,7 +63,7 @@ const rien = !loin.length && !parType.length && !parFormat.length && !parGratuit
           <input type="hidden" name="temps" value={tempsPropose}>
           <input type="hidden" name="retour" value={retour}>
           <button class="bouton" type="submit">{t('vide.elargir', { temps: dureeLisible(tempsPropose, t) })}</button>
-          <a href="/agenda?vue=loin">{t('vide.voir_loin')}</a>
+          <a href="/agenda?loin=1">{t('vide.voir_loin')}</a>
         </form>
       )}
       <ol class="frise">{voir(loin).map(e => <Evenement e={e} retour={retour} />)}</ol>

@@ -15,7 +15,7 @@ interface Props { evenements: Trie[]; profil: Profil; }
 const { evenements, profil } = Astro.props;
 const { t, langue, user } = Astro.locals;
 
-const lien = (e: Trie) => `/agenda?vue=${e.zone === 'loin' ? 'loin' : 'liste'}#e-${encodeURIComponent(e.id)}`;
+const lien = (e: Trie) => `/agenda${e.zone === 'loin' ? '?loin=1' : ''}#e-${encodeURIComponent(e.id)}`;
 const places = evenements.filter(e => e.lat != null && e.lon != null && !e.en_ligne);
 const enLigne = evenements.filter(e => e.zone !== 'loin' && e.en_ligne).length;
 const aDepart = profil.depart_lat != null && profil.depart_lon != null;

@@ -275,5 +275,7 @@
   "soutenir.bouton": "Donate",
   "soutenir.note": "Card payment on the secure Stripe page. No account needed.",
   "soutenir.merci": "Thank you for your support!",
-  "mail.lundi.don": "Donate"
+  "mail.lundi.don": "Donate",
+  "agenda.inclure_loin": "Include events more than {h} away",
+  "agenda.loin_titre": "More than {h} away"
 }

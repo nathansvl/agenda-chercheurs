@@ -275,5 +275,7 @@
   "soutenir.bouton": "Fai una donazione",
   "soutenir.note": "Pagamento con carta sulla pagina sicura di Stripe. Nessun account da creare.",
   "soutenir.merci": "Grazie per il tuo sostegno!",
-  "mail.lundi.don": "Fai una donazione"
+  "mail.lundi.don": "Fai una donazione",
+  "agenda.inclure_loin": "Includi eventi a più di {h}",
+  "agenda.loin_titre": "A più di {h} di viaggio"
 }

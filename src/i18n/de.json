@@ -275,5 +275,7 @@
   "soutenir.bouton": "Spenden",
   "soutenir.note": "Kartenzahlung auf der sicheren Seite von Stripe. Kein Konto nötig.",
   "soutenir.merci": "Danke für deine Unterstützung!",
-  "mail.lundi.don": "Spenden"
+  "mail.lundi.don": "Spenden",
+  "agenda.inclure_loin": "Veranstaltungen mehr als {h} entfernt einbeziehen",
+  "agenda.loin_titre": "Mehr als {h} entfernt"
 }

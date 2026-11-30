@@ -18,7 +18,11 @@ import { disciplinesDe } from '../lib/ponts';
 
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
-const vue = ['liste', 'calendrier', 'carte', 'loin'].includes(Astro.url.searchParams.get('vue') ?? '') ? Astro.url.searchParams.get('vue')! : 'liste';
+// 30/11/2026 (choix de Nathan) : « Loin mais pour toi » n'est plus une vue mais une bascule (loin=1) qui ajoute les
+// événements au-delà du trajet à la liste et au calendrier ; l'ancienne adresse vue=loin y mène encore.
+const vueParam = Astro.url.searchParams.get('vue') ?? '';
+const avecLoin = Astro.url.searchParams.get('loin') === '1' || vueParam === 'loin';
+const vue = ['liste', 'calendrier', 'carte'].includes(vueParam) ? vueParam : 'liste';
 const avecEcartes = Astro.url.searchParams.has('ecartes');
 // F08 : les filtres choisis (f=1) sont mémorisés dans un cookie et repris au retour sur l'agenda.
 let memo: { format?: string; gratuit?: boolean } = {};
@@ -119,6 +123,7 @@ const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin').sort((a,
 const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
 const sansLieu = base.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
 const loin = evenements.filter(e => e.zone === 'loin');
+const loinListe = base.filter(e => e.zone === 'loin');
 const dans30 = jourPlus(ajd, 30);
 // R15 (30/11/2026) : urgent = date limite entre aujourd'hui et dans 30 jours (les appels clos sont déjà écartés par le tri).
 const echeancesUrgentes = echeances.some(e => !!e.date_limite && e.date_limite >= ajd && e.date_limite <= dans30);
@@ -169,19 +174,18 @@ const dessine = (e: Trie) => { const m = e.minutesMax ?? e.minutes; return profi
 const surCarte = (e: Trie) => (e.zone !== 'sans_lieu' || estEcheance(e) || e.raisons.some(r => r.genre === 'personne'))
   && e.lat != null && e.lon != null && !e.en_ligne && dessine(e);
 /** Ce que la vue affichée montre : sert au nombre au-dessus des résultats ET aux pastilles des sujets (R34, R35). */
-const dansLaVue: (e: Trie) => boolean = vue === 'loin' ? (e => e.zone === 'loin') : vue === 'carte' ? surCarte
-  : vue === 'calendrier' ? dansLeCalendrier : dansLaListe;
+const avecLesLoin = (f: (e: Trie) => boolean) => avecLoin ? (e: Trie) => f(e) || e.zone === 'loin' : f;
+const dansLaVue: (e: Trie) => boolean = vue === 'carte' ? surCarte
+  : vue === 'calendrier' ? avecLesLoin(dansLeCalendrier) : avecLesLoin(dansLaListe);
 const compteVue = (liste: Trie[]) => liste.filter(dansLaVue).length;
 const nbVue = q && vue === 'liste' ? trouves.length : compteVue(evenements);
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
 const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNb + '_1') : t(cleNb + '_n', { n: nbVue });
 // A33 : en montrant les écartés, ceux d'une autre vue sont signalés avec un lien vers elle (« Écartés (1) » ne paraît plus faux).
-const zoneVue = (e: Trie) => e.zone === 'loin' ? 'loin' : 'liste';
-const ecartesAilleurs = avecEcartes && (vue === 'liste' || vue === 'loin')
-  ? evenements.filter(e => e.avis === 'pas_pour_moi' && zoneVue(e) !== vue).length : 0;
-const vueEcartesAilleurs = vue === 'liste' ? 'loin' : 'liste';
-const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')], ['carte', t('agenda.vue.carte')], ['loin', t('fiche.vue_loin', { n: loin.length })]];
+const ecartesAilleurs = avecEcartes && vue === 'liste' && !avecLoin
+  ? evenements.filter(e => e.avis === 'pas_pour_moi' && e.zone === 'loin').length : 0;
+const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')], ['carte', t('agenda.vue.carte')]];
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
   {bienvenue && (
@@ -283,6 +287,10 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
           {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}><span>{t('etiq.' + x)}</span> <span class="nb-sujet">{n}</span></a></li>)}
         </ul>
       )}
+      {vue !== 'carte' && (loin.length > 0 || avecLoin) && (
+        <p class="bascule-loin" data-maj="bascule-loin"><a href={lienAgenda({ loin: avecLoin ? null : '1', vue: vueParam === 'loin' ? null : vueParam || null })} data-nav-agenda role="checkbox" aria-checked={avecLoin ? 'true' : 'false'}>
+          <span class="case" aria-hidden="true"></span><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet">{loin.length}</span></span></a></p>
+      )}
       <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet>
         <input type="hidden" name="retour" value={lienSujet('')}>
         <input type="hidden" name="filtrer" value="1">
@@ -330,7 +338,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   </div>
   <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNb + '_1')} data-nb-n={t(cleNb + '_n')}>{texteNb}</p>
   <div data-maj="bandeau-ecartes">{avecEcartes && <p class="message bandeau-ecartes">{t('fiche.bandeau_ecartes')} <a href={lienAgenda({ ecartes: null })} data-nav-agenda>{t('fiche.cacher_ecartes')}</a>
-    {ecartesAilleurs > 0 && <> {t('fiche.ecartes_ailleurs', { n: ecartesAilleurs })} <a href={lienAgenda({ vue: vueEcartesAilleurs, mois: null, ecartes: '1' })} data-nav-agenda>{vueEcartesAilleurs === 'loin' ? t('fiche.vue_loin', { n: loin.length }) : t('agenda.vue.liste')}</a></>}</p>}</div>
+    {ecartesAilleurs > 0 && <> {t('fiche.ecartes_ailleurs', { n: ecartesAilleurs })} <a href={lienAgenda({ loin: '1', ecartes: '1' })} data-nav-agenda>{t('fiche.vue_loin')}</a></>}</p>}</div>
   {evtEcarte && (
     <div class="message ok" id="annonce-ecart" role="status" tabindex="-1" data-focus>
       <form method="post" action="/api/avis" class="barre-ecarte-form">
@@ -407,29 +415,26 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
         </section>
       )}
       {/* 30/11/2026 (Nathan : plus de « loin » que d'événements dans son agenda, déroutant) : l'onglet n'a plus de nombre, la liste finit par cette ligne. */}
-      {loin.length > 0 && <p class="note plus-loin-indice"><a href={lienVue('loin')} data-nav-agenda>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
+      {avecLoin && loinListe.length > 0 && (
+        <section class="mois section-loin" hidden={toutCache(loinListe)}>
+          <h2>{t('agenda.loin_titre', { h: dureeMax })}</h2>
+          {cercles.map(cl => {
+            const liste = loinListe.filter(e => e.cercle === cl).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
+            return liste.length > 0 && (<>
+              <h3 class="sous-cercle" hidden={toutCache(liste)}>{t('agenda.cercle.' + cl)}</h3>
+              <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+            </>);
+          })}
+        </section>
+      )}
+      {!avecLoin && loin.length > 0 && <p class="note plus-loin-indice"><a href={lienAgenda({ loin: '1' })} data-nav-agenda>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
     </>
   )}
 
-  {vue === 'calendrier' && <VueCalendrier evenements={evenements} retour={retour} />}
+  {vue === 'calendrier' && <VueCalendrier evenements={evenements} retour={retour} loin={avecLoin} />}
 
   {vue === 'carte' && <VueCarte evenements={evenements} profil={profil} />}
 
-  {vue === 'loin' && (
-    <>
-      <p class="chapeau">{t('agenda.loin_intro')}</p>
-      {loin.length === 0 && <p class="vide">{t('agenda.vide')}</p>}
-      {cercles.map(cl => {
-        const liste = loin.filter(e => e.cercle === cl).sort((a, b) => b.score - a.score);
-        return liste.length > 0 && (
-          <section class="mois">
-            <h2 class="titre-mois">{t('agenda.cercle.' + cl)}</h2>
-            <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
-          </section>
-        );
-      })}
-    </>
-  )}
 
   </div>
   <Question fonction={`agenda-${vue}`} libelle={t('fiche.question_agenda')} />
