@@ -1,0 +1,8 @@
+---
+// Logo et nom (en-tête, colonne d'application, en-tête du téléphone).
+import Logo from './Logo.astro';
+import { NOM } from '../lib/marque';
+const { t, langue } = Astro.locals;
+const sens = langue === 'fr' ? '' : t('marque.sens');
+---
+<Logo /><span class="marque-texte">{NOM}{sens && <span class="marque-sens" lang={langue}>{sens}</span>}</span>

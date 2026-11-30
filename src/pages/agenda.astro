@@ -251,6 +251,16 @@ const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNb + '_1') : 
 const ecartesAilleurs = avecEcartes && vue === 'liste' && !avecLoin
   ? evenements.filter(e => e.avis === 'pas_pour_moi' && e.zone === 'loin').length : 0;
 const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')], ['carte', t('agenda.vue.carte')]];
+// Mise en page L2, L5 à L7 (30/11/2026) : les filtres rangés dans le panneau et actifs sont comptés sur le bouton « Menu ».
+(Astro.locals as any).filtresPanneau = [format !== profil.format, gratuit, !!typeFiltre, avecLoin].filter(Boolean).length;
+// Les sujets et personnes suivies : liste dans le panneau, et sur téléphone et tablette rangée au-dessus de la liste.
+const pastilles = [
+  { cle: '', libelle: t('sujets_agenda.tous'), lien: lienSujet(''), personne: false, n: null as number | null, actif: !sujetFiltre },
+  ...interets.map(i => ({ cle: `${i.genre}:${normaliser(i.libelle)}`, libelle: i.libelle, lien: lienSujet(i.libelle), personne: i.genre === 'personne',
+    n: nbInteret(i) as number | null, actif: !!sujetFiltre && normaliser(sujetFiltre.libelle) === normaliser(i.libelle) })),
+];
+const icoPersonne = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>';
+const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1') : t('menu.voir_n', { n: nbVue });
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
   {bienvenue && (
@@ -348,7 +358,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     var etapes=[]; try{ etapes=JSON.parse(etape.dataset.etapes||'[]'); }catch(e){}
     var fin=a.querySelector('.l-fin'), plusL=a.querySelector('.l-plus');
     // Les yeux : ceux de l'écran recopient chaque image du logo de l'en-tête, animé par mouvement.js (window.AuxYeux).
-    var source=document.querySelector('.marque-site svg.logo'), copie=a.querySelector('.analyse-yeux svg');
+    var source=[].slice.call(document.querySelectorAll('.marque-site svg.logo')).filter(function(x){return x.getClientRects().length;})[0]||document.querySelector('.marque-site svg.logo'), copie=a.querySelector('.analyse-yeux svg');
     window.__analyseImages=0; var miroir=source&&copie?new MutationObserver(function(){ copie.innerHTML=source.innerHTML; window.__analyseImages++; }):null;
     if(miroir) miroir.observe(source,{childList:true});
     var DUREE=4000;
@@ -376,6 +386,10 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
       anim(fin,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{d:420,delay:3300});
       if(plusL) anim(plusL,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{d:420,delay:3420});
       plus(3300,function(){ if(stop){ stop(); stop=null; } if(window.AuxYeux&&window.AuxYeux.curieux) window.AuxYeux.curieux(); });
+      // Fluidité de la sortie (mesuré : 6 images à 33 ms au départ de l'agenda) : l'écran et les blocs de l'agenda passent
+      // sur leur propre calque une seconde avant, pendant que l'écran les cache encore, pour que rien ne soit peint à la sortie.
+      plus(2600,function(){ a.style.willChange='transform, opacity'; var mn=document.getElementById('contenu'), MM=window.AuxMouvement;
+        if(mn&&MM&&MM.blocs) MM.blocs(mn).forEach(function(el){ el.style.willChange='transform, opacity'; el.style.opacity='0'; el.style.transform='translateY(16px)'; }); });
     }
       minuteurs.push(setTimeout(finir,DUREE));
     }
@@ -390,12 +404,13 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
       var x=anim(a,reduit?[{opacity:1},{opacity:0}]:[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-24px)'}],{d:reduit?200:360,fill:'forwards'});
       // L'agenda arrive en fondu et en montée pendant que l'écran s'en va (geste de navigation MO8).
       var main=document.getElementById('contenu'), M=window.AuxMouvement;
-      if(main&&M&&M.blocs&&!reduit) M.blocs(main).forEach(function(el,i){ anim(el,[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{d:420,delay:80+Math.min(i,5)*50,fill:'backwards'}); });
+      if(main&&M&&M.blocs) M.blocs(main).forEach(function(el,i){ var x2=reduit?null:anim(el,[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{d:420,delay:80+Math.min(i,5)*50,fill:'backwards'});
+        var rendre=function(){ el.style.opacity=''; el.style.transform=''; el.style.willChange=''; }; if(x2){ el.style.opacity=''; el.style.transform=''; x2.onfinish=x2.oncancel=function(){ el.style.willChange=''; }; } else rendre(); });
       if(x) x.onfinish=partir; else partir();
     }
     a.addEventListener('click',finir); addEventListener('keydown',function(){ finir(); },{once:true});
   })();`}></script>}
-  <h1>{t('agenda.titre')}</h1>
+  <h1 class="sr">{t('agenda.titre')}</h1>
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
     {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
     {passesOnb.length > 0 && <>{' '}<a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`}>{t('onb.ouvrir_reglages')}</a></>}</p>}
@@ -414,87 +429,32 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
     </aside>
   )}
   <script is:inline src="/installer.js" defer data-hors-ligne-titre={t('hors_ligne.titre')} data-hors-ligne-texte={t('hors_ligne.texte')} data-hors-ligne-bouton={t('hors_ligne.bouton')}></script>
+  {/* Téléphone et tablette (L5) : les sujets restent sur la page, en rangée qui défile au pouce ; sur ordinateur, ils sont dans la colonne de gauche. */}
+  <div class="sujets-rangee" role="group" aria-label={t('sujets_agenda.titre')}>
+    <ul role="list" data-maj="sujets-rangee">
+      {pastilles.map(x => <li><a href={x.lien} data-nav-agenda data-cle={x.cle} class={x.n === 0 ? 'sans-resultat' : undefined} aria-current={x.actif ? 'true' : undefined}>
+        {x.personne && <Fragment set:html={icoPersonne} />}<span>{x.libelle}</span>{x.n !== null && <> <span class="nb-sujet">{x.n}</span></>}</a></li>)}
+    </ul>
+  </div>
+  <div class="barre-liste">
+    <label class="recherche-agenda"><span class="sr">{t('agenda2.chercher')}</span>
+      <input type="search" name="q" form="filtres-agenda" value={q} placeholder={t('agenda2.chercher_exemple')} maxlength="80" enterkeyhint="search">
+    </label>
+    <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
+      <ul class="vues" role="list">
+        {VUES.map(([v, libelle]) => (
+          <li><a href={lienVue(v)} aria-current={vue === v ? 'page' : undefined} data-nav-agenda data-maj={`vue-${v}`}>{libelle}</a></li>
+        ))}
+      </ul>
+    </nav>
+    <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNb + '_1')} data-nb-n={t(cleNb + '_n')}>{texteNb}</p>
+  </div>
   <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre)}>
     {t('agenda2.filtres_actifs', { liste: [format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : '', typeFiltre ? t('type.' + typeFiltre) : ''].filter(Boolean).join(', ') })}
     {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null })}>{t('agenda2.retirer_filtres')}</a>
   </p>
   {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}</p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
-  {(
-  <aside class="mail-semaine" data-mail-semaine>
-    <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10"/><path d="M1.5 3.5 8 9l6.5-5.5"/></svg>
-    <p>{profil.recevoir_mail
-      ? <><strong>{t('mail_semaine.titre', { jour: jourMail })}</strong> {t('mail_semaine.texte')} <a href="/reglages#mail">{t('mail_semaine.regler')}</a></>
-      : <><strong>{t('mail_semaine.titre_off')}</strong> {t('mail_semaine.texte_off')} <a href="/reglages#mail">{t('mail_semaine.activer')}</a></>}</p>
-    <button type="button" class="mail-semaine-fermer" data-fermer-mail aria-label={t('mail_semaine.fermer')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-  </aside>
-  <script is:inline>try{if(localStorage.getItem('aux-aguets-mail-vu')&&!location.search.includes('bienvenue'))document.querySelector('[data-mail-semaine]').hidden=true}catch(e){}</script>
-    <section class="tri-sujets" aria-label={t('sujets_agenda.titre')}>
-      <ul class="sujets-agenda" role="list" data-maj="sujets-agenda">
-        <li><a href={lienSujet('')} data-nav-agenda data-cle="" aria-current={!sujetFiltre ? 'true' : undefined}>{t('sujets_agenda.tous')}</a></li>
-        {interets.map(i => {
-          const n = nbInteret(i);
-          return <li><a href={lienSujet(i.libelle)} data-nav-agenda data-cle={`${i.genre}:${normaliser(i.libelle)}`} class={n === 0 ? 'sans-resultat' : undefined} aria-current={sujetFiltre && normaliser(sujetFiltre.libelle) === normaliser(i.libelle) ? 'true' : undefined}>
-            {i.genre === 'personne' && <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>}
-            <span>{i.libelle}</span> <span class="nb-sujet">{n}</span></a></li>;
-        })}
-      </ul>
-      {typesListe.length > 1 && (
-        <ul class="sujets-agenda types-agenda" role="list" data-maj="types-agenda" aria-label={t('agenda2.type')}>
-          <li><a href={lienType('')} data-nav-agenda data-type-cle="" aria-current={!typeFiltre ? 'true' : undefined}>{t('agenda2.tous_types')}</a></li>
-          {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}><span>{t('etiq.' + x)}</span> <span class="nb-sujet">{n}</span></a></li>)}
-        </ul>
-      )}
-      {vue !== 'carte' && (loin.length > 0 || avecLoin) && (
-        <p class="bascule-loin" data-maj="bascule-loin"><a href={lienAgenda({ loin: avecLoin ? null : '1', vue: vueParam === 'loin' ? null : vueParam || null })} data-nav-agenda role="checkbox" aria-checked={avecLoin ? 'true' : 'false'}>
-          <span class="case" aria-hidden="true"></span><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet">{loin.length}</span></span></a></p>
-      )}
-      <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet>
-        <input type="hidden" name="retour" value={lienSujet('')}>
-        <input type="hidden" name="filtrer" value="1">
-        <label><span class="sr">{t('sujets_agenda.ajouter_label')}</span>
-          <input type="text" name="sujet" required maxlength="80" autocomplete="off" list="lexique-agenda" placeholder={t('sujets_agenda.ajouter_exemple')} enterkeyhint="done"></label>
-        <datalist id="lexique-agenda"></datalist>
-        <button class="bouton discret" type="submit"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>{t('sujets_agenda.ajouter')}</button>
-      </form>
-    </section>
-  )}
-  <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
-    <ul class="vues" role="list">
-      {VUES.map(([v, libelle]) => (
-        <li><a href={lienVue(v)} aria-current={vue === v ? 'page' : undefined} data-nav-agenda data-maj={`vue-${v}`}>{libelle}</a></li>
-      ))}
-    </ul>
-  </nav>
-  <div class="barre-agenda" id="barre-agenda">
-    <form class="filtres-rapides" method="get" action="/agenda" data-filtres>
-      <input type="hidden" name="vue" value={vue} data-maj="filtre-vue">
-      <input type="hidden" name="f" value="1">
-      <input type="hidden" name="sujet" value={sujetFiltre?.libelle ?? ''} disabled={!sujetFiltre} data-maj="filtre-sujet">
-      <input type="hidden" name="ecartes" value="1" disabled={!avecEcartes} data-maj="filtre-ecartes">
-      <fieldset class="choix-ligne">
-        <legend class="sr">{t('agenda.format')}</legend>
-        {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f}>{t('agenda.format.' + f)}</label>)}
-        <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}>{t('agenda.gratuit_seulement')}</label>
-      </fieldset>
-      <label class="recherche-agenda"><span class="sr">{t('agenda2.chercher')}</span>
-        <input type="search" name="q" value={q} placeholder={t('agenda2.chercher_exemple')} maxlength="80" enterkeyhint="search">
-      </label>
-      {/* Téléphone (30/11/2026) : format, type, écartés et calendrier se rangent derrière « Filtres » ; la recherche reste visible. */}
-      <button type="button" class="bouton discret filtres-bascule" aria-expanded="false" aria-controls="barre-agenda" data-filtres-bascule>
-        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>{t('agenda2.filtres')}</button>
-      <input type="hidden" name="type" value={typeFiltre} disabled={!typeFiltre} data-maj="filtre-type">
-      <button class="bouton discret sans-js" type="submit" style="margin:0">{t('nav.appliquer')}</button>
-    </form>
-    <div class="outils-agenda">
-      <a href={lienEcartes} class="lien-ecartes" data-nav-agenda data-maj="lien-ecartes" data-n={nbEcartes} data-gabarit={t('fiche.ecartes_n')}>{avecEcartes ? t('fiche.cacher_ecartes') : t('fiche.ecartes_n', { n: nbEcartes })}</a>
-      <details class="ajout-cal-pli" id="ajout-calendrier">
-        <summary class="bouton discret">{t('fiche.cal_bouton')}</summary>
-        <div class="ajout-cal-panneau"><AjoutCalendrier retour={retour + '#ajout-calendrier'} /></div>
-      </details>
-    </div>
-  </div>
-  <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNb + '_1')} data-nb-n={t(cleNb + '_n')}>{texteNb}</p>
   <div data-maj="bandeau-ecartes">{avecEcartes && <p class="message bandeau-ecartes">{t('fiche.bandeau_ecartes')} <a href={lienAgenda({ ecartes: null })} data-nav-agenda>{t('fiche.cacher_ecartes')}</a>
     {ecartesAilleurs > 0 && <> {t('fiche.ecartes_ailleurs', { n: ecartesAilleurs })} <a href={lienAgenda({ loin: '1', ecartes: '1' })} data-nav-agenda>{t('fiche.vue_loin')}</a></>}</p>}</div>
   {evtEcarte && (
@@ -542,7 +502,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
         </section>
       )}
       {echeancesUrgentes && (
-        <section class="mois" hidden={toutCache(echeances)}>
+        <section class="mois" data-section-echeances hidden={toutCache(echeances)}>
           <h2>{t('agenda.a_preparer')}</h2>
           <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
@@ -561,7 +521,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
         {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
       </section>
       {echeances.length > 0 && !echeancesUrgentes && (
-        <section class="mois" hidden={toutCache(echeances)}>
+        <section class="mois" data-section-echeances hidden={toutCache(echeances)}>
           <h2>{t('agenda.a_preparer')}</h2>
           <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
@@ -599,14 +559,89 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   <QuestionEvenement />
   <script is:inline src="/avis.js" defer></script>
   <script is:inline src="/lieu.js" defer></script>
+  <script is:inline src="/colonne.js" defer></script>
+
+  {/* Le panneau (L2 sur ordinateur, tiroir L6 sur téléphone et tablette) : tout ce qui n'est pas la liste ni le geste le plus fréquent. */}
+  <Fragment slot="panneau">
+    <section class="panneau-groupe" aria-labelledby="g-sujets">
+      <h2 class="panneau-titre-groupe" id="g-sujets">{t('menu.g_sujets')}</h2>
+      <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-agenda">
+        {pastilles.map(x => <li><a href={x.lien} data-nav-agenda data-cle={x.cle} class={x.n === 0 ? 'sans-resultat' : undefined} aria-current={x.actif ? 'true' : undefined}>
+          <span class="lib">{x.personne && <Fragment set:html={icoPersonne} />}<span>{x.libelle}</span></span>{x.n !== null && <> <span class="nb-sujet">{x.n}</span></>}</a></li>)}
+      </ul>
+      <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet>
+        <input type="hidden" name="retour" value={lienSujet('')}>
+        <input type="hidden" name="filtrer" value="1">
+        <label><span class="sr">{t('sujets_agenda.ajouter_label')}</span>
+          <input type="text" name="sujet" required maxlength="80" autocomplete="off" list="lexique-agenda" placeholder={t('sujets_agenda.ajouter_label')} enterkeyhint="done"></label>
+        <datalist id="lexique-agenda"></datalist>
+        <button type="submit" aria-label={t('sujets_agenda.ajouter_label')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+      </form>
+    </section>
+    {typesListe.length > 1 && (
+      <section class="panneau-groupe" aria-labelledby="g-types">
+        <h2 class="panneau-titre-groupe" id="g-types">{t('menu.g_types')}</h2>
+        <ul class="filtres-liste types-agenda" role="list" data-maj="types-agenda">
+          <li><a href={lienType('')} data-nav-agenda data-type-cle="" aria-current={!typeFiltre ? 'true' : undefined}><span class="lib"><span>{t('agenda2.tous_types')}</span></span></a></li>
+          {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}><span class="lib"><span>{t('etiq.' + x)}</span></span> <span class="nb-sujet">{n}</span></a></li>)}
+        </ul>
+      </section>
+    )}
+    <form class="panneau-filtres" id="filtres-agenda" method="get" action="/agenda" data-filtres>
+      <input type="hidden" name="vue" value={vue} data-maj="filtre-vue">
+      <input type="hidden" name="f" value="1">
+      <input type="hidden" name="sujet" value={sujetFiltre?.libelle ?? ''} disabled={!sujetFiltre} data-maj="filtre-sujet">
+      <input type="hidden" name="ecartes" value="1" disabled={!avecEcartes} data-maj="filtre-ecartes">
+      <input type="hidden" name="type" value={typeFiltre} disabled={!typeFiltre} data-maj="filtre-type">
+      <fieldset class="panneau-groupe">
+        <legend class="panneau-titre-groupe">{t('menu.g_format')}</legend>
+        <div class="choix-panneau">
+          {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f}><span>{t('agenda.format.' + f)}</span></label>)}
+        </div>
+      </fieldset>
+      <fieldset class="panneau-groupe">
+        <legend class="panneau-titre-groupe">{t('menu.g_options')}</legend>
+        <div class="choix-panneau">
+          <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}><span>{t('agenda.gratuit_seulement')}</span></label>
+          {vue !== 'carte' && (loin.length > 0 || avecLoin) && (
+            <p class="bascule-loin" data-maj="bascule-loin"><a href={lienAgenda({ loin: avecLoin ? null : '1', vue: vueParam === 'loin' ? null : vueParam || null })} data-nav-agenda role="checkbox" aria-checked={avecLoin ? 'true' : 'false'}>
+              <span class="case" aria-hidden="true"></span><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet">{loin.length}</span></span></a></p>
+          )}
+        </div>
+      </fieldset>
+      <button class="bouton discret sans-js" type="submit">{t('nav.appliquer')}</button>
+    </form>
+    <section class="panneau-groupe" aria-label={t('menu.g_plus')}>
+      <ul class="panneau-liens" role="list">
+        <li><a href={lienEcartes} class="lien-ecartes" data-nav-agenda data-maj="lien-ecartes" data-n={nbEcartes} data-gabarit={t('fiche.ecartes_n')}>{avecEcartes ? t('fiche.cacher_ecartes') : t('fiche.ecartes_n', { n: nbEcartes })}</a></li>
+        <li><details class="ajout-cal-pli" id="ajout-calendrier">
+          <summary>{t('fiche.cal_bouton')}</summary>
+          <div class="ajout-cal-panneau"><AjoutCalendrier retour={retour + '#ajout-calendrier'} /></div>
+        </details></li>
+        <li><p class="panneau-mail" data-mail-semaine>
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10"/><path d="M1.5 3.5 8 9l6.5-5.5"/></svg>
+          <span>{profil.recevoir_mail ? t('menu.mail', { jour: jourMail }) : t('menu.mail_off')}</span>
+          <a href="/reglages#mail">{profil.recevoir_mail ? t('mail_semaine.regler') : t('mail_semaine.activer')}</a></p></li>
+      </ul>
+    </section>
+  </Fragment>
+  <div class="panneau-pied" slot="panneau-pied">
+    <button type="button" class="bouton-voir" data-voir data-voir-0={t('menu.voir_0')} data-voir-1={t('menu.voir_1')} data-voir-n={t('menu.voir_n')}>{texteVoir}</button>
+  </div>
+  {/* Colonne de droite de L4 (écrans larges seulement) : le mois cliquable et les appels à préparer, remplis par public/colonne.js. */}
+  <aside class="colonne-droite" slot="droite" hidden data-colonne aria-label={t('colonne.titre')} data-langue={langue}
+    data-prec={t('colonne.prec')} data-suiv={t('colonne.suiv')} data-aller={t('colonne.aller')} data-aucune={t('colonne.aucune')}>
+    <section class="panneau-groupe" aria-labelledby="g-mois">
+      <h2 class="panneau-titre-groupe" id="g-mois">{t('colonne.mois')}</h2>
+      <div class="mini-mois" data-mini-mois></div>
+    </section>
+    <section class="panneau-groupe" aria-labelledby="g-ech">
+      <h2 class="panneau-titre-groupe" id="g-ech">{t('agenda.a_preparer')}</h2>
+      <ul class="echeances-droite" role="list" data-echeances></ul>
+    </section>
+  </aside>
 </Page>
 <style is:global>
-  .mail-semaine { display: grid; grid-template-columns: 18px minmax(0, 1fr) 40px; gap: 10px; align-items: start; margin-block: 12px; padding: 12px 8px 12px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
-  .mail-semaine[hidden] { display: none; }
-  .mail-semaine > .ico { inline-size: 18px; block-size: 18px; margin-block-start: 3px; }
-  .mail-semaine p { margin: 0; max-inline-size: 72ch; }
-  .mail-semaine-fermer { inline-size: 40px; block-size: 40px; display: grid; place-items: center; padding: 0; margin: -6px 0 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
-  .mail-semaine-fermer .ico { inline-size: 14px; block-size: 14px; }
   /* Invitation à installer (30/11/2026) : même encart discret que le mail de la semaine, coins carrés. */
   .installer { display: grid; grid-template-columns: 18px minmax(0, 1fr) 40px; gap: 10px; align-items: start; margin-block: 12px; padding: 12px 8px 12px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
   .installer[hidden], .installer [hidden] { display: none; }
@@ -617,22 +652,6 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   .installer .ico-partager { display: inline-block; vertical-align: -2px; margin-inline: 2px; inline-size: 16px; block-size: 16px; stroke-linecap: square; stroke-linejoin: miter; }
   .installer-fermer { inline-size: 40px; block-size: 40px; display: grid; place-items: center; padding: 0; margin: -6px 0 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
   .installer-fermer .ico { inline-size: 14px; block-size: 14px; }
-  .tri-sujets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px 4px; }
-  .sujets-agenda { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
-  .sujets-agenda a { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 6px 10px; background: var(--filet); color: var(--encre); font: 600 .875rem/1.2 var(--sans); text-decoration: none; max-inline-size: 100%; }
-  .sujets-agenda a > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-inline-size: 26ch; }
-  .sujets-agenda a[aria-current="true"] { background: var(--encre); color: var(--papier); }
-  .sujets-agenda .nb-sujet { font-weight: 400; font-variant-numeric: tabular-nums; opacity: .75; }
-  .sujets-agenda a.sans-resultat:not([aria-current]) { background: transparent; box-shadow: inset 0 0 0 1px var(--filet); }
-  .ajout-sujet { display: flex; gap: 6px; flex: 1 1 260px; max-inline-size: 420px; }
-  .ajout-sujet label { flex: 1 1 auto; }
-  .ajout-sujet input[type=text] { inline-size: 100%; min-block-size: 40px; font: inherit; padding-inline: 10px; border: 2px solid var(--champ, var(--encre)); background: var(--carte); color: var(--encre); box-sizing: border-box; }
-  .ajout-sujet .bouton { margin: 0; min-block-size: 40px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-  @media (max-width: 640px) {
-    .sujets-agenda { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; inline-size: calc(100% + 32px); }
-    .sujets-agenda li { flex: none; }
-    .ajout-sujet { flex-basis: 100%; max-inline-size: none; }
-  }
   .filtres-actifs { margin-block: 8px; font-weight: 600; }
   .filtre-type select { min-block-size: 44px; max-inline-size: 100%; }
   .recherche-agenda { display: block; margin-block: 8px; }

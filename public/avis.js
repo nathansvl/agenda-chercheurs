@@ -411,14 +411,18 @@
           if (neuf.hasAttribute(a)) ancien.setAttribute(a, neuf.getAttribute(a)); else ancien.removeAttribute(a);
         }
       }
-      if (filtres) for (const i of filtres.querySelectorAll('input[type=radio], input[type=checkbox]')) {
-        const n = doc.querySelector(`form[data-filtres] input[name="${i.name}"][value="${i.value}"]`);
+      // 30/11/2026 (mise en page L2) : le formulaire des filtres est dans le panneau et la recherche au-dessus de la liste
+      // (attribut form) ; form.elements les réunit, ici comme dans la page reçue.
+      const docFiltres = doc.querySelector('form[data-filtres]');
+      const champsDoc = docFiltres ? [...docFiltres.elements] : [];
+      if (filtres) for (const i of [...filtres.elements].filter(x => x.type === 'radio' || x.type === 'checkbox')) {
+        const n = champsDoc.find(x => x.name === i.name && x.value === i.value);
         if (n) i.checked = n.checked;
       }
       // R32 (30/11/2026) : le menu des types et le champ de recherche suivent aussi ce que le serveur applique
       // (avant, le menu gardait « Colloque » sur une liste qui n'était plus filtrée). Jamais pendant la frappe.
-      if (filtres) for (const i of filtres.querySelectorAll('select[name], input[type=search][name]')) {
-        const n = doc.querySelector(`form[data-filtres] [name="${i.name}"]`);
+      if (filtres) for (const i of [...filtres.elements].filter(x => x.name && (x.tagName === 'SELECT' || x.type === 'search'))) {
+        const n = champsDoc.find(x => x.name === i.name);
         if (n && i !== document.activeElement && i.value !== n.value) i.value = n.value;
       }
       document.title = doc.title;
@@ -432,8 +436,12 @@
         focaliser(document.querySelector(`.vue-cal .cal-tete a[rel="${opts.mois > 0 ? 'next' : 'prev'}"]`));
       }
       if (zone && resultatsChanges) await relancerScripts(zone);
-      // Si le contrôle touché a été remplacé, le focus va à l'onglet de la vue affichée, jamais en haut de page.
-      if (!document.activeElement || document.activeElement === document.body) focaliser(document.querySelector('.vues a[aria-current="page"]'));
+      // Si le contrôle touché a été remplacé, le focus va à l'onglet de la vue affichée, jamais en haut de page ;
+      // tiroir ouvert (téléphone), il reste dans le tiroir, sur le choix en cours.
+      if (!document.activeElement || document.activeElement === document.body) {
+        const tiroir = document.querySelector('dialog.tiroir[open]');
+        focaliser(tiroir ? (tiroir.querySelector('.filtres-liste a[aria-current="true"]') || tiroir.querySelector('.panneau-titre')) : document.querySelector('.vues a[aria-current="page"]'));
+      }
       majDebord();
     } catch (e) {
       if (e && e.name === 'AbortError') return;
@@ -450,7 +458,9 @@
     return u.toString();
   };
   if (filtres) {
-    filtres.addEventListener('change', () => charger(urlFiltres(), false));
+    // Un champ rattaché par l'attribut form (la recherche, posée au-dessus de la liste) ne fait pas remonter son « change »
+    // jusqu'au formulaire : on écoute le document.
+    document.addEventListener('change', (ev) => { if (ev.target && ev.target.form === filtres) charger(urlFiltres(), false); });
     filtres.addEventListener('submit', (ev) => { ev.preventDefault(); charger(urlFiltres(), false); });
   }
   // MO7 : « Mois précédent » et « Mois suivant » changent la grille sans recharger ni faire bouger la page.
@@ -465,7 +475,8 @@
   // montre les fiches sur place, tout de suite, puis la page se resynchronise sans bruit avec le serveur (compteurs exacts).
   document.addEventListener('click', (ev) => {
     // Pastilles de sujet (data-cle) et de type (data-type-cle, 30/11/2026) : les deux filtres se combinent.
-    const a = ev.target.closest && ev.target.closest('.sujets-agenda a[data-cle], .types-agenda a[data-type-cle]');
+    // 30/11/2026 (mise en page L2, L5) : les sujets sont à la fois dans le panneau et, sur téléphone, en rangée sur la page.
+    const a = ev.target.closest && ev.target.closest('.sujets-agenda a[data-cle], .sujets-rangee a[data-cle], .types-agenda a[data-type-cle]');
     if (!a || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     const zone = document.getElementById('resultats');
     const fiches = zone ? zone.querySelectorAll('.evt[data-interets]') : [];
@@ -473,7 +484,7 @@
     ev.preventDefault();
     const estType = a.hasAttribute('data-type-cle');
     const actif = (sel, attr) => { const x = document.querySelector(sel + ' a[aria-current="true"]'); return x ? x.getAttribute(attr) || '' : ''; };
-    const cle = estType ? actif('.sujets-agenda:not(.types-agenda)', 'data-cle') : a.dataset.cle;
+    const cle = estType ? actif('.sujets-agenda', 'data-cle') : a.dataset.cle;
     const type = estType ? a.getAttribute('data-type-cle') : actif('.types-agenda', 'data-type-cle');
     for (const f of fiches) {
       const garde = (!cle || f.dataset.interets.split('|').includes(cle)) && (!type || f.dataset.type === type);
@@ -488,8 +499,16 @@
     const n = vus.size;
     const nb = document.getElementById('nb-resultats');
     if (nb && nb.dataset.nbN) { nb.dataset.n = String(n); nb.textContent = n === 0 ? nb.getAttribute('data-nb-0') : n === 1 ? nb.getAttribute('data-nb-1') : remplir(nb.dataset.nbN, { n }); }
-    const rangee = a.closest('ul');
-    for (const x of rangee.querySelectorAll('a')) { if (x === a) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }
+    // Le type est rangé dans le panneau : la pastille du bouton « Menu » (filtres actifs du panneau) suit tout de suite.
+    const badge = document.querySelector('.badge-menu');
+    if (estType && badge) {
+      const avant = actif('.types-agenda', 'data-type-cle'), apres = a.getAttribute('data-type-cle');
+      const n = Math.max(0, (badge.hidden ? 0 : Number(badge.textContent || 0)) - (avant ? 1 : 0) + (apres ? 1 : 0));
+      badge.textContent = String(n); badge.hidden = n === 0;
+    }
+    const memes = estType ? document.querySelectorAll('.types-agenda a[data-type-cle]') : document.querySelectorAll('.sujets-agenda a[data-cle], .sujets-rangee a[data-cle]');
+    const val0 = estType ? a.getAttribute('data-type-cle') : a.dataset.cle;
+    for (const x of memes) { if ((estType ? x.getAttribute('data-type-cle') : x.dataset.cle) === val0) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }
     // L'adresse part de l'état affiché (et non du lien, qui peut dater d'avant la dernière synchro) : seul le filtre touché change.
     const url = new URL(location.href);
     for (const k of ['q', 'ecarte', 'ajuste', 'bienvenue', 'passe']) url.searchParams.delete(k);
@@ -499,7 +518,7 @@
     const garder = (u) => { for (const k of ['sujet', 'type']) { const v = url.searchParams.get(k); if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); } return u; };
     for (const v of document.querySelectorAll('.vues a[href]')) { const u = garder(new URL(v.getAttribute('href'), location.href)); v.setAttribute('href', u.pathname + u.search); }
     for (const k of ['sujet', 'type']) {
-      const champ = document.querySelector('form[data-filtres] input[name="' + k + '"]');
+      const champ = filtres && filtres.elements.namedItem(k);
       if (champ) { const v = url.searchParams.get(k) || ''; champ.value = v; champ.disabled = !v; }
     }
     history.pushState({ agenda: true }, '', url);
