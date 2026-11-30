@@ -12,5 +12,6 @@
   "connexion.code.rien": "Nothing after a few minutes? Check your spam folder.",
   "connexion.code.renvoyer": "Get a new code",
   "mail.code.objet": "{code} is your sign-in code for {nom}",
-  "mail.code.texte": "Hello,\n\nHere is your code to sign in to {nom}:\n\n{code}\n\nEnter it on the page that opened after you gave your address. It is valid for {minutes} minutes and works only once. Do not share it with anyone.\n\nIf you did not ask for it, simply ignore this email: without this code, nobody can get into your account."
+  "mail.code.texte": "Hello,\n\nHere is your code to sign in to {nom}:\n\n{code}\n\nEnter it on the page that opened after you gave your address. It is valid for {minutes} minutes and works only once. Do not share it with anyone.\n\nIf you did not ask for it, simply ignore this email: without this code, nobody can get into your account.",
+  "connexion.code.ailleurs": "This code was requested on another device or browser. Request a new code here, then type it on this screen."
 }

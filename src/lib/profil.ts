@@ -139,7 +139,10 @@ export async function ajouterSujet(userId: string, mot: string) {
   const m = lignes(mot, 1)[0];
   if (!m) return false;
   await commeUtilisateur(userId, async c => {
-    const deja = (await c.query(`select mot from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows.some(r => normaliser(r.mot) === normaliser(m));
+    const tous = (await c.query(`select mot from mots_cles where user_id = $1 and liste = 'privilegier'`, [userId])).rows;
+    const deja = tous.some(r => normaliser(r.mot) === normaliser(m));
+    // UA7 (30/11/2026) : même plafond de 60 sujets que les réglages.
+    if (!deja && tous.length >= 60) return;
     if (!deja) await c.query(`insert into mots_cles (user_id, mot, liste) values ($1,$2,'privilegier') on conflict do nothing`, [userId, m]);
   });
   enFond(etiqueterNouveauxSujets(userId));
@@ -164,7 +167,7 @@ export async function ajusterReglage(userId: string, a: { temps?: number; types?
 export async function etiqueterNouveauxSujets(userId: string) {
   try {
     const sujets = await commeUtilisateur(userId, async c =>
-      (await c.query(`select mot from mots_cles where user_id = $1 and liste = 'privilegier' and cardinality(expansions) = 0`, [userId])).rows.map(r => r.mot as string));
+      (await c.query(`select mot from mots_cles where user_id = $1 and liste = 'privilegier' and cardinality(expansions) = 0 and traduction_essais < 3`, [userId])).rows.map(r => r.mot as string));
     if (!sujets.length) return;
     // Un sujet déjà traduit sur d'autres comptes reprend leurs équivalents (023, 029) : pas d'appel au modèle, ses ponts
     // existent déjà. Depuis le 30/11/2026 (R26, R30), seulement des résultats obtenus à partir du sujet seul, et seulement
@@ -185,16 +188,21 @@ export async function etiqueterNouveauxSujets(userId: string) {
     const candidats = sujets.filter(s => !repris.has(s));
     const aTraduire: string[] = [];
     await commeUtilisateur(userId, async c => {
+      // UA8 : rien ne part si le plafond mensuel commun (50 $) est atteint.
+      if (!(await c.query('select app.budget_site_ok() ok')).rows[0].ok) { console.error('traduction des sujets : plafond mensuel atteint'); return; }
       for (const s of candidats) {
         const ok = (await c.query('select app.autoriser($1, 40, $2::interval) ok', [`sujets:${userId}`, '1 day'])).rows[0].ok
           && (await c.query('select app.autoriser($1, 600, $2::interval) ok', ['sujets:global', '1 day'])).rows[0].ok;
         if (!ok) { console.error('traduction des sujets : limite du jour atteinte'); break; }
-        aTraduire.push(s);
+        // UA10 : l'essai est réservé avant l'appel ; deux enregistrements simultanés ne paient pas deux fois le même sujet.
+        const pris = await c.query(`update mots_cles set traduction_essais = traduction_essais + 1 where user_id = $1 and mot = $2 and liste = 'privilegier'
+          and cardinality(expansions) = 0 and traduction_essais < 3 returning traduction_essais`, [userId, s]);
+        if (pris.rowCount) aTraduire.push(s);
       }
     });
     if (!aTraduire.length) return;
     // R26 : le modèle ne reçoit que chaque sujet seul, sans la discipline libre du profil.
-    const resultats = await etiqueterSujets(aTraduire);
+    const resultats = await etiqueterSujets(aTraduire, cout => commeUtilisateur(userId, async c => { await c.query('select app.noter_depense_site($1)', [cout]); }));
     await commeUtilisateur(userId, async c => {
       for (const r of resultats) {
         if (!aTraduire.includes(r.sujet)) continue;

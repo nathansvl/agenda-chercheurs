@@ -24,7 +24,10 @@ const SujetsSchema = z.object({
  *  ne reçoit donc QUE le sujet, un appel par sujet : ni la discipline libre du profil, ni les autres sujets du compte, qui
  *  pouvaient porter une consigne détournée et fausser la réponse donnée à tous pour un sujet courant. La discipline de la
  *  personne sert ensuite côté code (ponts vers sa propre discipline écartés). Au plus 4 appels à la fois. */
-export async function etiqueterSujets(sujets: string[]) {
+// UA8 (30/11/2026) : prix publics de Sonnet 5.5 par million de jetons (entrée 2 $, sortie 10 $), pour noter le coût réel.
+const coutDe = (u: any) => u ? ((u.input_tokens ?? 0) * 2 + (u.cache_creation_input_tokens ?? 0) * 2.5 + (u.cache_read_input_tokens ?? 0) * 0.1 + (u.output_tokens ?? 0) * 10) / 1e6 : 0;
+
+export async function etiqueterSujets(sujets: string[], noter?: (cout: number) => Promise<void>) {
   if (!sujets.length) return [];
   if (!env('ANTHROPIC_API_KEY')) throw new Error('ANTHROPIC_API_KEY absente : les sujets ne peuvent pas être traduits');
   const sortie: z.infer<typeof SujetsSchema>['sujets'] = [];
@@ -33,7 +36,9 @@ export async function etiqueterSujets(sujets: string[]) {
     for (let s = file.shift(); s !== undefined; s = file.shift()) {
       try {
         // Le sujet d'origine est remis tel quel : la réponse ne peut pas se ranger sous un autre sujet.
-        for (const x of await etiqueterUnSujet(s)) sortie.push({ ...x, sujet: s });
+        const { sujets: rendus, cout } = await etiqueterUnSujet(s);
+        if (noter && cout > 0) await noter(cout).catch(e => console.error('coût de l’IA non noté :', (e as Error).message));
+        for (const x of rendus) sortie.push({ ...x, sujet: s });
       } catch (e) { console.error('étiquetage du sujet :', (e as Error).message); }
     }
   };
@@ -56,7 +61,7 @@ Pour ce sujet, donne une seule entrée dans "sujets" :
 Garde le sujet exactement tel qu'écrit dans "sujet". Expressions courtes, en minuscules sauf noms propres.`,
     }],
   });
-  return (r.parsed_output?.sujets ?? []).slice(0, 1);
+  return { sujets: (r.parsed_output?.sujets ?? []).slice(0, 1), cout: coutDe((r as any).usage) };
 }
 
 const EvenementsSchema = z.object({

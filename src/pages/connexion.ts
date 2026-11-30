@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { auth } from '../lib/auth';
 import { pool } from '../lib/db';
-import { autoriserConnexion, ipDe } from '../lib/code-connexion';
+import { autoriserConnexion, ipDe, nouveauJetonAppareil } from '../lib/code-connexion';
 
 // R06 (30/11/2026) : % refusé dans l'adresse (il n'a rien à y faire et servait de joker).
 const ADRESSE = /^[^\s@%]+@[^\s@%]+\.[^\s@%]+$/;
@@ -21,9 +21,12 @@ export const POST: APIRoute = async (ctx) => {
   // R06 : comparaison exacte de l'adresse dans le JSON, plus aucun LIKE (une adresse « %@%.% » effaçait ceux de tout le monde).
   await pool('role_auth').query(
     `delete from verification where case when left(value, 1) = '{' then value::jsonb->>'email' end = $1`, [email]);
+  // UA4 (30/11/2026) : le code ne vaut que sur l'appareil qui le demande (cookie de 20 minutes, propre à ce navigateur).
+  const appareil = ctx.cookies.get('appareil_code')?.value && /^[A-Za-z0-9_-]{20,64}$/.test(ctx.cookies.get('appareil_code')!.value) ? ctx.cookies.get('appareil_code')!.value : nouveauJetonAppareil();
+  ctx.cookies.set('appareil_code', appareil, { path: '/', httpOnly: true, sameSite: 'lax', secure: ctx.url.protocol === 'https:', maxAge: 20 * 60 });
   try {
     await auth.api.signInMagicLink({
-      body: { email, callbackURL: '/agenda', newUserCallbackURL: '/bienvenue', errorCallbackURL: '/?lien-expire', metadata: { langue: ctx.locals.langue } } as any,
+      body: { email, callbackURL: '/agenda', newUserCallbackURL: '/bienvenue', errorCallbackURL: '/?lien-expire', metadata: { langue: ctx.locals.langue, appareil } } as any,
       headers: ctx.request.headers,
     });
   } catch (e) {

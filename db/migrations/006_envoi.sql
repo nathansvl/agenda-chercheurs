@@ -6,7 +6,12 @@ grant insert, update on app.envois to role_envoi;
 grant usage on all sequences in schema app to role_envoi;
 grant execute on function public.unaccent_immutable(text), app.texte_recherche(text,text,text,text[]) to role_envoi;
 grant usage on schema auth to role_envoi;
-grant select ("id", "email") on auth."user" to role_envoi;
+-- UA1 (30/11/2026) : sur une base neuve, auth."user" appartient à role_auth (migrer-auth.mjs) et ce grant échouait,
+-- bloquant toutes les migrations suivantes. droits-auth.mjs le pose de toute façon ; ici il ne fait qu'essayer.
+do $$ begin
+  execute 'grant select ("id", "email") on auth."user" to role_envoi';
+exception when others then raise notice 'grant sur auth.user laissé à droits-auth.mjs : %', sqlerrm;
+end $$;
 alter role role_envoi set search_path = app, public;
 do $$
 declare t text;

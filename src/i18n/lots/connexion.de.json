@@ -12,5 +12,6 @@
   "connexion.code.rien": "Nach ein paar Minuten nichts angekommen? Schau im Spam-Ordner nach.",
   "connexion.code.renvoyer": "Neuen Code erhalten",
   "mail.code.objet": "{code} ist dein Anmeldecode für {nom}",
-  "mail.code.texte": "Hallo,\n\nhier ist dein Code, um dich bei {nom} anzumelden:\n\n{code}\n\nGib ihn auf der Seite ein, die sich nach der Eingabe deiner Adresse geöffnet hat. Er ist {minutes} Minuten gültig und funktioniert nur einmal. Gib ihn niemandem weiter.\n\nWenn du nichts angefordert hast, ignoriere diese E-Mail einfach: Ohne diesen Code kann niemand auf dein Konto zugreifen."
+  "mail.code.texte": "Hallo,\n\nhier ist dein Code, um dich bei {nom} anzumelden:\n\n{code}\n\nGib ihn auf der Seite ein, die sich nach der Eingabe deiner Adresse geöffnet hat. Er ist {minutes} Minuten gültig und funktioniert nur einmal. Gib ihn niemandem weiter.\n\nWenn du nichts angefordert hast, ignoriere diese E-Mail einfach: Ohne diesen Code kann niemand auf dein Konto zugreifen.",
+  "connexion.code.ailleurs": "Dieser Code wurde auf einem anderen Gerät oder Browser angefordert. Fordere hier einen neuen Code an und gib ihn auf diesem Bildschirm ein."
 }

@@ -14,29 +14,32 @@ const proprio = process.env.DATABASE_URL_UNPOOLED;
 if (!proprio) { console.error('DATABASE_URL_UNPOOLED absent'); process.exit(1); }
 
 const roles = ['role_auth', 'role_app', 'role_collecte', 'role_envoi'];
+// UA2 (30/11/2026) : un mot de passe n'est posé qu'à la CRÉATION d'un rôle, ou sur demande explicite (--mots-de-passe).
+// Avant, chaque passage les réécrivait, et un ROLE_*_MDP absent du fichier local en faisait inventer un nouveau : le site,
+// la collecte et le mail perdaient l'accès à la base.
+const reposer = process.argv.includes('--mots-de-passe');
 const ajouts = [];
-for (const r of roles) {
-  const cle = r.toUpperCase() + '_MDP';
-  if (!process.env[cle]) {
-    process.env[cle] = crypto.randomBytes(24).toString('base64url');
-    ajouts.push(`${cle}="${process.env[cle]}"`);
-  }
-}
-if (ajouts.length) fs.appendFileSync(envFichier, '\n' + ajouts.join('\n') + '\n');
 
 const c = new pg.Client({ connectionString: proprio });
 await c.connect();
 await c.query(`create table if not exists public.migrations (nom text primary key, le timestamptz not null default now())`);
 
 for (const r of roles) {
-  const mdp = process.env[r.toUpperCase() + '_MDP'];
+  const cle = r.toUpperCase() + '_MDP';
   const existe = (await c.query('select 1 from pg_roles where rolname = $1', [r])).rowCount > 0;
-  const sql = existe
+  if (existe && !reposer) { console.log(`existe, mot de passe inchangé : ${r}`); continue; }
+  if (existe && !process.env[cle]) { console.error(`${cle} absent : mot de passe de ${r} laissé tel quel`); continue; }
+  if (!process.env[cle]) {
+    process.env[cle] = crypto.randomBytes(24).toString('base64url');
+    ajouts.push(`${cle}="${process.env[cle]}"`);
+  }
+  const mdp = process.env[cle];
+  await c.query(existe
     ? `alter role ${r} with password ${c.escapeLiteral(mdp)}`
-    : `create role ${r} with login nobypassrls nocreatedb nocreaterole password ${c.escapeLiteral(mdp)}`;
-  await c.query(sql);
-  console.log(`${existe ? 'mis à jour' : 'créé'} : ${r}`);
+    : `create role ${r} with login nobypassrls nocreatedb nocreaterole password ${c.escapeLiteral(mdp)}`);
+  console.log(`${existe ? 'mot de passe reposé' : 'créé'} : ${r}`);
 }
+if (ajouts.length) fs.appendFileSync(envFichier, String.fromCharCode(10) + ajouts.join(String.fromCharCode(10)) + String.fromCharCode(10));
 
 const dossier = path.join(ici, 'migrations');
 for (const f of fs.readdirSync(dossier).filter(f => f.endsWith('.sql')).sort()) {

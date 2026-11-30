@@ -12,5 +12,6 @@
   "connexion.code.rien": "Rien reçu après quelques minutes ? Regarde dans les indésirables.",
   "connexion.code.renvoyer": "Recevoir un nouveau code",
   "mail.code.objet": "{code} est ton code de connexion à {nom}",
-  "mail.code.texte": "Bonjour,\n\nVoici ton code pour te connecter à {nom} :\n\n{code}\n\nTape-le sur la page ouverte après avoir donné ton adresse. Il est valable {minutes} minutes et ne sert qu'une fois. Ne le donne à personne.\n\nSi tu n'as rien demandé, ignore simplement ce mail : sans ce code, personne ne peut entrer sur ton compte."
+  "mail.code.texte": "Bonjour,\n\nVoici ton code pour te connecter à {nom} :\n\n{code}\n\nTape-le sur la page ouverte après avoir donné ton adresse. Il est valable {minutes} minutes et ne sert qu'une fois. Ne le donne à personne.\n\nSi tu n'as rien demandé, ignore simplement ce mail : sans ce code, personne ne peut entrer sur ton compte.",
+  "connexion.code.ailleurs": "Ce code a été demandé sur un autre appareil ou un autre navigateur. Demande un nouveau code ici, puis tape-le sur cet écran."
 }

@@ -12,7 +12,7 @@ export const POST: APIRoute = async (ctx) => {
   let ip: string | undefined;
   try { ip = ctx.clientAddress; } catch {}
   if (!(await autoriserConnexion('code', email, ipDe(ctx.request, ip)))) return ctx.redirect(retour + '&code-trop');
-  const v = await verifierCode(email, code);
+  const v = await verifierCode(email, code, ctx.cookies.get('appareil_code')?.value);
   if ('lien' in v) return ctx.redirect(v.lien);
-  return ctx.redirect(retour + (v.etat === 'faux' ? '&code-faux' : '&code-perime'));
+  return ctx.redirect(retour + (v.etat === 'faux' ? '&code-faux' : v.etat === 'autre_appareil' ? '&code-ailleurs' : '&code-perime'));
 };

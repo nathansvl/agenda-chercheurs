@@ -36,7 +36,7 @@ export const auth = betterAuth({
         const l = (LANGUES as readonly string[]).includes(metadata?.langue) ? (metadata!.langue as Langue) : 'fr';
         const t = traduire(l);
         // Le code dans l'objet : il se lit dans la notification du téléphone et les claviers le proposent (one-time-code).
-        const code = await creerCode(email, url);
+        const code = await creerCode(email, url, typeof metadata?.appareil === 'string' ? metadata.appareil : undefined);
         await envoyer({
           a: email,
           objet: t('mail.code.objet', { nom: NOM, code }),

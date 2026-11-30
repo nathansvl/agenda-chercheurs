@@ -12,5 +12,6 @@
   "connexion.code.rien": "¿No has recibido nada tras unos minutos? Mira en la carpeta de spam.",
   "connexion.code.renvoyer": "Recibir un código nuevo",
   "mail.code.objet": "{code} es tu código de acceso a {nom}",
-  "mail.code.texte": "Hola:\n\nAquí tienes tu código para entrar en {nom}:\n\n{code}\n\nEscríbelo en la página que se abrió después de indicar tu dirección. Es válido durante {minutes} minutos y solo funciona una vez. No se lo des a nadie.\n\nSi no has pedido nada, ignora este correo: sin este código, nadie puede entrar en tu cuenta."
+  "mail.code.texte": "Hola:\n\nAquí tienes tu código para entrar en {nom}:\n\n{code}\n\nEscríbelo en la página que se abrió después de indicar tu dirección. Es válido durante {minutes} minutos y solo funciona una vez. No se lo des a nadie.\n\nSi no has pedido nada, ignora este correo: sin este código, nadie puede entrar en tu cuenta.",
+  "connexion.code.ailleurs": "Este código se pidió en otro dispositivo u otro navegador. Pide un código nuevo aquí y escríbelo en esta pantalla."
 }

@@ -9,6 +9,7 @@ if (user) return Astro.redirect('/agenda');
 const envoye = Astro.url.searchParams.get('envoye');
 const codeFaux = Astro.url.searchParams.has('code-faux');
 const codePerime = Astro.url.searchParams.has('code-perime');
+const codeAilleurs = Astro.url.searchParams.has('code-ailleurs');  // UA4 (30/11/2026)
 const codeTrop = Astro.url.searchParams.has('code-trop');
 const erreur = Astro.url.searchParams.has('erreur');
 const expire = Astro.url.searchParams.has('lien-expire') || Astro.url.searchParams.has('error');
@@ -47,6 +48,7 @@ if (!envoye) {
       <form class="code-connexion" method="post" action="/connexion-code" data-code-form>
         {codeFaux && <p class="message erreur" role="alert">{t('connexion.code.faux')}</p>}
         {codePerime && <p class="message erreur" role="alert">{t('connexion.code.perime')}</p>}
+        {codeAilleurs && <p class="message erreur" role="alert">{t('connexion.code.ailleurs')}</p>}
         {codeTrop && <p class="message erreur" role="alert">{t('connexion.code.trop')}</p>}
         <label class="champ" for="code">{t('connexion.code.champ')}</label>
         <div class="code-ligne">

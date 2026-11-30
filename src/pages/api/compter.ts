@@ -19,8 +19,9 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const sujetsDemandes0 = lignes(avecSujets ? b.sujets.join('\n') : '');
   const nomsDemandes0 = lignes(avecNoms ? b.suivies.join('\n') : '', 40);
 
-  const r = await commeUtilisateur(user.id, async c => {
-    if (!(await c.query('select app.autoriser($1, 400, $2::interval) ok', [`compter:${user.id}`, '10 minutes'])).rows[0].ok) return null;
+  // UA9 (30/11/2026) : la limite se prend dans sa propre transaction courte, jamais au début du long calcul qui suit.
+  const permis = await commeUtilisateur(user.id, async c => (await c.query('select app.autoriser($1, 400, $2::interval) ok', [`compter:${user.id}`, '10 minutes'])).rows[0].ok);
+  const r = !permis ? null : await commeUtilisateur(user.id, async c => {
     const enBase = await lireProfil(c, user.id);
     const p = { ...(enBase ?? profilVide(user.id)) };
     // Réglages en cours de saisie (pas encore enregistrés) : ils changent ce que la liste montrerait.

@@ -12,5 +12,6 @@
   "connexion.code.rien": "Non hai ricevuto nulla dopo qualche minuto? Guarda nella posta indesiderata.",
   "connexion.code.renvoyer": "Ricevi un nuovo codice",
   "mail.code.objet": "{code} è il tuo codice di accesso a {nom}",
-  "mail.code.texte": "Ciao,\n\necco il tuo codice per accedere a {nom}:\n\n{code}\n\nDigitalo nella pagina che si è aperta dopo aver indicato il tuo indirizzo. È valido {minutes} minuti e funziona una sola volta. Non darlo a nessuno.\n\nSe non hai chiesto nulla, ignora semplicemente questa email: senza questo codice nessuno può entrare nel tuo account."
+  "mail.code.texte": "Ciao,\n\necco il tuo codice per accedere a {nom}:\n\n{code}\n\nDigitalo nella pagina che si è aperta dopo aver indicato il tuo indirizzo. È valido {minutes} minuti e funziona una sola volta. Non darlo a nessuno.\n\nSe non hai chiesto nulla, ignora semplicemente questa email: senza questo codice nessuno può entrare nel tuo account.",
+  "connexion.code.ailleurs": "Questo codice è stato richiesto su un altro dispositivo o browser. Richiedi qui un nuovo codice, poi digitalo su questa schermata."
 }
