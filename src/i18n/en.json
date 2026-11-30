@@ -10,7 +10,7 @@
   "nav.signaler": "Suggest an event",
   "nav.deconnexion": "Log out",
   "nav.langue": "Language",
-  "pied.dons": "This agenda is free and runs on donations. If you find it useful, you will soon be able to support it from €1.",
+  "pied.dons": "This agenda is free and runs on donations. If you find it useful,",
   "pied.version": "Version {v}",
   "pied.traduction_auto": "Machine translation. Spotted a mistake?",
   "pied.signaler_erreur": "Report it",
@@ -268,5 +268,11 @@
   "etiq.spectacle": "Performance",
   "etiq.revue": "Call for papers",
   "theme.sombre": "Dark mode",
-  "theme.clair": "Light mode"
+  "theme.clair": "Light mode",
+  "pied.soutenir_lien": "support it from €1",
+  "soutenir.titre": "Support Aux aguets",
+  "soutenir.texte": "The agenda is free, ad-free, and will stay that way. What it costs (hosting, database, reading the sources) is paid for by supporters. You choose the amount, from €1.",
+  "soutenir.bouton": "Support",
+  "soutenir.note": "Card payment on the secure Stripe page. No account needed.",
+  "soutenir.merci": "Thank you for your support!"
 }

@@ -10,7 +10,7 @@
   "nav.signaler": "Proponer un evento",
   "nav.deconnexion": "Cerrar sesión",
   "nav.langue": "Idioma",
-  "pied.dons": "Esta agenda es gratuita y vive de donaciones. Si te resulta útil, pronto podrás apoyarla desde 1 €.",
+  "pied.dons": "Esta agenda es gratuita y vive de donaciones. Si te resulta útil,",
   "pied.version": "Versión {v}",
   "pied.traduction_auto": "Traducción automática. ¿Un error?",
   "pied.signaler_erreur": "Avísanos",
@@ -268,5 +268,11 @@
   "etiq.spectacle": "Espectáculo",
   "etiq.revue": "Convocatoria de artículos",
   "theme.sombre": "Modo oscuro",
-  "theme.clair": "Modo claro"
+  "theme.clair": "Modo claro",
+  "pied.soutenir_lien": "apóyala desde 1 €",
+  "soutenir.titre": "Apoyar Aux aguets",
+  "soutenir.texte": "La agenda es gratuita, sin publicidad, y lo seguirá siendo. Lo que cuesta (alojamiento, base de datos, lectura de las fuentes) lo pagan los apoyos. Tú eliges el importe, desde 1 €.",
+  "soutenir.bouton": "Apoyar",
+  "soutenir.note": "Pago con tarjeta en la página segura de Stripe. Sin crear cuenta.",
+  "soutenir.merci": "¡Gracias por tu apoyo!"
 }

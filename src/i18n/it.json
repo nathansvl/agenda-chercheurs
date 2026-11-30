@@ -10,7 +10,7 @@
   "nav.signaler": "Segnala un evento",
   "nav.deconnexion": "Esci",
   "nav.langue": "Lingua",
-  "pied.dons": "Questa agenda è gratuita e vive di donazioni. Se ti è utile, presto potrai sostenerla a partire da 1 €.",
+  "pied.dons": "Questa agenda è gratuita e vive di donazioni. Se ti è utile,",
   "pied.version": "Versione {v}",
   "pied.traduction_auto": "Traduzione automatica. Un errore?",
   "pied.signaler_erreur": "Segnalalo",
@@ -268,5 +268,11 @@
   "etiq.spectacle": "Spettacolo",
   "etiq.revue": "Call for papers",
   "theme.sombre": "Modalità scura",
-  "theme.clair": "Modalità chiara"
+  "theme.clair": "Modalità chiara",
+  "pied.soutenir_lien": "sostienila da 1 €",
+  "soutenir.titre": "Sostenere Aux aguets",
+  "soutenir.texte": "L'agenda è gratuita, senza pubblicità, e lo resterà. Ciò che costa (hosting, database, lettura delle fonti) è pagato da chi la sostiene. Scegli tu l'importo, da 1 €.",
+  "soutenir.bouton": "Sostieni",
+  "soutenir.note": "Pagamento con carta sulla pagina sicura di Stripe. Nessun account da creare.",
+  "soutenir.merci": "Grazie per il tuo sostegno!"
 }

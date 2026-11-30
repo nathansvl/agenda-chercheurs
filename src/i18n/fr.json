@@ -10,7 +10,7 @@
   "nav.signaler": "Signaler un événement",
   "nav.deconnexion": "Se déconnecter",
   "nav.langue": "Langue",
-  "pied.dons": "Cet agenda est gratuit et vit de dons. S'il t'est utile, tu pourras bientôt le soutenir dès 1 €.",
+  "pied.dons": "Cet agenda est gratuit et vit de dons. S'il t'est utile,",
   "pied.version": "Version {v}",
   "pied.traduction_auto": "Traduction automatique. Une erreur ?",
   "pied.signaler_erreur": "Signale-la",
@@ -268,5 +268,11 @@
   "etiq.spectacle": "Spectacle",
   "etiq.revue": "Appel à articles",
   "theme.sombre": "Mode sombre",
-  "theme.clair": "Mode clair"
+  "theme.clair": "Mode clair",
+  "pied.soutenir_lien": "soutiens-le dès 1 €",
+  "soutenir.titre": "Soutenir Aux aguets",
+  "soutenir.texte": "L'agenda est gratuit, sans publicité, et le restera. Ce qu'il coûte (hébergement, base de données, lecture des sources) est payé par les soutiens. Tu choisis le montant, dès 1 €.",
+  "soutenir.bouton": "Soutenir",
+  "soutenir.note": "Paiement par carte sur la page sécurisée de Stripe. Aucun compte à créer.",
+  "soutenir.merci": "Merci pour ton soutien !"
 }

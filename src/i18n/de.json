@@ -10,7 +10,7 @@
   "nav.signaler": "Veranstaltung melden",
   "nav.deconnexion": "Abmelden",
   "nav.langue": "Sprache",
-  "pied.dons": "Dieser Kalender ist kostenlos und lebt von Spenden. Wenn er dir nützt, kannst du ihn bald ab 1 € unterstützen.",
+  "pied.dons": "Dieser Kalender ist kostenlos und lebt von Spenden. Wenn er dir nützt,",
   "pied.version": "Version {v}",
   "pied.traduction_auto": "Maschinelle Übersetzung. Ein Fehler?",
   "pied.signaler_erreur": "Melde ihn",
@@ -268,5 +268,11 @@
   "etiq.spectacle": "Aufführung",
   "etiq.revue": "Call for Papers",
   "theme.sombre": "Dunkler Modus",
-  "theme.clair": "Heller Modus"
+  "theme.clair": "Heller Modus",
+  "pied.soutenir_lien": "unterstütze ihn ab 1 €",
+  "soutenir.titre": "Aux aguets unterstützen",
+  "soutenir.texte": "Der Kalender ist kostenlos, werbefrei und bleibt es. Was er kostet (Hosting, Datenbank, Lesen der Quellen), zahlen die Unterstützenden. Du wählst den Betrag, ab 1 €.",
+  "soutenir.bouton": "Unterstützen",
+  "soutenir.note": "Kartenzahlung auf der sicheren Seite von Stripe. Kein Konto nötig.",
+  "soutenir.merci": "Danke für deine Unterstützung!"
 }

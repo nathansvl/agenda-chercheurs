@@ -1,0 +1,15 @@
+---
+// Soutenir Aux aguets (30/11/2026, choix de Nathan : paiement Stripe direct, montant libre dès 1 €). Le paiement se fait
+// sur la page sécurisée de Stripe ; au retour, Stripe renvoie ici avec ?merci.
+import Page from '../layouts/Page.astro';
+const { t } = Astro.locals;
+const LIEN_SOUTIEN = 'https://donate.stripe.com/3cIdR88pC93dadC4iz7kc01';
+const merci = Astro.url.searchParams.has('merci');
+---
+<Page titre={t('soutenir.titre')}>
+  <h1>{t('soutenir.titre')}</h1>
+  {merci && <p class="message ok" role="status" tabindex="-1" data-focus>{t('soutenir.merci')}</p>}
+  <p class="chapeau">{t('soutenir.texte')}</p>
+  <p><a class="bouton" href={LIEN_SOUTIEN} rel="noopener">{t('soutenir.bouton')}</a></p>
+  <p class="note">{t('soutenir.note')}</p>
+</Page>
