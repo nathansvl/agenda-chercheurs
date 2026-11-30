@@ -72,11 +72,11 @@
   "fiche.ajouter_court": "Calendar",
   "fiche.ajouter_ics": "Apple or other calendar (.ics)",
   "fiche.cal_limite": "Deadline: {titre}",
-  "mail_semaine.titre": "Every {jour}, a summary email.",
-  "mail_semaine.texte": "It brings together new events on your topics, talks by the people you follow and upcoming deadlines. If there is nothing new, you get nothing.",
-  "mail_semaine.regler": "Change the day or stop receiving it",
-  "mail_semaine.titre_off": "The summary email is turned off.",
-  "mail_semaine.texte_off": "Once a week, it brings together new events on your topics, talks by the people you follow and upcoming deadlines.",
+  "mail_semaine.titre": "Every {jour}, an email sums up what is new for you.",
+  "mail_semaine.texte": "Nothing new, no email.",
+  "mail_semaine.regler": "Settings",
+  "mail_semaine.titre_off": "Summary email turned off.",
+  "mail_semaine.texte_off": "It gathers what is new for you each week.",
   "mail_semaine.activer": "Receive it",
   "mail_semaine.fermer": "Close"
 }

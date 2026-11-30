@@ -72,11 +72,11 @@
   "fiche.ajouter_court": "Agenda",
   "fiche.ajouter_ics": "Apple ou autre agenda (.ics)",
   "fiche.cal_limite": "Date limite : {titre}",
-  "mail_semaine.titre": "Chaque {jour}, un mail récapitulatif.",
-  "mail_semaine.texte": "Tu y retrouves les nouveaux événements sur tes sujets, les interventions des personnes que tu suis et les dates limites qui approchent. S'il n'y a rien de nouveau, tu ne reçois rien.",
-  "mail_semaine.regler": "Changer le jour ou ne plus le recevoir",
-  "mail_semaine.titre_off": "Le mail récapitulatif est coupé.",
-  "mail_semaine.texte_off": "Une fois par semaine, il réunit les nouveaux événements sur tes sujets, les interventions des personnes que tu suis et les dates limites qui approchent.",
+  "mail_semaine.titre": "Chaque {jour}, un mail récapitule les nouveautés pour toi.",
+  "mail_semaine.texte": "Rien de nouveau, pas de mail.",
+  "mail_semaine.regler": "Régler",
+  "mail_semaine.titre_off": "Mail récapitulatif coupé.",
+  "mail_semaine.texte_off": "Il réunit chaque semaine les nouveautés pour toi.",
   "mail_semaine.activer": "Le recevoir",
   "mail_semaine.fermer": "Fermer"
 }

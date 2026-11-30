@@ -249,8 +249,7 @@
       }
       var parts = [];
       if (c.liste) parts.push(fmt(T.liste, { n: c.liste }));
-      if (c.loin) parts.push(fmt(T.loin, { n: c.loin }));
-      if (c.masques) parts.push(fmt(T.masques, { n: c.masques }));
+      else if (c.loin) parts.push(fmt(T.loin, { n: c.loin }));
       if (parts.length) { span.textContent = parts.join(', '); return; }
       span.textContent = T.zero_court;
       span.classList.add('zero'); li.classList.add('zero');

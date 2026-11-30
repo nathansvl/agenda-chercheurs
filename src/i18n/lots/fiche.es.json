@@ -72,11 +72,11 @@
   "fiche.ajouter_court": "Calendario",
   "fiche.ajouter_ics": "Apple u otro calendario (.ics)",
   "fiche.cal_limite": "Fecha límite: {titre}",
-  "mail_semaine.titre": "Cada {jour}, un correo de resumen.",
-  "mail_semaine.texte": "Reúne los nuevos eventos sobre tus temas, las intervenciones de las personas que sigues y las fechas límite próximas. Si no hay nada nuevo, no recibes nada.",
-  "mail_semaine.regler": "Cambiar el día o dejar de recibirlo",
-  "mail_semaine.titre_off": "El correo de resumen está desactivado.",
-  "mail_semaine.texte_off": "Una vez por semana reúne los nuevos eventos sobre tus temas, las intervenciones de las personas que sigues y las fechas límite próximas.",
+  "mail_semaine.titre": "Cada {jour}, un correo resume las novedades para ti.",
+  "mail_semaine.texte": "Sin novedades, sin correo.",
+  "mail_semaine.regler": "Ajustar",
+  "mail_semaine.titre_off": "Correo de resumen desactivado.",
+  "mail_semaine.texte_off": "Reúne cada semana las novedades para ti.",
   "mail_semaine.activer": "Recibirlo",
   "mail_semaine.fermer": "Cerrar"
 }

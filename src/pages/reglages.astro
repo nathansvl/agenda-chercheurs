@@ -48,7 +48,6 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
   <nav class="sommaire-reglages" aria-label={t('reglages.sommaire')}>
     <ul role="list">{sommaire.map(([id, cle]) => <li><a href={`#${id}`}>{t(cle)}</a></li>)}</ul>
   </nav>
-  <p class="note">{t('profil.couverture', { n: comptes?.total ?? 0 })}</p>
 
   <section class="section-reglages" aria-labelledby="sujets">
     <h2 id="sujets">{t('reglages.sujets')}</h2>

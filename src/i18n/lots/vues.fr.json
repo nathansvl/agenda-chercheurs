@@ -28,7 +28,7 @@
   "agenda.cal.aller": "Aller à {mois}, le mois du prochain événement",
   "agenda.cal.longs": "Sur plusieurs semaines",
   "agenda.cal.du_au": "du {debut} au {fin}",
-  "agenda.cal.legende": "Coche verte : tu y vas. En italique : une date limite. Touche ou survole un titre (ou va sur le jour au clavier) pour le lire en entier.",
+  "agenda.cal.legende": "En italique : une date limite.",
   "agenda.cal.liste": "Tout {mois}, en liste",
   "agenda.cal.n_1": "1 événement",
   "agenda.cal.n": "{n} événements",

@@ -351,7 +351,6 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
       {sansLieu.length > 0 && (
         <section class="mois">
           <h2>{t('agenda.sans_lieu')}</h2>
-          <p class="note">{t('agenda.sans_lieu_intro')}</p>
           <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} />)}</ol>
         </section>
       )}
@@ -365,7 +364,6 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
 
   {vue === 'loin' && (
     <>
-      <p class="chapeau">{t('agenda.loin_intro')}</p>
       {loin.length === 0 && <p class="vide">{t('agenda.vide')}</p>}
       {cercles.map(cl => {
         const liste = loin.filter(e => e.cercle === cl).sort((a, b) => b.score - a.score);

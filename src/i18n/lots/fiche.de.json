@@ -72,11 +72,11 @@
   "fiche.ajouter_court": "Kalender",
   "fiche.ajouter_ics": "Apple oder anderer Kalender (.ics)",
   "fiche.cal_limite": "Frist: {titre}",
-  "mail_semaine.titre": "Jeden {jour} eine Zusammenfassung per E-Mail.",
-  "mail_semaine.texte": "Darin: neue Veranstaltungen zu deinen Themen, Auftritte der Personen, denen du folgst, und nahende Fristen. Gibt es nichts Neues, bekommst du nichts.",
-  "mail_semaine.regler": "Tag ändern oder abbestellen",
-  "mail_semaine.titre_off": "Die wöchentliche Zusammenfassung ist ausgeschaltet.",
-  "mail_semaine.texte_off": "Einmal pro Woche bündelt sie neue Veranstaltungen zu deinen Themen, Auftritte der Personen, denen du folgst, und nahende Fristen.",
+  "mail_semaine.titre": "Jeden {jour} fasst eine E-Mail das Neue für dich zusammen.",
+  "mail_semaine.texte": "Nichts Neues, keine E-Mail.",
+  "mail_semaine.regler": "Einstellen",
+  "mail_semaine.titre_off": "Zusammenfassung ausgeschaltet.",
+  "mail_semaine.texte_off": "Sie bündelt jede Woche das Neue für dich.",
   "mail_semaine.activer": "Erhalten",
   "mail_semaine.fermer": "Schließen"
 }

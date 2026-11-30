@@ -85,7 +85,6 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
       <summary>{t('profil.affiner')}</summary>
       <p class="aide">{t('profil.affiner_aide')}</p>
       <ChampEtiquettes id="suivies" genre="noms" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []} />
-      <p class="note">{t('profil.personnes_promesse')}</p>
       <label class="champ" for="temps_exception">{t('profil.temps_exception')}</label>
       <select id="temps_exception" name="temps_exception">
         {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m, t)}</option>)}
@@ -116,7 +115,6 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
         <>
           <ChampEtiquettes id="suivies" genre="noms" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []}
             details={comptes ? (p?.suivies ?? []).map(n => ({ texte: n, detail: detailNom(n), classe: comptes.noms[n]?.vague ? 'vague' : undefined })) : []} />
-          <p class="note">{t('profil.personnes_promesse')}</p>
           <fieldset>
             <legend>{t('profil.types')}</legend>
             <input type="hidden" name="types_presents" value="1">

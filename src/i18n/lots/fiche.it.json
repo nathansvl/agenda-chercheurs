@@ -72,11 +72,11 @@
   "fiche.ajouter_court": "Calendario",
   "fiche.ajouter_ics": "Apple o altro calendario (.ics)",
   "fiche.cal_limite": "Scadenza: {titre}",
-  "mail_semaine.titre": "Ogni {jour}, una mail di riepilogo.",
-  "mail_semaine.texte": "Raccoglie i nuovi eventi sui tuoi argomenti, gli interventi delle persone che segui e le scadenze in arrivo. Se non c'è niente di nuovo, non ricevi nulla.",
-  "mail_semaine.regler": "Cambia il giorno o smetti di riceverla",
-  "mail_semaine.titre_off": "La mail di riepilogo è disattivata.",
-  "mail_semaine.texte_off": "Una volta a settimana raccoglie i nuovi eventi sui tuoi argomenti, gli interventi delle persone che segui e le scadenze in arrivo.",
+  "mail_semaine.titre": "Ogni {jour}, una mail riassume le novità per te.",
+  "mail_semaine.texte": "Niente di nuovo, nessuna mail.",
+  "mail_semaine.regler": "Regola",
+  "mail_semaine.titre_off": "Mail di riepilogo disattivata.",
+  "mail_semaine.texte_off": "Raccoglie ogni settimana le novità per te.",
   "mail_semaine.activer": "Riceverla",
   "mail_semaine.fermer": "Chiudi"
 }

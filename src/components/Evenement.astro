@@ -62,12 +62,12 @@ const pourVisio = !appel && !e.en_ligne && e.visio === true && tempsMax != null 
 // P5 : la langue d'un événement qui n'est pas dans celle de l'interface.
 const LANGUES_CONNUES: Record<string, string> = { fr: 'FR', en: 'EN', de: 'DE', es: 'ES', it: 'IT', pt: 'PT', nl: 'NL' };
 const langueEvt = e.langue && e.langue !== langue && LANGUES_CONNUES[e.langue] ? LANGUES_CONNUES[e.langue] : '';
-const trajet = appel ? '' : pourVisio ? t('fiche.retenu_visio') : e.minutes == null ? '' : e.minutesMax
+const trajet = appel || pourVisio ? '' : e.minutes == null ? '' : e.minutesMax
   ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes, t), max: dureeLisible(e.minutesMax, t) })
   : t('agenda.trajet', { duree: dureeLisible(e.minutes, t) });
 // A04 : un prix recopié long est coupé à la fin d'un mot (« … »), et n'est plus en gras au-delà de 40 caractères.
-const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? prixCourt(e.prix) : e.gratuit === false ? t('acces.payant') : t('acces.prix_inconnu');
-const visio = e.en_ligne ? t('acces.en_ligne') : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : t('acces.visio_inconnu');
+const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? prixCourt(e.prix) : e.gratuit === false ? t('acces.payant') : '';
+const visio = e.en_ligne ? t('acces.en_ligne') : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : '';
 const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge }) : '';
 // F19 : une journée d'étude n'est pas un colloque ; on le lit dans le titre recopié de la source.
 const journee = e.type === 'colloque' && /journ[ée]e?s?\s+d[’']\s?[ée]tudes?/i.test(e.titre);
@@ -137,7 +137,6 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       {heure && <li class="heure-m">{heure}</li>}
       {lieu && !revue && <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-4.6 5-8.5A5 5 0 0 0 3 6.5C3 10.4 8 15 8 15z"/><circle cx="8" cy="6.5" r="1.8"/></svg>{lieu}</li>}
       {trajet && <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="9"/><path d="M5 14l1.5-3M11 14l-1.5-3M3 7h10"/></svg>{trajet}{e.exceptionnel && !pourVisio && `, ${t('agenda.exceptionnel')}`}</li>}
-      {!heure && !e.date_fin && !appel && <li>{t('agenda.horaire_inconnu')}</li>}
       {futures.length > 1 && <li>{t('agenda.prochaine', { date: dateLongue(langue, futures[0]) })}, {t('agenda.seances', { n: futures.length, date: dateLongue(langue, futures[futures.length - 1]) })}</li>}
       {enCours && <li>{t('fiche.en_cours', { date: dateLongue(langue, e.date_fin!) })}</li>}
       {!enCours && futures.length <= 1 && e.date_fin && e.date_fin !== e.date_debut && !appel && <li>{t('agenda.jusqua', { date: dateLongue(langue, e.date_fin) })}</li>}
@@ -157,12 +156,11 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     )}
     </div>
     <div class="volet" id={vid('acces')}>
-    <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
-      <li class:list={{ 'acces-long': prix.length > 40 }}>{prix}</li>
-      <li>{visio}</li>
+    {(prix || visio || jauge) && <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
+      {prix && <li class:list={{ 'acces-long': prix.length > 40 }}>{prix}</li>}
+      {visio && <li>{visio}</li>}
       {jauge && <li>{jauge}</li>}
-    </ul>
-    {appel && !revue && <p class="note">{t('agenda.appel_info')}</p>}
+    </ul>}
     </div>
     <div class="volet" id={vid('qui')}>
     {e.intervenants && (aDesNoms ? (
@@ -188,7 +186,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     </div>
     <div class="volet" id={vid('pourquoi')}>
     {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
-    {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {raisonsMot.map((r, i) => <>{i > 0 && ' ; '}<mark>{r.libelle}</mark>{r.terme && <span class="note"> ({r.proche && t('agenda.voisin') + ' : '}{t('agenda.trouve.' + r.ou, { terme: r.terme })})</span>}</>)}</p>}
+    {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {raisonsMot.map((r, i) => <>{i > 0 && ' ; '}<mark>{r.libelle}</mark></>)}</p>}
     {pont && <p class="pourquoi">{t('agenda.pont', { discipline: nomDiscipline(t, pont.discipline!) })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
     </div>
     <form class="avis" method="post" action="/api/avis" data-avis aria-labelledby={idTitre} data-avis-avant={e.avis ?? ''}>
@@ -211,7 +209,6 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
         data-lieu={lieu} data-lien={e.lien} data-copie={t('fiche.partage_copie')}>{t('fiche.partager')}</button>
       <a href={`/retours?evenement=${encodeURIComponent(e.id)}#message`} class="poser-question" aria-describedby={idTitre} data-question-evt={e.id} data-titre={e.titre} data-date={dateQuestion} data-lien={e.lien}>{t('fiche.poser_question')}</a>
-      {e.verifie_le && <span>{t('agenda.verifie', { date: dateLongue(langue, e.verifie_le) })}</span>}
     </p>
     </div>
   </div>

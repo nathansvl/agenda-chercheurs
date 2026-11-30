@@ -29,7 +29,7 @@
   "agenda.cal.aller": "Zum {mois}, dem Monat der nächsten Veranstaltung",
   "agenda.cal.longs": "Über mehrere Wochen",
   "agenda.cal.du_au": "von {debut} bis {fin}",
-  "agenda.cal.legende": "Grüner Haken: Du gehst hin. Kursiv: eine Frist. Fahre über einen Titel (oder gehe per Tastatur auf den Tag), um ihn ganz zu lesen.",
+  "agenda.cal.legende": "Kursiv: eine Frist.",
   "agenda.cal.liste": "Der ganze {mois} als Liste",
   "agenda.cal.n_1": "1 Veranstaltung",
   "agenda.cal.n": "{n} Veranstaltungen",

@@ -29,7 +29,7 @@
   "agenda.cal.aller": "Go to {mois}, the month of the next event",
   "agenda.cal.longs": "Over several weeks",
   "agenda.cal.du_au": "from {debut} to {fin}",
-  "agenda.cal.legende": "Green tick: you are going. In italics: a deadline. Hover over a title (or move to the day with the keyboard) to read it in full.",
+  "agenda.cal.legende": "In italics: a deadline.",
   "agenda.cal.liste": "All of {mois}, as a list",
   "agenda.cal.n_1": "1 event",
   "agenda.cal.n": "{n} events",

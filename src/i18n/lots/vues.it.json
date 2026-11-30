@@ -29,7 +29,7 @@
   "agenda.cal.aller": "Vai a {mois}, il mese del prossimo evento",
   "agenda.cal.longs": "Su più settimane",
   "agenda.cal.du_au": "dal {debut} al {fin}",
-  "agenda.cal.legende": "Spunta verde: ci vai. In corsivo: una scadenza. Passa sopra un titolo (o vai sul giorno con la tastiera) per leggerlo per intero.",
+  "agenda.cal.legende": "In corsivo: una scadenza.",
   "agenda.cal.liste": "Tutto {mois}, in elenco",
   "agenda.cal.n_1": "1 evento",
   "agenda.cal.n": "{n} eventi",
