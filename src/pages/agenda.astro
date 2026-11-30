@@ -85,6 +85,11 @@ const lienAgenda = (changes: Record<string, string | null>) => {
   return '/agenda' + (u.size ? '?' + u : '');
 };
 const lienSujet = (s: string) => lienAgenda({ sujet: s || null, q: null });
+const lienType = (x: string) => lienAgenda({ type: x || null, q: null });
+// Types présents dans la liste (pour le sujet choisi), du plus fréquent au moins fréquent.
+const parSujet = sujetFiltre ? tousEvenements.filter(touche(sujetFiltre)) : tousEvenements;
+const typesListe = Object.entries(parSujet.filter(dansLaListe).reduce((m: Record<string, number>, e) => (m[e.type] = (m[e.type] ?? 0) + 1, m), {}))
+  .sort((a, b) => b[1] - a[1]) as [string, number][];
 // R32 et R35 (30/11/2026) : changer de vue garde le sujet, le type et la recherche (seul le mois du calendrier tombe).
 const lienVue = (v: string) => lienAgenda({ vue: v, mois: null });
 (Astro.locals as any).tempsMax = profil.temps_max_min;
@@ -100,8 +105,10 @@ const retour = Astro.url.pathname + (sansEcarte.size ? '?' + sansEcarte : '');
 // se fait alors dans le navigateur, sans attendre le serveur. Si le sujet ne trouve rien, la page garde son ancien rendu
 // (agenda vide avec ses propositions).
 const listeComplete = vue === 'liste' && !q && (!sujetFiltre || evenements.some(e => e.zone !== 'loin'));
-const base = listeComplete ? parType : evenements;
-const horsSujet = (e: Trie) => !!sujetFiltre && listeComplete && !touche(sujetFiltre)(e);
+const base = listeComplete ? tousEvenements : evenements;
+// Type d'événement en pastilles (30/11/2026, Nathan : « pouvoir facilement trier le type d'événements, comme pour les
+// intérêts ») : même principe que le sujet, la fiche hors filtre est seulement masquée.
+const horsSujet = (e: Trie) => listeComplete && ((!!sujetFiltre && !touche(sujetFiltre)(e)) || (!!typeFiltre && e.type !== typeFiltre));
 const toutCache = (l: Trie[]) => l.length > 0 && l.every(horsSujet);
 const proches = base.filter(e => e.zone === 'proche');
 const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
@@ -269,6 +276,12 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
             <span>{i.libelle}</span> <span class="nb-sujet">{n}</span></a></li>;
         })}
       </ul>
+      {typesListe.length > 1 && (
+        <ul class="sujets-agenda types-agenda" role="list" data-maj="types-agenda" aria-label={t('agenda2.type')}>
+          <li><a href={lienType('')} data-nav-agenda data-type-cle="" aria-current={!typeFiltre ? 'true' : undefined}>{t('agenda2.tous_types')}</a></li>
+          {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}><span>{t('etiq.' + x)}</span> <span class="nb-sujet">{n}</span></a></li>)}
+        </ul>
+      )}
       <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet>
         <input type="hidden" name="retour" value={lienSujet('')}>
         <input type="hidden" name="filtrer" value="1">
@@ -303,12 +316,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
       {/* Téléphone (30/11/2026) : format, type, écartés et calendrier se rangent derrière « Filtres » ; la recherche reste visible. */}
       <button type="button" class="bouton discret filtres-bascule" aria-expanded="false" aria-controls="barre-agenda" data-filtres-bascule>
         <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>{t('agenda2.filtres')}</button>
-      <label class="filtre-type"><span class="sr">{t('agenda2.type')}</span>
-        <select name="type">
-          <option value="">{t('agenda2.tous_types')}</option>
-          {typesPresents.sort((a, b) => t('type.' + a).localeCompare(t('type.' + b), langue)).map(x => <option value={x} selected={typeFiltre === x}>{t('type.' + x)}</option>)}
-        </select>
-      </label>
+      <input type="hidden" name="type" value={typeFiltre} disabled={!typeFiltre} data-maj="filtre-type">
       <button class="bouton discret sans-js" type="submit" style="margin:0">{t('nav.appliquer')}</button>
     </form>
     <div class="outils-agenda">

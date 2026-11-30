@@ -464,37 +464,44 @@
   // Filtre par sujet instantané (30/11/2026) : en vue liste, la page contient tout le tri ; changer de sujet masque ou
   // montre les fiches sur place, tout de suite, puis la page se resynchronise sans bruit avec le serveur (compteurs exacts).
   document.addEventListener('click', (ev) => {
-    const a = ev.target.closest && ev.target.closest('.sujets-agenda a[data-cle]');
+    // Pastilles de sujet (data-cle) et de type (data-type-cle, 30/11/2026) : les deux filtres se combinent.
+    const a = ev.target.closest && ev.target.closest('.sujets-agenda a[data-cle], .types-agenda a[data-type-cle]');
     if (!a || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     const zone = document.getElementById('resultats');
     const fiches = zone ? zone.querySelectorAll('.evt[data-interets]') : [];
     if (!fiches.length || a.classList.contains('sans-resultat')) return;   // agenda vide ou sujet sans résultat : le serveur s'en charge
     ev.preventDefault();
-    const cle = a.dataset.cle;
-    let n = 0;
+    const estType = a.hasAttribute('data-type-cle');
+    const actif = (sel, attr) => { const x = document.querySelector(sel + ' a[aria-current="true"]'); return x ? x.getAttribute(attr) || '' : ''; };
+    const cle = estType ? actif('.sujets-agenda:not(.types-agenda)', 'data-cle') : a.dataset.cle;
+    const type = estType ? a.getAttribute('data-type-cle') : actif('.types-agenda', 'data-type-cle');
     for (const f of fiches) {
-      const garde = !cle || f.dataset.interets.split('|').includes(cle);
+      const garde = (!cle || f.dataset.interets.split('|').includes(cle)) && (!type || f.dataset.type === type);
       f.hidden = !garde;
     }
     for (const s of zone.querySelectorAll('.mois')) {
       const ev2 = s.querySelectorAll('.evt[data-interets]');
       if (ev2.length) s.hidden = ![...ev2].some(f => !f.hidden);
-      else if (s.querySelector('p.vide')) s.hidden = !!cle;
+      else if (s.querySelector('p.vide')) s.hidden = !!(cle || type);
     }
-    const vus = new Set(); for (const f of fiches) if (!f.hidden) vus.add(f.id); n = vus.size;
+    const vus = new Set(); for (const f of fiches) if (!f.hidden) vus.add(f.id);
+    const n = vus.size;
     const nb = document.getElementById('nb-resultats');
     if (nb && nb.dataset.nbN) { nb.dataset.n = String(n); nb.textContent = n === 0 ? nb.getAttribute('data-nb-0') : n === 1 ? nb.getAttribute('data-nb-1') : remplir(nb.dataset.nbN, { n }); }
-    for (const x of document.querySelectorAll('.sujets-agenda a')) { if (x === a) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }
-    const url = new URL(a.getAttribute('href'), location.href);
-    // Les onglets de vue et le formulaire des filtres gardent le sujet tout de suite, sans attendre la synchro.
-    const sujet = url.searchParams.get('sujet');
-    for (const v of document.querySelectorAll('.vues a[href]')) {
-      const u = new URL(v.getAttribute('href'), location.href);
-      if (sujet) u.searchParams.set('sujet', sujet); else u.searchParams.delete('sujet');
-      v.setAttribute('href', u.pathname + u.search);
+    const rangee = a.closest('ul');
+    for (const x of rangee.querySelectorAll('a')) { if (x === a) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }
+    // L'adresse part de l'état affiché (et non du lien, qui peut dater d'avant la dernière synchro) : seul le filtre touché change.
+    const url = new URL(location.href);
+    for (const k of ['q', 'ecarte', 'ajuste', 'bienvenue', 'passe']) url.searchParams.delete(k);
+    const dim = estType ? 'type' : 'sujet', val = new URL(a.getAttribute('href'), location.href).searchParams.get(dim);
+    if (val) url.searchParams.set(dim, val); else url.searchParams.delete(dim);
+    // Les onglets de vue et le formulaire des filtres gardent sujet et type tout de suite, sans attendre la synchro.
+    const garder = (u) => { for (const k of ['sujet', 'type']) { const v = url.searchParams.get(k); if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); } return u; };
+    for (const v of document.querySelectorAll('.vues a[href]')) { const u = garder(new URL(v.getAttribute('href'), location.href)); v.setAttribute('href', u.pathname + u.search); }
+    for (const k of ['sujet', 'type']) {
+      const champ = document.querySelector('form[data-filtres] input[name="' + k + '"]');
+      if (champ) { const v = url.searchParams.get(k) || ''; champ.value = v; champ.disabled = !v; }
     }
-    const champ = document.querySelector('form[data-filtres] input[name="sujet"]');
-    if (champ) { champ.value = sujet || ''; champ.disabled = !sujet; }
     history.pushState({ agenda: true }, '', url);
     charger(url.toString(), false, { silencieux: true });
   }, true);
