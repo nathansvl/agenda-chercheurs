@@ -48,7 +48,7 @@
   "reglages.calendrier": "Mi calendario",
   "reglages.compte": "Mi cuenta",
   "reglages.supprimer_titre": "Eliminar mi cuenta",
-  "agenda.bienvenue": "Tu perfil está guardado. Eventos en tu agenda: {n}. Punto de partida: {depart} (los trayectos se calculan desde el centro del municipio).",
+  "agenda.bienvenue": "Tu agenda está lista: {n} eventos para ti.",
   "agenda.format.les_deux": "En mi trayecto o en línea",
   "vide.titre": "Nada en tu lista por ahora, pero esto es lo que hay sobre tus temas",
   "vide.visio_inconnue": "Pocos organizadores indican si hay videoconferencia. Eventos sobre tus temas que no dicen si se retransmiten: {n}.",

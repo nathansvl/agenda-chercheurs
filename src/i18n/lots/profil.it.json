@@ -48,7 +48,7 @@
   "reglages.calendrier": "Il mio calendario",
   "reglages.compte": "Il mio account",
   "reglages.supprimer_titre": "Elimina il mio account",
-  "agenda.bienvenue": "Il tuo profilo è salvato. Eventi nella tua agenda: {n}. Punto di partenza: {depart} (i tragitti si calcolano dal centro del comune).",
+  "agenda.bienvenue": "La tua agenda è pronta: {n} eventi per te.",
   "agenda.format.les_deux": "Nel mio tragitto o online",
   "vide.titre": "Ancora niente nella tua lista, ma ecco cosa c'è sui tuoi temi",
   "vide.visio_inconnue": "Pochi organizzatori indicano il collegamento video. Eventi sui tuoi temi che non dicono se sono trasmessi: {n}.",

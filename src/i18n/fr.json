@@ -174,7 +174,7 @@
   "agenda.carte_toi": "Toi : {lieu}",
   "agenda.carte_sans_lieu": "{n} événements sans lieu connu n'apparaissent pas sur la carte.",
   "agenda.avis_aide": "Visible de toi seul. Tes événements enregistrés alimentent ton abonnement d’agenda.",
-  "agenda.bienvenue": "Ton profil est enregistré. Point de départ retenu : {depart}.",
+  "agenda.bienvenue": "Ton agenda est prêt : {n} événements pour toi.",
   "aide.question_sur": "Une question sur ce point ?",
   "aide.envoi_en_cours": "Envoi…",
   "aide.merci_court": "Bien reçu, merci. La réponse arrivera dans « Mes questions et retours », en général sous 48 h.",

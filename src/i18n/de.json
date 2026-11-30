@@ -174,7 +174,7 @@
   "agenda.carte_toi": "Du: {lieu}",
   "agenda.carte_sans_lieu": "{n} Veranstaltungen ohne bekannten Ort erscheinen nicht auf der Karte.",
   "agenda.avis_aide": "Nur für dich sichtbar. Deine gemerkten Veranstaltungen fließen in dein Kalender-Abo.",
-  "agenda.bienvenue": "Dein Profil ist gespeichert. Gewählter Ausgangspunkt: {depart}.",
+  "agenda.bienvenue": "Dein Kalender ist bereit: {n} Veranstaltungen für dich.",
   "aide.question_sur": "Eine Frage dazu?",
   "aide.envoi_en_cours": "Wird gesendet…",
   "aide.merci_court": "Angekommen, danke. Die Antwort erscheint unter „Meine Fragen und Rückmeldungen“, meist innerhalb von 48 Stunden.",

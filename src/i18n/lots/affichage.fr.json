@@ -41,7 +41,7 @@
   "onb.calendrier.intro": "Tes événements apparaissent dans Google Agenda, le Calendrier Apple ou Outlook, et se mettent à jour seuls.",
   "onb.passes": "Écrans passés : {liste}. Ils t'attendent dans les réglages.",
   "onb.ouvrir_reglages": "Ouvrir les réglages",
-  "agenda.bienvenue_sans_depart": "Ton profil est enregistré. Événements dans ton agenda : {n}.",
+  "agenda.bienvenue_sans_depart": "Ton agenda est prêt : {n} événements pour toi.",
   "carte2.sejours_titre": "Les déplacements qui valent le coup",
   "carte2.sejours_aide": "Plusieurs événements pour toi dans la même ville, la même semaine : un seul voyage pour tous.",
   "carte2.periode_meme_mois": "du {de} au {a} {mois}",

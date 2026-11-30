@@ -42,7 +42,7 @@
   "onb.calendrier.intro": "Tus eventos aparecen en Google Calendar, Calendario de Apple u Outlook y se actualizan solos.",
   "onb.passes": "Pantallas saltadas: {liste}. Te esperan en los ajustes.",
   "onb.ouvrir_reglages": "Abrir los ajustes",
-  "agenda.bienvenue_sans_depart": "Tu perfil está guardado. Eventos en tu agenda: {n}.",
+  "agenda.bienvenue_sans_depart": "Tu agenda está lista: {n} eventos para ti.",
   "carte2.sejours_titre": "Viajes que valen la pena",
   "carte2.sejours_aide": "Varios eventos para ti en la misma ciudad y la misma semana: un solo viaje para todos.",
   "carte2.periode_meme_mois": "del {de} al {a} de {mois}",

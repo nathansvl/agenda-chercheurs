@@ -48,7 +48,7 @@
   "reglages.calendrier": "Mon calendrier",
   "reglages.compte": "Mon compte",
   "reglages.supprimer_titre": "Supprimer mon compte",
-  "agenda.bienvenue": "Ton profil est enregistré. Événements dans ton agenda : {n}. Point de départ retenu : {depart} (les trajets se comptent depuis le centre de la commune).",
+  "agenda.bienvenue": "Ton agenda est prêt : {n} événements pour toi.",
   "agenda.format.les_deux": "Dans mon trajet ou en visio",
   "vide.titre": "Rien dans ta liste pour l'instant, mais voici ce qui existe sur tes sujets",
   "vide.visio_inconnue": "Peu d'organisateurs précisent la visio. Événements sur tes sujets qui ne disent pas s'ils sont retransmis : {n}.",

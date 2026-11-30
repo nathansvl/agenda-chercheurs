@@ -48,7 +48,7 @@
   "reglages.calendrier": "Mein Kalender",
   "reglages.compte": "Mein Konto",
   "reglages.supprimer_titre": "Mein Konto löschen",
-  "agenda.bienvenue": "Dein Profil ist gespeichert. Veranstaltungen in deiner Agenda: {n}. Ausgangspunkt: {depart} (Reisezeiten ab der Ortsmitte).",
+  "agenda.bienvenue": "Dein Kalender ist bereit: {n} Veranstaltungen für dich.",
   "agenda.format.les_deux": "In meiner Reisezeit oder online",
   "vide.titre": "Noch nichts in deiner Liste, aber das gibt es zu deinen Themen",
   "vide.visio_inconnue": "Nur wenige Veranstalter geben eine Übertragung an. Veranstaltungen zu deinen Themen ohne Angabe dazu: {n}.",

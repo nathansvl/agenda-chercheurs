@@ -218,7 +218,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   <h1>{t('agenda.titre')}</h1>
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
     {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
-    {' '}{t('onb2.reste_reglages')} <a href={passesOnb.length ? `/reglages#${ANCRE_ONB[passesOnb[0]]}` : '/reglages'}>{t('onb.ouvrir_reglages')}</a></p>}
+    {passesOnb.length > 0 && <>{' '}<a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`}>{t('onb.ouvrir_reglages')}</a></>}</p>}
   {bienvenue && (
     /* Invitation à installer l'application (30/11/2026), à la fin de l'accueil : public/installer.js choisit le mode
        (bouton, iPhone et iPad, menu du navigateur) et ne montre rien si l'appli est installée ou a été refusée. */

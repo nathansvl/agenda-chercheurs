@@ -1,6 +1,6 @@
 ---
 import '../styles/fiche.css';
-import { estRevue, nomPresent, normaliser, type Trie } from '../lib/tri';
+import { estRevue, nomPresent, normaliser, type Trie, aujourdhui } from '../lib/tri';
 import { dureeLisible, lieuLisible, prixCourt } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
 import { jourMois, dateLongue, nomDiscipline } from '../i18n';
@@ -11,7 +11,7 @@ const { e, retour } = Astro.props;
 const { t, langue } = Astro.locals;
 // Noms suivis par la personne, posés par la page de l'agenda (F10) ; absents ailleurs.
 const suivies: string[] = (Astro.locals as any).suivies ?? [];
-const ajd = new Date().toISOString().slice(0, 10);
+const ajd = aujourdhui();  // R36 : date du jour en heure de Paris
 const appel = e.type === 'appel' || e.type === 'financement';
 const revue = estRevue(e);
 const futures = e.seances.filter(s => s >= ajd);

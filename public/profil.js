@@ -291,13 +291,16 @@
     var depart = form.querySelector('[data-depart]');
     var etatDepart = form.querySelector('[data-etat-depart]');
     if (depart && etatDepart) {
-      var dernierLieu = depart.value.trim(), tmL;
+      var dernierLieu = depart.value.trim(), tmL, ctrlLieu = null;
       var chercher = function () {
         var q = depart.value.trim();
         if (q.length < 2 || q === dernierLieu) return;
         dernierLieu = q;
         etatDepart.textContent = T.lieu_cherche;
-        fetch('/api/lieu?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) {
+        // R39 : la recherche précédente est abandonnée quand une nouvelle part.
+        if (ctrlLieu) ctrlLieu.abort();
+        ctrlLieu = 'AbortController' in window ? new AbortController() : null;
+        fetch('/api/lieu?q=' + encodeURIComponent(q), ctrlLieu ? { signal: ctrlLieu.signal } : {}).then(function (r) { return r.json(); }).then(function (j) {
           if (depart.value.trim() !== q) return;
           if (j.trouve) {
             coord = j.trouve; etatDepart.textContent = fmt(T.lieu_retenu, { lieu: j.trouve.libelle }); planifier();
@@ -305,7 +308,7 @@
             anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
           }
           else etatDepart.textContent = T.lieu_introuvable;
-        }).catch(function () { etatDepart.textContent = ''; });
+        }).catch(function (e) { if (!e || e.name !== 'AbortError') etatDepart.textContent = ''; });
       };
       depart.addEventListener('input', function () { clearTimeout(tmL); coord = null; tmL = setTimeout(chercher, 900); });
       depart.addEventListener('blur', function () { clearTimeout(tmL); chercher(); });

@@ -174,7 +174,7 @@
   "agenda.carte_toi": "You: {lieu}",
   "agenda.carte_sans_lieu": "{n} events with no known venue do not appear on the map.",
   "agenda.avis_aide": "Visible only to you. Your saved events feed your calendar subscription.",
-  "agenda.bienvenue": "Your profile is saved. Starting point: {depart}.",
+  "agenda.bienvenue": "Your agenda is ready: {n} events for you.",
   "aide.question_sur": "A question about this?",
   "aide.envoi_en_cours": "Sending…",
   "aide.merci_court": "Received, thank you. The reply will appear in “My questions and feedback”, usually within 48 hours.",

@@ -42,7 +42,7 @@
   "onb.calendrier.intro": "Your events show up in Google Calendar, Apple Calendar or Outlook, and update themselves.",
   "onb.passes": "Skipped screens: {liste}. They are waiting in your settings.",
   "onb.ouvrir_reglages": "Open settings",
-  "agenda.bienvenue_sans_depart": "Your profile is saved. Events in your agenda: {n}.",
+  "agenda.bienvenue_sans_depart": "Your agenda is ready: {n} events for you.",
   "carte2.sejours_titre": "Trips worth making",
   "carte2.sejours_aide": "Several events for you in the same city in the same week: one trip for all of them.",
   "carte2.periode_meme_mois": "{de} to {a} {mois}",

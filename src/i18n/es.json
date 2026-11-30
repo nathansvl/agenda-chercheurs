@@ -174,7 +174,7 @@
   "agenda.carte_toi": "Tú: {lieu}",
   "agenda.carte_sans_lieu": "{n} eventos sin lugar conocido no aparecen en el mapa.",
   "agenda.avis_aide": "Solo lo ves tú. Tus eventos guardados alimentan tu suscripción de calendario.",
-  "agenda.bienvenue": "Tu perfil está guardado. Punto de partida: {depart}.",
+  "agenda.bienvenue": "Tu agenda está lista: {n} eventos para ti.",
   "aide.question_sur": "¿Una pregunta sobre esto?",
   "aide.envoi_en_cours": "Enviando…",
   "aide.merci_court": "Recibido, gracias. La respuesta llegará a «Mis preguntas y comentarios», por lo general en 48 horas.",

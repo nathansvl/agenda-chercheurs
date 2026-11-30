@@ -42,7 +42,7 @@
   "onb.calendrier.intro": "Deine Veranstaltungen erscheinen in Google Kalender, Apple Kalender oder Outlook und aktualisieren sich selbst.",
   "onb.passes": "Übersprungene Schritte: {liste}. Sie warten in den Einstellungen.",
   "onb.ouvrir_reglages": "Einstellungen öffnen",
-  "agenda.bienvenue_sans_depart": "Dein Profil ist gespeichert. Veranstaltungen in deinem Kalender: {n}.",
+  "agenda.bienvenue_sans_depart": "Dein Kalender ist bereit: {n} Veranstaltungen für dich.",
   "carte2.sejours_titre": "Reisen, die sich lohnen",
   "carte2.sejours_aide": "Mehrere Veranstaltungen für dich in derselben Stadt und Woche: eine Reise für alle.",
   "carte2.periode_meme_mois": "{de}. bis {a}. {mois}",

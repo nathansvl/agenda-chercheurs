@@ -54,6 +54,9 @@ export async function noter(c, poste, cout) {
 // Utilisation en ligne de commande.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [, , action, a, b] = process.argv;
+  // Passage sur le forfait Max de Nathan (travail/scan-max.sh) : claude -p y renvoie un coût théorique qui ne doit ni
+  // entamer le plafond de l'API ni arrêter le passage (relecture du 30/11/2026).
+  if (process.env.BUDGET_IA === 'off' && (action === 'reste' || action === 'noter')) { console.log('Budget IA ignoré : forfait Max.'); process.exit(0); }
   const c = connexion();
   await c.connect();
   let code = 0;
