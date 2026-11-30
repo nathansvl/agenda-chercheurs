@@ -43,6 +43,15 @@ jobs:
       - name: H-Net
         continue-on-error: true
         run: python collecte/hnet.py hnet.json --deja ids.txt --cache cache-http/hnet.json --ecartes cache-http/doublons.txt && node collecte/importer-json.mjs hnet.json --doublons cache-http/doublons.txt
+      - name: Universités américaines (Localist)
+        continue-on-error: true
+        run: pip install certifi && python collecte/localist.py localist.json --deja ids.txt && node collecte/importer-json.mjs localist.json --doublons cache-http/doublons.txt
+      - name: Portail universitaire du droit
+        continue-on-error: true
+        run: python collecte/univdroit.py univdroit.json --deja ids.txt && node collecte/importer-json.mjs univdroit.json --doublons cache-http/doublons.txt
+      - name: Fabula
+        continue-on-error: true
+        run: python collecte/fabula.py fabula.json --deja ids.txt && node collecte/importer-json.mjs fabula.json --doublons cache-http/doublons.txt
       - name: CLACSO
         continue-on-error: true
         run: python collecte/clacso.py clacso.json --deja ids.txt --cache cache-http/clacso.json && node collecte/importer-json.mjs clacso.json --doublons cache-http/doublons.txt
