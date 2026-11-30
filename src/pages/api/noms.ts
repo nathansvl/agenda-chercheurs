@@ -42,6 +42,16 @@ async function annuaire(cle: string, url: string, lire: (j: any) => Nom[]) {
   } catch { return []; }
 }
 const premiers = (a: unknown, n = 1) => (Array.isArray(a) ? a : []).filter(Boolean).slice(0, n).join(', ');
+// theses.fr ne cherche que des mots entiers : « agathe fara » ne trouvait Agathe Faranda qu'une fois le nom tapé en entier
+// (retour de Nathan du 30/11/2026). Son moteur accepte une requête par champ avec joker : chaque mot complet doit être un nom
+// ou un prénom, et le dernier, en cours de frappe, peut aussi en être le début.
+function requeteTheses(mots: string[]) {
+  const propre = (w: string) => w.replace(/[^\p{L}\p{N}'-]/gu, '').replace(/'/g, ' ').trim().split(' ')[0];
+  const m = mots.map(propre).filter(Boolean);
+  if (!m.length) return '';
+  const dernier = m.pop()!;
+  return [...m.map(w => `(nom:${w} OR prenom:${w})`), `(nom:${dernier} OR prenom:${dernier} OR nom:${dernier}* OR prenom:${dernier}*)`].join(' AND ');
+}
 const theses = (q: string) => annuaire('t:' + q, `https://theses.fr/api/v1/personnes/recherche/?q=${encodeURIComponent(q)}&debut=0&nombre=12`,
   j => (j.personnes ?? []).map((p: any) => ({
     nom: `${p.prenom ?? ''} ${p.nom ?? ''}`.trim(), source: 'theses' as const, avenir: 0, total: 0,
@@ -64,10 +74,10 @@ export const GET: APIRoute = async ({ locals, url }) => {
   const mots = q.split(' ');
   // Chaque mot tapé commence un mot du nom (« corine pell » trouve Corine Pelluchon, pas « Pellerin Corinne » seul).
   const colle = (nom: string) => { const k = normaliser(nom).split(' '); return mots.every(m => k.some(w => w.startsWith(m))); };
-  // theses.fr ne cherche que des mots entiers : on l'interroge quand le dernier mot paraît complet (3 lettres et plus).
+  // theses.fr par début de nom (requeteTheses), dès 3 lettres en tout.
   const [ag, th, oa] = await Promise.all([
     nomsAgenda(user.id),
-    q.length >= 3 && mots[mots.length - 1].length >= 3 ? theses(brut) : Promise.resolve([] as Nom[]),
+    q.length >= 3 && requeteTheses(mots) ? theses(requeteTheses(mots)) : Promise.resolve([] as Nom[]),
     q.length >= 3 ? openalex(brut) : Promise.resolve([] as Nom[]),
   ]);
   const vus = new Set<string>(); const sortie: Nom[] = [];
