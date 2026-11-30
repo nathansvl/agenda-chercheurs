@@ -45,7 +45,7 @@
     for (const b of form.querySelectorAll('button[name="valeur"]')) {
       const presse = b.value === valeur;
       b.setAttribute('aria-pressed', String(presse));
-      if (b.dataset.oui) b.textContent = presse ? b.dataset.oui : b.dataset.non;
+      if (b.dataset.oui) (b.querySelector('.libelle-avis') || b).textContent = presse ? b.dataset.oui : b.dataset.non;
     }
     const li = form.closest('.evt');
     const marque = li && li.querySelector('.marque-ecarte');
@@ -457,3 +457,21 @@
     majDebord();
   }
 })();
+
+// Fiche compacte (30/11/2026) : une puce ouvre ou ferme son volet ; la liste peut être rechargée, d'où la délégation.
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('.evt .puce');
+  if (!b) return;
+  var ouvrir = b.getAttribute('aria-expanded') !== 'true';
+  b.setAttribute('aria-expanded', String(ouvrir));
+  (b.getAttribute('aria-controls') || '').split(' ').forEach(function (id) { var v = id && document.getElementById(id); if (v) v.classList.toggle('ouvert', ouvrir); });
+});
+
+// Filtres repliés sur téléphone (30/11/2026).
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('[data-filtres-bascule]');
+  if (!b) return;
+  var ouvrir = b.getAttribute('aria-expanded') !== 'true';
+  b.setAttribute('aria-expanded', String(ouvrir));
+  var barre = document.getElementById('barre-agenda'); if (barre) barre.classList.toggle('filtres-ouverts', ouvrir);
+});

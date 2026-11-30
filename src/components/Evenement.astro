@@ -69,6 +69,28 @@ const morceaux = e.intervenants ? decouperIntervenants(e.intervenants) : [];
 const aDesNoms = morceaux.some(m => m.nom);
 const estSuivi = (nom: string) => suivies.some(n => normaliser(n) === normaliser(nom) || nomPresent(nom, n));
 const dateQuestion = dateLongue(langue, appel && e.date_limite ? e.date_limite : e.prochaine);
+// Fiche compacte sur téléphone (30/11/2026) : des puces résument chaque bloc et ouvrent son volet d'un toucher.
+const vid = (k: string) => `v-${k}-${e.id}`;
+// Pictos des puces et des boutons d'avis (retour de Nathan du 30/11 : « pour s'y retrouver sur la nature de l'info »).
+const ICO: Record<string, string> = {
+  oeil: '<path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="2"/>',
+  personne: '<circle cx="8" cy="5" r="2.8"/><path d="M2.5 14.5c0-3 2.4-5 5.5-5s5.5 2 5.5 5"/>',
+  lieu: '<path d="M8 15s5-4.6 5-8.5A5 5 0 0 0 3 6.5C3 10.4 8 15 8 15z"/><circle cx="8" cy="6.5" r="1.8"/>',
+  acces: '<path d="M2 4.5h12v2.3a1.6 1.6 0 0 0 0 3.2v2.3H2V10a1.6 1.6 0 0 0 0-3.2z"/><path d="M10 5v1.5M10 8v1.5M10 11v1"/>',
+  qui: '<circle cx="6" cy="5.5" r="2.4"/><path d="M1.5 14c0-2.8 2-4.5 4.5-4.5s4.5 1.7 4.5 4.5M10.8 3.4a2.3 2.3 0 0 1 0 4.3M12.4 9.8c1.3.6 2.1 1.9 2.1 4.2"/>',
+  resume: '<path d="M3 4h10M3 7h10M3 10h10M3 13h6"/>',
+  plus: '<path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.6 2.6 0 0 1 3.7 3.7L10.7 8.2M9 11.5l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7l1.3-1.3"/>',
+  interesse: '<path d="M4 2h8v12l-4-3-4 3z"/>',
+  jyvais: '<path d="M3 8.5l3.2 3L13 4.5"/>',
+  pas_pour_moi: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  deplier: '<path d="M3.5 6l4.5 4.5L12.5 6"/>',
+};
+const villeCourte = e.en_ligne ? t('agenda.en_ligne') : (e.ville || lieu).split(',')[0].trim();
+const pLieu = appel || revue ? '' : [villeCourte, !pourVisio && e.minutes != null ? dureeLisible(e.minutes, t) : '', !e.en_ligne && e.visio === true ? t('fiche.puce_ou_visio') : ''].filter(Boolean).join(', ');
+const pAcces = [e.gratuit === true ? t('acces.gratuit') : e.gratuit === false ? t('acces.payant') : '', e.en_ligne ? '' : e.visio === true ? t('fiche.puce_visio') : ''].filter(Boolean).join(', ') || t('fiche.puce_acces');
+const nomsQui = morceaux.filter(m => m.nom).map(m => m.nom as string);
+const pQui = !e.intervenants ? '' : nomsQui.length ? (nomsQui.length > 1 ? t('fiche.puce_qui_plus', { nom: nomsQui[0], n: nomsQui.length - 1 }) : nomsQui[0]) : t('fiche.puce_qui');
+const pPourquoi = raisonsPers[0]?.libelle ?? raisonsMot[0]?.libelle ?? (pont ? nomDiscipline(t, pont.discipline!) : '');
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
 <li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 }]} id={`e-${e.id}`}>
@@ -88,6 +110,12 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <span class="marque-ecarte" hidden={!ecarte}>{t('fiche.ecarte_marque')}</span>
     </p>
     <h3 class="titre-evt" id={idTitre}><a href={e.lien} rel="noopener">{e.titre}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg><span class="sr"> ({t('fiche.lien_externe')})</span></a></h3>
+    <div class="puces" role="group" aria-label={t('fiche.puces')}>
+      {pPourquoi && <button type="button" class="puce puce-pourquoi" aria-expanded="false" aria-controls={vid('pourquoi')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={raisonsPers.length ? ICO.personne : ICO.oeil} /><span>{pPourquoi}</span></button>}
+      {pLieu && <button type="button" class="puce" aria-expanded="false" aria-controls={`${vid('lieu')} ${vid('acces')}`}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.lieu} /><span>{pLieu}</span></button>}
+      <button type="button" class="puce puce-details" aria-expanded="false" aria-controls={[!pLieu && vid('lieu'), !pLieu && vid('acces'), vid('qui'), vid('resume'), vid('liens')].filter(Boolean).join(' ')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.deplier} /><span class="sr">{t('fiche.puce_details')}</span></button>
+    </div>
+    <div class="volet" id={vid('lieu')}>
     <ul class="meta" role="list">
       {heure && <li class="heure-m">{heure}</li>}
       {lieu && !revue && <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-4.6 5-8.5A5 5 0 0 0 3 6.5C3 10.4 8 15 8 15z"/><circle cx="8" cy="6.5" r="1.8"/></svg>{lieu}</li>}
@@ -110,12 +138,16 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         </p>
       </details>
     )}
+    </div>
+    <div class="volet" id={vid('acces')}>
     <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
       <li class:list={{ 'acces-long': prix.length > 40 }}>{prix}</li>
       <li>{visio}</li>
       {jauge && <li>{jauge}</li>}
     </ul>
     {appel && !revue && <p class="note">{t('agenda.appel_info')}</p>}
+    </div>
+    <div class="volet" id={vid('qui')}>
     {e.intervenants && (aDesNoms ? (
       <form class="qui" method="post" action="/api/suivre" data-suivre>
         <input type="hidden" name="retour" value={retour}>
@@ -125,6 +157,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         ) : m.texte)}
       </form>
     ) : <p class="qui">{e.intervenants}</p>)}
+    </div>
+    <div class="volet" id={vid('resume')}>
     {resume && (resumeSuite ? (
       <div class="resume-pli">
         <p class="resume">{resumeDebut}<span aria-hidden="true">…</span></p>
@@ -134,16 +168,20 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         </details>
       </div>
     ) : <p class="resume">{resume}</p>)}
+    </div>
+    <div class="volet" id={vid('pourquoi')}>
     {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
     {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {raisonsMot.map((r, i) => <>{i > 0 && ' ; '}<mark>{r.libelle}</mark>{r.terme && <span class="note"> ({r.proche && t('agenda.voisin') + ' : '}{t('agenda.trouve.' + r.ou, { terme: r.terme })})</span>}</>)}</p>}
     {pont && <p class="pourquoi">{t('agenda.pont', { discipline: nomDiscipline(t, pont.discipline!) })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
+    </div>
     <form class="avis" method="post" action="/api/avis" data-avis aria-labelledby={idTitre} data-avis-avant={e.avis ?? ''}>
       <input type="hidden" name="evenement" value={e.id}>
       <input type="hidden" name="retour" value={retour}>
       {boutons.map(([v, cle]) => v === 'pas_pour_moi'
-        ? <button type="submit" name="valeur" value={v} class={v} aria-pressed={String(ecarte)} data-non={t(cle)} data-oui={t('fiche.remettre')}>{ecarte ? t('fiche.remettre') : t(cle)}</button>
-        : <button type="submit" name="valeur" value={v} class={v} aria-pressed={String(e.avis === v)}>{t(cle)}</button>)}
+        ? <button type="submit" name="valeur" value={v} class={v} aria-pressed={String(ecarte)} data-non={t(cle)} data-oui={t('fiche.remettre')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO[v]} /><span class="libelle-avis">{ecarte ? t('fiche.remettre') : t(cle)}</span></button>
+        : <button type="submit" name="valeur" value={v} class={v} aria-pressed={String(e.avis === v)}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO[v]} /><span class="libelle-avis">{t(cle)}</span></button>)}
     </form>
+    <div class="volet" id={vid('liens')}>
     <p class="liens-evt">
       <a href={e.lien} rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg></a>
       <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
@@ -151,5 +189,6 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <a href={`/retours?evenement=${encodeURIComponent(e.id)}#message`} class="poser-question" aria-describedby={idTitre} data-question-evt={e.id} data-titre={e.titre} data-date={dateQuestion} data-lien={e.lien}>{t('fiche.poser_question')}</a>
       {e.verifie_le && <span>{t('agenda.verifie', { date: dateLongue(langue, e.verifie_le) })}</span>}
     </p>
+    </div>
   </div>
 </li>

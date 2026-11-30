@@ -149,5 +149,15 @@
   "cal3.contenu": "Was dein Kalender erhält",
   "cal3.choix": "deine „Ich gehe hin“ und „Interessiert mich“",
   "cal3.tout": "deinen ganzen Kalender",
-  "agenda.voisin": "verwandtes Thema"
+  "agenda.voisin": "verwandtes Thema",
+  "fiche.puces": "Details der Veranstaltung",
+  "fiche.puce_visio": "online",
+  "fiche.puce_acces": "Zugang",
+  "fiche.puce_qui": "Vortragende",
+  "fiche.puce_qui_plus": "{nom} +{n}",
+  "fiche.puce_resume": "Zusammenfassung",
+  "fiche.puce_liens": "Link, Teilen und Frage",
+  "fiche.puce_details": "Details",
+  "fiche.puce_ou_visio": "oder online",
+  "agenda2.filtres": "Filter"
 }

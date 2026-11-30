@@ -149,5 +149,15 @@
   "cal3.contenu": "What your calendar receives",
   "cal3.choix": "your “I’m going” and “Interested”",
   "cal3.tout": "your whole calendar",
-  "agenda.voisin": "related topic"
+  "agenda.voisin": "related topic",
+  "fiche.puces": "Event details",
+  "fiche.puce_visio": "online",
+  "fiche.puce_acces": "Access",
+  "fiche.puce_qui": "Speakers",
+  "fiche.puce_qui_plus": "{nom} +{n}",
+  "fiche.puce_resume": "Summary",
+  "fiche.puce_liens": "Link, share and question",
+  "fiche.puce_details": "Details",
+  "fiche.puce_ou_visio": "or online",
+  "agenda2.filtres": "Filters"
 }

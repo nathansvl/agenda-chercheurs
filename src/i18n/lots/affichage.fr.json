@@ -148,5 +148,15 @@
   "cal3.contenu": "Ce que ton calendrier reçoit",
   "cal3.choix": "tes « J’y vais » et « Ça m’intéresse »",
   "cal3.tout": "tout ton agenda",
-  "agenda.voisin": "sujet voisin"
+  "agenda.voisin": "sujet voisin",
+  "fiche.puces": "Détails de l’événement",
+  "fiche.puce_visio": "visio",
+  "fiche.puce_acces": "Accès",
+  "fiche.puce_qui": "Intervenants",
+  "fiche.puce_qui_plus": "{nom} +{n}",
+  "fiche.puce_resume": "Résumé",
+  "fiche.puce_liens": "Lien, partage et question",
+  "fiche.puce_details": "Détails",
+  "fiche.puce_ou_visio": "ou visio",
+  "agenda2.filtres": "Filtres"
 }

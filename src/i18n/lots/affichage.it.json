@@ -149,5 +149,15 @@
   "cal3.contenu": "Cosa riceve il tuo calendario",
   "cal3.choix": "i tuoi «Ci vado» e «Mi interessa»",
   "cal3.tout": "tutta la tua agenda",
-  "agenda.voisin": "tema affine"
+  "agenda.voisin": "tema affine",
+  "fiche.puces": "Dettagli dell’evento",
+  "fiche.puce_visio": "online",
+  "fiche.puce_acces": "Accesso",
+  "fiche.puce_qui": "Relatori",
+  "fiche.puce_qui_plus": "{nom} +{n}",
+  "fiche.puce_resume": "Sintesi",
+  "fiche.puce_liens": "Link, condivisione e domanda",
+  "fiche.puce_details": "Dettagli",
+  "fiche.puce_ou_visio": "o online",
+  "agenda2.filtres": "Filtri"
 }

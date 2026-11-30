@@ -193,7 +193,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
       ))}
     </ul>
   </nav>
-  <div class="barre-agenda">
+  <div class="barre-agenda" id="barre-agenda">
     <form class="filtres-rapides" method="get" action="/agenda" data-filtres>
       <input type="hidden" name="vue" value={vue} data-maj="filtre-vue">
       <input type="hidden" name="f" value="1">
@@ -206,6 +206,9 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
       <label class="recherche-agenda"><span class="sr">{t('agenda2.chercher')}</span>
         <input type="search" name="q" value={q} placeholder={t('agenda2.chercher_exemple')} maxlength="80" enterkeyhint="search">
       </label>
+      {/* Téléphone (30/11/2026) : format, type, écartés et calendrier se rangent derrière « Filtres » ; la recherche reste visible. */}
+      <button type="button" class="bouton discret filtres-bascule" aria-expanded="false" aria-controls="barre-agenda" data-filtres-bascule>
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>{t('agenda2.filtres')}</button>
       <label class="filtre-type"><span class="sr">{t('agenda2.type')}</span>
         <select name="type">
           <option value="">{t('agenda2.tous_types')}</option>
@@ -235,7 +238,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
       </form>
     </div>
   )}
-  <p class="note">{t('fiche.avis_aide')} <a href="/reglages#abonnement" data-ouvrir="ajout-calendrier">{t('fiche.avis_aide_lien')}</a></p>
+  <p class="note avis-aide">{t('fiche.avis_aide')} <a href="/reglages#abonnement" data-ouvrir="ajout-calendrier">{t('fiche.avis_aide_lien')}</a></p>
   {sansCalendrier && (
     <div class="invite-cal" hidden data-invite-cal>
       <p>{t('cal2.invite')}</p>
