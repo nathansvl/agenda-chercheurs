@@ -1,6 +1,9 @@
 // Insère des événements au format de la collecte dans la base, avec le rôle role_collecte (aucun accès aux profils).
 // Usage : node --env-file=.env.local collecte/importer-json.mjs fichier.json [--ancien] [--doublons fichier.txt]
 //   --ancien : convertit l'historique de l'ancien agenda (data/evenements.json).
+// 30/11/2026 (R13) : chaque événement est contrôlé (identifiant, titre, dates réelles au format AAAA-MM-JJ, lien en http(s),
+// listes) puis importé dans son propre essai : un événement mal formé est écarté et journalisé, les suivants s'importent.
+// Code de sortie 4 s'il y a eu des rejets, pour que l'étape apparaisse en échec dans la tâche GitHub ; 1 pour une panne.
 import pg from 'pg';
 import fs from 'node:fs';
 
@@ -62,35 +65,58 @@ const exclu = (e) => {
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
 let n = 0, doublons = 0, ecartes = 0;
-for (const e of liste) {
-  const domaine = exclu(e);
-  if (domaine) { ecartes++; console.log(`écarté (${domaine}) : ${e.id}`); continue; }
-  // Même titre et même date qu'un événement déjà en base sous un autre identifiant (autre source) : doublon, on garde le premier.
-  // Titres comparés sans accents, sans casse ni ponctuation.
-  if (!ancien) {
-    const d = await c.query(`select id from evenements where id <> $1 and date_debut = $2::date
-        and regexp_replace(lower(public.unaccent_immutable(titre)), '[^a-z0-9]+', '', 'g') = regexp_replace(lower(public.unaccent_immutable($3)), '[^a-z0-9]+', '', 'g')
-        and not exists (select 1 from evenements x where x.id = $1) limit 1`, [e.id, e.date, e.titre]);
-    if (d.rowCount) { doublons++; if (fichierDoublons) fs.appendFileSync(fichierDoublons, e.id + String.fromCharCode(10)); continue; }
-  }
-  const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
-  const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
-  const [lat, lon] = e.lat != null ? [e.lat, e.lon] : await coords(e.ville, e.lieu, (e.pays || 'FR').toUpperCase());
-  await c.query(`insert into evenements (id, titre, type, date_debut, heure_debut, heure_fin, date_fin, date_limite, lieu, ville, pays, lat, lon, en_ligne,
-      intervenants, resume, langue, themes, disciplines, acces, lien, source, verifie_le, masque, seances)
-    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
-    on conflict (id) do update set titre=$2, type=$3, date_debut=$4, heure_debut=$5, heure_fin=$6, date_fin=$7, date_limite=$8, lieu=$9, ville=$10, pays=$11,
-      lat=$12, lon=$13, en_ligne=$14, intervenants=$15, resume=$16, langue=$17, themes=$18, disciplines=$19, acces=$20, lien=$21, source=$22, verifie_le=$23, masque=$24, seances=$25`,
-    [e.id, e.titre, devinerType(e), e.date, e.heure ?? e.heure_debut ?? '', e.fin ?? e.heure_fin ?? '', e.date_fin || null, e.date_limite || null,
-      e.lieu ?? '', enLigne ? '' : (e.ville ?? ''), e.pays ?? 'FR', lat, lon, enLigne, e.intervenants ?? '', e.resume ?? '', e.langue ?? 'fr',
-      e.themes ?? [], e.disciplines ?? [], e.acces ?? '', e.lien, e.source ?? (ancien ? 'ancien-agenda' : ''), e.verifie_le ?? e.ajoute_le ?? null, masque, e.seances ?? []]);
-    if (e.source_url || e.verifie_par) await c.query(`update evenements set source_url = coalesce(nullif($2,''), source_url), verifie_par = coalesce(nullif($3,''), verifie_par) where id = $1`,
-    [e.id, e.source_url ?? '', e.verifie_par ?? (process.env.VERIFIE_PAR ?? '')]);
-  if (e.texte_source || e.visio != null || e.prix || e.jauge)
-    await c.query(`update evenements set texte_source = coalesce(nullif($2,''), texte_source), visio = coalesce($3, visio), visio_citation = coalesce(nullif($4,''), visio_citation),
-        prix = coalesce(nullif($5,''), prix), gratuit = coalesce($6, gratuit), jauge = coalesce(nullif($7,''), jauge) where id = $1`,
-      [e.id, (e.texte_source ?? '').slice(0, 8000), e.visio ?? null, e.visio_citation ?? '', e.prix ?? '', e.gratuit ?? null, e.jauge ?? '']);
-  n++;
+// Contrôles avant l'import : une date « 2026-02-30 », un titre ou un lien absent faisaient échouer tout le fichier.
+const dateValide = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(v + 'T00:00:00Z');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+function defaut(e) {
+  if (!e || typeof e !== 'object') return 'pas un objet';
+  if (typeof e.id !== 'string' || !e.id.trim()) return 'identifiant manquant';
+  if (typeof e.titre !== 'string' || !e.titre.trim()) return 'titre manquant';
+  if (!dateValide(e.date)) return `date invalide (${e.date})`;
+  for (const k of ['date_fin', 'date_limite']) if (e[k] && !dateValide(e[k])) return `${k} invalide (${e[k]})`;
+  if (!ancien && (typeof e.lien !== 'string' || !/^https?:\/\//i.test(e.lien.trim()))) return 'lien absent ou hors http(s)';
+  for (const k of ['themes', 'disciplines', 'seances']) if (e[k] != null && !Array.isArray(e[k])) return `${k} n'est pas une liste`;
+  if (Array.isArray(e.seances) && e.seances.some(d => !dateValide(d))) return 'séance à une date invalide';
+  return '';
 }
-console.log(`${n} événements insérés ou mis à jour, ${doublons} doublons d'une autre source laissés de côté, ${ecartes} écartés (plateformes prédatrices).`);
+let rejets = 0;
+for (const e of liste) {
+  const pb = (() => { try { return defaut(e); } catch (err) { return err.message; } })();
+  if (pb) { rejets++; console.error(`rejeté (${pb}) : ${e?.id ?? JSON.stringify(e)?.slice(0, 120)}`); continue; }
+  try {
+    const domaine = exclu(e);
+    if (domaine) { ecartes++; console.log(`écarté (${domaine}) : ${e.id}`); continue; }
+    // Même titre et même date qu'un événement déjà en base sous un autre identifiant (autre source) : doublon, on garde le premier.
+    // Titres comparés sans accents, sans casse ni ponctuation.
+    if (!ancien) {
+      const d = await c.query(`select id from evenements where id <> $1 and date_debut = $2::date
+          and regexp_replace(lower(public.unaccent_immutable(titre)), '[^a-z0-9]+', '', 'g') = regexp_replace(lower(public.unaccent_immutable($3)), '[^a-z0-9]+', '', 'g')
+          and not exists (select 1 from evenements x where x.id = $1) limit 1`, [e.id, e.date, e.titre]);
+      if (d.rowCount) { doublons++; if (fichierDoublons) fs.appendFileSync(fichierDoublons, e.id + String.fromCharCode(10)); continue; }
+    }
+    const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
+    const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
+    const [lat, lon] = e.lat != null ? [e.lat, e.lon] : await coords(e.ville, e.lieu, (e.pays || 'FR').toUpperCase());
+    await c.query(`insert into evenements (id, titre, type, date_debut, heure_debut, heure_fin, date_fin, date_limite, lieu, ville, pays, lat, lon, en_ligne,
+        intervenants, resume, langue, themes, disciplines, acces, lien, source, verifie_le, masque, seances)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+      on conflict (id) do update set titre=$2, type=$3, date_debut=$4, heure_debut=$5, heure_fin=$6, date_fin=$7, date_limite=$8, lieu=$9, ville=$10, pays=$11,
+        lat=$12, lon=$13, en_ligne=$14, intervenants=$15, resume=$16, langue=$17, themes=$18, disciplines=$19, acces=$20, lien=$21, source=$22, verifie_le=$23, masque=$24, seances=$25`,
+      [e.id, e.titre, devinerType(e), e.date, e.heure ?? e.heure_debut ?? '', e.fin ?? e.heure_fin ?? '', e.date_fin || null, e.date_limite || null,
+        e.lieu ?? '', enLigne ? '' : (e.ville ?? ''), e.pays ?? 'FR', lat, lon, enLigne, e.intervenants ?? '', e.resume ?? '', e.langue ?? 'fr',
+        e.themes ?? [], e.disciplines ?? [], e.acces ?? '', e.lien, e.source ?? (ancien ? 'ancien-agenda' : ''), e.verifie_le ?? e.ajoute_le ?? null, masque, e.seances ?? []]);
+      if (e.source_url || e.verifie_par) await c.query(`update evenements set source_url = coalesce(nullif($2,''), source_url), verifie_par = coalesce(nullif($3,''), verifie_par) where id = $1`,
+      [e.id, e.source_url ?? '', e.verifie_par ?? (process.env.VERIFIE_PAR ?? '')]);
+    if (e.texte_source || e.visio != null || e.prix || e.jauge)
+      await c.query(`update evenements set texte_source = coalesce(nullif($2,''), texte_source), visio = coalesce($3, visio), visio_citation = coalesce(nullif($4,''), visio_citation),
+          prix = coalesce(nullif($5,''), prix), gratuit = coalesce($6, gratuit), jauge = coalesce(nullif($7,''), jauge) where id = $1`,
+        [e.id, (e.texte_source ?? '').slice(0, 8000), e.visio ?? null, e.visio_citation ?? '', e.prix ?? '', e.gratuit ?? null, e.jauge ?? '']);
+    n++;
+  } catch (err) { rejets++; console.error(`rejeté à l'import (${err.message}) : ${e.id}`); }
+}
+console.log(`${n} événements insérés ou mis à jour, ${doublons} doublons d'une autre source laissés de côté, ${ecartes} écartés (plateformes prédatrices), ${rejets} rejetés (mal formés).`);
 await c.end();
+if (rejets) process.exit(4);

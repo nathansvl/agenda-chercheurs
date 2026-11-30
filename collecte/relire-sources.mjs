@@ -4,6 +4,11 @@
 //   node collecte/relire-sources.mjs --analysees urls.json  : note que l'IA a analysé ces pages
 // Une page déjà lue n'envoie à l'IA que ses lignes nouvelles ; un changement de quelques signes (date du jour, compteur) ne compte pas.
 // Rythme : une page inchangée 3 fois de suite n'est plus relue que toutes les 2 semaines, 6 fois : toutes les 4 semaines.
+// 30/11/2026 (R09) : les lignes nouvelles se comptent par rapport au texte de la dernière analyse RÉUSSIE (texte_analyse,
+// migration 027), et non plus par rapport à la dernière lecture : une extraction ou une relecture ratée renvoie ses lignes
+// au passage suivant, même si la page n'a plus bougé.
+// 30/11/2026 (R24) : robots.txt lu et respecté avant chaque page, comme dans poli.py. Une page interdite est désactivée avec
+// son motif ; le Crawl-delay d'un site est respecté (au-delà d'une minute, la page attend la semaine suivante).
 import pg from 'pg';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -27,7 +32,7 @@ if (process.argv[2] === '--ajouter') {
 }
 if (process.argv[2] === '--analysees') {
   const urls = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
-  await c.query('update sources set analysee_le = now() where url = any($1)', [urls]);
+  await c.query('update sources set analysee_le = now(), texte_analyse = texte where url = any($1)', [urls]);
   await c.end(); process.exit(0);
 }
 
@@ -38,45 +43,121 @@ const texteDe = (html) => html
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#039;|&rsquo;/g, "'").replace(/&quot;/g, '"')
   .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
 
+// Lignes de « texte » absentes de « base » ; null (tout le texte) si la page n'a jamais été analysée.
+const lignesNouvelles = (texte, base, analysee) => {
+  if (!analysee) return null;
+  const connues = new Set(String(base || '').split(NL).map(x => x.trim()));
+  return String(texte).split(NL).filter(l => l.trim() && !connues.has(l.trim()));
+};
+
+// robots.txt : groupe qui nomme notre robot, sinon le groupe « * » ; règle la plus longue gagnante, Allow en cas d'égalité.
+const ROBOT = 'agenda-chercheurs';
+const robotsParSite = new Map();
+async function robots(origine) {
+  if (robotsParSite.has(origine)) return robotsParSite.get(origine);
+  let r;
+  try {
+    const rep = await fetch(origine + '/robots.txt', { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+    if (rep.ok) r = lireRobots(await rep.text());
+    else if (rep.status >= 400 && rep.status < 500) r = { regles: [], delai: 0 };   // pas de robots.txt : tout est permis
+    else r = { illisible: true };                                                 // serveur en panne : on s'abstient cette fois
+  } catch { r = { illisible: true }; }
+  robotsParSite.set(origine, r);
+  return r;
+}
+function lireRobots(txt) {
+  const groupes = []; let g = null, enTete = false;
+  for (const brute of txt.split(/\r?\n/)) {
+    const m = brute.replace(/#.*/, '').trim().match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
+    if (!m) continue;
+    const cle = m[1].toLowerCase(), val = m[2].trim();
+    if (cle === 'user-agent') {
+      if (!enTete) { g = { agents: [], regles: [], delai: 0 }; groupes.push(g); }
+      g.agents.push(val.toLowerCase()); enTete = true;
+    } else if (g) {
+      enTete = false;
+      if (cle === 'allow' || cle === 'disallow') { if (val) g.regles.push({ permis: cle === 'allow', motif: val }); }
+      else if (cle === 'crawl-delay') g.delai = Number(val) || 0;
+    }
+  }
+  const choisi = groupes.find(x => x.agents.some(a => a !== '*' && ROBOT.includes(a))) ?? groupes.find(x => x.agents.includes('*'));
+  return choisi ? { regles: choisi.regles, delai: choisi.delai } : { regles: [], delai: 0 };
+}
+function permis(r, url) {
+  const u = new URL(url);
+  let chemin = u.pathname + u.search;
+  try { chemin = decodeURI(chemin); } catch {}
+  let meilleur = null;
+  for (const x of r.regles) {
+    const fin = x.motif.endsWith('$');
+    const corps = fin ? x.motif.slice(0, -1) : x.motif;
+    const re = new RegExp('^' + corps.split('*').map(p => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + (fin ? '$' : ''));
+    if (!re.test(chemin)) continue;
+    if (!meilleur || x.motif.length > meilleur.motif.length || (x.motif.length === meilleur.motif.length && x.permis)) meilleur = x;
+  }
+  return !meilleur || meilleur.permis;
+}
+const derniere = new Map();   // origine -> instant de la dernière requête
+
 const dues = (await c.query(`select * from sources where actif and (lue_le is null or lue_le + make_interval(days => intervalle_jours) <= now()) order by lue_le nulls first limit 300`)).rows;
 const modifiees = [];
-// Pages déjà lues mais jamais analysées par l'IA (lecture interrompue, première mise en route) : envoyées une fois, en entier.
-for (const s of (await c.query(`select url, nom, zone, texte from sources where actif and analysee_le is null and texte <> ''`)).rows)
-  if (!dues.some(d => d.url === s.url)) modifiees.push({ url: s.url, nom: s.nom, zone: s.zone, premiere_lecture: true, texte: s.texte.slice(0, 15000) });
-let inchangees = 0, echecs = 0;
+let inchangees = 0, echecs = 0, interdites = 0, reportees = 0;
 for (const s of dues) {
+  let origine = '';
+  try { origine = new URL(s.url).origin; } catch {}
+  const r = origine ? await robots(origine) : { illisible: true };
+  if (r.illisible) { reportees++; continue; }
+  if (!permis(r, s.url)) {
+    interdites++;
+    await c.query(`update sources set actif = false, motif = 'interdite par robots.txt', lue_le = now() where url = $1`, [s.url]);
+    continue;
+  }
+  const pause = Math.max(800, (r.delai || 0) * 1000);
+  if (pause > 60000) { reportees++; continue; }
+  const attente = (derniere.get(origine) ?? 0) + pause - Date.now();
+  if (attente > 0) await new Promise(ok => setTimeout(ok, attente));
+  derniere.set(origine, Date.now());
   try {
     const entetes = { 'User-Agent': UA, 'Accept-Language': 'fr,en;q=0.8' };
     if (s.etag) entetes['If-None-Match'] = s.etag;
     if (s.last_modified) entetes['If-Modified-Since'] = s.last_modified;
-    const r = await fetch(s.url, { headers: entetes, redirect: 'follow', signal: AbortSignal.timeout(20000) });
-    if (r.status === 304) { inchangees++; await marquerInchangee(s); continue; }
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const texte = texteDe(await r.text());
+    const rep = await fetch(s.url, { headers: entetes, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    if (rep.status === 304) { inchangees++; await marquerInchangee(s); continue; }
+    if (!rep.ok) throw new Error('HTTP ' + rep.status);
+    const texte = texteDe(await rep.text());
     if (texte.length < 200 || /anubis|cloudflare|captcha/i.test(texte.slice(0, 2000))) throw new Error('page vide ou protégée');
     const empreinte = crypto.createHash('sha256').update(texte).digest('hex');
-    if (empreinte === s.empreinte) { inchangees++; await marquerInchangee(s, r); continue; }
-    // Page déjà lue : seules les lignes nouvelles partent chez l'IA (souvent quelques lignes au lieu de toute la page).
-    const anciennes = new Set(String(s.texte || '').split(NL).map(l => l.trim()));
-    // Une page jamais analysée par l'IA part en entier, même si son texte est déjà connu (30/11/2026 : 231 agendas perdus ainsi).
-    const ajouts = s.texte && s.analysee_le ? texte.split(NL).filter(l => l.trim() && !anciennes.has(l.trim())) : null;
-    if (ajouts && ajouts.join('').replace(/\W/g, '').length < 30) { inchangees++; await marquerInchangee(s, r, empreinte, texte); continue; }
-    modifiees.push({ url: s.url, nom: s.nom, zone: s.zone, premiere_lecture: !s.analysee_le, texte: (ajouts ? ajouts.join(NL) : texte).slice(0, 15000) });
+    if (empreinte === s.empreinte) { inchangees++; await marquerInchangee(s, rep); continue; }
+    // Page déjà analysée : seules les lignes nouvelles depuis la dernière analyse réussie partent chez l'IA (liste faite
+    // en fin de passage). Une page jamais analysée part en entier (30/11/2026 : 231 agendas perdus ainsi).
+    const ajouts = lignesNouvelles(texte, s.texte_analyse, !!s.analysee_le);
+    // Changement de quelques signes (date du jour, compteur) : rien à analyser, le nouveau texte compte comme déjà vu.
+    if (ajouts && ajouts.join('').replace(/\W/g, '').length < 30) { inchangees++; await marquerInchangee(s, rep, empreinte, texte, true); continue; }
     await c.query(`update sources set lue_le = now(), modifiee_le = now(), empreinte = $2, etag = $3, last_modified = $4, texte = $5, inchangee_fois = 0, intervalle_jours = 7, echecs = 0 where url = $1`,
-      [s.url, empreinte, r.headers.get('etag') ?? '', r.headers.get('last-modified') ?? '', texte.slice(0, 30000)]);
+      [s.url, empreinte, rep.headers.get('etag') ?? '', rep.headers.get('last-modified') ?? '', texte.slice(0, 30000)]);
   } catch (e) {
     echecs++;
-    await c.query(`update sources set lue_le = now(), echecs = echecs + 1, actif = (echecs + 1 < 5) where url = $1`, [s.url]);
+    await c.query(`update sources set lue_le = now(), echecs = echecs + 1, actif = (echecs + 1 < 5),
+        motif = case when echecs + 1 < 5 then motif else 'illisible 5 fois de suite' end where url = $1`, [s.url]);
   }
-  await new Promise(r => setTimeout(r, 800));
 }
-async function marquerInchangee(s, r, empreinte, texte) {
+// vu : le nouveau texte compte comme analysé (changement insignifiant d'une page déjà analysée).
+async function marquerInchangee(s, rep, empreinte, texte, vu = false) {
   const fois = s.inchangee_fois + 1;
   await c.query(`update sources set lue_le = now(), inchangee_fois = $2, intervalle_jours = $3, echecs = 0, etag = coalesce(nullif($4,''), etag), last_modified = coalesce(nullif($5,''), last_modified),
-      empreinte = coalesce(nullif($6,''), empreinte), texte = coalesce(nullif($7,''), texte) where url = $1`,
-    [s.url, fois, fois >= 6 ? 28 : fois >= 3 ? 14 : 7, r?.headers.get('etag') ?? '', r?.headers.get('last-modified') ?? '', empreinte ?? '', (texte ?? '').slice(0, 30000)]);
+      empreinte = coalesce(nullif($6,''), empreinte), texte = coalesce(nullif($7,''), texte),
+      texte_analyse = case when $8::boolean and analysee_le is not null then coalesce(nullif($7,''), texte) else texte_analyse end where url = $1`,
+    [s.url, fois, fois >= 6 ? 28 : fois >= 3 ? 14 : 7, rep?.headers.get('etag') ?? '', rep?.headers.get('last-modified') ?? '', empreinte ?? '', (texte ?? '').slice(0, 30000), vu]);
+}
+// Toutes les pages dont le texte connu n'a pas encore été analysé avec succès partent chez l'IA : celles qui viennent de
+// changer, celles jamais analysées, et celles dont l'extraction ou la relecture a échoué à un passage précédent.
+for (const s of (await c.query(`select url, nom, zone, texte, texte_analyse, analysee_le from sources
+    where actif and texte <> '' and (analysee_le is null or texte is distinct from texte_analyse) order by url`)).rows) {
+  const ajouts = lignesNouvelles(s.texte, s.texte_analyse, !!s.analysee_le);
+  if (ajouts && !ajouts.length) continue;
+  modifiees.push({ url: s.url, nom: s.nom, zone: s.zone, premiere_lecture: !s.analysee_le, texte: (ajouts ? ajouts.join(NL) : s.texte).slice(0, 15000) });
 }
 const connus = (await c.query(`select titre, to_char(date_debut,'YYYY-MM-DD') date, lien from evenements where coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows;
 fs.writeFileSync(process.argv[2], JSON.stringify({ aujourdhui: new Date().toISOString().slice(0, 10), pages: modifiees, deja: connus }, null, 1));
-console.log(`${dues.length} sources dues : ${modifiees.length} modifiées (envoyées à l'IA), ${inchangees} inchangées (aucun coût), ${echecs} en échec.`);
+console.log(`${dues.length} sources dues : ${inchangees} inchangées (aucun coût), ${echecs} en échec, ${interdites} interdites par robots.txt (désactivées), ${reportees} reportées (robots.txt illisible ou délai trop long) ; ${modifiees.length} pages à analyser (envoyées à l'IA).`);
 await c.end();

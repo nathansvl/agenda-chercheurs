@@ -1,0 +1,79 @@
+// Plafond de dépense mensuel commun à toutes les tâches qui appellent l'API Anthropic (R03, R11, R23, 30/11/2026).
+// Règle de Nathan : 50 $ par mois au total, dont 30 $ au plus pour la recherche par thèmes. Chaque appel est noté dans
+// app.depenses_ia ; une tâche regarde ce qui reste avant chaque appel et s'arrête proprement quand il ne reste rien.
+//   node collecte/budget.mjs reste <famille>                 affiche le reste ; code de sortie 2 si le plafond est atteint
+//   node collecte/budget.mjs noter <poste> <cout.json>       note le total_cost_usd d'une sortie de claude -p
+//   node collecte/budget.mjs bilan                           dépense du mois, poste par poste
+// Famille « themes » : postes qui commencent par « themes » (plafond des thèmes ET plafond total) ; toute autre famille :
+// plafond total seul.
+import pg from 'pg';
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+export const PLAFOND_TOTAL = Number(process.env.BUDGET_IA_USD ?? 50);
+export const PLAFOND_THEMES = Number(process.env.BUDGET_THEMES_USD ?? 30);
+
+// Prix publics par million de jetons (Console Anthropic, relevés le 30/11/2026), pour les appels faits par le SDK, qui ne
+// donnent que des jetons. Lecture du cache au dixième du prix d'entrée, écriture du cache à 1,25 fois.
+const PRIX = { 'claude-sonnet-5-5': { entree: 2, sortie: 10 }, 'claude-opus-5-5': { entree: 4, sortie: 20 } };
+
+export const connexion = () => new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
+
+/** Coût en dollars d'une réponse de l'API, d'après son champ usage. */
+export function coutUsage(usage, modele) {
+  const p = PRIX[modele];
+  if (!p) throw new Error(`prix inconnu pour ${modele} : à ajouter dans collecte/budget.mjs`);
+  if (!usage) return 0;
+  const M = 1e6;
+  return ((usage.input_tokens ?? 0) * p.entree + (usage.cache_creation_input_tokens ?? 0) * p.entree * 1.25
+    + (usage.cache_read_input_tokens ?? 0) * p.entree * 0.1 + (usage.output_tokens ?? 0) * p.sortie) / M;
+}
+
+/** Dépense du mois en cours : totale et thèmes. */
+export async function depenses(c) {
+  const r = (await c.query(`select coalesce(sum(cout_usd), 0) total, coalesce(sum(cout_usd) filter (where poste like 'themes%'), 0) themes
+    from app.depenses_ia where le >= date_trunc('month', now())`)).rows[0];
+  return { total: Number(r.total), themes: Number(r.themes) };
+}
+
+/** Ce qui reste à dépenser ce mois pour une famille de postes (jamais négatif). */
+export async function reste(c, famille) {
+  const d = await depenses(c);
+  const r = PLAFOND_TOTAL - d.total;
+  return Math.max(0, famille === 'themes' ? Math.min(r, PLAFOND_THEMES - d.themes) : r);
+}
+
+/** Note une dépense (rien si nulle ou illisible). */
+export async function noter(c, poste, cout) {
+  const v = Number(cout);
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  await c.query('insert into app.depenses_ia (poste, cout_usd) values ($1, $2)', [poste, v]);
+  return v;
+}
+
+// Utilisation en ligne de commande.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const [, , action, a, b] = process.argv;
+  const c = connexion();
+  await c.connect();
+  let code = 0;
+  try {
+    if (action === 'reste' && a) {
+      const r = await reste(c, a);
+      const d = await depenses(c);
+      console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $.`);
+      if (r <= 0) { console.log('Plafond du mois atteint : rien n’est lancé, la suite attend le mois prochain.'); code = 2; }
+    } else if (action === 'noter' && a && b) {
+      let v = 0;
+      try { v = Number(JSON.parse(fs.readFileSync(b, 'utf8')).total_cost_usd); } catch (e) { console.log(`coût illisible dans ${b} : ${e.message}`); }
+      const n = await noter(c, a, v);
+      console.log(`cout_usd ${a} ${n}`);
+    } else if (action === 'bilan') {
+      for (const r of (await c.query(`select poste, sum(cout_usd) s from app.depenses_ia where le >= date_trunc('month', now()) group by poste order by 2 desc`)).rows)
+        console.log(`${r.poste} : ${Number(r.s).toFixed(2)} $`);
+      const d = await depenses(c);
+      console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $).`);
+    } else { console.error('usage : budget.mjs reste <famille> | noter <poste> <cout.json> | bilan'); code = 1; }
+  } finally { await c.end(); }
+  process.exit(code);
+}
