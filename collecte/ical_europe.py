@@ -1,0 +1,351 @@
+"""Collecte des agendas publics d'universités et d'instituts européens publiés en iCal (.ics) ou en JSON ouvert, sans IA.
+La liste des flux est dans collecte/ical_europe.json :
+  [{"url": "...", "nom": "...", "ville": "...", "pays": "GB", "format": "ics", "nature": "recherche", "langue": "en"}]
+  format : "ics" (défaut), "tribe" (WordPress The Events Calendar, /wp-json/tribe/events/v1/events) ou "localist" (/api/2/events) ;
+  nature : "recherche" (agenda de recherche, tout est gardé sauf la vie pratique) ou "mixte" (on ne garde que ce qui
+  se dit séminaire, conférence, colloque, soutenance... dans la langue de l'agenda) ;
+  langue : langue par défaut des annonces (sinon devinée sur le texte).
+Chaque flux est lu une fois par passage, au plus une requête par seconde et par site, robots.txt respecté (poli.py).
+Seuls des faits sont repris (titre, date, heure, lieu, lien, intervenants nommés « Speaker: »), plus les deux premières
+phrases de la description, recopiées sans réécriture. Les séries (RRULE) donnent leur prochaine séance seulement.
+Usage : python collecte/ical_europe.py sortie.json [--deja ids.txt] [--flux autre-liste.json] [--seul motif]
+"""
+import datetime as dt, hashlib, html, json, os, re, sys, time, urllib.parse
+from zoneinfo import ZoneInfo
+from poli import Poli, TropDeRequetes, nettoyer, dans_un_an, deux_phrases
+from pays_europe import code_pays
+
+try:
+    from dateutil.rrule import rrulestr   # présent sur le PC et dans l'image GitHub (python-dateutil) ; sinon séries ignorées
+except Exception:
+    rrulestr = None
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+FUSEAU = {'GB': 'Europe/London', 'IE': 'Europe/Dublin', 'PT': 'Europe/Lisbon', 'IS': 'Atlantic/Reykjavik', 'FI': 'Europe/Helsinki',
+          'EE': 'Europe/Tallinn', 'LV': 'Europe/Riga', 'LT': 'Europe/Vilnius', 'GR': 'Europe/Athens', 'CY': 'Asia/Nicosia',
+          'RO': 'Europe/Bucharest', 'BG': 'Europe/Sofia', 'UA': 'Europe/Kyiv', 'MD': 'Europe/Chisinau', 'TR': 'Europe/Istanbul',
+          'GE': 'Asia/Tbilisi', 'AM': 'Asia/Yerevan', 'RU': 'Europe/Moscow', 'BY': 'Europe/Minsk'}   # ailleurs : Europe/Paris (UTC+1)
+LANGUE_PAYS = {'GB': 'en', 'IE': 'en', 'MT': 'en', 'DE': 'de', 'AT': 'de', 'CH': 'de', 'LI': 'de', 'FR': 'fr', 'BE': 'fr', 'LU': 'fr',
+               'IT': 'it', 'ES': 'es', 'PT': 'pt', 'NL': 'nl', 'SE': 'sv', 'NO': 'no', 'DK': 'da', 'FI': 'fi', 'IS': 'is', 'EE': 'et',
+               'LV': 'lv', 'LT': 'lt', 'PL': 'pl', 'CZ': 'cs', 'SK': 'sk', 'HU': 'hu', 'RO': 'ro', 'BG': 'bg', 'GR': 'el', 'CY': 'el',
+               'HR': 'hr', 'SI': 'sl', 'RS': 'sr', 'BA': 'bs', 'ME': 'sr', 'MK': 'mk', 'AL': 'sq', 'XK': 'sq', 'UA': 'uk', 'MD': 'ro',
+               'TR': 'tr', 'GE': 'ka', 'AM': 'hy', 'RU': 'ru', 'BY': 'be'}
+
+# Mots qui disent un événement de recherche, dans les langues d'Europe (titre ou catégories).
+RECHERCHE = re.compile(r'(?i)semin|kolloq|colloqu|coloqu|symposi|konferen|conferen|congres|kongres|convegn|jornad|tagung|workshop|'
+                       r'lecture|vorlesung|vortrag|lezione|leçon|lección|talk|keynote|round ?table|tavola rotonda|mesa redonda|'
+                       r'journée d.étude|study day|giornata di studi|studientag|book launch|buchvorstellung|presentazione del libro|'
+                       r'soutenance|viva|defen[cs]e|disputation|promotion|verdediging|promoc|doktor|phd|doctoral|thèse|tesi|'
+                       r'disertac|dissertation|habilitation|forum|panel|debate|débat|dibattito|diskussion|podiumsdiskussion|'
+                       r'wykład|konferencja|seminarium|přednáš|konference|előadás|konferencia|predavanj|konferenc|seminar|'
+                       r'sempozyum|konferans|seminer|panel|söyleşi|семінар|конференц|лекці|круглий стіл|συνέδρ|σεμινάρ|διάλεξ|'
+                       r'föreläsning|forelesning|foredrag|forelæsning|luento|seminaari|symposium|lezing|voordracht|research|'
+                       r'recherche|forschung|ricerca|investigación|investigação|call for papers|appel à communication')
+# Vie pratique, étudiante ou administrative : écartée même dans un agenda de recherche.
+PRATIQUE = re.compile(r'(?i)open day|tag der offenen|\bcareers?\b|karriere|job fair|recruit|fitness|\byoga|\bsports?\b|\bpart(?:y|ies)\b|welcome week|'
+                      r'graduation|ceremony|\bexams?\b|\bexamination|prüfung|\benrol|einschreib|inscription administrative|office hours|sprechstunde|'
+                      r'\bclosed\b|geschlossen|\bfermé|\bholidays?\b|\bferien|\bvacances|chiusura|christmas market|weihnachtsmarkt|blood donation|'
+                      r'campus tour|info session|informationsveranstaltung|deadline for (?:applications|registration)|'
+                      r'mittagstisch|lunch menu|\bconcerts?\b|\bkonzert|cinema night|film night|quiz night|\bpub\b|\bchoir|\bchor\b|meditation|'
+                      r'cancel+ed|abgesagt|annulé|annullato|cancelado|postponed|verschoben|ausschuss|\bsitzung|gremium|assemblea|'
+                      r'committee meeting|board meeting|bewerbung|führungskompetenz|internal meeting|group meeting|\bweekly meeting|'
+                      r'berufseinst|career[- ]service|selbstmanagement|zeitmanagement|weiterbildung|fortbildung|'
+                      r'schulung|\btrainings?\b|im-studium|/verwaltung|personalentwicklung|studienberatung|studieninfo')
+ENLIGNE = re.compile(r'(?i)\b(online|virtual|zoom|teams|webex|webinar|livestream|digital|en ligne|in linea|en línea)\b')
+
+
+def arg(nom, defaut=None):
+    return sys.argv[sys.argv.index(nom) + 1] if nom in sys.argv else defaut
+
+
+# ---------- iCal (RFC 5545), lu à la main ----------
+
+def lignes_ics(texte):
+    """Déplie les lignes (une ligne qui commence par une espace ou une tabulation continue la précédente)."""
+    out = []
+    for l in re.split(r'\r?\n', texte):
+        if l[:1] in (' ', '\t') and out: out[-1] += l[1:]
+        elif l: out.append(l)
+    return out
+
+
+def propriete(l):
+    """« DTSTART;TZID=Europe/Berlin:20261201T180000 » vers ('DTSTART', {'TZID': 'Europe/Berlin'}, '20261201T180000')."""
+    m = re.match(r'([A-Za-z0-9-]+)((?:;[^:;]+=(?:"[^"]*"|[^:;]*))*):(.*)', l)
+    if not m: return None, {}, ''
+    params = {k.upper(): v.strip('"') for k, v in re.findall(r';([^=;]+)=("[^"]*"|[^;]*)', m[2])}
+    return m[1].upper(), params, m[3]
+
+
+def valeur(v):
+    return v.replace('\\n', '\n').replace('\\N', '\n').replace('\\,', ',').replace('\\;', ';').replace('\\\\', '\\')
+
+
+def instant(v, params, fuseau_flux):
+    """Renvoie (datetime local au fuseau du flux, journée entière ?)."""
+    v = v.strip()
+    if params.get('VALUE') == 'DATE' or re.fullmatch(r'\d{8}', v):
+        return dt.datetime.strptime(v[:8], '%Y%m%d').replace(tzinfo=fuseau_flux), True
+    d = dt.datetime.strptime(v[:15], '%Y%m%dT%H%M%S')
+    if v.endswith('Z'): d = d.replace(tzinfo=dt.timezone.utc)
+    else:
+        try: d = d.replace(tzinfo=ZoneInfo(params['TZID'])) if params.get('TZID') else d.replace(tzinfo=fuseau_flux)
+        except Exception: d = d.replace(tzinfo=fuseau_flux)   # TZID Windows (« GMT Standard Time ») : fuseau du pays
+    return d.astimezone(fuseau_flux), False
+
+
+def evenements_ics(texte, fuseau_flux, maintenant):
+    """Liste de dicts {uid, titre, debut, fin, journee, lieu, description, url, categories, statut}."""
+    res, cur, dans = [], None, 0
+    for l in lignes_ics(texte):
+        if l.startswith('BEGIN:VEVENT'): cur, dans = {'cat': []}, 1; continue
+        if l.startswith('BEGIN:') and cur is not None: dans += 1; continue
+        if l.startswith('END:') and cur is not None:
+            dans -= 1
+            if l.startswith('END:VEVENT'):
+                res.append(cur); cur = None
+            continue
+        if cur is None or dans != 1: continue   # on ignore les VALARM et les VTIMEZONE
+        k, p, v = propriete(l)
+        if k in ('DTSTART', 'DTEND'): cur[k] = (v, p)
+        elif k == 'SUMMARY': cur['titre'] = valeur(v)
+        elif k == 'DESCRIPTION': cur['description'] = valeur(v)
+        elif k == 'X-ALT-DESC' and 'description' not in cur: cur['description'] = nettoyer(valeur(v))
+        elif k == 'LOCATION': cur['lieu'] = valeur(v)
+        elif k == 'URL': cur['url'] = valeur(v)
+        elif k == 'UID': cur['uid'] = v
+        elif k == 'CATEGORIES': cur['cat'] += [x.strip() for x in valeur(v).split(',') if x.strip()]
+        elif k == 'STATUS': cur['statut'] = v.upper()
+        elif k == 'RRULE': cur['rrule'] = v
+        elif k == 'RECURRENCE-ID': cur['recid'] = v
+    sortie = []
+    for c in res:
+        if 'DTSTART' not in c or not c.get('titre'): continue
+        try:
+            debut, journee = instant(*c['DTSTART'], fuseau_flux)
+            fin = instant(*c['DTEND'], fuseau_flux)[0] if 'DTEND' in c else None
+        except Exception:
+            continue
+        if journee and fin: fin = fin - dt.timedelta(days=1)   # DTEND d'une journée entière est exclusif
+        if c.get('rrule') and rrulestr:
+            try:
+                regle = rrulestr(c['rrule'], dtstart=debut)
+                prochain = regle.after(maintenant - dt.timedelta(hours=2), inc=True)
+                if prochain is None: continue
+                if fin: fin = prochain + (fin - debut)
+                debut = prochain
+            except Exception:
+                pass
+        sortie.append({**c, 'debut': debut, 'fin': fin, 'journee': journee})
+    return sortie
+
+
+# ---------- JSON ouverts ----------
+
+def evenements_tribe(poli, url, fuseau_flux):
+    """WordPress « The Events Calendar » : /wp-json/tribe/events/v1/events?start_date=...&per_page=50&page=N."""
+    out, page = [], 1
+    sep = '&' if '?' in url else '?'
+    while page <= 10:
+        j, _ = poli.lire_json(f'{url}{sep}start_date={time.strftime("%Y-%m-%d")}&per_page=50&page={page}', conditionnel=False)
+        if not j or not j.get('events'): break
+        for e in j['events']:
+            try:
+                debut = dt.datetime.strptime(e['start_date'], '%Y-%m-%d %H:%M:%S').replace(tzinfo=fuseau_flux)
+                fin = dt.datetime.strptime(e['end_date'], '%Y-%m-%d %H:%M:%S').replace(tzinfo=fuseau_flux) if e.get('end_date') else None
+            except Exception:
+                continue
+            v = e.get('venue') if isinstance(e.get('venue'), dict) else {}
+            out.append({'uid': str(e.get('id')), 'titre': html.unescape(e.get('title') or ''), 'debut': debut, 'fin': fin,
+                        'journee': bool(e.get('all_day')), 'description': nettoyer(e.get('description') or ''),
+                        'url': e.get('url') or '', 'lieu': ', '.join(filter(None, [v.get('venue'), v.get('address')])),
+                        'ville_lieu': v.get('city') or '', 'pays_lieu': v.get('country') or '',
+                        'cat': [c.get('name', '') for c in e.get('categories') or []], 'prix': e.get('cost') or ''})
+        if page >= int(j.get('total_pages') or 1): break
+        page += 1
+    return out
+
+
+def evenements_localist(poli, url, fuseau_flux):
+    """Localist : /api/2/events?days=365&pp=100&page=N."""
+    out, page = [], 1
+    sep = '&' if '?' in url else '?'
+    while page <= 10:
+        j, _ = poli.lire_json(f'{url}{sep}days=365&pp=100&page={page}', conditionnel=False)
+        if not j or not j.get('events'): break
+        for b in j['events']:
+            e = b.get('event', {})
+            for inst in (e.get('event_instances') or [])[:1]:
+                i = inst.get('event_instance', {})
+                try:
+                    debut = dt.datetime.fromisoformat(i['start']).astimezone(fuseau_flux)
+                    fin = dt.datetime.fromisoformat(i['end']).astimezone(fuseau_flux) if i.get('end') else None
+                except Exception:
+                    continue
+                out.append({'uid': str(e.get('id')), 'titre': e.get('title') or '', 'debut': debut, 'fin': fin,
+                            'journee': bool(i.get('all_day')), 'description': e.get('description_text') or '',
+                            'url': e.get('localist_url') or e.get('url') or '',
+                            'lieu': ', '.join(filter(None, [e.get('location_name'), e.get('room_number')])),
+                            'cat': [t for t in (e.get('filters', {}) or {}).get('event_types', [])
+                                    for t in [t.get('name', '')] if isinstance(t, dict)],
+                            'experience': e.get('experience') or '', 'gratuit': e.get('free'), 'prix': e.get('ticket_cost') or ''})
+        if page >= int((j.get('page') or {}).get('total') or 1): break
+        page += 1
+    return out
+
+
+# ---------- vers le format d'Aux aguets ----------
+
+def genre(t):
+    t = t.lower()
+    if re.search(r'soutenance|viva\b|defen[cs]e|disputation|promotionsverteidigung|verteidigung|dissertation zum thema|verdediging|doktorsavhandling|disputats|väitös|habilitation|obrona', t): return 'soutenance'
+    if re.search(r'call for papers|appel à communication|cfp\b', t): return 'appel'
+    if re.search(r'summer school|winter school|école d.été|sommerschule|scuola estiva|escuela de verano', t): return 'ecole'
+    if re.search(r'colloqu|coloqu|symposi|congres|kongres|konferen|conference(?! room)|convegno|tagung|journée d.étude|study day|giornata di studi|jornada', t): return 'colloque'
+    if re.search(r'semin|kolloq|seminer|wykład|semin', t): return 'seminaire'
+    if re.search(r'workshop|atelier|werkstatt', t): return 'atelier'
+    if re.search(r'exhibition|ausstellung|exposition|mostra|exposición|exposição', t): return 'exposition'
+    if re.search(r'screening|film|projection|proiezione|proyección', t): return 'projection'
+    if re.search(r'book launch|round ?table|panel|debate|débat|dibattito|diskussion|rencontre|söyleşi', t): return 'rencontre'
+    return 'conference'
+
+
+MOTS_LANGUE = {'en': (' the ', ' and ', ' of ', ' with ', ' will ', ' is '), 'fr': (' le ', ' la ', ' les ', ' des ', ' et ', ' du '),
+               'de': (' der ', ' die ', ' das ', ' und ', ' mit ', ' für '), 'it': (' il ', ' della ', ' delle ', ' e ', ' di ', ' per '),
+               'es': (' el ', ' los ', ' las ', ' del ', ' y ', ' para '), 'pt': (' do ', ' da ', ' dos ', ' em ', ' uma ', ' com ')}
+
+
+def langue_de(texte, defaut):
+    """Langue devinée sur les mots les plus courants (anglais, français, allemand, italien, espagnol), sinon celle du flux."""
+    t = ' ' + re.sub(r'[^\w]+', ' ', texte.lower()) + ' '
+    scores = {l: sum(t.count(w) for w in mots) for l, mots in MOTS_LANGUE.items()}
+    l, n = max(scores.items(), key=lambda x: x[1])
+    if defaut in scores and n and scores[defaut] >= 0.8 * n: return defaut   # à égalité, la langue de l'agenda l'emporte
+    return l if n >= 3 and n * 40 > len(t.split()) else defaut
+
+
+def orateur_titre(titre, talk):
+    """talks.cam : « Titre de l'exposé - Prénom Nom (Institution) »."""
+    m = re.search(r' - ([^-]{3,120}\([^)]*\))\s*$', titre) if talk else None
+    return m.group(1) if m else ''
+
+
+def ligne_intervenants(desc):
+    m = re.search(r'(?im)^\W*(?:speakers?|presenters?|referent(?:in|en)?|vortragende[rn]?|intervenant\w*|relator[ei]|relatrici|'
+                  r'ponentes?|oradores?|prelegen\w*|konuşmacı\w*|sprekers?|föreläsare|foredragsholder|puhuja)\s*:.*$', desc or '')
+    return m.group(0) if m else ''
+
+
+def intervenants(desc):
+    m = re.search(r'(?im)^\W*(?:speakers?|presenters?|referent(?:in|en)?|vortragende[rn]?|intervenant\w*|relator[ei]|relatrici|'
+                  r'ponentes?|oradores?|prelegen\w*|konuşmacı\w*|sprekers?|föreläsare|foredragsholder|puhuja)\s*:\s*(.{3,200})$', desc or '')
+    return m.group(1).strip() if m else ''
+
+
+ABREV = re.compile(r'(?i)(?:^|\s)(?:prof|dr|mr|mrs|ms|st|univ|vs|ca|bzw|nr|no|dott|sig|doc|ing|mgr|hab|jr|sr|inst|dept|ed|eds|vol|p|pp|z\.b|u\.a|etc|e\.g|i\.e)\.$')
+
+
+def resume(desc, retirer=''):
+    """Deux premières phrases de la description, recopiées : sans la ligne des intervenants, et sans couper après
+    « Prof. », « Dr. » ou un ordinal (« 15. Jahrhundert »)."""
+    t = re.sub(r'\s+', ' ', desc.replace(retirer, ' ') if retirer else desc).strip()
+    t = re.sub(r'^\W*(?:speakers?|referent(?:in|en)?|intervenant\w*|relator[ei])\s*:\s*', '', t, flags=re.I) if not retirer else t
+    coupes, n = [], 0
+    for m in re.finditer(r'[.!?](?=\s+["“«(]?[A-ZÀ-ÝÄÖÜ])', t):
+        avant = t[max(0, m.start() - 12):m.end()]
+        if re.search(r'\d\.$', avant) or ABREV.search(avant): continue
+        coupes.append(m.end()); n += 1
+        if n == 2: break
+    r = t[:coupes[1]] if len(coupes) >= 2 else t
+    return r if len(r) <= 400 else r[:400].rsplit(' ', 1)[0] + '…'
+
+
+def convertir(f, e, aujourdhui):
+    titre = re.sub(r'\s+', ' ', nettoyer(e.get('titre', '')) if '<' in e.get('titre', '') else e.get('titre', '')).strip()
+    desc = nettoyer(e.get('description') or '') if '<' in (e.get('description') or '') else (e.get('description') or '').strip()
+    cats = ' '.join(e.get('cat') or [])
+    if not titre or e.get('statut') == 'CANCELLED': return None
+    if PRATIQUE.search(titre) or PRATIQUE.search(cats) or PRATIQUE.search(e.get('url') or ''): return None
+    if f.get('nature', 'mixte') != 'recherche' and not RECHERCHE.search(titre + ' ' + cats): return None
+    debut, fin = e['debut'], e.get('fin')
+    date = debut.strftime('%Y-%m-%d')
+    date_fin = fin.strftime('%Y-%m-%d') if fin and fin.date() > debut.date() else None
+    if not (dans_un_an(date, aujourdhui) or (date_fin or '') >= aujourdhui >= date): return None
+    if date_fin and (fin.date() - debut.date()).days > 60: return None   # « événement » de plusieurs mois : exposition ou semestre
+    lieu = re.sub(r'\s+', ' ', e.get('lieu') or '').strip()
+    en_ligne = bool(ENLIGNE.search(lieu)) and not re.search(r'(?i)hybrid', lieu + ' ' + titre) or e.get('experience') == 'virtual'
+    lien = e.get('url') or ''
+    talk = re.fullmatch(r'TALK(\d+)@talks\.cam\.ac\.uk', e.get('uid') or '')
+    if talk: lien = f'https://talks.cam.ac.uk/talk/index/{talk.group(1)}'   # page de l'exposé, le flux ne donne pas d'URL
+    if not lien.startswith('http'):
+        m = re.search(r'https?://[^\s<>"\')]+', desc)
+        lien = m.group(0) if m else f.get('site') or f['url']
+    pays = f.get('pays', '??')
+    ville = '' if en_ligne else (e.get('ville_lieu') or f.get('ville', ''))
+    if e.get('pays_lieu') and code_pays(e['pays_lieu']) != '??': pays = code_pays(e['pays_lieu'])
+    uid = e.get('uid') or titre
+    ident = 'icaleu-' + hashlib.sha1(f"{f['url']}|{uid}|{date}".encode('utf-8')).hexdigest()[:14]
+    r = {
+        'id': ident, 'titre': titre[:300], 'type': genre(titre + ' ' + cats), 'date': date,
+        'heure': '' if e['journee'] or debut.strftime('%H:%M') == '00:00' else debut.strftime('%H:%M'),
+        'fin': '' if e['journee'] or not fin or date_fin or fin.strftime('%H:%M') in ('23:59', '00:00') else fin.strftime('%H:%M'),
+        'lieu': '' if en_ligne else lieu[:200], 'ville': ville, 'pays': pays, 'en_ligne': en_ligne,
+        'intervenants': (intervenants(desc) or orateur_titre(titre, talk))[:300],
+        'resume': resume(re.sub(r'^\s*(?:https?://\S+\s*)+', '', desc), ligne_intervenants(desc)),
+        'langue': langue_de(titre + ' ' + desc, f.get('langue') or LANGUE_PAYS.get(pays, 'en')),
+        'disciplines': [c for c in (e.get('cat') or [])][:6], 'themes': [], 'lien': lien, 'source_url': f['url'],
+        'source': 'ical-europe', 'verifie_par': 'ical-europe', 'verifie_le': aujourdhui,
+        'texte_source': '\n'.join(filter(None, [f.get('nom', ''), titre, debut.isoformat(), fin.isoformat() if fin else '', lieu, cats, lien, desc]))[:8000],
+    }
+    if date_fin: r['date_fin'] = date_fin
+    if e.get('experience') == 'hybrid' or re.search(r'(?i)hybrid', lieu):
+        r['visio'] = True; r['visio_citation'] = lieu or 'hybrid'
+    elif en_ligne:
+        r['visio'] = True; r['visio_citation'] = lieu or 'online'
+    if e.get('prix'): r['prix'] = str(e['prix'])[:100]
+    if e.get('gratuit') is True: r['gratuit'] = True
+    return r
+
+
+def main():
+    debut_chrono = time.time()
+    sortie = sys.argv[1]
+    deja = set(open(arg('--deja'), encoding='utf-8').read().split()) if arg('--deja') else set()
+    flux = json.load(open(arg('--flux', os.path.join(ICI, 'ical_europe.json')), encoding='utf-8'))
+    if arg('--seul'): flux = [f for f in flux if re.search(arg('--seul'), f['url'] + ' ' + f.get('nom', ''), re.I)]
+    poli = Poli(delai=1.0)
+    aujourdhui = time.strftime('%Y-%m-%d')
+    resultats, bilan, vus = [], [], set()
+    for f in flux:
+        fuseau_flux = ZoneInfo(FUSEAU.get(f.get('pays'), 'Europe/Paris'))
+        maintenant = dt.datetime.now(fuseau_flux)
+        try:
+            fmt = f.get('format', 'ics')
+            if fmt == 'tribe': bruts = evenements_tribe(poli, f['url'], fuseau_flux)
+            elif fmt == 'localist': bruts = evenements_localist(poli, f['url'], fuseau_flux)
+            else:
+                texte, _ = poli.lire(f['url'], conditionnel=False)
+                if not texte or 'BEGIN:VCALENDAR' not in texte[:2000].upper():
+                    bilan.append((f.get('nom', f['url']), 'pas un iCal')); continue
+                bruts = evenements_ics(texte, fuseau_flux, maintenant)
+        except TropDeRequetes as err:
+            bilan.append((f.get('nom', f['url']), f'arrêt poli ({err})')); continue
+        except Exception as err:
+            bilan.append((f.get('nom', f['url']), f'échec : {str(err)[:80]}')); continue
+        gardes = 0
+        for e in bruts:
+            r = convertir(f, e, aujourdhui)
+            if not r or r['id'] in deja or r['id'] in vus: continue
+            cle = (f['url'], re.sub(r'\W+', '', r['titre'].lower()), r['date'])   # même annonce publiée deux fois dans le flux
+            if cle in vus: continue
+            vus.add(r['id']); vus.add(cle); resultats.append(r); gardes += 1
+        bilan.append((f.get('nom', f['url']), f'{gardes} gardés sur {len(bruts)}'))
+    json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    for nom, etat in bilan: print(f'  {nom} : {etat}')
+    pays = sorted({r['pays'] for r in resultats})
+    print(f'iCal Europe : {len(flux)} flux, {len(resultats)} événements à venir, {len(pays)} pays ({", ".join(pays)}) '
+          f'({poli.requetes} requêtes, {time.time() - debut_chrono:.0f} s).')
+
+
+if __name__ == '__main__':
+    main()

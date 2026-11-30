@@ -1,0 +1,490 @@
+[
+ {
+  "url": "https://talks.cam.ac.uk/show/ics/5607/",
+  "nom": "University of Cambridge, Talks.cam, Featured lists (toutes disciplines)",
+  "ville": "Cambridge",
+  "pays": "GB",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://talks.cam.ac.uk/show/ics/20010/",
+  "nom": "University of Cambridge, History and Philosophy of Science long list",
+  "ville": "Cambridge",
+  "pays": "GB",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://talks.cam.ac.uk/show/ics/6330/",
+  "nom": "University of Cambridge, Department of Computer Science and Technology talks and seminars",
+  "ville": "Cambridge",
+  "pays": "GB",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://www.trin.cam.ac.uk/events/?ical=1",
+  "nom": "Trinity College Cambridge, événements",
+  "ville": "Cambridge",
+  "pays": "GB",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.chu.cam.ac.uk/events/?ical=1",
+  "nom": "Churchill College Cambridge, événements",
+  "ville": "Cambridge",
+  "pays": "GB",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.trumba.com/calendars/trinity-college-dublin-events.ics",
+  "nom": "Trinity College Dublin, agenda central",
+  "ville": "Dublin",
+  "pays": "IE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.dias.ie/events/?ical=1",
+  "nom": "Dublin Institute for Advanced Studies, événements",
+  "ville": "Dublin",
+  "pays": "IE",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://www.uni-bonn.de/de/@@event_listing_ical",
+  "nom": "Universität Bonn, Veranstaltungen",
+  "ville": "Bonn",
+  "pays": "DE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://tu-dresden.de/@@event_listing_ical",
+  "nom": "TU Dresden, Veranstaltungen",
+  "ville": "Dresde",
+  "pays": "DE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.uni-marburg.de/de/@@event_listing_ical",
+  "nom": "Philipps-Universität Marburg, Veranstaltungen",
+  "ville": "Marbourg",
+  "pays": "DE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.uni-giessen.de/@@event_listing_ical",
+  "nom": "Justus-Liebig-Universität Gießen, Veranstaltungen",
+  "ville": "Giessen",
+  "pays": "DE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.desy.de/export/categ/0.ics?from=today",
+  "nom": "DESY (Indico), séminaires et conférences",
+  "ville": "Hambourg",
+  "pays": "DE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.gsi.de/export/categ/0.ics?from=today",
+  "nom": "GSI Helmholtzzentrum (Indico)",
+  "ville": "Darmstadt",
+  "pays": "DE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.scc.kit.edu/export/categ/0.ics?from=today",
+  "nom": "Karlsruher Institut für Technologie, SCC (Indico)",
+  "ville": "Karlsruhe",
+  "pays": "DE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://khk.rwth-aachen.de/events/?ical=1",
+  "nom": "RWTH Aachen, Käte Hamburger Kolleg c:o/re",
+  "ville": "Aix-la-Chapelle",
+  "pays": "DE",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://indico.psi.ch/export/categ/0.ics?from=today",
+  "nom": "Paul Scherrer Institut (Indico)",
+  "ville": "Villigen",
+  "pays": "CH",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.cern.ch/export/categ/0.ics?from=today&limit=200",
+  "nom": "CERN (Indico), toutes catégories",
+  "ville": "Genève",
+  "pays": "CH",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.ugent.be/@@event_listing_ical",
+  "nom": "Universiteit Gent, agenda",
+  "ville": "Gand",
+  "pays": "BE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.kuleuven.be/@@event_listing_ical",
+  "nom": "KU Leuven, agenda",
+  "ville": "Louvain",
+  "pays": "BE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.nikhef.nl/export/categ/0.ics?from=today",
+  "nom": "Nikhef (Indico)",
+  "ville": "Amsterdam",
+  "pays": "NL",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://local.strw.leidenuniv.nl/events/calendar/calendar/Events.ics",
+  "nom": "Universiteit Leiden, Sterrewacht (colloques et lunch talks)",
+  "ville": "Leyde",
+  "pays": "NL",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://hum.ku.dk/kalender/?get_ical=1",
+  "nom": "Københavns Universitet, Det Humanistiske Fakultet",
+  "ville": "Copenhague",
+  "pays": "DK",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://humanities.ku.dk/calendar/?get_ical=1",
+  "nom": "University of Copenhagen, Faculty of Humanities (anglais)",
+  "ville": "Copenhague",
+  "pays": "DK",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://samf.ku.dk/kalender/?get_ical=1",
+  "nom": "Københavns Universitet, Det Samfundsvidenskabelige Fakultet",
+  "ville": "Copenhague",
+  "pays": "DK",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://www.econ.ku.dk/kalender/?get_ical=1",
+  "nom": "Københavns Universitet, Økonomisk Institut",
+  "ville": "Copenhague",
+  "pays": "DK",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://jura.ku.dk/kalender/?get_ical=1",
+  "nom": "Københavns Universitet, Det Juridiske Fakultet",
+  "ville": "Copenhague",
+  "pays": "DK",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://www.science.ku.dk/kalender/?get_ical=1",
+  "nom": "Københavns Universitet, Det Natur- og Biovidenskabelige Fakultet",
+  "ville": "Copenhague",
+  "pays": "DK",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.nbi.ku.dk/export/categ/0.ics?from=today",
+  "nom": "Niels Bohr Institute (Indico)",
+  "ville": "Copenhague",
+  "pays": "DK",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.uio.no/forskning/arrangementer/gjesteforelesninger-seminarer/?vrtx=ical",
+  "nom": "Universitetet i Oslo, gjesteforelesninger og seminarer",
+  "ville": "Oslo",
+  "pays": "NO",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://indico.uu.se/export/categ/0.ics?from=today",
+  "nom": "Uppsala universitet (Indico)",
+  "ville": "Uppsala",
+  "pays": "SE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.lucas.lu.se/export/categ/0.ics?from=today",
+  "nom": "Lunds universitet, LUCAS (Indico)",
+  "ville": "Lund",
+  "pays": "SE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.ess.eu/export/categ/0.ics?from=today",
+  "nom": "European Spallation Source (Indico)",
+  "ville": "Lund",
+  "pays": "SE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.maxiv.lu.se/export/categ/0.ics?from=today",
+  "nom": "MAX IV Laboratory (Indico)",
+  "ville": "Lund",
+  "pays": "SE",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://eve.utu.fi/export/categ/0.ics?from=today",
+  "nom": "Turun yliopisto, Eve (Indico de l'université de Turku)",
+  "ville": "Turku",
+  "pays": "FI",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://agenda.infn.it/category/0/events.ics",
+  "nom": "INFN, Istituto Nazionale di Fisica Nucleare (agenda Indico, toutes sections)",
+  "ville": "Rome (réseau national)",
+  "pays": "IT",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.gssi.it/category/0/events.ics",
+  "nom": "Gran Sasso Science Institute (Indico)",
+  "ville": "L'Aquila",
+  "pays": "IT",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.ectstar.eu/category/0/events.ics",
+  "nom": "ECT*, European Centre for Theoretical Studies in Nuclear Physics (Indico)",
+  "ville": "Trente",
+  "pays": "IT",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.unife.it/@@event_listing_ical",
+  "nom": "Università di Ferrara, agenda de l'université",
+  "ville": "Ferrare",
+  "pays": "IT",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.unitus.it/wp-json/tribe/events/v1/events",
+  "nom": "Università della Tuscia, eventi",
+  "ville": "Viterbe",
+  "pays": "IT",
+  "format": "tribe",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.carloalberto.org/wp-json/tribe/events/v1/events",
+  "nom": "Collegio Carlo Alberto, séminaires d'économie et sciences sociales",
+  "ville": "Turin",
+  "pays": "IT",
+  "format": "tribe",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://www.sissco.it/wp-json/tribe/events/v1/events",
+  "nom": "SISSCO, Società italiana per lo studio della storia contemporanea",
+  "ville": "Italie (national)",
+  "pays": "IT",
+  "format": "tribe",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://research.unisi.it/wp-json/tribe/events/v1/events",
+  "nom": "Università di Siena, agenda de la recherche",
+  "ville": "Sienne",
+  "pays": "IT",
+  "format": "tribe",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://www.fbk.eu/events.ics",
+  "nom": "Fondazione Bruno Kessler (dont ISR, sciences religieuses, et FBK-ISIG histoire)",
+  "ville": "Trente",
+  "pays": "IT",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.feem.it/wp-json/tribe/events/v1/events",
+  "nom": "FEEM, Fondazione Eni Enrico Mattei",
+  "ville": "Milan",
+  "pays": "IT",
+  "format": "tribe",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.isprambiente.gov.it/@@event_listing_ical",
+  "nom": "ISPRA, Istituto Superiore per la Protezione e la Ricerca Ambientale",
+  "ville": "Rome",
+  "pays": "IT",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://economia.uc3m.es/wp-json/tribe/events/v1/events",
+  "nom": "Universidad Carlos III de Madrid, Departamento de Economía (séminaires)",
+  "ville": "Getafe (Madrid)",
+  "pays": "ES",
+  "format": "tribe",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://www.cemfi.es/research/seminars-calendar/cemfi_public.ics",
+  "nom": "CEMFI, séminaires publics d'économie",
+  "ville": "Madrid",
+  "pays": "ES",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://indico.ific.uv.es/category/0/events.ics",
+  "nom": "IFIC, Instituto de Física Corpuscular (CSIC-Universitat de València), Indico",
+  "ville": "Valence",
+  "pays": "ES",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.ifae.es/category/0/events.ics",
+  "nom": "IFAE, Institut de Física d'Altes Energies (Indico)",
+  "ville": "Barcelone (Bellaterra)",
+  "pays": "ES",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.fcsh.unl.pt/events.ics",
+  "nom": "NOVA FCSH, Faculdade de Ciências Sociais e Humanas (agenda, dont IHC)",
+  "ville": "Lisbonne",
+  "pays": "PT",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://aps.pt/wp-json/tribe/events/v1/events",
+  "nom": "APS, Associação Portuguesa de Sociologia",
+  "ville": "Portugal (national)",
+  "pays": "PT",
+  "format": "tribe",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://events.ciimar.up.pt/wp-json/tribe/events/v1/events",
+  "nom": "CIIMAR, Centro Interdisciplinar de Investigação Marinha e Ambiental, Universidade do Porto",
+  "ville": "Porto (Matosinhos)",
+  "pays": "PT",
+  "format": "tribe",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://www.bsa.ac.uk/wp-json/tribe/events/v1/events",
+  "nom": "British School at Athens, conférences et séminaires",
+  "ville": "Athènes",
+  "pays": "GR",
+  "format": "tribe",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://cas.bg/wp-json/tribe/events/v1/events",
+  "nom": "Centre for Advanced Study Sofia",
+  "ville": "Sofia",
+  "pays": "BG",
+  "format": "tribe",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://www.oiist.org/wp-json/tribe/events/v1/events",
+  "nom": "Orient-Institut Istanbul (Max Weber Stiftung)",
+  "ville": "Istanbul",
+  "pays": "TR",
+  "format": "tribe",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://cefres.cz/events/ical",
+  "nom": "CEFRES, Centre français de recherche en sciences sociales (UMIFRE)",
+  "ville": "Prague",
+  "pays": "CZ",
+  "format": "ics",
+  "nature": "recherche"
+ },
+ {
+  "url": "https://indico.fzu.cz/category/0/events.ics",
+  "nom": "FZU, Institut de physique de l'Académie tchèque des sciences (Indico)",
+  "ville": "Prague",
+  "pays": "CZ",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.ijs.si/category/0/events.ics",
+  "nom": "Institut Jožef Stefan (Indico)",
+  "ville": "Ljubljana",
+  "pays": "SI",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.ifj.edu.pl/category/0/events.ics",
+  "nom": "IFJ PAN, Institut de physique nucléaire (Indico)",
+  "ville": "Cracovie",
+  "pays": "PL",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.koza.if.uj.edu.pl/category/0/events.ics",
+  "nom": "Université Jagellonne, Institut de physique (Indico)",
+  "ville": "Cracovie",
+  "pays": "PL",
+  "format": "ics",
+  "nature": "mixte"
+ },
+ {
+  "url": "https://indico.eli-np.ro/category/0/events.ics",
+  "nom": "ELI-NP, Extreme Light Infrastructure Nuclear Physics, IFIN-HH (Indico)",
+  "ville": "Măgurele (Bucarest)",
+  "pays": "RO",
+  "format": "ics",
+  "nature": "mixte"
+ }
+]

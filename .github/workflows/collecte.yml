@@ -52,6 +52,12 @@ jobs:
       - name: Fabula
         continue-on-error: true
         run: python collecte/fabula.py fabula.json --deja ids.txt && node collecte/importer-json.mjs fabula.json --doublons cache-http/doublons.txt
+      - name: H-Soz-Kult (Europe, histoire et sciences humaines)
+        continue-on-error: true
+        run: python collecte/hsozkult.py hsozkult.json --deja ids.txt && node collecte/importer-json.mjs hsozkult.json --doublons cache-http/doublons.txt
+      - name: Agendas iCal d'universités et d'instituts européens
+        continue-on-error: true
+        run: pip install python-dateutil && python collecte/ical_europe.py ical-europe.json --deja ids.txt && node collecte/importer-json.mjs ical-europe.json --doublons cache-http/doublons.txt
       - name: CLACSO
         continue-on-error: true
         run: python collecte/clacso.py clacso.json --deja ids.txt --cache cache-http/clacso.json && node collecte/importer-json.mjs clacso.json --doublons cache-http/doublons.txt
