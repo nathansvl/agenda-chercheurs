@@ -31,7 +31,14 @@ const nav = user
   <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <!-- Application installable (30/11/2026) : manifeste, et nom et plein écran sur l'écran d'accueil d'iOS.
+       iOS prend l'icône Apple et non celle du manifeste : même dessin que I0 (yeux à 62 % de la largeur, choix de Nathan),
+       l'ancienne apple-touch-icon.png (yeux à 89 %, collés aux bords) reste servie pour les appareils qui la demandent d'office. -->
+  <link rel="apple-touch-icon" href="/icone-apple-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content={NOM}>
   <script is:inline>try { const th = localStorage.getItem('theme'); if (th === 'dark' || th === 'light') document.documentElement.dataset.theme = th; } catch (e) {}</script>
 </head>
 <body>

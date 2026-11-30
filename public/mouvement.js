@@ -38,6 +38,7 @@
     return p;
   }
   // Une image en rectangles d'un pixel de haut, une rangée à la fois (même écriture que Logo.astro).
+  // 30/11/2026 : les reflets retombent sur la couleur du papier, jamais sur un blanc fixe (pupilles invisibles en mode sombre).
   function svgDe(img) {
     const p = pixels(img), rangs = new Map();
     for (const [k, c] of p) { const [x, y] = k.split(',').map(Number); if (!rangs.has(y)) rangs.set(y, []); rangs.get(y).push([x, c]); }
@@ -46,7 +47,7 @@
       const l = rangs.get(y).sort((a, b) => a[0] - b[0]);
       for (let i = 0; i < l.length;) {
         let j = i; while (j + 1 < l.length && l[j + 1][0] === l[j][0] + 1 && l[j + 1][1] === l[i][1]) j++;
-        const fill = l[i][1] === 'w' ? 'var(--logo-reflet,#fff)' : 'currentColor';
+        const fill = l[i][1] === 'w' ? 'var(--logo-reflet,var(--papier,#fff))' : 'currentColor';
         s += '<rect x="' + l[i][0] + '" y="' + y + '" width="' + (j - i + 1) + '" height="1" fill="' + fill + '"/>';
         i = j + 1;
       }

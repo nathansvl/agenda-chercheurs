@@ -1,0 +1,12 @@
+{
+  "installer.titre": "Installe Aux aguets comme une application.",
+  "installer.texte": "Une icône sur ton écran d'accueil, sans passer par le navigateur.",
+  "installer.bouton": "Installer",
+  "installer.ios": "Touche Partager {partager} (parfois dans le menu ⋯), puis « Sur l'écran d'accueil ».",
+  "installer.menu": "Ouvre le menu du navigateur (⋮ ou ☰), puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».",
+  "installer.partager": "Partager",
+  "installer.fermer": "Ne plus proposer l'installation",
+  "hors_ligne.titre": "Pas de connexion",
+  "hors_ligne.texte": "Aux aguets a besoin d'internet pour afficher ton agenda à jour. Vérifie ta connexion, puis réessaie.",
+  "hors_ligne.bouton": "Réessayer"
+}

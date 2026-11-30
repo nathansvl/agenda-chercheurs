@@ -1,0 +1,12 @@
+{
+  "installer.titre": "Instala Aux aguets como una aplicación.",
+  "installer.texte": "Un icono en tu pantalla de inicio, sin pasar por el navegador.",
+  "installer.bouton": "Instalar",
+  "installer.ios": "Toca Compartir {partager} (a veces dentro del menú ⋯) y luego «Añadir a pantalla de inicio».",
+  "installer.menu": "Abre el menú del navegador (⋮ o ☰) y luego «Instalar aplicación» o «Añadir a pantalla de inicio».",
+  "installer.partager": "Compartir",
+  "installer.fermer": "No volver a proponer la instalación",
+  "hors_ligne.titre": "Sin conexión",
+  "hors_ligne.texte": "Aux aguets necesita internet para mostrar tu agenda al día. Comprueba tu conexión y vuelve a intentarlo.",
+  "hors_ligne.bouton": "Reintentar"
+}
