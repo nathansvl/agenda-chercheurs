@@ -22,4 +22,5 @@ env_min=()
 for v in "${garder[@]}"; do
   [ -n "${!v+x}" ] && env_min+=("$v=${!v}")
 done
-exec env -i "${env_min[@]}" claude "$@"
+# Et l'agent ne lit pas non plus l'environnement des autres processus par /proc (risque restant signalé à la correction de C1).
+exec env -i "${env_min[@]}" claude --disallowedTools "Read(//proc/**)" "$@"
