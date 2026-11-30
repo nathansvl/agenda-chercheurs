@@ -21,6 +21,7 @@ jobs:
       DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
       BUDGET_IA_USD: '50'
       BUDGET_THEMES_USD: '30'
+      BUDGET_RESERVE_SITE_USD: '8'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

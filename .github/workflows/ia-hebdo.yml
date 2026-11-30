@@ -24,6 +24,10 @@ permissions: { contents: read }
 env:
   BUDGET_IA_USD: '50'
   BUDGET_THEMES_USD: '30'
+  # 01/12/2026 : 8 $ réservés chaque mois à la traduction des sujets du site et aux ponts (famille « ponts ») ;
+  # relecture plafonnée à 10 $ par passage (six jours glissants), voir collecte/budget.mjs.
+  BUDGET_RESERVE_SITE_USD: '8'
+  BUDGET_HEBDO_PASSAGE_USD: '10'
   POSTE_IA: hebdo
 jobs:
   semaine:
@@ -48,7 +52,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           mkdir -p travail && node collecte/ponts.mjs lister travail/sujets.json
-          if [ "$(tr -d ' \n' < travail/sujets.json)" != "[]" ] && node collecte/budget.mjs reste hebdo; then
+          if [ "$(tr -d ' \n' < travail/sujets.json)" != "[]" ] && node collecte/budget.mjs reste ponts; then
             (cd travail && bash "$GITHUB_WORKSPACE/collecte/claude-isole.sh" -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20 --output-format json > cout-ponts.json) || true
             node collecte/budget.mjs noter hebdo-ponts travail/cout-ponts.json || true
             [ -s travail/ponts.json ] && node collecte/ponts.mjs importer travail/ponts.json || true

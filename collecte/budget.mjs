@@ -6,12 +6,22 @@
 //   node collecte/budget.mjs bilan                           dépense du mois, poste par poste
 // Famille « themes » : postes qui commencent par « themes » (plafond des thèmes ET plafond total) ; toute autre famille :
 // plafond total seul.
+// 01/12/2026 (diagnostic de couverture) : la relecture hebdomadaire a mangé 44,71 $ en un passage et bloqué la traduction
+// des sujets du site pour le reste du mois. Deux garde-fous :
+//  - une RÉSERVE (BUDGET_RESERVE_SITE_USD, 8 $) que seules la traduction des sujets du site (« site-* ») et les ponts
+//    (« *-ponts », familles « site » et « ponts ») peuvent entamer : toutes les autres tâches s'arrêtent avant ;
+//  - un PLAFOND PAR PASSAGE pour la relecture hebdomadaire (BUDGET_HEBDO_PASSAGE_USD, 10 $) : la famille « hebdo » ne peut
+//    pas dépenser plus que ce plafond sur six jours glissants (un passage par semaine), ponts exclus.
 import pg from 'pg';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const PLAFOND_TOTAL = Number(process.env.BUDGET_IA_USD ?? 50);
 export const PLAFOND_THEMES = Number(process.env.BUDGET_THEMES_USD ?? 30);
+export const RESERVE_SITE = Number(process.env.BUDGET_RESERVE_SITE_USD ?? 8);
+export const PLAFOND_HEBDO_PASSAGE = Number(process.env.BUDGET_HEBDO_PASSAGE_USD ?? 10);
+// Postes protégés par la réserve : traduction des sujets par le site, ponts entre disciplines.
+const SITE = `(poste like 'site%' or poste like '%-ponts')`;
 
 // Prix publics par million de jetons (Console Anthropic, relevés le 30/11/2026), pour les appels faits par le SDK, qui ne
 // donnent que des jetons. Lecture du cache au dixième du prix d'entrée, écriture du cache à 1,25 fois.
@@ -29,18 +39,26 @@ export function coutUsage(usage, modele) {
     + (usage.cache_read_input_tokens ?? 0) * p.entree * 0.1 + (usage.output_tokens ?? 0) * p.sortie) / M;
 }
 
-/** Dépense du mois en cours : totale et thèmes. */
+/** Dépense du mois en cours : totale, thèmes, site (réserve) ; et relecture hebdomadaire des six derniers jours. */
 export async function depenses(c) {
-  const r = (await c.query(`select coalesce(sum(cout_usd), 0) total, coalesce(sum(cout_usd) filter (where poste like 'themes%'), 0) themes
+  const r = (await c.query(`select coalesce(sum(cout_usd), 0) total, coalesce(sum(cout_usd) filter (where poste like 'themes%'), 0) themes,
+      coalesce(sum(cout_usd) filter (where ${SITE}), 0) site
     from app.depenses_ia where le >= date_trunc('month', now())`)).rows[0];
-  return { total: Number(r.total), themes: Number(r.themes) };
+  const h = (await c.query(`select coalesce(sum(cout_usd), 0) s from app.depenses_ia
+    where le >= now() - interval '6 days' and poste like 'hebdo%' and not ${SITE}`)).rows[0];
+  return { total: Number(r.total), themes: Number(r.themes), site: Number(r.site), hebdoPassage: Number(h.s) };
 }
 
 /** Ce qui reste à dépenser ce mois pour une famille de postes (jamais négatif). */
 export async function reste(c, famille) {
   const d = await depenses(c);
-  const r = PLAFOND_TOTAL - d.total;
-  return Math.max(0, famille === 'themes' ? Math.min(r, PLAFOND_THEMES - d.themes) : r);
+  const total = PLAFOND_TOTAL - d.total;
+  if (famille === 'site' || famille === 'ponts') return Math.max(0, total);
+  // Les autres tâches laissent intacte la part de la réserve que le site n'a pas encore utilisée.
+  let r = total - Math.max(0, RESERVE_SITE - d.site);
+  if (famille === 'themes') r = Math.min(r, PLAFOND_THEMES - d.themes);
+  if (famille === 'hebdo') r = Math.min(r, PLAFOND_HEBDO_PASSAGE - d.hebdoPassage);
+  return Math.max(0, r);
 }
 
 /** Note une dépense (rien si nulle ou illisible). */
@@ -64,7 +82,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     if (action === 'reste' && a) {
       const r = await reste(c, a);
       const d = await depenses(c);
-      console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $.`);
+      console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $, site et ponts ${d.site.toFixed(2)} $ (réserve ${RESERVE_SITE} $) ; relecture des six derniers jours ${d.hebdoPassage.toFixed(2)} $ sur ${PLAFOND_HEBDO_PASSAGE} $ par passage.`);
       if (r <= 0) { console.log('Plafond du mois atteint : rien n’est lancé, la suite attend le mois prochain.'); code = 2; }
     } else if (action === 'noter' && a && b) {
       let v = 0;
@@ -75,7 +93,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       for (const r of (await c.query(`select poste, sum(cout_usd) s from app.depenses_ia where le >= date_trunc('month', now()) group by poste order by 2 desc`)).rows)
         console.log(`${r.poste} : ${Number(r.s).toFixed(2)} $`);
       const d = await depenses(c);
-      console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $).`);
+      console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $ ; site et ponts ${d.site.toFixed(2)} $, réserve ${RESERVE_SITE} $ ; relecture hebdomadaire ${d.hebdoPassage.toFixed(2)} $ sur six jours, plafond ${PLAFOND_HEBDO_PASSAGE} $ par passage).`);
     } else { console.error('usage : budget.mjs reste <famille> | noter <poste> <cout.json> | bilan'); code = 1; }
   } finally { await c.end(); }
   process.exit(code);

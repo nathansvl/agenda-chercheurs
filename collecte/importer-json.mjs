@@ -140,6 +140,14 @@ for (const e of liste) {
     n++;
   } catch (err) { rejets++; console.error(`rejeté à l'import (${err.message}) : ${e.id}`); }
 }
+// 01/12/2026 (diagnostic de couverture) : sources.evenements_trouves n'était jamais mis à jour (0 partout). Recompté ici à
+// chaque import, par l'adresse d'origine des événements (source_url), seulement pour les lignes qui changent.
+try {
+  const r = await c.query(`update app.sources s set evenements_trouves = x.n
+    from (select s2.url, count(e.id)::int n from app.sources s2 left join evenements e on e.source_url = s2.url group by s2.url) x
+    where x.url = s.url and s.evenements_trouves is distinct from x.n`);
+  if (r.rowCount) console.log(`compteur d'événements mis à jour pour ${r.rowCount} sources.`);
+} catch (err) { console.error(`compteur des sources non mis à jour : ${err.message}`); }
 console.log(`${n} événements insérés ou mis à jour, ${doublons} doublons d'une autre source laissés de côté, ${ecartes} écartés (plateformes prédatrices), ${rejets} rejetés (mal formés).`);
 await c.end();
 if (rejets && rejets === liste.length) process.exit(5);
