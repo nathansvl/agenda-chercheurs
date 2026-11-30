@@ -31,7 +31,7 @@ export const auth = betterAuth({
     magicLink({
       expiresIn: CODE_MINUTES * 60,
       storeToken: 'hashed',
-      rateLimit: { window: 60, max: limiteLarge ? 100 : 3 },
+      rateLimit: { window: 60, max: limiteLarge ? 100 : 30 },  // 30/11/2026 : le lien interne ouvert par le code passe par ici, un campus partage souvent une IP ; les vraies limites sont dans code-connexion.ts
       async sendMagicLink({ email, url, metadata }) {
         const l = (LANGUES as readonly string[]).includes(metadata?.langue) ? (metadata!.langue as Langue) : 'fr';
         const t = traduire(l);

@@ -13,7 +13,10 @@ export const POST: APIRoute = async (ctx) => {
   // S7, R05 et R07 (30/11/2026) : limites par adresse, par IP et globale avant tout envoi de mail.
   let ip: string | undefined;
   try { ip = ctx.clientAddress; } catch {}
-  if (!(await autoriserConnexion('mail', email, ipDe(ctx.request, ip)))) return ctx.redirect('/?trop');
+  if (!(await autoriserConnexion('mail', email, ipDe(ctx.request, ip)))) {
+    // « Recevoir un nouveau code » refusé : on reste sur l'écran du code, le précédent est encore valable.
+    return ctx.redirect(f.get('depuis') === 'code' ? '/?envoye=' + encodeURIComponent(email) + '&code-trop' : '/?trop');
+  }
   // Un nouveau code annule les liens internes encore valides pour cette adresse.
   // R06 : comparaison exacte de l'adresse dans le JSON, plus aucun LIKE (une adresse « %@%.% » effaçait ceux de tout le monde).
   await pool('role_auth').query(

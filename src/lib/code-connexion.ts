@@ -29,7 +29,9 @@ function dechiffrer(s: string) {
 /** R05 et R07 (30/11/2026) : adresse IP du visiteur. Sur Vercel, le premier élément de x-forwarded-for est posé par Vercel. */
 export function ipDe(req: Request, repli?: string) {
   const xff = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return (xff || req.headers.get('x-real-ip')?.trim() || repli || 'inconnue').slice(0, 64);
+  const ip = (xff || req.headers.get('x-real-ip')?.trim() || repli || 'inconnue').slice(0, 64);
+  // Une IPv6 se compte par bloc /64 : un attaquant en change librement à l'intérieur de son bloc.
+  return ip.includes(':') && !ip.includes('.') ? ip.split(':').slice(0, 4).join(':') + '::/64' : ip;
 }
 
 // Limites de la connexion (R05, R07, 30/11/2026). Par adresse, par IP (assez large pour un campus derrière une seule IP),

@@ -59,6 +59,7 @@ if (!envoye) {
         <p class="note">{t('connexion.code.rien')}</p>
         <form method="post" action="/connexion" class="code-renvoyer">
           <input type="hidden" name="email" value={envoye}>
+          <input type="hidden" name="depuis" value="code">
           <button type="submit" class="bouton discret">{t('connexion.code.renvoyer')}</button>
           <a href="/">{t('accueil.recommencer')}</a>
         </form>
