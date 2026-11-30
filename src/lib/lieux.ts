@@ -10,43 +10,81 @@ const arrondir = (x: number) => Math.round(x * 100) / 100;
 
 const norm = (x: string) => x.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+// R39 (30/11/2026) : avant, un essai de 6 s par mot tapé, en série, puis 5 s chez Nominatim (jusqu'à 65 s quand la Base
+// adresse ne répondait pas). Désormais : le texte entier d'abord, puis au plus 4 débuts du texte en parallèle ; 4 s en tout
+// pour la Base adresse et 3 s pour Nominatim ; une panne (réseau, délai, 5xx) arrête la Base adresse au lieu de réessayer ;
+// le résultat est gardé en mémoire de l'instance (même texte tapé en direct puis à l'enregistrement du profil) ; et la
+// recherche s'arrête si le navigateur abandonne la requête (signal).
+const DELAI_BAN = 4000, DELAI_OSM = 3000;
+const cache = new Map<string, { quand: number; point: Point | null }>();
+const CACHE_MAX = 500, CACHE_DUREE = 24 * 3600_000;
+
+class Panne extends Error {}
+const avecDelai = (ms: number, signal?: AbortSignal) => signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
+
+/** Une commune de la Base adresse dont tous les mots du nom figurent dans le texte tapé ; null si rien ; Panne si l'API ne répond pas. */
+async function baseAdresse(essai: string, tape: string, signal: AbortSignal): Promise<Point | null> {
+  let r: Response;
+  try { r = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(essai)}&type=municipality&limit=10`, { signal }); }
+  catch { throw new Panne('base adresse injoignable'); }
+  if (r.status >= 500 || r.status === 429) throw new Panne(`base adresse : ${r.status}`);
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => ({}));
+  const candidats = (j.features ?? []).filter((f: any) => norm(f.properties.city ?? f.properties.name).split(' ').every((m: string) => tape.includes(' ' + m + ' ')))
+    .sort((a: any, b: any) => (norm(b.properties.city).length - norm(a.properties.city).length) || ((b.properties.population ?? 0) - (a.properties.population ?? 0)));
+  const f = candidats[0];
+  if (!f) return null;
+  const [lon, lat] = f.geometry.coordinates;
+  const dep = String(f.properties.context ?? '').split(',')[1]?.trim();
+  return { lat: arrondir(lat), lon: arrondir(lon), libelle: dep ? `${f.properties.city} (${dep})` : f.properties.city };
+}
+
+async function nominatim(q: string, signal: AbortSignal): Promise<Point | null> {
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&featureType=city&q=${encodeURIComponent(q)}`, {
+    headers: { 'User-Agent': 'agenda-chercheurs/0.1 (agenda de la recherche)' }, signal,
+  });
+  if (r.status >= 500 || r.status === 429) throw new Panne(`nominatim : ${r.status}`);
+  if (!r.ok) return null;
+  const j = await r.json();
+  const a = j[0]?.address ?? {};
+  const ville = a.city ?? a.town ?? a.village ?? a.municipality;
+  return j[0] && ville ? { lat: arrondir(+j[0].lat), lon: arrondir(+j[0].lon), libelle: a.country ? `${ville} (${a.country})` : ville } : null;
+}
+
 /** Trouve la COMMUNE désignée par le texte (« Saint-Étienne Châteaucreux », « Paris Sorbonne », « Lyon Part-Dieu »).
  *  On ne garde jamais une rue ni un lieu-dit : seulement la commune, au centre, arrondie au kilomètre.
  *  Une commune n'est retenue que si tous les mots de son nom figurent dans le texte tapé. */
-export async function chercherLieu(texte: string): Promise<Point | null> {
-  const q = texte.trim();
+export async function chercherLieu(texte: string, signal?: AbortSignal): Promise<Point | null> {
+  const q = texte.trim().replace(/\s+/g, ' ').slice(0, 120);
   if (!q) return null;
-  const tape = ' ' + norm(q) + ' ';
-  // La Base adresse ne trouve rien pour « Lyon Part-Dieu » : on raccourcit le texte mot à mot (« Lyon Part », « Lyon »).
-  const mots = q.split(/\s+/);
-  for (let n = mots.length; n >= 1; n--) {
-    try {
-      const essai = mots.slice(0, n).join(' ');
-      const r = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(essai)}&type=municipality&limit=10`, { signal: AbortSignal.timeout(6000) });
-      if (!r.ok) continue;
-      const j = await r.json();
-      const candidats = (j.features ?? []).filter((f: any) => norm(f.properties.city ?? f.properties.name).split(' ').every((m: string) => tape.includes(' ' + m + ' ')))
-        .sort((a: any, b: any) => (norm(b.properties.city).length - norm(a.properties.city).length) || ((b.properties.population ?? 0) - (a.properties.population ?? 0)));
-      const f = candidats[0];
-      if (f) {
-        const [lon, lat] = f.geometry.coordinates;
-        const dep = String(f.properties.context ?? '').split(',')[1]?.trim();
-        return { lat: arrondir(lat), lon: arrondir(lon), libelle: dep ? `${f.properties.city} (${dep})` : f.properties.city };
-      }
-    } catch {}
-  }
+  const cle = norm(q);
+  const connu = cache.get(cle);
+  if (connu && Date.now() - connu.quand < CACHE_DUREE) return connu.point;
+  const tape = ' ' + cle + ' ';
+  let point: Point | null = null, panne = false;
+  // La Base adresse ne trouve rien pour « Lyon Part-Dieu » : on essaie aussi les débuts du texte (« Lyon Part », « Lyon »).
+  const sig = avecDelai(DELAI_BAN, signal);
   try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&featureType=city&q=${encodeURIComponent(q)}`, {
-      headers: { 'User-Agent': 'agenda-chercheurs/0.1 (agenda de la recherche)' }, signal: AbortSignal.timeout(5000),
-    });
-    if (r.ok) {
-      const j = await r.json();
-      const a = j[0]?.address ?? {};
-      const ville = a.city ?? a.town ?? a.village ?? a.municipality;
-      if (j[0] && ville) return { lat: arrondir(+j[0].lat), lon: arrondir(+j[0].lon), libelle: a.country ? `${ville} (${a.country})` : ville };
+    point = await baseAdresse(q, tape, sig);
+    if (!point) {
+      const mots = q.split(' ');
+      const essais: string[] = [];
+      for (let n = Math.min(mots.length - 1, 4); n >= 1; n--) essais.push(mots.slice(0, n).join(' '));
+      // En parallèle ; le plus long début qui donne une commune l'emporte, comme dans l'ancienne boucle.
+      const res = await Promise.allSettled(essais.map(e => baseAdresse(e, tape, sig)));
+      point = res.map(x => x.status === 'fulfilled' ? x.value : null).find(Boolean) ?? null;
+      if (!point && res.some(x => x.status === 'rejected')) panne = true;
     }
-  } catch {}
-  return null;
+  } catch { panne = true; }
+  if (!point && !signal?.aborted) {
+    try { point = await nominatim(q, avecDelai(DELAI_OSM, signal)); } catch { panne = true; }
+  }
+  // Une réponse sûre est gardée, même « aucune commune » ; une panne ne l'est pas, pour réessayer la fois suivante.
+  if (point || !panne) {
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
+    cache.set(cle, { quand: Date.now(), point });
+  }
+  return point;
 }
 
 export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {

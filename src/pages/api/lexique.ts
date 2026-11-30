@@ -6,17 +6,31 @@ import lexique from '../../data/lexique.json';
 import { commeUtilisateur } from '../../lib/db';
 import { normaliser } from '../../lib/tri';
 
-type Terme = { t: string; l: string; p: number; k: string; m: string[] };
+type Brut = [string, string, number, string?];
+type Terme = { t: string; l: string; p: number; b: string; k?: string; m?: string[] };
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-// Index construit une fois par instance : clé normalisée et ses mots.
+// R42 (30/11/2026) : l'index était construit en passant normaliser() (décomposition et expressions régulières) sur les
+// 199 000 termes au premier appel de chaque instance (270 ms mesurés, en plus de l'analyse du JSON).
+// Désormais chaque terme garde une clé de tri « b », choisie pour que b.includes(mot) donne exactement le même résultat
+// que l'ancienne clé normalisée (aucun terme perdu) :
+//   - la clé écrite par collecte/lexique/construire.mjs (4e case) quand le fichier a été reconstruit : rien à calculer ;
+//   - sinon, pour un terme en ASCII sans accent isolé (^ ou `), sa simple mise en minuscules : les suites de lettres et de
+//     chiffres y sont les mêmes que dans la clé normalisée, et un mot cherché ne contient ni espace ni ponctuation ;
+//   - sinon (environ 10 % des termes), normaliser().
+// La clé complète et ses mots ne sont calculés que pour les termes qui passent ce premier filtre. Mesuré : 100 ms au
+// lieu de 270 avec le fichier actuel, quelques millisecondes une fois le fichier reconstruit.
+const A_NORMALISER = /[^\x00-\x7f]|[\^`]/;
+const cleRapide = (e: Brut) => e[3] ?? (A_NORMALISER.test(e[0]) ? normaliser(e[0]) : e[0].toLowerCase());
 let index: { domaines: Terme[]; sujets: Terme[] } | null = null;
 function indexer() {
   if (index) return index;
-  const f = (liste: [string, string, number][]) => liste.map(([t, l, p]) => { const k = normaliser(t); return { t, l, p, k, m: k.split(' ') }; });
-  index = { domaines: f(lexique.domaines as [string, string, number][]), sujets: f(lexique.sujets as [string, string, number][]) };
+  const f = (liste: Brut[]) => liste.map(e => ({ t: e[0], l: e[1], p: e[2], b: cleRapide(e), k: e[3] }));
+  index = { domaines: f(lexique.domaines as unknown as Brut[]), sujets: f(lexique.sujets as unknown as Brut[]) };
   return index;
 }
+const cleComplete = (x: Terme) => { if (x.k === undefined) x.k = normaliser(x.t); return x.k; };
+const motsDe = (x: Terme) => (x.m ??= cleComplete(x).split(' '));
 
 // Termes de l'agenda (mots-clés de la source et disciplines des événements à venir), recalculés toutes les 10 minutes.
 let agenda: { quand: number; sujets: Map<string, { t: string; n: number }>; domaines: Map<string, { t: string; n: number }> } | null = null;
@@ -66,12 +80,13 @@ export const GET: APIRoute = async ({ locals, url }) => {
   const liste = indexer()[genre];
   const trouves: { t: string; n: number; s: number; k: string }[] = [];
   for (const x of liste) {
-    if (!x.k.includes(mots[0])) continue;
-    const s = score(x.k, x.m, q, mots);
+    if (!x.b.includes(mots[0])) continue;
+    const k = cleComplete(x);
+    const s = score(k, motsDe(x), q, mots);
     if (s < 0) continue;
-    const deja = vus.get(x.k);
+    const deja = vus.get(k);
     if (deja) { deja.s += 5; continue; }
-    trouves.push({ t: x.t, n: 0, s: s + x.p + (x.l === langue ? 8 : x.l === 'fr' || x.l === 'en' ? 0 : -5), k: x.k });
+    trouves.push({ t: x.t, n: 0, s: s + x.p + (x.l === langue ? 8 : x.l === 'fr' || x.l === 'en' ? 0 : -5), k });
   }
   const tout = [...vus.values(), ...trouves].sort((a, b) => b.s - a.s || a.t.localeCompare(b.t));
   const termes: { t: string; n: number }[] = []; const pris = new Set<string>();
