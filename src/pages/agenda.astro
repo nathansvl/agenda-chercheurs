@@ -171,7 +171,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
        chiffres de ce tri. Sans JavaScript, rien ne s'affiche ; un clic ou une touche passe l'écran. */
     <div class="analyse" data-analyse hidden aria-hidden="true">
       <div class="analyse-boite">
-        <div class="analyse-yeux" aria-hidden="true"><Logo taille={96} /></div>
+        <div class="analyse-yeux" aria-hidden="true"><Logo taille={56} /></div>
         <p class="analyse-titre">{t('analyse.titre')}</p>
         <ol class="analyse-etapes" role="list">
           <li>{t('analyse.lus', { n: (nbLus || evenements.length).toLocaleString(langue) })}</li>
@@ -468,6 +468,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   html.analyse-en-cours { overflow: hidden; }
   /* 30/11/2026 : les reflets des yeux prennent la couleur du papier, comme dans l'en-tête ; sans cela ils retombaient sur
      le blanc par défaut, et en mode sombre (yeux #f0f0ec) les pupilles disparaissaient. */
-  .analyse-yeux { color: var(--encre); --logo-reflet: var(--papier); margin-block-end: 20px; }
-  .analyse-yeux svg { inline-size: 96px; block-size: auto; display: block; }
+  /* 30/11/2026, retour de Nathan (« trop grands et collés à gauche ») : yeux plus petits, centrés au-dessus du texte. */
+  .analyse-yeux { color: var(--encre); --logo-reflet: var(--papier); display: flex; justify-content: center; margin-block-end: 32px; }
+  .analyse-yeux svg { inline-size: 56px; block-size: auto; display: block; }
 </style>
