@@ -164,35 +164,33 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .langue-evt { display: inline-block; margin-inline-start: 6px; padding: 1px 6px; border: 1.5px solid currentColor; font-size: .75rem; font-weight: 700; letter-spacing: .04em; }
 .partager-evt { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; min-block-size: 44px; }
 
-/* Fiche compacte sur téléphone (30/11/2026, demande de Nathan ; ETAT-DE-L-ART.md « Fiches compactes ») : date en colonne
-   étroite, titre, puis des puces qui résument chaque bloc (pourquoi, lieu et trajet, accès, intervenants, résumé, liens).
-   Un toucher ouvre le volet de la puce, sous les puces. Sans JavaScript, ou au-delà de 640 px, la fiche reste entière. */
-.evt .puces { display: none; }
-@media (max-width: 640px) {
-  .js .frise > .evt { grid-template-columns: 50px minmax(0, 1fr); column-gap: 12px; row-gap: 0; padding-block: 14px; }
-  .js .evt .quand { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-  .js .evt .quand .jour { font-size: 1.75rem; }
-  .js .evt .quand .sem, .js .evt .quand .heure { font-size: .6875rem; white-space: normal; }
-  .js .evt .quand .heure { display: block; font-weight: 700; margin-block-start: 4px; }   /* l'heure reste à l'œil, sous la date */
-  .js .mois[data-section-suivies]:has(> .vide) > h2 { font-size: 1.125rem; margin-block-end: 4px; }
-  .js .mois[data-section-suivies] > .vide { margin-block-start: 0; font-size: .875rem; }
-  .js .evt .quoi h3.titre-evt, .js .evt.fort .quoi h3.titre-evt { font-size: 1.0625rem; line-height: 1.2; }
-  .js .evt .tete-evt .type-evt { font-size: .625rem; padding: 2px 5px; }
-  .js .evt .puces { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px 2px; }
-  .js .evt .volet:not(.ouvert) { display: none; }
-  .js .evt .volet.ouvert { margin-block: 6px 2px; padding: 10px 12px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
-  .js .evt .volet.ouvert > :first-child { margin-block-start: 0; }
-  .js .evt .volet.ouvert > :last-child { margin-block-end: 0; }
-  .js .evt .avis { margin-block-start: 8px; }
-  .js .evt .avis button { min-height: 40px; font-size: .75rem; padding: 3px 6px; }
-}
+/* Fiche compacte (30/11/2026, demandes de Nathan ; ETAT-DE-L-ART.md « Fiches compactes ») : date, titre, trois puces
+   (pour toi, lieu et trajet ou visio, flèche des détails) qui ouvrent leur volet d'un clic ou d'un toucher. Même grammaire
+   sur téléphone et sur ordinateur (« que quelqu'un qui a l'habitude du mobile ne se sente pas perdu ») : tout carré, infos
+   sur fond gris sans contour, actions à contour, un picto partout, puce ouverte soulignée. Seules les tailles changent.
+   Sans JavaScript, la fiche reste entière. */
+.evt .puces, .filtres-bascule { display: none; }
+.js .evt .quoi { grid-template-columns: minmax(0, 1fr); }   /* sans cela, la colonne prend la largeur des puces et déborde */
+.js .evt .puces { display: flex; flex-wrap: nowrap; gap: 6px; margin-block: 8px 2px; }
+.js .evt .puce { min-inline-size: 0; flex: 0 1 auto; }
+.js .evt .puce:last-child { flex: none; }
+.js .evt .puce > span { min-inline-size: 0; }
+.js .evt .volet:not(.ouvert) { display: none; }
+.js .evt .volet.ouvert { margin-block: 6px 2px; padding: 10px 12px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
+.js .evt .volet.ouvert > :first-child { margin-block-start: 0; }
+.js .evt .volet.ouvert > :last-child { margin-block-end: 0; }
+.js .evt .avis { margin-block-start: 8px; flex-wrap: nowrap; }
+.js .evt .avis button { min-inline-size: 0; }
 .puce { display: inline-flex; align-items: center; gap: 6px; font: 600 .8125rem/1.2 var(--sans); min-block-size: 40px; padding: 6px 10px; margin: 0;
   border: 0; border-radius: 0; background: var(--filet); color: var(--encre); cursor: pointer; max-inline-size: 100%; box-shadow: inset 0 -3px 0 transparent; }
 .puce > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .puce-pourquoi { background: var(--surligneur); color: var(--sur-surligneur); }
 /* Ouvert : un trait sous la puce, qui la relie à son volet (plus de fond noir, retour de Nathan du 30/11). */
 .puce[aria-expanded="true"] { box-shadow: inset 0 -3px 0 var(--encre); }
-.puce-plus { padding-inline: 12px; }
+.puce-details { inline-size: 44px; justify-content: center; padding: 0; }
+.puce-details .ico { transition: transform 200ms cubic-bezier(.3,0,.2,1); }
+.puce-details[aria-expanded="true"] .ico { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .puce-details .ico { transition: none; } }
 svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .evt .avis button { gap: 6px; }
 .evt .avis button .ico { inline-size: 14px; block-size: 14px; stroke-width: 2; }
@@ -200,41 +198,47 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
 .evt .avis button:has(.ico)::before { content: none !important; }
 .evt .avis button.interesse[aria-pressed="true"] .ico { fill: currentColor; }
 
-/* Page agenda sur téléphone (30/11/2026, « afficher l'essentiel ») : la liste commence dans le premier écran. */
-.filtres-bascule { display: none; }
+/* Haut de l'agenda (« afficher l'essentiel ») : recherche visible, le reste derrière « Filtres » ; sections vides masquées. */
+.js .barre-agenda { gap: 8px; margin-block: 12px 4px; }
+.js .barre-agenda .filtres-rapides { display: flex; flex-wrap: wrap; gap: 8px; inline-size: 100%; }
+.js .barre-agenda .recherche-agenda { flex: 1 1 0; min-inline-size: 0; margin: 0; }
+.js .filtres-bascule { display: inline-flex; gap: 6px; align-items: center; margin: 0; min-block-size: 44px; }
+.js .filtres-bascule[aria-expanded="true"] { box-shadow: inset 0 -3px 0 var(--encre); }
+.js .barre-agenda:not(.filtres-ouverts) .choix-ligne, .js .barre-agenda:not(.filtres-ouverts) .filtre-type,
+.js .barre-agenda:not(.filtres-ouverts) .outils-agenda { display: none; }
+.js .barre-agenda.filtres-ouverts .choix-ligne, .js .barre-agenda.filtres-ouverts .filtre-type { order: 3; flex: 1 1 100%; }
+.js .avis-aide { display: none; }
+.js .mois[data-section-suivies]:has(> .vide), .js .mois:has(> h2 + p.vide) { display: none; }
+.js .message.recherche-themes { font-size: .875rem; padding: 8px 12px; }
+.js .nb-resultats { margin-block: 4px; font-size: .875rem; }
+
+/* Ordinateur : même fiche, plus d'air. */
+@media (min-width: 641px) {
+  .js .frise > .evt { grid-template-columns: 96px minmax(0, 1fr); column-gap: 24px; padding-block: 20px; }
+  .js .evt .quand .jour { font-size: 2.75rem; }
+  .js .evt .quoi h3.titre-evt, .js .evt.fort .quoi h3.titre-evt { font-size: 1.375rem; }
+  .js .evt .puce { font-size: .875rem; }
+  .js .evt .volet.ouvert { max-inline-size: 72ch; }
+  .js .evt .avis { max-inline-size: 520px; }
+  .js .evt .avis button { flex: 1 1 0; }
+  .js .evt .avis button.pas_pour_moi { flex: 0 1 auto; }
+  .js .barre-agenda .recherche-agenda { flex: 0 1 520px; }
+}
+/* Téléphone : tout se resserre ; « Pas pour moi » se réduit à sa croix (le nom reste lu par les lecteurs d'écran). */
 @media (max-width: 640px) {
-  .js .evt .quoi { grid-template-columns: minmax(0, 1fr); }   /* sans cela, la colonne prend la largeur des puces et déborde */
-  .js .evt .puces { flex-wrap: nowrap; }
-  .js .evt .puce { min-inline-size: 0; flex: 0 1 auto; }
-  .js .evt .puce:last-child { flex: none; }
-  .js .evt .puce > span { min-inline-size: 0; }
-  .js .evt .avis { flex-wrap: nowrap; }
-  .js .evt .avis button { min-inline-size: 0; }
+  .js .frise > .evt { grid-template-columns: 50px minmax(0, 1fr); column-gap: 12px; row-gap: 0; padding-block: 14px; }
+  .js .evt .quand { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .js .evt .quand .jour { font-size: 1.75rem; }
+  .js .evt .quand .sem, .js .evt .quand .heure { font-size: .6875rem; white-space: normal; }
+  .js .evt .quand .heure { display: block; font-weight: 700; margin-block-start: 4px; }   /* l'heure reste à l'œil, sous la date */
+  .js .evt .quoi h3.titre-evt, .js .evt.fort .quoi h3.titre-evt { font-size: 1.0625rem; line-height: 1.2; }
+  .js .evt .tete-evt .type-evt { font-size: .625rem; padding: 2px 5px; }
+  .js .evt .avis button { min-height: 40px; font-size: .75rem; padding: 3px 6px; }
   .js .evt .avis button.pas_pour_moi { flex: 0 0 44px; padding: 0; }
   .js .evt .avis button.pas_pour_moi .libelle-avis { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .js main h1 { font-size: 1.75rem; margin-block-end: 12px; }
   .js .vues-nav .vues { display: flex; gap: 4px; }
   .js .vues-nav .vues li { flex: 1 1 auto; }
   .js .vues-nav .vues a { inline-size: 100%; justify-content: center; font-size: .8125rem; padding: 8px 6px; min-block-size: 40px; }
-  .js .barre-agenda { gap: 8px; margin-block: 12px 4px; }
-  .js .barre-agenda .filtres-rapides { display: flex; flex-wrap: wrap; gap: 8px; inline-size: 100%; }
-  .js .barre-agenda .recherche-agenda { flex: 1 1 0; min-inline-size: 0; margin: 0; }
-  .js .filtres-bascule { display: inline-flex; gap: 6px; align-items: center; margin: 0; min-block-size: 44px; }
-  .js .filtres-bascule[aria-expanded="true"] { box-shadow: inset 0 -3px 0 var(--encre); }
-  .js .barre-agenda:not(.filtres-ouverts) .choix-ligne, .js .barre-agenda:not(.filtres-ouverts) .filtre-type,
-  .js .barre-agenda:not(.filtres-ouverts) .outils-agenda { display: none; }
-  .js .barre-agenda.filtres-ouverts .choix-ligne, .js .barre-agenda.filtres-ouverts .filtre-type { order: 3; flex: 1 1 100%; }
-  .js .avis-aide { display: none; }
-  .js .mois[data-section-suivies]:has(> .vide) { display: none; }
-  .js .message.recherche-themes { font-size: .875rem; padding: 8px 12px; }
-  .js .nb-resultats { margin-block: 4px; font-size: .875rem; }
-}
-
-.puce-details { inline-size: 44px; justify-content: center; padding: 0; }
-.puce-details .ico { transition: transform 200ms cubic-bezier(.3,0,.2,1); }
-.puce-details[aria-expanded="true"] .ico { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .puce-details .ico { transition: none; } }
-@media (max-width: 640px) {
-  .js .mois:has(> h2 + p.vide) { display: none; }   /* une section vide (« Rien pour l'instant ») ne prend pas un écran */
   .js #resultats .mois > h2:not(.titre-mois) { font-size: 1.375rem; }
 }
