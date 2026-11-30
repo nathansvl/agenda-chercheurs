@@ -407,6 +407,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
 
   {vue === 'loin' && (
     <>
+      <p class="chapeau">{t('agenda.loin_intro')}</p>
       {loin.length === 0 && <p class="vide">{t('agenda.vide')}</p>}
       {cercles.map(cl => {
         const liste = loin.filter(e => e.cercle === cl).sort((a, b) => b.score - a.score);
