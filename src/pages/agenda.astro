@@ -93,6 +93,7 @@ const typesListe = Object.entries(parSujet.filter(dansLaListe).reduce((m: Record
 // R32 et R35 (30/11/2026) : changer de vue garde le sujet, le type et la recherche (seul le mois du calendrier tombe).
 const lienVue = (v: string) => lienAgenda({ vue: v, mois: null });
 (Astro.locals as any).tempsMax = profil.temps_max_min;
+const dureeMax = `${Math.floor(profil.temps_max_min / 60)} h${profil.temps_max_min % 60 ? ' ' + String(profil.temps_max_min % 60).padStart(2, '0') : ''}`;
 const format = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as string;
 
 const sansEcarte = new URLSearchParams(Astro.url.search); sansEcarte.delete('ecarte');
@@ -405,7 +406,8 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
           <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
-      {principaux.length < 5 && loin.length > 0 && <p class="note plus-loin-indice"><a href={lienVue('loin')} data-nav-agenda>{loin.length === 1 ? t('fiche.plus_loin_1') : t('fiche.plus_loin_n', { n: loin.length })}</a></p>}
+      {/* 30/11/2026 (Nathan : plus de « loin » que d'événements dans son agenda, déroutant) : l'onglet n'a plus de nombre, la liste finit par cette ligne. */}
+      {loin.length > 0 && <p class="note plus-loin-indice"><a href={lienVue('loin')} data-nav-agenda>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
     </>
   )}
 
