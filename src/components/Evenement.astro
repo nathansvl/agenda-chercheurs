@@ -1,6 +1,6 @@
 ---
 import '../styles/fiche.css';
-import { estRevue, nomPresent, normaliser, type Trie, aujourdhui } from '../lib/tri';
+import { estRevue, nomPresent, normaliser, type Trie, aujourdhui, memeNom } from '../lib/tri';
 import { dureeLisible, lieuLisible, prixCourt } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
 import { jourMois, dateLongue, nomDiscipline } from '../i18n';
@@ -92,7 +92,7 @@ if (resume.length > COURT + 80) {
 // F10 : noms d'intervenants repérés, à suivre d'un geste.
 const morceaux = e.intervenants ? decouperIntervenants(e.intervenants) : [];
 const aDesNoms = morceaux.some(m => m.nom);
-const estSuivi = (nom: string) => suivies.some(n => normaliser(n) === normaliser(nom) || nomPresent(nom, n));
+const estSuivi = (nom: string) => suivies.some(n => memeNom(n, nom));  // U7 (30/11/2026) : même règle stricte que /api/suivre
 const dateQuestion = dateLongue(langue, appel && e.date_limite ? e.date_limite : e.prochaine);
 // Fiche compacte sur téléphone (30/11/2026) : des puces résument chaque bloc et ouvrent son volet d'un toucher.
 const vid = (k: string) => `v-${k}-${e.id}`;

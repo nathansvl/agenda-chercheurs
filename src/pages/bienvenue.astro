@@ -44,7 +44,9 @@ let etape: Etape = (ORDRE as readonly string[]).includes(demandee) ? demandee as
 
 async function finir(liste: Etape[]) {
   // Un profil existe toujours en arrivant sur l'agenda, même si tout a été passé.
-  if (!(await profilDe(user!.id))) { const f = new FormData(); f.set('langue', langue); await enregistrerProfil(user!.id, f); }
+  // U8 : c'est ici, et seulement ici, que l'accueil est marqué fini.
+  const f = new FormData(); if (!(await profilDe(user!.id))) f.set('langue', langue);
+  await enregistrerProfil(user!.id, f, { fini: true });
   return Astro.redirect(lienAgenda(liste));
 }
 
@@ -62,7 +64,7 @@ if (Astro.request.method === 'POST') {
     const j = String(f.get('mail_jour'));
     if (j === 'non') f.set('recevoir_mail', 'non'); else { f.set('recevoir_mail', 'oui'); f.set('jour_mail', j); }
   }
-  const r = await enregistrerProfil(user.id, f);
+  const r = await enregistrerProfil(user.id, f, { fini: false });
   if (r.ok) {
     const p = await profilDe(user.id);
     const etapes = etapesDe((await pontsDe(p)).length);

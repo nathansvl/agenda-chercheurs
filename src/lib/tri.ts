@@ -39,6 +39,16 @@ const proche = (m: string, c: string) => m === c || (c.length > 4 && levenshtein
 export function nomPresent(intervenants: string, nom: string) {
   return nomDansMots(normaliser(intervenants).split(' '), nom);
 }
+/** U7 (30/11/2026) : même personne, au sens strict, pour le bouton Suivre : nom de famille identique, et chaque prénom identique
+ *  ou réduit à son initiale (« C. Pelluchon »). La tolérance d'une lettre de nomPresent sert au tri, pas à suivre ou ne plus
+ *  suivre : « Marie Martine » n'est pas « Marie Martin ». */
+export function memeNom(a: string, b: string) {
+  const x = normaliser(a).split(' ').filter(Boolean), y = normaliser(b).split(' ').filter(Boolean);
+  if (x.length < 2 || y.length < 2 || x[x.length - 1] !== y[y.length - 1]) return false;
+  const px = x.slice(0, -1), py = y.slice(0, -1);
+  const court = px.length <= py.length ? px : py, long = court === px ? py : px;
+  return court.every((p, i) => long[i] !== undefined && (long[i] === p || (p.length === 1 && long[i][0] === p) || (long[i].length === 1 && p[0] === long[i])));
+}
 /** Même test sur des intervenants déjà normalisés et découpés (compteur des personnes suivies, R40). */
 function nomDansMots(mots: string[], nom: string) {
   const cherche = normaliser(nom).split(' ').filter(x => x.length > 1);

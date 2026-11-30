@@ -6,7 +6,9 @@ import { VERSION } from '../../lib/marque';
 export const POST: APIRoute = async (ctx) => {
   const f = await ctx.request.formData();
   const message = String(f.get('message') ?? '').trim().slice(0, 2000);
-  const page = String(f.get('page') ?? '').slice(0, 200);
+  // U3 (30/11/2026) : la page de retour est un chemin du site, jamais une adresse extérieure (//, \\ ou schéma).
+  const brut = String(f.get('page') ?? '').slice(0, 200);
+  const page = /^\/(?![\/\\])[^\s\\]*$/.test(brut) ? brut : '/';
   if (message.length < 2) return ctx.redirect(page || '/');
   const userId = ctx.locals.user?.id ?? null;
   // F05 : une question posée depuis une fiche reste rattachée à son événement (page « /agenda#e-<id> »), relu dans « Mes questions et retours ».

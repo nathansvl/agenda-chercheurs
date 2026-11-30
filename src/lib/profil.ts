@@ -89,7 +89,9 @@ export function fusionner(userId: string, f: FormData, actuel: Profil | null): P
 /** ok : enregistré ; lieu : la commune retenue quand le texte tapé a été ramené à une commune (F14). */
 export type ResultatEnregistrement = { ok: true; lieu?: string } | { ok: false; erreur: 'lieu'; brouillon: Profil };
 
-export async function enregistrerProfil(userId: string, f: FormData): Promise<ResultatEnregistrement> {
+// U8 (30/11/2026) : l'accueil pas à pas enregistre écran par écran avec fini = false ; seul son dernier écran (ou « Tout
+// passer ») le marque fini. Partir après l'écran des sujets ramène donc à l'accueil, au lieu de le compter comme terminé.
+export async function enregistrerProfil(userId: string, f: FormData, opts: { fini?: boolean } = {}): Promise<ResultatEnregistrement> {
   const actuel = await profilDe(userId);
   const v = fusionner(userId, f, actuel);
   let lieu: { lat: number | null; lon: number | null; libelle: string } = {
@@ -106,11 +108,11 @@ export async function enregistrerProfil(userId: string, f: FormData): Promise<Re
   await commeUtilisateur(userId, async c => {
     await c.query(`
       insert into profils (user_id, langue, discipline, depart_libelle, depart_lat, depart_lon, transport, temps_max_min, temps_exception_min, curiosite, types, recevoir_mail, jour_mail, format, onboarding_fini, maj_le)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,now())
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
       on conflict (user_id) do update set langue=$2, discipline=$3, depart_libelle=$4, depart_lat=$5, depart_lon=$6, transport=$7,
-        temps_max_min=$8, temps_exception_min=$9, curiosite=$10, types=$11, recevoir_mail=$12, jour_mail=$13, format=$14, onboarding_fini=true, maj_le=now()`,
+        temps_max_min=$8, temps_exception_min=$9, curiosite=$10, types=$11, recevoir_mail=$12, jour_mail=$13, format=$14, onboarding_fini=$15, maj_le=now()`,
       [userId, v.langue, v.discipline, lieu.libelle, lieu.lat, lieu.lon, v.transport, v.temps_max_min, v.temps_exception_min, v.curiosite,
-        v.types, v.recevoir_mail, v.jour_mail, v.format]);
+        v.types, v.recevoir_mail, v.jour_mail, v.format, opts.fini ?? true ? true : (actuel?.onboarding_fini ?? false)]);
 
     const remplacer = async (table: string, colonne: string, filtre: string, valeur: string, liste: string[]) => {
       await c.query(`delete from ${table} where user_id = $1 and ${filtre} = $2`, [userId, valeur]);
@@ -177,7 +179,19 @@ export async function etiqueterNouveauxSujets(userId: string) {
         repris.add(s);
       }
     });
-    const aTraduire = sujets.filter(s => !repris.has(s));
+    // U2 (30/11/2026) : chaque traduction est un appel payant à l'API. Au plus 40 nouveaux sujets traduits par compte et par
+    // jour, et 600 pour tout le site (de l'ordre de 5 $ par jour au pire) ; au-delà, le sujet reste non traduit (il est trouvé
+    // tel quel) et sa traduction repart au prochain enregistrement.
+    const candidats = sujets.filter(s => !repris.has(s));
+    const aTraduire: string[] = [];
+    await commeUtilisateur(userId, async c => {
+      for (const s of candidats) {
+        const ok = (await c.query('select app.autoriser($1, 40, $2::interval) ok', [`sujets:${userId}`, '1 day'])).rows[0].ok
+          && (await c.query('select app.autoriser($1, 600, $2::interval) ok', ['sujets:global', '1 day'])).rows[0].ok;
+        if (!ok) { console.error('traduction des sujets : limite du jour atteinte'); break; }
+        aTraduire.push(s);
+      }
+    });
     if (!aTraduire.length) return;
     // R26 : le modèle ne reçoit que chaque sujet seul, sans la discipline libre du profil.
     const resultats = await etiqueterSujets(aTraduire);

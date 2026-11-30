@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
-import { nomPresent, nomTropVague, normaliser } from '../../lib/tri';
+import { memeNom, nomTropVague } from '../../lib/tri';
 
 // F10 (fiche) : suivre, ou ne plus suivre, un intervenant en touchant son nom. Un second appui annule.
 // Seules les lignes de la personne connectée sont lues et écrites (règles par ligne de app.personnes).
@@ -12,7 +12,7 @@ export const POST: APIRoute = async (ctx) => {
   if (nom.length < 4 || nom.length > 80 || nomTropVague(nom)) return new Response(null, { status: 400 });
   const suivi = await commeUtilisateur(user.id, async c => {
     const deja = (await c.query(`select nom from personnes where user_id = $1 and sens = 'suivre'`, [user.id])).rows
-      .map(r => r.nom as string).filter(n => normaliser(n) === normaliser(nom) || nomPresent(nom, n));
+      .map(r => r.nom as string).filter(n => memeNom(n, nom));  // U7 : plus de tolérance d'une lettre ici
     if (deja.length) {
       await c.query(`delete from personnes where user_id = $1 and sens = 'suivre' and nom = any($2)`, [user.id, deja]);
       return false;

@@ -31,7 +31,15 @@ export function ipDe(req: Request, repli?: string) {
   const xff = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
   const ip = (xff || req.headers.get('x-real-ip')?.trim() || repli || 'inconnue').slice(0, 64);
   // Une IPv6 se compte par bloc /64 : un attaquant en change librement à l'intérieur de son bloc.
-  return ip.includes(':') && !ip.includes('.') ? ip.split(':').slice(0, 4).join(':') + '::/64' : ip;
+  return ip.includes(':') && !ip.includes('.') ? bloc64(ip) : ip;
+}
+
+/** U4 (30/11/2026) : les 4 premiers groupes d'une IPv6, l'adresse abrégée (« :: ») étant d'abord développée. */
+function bloc64(ip: string) {
+  const [g, d = ''] = ip.split('%')[0].toLowerCase().split('::');
+  const gauche = g ? g.split(':') : [], droite = d ? d.split(':') : [];
+  const plein = ip.includes('::') ? [...gauche, ...Array(Math.max(0, 8 - gauche.length - droite.length)).fill('0'), ...droite] : gauche;
+  return plein.slice(0, 4).map(x => (x || '0').replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
 // Limites de la connexion (R05, R07, 30/11/2026). Par adresse, par IP (assez large pour un campus derrière une seule IP),

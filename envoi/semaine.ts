@@ -9,6 +9,7 @@ import { envoyer } from '../src/lib/mail';
 import { NOM } from '../src/lib/marque';
 import { dureeLisible, lieuLisible, prixCourt } from '../src/lib/lieux';
 import { estRevue } from '../src/lib/tri';
+import { lienHttp } from '../src/lib/agenda-ics';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const essai = arg('--essai');
@@ -89,11 +90,11 @@ for (const { id, email } of comptes) {
       const infos = echeance ? [quand, estRevue(e) ? t('type.appel_revue') : t('type.' + e.type)].join(', ') : [quand, lieu, trajet].filter(Boolean).join(', ');
       return {
         html: `<p style="${P}"><span style="color:#5b6560">${echapper(infos)}</span></p>
-  <h3 style="margin:0 0 4px;font-size:16px;line-height:1.4;font-weight:600"><a href="${echapper(e.lien)}" style="color:#2a4c9b">${echapper(e.titre)}</a></h3>
+  <h3 style="margin:0 0 4px;font-size:16px;line-height:1.4;font-weight:600">${lienHttp(e.lien) ? `<a href="${echapper(lienHttp(e.lien))}" style="color:#2a4c9b">${echapper(e.titre)}</a>` : echapper(e.titre)}</h3>
   ${e.intervenants ? `<p style="${P}">${echapper(e.intervenants)}</p>` : ''}
   <p style="${P}">${echapper(acces)}</p>
   <p style="margin:0 0 20px;font-size:14px;color:#5b6560">${echapper(raison)}</p>`,
-        texte: [infos, e.titre, acces, e.intervenants, raison, e.lien]
+        texte: [infos, e.titre, acces, e.intervenants, raison, lienHttp(e.lien)]
           .filter(Boolean).join(String.fromCharCode(10)) + String.fromCharCode(10),
       };
     };
@@ -122,10 +123,17 @@ for (const { id, email } of comptes) {
 
     if (sansEnvoi) { console.log(`--- ${email} (${l})\n${objet}\n${texte}`); continue; }
     const ids = [...suivies, ...principaux, ...echeances, ...ailleurs].map(e => e.id);
-    await envoyer({ a: email, objet, texte, html });
-    // R08 : la liste des événements et la date d'envoi sont écrites ensemble, seulement après un envoi réussi.
+    // U6 (30/11/2026) : la semaine est réservée AVANT l'envoi, pour qu'une base injoignable après un envoi réussi ne fasse
+    // jamais partir un second mail. Si l'envoi échoue, la réservation est rendue (R08 : rien n'est noté envoyé à tort).
+    const avant = (await c.query('select evenements, envoye_le from envois where user_id = $1 and semaine = $2', [id, semaine])).rows[0] ?? null;
     await c.query(`insert into envois (user_id, semaine, evenements, envoye_le) values ($1,$2,$3,now())
       on conflict (user_id, semaine) do update set evenements = $3, envoye_le = now()`, [id, semaine, ids]);
+    try { await envoyer({ a: email, objet, texte, html }); }
+    catch (e) {
+      if (avant) await c.query('update envois set evenements = $3, envoye_le = $4 where user_id = $1 and semaine = $2', [id, semaine, avant.evenements, avant.envoye_le]);
+      else await c.query('delete from envois where user_id = $1 and semaine = $2', [id, semaine]);
+      throw e;
+    }
     envoyes++;
   } catch (e) {
     // Adresse masquée dans le journal (public sur un dépôt ouvert) : l'identifiant suffit pour retrouver le compte.

@@ -52,6 +52,8 @@ const { profil, evenements: tousEvenements, donnees, formatTri } = await commeUt
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }, donnees), donnees, formatTri: f };
 });
 if (!profil || !donnees) return Astro.redirect('/bienvenue');
+// U8 (30/11/2026) : accueil commencé mais pas fini, on y revient (les écrans déjà remplis gardent leurs réponses).
+if (!profil.onboarding_fini) return Astro.redirect('/bienvenue');
 // Filtre par type, directement sur l'agenda (test en personas : on ne le trouvait que dans les réglages).
 const typeParam = Astro.url.searchParams.get('type') ?? '';
 const typesPresents = [...new Set(tousEvenements.map(e => e.type))];

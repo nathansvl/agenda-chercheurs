@@ -1,4 +1,5 @@
 ---
+import { lienHttp } from '../lib/agenda-ics';  // U9 (30/11/2026) : une source mal formée ne fait plus tomber la page
 import Page from '../layouts/Page.astro';
 import { pool } from '../lib/db';
 import { dateLongue } from '../i18n';
@@ -30,7 +31,7 @@ const compte = Object.fromEntries((await pool('role_app').query(`select source, 
     <section>
       <h2>{zone}</h2>
       <ul class="simple-liste">
-        {(liste as any[]).map(s => <li><a href={s.url} rel="noopener">{s.nom || new URL(s.url).hostname}</a>{s.lue && <span class="note"> ({t('sources.lue', { date: dateLongue(langue, s.lue) })})</span>}</li>)}
+        {(liste as any[]).map(s => <li>{lienHttp(s.url) ? <a href={lienHttp(s.url)} rel="noopener">{s.nom || new URL(lienHttp(s.url)).hostname}</a> : (s.nom || s.url)}{s.lue && <span class="note"> ({t('sources.lue', { date: dateLongue(langue, s.lue) })})</span>}</li>)}
       </ul>
     </section>
   ))}
