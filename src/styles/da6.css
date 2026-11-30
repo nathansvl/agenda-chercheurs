@@ -447,3 +447,8 @@ select:not([multiple]) { appearance: none; -webkit-appearance: none; border-radi
 .code-ligne { display: flex; gap: 8px; flex-wrap: wrap; }
 .code-ligne input { flex: 1 1 140px; min-block-size: 48px; font: 700 1.5rem/1 var(--sans); letter-spacing: .3em; text-align: center; }
 .code-ligne .bouton { margin: 0; }
+
+/* Pied de page, recommander (30/11/2026) : une ligne d'intention puis deux boutons de même forme, avec icône. */
+footer.pied .partage-intro { margin: 16px 0 6px; font-weight: 600; }
+footer.pied .partage .bouton { display: inline-flex; align-items: center; gap: 6px; margin: 0; text-decoration: none; }
+footer.pied .partage .bouton .ico { inline-size: 15px; block-size: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

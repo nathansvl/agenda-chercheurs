@@ -8,7 +8,7 @@
   const remplir = (g, vars) => Object.entries(vars).reduce((s, [k, v]) => s.split('{' + k + '}').join(v), g || '');
   // Une annonce identique à la précédente doit être relue : on vide, puis on écrit.
   const dire = (texte) => { if (!annonce) return; annonce.textContent = ''; setTimeout(() => { annonce.textContent = texte; }, 60); };
-  const titreDe = (li) => { const a = li && li.querySelector('.titre-evt a'); return a && a.firstChild ? a.firstChild.textContent.trim() : ''; };
+  const titreDe = (li) => { const a = li && li.querySelector('.titre-evt .titre-texte'); return a ? a.textContent.trim() : ''; };
   const M = window.AuxMouvement;
   // MO13 : un focus posé par le script montre aussi son anneau.
   const focaliser = (el) => { if (!el) return; try { el.focus({ preventScroll: true, focusVisible: true }); } catch (e) { el.focus({ preventScroll: true }); } };
@@ -121,7 +121,7 @@
       const apres = tous.find(x => li.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
       const avantLi = tous.reverse().find(x => li.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING);
       const cible = apres || avantLi;
-      return (cible && cible.querySelector('.titre-evt a')) || document.querySelector('.lien-ecartes');
+      return (cible && cible.querySelector('.titre-evt .titre-deplier')) || document.querySelector('.lien-ecartes');
     }
     function retirer() {
       if (fini) return;
@@ -532,11 +532,11 @@
 
 // Fiche compacte (30/11/2026) : une puce ouvre ou ferme son volet ; la liste peut être rechargée, d'où la délégation.
 document.addEventListener('click', function (ev) {
-  var b = ev.target.closest && ev.target.closest('.evt .puce');
+  var b = ev.target.closest && ev.target.closest('.evt .puce, .evt .titre-deplier');
   if (!b) return;
   var ouvrir = b.getAttribute('aria-expanded') !== 'true';
   b.setAttribute('aria-expanded', String(ouvrir));
-  (b.getAttribute('aria-controls') || '').split(' ').forEach(function (id) { var v = id && document.getElementById(id); if (v) v.classList.toggle('ouvert', ouvrir); });
+  (b.getAttribute('aria-controls') || '').split(' ').forEach(function (id) { var v = id && document.getElementById(id); if (v) v.classList.toggle('ouvert', ouvrir && v.textContent.trim() !== ''); });  // 30/11/2026 : une rubrique vide ne s'ouvre pas (plus de bande grise vide)
 });
 
 // Filtres repliés sur téléphone (30/11/2026).

@@ -8,8 +8,8 @@
   "pied.soutenir": "Apoyar",
   "marque.sens": "«Ojo avizor»",
   "service.google_agenda": "Google Calendar",
-  "partage.recommander": "Recomendar el sitio",
-  "partage.recommander_mail": "o por correo",
+  "partage.recommander": "Compartir el enlace",
+  "partage.recommander_mail": "Por correo",
   "accueil.intro": "Cada semana, el día que elijas, y solo si hay novedades: los seminarios, congresos, defensas de tesis, convocatorias y encuentros sobre tus temas, a tu alcance en tren o en coche, y a veces de una disciplina vecina que trabaja sobre la misma pregunta que tú.",
   "accueil.bouton": "Recibir mi enlace (registro o acceso)",
   "accueil.aussi": "No solo para investigadores: los curiosos, los bibliotecarios, los mediadores y todos los que difunden encontrarán también las conferencias, exposiciones y proyecciones abiertas al público.",
@@ -130,5 +130,6 @@
   "discipline.humanites numeriques": "humanidades digitales",
   "discipline.arts du spectacle": "artes escénicas",
   "discipline.design": "diseño",
-  "discipline.ergonomie": "ergonomía"
+  "discipline.ergonomie": "ergonomía",
+  "partage.intro": "Recomendar Aux aguets"
 }

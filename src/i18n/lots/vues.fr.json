@@ -7,8 +7,8 @@
   "pied.a_propos": "À propos",
   "pied.soutenir": "Soutenir",
   "service.google_agenda": "Google Agenda",
-  "partage.recommander": "Recommander le site",
-  "partage.recommander_mail": "ou par mail",
+  "partage.recommander": "Partager le lien",
+  "partage.recommander_mail": "Par mail",
   "accueil.intro": "Chaque semaine, le jour de ton choix, et seulement s'il y a du nouveau : les séminaires, colloques, soutenances, appels et rencontres liés à tes sujets, à portée de train ou de voiture, et parfois dans une discipline voisine qui travaille sur la même question que toi.",
   "accueil.bouton": "Recevoir mon lien (inscription ou connexion)",
   "accueil.aussi": "Pas seulement pour les chercheurs : les curieux, les bibliothécaires, les médiateurs et tous ceux qui relaient y trouvent aussi les conférences, expositions et projections ouvertes au public.",
@@ -129,5 +129,6 @@
   "discipline.humanites numeriques": "humanités numériques",
   "discipline.arts du spectacle": "arts du spectacle",
   "discipline.design": "design",
-  "discipline.ergonomie": "ergonomie"
+  "discipline.ergonomie": "ergonomie",
+  "partage.intro": "Recommander Aux aguets"
 }

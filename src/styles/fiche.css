@@ -266,3 +266,26 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
 
 /* Filtre par sujet instantané (30/11/2026) : une fiche ou une section masquée le reste, quel que soit son display. */
 .evt[hidden], .mois[hidden] { display: none !important; }
+
+/* F1 (30/11/2026) : le titre est le bouton qui déplie la fiche ; un + carré devant, qui devient − une fois ouvert. */
+.titre-deplier { all: unset; box-sizing: border-box; display: inline; cursor: pointer; color: var(--encre); }
+.titre-deplier:focus-visible { outline: 3px solid var(--encre); outline-offset: 3px; }
+.titre-deplier:hover .titre-texte { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.titre-deplier .plus { display: inline-block; position: relative; inline-size: .62em; block-size: .62em; margin-inline-end: .32em;
+  border: 2px solid currentColor; vertical-align: .06em; box-sizing: border-box; }
+.titre-deplier .plus::before, .titre-deplier .plus::after { content: ""; position: absolute; inset-block-start: 50%; inset-inline-start: 50%;
+  inline-size: 56%; block-size: 2px; background: currentColor; transform: translate(-50%, -50%); }
+.titre-deplier .plus::after { transform: translate(-50%, -50%) rotate(90deg); transition: transform 200ms cubic-bezier(.3,0,.2,1); }
+.titre-deplier[aria-expanded="true"] .plus::after { transform: translate(-50%, -50%) rotate(0deg); }
+@media (prefers-reduced-motion: reduce) { .titre-deplier .plus::after { transition: none; } }
+html:not(.js) .titre-deplier .plus { display: none; }
+.liens-evt .bouton-page { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 4px 12px; border: 2px solid var(--encre);
+  color: var(--encre); font-weight: 600; text-decoration: none; }
+.liens-evt .bouton-page:hover { background: var(--encre); color: var(--papier); }
+.liens-evt .bouton-page svg.externe { inline-size: 12px; block-size: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Fiche dépliée (30/11/2026) : la page de l'événement en bouton plein, partager et poser une question en boutons discrets de même hauteur. */
+.js .evt .liens-evt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.js .evt .liens-evt .partager-evt, .js .evt .liens-evt .poser-question { display: inline-flex; align-items: center; min-block-size: 40px; padding: 4px 12px;
+  border: 2px solid var(--filet); color: var(--encre); font-weight: 600; text-decoration: none; background: transparent; box-sizing: border-box; }
+.js .evt .liens-evt .partager-evt:hover, .js .evt .liens-evt .poser-question:hover { border-color: var(--encre); }

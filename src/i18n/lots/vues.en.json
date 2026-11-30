@@ -8,8 +8,8 @@
   "pied.soutenir": "Support",
   "marque.sens": "“On the lookout”",
   "service.google_agenda": "Google Calendar",
-  "partage.recommander": "Recommend the site",
-  "partage.recommander_mail": "or by email",
+  "partage.recommander": "Share the link",
+  "partage.recommander_mail": "By email",
   "accueil.intro": "Every week, on the day you choose, and only when there is something new: the seminars, conferences, defences, calls and talks linked to your topics, within reach by train or car, and sometimes from a neighbouring discipline working on the same question as you.",
   "accueil.bouton": "Get my link (sign up or log in)",
   "accueil.aussi": "Not only for researchers: curious minds, librarians, outreach staff and anyone who passes things on will also find the talks, exhibitions and screenings open to the public.",
@@ -130,5 +130,6 @@
   "discipline.humanites numeriques": "digital humanities",
   "discipline.arts du spectacle": "performing arts",
   "discipline.design": "design",
-  "discipline.ergonomie": "ergonomics"
+  "discipline.ergonomie": "ergonomics",
+  "partage.intro": "Recommend Aux aguets"
 }

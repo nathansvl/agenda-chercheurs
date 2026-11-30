@@ -8,8 +8,8 @@
   "pied.soutenir": "Sostenere",
   "marque.sens": "«All'erta»",
   "service.google_agenda": "Google Calendar",
-  "partage.recommander": "Consiglia il sito",
-  "partage.recommander_mail": "o via email",
+  "partage.recommander": "Condividi il link",
+  "partage.recommander_mail": "Per email",
   "accueil.intro": "Ogni settimana, nel giorno che scegli tu, e solo se c'è qualcosa di nuovo: seminari, convegni, discussioni di tesi, call e incontri sui tuoi temi, raggiungibili in treno o in auto, e a volte da una disciplina vicina che lavora sulla tua stessa domanda.",
   "accueil.bouton": "Ricevi il mio link (iscrizione o accesso)",
   "accueil.aussi": "Non solo per chi fa ricerca: curiosi, bibliotecari, mediatori e chiunque faccia da tramite vi trovano anche conferenze, mostre e proiezioni aperte al pubblico.",
@@ -130,5 +130,6 @@
   "discipline.humanites numeriques": "informatica umanistica",
   "discipline.arts du spectacle": "arti dello spettacolo",
   "discipline.design": "design",
-  "discipline.ergonomie": "ergonomia"
+  "discipline.ergonomie": "ergonomia",
+  "partage.intro": "Consiglia Aux aguets"
 }

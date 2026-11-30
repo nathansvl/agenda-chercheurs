@@ -135,11 +135,13 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       {langueEvt && <span class="langue-evt" title={t('fiche.langue_evt')}>{langueEvt}</span>}
       <span class="marque-ecarte" hidden={!ecarte}>{t('fiche.ecarte_marque')}</span>
     </p>
-    <h3 class="titre-evt" id={idTitre}>{lien ? <a href={lien} rel="noopener">{e.titre}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg><span class="sr"> ({t('fiche.lien_externe')})</span></a> : e.titre}</h3>
+    {/* F1 (30/11/2026, choix de Nathan) : toucher le titre déplie toute la fiche (un + carré devient −) ; on ne quitte plus
+        l'agenda par surprise : la page de l'événement s'ouvre par son bouton, dans la fiche dépliée. */}
+    <h3 class="titre-evt" id={idTitre}><button type="button" class="titre-deplier" aria-expanded="false"
+      aria-controls={[vid('pourquoi'), vid('lieu'), vid('acces'), vid('qui'), vid('resume'), vid('liens')].join(' ')}><span class="plus" aria-hidden="true"></span><span class="titre-texte">{e.titre}</span></button></h3>
     <div class="puces" role="group" aria-label={t('fiche.puces')}>
       {pPourquoi && <button type="button" class="puce puce-pourquoi" aria-expanded="false" aria-controls={vid('pourquoi')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={raisonsPers.length ? ICO.personne : ICO.oeil} /><span>{pPourquoi}</span></button>}
       {pLieu && <button type="button" class="puce" aria-expanded="false" aria-controls={`${vid('lieu')} ${vid('acces')}`}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.lieu} /><span>{pLieu}</span></button>}
-      <button type="button" class="puce puce-details" aria-expanded="false" aria-controls={[!pLieu && vid('lieu'), !pLieu && vid('acces'), vid('qui'), vid('resume'), vid('liens')].filter(Boolean).join(' ')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.deplier} /><span class="sr">{t('fiche.puce_details')}</span></button>
     </div>
     <div class="volet" id={vid('lieu')}>
     <ul class="meta" role="list">
@@ -216,7 +218,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     </form>
     <div class="volet" id={vid('liens')}>
     <p class="liens-evt">
-      {lien && <a href={lien} rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg></a>}
+      {lien && <a class="bouton-page" href={lien} rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<svg class="externe" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/></svg></a>}
       <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
         data-lieu={lieu} data-lien={lien} data-copie={t('fiche.partage_copie')}>{t('fiche.partager')}</button>
       <a href={`/retours?evenement=${encodeURIComponent(e.id)}#message`} class="poser-question" aria-describedby={idTitre} data-question-evt={e.id} data-titre={e.titre} data-date={dateQuestion} data-lien={lien}>{t('fiche.poser_question')}</a>

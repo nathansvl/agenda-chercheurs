@@ -8,8 +8,8 @@
   "pied.soutenir": "Unterstützen",
   "marque.sens": "„Auf der Hut“",
   "service.google_agenda": "Google Kalender",
-  "partage.recommander": "Die Seite empfehlen",
-  "partage.recommander_mail": "oder per E-Mail",
+  "partage.recommander": "Link teilen",
+  "partage.recommander_mail": "Per E-Mail",
   "accueil.intro": "Jede Woche, an dem Tag, den du wählst, und nur wenn es Neues gibt: Seminare, Tagungen, Disputationen, Calls und Veranstaltungen zu deinen Themen, mit Zug oder Auto gut erreichbar, und manchmal aus einer Nachbardisziplin, die an derselben Frage arbeitet wie du.",
   "accueil.bouton": "Meinen Link erhalten (Anmeldung oder Registrierung)",
   "accueil.aussi": "Nicht nur für Forschende: Neugierige, Bibliothekarinnen und Bibliothekare, Vermittelnde und alle, die Hinweise weitergeben, finden hier auch öffentliche Vorträge, Ausstellungen und Filmvorführungen.",
@@ -130,5 +130,6 @@
   "discipline.humanites numeriques": "Digital Humanities",
   "discipline.arts du spectacle": "darstellende Künste",
   "discipline.design": "Design",
-  "discipline.ergonomie": "Ergonomie"
+  "discipline.ergonomie": "Ergonomie",
+  "partage.intro": "Aux aguets empfehlen"
 }
