@@ -7,7 +7,7 @@ import { normaliser } from '../src/lib/tri';
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP!)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
 const evts = (await c.query(`select id, titre, resume, themes, disciplines from evenements
-  where ${process.argv.includes('--tout') ? 'true' : 'etiquete_le is null'} and coalesce(date_limite, date_fin, date_debut) >= current_date order by ajoute_le`)).rows;
+  where ${process.argv.includes('--tout') ? 'true' : 'etiquete_le is null'} and coalesce(date_limite, date_fin, date_debut) >= current_date order by ajoute_le limit 400`)).rows;   // garde-fou de coût (30/11/2026) : 400 au plus par passage
 let n = 0;
 for (let i = 0; i < evts.length; i += 15) {
   const lot = evts.slice(i, i + 15);

@@ -25,7 +25,7 @@ const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encode
 await c.connect();
 const ia = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const evts = (await c.query(`select id, titre, acces, texte_source from evenements
-  where ${process.argv.includes('--tout') ? 'true' : 'acces_lu_le is null'} and (texte_source <> '' or acces <> '') and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows;
+  where ${process.argv.includes('--tout') ? 'true' : 'acces_lu_le is null'} and (texte_source <> '' or acces <> '') and coalesce(date_limite, date_fin, date_debut) >= current_date order by ajoute_le desc limit 400`)).rows;   // garde-fou de coût (30/11/2026) : 400 au plus par passage
 let n = 0, gardes = 0, rejetes = 0;
 for (let i = 0; i < evts.length; i += 8) {
   const lot = evts.slice(i, i + 8);
