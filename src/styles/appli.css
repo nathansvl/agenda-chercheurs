@@ -1,0 +1,217 @@
+/* Mise en page d'application (30/11/2026, choix de Nathan : L2 sur ordinateur, L5 à L7 sur téléphone et tablette, colonne
+   de droite de L4 sur les écrans larges ; maquettes et mesures dans cadrage/mise-en-page/).
+   Une seule colonne à gauche porte la marque, la navigation, les filtres, la langue et le thème ; sous 1100 px, la même
+   colonne s'ouvre en tiroir (<dialog>, public/menu.js). Aucun angle arrondi, aucune ombre : des filets de 1 px. */
+
+.appli { --cote: 48px; --side: 280px; --col: 760px; --droite: 264px; --gout: 48px; }
+.appli svg { flex: none; }
+.bandeau-appli, .panneau-tete, .panneau-pied, .sujets-rangee, .colonne-droite { display: none; }
+
+/* ---------- Le panneau (colonne de gauche ou tiroir) ---------- */
+.panneau { display: flex; flex-direction: column; min-inline-size: 0; }
+.panneau-defile { display: flex; flex-direction: column; gap: 32px; }
+.panneau .marque-panneau { display: inline-flex; align-items: center; gap: 10px; padding-inline: 10px; font: 700 1.5rem/1 var(--sans); letter-spacing: -.02em; color: var(--encre); text-decoration: none; }
+.panneau-groupe { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.panneau-titre-groupe { display: block; margin: 0 0 8px; padding: 0 10px; font: 700 .75rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
+.panneau-nav { display: flex; flex-direction: column; gap: 2px; }
+.panneau-nav a { display: flex; align-items: center; min-block-size: 40px; padding: 6px 10px; font: 700 1.0625rem/1.2 var(--sans); color: var(--encre); text-decoration: none; }
+.panneau-nav a:hover { background: var(--filet); }
+.panneau-nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+
+/* Sujets, personnes et types : liste verticale, nom à gauche, nombre ferré à droite, choix actif en noir plein. */
+.filtres-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.filtres-liste a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 36px; padding: 6px 10px;
+  font: 600 .9375rem/1.25 var(--sans); color: var(--encre); text-decoration: none; }
+.filtres-liste a:hover { background: var(--filet); }
+.filtres-liste a:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
+.filtres-liste a[aria-current="true"] { background: var(--encre); color: var(--papier); }
+.filtres-liste .lib { display: inline-flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.filtres-liste .lib > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filtres-liste .ico { inline-size: 14px; block-size: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.filtres-liste .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--gris); }
+.filtres-liste a[aria-current="true"] .nb-sujet { color: inherit; }
+.filtres-liste a.sans-resultat:not([aria-current]) .lib { color: var(--gris); }
+
+/* Ajouter un sujet : un champ et un bouton carré. */
+.panneau .ajout-sujet { display: flex; margin: 8px 0 0; }
+.panneau .ajout-sujet label { flex: 1 1 auto; min-inline-size: 0; display: flex; }
+.panneau .ajout-sujet input[type=text] { inline-size: 100%; min-inline-size: 0; block-size: 40px; min-block-size: 0; margin: 0; padding: 0 10px; box-sizing: border-box;
+  border: 1px solid var(--champ); border-inline-end: 0; border-radius: 0; background: var(--papier); color: var(--encre); font: 400 .9375rem/1 var(--sans); }
+.panneau .ajout-sujet button { flex: none; inline-size: 40px; block-size: 40px; display: grid; place-items: center; margin: 0; padding: 0;
+  border: 1px solid var(--champ); border-radius: 0; background: transparent; color: var(--encre); cursor: pointer; }
+.panneau .ajout-sujet button .ico { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+
+/* Format et options : cases carrées. */
+.panneau-filtres { display: flex; flex-direction: column; gap: 32px; margin: 0; }
+.choix-panneau { display: flex; flex-direction: column; gap: 2px; }
+.choix-panneau label { display: flex; align-items: center; gap: 10px; min-block-size: 36px; margin: 0; padding: 4px 10px; font: 500 .9375rem/1.25 var(--sans); cursor: pointer; }
+.choix-panneau label:hover, .choix-panneau .bascule-loin a:hover { background: var(--filet); }
+.choix-panneau input { appearance: none; -webkit-appearance: none; inline-size: 18px; block-size: 18px; margin: 0; flex: none; border: 1.5px solid var(--encre);
+  border-radius: 0; background: var(--papier); display: grid; place-items: center; cursor: pointer; }
+.choix-panneau input:checked { background: var(--encre); }
+.choix-panneau input[type=checkbox]:checked::after { content: ""; inline-size: 9px; block-size: 5px; border: solid var(--papier); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.choix-panneau input[type=radio]:checked { box-shadow: inset 0 0 0 3px var(--papier); }
+.choix-panneau input:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
+.choix-panneau .bascule-loin { margin: 0; }
+.choix-panneau .bascule-loin a { display: flex; align-items: center; gap: 10px; min-block-size: 36px; padding: 4px 10px; font: 500 .9375rem/1.25 var(--sans); }
+.choix-panneau .bascule-loin .case { inline-size: 18px; block-size: 18px; border-width: 1.5px; }
+.choix-panneau .bascule-loin a[aria-checked="true"] .case::after { inset-inline-start: 5px; inset-block-start: 1px; inline-size: 4px; block-size: 9px; }
+.choix-panneau .nb-sujet { font-weight: 500; color: var(--gris); font-variant-numeric: tabular-nums; }
+.panneau-filtres .sans-js { align-self: flex-start; margin: 0; }
+
+/* Écartés, calendrier, mail : une ligne chacun. */
+.panneau-liens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.panneau-liens > li > a, .panneau-liens details.ajout-cal-pli > summary, .panneau-mail { display: flex; align-items: center; gap: 10px; min-block-size: 36px;
+  margin: 0; padding: 6px 10px; font: 600 .9375rem/1.25 var(--sans); color: var(--encre); text-decoration: none; cursor: pointer; }
+.panneau-liens > li > a:hover, .panneau-liens details.ajout-cal-pli > summary:hover { background: var(--filet); }
+.panneau-liens details.ajout-cal-pli > summary { min-height: 36px; border: 0; background: transparent; }
+.panneau-liens details.ajout-cal-pli[open] > summary { text-decoration: underline; text-underline-offset: 4px; }
+.panneau .ajout-cal-pli .ajout-cal-panneau { position: static; margin: 8px 0 0; padding: 12px; border: 1px solid var(--champ); background: var(--carte); }
+.panneau-mail { cursor: default; font-weight: 500; }
+.panneau-mail .ico { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.panneau-mail a { margin-inline-start: auto; font-weight: 600; color: var(--encre); }
+
+.panneau-outils { display: flex; align-items: center; gap: 8px; margin: 0; padding-block-start: 16px; border-block-start: 1px solid var(--filet); }
+
+/* ---------- La colonne des événements ---------- */
+.colonne-principale { min-inline-size: 0; }
+.corps-appli main h1.sr { margin: 0; }
+.barre-liste { display: flex; align-items: center; gap: 16px; padding-block: 24px 8px; }
+.barre-liste .recherche-agenda { flex: 1 1 auto; min-inline-size: 0; display: flex; margin: 0; }
+.barre-liste .recherche-agenda input { inline-size: 100%; max-inline-size: none; block-size: 44px; min-block-size: 44px; margin: 0; padding: 0 14px; box-sizing: border-box;
+  border: 1px solid var(--champ); border-radius: 0; background: var(--papier); color: var(--encre); font: 400 1rem/1 var(--sans); }
+.appli .barre-liste .vues-nav .vues { display: flex; flex: none; gap: 0; margin: 0; padding: 0; }
+.appli .barre-liste .vues li { flex: none; }
+.appli .barre-liste .vues a { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; padding: 0 14px; margin: 0;
+  border: 1px solid var(--encre); border-radius: 0; font: 600 .9375rem/1 var(--sans); }
+.appli .barre-liste .vues li + li a { border-inline-start: 0; }
+.appli .barre-liste .nb-resultats { flex: none; margin: 0; font: 600 .9375rem/1 var(--sans); color: var(--gris); white-space: nowrap; }
+.corps-appli .filtres-actifs { margin-block: 0 8px; }
+/* Le premier titre de la liste (« À préparer », un mois) colle à la barre : la liste commence en haut de l'écran. */
+/* (une section vide est masquée par fiche.css : « h2 + p.vide ») */
+.corps-appli #resultats > .mois:not([hidden]):not(:has(> h2 + p.vide)):not(.mois:not([hidden]):not(:has(> h2 + p.vide)) ~ .mois) > h2:first-child { margin-block-start: 8px; }
+.colonne-principale footer.pied { margin-block-start: 48px; }
+
+/* Sans JavaScript : le panneau reste dans la page (au-dessus de la liste sur un petit écran). */
+html:not(.aa-js) .bouton-menu { display: none; }
+
+/* ---------- ORDINATEUR (1100 px et plus) : L2 ---------- */
+@media (min-width: 1100px) {
+  .appli { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); column-gap: var(--gout); align-items: start; padding-inline-end: var(--cote); }
+  .appli > .panneau { grid-column: 1; grid-row: 1; position: sticky; inset-block-start: 0; block-size: 100vh; box-sizing: border-box; overflow-y: auto;
+    padding: 24px 24px 32px; border-inline-end: 1px solid var(--filet); background: var(--papier); scrollbar-width: thin; }
+  .appli > .panneau .panneau-defile { min-block-size: 100%; }
+  .appli > .panneau .panneau-outils { margin-block-start: auto; }
+  .colonne-principale { grid-column: 2; grid-row: 1; justify-self: center; inline-size: 100%; max-inline-size: var(--col); padding-block-end: 48px; }
+  .corps-appli main#contenu { padding-block-start: 0; }
+}
+/* Colonne de droite de L4 : seulement quand elle tient sans serrer la liste (760 px gardés). */
+@media (min-width: 1680px) {
+  .appli:has(> .colonne-droite:not([hidden])) { grid-template-columns: var(--side) minmax(0, 1fr) var(--droite); }
+  .appli > .colonne-droite:not([hidden]) { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; gap: 32px; position: sticky; inset-block-start: 0;
+    max-block-size: 100vh; box-sizing: border-box; overflow-y: auto; padding: 24px 0 32px 24px; border-inline-start: 1px solid var(--filet); scrollbar-width: thin; }
+  /* Les appels à préparer passent dans la colonne de droite : la liste commence par un événement (une information une seule fois). */
+  .appli:has(> .colonne-droite:not([hidden])) #resultats [data-section-echeances]:not(.montree) { display: none; }
+}
+
+/* ---------- TABLETTE ET TÉLÉPHONE (moins de 1100 px) : L5 à L7, burger et tiroir ---------- */
+@media (max-width: 1099px) {
+  .appli { max-inline-size: 720px; margin-inline: auto; padding-inline: 24px; }
+  .bandeau-appli { display: flex; align-items: center; gap: 12px; position: sticky; inset-block-start: 0; z-index: 5; margin-inline: -24px; padding: 12px 24px;
+    background: var(--papier); border-block-end: 1px solid var(--filet); }
+  .bandeau-appli .marque-site { font-size: 1.375rem; text-decoration: none; }
+  .aa-js .appli > .panneau { display: none; }
+  html:not(.aa-js) .appli > .panneau { padding-block: 16px; border-block-end: 1px solid var(--filet); }
+  html:not(.aa-js) .marque-panneau, html:not(.aa-js) .sujets-rangee { display: none; }   /* déjà dans l'en-tête et dans le panneau */
+  .sujets-rangee { display: block; margin-inline: -24px; padding-block-start: 16px; }
+  .sujets-rangee ul { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0 24px; overflow-x: auto; scrollbar-width: none; }
+  .sujets-rangee ul::-webkit-scrollbar { display: none; }
+  .sujets-rangee li { flex: none; }
+  .sujets-rangee a { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding: 0 12px; background: var(--filet); color: var(--encre);
+    font: 600 .9375rem/1 var(--sans); white-space: nowrap; text-decoration: none; }
+  .sujets-rangee a > span:first-of-type { overflow: hidden; text-overflow: ellipsis; max-inline-size: 26ch; }
+  .sujets-rangee a[aria-current="true"] { background: var(--encre); color: var(--papier); }
+  .sujets-rangee a.sans-resultat:not([aria-current]) { background: transparent; box-shadow: inset 0 0 0 1px var(--filet); }
+  .sujets-rangee .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; opacity: .75; }
+  .sujets-rangee .ico { inline-size: 14px; block-size: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .barre-liste { flex-wrap: wrap; gap: 8px 12px; padding-block: 12px 8px; }
+  .barre-liste .recherche-agenda { flex: 1 1 100%; }
+  .appli .barre-liste .vues-nav { flex: 1 1 auto; }
+  .appli .barre-liste .vues { inline-size: 100%; }
+  .appli .barre-liste .vues li { flex: 1 1 0; }
+  .appli .barre-liste .vues a { inline-size: 100%; box-sizing: border-box; }
+}
+@media (max-width: 600px) {
+  .appli { padding-inline: 16px; }
+  .bandeau-appli { margin-inline: -16px; padding-inline: 16px; }
+  .sujets-rangee { margin-inline: -16px; padding-block-start: 12px; }
+  .sujets-rangee ul { padding-inline: 16px; }
+  .appli .barre-liste .vues a { padding: 0 8px; font-size: .875rem; }
+}
+
+/* Bouton « Menu » : icône et mot, 44 px, nombre de filtres actifs. */
+.bouton-menu { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; margin: 0; padding: 0 12px 0 8px; flex: none;
+  background: transparent; color: var(--encre); border: 1px solid var(--champ); border-radius: 0; font: 600 1rem/1 var(--sans); cursor: pointer; }
+.bouton-menu[hidden] { display: none; }
+.bouton-menu svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.badge-menu { display: inline-grid; place-items: center; min-inline-size: 20px; block-size: 20px; padding: 0 4px; box-sizing: border-box; background: var(--encre); color: var(--papier); font: 700 .75rem/1 var(--sans); }
+.badge-menu[hidden] { display: none; }
+
+/* ---------- Le tiroir : un <dialog> modal qui reçoit le même panneau ---------- */
+dialog.tiroir { position: fixed; inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; border-inline-end: 1px solid var(--encre); border-radius: 0;
+  inline-size: min(86vw, 336px); max-inline-size: none; block-size: 100dvh; max-block-size: none; background: var(--papier); color: var(--encre);
+  transform: translateX(-100%); transition: transform 240ms cubic-bezier(.3,0,.2,1); overflow: hidden; }
+dialog.tiroir.ouvert { transform: none; }
+dialog.tiroir::backdrop { background: rgb(0 0 0 / .45); opacity: 0; transition: opacity 240ms cubic-bezier(.3,0,.2,1); }
+dialog.tiroir.ouvert::backdrop { opacity: 1; }
+html:has(dialog.tiroir[open]) { overflow: hidden; }
+.tiroir .panneau { display: flex; block-size: 100%; }
+.tiroir .panneau-tete { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 8px 8px 8px 20px; border-block-end: 1px solid var(--filet); }
+.tiroir .panneau-titre { margin: 0; font: 700 1.125rem/1 var(--sans); }
+.tiroir .panneau-titre:focus { outline: none; }
+.tiroir .panneau-fermer { inline-size: 44px; block-size: 44px; display: grid; place-items: center; margin: 0; padding: 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
+.tiroir .panneau-fermer svg { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.tiroir .panneau-defile { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 20px 20px 24px; gap: 28px; }
+.tiroir .marque-panneau { display: none; }
+.tiroir .panneau-pied { display: block; flex: none; padding: 12px 20px 16px; border-block-start: 1px solid var(--filet); background: var(--papier); }
+.tiroir .bouton-voir { inline-size: 100%; min-block-size: 48px; margin: 0; border: 0; border-radius: 0; background: var(--encre); color: var(--papier); font: 700 1rem/1.2 var(--sans); cursor: pointer; }
+.tiroir .filtres-liste a, .tiroir .choix-panneau label, .tiroir .choix-panneau .bascule-loin a, .tiroir .panneau-liens > li > a,
+.tiroir .panneau-liens details.ajout-cal-pli > summary, .tiroir .panneau-mail, .tiroir .panneau-nav a { min-block-size: 44px; }
+.tiroir .panneau .ajout-sujet input[type=text], .tiroir .panneau .ajout-sujet button { block-size: 44px; }
+.tiroir .panneau .ajout-sujet button { inline-size: 44px; }
+.tiroir .panneau-mail a { display: inline-flex; align-items: center; min-block-size: 44px; }
+.tiroir .panneau-outils .bouton-theme, .tiroir .panneau-outils details.langues > summary { min-block-size: 44px; min-inline-size: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  dialog.tiroir, dialog.tiroir::backdrop { transition: none; }
+}
+
+/* ---------- Colonne de droite : mini-calendrier et échéances ---------- */
+.mini-mois-tete { display: flex; align-items: center; justify-content: space-between; margin-block-end: 8px; font: 700 .9375rem/1 var(--sans); }
+.mini-mois-tete button { inline-size: 32px; block-size: 32px; display: grid; place-items: center; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--encre); font-size: 1.125rem; cursor: pointer; }
+.mini-mois-tete button:hover { background: var(--filet); }
+.mini-mois-tete button:disabled { color: var(--filet); cursor: default; background: none; }
+.mini-mois table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font: 500 .8125rem/1 var(--sans); }
+.mini-mois th { font: 700 .6875rem/1 var(--sans); color: var(--gris); padding-block-end: 6px; text-transform: uppercase; }
+.mini-mois td { padding: 0; text-align: center; }
+.mini-mois td > span, .mini-mois td > button { box-sizing: border-box; inline-size: 100%; block-size: 34px; display: grid; place-items: center; position: relative;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--gris); font: inherit; font-variant-numeric: tabular-nums; }
+.mini-mois td > button { color: var(--encre); font-weight: 700; cursor: pointer; }
+.mini-mois td > button::after { content: ""; position: absolute; inset-block-end: 4px; inset-inline-start: calc(50% - 2px); inline-size: 4px; block-size: 4px; background: var(--encre); }
+.mini-mois td > button:hover { background: var(--filet); }
+.mini-mois td > button:focus-visible { outline: 2px solid var(--encre); outline-offset: -2px; }
+.mini-mois td > .auj { box-shadow: inset 0 0 0 1px var(--encre); }
+.echeances-droite { list-style: none; margin: 0; padding: 0; }
+.echeances-droite li + li { border-block-start: 1px solid var(--filet); }
+.echeances-droite button { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; inline-size: 100%; margin: 0; padding: 12px 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--encre); text-align: start; font: inherit; cursor: pointer; }
+.echeances-droite button:hover .ech-titre { text-decoration: underline; }
+.echeances-droite button:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
+.ech-date { font: 700 1.5rem/1 var(--sans); letter-spacing: -.02em; }
+.ech-date small { display: block; margin-block-start: 4px; font: 700 .6875rem/1.1 var(--sans); letter-spacing: .04em; text-transform: uppercase; }
+.ech-type { display: block; margin-block-end: 4px; font: 700 .6875rem/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--t-appel); }
+.ech-titre { font: 600 .9375rem/1.3 var(--sans); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.echeances-droite .vide-droite { margin: 8px 0; color: var(--gris); font-size: .875rem; }
+.evt.repere { animation: evt-repere 1.2s cubic-bezier(.3,0,.2,1); }
+@keyframes evt-repere { from { background: var(--surligneur); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .evt.repere { animation: none; } }

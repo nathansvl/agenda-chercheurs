@@ -55,7 +55,10 @@
     return s;
   }
   const CACHE = new Map();
-  const logo = document.querySelector('.marque-site svg.logo');
+  // 30/11/2026 (mise en page d'application) : la marque est à la fois dans l'en-tête du téléphone et dans la colonne de
+  // l'ordinateur ; seul le logo qui se voit s'anime.
+  const logos = [...document.querySelectorAll('.marque-site svg.logo')];
+  const logo = logos.find(x => x.getClientRects().length) || logos[0];
   function poser(img) { if (!logo) return; const k = JSON.stringify(img); if (!CACHE.has(k)) CACHE.set(k, svgDe(img)); logo.innerHTML = CACHE.get(k); }
 
   let minuteur = null, enCours = null, derniereFrappe = 0, dernierS1 = 0;

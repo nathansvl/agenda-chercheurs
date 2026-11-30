@@ -5,20 +5,26 @@ import '@fontsource/instrument-sans/600.css';
 import '@fontsource/instrument-sans/700.css';
 import '../styles/global.css';
 import '../styles/da6.css';
-import Logo from '../components/Logo.astro';
-import { NOM, VERSION } from '../lib/marque';
-import { LANGUES, NOMS_LANGUES, RELUES } from '../i18n';
+import '../styles/appli.css';
+import MarqueSite from '../components/MarqueSite.astro';
+import OutilsTete from '../components/OutilsTete.astro';
+import PiedPage from '../components/PiedPage.astro';
+import { NOM } from '../lib/marque';
 
 interface Props { titre?: string; courant?: string; }
 const { titre, courant } = Astro.props;
 const { t, langue, user } = Astro.locals;
 const chemin = Astro.url.pathname;
-const sens = langue === 'fr' ? '' : t('marque.sens');
-// Lien vers la même page dans une autre langue (les autres paramètres sont gardés).
-const versLangue = (l: string) => { const u = new URL(Astro.url); u.searchParams.set('lang', l); return u.pathname + u.search; };
 const nav = user
   ? [['/agenda', t('nav.agenda')], ['/reglages', t('nav.reglages')], ['/retours', t('nav.retours')]]
   : [['/comment-ca-marche', t('nav.comment')], ['/qui-est-derriere', t('nav.qui')]];
+// Mise en page d'application (30/11/2026, choix L2 et L5 à L7 de Nathan) : sur l'agenda, les réglages et « Mes questions »,
+// une seule colonne à gauche porte la marque, la navigation, les filtres de la page, la langue et le thème, sans en-tête ;
+// sous 1100 px, la même colonne s'ouvre en tiroir par le bouton « Menu » (public/menu.js). Les pages publiques gardent l'en-tête.
+const appli = !!user && ['/agenda', '/reglages', '/retours'].includes(courant ?? chemin);
+// Nombre de filtres actifs rangés dans le panneau (posé par la page) : affiché sur le bouton « Menu » du téléphone.
+const badgeMenu = Number((Astro.locals as any).filtresPanneau ?? 0);
+const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('menu.actifs_1') : t('menu.actifs_n', { n: badgeMenu });
 ---
 <!doctype html>
 <html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')} data-enregistre={t('profil.enregistre')} data-page={chemin} data-connecte={user ? '1' : undefined} data-haut={t('mouvement.haut')}>
@@ -39,146 +45,64 @@ const nav = user
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content={NOM}>
+  {appli && <script is:inline>document.documentElement.classList.add('aa-js');</script>}
   <script is:inline>try { const th = localStorage.getItem('theme'); if (th === 'dark' || th === 'light') document.documentElement.dataset.theme = th; } catch (e) {}</script>
 </head>
-<body>
+<body class={appli ? 'corps-appli' : undefined}>
   <a class="lien-evitement" href="#contenu">{t('nav.aller_contenu')}</a>
-  <div class="page">
-    <header class="bandeau">
-      <a class="marque-site" href={user ? '/agenda' : '/'}><Logo /><span class="marque-texte">{NOM}{sens && <span class="marque-sens" lang={langue}>{sens}</span>}</span></a>
-      <nav class="principale" aria-label={t('nav.principale')}>
-        {nav.map(([href, label]) => <a href={href} aria-current={(courant ?? chemin) === href ? 'page' : undefined}>{label}</a>)}
-      </nav>
-      <div class="outils-tete">
-        <details class="langues">
-          <summary aria-label={t('nav.langue_actuelle', { langue: NOMS_LANGUES[langue] })}><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c2 2 2.8 4 2.8 6.5S10 12.5 8 14.5M8 1.5C6 3.5 5.2 5.5 5.2 8S6 12.5 8 14.5"/></svg><span aria-hidden="true">{langue.toUpperCase()}</span></summary>
-          <ul role="list">
-            {LANGUES.map(l => <li><a href={versLangue(l)} hreflang={l} lang={l} aria-current={l === langue ? 'true' : undefined}>{NOMS_LANGUES[l]}</a></li>)}
-          </ul>
-        </details>
-        <button type="button" class="bouton-theme" hidden data-theme-bouton data-vers-sombre={t('theme.vers_sombre')} data-vers-clair={t('theme.vers_clair')} aria-label={t('theme.vers_sombre')}>
-          <svg class="lune" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z"/></svg>
-          <svg class="soleil" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3"/></svg>
+  {appli ? (
+    <div class="appli">
+      <header class="bandeau-appli">
+        <button type="button" class="bouton-menu" hidden data-menu aria-expanded="false" aria-controls="panneau" aria-haspopup="dialog" aria-label={libelleMenu} data-libelle-0={t('menu.bouton')} data-libelle-1={t('menu.actifs_1')} data-libelle-n={t('menu.actifs_n')}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span aria-hidden="true">{t('menu.bouton')}</span><span class="badge-menu" aria-hidden="true" data-maj="badge-menu" hidden={badgeMenu === 0}>{badgeMenu}</span>
         </button>
+        <a class="marque-site" href="/agenda"><MarqueSite /></a>
+      </header>
+      <aside id="panneau" class="panneau" aria-label={t('menu.panneau')}>
+        <div class="panneau-tete">
+          <p class="panneau-titre" tabindex="-1">{t('menu.titre')}</p>
+          <button type="button" class="panneau-fermer" data-fermer-menu aria-label={t('menu.fermer')}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+        </div>
+        <div class="panneau-defile">
+          <a class="marque-site marque-panneau" href="/agenda"><MarqueSite /></a>
+          <nav class="panneau-nav" aria-label={t('nav.principale')}>
+            {nav.map(([href, label]) => <a href={href} aria-current={(courant ?? chemin) === href ? 'page' : undefined}>{label}</a>)}
+          </nav>
+          <slot name="panneau" />
+          <div class="outils-tete panneau-outils"><OutilsTete /></div>
+        </div>
+        <slot name="panneau-pied" />
+      </aside>
+      <div class="colonne-principale">
+        <main id="contenu">
+          <slot />
+        </main>
+        <PiedPage />
       </div>
-    </header>
-    <main id="contenu">
-      <slot />
-    </main>
-    <script is:inline>
-    // Mouvement MO1 à MO14 (grammaire MO14 : cubic-bezier(.3,0,.2,1), transform et opacity seulement), validé par Nathan le 27/11/2026.
-    // Ce noyau est posé juste après le contenu pour que l'entrée parte avant la première image : rien ne s'affiche puis disparaît.
-    // Règle WebKit : le CSS donne toujours l'état final ; une animation ne fait que partir d'un état de départ (« from »).
-    (() => {
-      const R = matchMedia('(prefers-reduced-motion: reduce)');
-      const DOUX = 'cubic-bezier(.3,0,.2,1)';
-      function anim(el, kf, o) {
-        o = o || {};
-        if (!el || !el.animate) return null;
-        let d = o.d == null ? 400 : o.d, delai = o.delai || 0;
-        if (R.matches) {
-          // Mouvement réduit : aucune translation, des fondus de 150 ms au plus.
-          kf = kf.map(k => ('opacity' in k ? { opacity: k.opacity } : {}));
-          if (!kf.some(k => 'opacity' in k)) return null;
-          d = Math.min(d, 150); delai = 0;
-        }
-        const props = new Set();
-        kf.forEach(k => Object.keys(k).forEach(p => props.add(p)));
-        // Une propriété n'a qu'une animation à la fois : la nouvelle remplace l'ancienne.
-        el.getAnimations().forEach(a => {
-          const ks = a.effect && a.effect.getKeyframes ? a.effect.getKeyframes() : [];
-          if (ks.some(k => Object.keys(k).some(p => props.has(p)))) a.cancel();
-        });
-        const a = el.animate(kf, { duration: d, delay: delai, easing: o.e || DOUX, fill: delai ? 'backwards' : 'none' });
-        // Filet de sécurité : une animation qui ne se termine pas rend l'élément à son état final (celui du CSS).
-        setTimeout(() => { if (a.playState !== 'finished') { try { a.cancel(); } catch (e) {} } }, d + delai + 700);
-        return a;
-      }
-      const dansLaVue = el => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
-      // Les blocs du contenu visibles à l'arrivée, dans l'ordre ; l'agenda est découpé en titres de mois et fiches.
-      function blocs(main) {
-        const l = [];
-        for (const c of main.children) {
-          if (c.tagName === 'SCRIPT' || c.tagName === 'DIALOG' || c.tagName === 'LINK') continue;
-          if (c.id === 'resultats') {
-            for (const x of c.children) {
-              if (x.matches('section.mois')) for (const y of x.children) { if (y.matches('ol.frise')) l.push(...y.children); else l.push(y); }
-              else l.push(x);
-            }
-          } else l.push(c);
-        }
-        return l.filter(dansLaVue);
-      }
-      window.AuxMouvement = { anim, DOUX, reduit: () => R.matches, blocs, dansLaVue };
-      const main = document.getElementById('contenu');
-      if (!main || !main.animate) return;
-      const racine = document.documentElement;
-      let premiere = false;
-      try { premiere = racine.dataset.page === '/' && !racine.dataset.connecte && !sessionStorage.getItem('aa-accueil'); sessionStorage.setItem('aa-accueil', '1'); } catch (e) {}
-      const liste = blocs(main);
-      let base = 0;
-      const h1 = main.querySelector('h1');
-      if (premiere && h1 && liste[0] === h1 && !R.matches) {
-        // MO1, première visite de la session : le titre se compose mot par mot (55 ms entre deux mots).
-        const mots = h1.textContent.trim().split(/\s+/);
-        h1.textContent = '';
-        mots.forEach((m, i) => {
-          const s = document.createElement('span'); s.className = 'mot'; s.textContent = m;
-          h1.append(s); if (i < mots.length - 1) h1.append(' ');
-          anim(s, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { d: 450, delai: 120 + i * 55 });
-        });
-        liste.shift(); base = 120 + mots.length * 55 + 80;
-      }
-      // Arrivée sur une page (MO8, fondu et montée) : six blocs en cascade de 50 ms, le reste avec le sixième.
-      liste.forEach((el, i) => anim(el, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
-        { d: 420, delai: base + Math.min(i, 5) * (premiere ? 60 : 50) }));
-    })();
-    </script>
-    <footer class="pied">
-      <div class="pied-colonnes">
-        <nav aria-label={t('pied.nav')}>
-          <p class="pied-titre" aria-hidden="true">{t('pied.a_propos')}</p>
-          <ul role="list">
-            <li><a href="/comment-ca-marche">{t('nav.comment')}</a></li>
-            <li><a href="/qui-est-derriere">{t('nav.qui')}</a></li>
-            <li><a href="/sources">{t('nav.sources')}</a></li>
-            <li><a href="/signaler">{t('nav.signaler')}</a></li>
-            <li><a href="/organisateurs">{t('nav.organisateurs')}</a></li>
-            <li><a href="/nouveautes">{t('pied.version', { v: VERSION })}</a></li>
-            {/* R21 (30/11/2026) : déconnexion en POST, un lien d'un autre site ne déconnecte plus. */}
-            {user && <li><form class="form-deconnexion" method="post" action="/deconnexion"><button type="submit">{t('nav.deconnexion')}</button></form></li>}
-          </ul>
+      <slot name="droite" />
+    </div>
+  ) : (
+    <div class="page">
+      <header class="bandeau">
+        <a class="marque-site" href={user ? '/agenda' : '/'}><MarqueSite /></a>
+        <nav class="principale" aria-label={t('nav.principale')}>
+          {nav.map(([href, label]) => <a href={href} aria-current={(courant ?? chemin) === href ? 'page' : undefined}>{label}</a>)}
         </nav>
-        <section class="soutenir" aria-labelledby="pied-soutenir">
-          <p class="pied-titre" id="pied-soutenir">{t('pied.soutenir')}</p>
-          <p class="dons"><svg class="coeur" viewBox="0 0 7 6" width="16" height="14" aria-hidden="true"><path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z" fill="#d62b2b"/></svg><span>{t('pied.dons')} <a href="/soutenir">{t('pied.soutenir_lien')}</a>.</span></p>
-          <p class="partage-intro">{t('partage.intro')}</p>
-          <p class="partage">
-            <button type="button" class="bouton discret" data-partage data-titre={NOM} data-texte={t('partage.texte', { url: Astro.url.origin })} data-url={Astro.url.origin} data-copie={t('partage.copie')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.6 2.6 0 0 1 3.7 3.7L10.7 8.2M9 11.5l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7l1.3-1.3"/></svg>{t('partage.recommander')}</button>
-            <a href={`mailto:?subject=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`} class="bouton discret"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10"/><path d="M1.5 3.5 8 9l6.5-5.5"/></svg>{t('partage.recommander_mail')}</a>
-            <span class="partage-etat" role="status" aria-live="polite" data-partage-etat></span>
-          </p>
-        </section>
-      </div>
-      {!RELUES.includes(langue) && <p class="note">{t('pied.traduction_auto')} <a href="/retours">{t('pied.signaler_erreur')}</a></p>}
-    </footer>
-  </div>
+        <div class="outils-tete"><OutilsTete /></div>
+      </header>
+      <main id="contenu">
+        <slot />
+      </main>
+      <PiedPage />
+    </div>
+  )}
+  {appli && <dialog id="tiroir" class="tiroir" aria-label={t('menu.titre')}></dialog>}
   <script is:inline src="/question.js" defer></script>
   <script is:inline src="/partage.js" defer></script>
   <script is:inline src="/focus.js" defer></script>
   <script is:inline src="/theme.js" defer></script>
   <script is:inline src="/mouvement.js" defer></script>
+  {appli && <script is:inline src="/menu.js" defer></script>}
   <script is:inline>document.querySelector('[data-focus]')?.focus();</script>
 </body>
 </html>
-<style>
-  /* R21 : le bouton de déconnexion a l'allure des autres liens du pied de page, cibles tactiles comprises (A06). */
-  .form-deconnexion { margin: 0; }
-  .form-deconnexion button {
-    appearance: none; background: none; border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 5px 0;
-    font: inherit; color: var(--encre); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
-    cursor: pointer; min-block-size: 24px; inline-size: auto;
-  }
-  .form-deconnexion button:hover { text-decoration-thickness: 3px; }
-  @media (pointer: coarse) { .form-deconnexion button { display: inline-flex; align-items: center; min-block-size: 44px; padding-block: 0; } }
-</style>
