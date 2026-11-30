@@ -14,12 +14,17 @@ Chaque flux est lu une fois par passage, au plus une requête par seconde et par
 Seuls des faits sont repris (titre, date, heure, lieu, lien, intervenants nommés « Speaker: »), plus les deux premières
 phrases de la description, recopiées sans réécriture. Les séries (RRULE) donnent leur prochaine séance seulement.
 Usage : python collecte/ical_europe.py sortie.json [--deja ids.txt] [--flux autre-liste.json] [--seul motif]
+        [--source nom] [--cache fichier.json]
+01/12/2026 : format « fiches » (collecte/agendas_france.py) pour les agendas français sans flux daté (Ametys, K-Sup, SPIP,
+WordPress) : liste des fiches, puis chaque fiche lue par JSON-LD, hCalendar ou date écrite en français. --source donne le
+nom de la source en base (« agendas-france ») ; --cache garde d'un jour à l'autre les fiches passées, à ne plus rouvrir.
 """
 import datetime as dt, hashlib, html, json, os, re, sys, time, urllib.parse
 from zoneinfo import ZoneInfo
 from poli import Poli, TropDeRequetes, nettoyer, dans_un_an, deux_phrases
 from pays_europe import code_pays
 import flux_ouverts
+import agendas_france
 
 try:
     from dateutil.rrule import rrulestr   # présent sur le PC et dans l'image GitHub (python-dateutil) ; sinon séries ignorées
@@ -59,6 +64,7 @@ PRATIQUE = re.compile(r'(?i)open day|tag der offenen|\bcareers?\b|karriere|job f
                       r'schulung|\btrainings?\b|im-studium|/verwaltung|personalentwicklung|studienberatung|studieninfo|'
                       r'blutspend|\bap[ée]ro\b|sprachtreff|sprachcaf|language caf|filmclub|schreibtreff|run club|bewegungseinheit|'
                       r'company insights|campusluft|festakt|verabschiedung|führung durch|lgbtqia\+? lunch|hoodie day|cycling workshop|information session|repair caf|food day|guided tour|stadtführung')
+SOURCE = 'ical-europe'
 ENLIGNE = re.compile(r'(?i)\b(online|virtual|zoom|teams|webex|webinar|livestream|digital|en ligne|in linea|en línea)\b')
 
 
@@ -329,7 +335,7 @@ def convertir(f, e, aujourdhui):
         'resume': resume(re.sub(r'^\s*(?:https?://\S+\s*)+', '', desc), ligne_intervenants(desc)),
         'langue': e.get('langue') or langue_de(titre + ' ' + desc, f.get('langue') or LANGUE_PAYS.get(pays, 'en')),
         'disciplines': [c for c in (e.get('cat') or [])][:6], 'themes': [], 'lien': lien, 'source_url': f['url'],
-        'source': 'ical-europe', 'verifie_par': 'ical-europe', 'verifie_le': aujourdhui,
+        'source': SOURCE, 'verifie_par': SOURCE, 'verifie_le': aujourdhui,
         'texte_source': '\n'.join(filter(None, [f.get('nom', ''), e.get('citation', ''), titre, debut.isoformat(), fin.isoformat() if fin else '',
                                                 lieu, cats, e.get('organisateur', ''), lien, desc]))[:8000],
     }
@@ -351,6 +357,12 @@ def main():
     deja = set(open(arg('--deja'), encoding='utf-8').read().split()) if arg('--deja') else set()
     flux = json.load(open(arg('--flux', os.path.join(ICI, 'ical_europe.json')), encoding='utf-8'))
     if arg('--seul'): flux = [f for f in flux if re.search(arg('--seul'), f['url'] + ' ' + f.get('nom', ''), re.I)]
+    global SOURCE
+    SOURCE = arg('--source', 'ical-europe')
+    cache_fiches = {}
+    if arg('--cache') and os.path.exists(arg('--cache')):
+        try: cache_fiches = json.load(open(arg('--cache'), encoding='utf-8'))
+        except Exception: cache_fiches = {}
     poli = PoliRfc(delai=1.0)
     aujourdhui = time.strftime('%Y-%m-%d')
     resultats, bilan, vus = [], [], set()
@@ -368,6 +380,7 @@ def main():
             elif fmt == 'infoclio':
                 bruts = flux_ouverts.evenements_infoclio(poli, f, fuseau_flux, lambda t: evenements_ics(t, fuseau_flux, maintenant))
             elif fmt == 'arthist': bruts = flux_ouverts.evenements_arthist(poli, f, fuseau_flux, deja)
+            elif fmt == 'fiches': bruts = agendas_france.evenements_fiches(poli, f, fuseau_flux, deja, cache_fiches)
             else:
                 texte, _ = poli.lire(f['url'], conditionnel=False)
                 if not texte or 'BEGIN:VCALENDAR' not in texte[:2000].upper():
@@ -389,9 +402,10 @@ def main():
             if cle2: vus.add(cle2)
         bilan.append((f.get('nom', f['url']), f'{gardes} gardés sur {len(bruts)}'))
     json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if arg('--cache'): json.dump(cache_fiches, open(arg('--cache'), 'w', encoding='utf-8'), ensure_ascii=False)
     for nom, etat in bilan: print(f'  {nom} : {etat}')
     pays = sorted({r['pays'] for r in resultats})
-    print(f'iCal Europe : {len(flux)} flux, {len(resultats)} événements à venir, {len(pays)} pays ({", ".join(pays)}) '
+    print(f'{SOURCE} : {len(flux)} flux, {len(resultats)} événements à venir, {len(pays)} pays ({", ".join(pays)}) '
           f'({poli.requetes} requêtes, {time.time() - debut_chrono:.0f} s).')
 
 

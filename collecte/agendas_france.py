@@ -1,0 +1,271 @@
+"""Lecteur générique des agendas d'universités, de laboratoires et de MSH françaises, sans IA (01/12/2026).
+Branché dans collecte/ical_europe.py (format « fiches »), avec la liste collecte/agendas_france.json :
+  {"nom": "...", "url": "<page d'agenda ou flux RSS>", "format": "fiches", "ville": "Saint-Étienne", "pays": "FR",
+   "listes": ["<autres pages ou flux qui donnent des liens>"], "motif": "<expression des adresses de fiches>",
+   "nature": "recherche" | "mixte", "droits": "reserves", "max": 60}
+Principe : chaque liste (page HTML ou flux RSS) donne des liens vers des fiches d'événement ; chaque fiche est ouverte
+(une requête par seconde au plus, robots.txt respecté, poli.py) et lue dans cet ordre :
+  1. JSON-LD schema.org Event (WordPress, Modern Events Calendar, Drupal...) ;
+  2. microformat hCalendar (« vevent », abbr.dtstart avec title ISO : Ametys, utilisé par l'UJM et d'autres universités) ;
+  3. sinon, la première date écrite en français près du titre (« 18 novembre 2026 de 18:30 à 20:00 », « Du 13 au 14 mai 2027 ») :
+     K-Sup, SPIP, WordPress sans extension d'agenda. Une page sans date reconnaissable est ignorée (rien n'est deviné).
+Seuls des faits sont repris (titre, dates, heures, lieu, lien). Par défaut les droits sont tenus pour réservés (« droits »
+absent vaut « reserves ») : ni résumé ni texte de la page, faits et lien seulement.
+Une fiche déjà en base (identifiant tiré de son adresse) n'est pas rouverte ; une fiche passée est notée dans le cache
+(--cache) pour ne plus être rouverte les jours suivants.
+"""
+import datetime as dt, hashlib, html, json, re, urllib.parse
+from poli import nettoyer
+
+MOIS = {'janvier': 1, 'février': 2, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'août': 8, 'aout': 8,
+        'septembre': 9, 'octobre': 10, 'novembre': 11, 'décembre': 12, 'decembre': 12,
+        'janv': 1, 'févr': 2, 'fév': 2, 'avr': 4, 'juil': 7, 'sept': 9, 'oct': 10, 'nov': 11, 'déc': 12}
+NOM_MOIS = r'(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre|janv\.?|f[ée]vr?\.?|avr\.?|juil\.?|sept\.?|oct\.?|nov\.?|d[ée]c\.?)'
+JOUR = r'(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*'
+# « du 13 au 14 mai 2027 », « du 30 novembre au 2 décembre 2026 », « 3 décembre 2026 », « le 1er décembre 2026 »
+D_PLAGE = re.compile(r'(?i)\bdu\s+' + JOUR + r'(\d{1,2})(?:er)?(?:\s+' + NOM_MOIS + r')?(?:\s+(20\d\d))?\s+au\s+' + JOUR + r'(\d{1,2})(?:er)?\s+' + NOM_MOIS + r'\s+(20\d\d)')
+D_SEULE = re.compile(r'(?i)\b' + JOUR + r'(\d{1,2})(?:er)?\s+' + NOM_MOIS + r'\s+(20\d\d)')
+D_NUM = re.compile(r'\b(\d{1,2})[/.](\d{1,2})[/.](20\d\d)\b')
+HEURE = re.compile(r'(?i)\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?\b(?:\s*(?:-|à|a|–)\s*(\d{1,2})\s*(?:h|:)\s*(\d{2})?)?')
+EXCLU_AVANT = re.compile(r'(?i)(publi[ée]e?|mis[e]? à jour|modifi[ée]e?|date limite|deadline|avant le|jusqu.au|candidatures?|inscriptions?)\s*(?:le|:)?\s*$')
+LIMITE = re.compile(r'(?i)(?:date limite|deadline|avant le|jusqu.au|au plus tard le|propositions?.{0,40}?le)\s*(?:de\s+\w+\s*)?:?\s*(?:le\s+)?' + JOUR + r'(\d{1,2})(?:er)?\s+' + NOM_MOIS + r'\s+(20\d\d)')
+APPEL = re.compile(r"(?i)appels? (?:à|a) (?:communications?|contributions?|propositions?|articles?|candidatures?|posters?)|call for (?:papers|proposals|abstracts)")
+CP_VILLE = re.compile(r'\b(\d{2})\s?(\d{3})\s+([A-ZÉÈ][\wÀ-ÿ\'’ -]{1,40}?)(?:\s+(?:cedex|CEDEX)\b.*)?(?=\s*(?:$|[,|.<(]|\d))')
+
+
+def _mois(m):
+    return MOIS.get((m or '').lower().rstrip('.').replace('û', 'u'), MOIS.get((m or '').lower().rstrip('.'), 0))
+
+
+def _date(a, m, j):
+    try: return dt.date(int(a), int(m), int(j))
+    except Exception: return None
+
+
+def _texte(h):
+    h = re.sub(r'(?is)<(script|style|noscript|svg|nav|footer|header)\b.*?</\1>', ' ', h)
+    h = re.sub(r'(?i)<br\s*/?>|</(p|div|li|h\d|tr|dd|dt|span|abbr|time|a)>', ' | ', h)
+    t = html.unescape(re.sub(r'<[^>]+>', ' ', h)).replace('\xa0', ' ')
+    t = re.sub(r'\s+', ' ', t)
+    return re.sub(r'(\s*\|\s*)+', ' | ', t)
+
+
+def dates_francaises(texte):
+    """Première date (ou plage) d'événement écrite en français : (debut, fin) en dates, ou (None, None)."""
+    trouves = []
+    for m in D_PLAGE.finditer(texte):
+        a2, m2 = int(m.group(6)), _mois(m.group(5))
+        m1 = _mois(m.group(2)) if m.group(2) else m2
+        a1 = int(m.group(3)) if m.group(3) else (a2 - 1 if m1 > m2 else a2)
+        d1, d2 = _date(a1, m1, m.group(1)), _date(a2, m2, m.group(4))
+        if d1 and d2 and d1 <= d2: trouves.append((m.start(), d1, d2, m.end()))
+    for m in D_SEULE.finditer(texte):
+        d = _date(m.group(3), _mois(m.group(2)), m.group(1))
+        if d: trouves.append((m.start(), d, None, m.end()))
+    for m in D_NUM.finditer(texte):
+        d = _date(m.group(3), m.group(2), m.group(1))
+        if d: trouves.append((m.start(), d, None, m.end()))
+    trouves.sort(key=lambda x: (x[0], x[2] is None))
+    for pos, d1, d2, fin in trouves:
+        if EXCLU_AVANT.search(texte[max(0, pos - 40):pos]): continue
+        return d1, d2, fin
+    return None, None, 0
+
+
+def _heures(texte):
+    m = HEURE.search(texte or '')
+    if not m or int(m.group(1)) > 23: return None, None
+    h1 = (int(m.group(1)), int(m.group(2) or 0))
+    h2 = (int(m.group(3)), int(m.group(4) or 0)) if m.group(3) and int(m.group(3)) <= 23 else None
+    return h1, h2
+
+
+def _jsonld(h):
+    out = []
+    for m in re.finditer(r'(?is)<script[^>]*ld\+json[^>]*>(.*?)</script>', h):
+        try: j = json.loads(m.group(1).strip())
+        except Exception: continue
+        pile = j if isinstance(j, list) else [j]
+        while pile:
+            x = pile.pop()
+            if isinstance(x, list): pile.extend(x); continue
+            if not isinstance(x, dict): continue
+            if '@graph' in x: pile.extend(x['@graph'] if isinstance(x['@graph'], list) else [x['@graph']])
+            t = x.get('@type')
+            if (t == 'Event' or (isinstance(t, list) and 'Event' in t) or str(t).endswith('Event')) and x.get('startDate'):
+                out.append(x)
+    return out
+
+
+def _iso(v, fuseau):
+    v = (v or '').strip()
+    if not v: return None, False
+    try:
+        if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v): return dt.datetime.fromisoformat(v).replace(tzinfo=fuseau), True
+        d = dt.datetime.fromisoformat(v.replace('Z', '+00:00'))
+        d = d.replace(tzinfo=fuseau) if d.tzinfo is None else d.astimezone(fuseau)
+        return d, False
+    except Exception:
+        return None, False
+
+
+def _lieu_ld(loc):
+    if isinstance(loc, list): loc = loc[0] if loc else {}
+    if isinstance(loc, str): return loc, ''
+    if not isinstance(loc, dict): return '', ''
+    adr = loc.get('address') or ''
+    ville = ''
+    if isinstance(adr, dict):
+        ville = adr.get('addressLocality') or ''
+        adr = ', '.join(filter(None, [adr.get('streetAddress'), adr.get('postalCode'), adr.get('addressLocality')]))
+    return ', '.join(filter(None, [loc.get('name') or '', adr])), ville
+
+
+# Villes universitaires nommées dans un lieu sans code postal (« Université Paris Nanterre », « Grenoble, Inrae »).
+VILLES = ['Saint-Étienne', 'Saint-Etienne', 'Lyon', 'Villeurbanne', 'Bron', 'Écully', 'Grenoble', "Saint-Martin-d'Hères", 'Gières',
+          'Clermont-Ferrand', 'Paris', 'Nanterre', 'Aubervilliers', 'Saint-Denis', 'Créteil', 'Marne-la-Vallée', 'Champs-sur-Marne',
+          'Rennes', 'Nantes', 'Angers', 'Brest', 'Bordeaux', 'Pessac', 'Talence', 'Toulouse', 'Montpellier', 'Strasbourg', 'Lille',
+          "Villeneuve-d'Ascq", 'Marseille', 'Aix-en-Provence', 'Nice', 'Dijon', 'Besançon', 'Tours', 'Orléans', 'Poitiers', 'Limoges',
+          'Caen', 'Rouen', 'Le Havre', 'Amiens', 'Reims', 'Metz', 'Nancy', 'Mulhouse', 'Avignon', 'Perpignan', 'Pau', 'La Rochelle',
+          'Chambéry', 'Annecy', 'Valence', 'Roanne', 'Le Puy-en-Velay', 'Vichy', 'Moulins', 'Aurillac', 'Genève', 'Lausanne', 'Bruxelles']
+
+
+def _ville(lieu):
+    m = CP_VILLE.findall(lieu or '')
+    if m:
+        v = m[-1][2].strip(" -'’")
+        return re.sub(r'(?i)\s+cedex.*$', '', v)
+    for v in VILLES:
+        if re.search(r'(?<![\w-])' + re.escape(v) + r'(?![\w-])', lieu or ''): return v
+    return ''
+
+
+def lire_fiche(h, url, fuseau):
+    """Un événement lu dans une fiche (dict au format du connecteur), ou None si la page n'a pas de date reconnaissable."""
+    # Plusieurs <h1> possibles (SPIP en cache un tronqué « (…) » pour la synthèse vocale) : le premier entier, sinon le premier.
+    h1s = [re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', x))).strip() for x in re.findall(r'(?is)<h1[^>]*>(.*?)</h1>', h)]
+    h1s = [x for x in h1s if x]
+    entiers = [x for x in h1s if not re.search(r'\(…\)|\(\.\.\.\)|…$', x)]
+    titre_h1 = (entiers or h1s or [''])[0]
+    og = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', h)
+    titre_og = html.unescape(og.group(1)).strip() if og else ''
+    # 1. JSON-LD
+    for x in _jsonld(h):
+        debut, journee = _iso(x.get('startDate'), fuseau)
+        if not debut: continue
+        fin, _ = _iso(x.get('endDate'), fuseau)
+        lieu, ville = _lieu_ld(x.get('location'))
+        mode = str(x.get('eventAttendanceMode') or '')
+        en_ligne = True if 'OnlineEventAttendanceMode' in mode else (False if 'Offline' in mode else None)
+        if str(x.get('eventStatus') or '').endswith('EventCancelled'): return None
+        titre = html.unescape(str(x.get('name') or '')).strip() or titre_h1 or titre_og
+        return {'uid': url, 'titre': titre, 'debut': debut, 'fin': fin, 'journee': journee, 'url': x.get('url') if str(x.get('url') or '').startswith('http') else url,
+                'lieu': lieu, 'ville_lieu': ville or _ville(lieu), 'description': '', 'en_ligne': en_ligne,
+                'hybride': 'MixedEventAttendanceMode' in mode}
+    # 2. hCalendar (Ametys et autres)
+    m = re.search(r'(?is)class="dtstart"[^>]*>\s*<span[^>]*title="([^"]+)"', h) or re.search(r'(?is)class="dtstart"[^>]*(?:title|datetime)="([^"]+)"', h)
+    if m:
+        d1, _ = _iso(m.group(1), fuseau)
+        m2 = re.search(r'(?is)class="dtend"[^>]*>\s*<span[^>]*title="([^"]+)"', h) or re.search(r'(?is)class="dtend"[^>]*(?:title|datetime)="([^"]+)"', h)
+        d2 = _iso(m2.group(1), fuseau)[0] if m2 else None
+        if d1:
+            # Ametys pose minuit heure de Paris en UTC : la date utile est celle de Paris, l'heure est dans « complement-date ».
+            bloc = re.search(r'(?is)class="date-place".*?(?=<p class="content-abstract|<h[2-4]|$)', h)
+            bloc_t = _texte(bloc.group(0))[:600] if bloc else ''
+            h1, h2 = _heures(re.sub(r'\b20\d\d\b', '', re.split(r'(?i)lieu|universit', bloc_t)[0]))
+            journee = not h1
+            debut = dt.datetime.combine(d1.date(), dt.time(*(h1 or (0, 0))), fuseau)
+            fin = dt.datetime.combine((d2 or d1).date(), dt.time(*(h2 or (0, 0))), fuseau) if (d2 or h2) else None
+            place = re.search(r'(?is)class="content-place"[^>]*>(.*?)</div>', h)
+            lieu = _texte(place.group(1)).strip(' |').replace(' | ', ', ')[:200] if place else ''
+            summ = re.search(r'(?is)class="[^"]*\bsummary\b[^"]*"[^>]*>(.*?)</', h)
+            titre = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', summ.group(1)))).strip() if summ else (titre_h1 or titre_og)
+            return {'uid': url, 'titre': titre, 'debut': debut, 'fin': fin, 'journee': journee, 'url': url,
+                    'lieu': lieu, 'ville_lieu': _ville(lieu), 'description': '', 'texte': bloc_t}
+    # 3. date écrite en français près du titre
+    corps = h[h.find('<body'):] if '<body' in h else h
+    texte = _texte(corps)
+    if not titre_h1:
+        # Fiche sans <h1> (certains gabarits SPIP) : le <title>, sans le nom du site.
+        tt = re.search(r'(?is)<title>(.*?)</title>', h)
+        tt = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', tt.group(1)))).strip() if tt else ''
+        titre_h1 = re.sub(r'\s+[-|–]\s+[^-|–]{2,60}$', '', tt) or titre_og
+    pos = texte.find(titre_h1[:40]) if titre_h1 else -1
+    zone = texte[max(0, pos - 300):pos + 2500] if pos >= 0 else ''
+    p0 = min(300, pos) if pos >= 0 else 0
+    # Priorité : une date annoncée par « Date : », puis une plage « du ... au ... » juste sous le titre (la date de
+    # publication est souvent écrite avant la date de l'événement), puis la première date du texte.
+    d1 = d2 = None
+    lab = re.search(r'(?i)(?:^|\|)\s*dates?\s*:\s*', zone)
+    if lab: d1, d2, _ = dates_francaises(zone[lab.end():lab.end() + 200])
+    if not d1:
+        pl = D_PLAGE.search(zone[p0:p0 + 700])
+        if pl: d1, d2, _ = dates_francaises(pl.group(0))
+    if not d1: d1, d2, _ = dates_francaises(zone)
+    if not d1: return None
+    suite = zone[lab.end():lab.end() + 200] if lab else zone[zone.find(str(d1.year)) if str(d1.year) in zone else 0:][:160]
+    h1, h2 = _heures(suite)
+    journee = not h1
+    debut = dt.datetime.combine(d1, dt.time(*(h1 or (0, 0))), fuseau)
+    fin = dt.datetime.combine(d2 or d1, dt.time(*(h2 or (0, 0))), fuseau) if (d2 or h2) else None
+    lm = re.search(r'(?:^|\|)\s*(?:Lieu|LIEU|Adresse|ADRESSE)\s*:?\s*\|?\s*([^|]{4,160})', zone)
+    lieu = lm.group(1).strip() if lm else ''
+    return {'uid': url, 'titre': titre_h1 or titre_og, 'debut': debut, 'fin': fin, 'journee': journee, 'url': url,
+            'lieu': lieu, 'ville_lieu': _ville(lieu), 'description': '', 'texte': zone[:1500]}
+
+
+def liens(texte, base, motif):
+    """Adresses de fiches dans une page HTML ou un flux RSS, dans l'ordre, sans doublon."""
+    vus, out = set(), []
+    # Flux RSS (<link>), plan du site (<loc>), page HTML (href), API WordPress (« "link": "..." »).
+    bruts = (re.findall(r'<link>\s*([^<\s]+)\s*</link>', texte) + re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', texte)
+             + re.findall(r'(?i)href="([^"#]+)"', texte) + [x.replace('\\/', '/') for x in re.findall(r'"link"\s*:\s*"([^"]+)"', texte)])
+    for u in bruts:
+        u = urllib.parse.urljoin(base, html.unescape(u.strip()))
+        if not u.startswith('http') or u in vus or not re.search(motif, u): continue
+        if re.search(r'(?i)\.(pdf|jpe?g|png|docx?|ics|xml)(\?|$)|/(rss|feed)\b|[?&](page|pagination|lang)=', u): continue
+        vus.add(u); out.append(u)
+    return out
+
+
+def ident(url):
+    return 'frag-' + hashlib.sha1(url.encode('utf-8')).hexdigest()[:14]
+
+
+def evenements_fiches(poli, f, fuseau, deja, cache):
+    """Lit les listes de f, ouvre les fiches nouvelles, renvoie les événements au format du connecteur."""
+    aujourdhui = dt.date.today().isoformat()
+    candidats = []
+    for liste in [f['url']] + list(f.get('listes') or []):
+        texte, _ = poli.lire(liste, conditionnel=False)
+        if not texte: continue
+        for u in liens(texte, liste, f.get('motif') or re.escape(urllib.parse.urlsplit(liste).netloc)):
+            if u not in candidats and u != liste and u not in (f.get('listes') or []): candidats.append(u)
+    out = []
+    for u in candidats[: int(f.get('max', 60))]:
+        i = ident(u)
+        if i in deja or (cache.get(u) or '9999') < aujourdhui: continue
+        try:
+            h, _ = poli.lire(u, conditionnel=False)
+        except Exception:
+            continue
+        if not h: continue
+        e = lire_fiche(h, u, fuseau)
+        if not e or not e['titre']:
+            cache[u] = '0000-00-00'   # pas une fiche d'événement : n'est plus rouverte
+            continue
+        fin = (e.get('fin') or e['debut']).date().isoformat()
+        texte = e.pop('texte', '') or ''
+        if APPEL.search(e['titre']):
+            e['type'] = 'appel'
+            lm = LIMITE.search(texte)
+            if lm:
+                d = _date(lm.group(3), _mois(lm.group(2)), lm.group(1))
+                if d: e['date_limite'] = d.isoformat(); fin = max(fin, e['date_limite'])
+        if re.search(r'(?i)soutenance|soutien[t]? sa thèse|soutiendra sa thèse|\bHDR\b', e['titre']): e['type'] = 'soutenance'
+        if re.search(r'(?i)\b(à confirmer|à venir|à préciser|non communiqué)\b', e.get('lieu') or ''): e['lieu'] = ''
+        cache[u] = fin
+        e['ident'] = i
+        e['description'] = ''
+        out.append(e)
+    return out
