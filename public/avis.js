@@ -393,6 +393,12 @@
         const n = doc.querySelector(`form[data-filtres] input[name="${i.name}"][value="${i.value}"]`);
         if (n) i.checked = n.checked;
       }
+      // R32 (30/11/2026) : le menu des types et le champ de recherche suivent aussi ce que le serveur applique
+      // (avant, le menu gardait « Colloque » sur une liste qui n'était plus filtrée). Jamais pendant la frappe.
+      if (filtres) for (const i of filtres.querySelectorAll('select[name], input[type=search][name]')) {
+        const n = doc.querySelector(`form[data-filtres] [name="${i.name}"]`);
+        if (n && i !== document.activeElement && i.value !== n.value) i.value = n.value;
+      }
       document.title = doc.title;
       if (pousser) history.pushState({ agenda: true }, '', url); else history.replaceState({ agenda: true }, '', url);
       if (zone && resultatsChanges && memeVue) rejouer(zone, avant);

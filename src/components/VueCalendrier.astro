@@ -3,20 +3,27 @@
 // titres sur deux lignes (en entier au survol et au focus), ouverture sur le mois du prochain événement avec explication,
 // et la liste complète du mois sous la grille.
 import Evenement from './Evenement.astro';
-import type { Trie } from '../lib/tri';
+import { aujourdhui, jourPlus, estEcheance, dansLeCalendrier, type Trie } from '../lib/tri';
 import { dateLongue, nomMois as nomMoisI18n, moisCourt } from '../i18n';
 
 interface Props { evenements: Trie[]; retour: string; }
 const { evenements, retour } = Astro.props;
 const { t, langue } = Astro.locals;
 
-const ajd = new Date().toISOString().slice(0, 10);
-const estEcheance = (e: Trie) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
-// Tout ce que montre la liste ; les événements lointains seulement si la personne y a répondu.
-const tous = evenements.filter(e => e.zone !== 'loin' || e.avis === 'jyvais' || e.avis === 'interesse'
-  || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e)));
+// R36 (30/11/2026) : date du jour à Paris, pas en UTC.
+const ajd = aujourdhui();
+// Tout ce que montre la liste ; les événements lointains seulement si la personne les a enregistrés.
+// R34 (30/11/2026) : même fonction que le nombre annoncé au-dessus de la vue (agenda.astro).
+const tous = evenements.filter(dansLeCalendrier);
 
-const plus = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const plus = jourPlus;
+// R32 (30/11/2026) : les flèches de mois gardent le sujet, le type, la recherche et les filtres choisis.
+const lienMois = (m: string) => {
+  const u = new URLSearchParams(Astro.url.search);
+  for (const k of ['ecarte', 'ajuste', 'bienvenue', 'passe']) u.delete(k);
+  u.set('vue', 'calendrier'); u.set('mois', m);
+  return `/agenda?${u}#cal`;
+};
 const ecartJours = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
 const finDe = (e: Trie) => (e.date_fin && e.date_fin > e.date_debut ? e.date_fin : e.date_debut);
 // Plus de deux semaines d'affilée (exposition, festival) : listé au-dessus de la grille plutôt que dans chaque case.
@@ -72,9 +79,9 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
   {/* MO7 : les flèches de mois viennent en premier, pour ne jamais bouger sous le curseur quand le mois change (la note dessous change, elle). */}
   <div class="cal-tete">
     {/* A19 : flèche liée au mot par une espace insécable ; sur téléphone, le mois voisin en abrégé (le libellé entier reste lu). */}
-    <a href={`/agenda?vue=calendrier&mois=${moisVoisin(-1)}#cal`} rel="prev"><span aria-hidden="true">←{INSEC}</span><span class="long">{t('agenda.mois_prec')}</span><span class="court" aria-hidden="true">{moisCourt(langue, moisVoisin(-1))}</span></a>
+    <a href={lienMois(moisVoisin(-1))} rel="prev"><span aria-hidden="true">←{INSEC}</span><span class="long">{t('agenda.mois_prec')}</span><span class="court" aria-hidden="true">{moisCourt(langue, moisVoisin(-1))}</span></a>
     <h2 class="cal-titre" id="cal" tabindex="-1">{nomMois(base)}</h2>
-    <a href={`/agenda?vue=calendrier&mois=${moisVoisin(1)}#cal`} rel="next"><span class="long">{t('agenda.mois_suiv')}</span><span class="court" aria-hidden="true">{moisCourt(langue, moisVoisin(1))}</span><span aria-hidden="true">{INSEC}→</span></a>
+    <a href={lienMois(moisVoisin(1))} rel="next"><span class="long">{t('agenda.mois_suiv')}</span><span class="court" aria-hidden="true">{moisCourt(langue, moisVoisin(1))}</span><span aria-hidden="true">{INSEC}→</span></a>
   </div>
   {ouvertAilleurs && prochainJour && (
     <p class="message">{t('agenda.cal.ouvert_sur', { mois_actuel: nomMois(moisAjd), mois: nomMois(base), date: dateLongue(langue, prochainJour) })}</p>
@@ -83,8 +90,8 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
   {duMois.length === 0 && (
     <p class="message">
       {t('agenda.cal.mois_vide', { mois: nomMois(base) })}
-      {prochainApres && <> <a href={`/agenda?vue=calendrier&mois=${prochainApres.slice(0, 7)}#cal`}>{t('agenda.cal.aller', { mois: nomMois(prochainApres.slice(0, 7)) })}</a></>}
-      {!prochainApres && precedentAvant && <> <a href={`/agenda?vue=calendrier&mois=${precedentAvant.slice(0, 7)}#cal`}>{t('agenda.cal.aller', { mois: nomMois(precedentAvant.slice(0, 7)) })}</a></>}
+      {prochainApres && <> <a href={lienMois(prochainApres.slice(0, 7))}>{t('agenda.cal.aller', { mois: nomMois(prochainApres.slice(0, 7)) })}</a></>}
+      {!prochainApres && precedentAvant && <> <a href={lienMois(precedentAvant.slice(0, 7))}>{t('agenda.cal.aller', { mois: nomMois(precedentAvant.slice(0, 7)) })}</a></>}
     </p>
   )}
   {longs.length > 0 && (

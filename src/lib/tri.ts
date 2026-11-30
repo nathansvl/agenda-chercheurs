@@ -37,9 +37,12 @@ const proche = (m: string, c: string) => m === c || (c.length > 4 && levenshtein
 /** Un nom suivi (prénom et nom) apparaît-il parmi les intervenants ? Le nom de famille doit y être, le prénom aussi
  *  (ou son initiale). Tolère une faute de frappe. Un nom d'un seul mot ne suffit jamais. */
 export function nomPresent(intervenants: string, nom: string) {
+  return nomDansMots(normaliser(intervenants).split(' '), nom);
+}
+/** Même test sur des intervenants déjà normalisés et découpés (compteur des personnes suivies, R40). */
+function nomDansMots(mots: string[], nom: string) {
   const cherche = normaliser(nom).split(' ').filter(x => x.length > 1);
   if (cherche.length < 2) return false;
-  const mots = normaliser(intervenants).split(' ');
   const famille = cherche[cherche.length - 1], prenoms = cherche.slice(0, -1);
   for (let i = 0; i < mots.length; i++) {
     if (!proche(mots[i], famille)) continue;
@@ -50,7 +53,21 @@ export function nomPresent(intervenants: string, nom: string) {
 }
 export const nomTropVague = (nom: string) => normaliser(nom).split(' ').filter(x => x.length > 1).length < 2;
 
-const aujourdhui = () => new Date().toISOString().slice(0, 10);
+// R36 (30/11/2026) : la date du jour est celle de Paris, pas celle d'UTC. Sur Vercel, entre minuit et 1 h (2 h en été),
+// toISOString() donnait encore la veille : les événements finis la veille restaient affichés. Une seule fonction pour tout le site.
+const JOUR_PARIS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const aujourdhui = () => JOUR_PARIS.format(new Date());
+/** Date ISO (AAAA-MM-JJ) décalée de n jours, calculée sur le calendrier, sans fuseau. */
+export const jourPlus = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+/** Un appel ou un financement avec une date limite : il se range par cette date (« À préparer »). */
+export const estEcheance = (e: Evenement) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
+/** Ce que la LISTE montre : tout sauf la zone « loin », plus les interventions des personnes suivies où qu'elles soient
+ *  (hors échéances). Seule définition, reprise par la page Agenda, les pastilles et les compteurs (F02). */
+export const dansLaListe = (e: Trie) => e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
+/** R34 (30/11/2026) : ce que la grille du CALENDRIER montre : la liste, plus les événements lointains enregistrés.
+ *  Le nombre annoncé au-dessus de la vue se calcule avec la même fonction que la grille. */
+export const dansLeCalendrier = (e: Trie) => dansLaListe(e) || e.avis === 'jyvais' || e.avis === 'interesse';
 
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
  *  (à moins de 20 km), plus le trajet d'accès estimé (10 min + 2 min par km). Renvoie une fonction (lat, lon) -> minutes ou undefined. */
@@ -101,6 +118,9 @@ export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui())
       case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
       to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
     from evenements where not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
+      -- R15 (30/11/2026) : un appel ou un financement dont la date limite est passée n'est plus « à préparer » ni urgent,
+      -- même si le colloque qu'il annonce est à venir. Écarté ici, il disparaît partout (liste, calendrier, recherche, compteurs).
+      and not (type in ('appel', 'financement') and date_limite is not null and date_limite < $1)
     order by date_debut, heure_debut`, [depuis])).rows as Evenement[];
 }
 
@@ -310,15 +330,26 @@ function trajetDe(d: Donnees, p: Profil, e: Evenement, depart: { lat: number; lo
   return { minutes, minutesMax };
 }
 
+/** Format : en visio, seuls les événements qu'on peut suivre à distance ; sur place, pas ceux uniquement en ligne. */
+const horsFormat = (e: Evenement, format: Format) => (format === 'visio' && !(e.en_ligne || e.visio === true)) || (format === 'sur_place' && e.en_ligne);
+
+export type OptionsRecherche = { format?: Format; gratuit?: boolean; type?: string; avecEcartes?: boolean };
 /** Recherche libre (demandée par 6 personas sur 8, 29/11/2026) : dans TOUS les événements à venir, pas seulement ceux du tri.
- *  Chaque mot tapé doit commencer un mot du titre, des intervenants, du lieu, de la ville, du résumé ou des mots-clés. */
-export function rechercher(d: Donnees, p: Profil, q: string, max = 80): Trie[] {
+ *  Chaque mot tapé doit commencer un mot du titre, des intervenants, du lieu, de la ville, du résumé ou des mots-clés.
+ *  R33 (30/11/2026) : les filtres affichés comme actifs (format, « Sans les payants », type) et les événements écartés
+ *  s'appliquent aussi à la recherche, avec les mêmes règles que classer ; les sujets et le trajet, eux, ne filtrent pas. */
+export function rechercher(d: Donnees, p: Profil, q: string, opts: OptionsRecherche = {}, max = 80): Trie[] {
   const mots = normaliser(q).split(' ').filter(m => m.length > 1);
   if (!mots.length) return [];
+  const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   const ajd = aujourdhui();
   const res: Trie[] = [];
   for (const { e } of d.prep) {
+    if (opts.type && e.type !== opts.type) continue;
+    if (horsFormat(e, format)) continue;
+    if (opts.gratuit && e.gratuit === false) continue;
+    if (d.avis.get(e.id) === 'pas_pour_moi' && !opts.avecEcartes) continue;
     const texte = ' ' + normaliser(`${e.titre} ${e.intervenants} ${e.lieu} ${e.ville} ${e.resume} ${e.themes.join(' ')}`) + ' ';
     if (!mots.every(m => texte.includes(' ' + m))) continue;
     const { minutes, minutesMax } = trajetDe(d, p, e, depart);
@@ -327,28 +358,23 @@ export function rechercher(d: Donnees, p: Profil, q: string, max = 80): Trie[] {
   }
   return res.sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, max);
 }
-export async function chercherDans(c: pg.PoolClient, p: Profil, q: string) {
-  return rechercher(await chargerDonnees(c, p), p, q);
-}
 /** Classe les événements. En mode « relâché », rien n'est retiré pour le type, le format, la gratuité, l'écart ou la
  *  distance : chaque événement porte alors les motifs qui l'auraient masqué (agenda jamais vide, compteurs justes). */
-export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = {}): Trie[] {
+export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = {}, generalConnu?: Map<string, boolean>): Trie[] {
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const eviter = p.eviter.map(normaliser);
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   const ajd = aujourdhui();
-  const n = d.prep.length;
   // Un sujet qui correspond à plus de 12 % des événements est trop général : il pèse moins et ne suffit pas seul.
-  const general = new Map(sujets.map(s => [s.mot, d.prep.filter(x => correspond(s, x.champs)).length > Math.max(6, n * 0.12)]));
+  // generalConnu : mesuré par l'appelant sur TOUS les événements quand il classe un sous-ensemble (voisins, R20).
+  const general = generalConnu ?? new Map(sujets.map(s => [s.mot, estGeneral(d, s)]));
 
   const resultat: Trie[] = [];
   for (const { e, champs } of d.prep) {
     const { titre, resume, mots_cles: motsCles } = champs;
     const motifs: Motif[] = [];
     if (!p.types.includes(e.type)) motifs.push('type');
-    // Format : en visio, seuls les événements qu'on peut suivre à distance ; sur place, pas ceux uniquement en ligne.
-    const aDistance = e.en_ligne || e.visio === true;
-    if ((format === 'visio' && !aDistance) || (format === 'sur_place' && e.en_ligne)) motifs.push('format');
+    if (horsFormat(e, format)) motifs.push('format');
     // « Sans les payants » : un prix non communiqué (le cas le plus courant pour un colloque) reste visible (P7).
     if (opts.gratuit && e.gratuit === false) motifs.push('gratuit');
     const valeurAvis = d.avis.get(e.id) ?? null;
@@ -373,12 +399,10 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
     }
     let parPont = false;
     if (score < 2 && p.curiosite > 0) {
-      for (const pt of d.ponts) {
-        const t = normaliser(pt.equivalent);
-        if (dans(titre, t) || dans(resume, t) || dans(motsCles, t)) {
-          raisons.splice(0, raisons.length, { genre: 'pont', libelle: pt.equivalent, source: pt.mot_source, discipline: pt.discipline });
-          score = 2; parPont = true; break;
-        }
+      const pt = pontDans(d, champs);
+      if (pt) {
+        raisons.splice(0, raisons.length, { genre: 'pont', libelle: pt.equivalent, source: pt.mot_source, discipline: pt.discipline });
+        score = 2; parPont = true;
       }
     }
     if (score < 2) continue;
@@ -400,9 +424,13 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
     resultat.push({ ...e, score, raisons, minutes, minutesMax, zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}) });
   }
+  // R17 (30/11/2026) : un doublon a le même jour, le même titre en entier ET le même endroit (ville, sinon point arrondi
+  // à 10 km environ, sinon lieu). Avant, deux « Research Colloquium » du même jour dans deux universités se fondaient en un,
+  // et celui de la ville de la personne pouvait disparaître. Les vrais doublons entre sources sont déjà fusionnés à l'import.
+  const ouEst = (r: Trie) => normaliser(r.ville || '') || (r.lat != null && r.lon != null ? `${Number(r.lat).toFixed(1)},${Number(r.lon).toFixed(1)}` : normaliser(r.lieu || ''));
   const vus = new Set<string>();
   const sansDoublon = resultat.filter(r => {
-    const k = r.date_debut + '|' + normaliser(r.titre).slice(0, 48);
+    const k = r.date_debut + '|' + normaliser(r.titre) + '|' + ouEst(r);
     if (vus.has(k)) return false; vus.add(k); return true;
   });
   resultat.splice(0, resultat.length, ...sansDoublon);
@@ -411,14 +439,44 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
   return resultat.filter(r => r.zone !== 'ailleurs' || ailleurs.has(r.id)).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
 }
 
-export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}) {
-  const d = await chargerDonnees(c, p);
+/** Un sujet qui correspond à plus de 12 % des événements est trop général. */
+const estGeneral = (d: Donnees, s: Sujet) => d.prep.filter(x => correspond(s, x.champs)).length > Math.max(6, d.prep.length * 0.12);
+/** Le premier pont gardé dont l'équivalent figure dans le titre, le résumé ou les mots-clés. */
+function pontDans(d: Donnees, ch: Champs) {
+  for (const pt of d.ponts) {
+    const t = normaliser(pt.equivalent);
+    if (dans(ch.titre, t) || dans(ch.resume, t) || dans(ch.mots_cles, t)) return pt;
+  }
+  return null;
+}
+
+/** Le domaine (une ou plusieurs disciplines) entre dans le tri comme un sujet léger, sauf s'il est déjà un sujet.
+ *  R16 (30/11/2026) : seule construction, reprise par l'agenda, les compteurs des réglages, le compteur en direct et les
+ *  termes voisins ; avant, les compteurs l'oubliaient et annonçaient moins que ce que l'agenda montrait. */
+export function domainesDe(disciplines: string | string[], dejaMots: string[]): Sujet[] {
+  const liste = Array.isArray(disciplines) ? disciplines.map(String) : String(disciplines || '').split(/\s*;\s*|\n/);
+  const deja = new Set(dejaMots.map(normaliser));
+  const res: Sujet[] = [];
+  for (const x of liste.map(x => x.trim())) {
+    const n = normaliser(x);
+    if (x.length <= 2 || deja.has(n)) continue;
+    deja.add(n);
+    res.push({ ...construireSujet(x), domaine: true });
+  }
+  return res;
+}
+
+/** Les sujets enregistrés de la personne et ses domaines, tels que le tri les emploie. */
+export async function sujetsDuTri(c: pg.PoolClient, p: Profil) {
   const sujets = await sujetsDe(c, p.user_id);
-  // Le domaine (une ou plusieurs disciplines) entre dans le tri comme un sujet léger, sauf s'il est déjà un sujet.
-  const deja = new Set(sujets.map(s => normaliser(s.mot)));
-  const domaines = String(p.discipline || '').split(/\s*;\s*|\n/).map(x => x.trim()).filter(x => x.length > 2 && !deja.has(normaliser(x)))
-    .map(x => ({ ...construireSujet(x), domaine: true }));
-  return classer(d, p, [...sujets, ...domaines], opts);
+  return { sujets, domaines: domainesDe(p.discipline, sujets.map(s => s.mot)) };
+}
+
+/** R43 (30/11/2026) : `d` déjà chargé (recherche faite sur la même page) évite de relire une seconde fois avis et ponts. */
+export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?: Donnees) {
+  const donnees = d ?? await chargerDonnees(c, p);
+  const { sujets, domaines } = await sujetsDuTri(c, p);
+  return classer(donnees, p, [...sujets, ...domaines], opts);
 }
 
 // ---------- Compteurs (F02) et sujets voisins (F01) ----------
@@ -426,24 +484,29 @@ export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}) {
 export type CompteSujet = { mot: string; liste: number; loin: number; masques: number; motifs: Partial<Record<Motif, number>> };
 /** Pour chaque sujet : combien d'événements la LISTE montre avec ce sujet comme raison (même tri, même format que
  *  l'agenda), combien sont dans « plus loin », et combien sont masqués par un réglage (type, format, écartés, trajet). */
-export function compterSujets(d: Donnees, p: Profil, sujets: Sujet[]): CompteSujet[] {
-  const base = classer(d, p, sujets);
+export function compterSujets(d: Donnees, p: Profil, sujets: Sujet[], domaines: Sujet[] = []): CompteSujet[] {
+  return compterDetail(d, p, sujets, domaines).comptes;
+}
+/** Comme compterSujets, et renvoie aussi le classement de la liste (le compteur en direct s'en sert pour « pour toi »
+ *  sans refaire un classement). Les domaines entrent dans le classement comme dans l'agenda (R16), mais seuls les
+ *  sujets demandés sont comptés. */
+export function compterDetail(d: Donnees, p: Profil, sujets: Sujet[], domaines: Sujet[] = [], generalConnu?: Map<string, boolean>) {
+  const tous = [...sujets, ...domaines];
+  const base = classer(d, p, tous, {}, generalConnu);
   const visibles = new Set(base.map(e => e.id));
-  const relache = classer(d, p, sujets, { relache: true });
-  return sujets.map(s => {
+  const relache = classer(d, p, tous, { relache: true }, generalConnu);
+  const comptes: CompteSujet[] = sujets.map(s => {
     const a = { mot: s.mot, liste: 0, loin: 0, masques: 0, motifs: {} as Partial<Record<Motif, number>> };
     const avec = (e: Trie) => e.raisons.some(r => r.genre === 'mot' && r.libelle === s.mot);
-    // Même répartition que la page Agenda : la liste montre tout sauf la zone « loin », plus les interventions des
-    // personnes suivies où qu'elles soient (hors échéances d'appels).
-    const echeance = (e: Trie) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
-    const dansListe = (e: Trie) => e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !echeance(e));
-    for (const e of base) if (avec(e)) dansListe(e) ? a.liste++ : a.loin++;
+    // Même répartition que la page Agenda (dansLaListe).
+    for (const e of base) if (avec(e)) dansLaListe(e) ? a.liste++ : a.loin++;
     for (const e of relache) if (!visibles.has(e.id) && avec(e)) {
       a.masques++;
       for (const m of e.motifs ?? []) a.motifs[m] = (a.motifs[m] ?? 0) + 1;
     }
     return a;
   });
+  return { comptes, base };
 }
 
 /** Termes voisins d'un sujet qui ne trouve rien, pris dans les DONNÉES RÉELLES (mots-clés des sources et mots du sujet
@@ -451,7 +514,7 @@ export function compterSujets(d: Donnees, p: Profil, sujets: Sujet[]): CompteSuj
 const TROP_LARGES = new Set(['france', 'etat', 'etats', 'europe', 'monde', 'juif', 'juifs', 'juive', 'ocean', 'mer', 'histoire', 'societe',
   'politique', 'science', 'sciences', 'recherche', 'culture', 'patrimoine', 'conference', 'conferences', 'seminaire', 'colloque', 'ia', 'sante',
   'droit', 'art', 'arts', 'nature', 'environnement', 'education', 'femmes', 'hommes', 'ville', 'villes', 'territoire', 'territoires']);
-export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], max = 3) {
+export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], domaines: Sujet[] = [], max = 3) {
   const memeFamille = (a: string, b: string) => {
     const ra = racine(a), rb = racine(b);
     if (ra === rb) return true;
@@ -481,36 +544,58 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], max = 3
     if (commun) ajouter(th, commun);
   }
   // Tri grossier d'abord (correspondance seule, sans réglages), puis compte exact pour les meilleurs.
+  // Le même objet Sujet sert aux deux étapes, pour que la mémoire de correspond() évite de tout recomparer.
   const tries = [...candidats.values()].sort((a, b) => b.proximite - a.proximite || b.freq - a.freq).slice(0, 30)
-    .filter(c => { const sj = construireSujet(c.brut); return d.prep.some(x => correspond(sj, x.champs)); }).slice(0, 8);
+    .map(c => ({ brut: c.brut, sj: construireSujet(c.brut) }))
+    .filter(c => d.prep.some(x => correspond(c.sj, x.champs))).slice(0, 8);
+  if (!tries.length) return [];
+  // R20 (30/11/2026) : le compteur en direct refaisait, pour chaque candidat, deux classements complets de l'agenda
+  // (environ 80 par requête pour 5 sujets rares). Même résultat, bien moins de travail : un événement n'entre dans la
+  // liste que par une personne suivie, un domaine, un pont ou le candidat lui-même. Ce « fond » est calculé une fois ;
+  // chaque candidat ne classe que ses propres événements plus ce fond, dans l'ordre d'origine (le dédoublonnage garde
+  // ainsi le même exemplaire), avec le seuil « trop général » mesuré sur TOUS les événements.
+  const fond = new Set(d.prep.filter(x => p.suivies.some(nm => nomPresent(x.e.intervenants, nm))
+    || domaines.some(dm => correspond(dm, x.champs)) || (p.curiosite > 0 && pontDans(d, x.champs) != null)));
+  const generalDomaines = domaines.map(dm => [dm.mot, estGeneral(d, dm)] as [string, boolean]);
   const res: { terme: string; liste: number; loin: number }[] = [];
   for (const c of tries) {
-    const sj = construireSujet(c.brut);
-    const [n] = compterSujets(d, p, [sj]);
+    const siens = new Set(d.prep.filter(x => correspond(c.sj, x.champs)));
+    const sous: Donnees = { ...d, prep: d.prep.filter(x => siens.has(x) || fond.has(x)) };
+    const general = new Map<string, boolean>([[c.sj.mot, siens.size > Math.max(6, d.prep.length * 0.12)], ...generalDomaines]);
+    const [n] = compterDetail(sous, p, [c.sj], domaines, general).comptes;
     if (n.liste + n.loin > 0) res.push({ terme: c.brut, liste: n.liste, loin: n.loin });
   }
   return res.sort((a, b) => (b.liste > 0 ? 1 : 0) - (a.liste > 0 ? 1 : 0) || b.liste + b.loin - (a.liste + a.loin)).slice(0, max);
 }
 
+// R40 (30/11/2026) : les intervenants de tous les événements (passés compris) étaient relus en base à chaque frappe
+// du compteur. Données publiques, gardées 10 minutes par instance comme dans api/noms.ts, déjà normalisées et découpées.
+let cacheIntervenants: { le: number; lignes: { mots: string[]; fin: string }[] } | null = null;
 /** Les noms suivis : combien d'événements (à venir et passés) les citent parmi les intervenants. */
 export async function compterNoms(c: pg.PoolClient, noms: string[]) {
   if (!noms.length) return [];
-  const rows = (await c.query(`select intervenants, coalesce(date_fin, date_debut) >= current_date avenir from evenements where not masque and intervenants <> ''`)).rows as { intervenants: string; avenir: boolean }[];
+  if (!cacheIntervenants || Date.now() - cacheIntervenants.le > 600_000) {
+    const rows = (await c.query(`select intervenants, to_char(coalesce(date_fin, date_debut),'YYYY-MM-DD') fin from evenements where not masque and intervenants <> ''`)).rows as { intervenants: string; fin: string }[];
+    cacheIntervenants = { le: Date.now(), lignes: rows.map(r => ({ mots: normaliser(r.intervenants).split(' '), fin: r.fin })) };
+  }
+  const ajd = aujourdhui();
+  const lignes = cacheIntervenants.lignes;
   return noms.map(nom => {
     if (nomTropVague(nom)) return { nom, vague: true, avenir: 0, passes: 0 };
-    const trouves = rows.filter(r => nomPresent(r.intervenants, nom));
-    return { nom, vague: false, avenir: trouves.filter(r => r.avenir).length, passes: trouves.filter(r => !r.avenir).length };
+    const trouves = lignes.filter(r => nomDansMots(r.mots, nom));
+    const avenir = trouves.filter(r => r.fin >= ajd).length;
+    return { nom, vague: false, avenir, passes: trouves.length - avenir };
   });
 }
 
 /** Nombre d'événements à venir que chaque sujet et chaque nom suivi trouvent (réglages). */
 export async function compteurs(c: pg.PoolClient, p: Profil) {
   const d = await chargerDonnees(c, p);
-  const sujets = await sujetsDe(c, p.user_id);
-  const comptes = compterSujets(d, p, sujets);
+  const { sujets, domaines } = await sujetsDuTri(c, p);
+  const comptes = compterSujets(d, p, sujets, domaines);
   return {
     sujets: Object.fromEntries(comptes.map(x => [x.mot, x])),
-    voisins: Object.fromEntries(sujets.filter((s, i) => comptes[i].liste + comptes[i].loin === 0).map(s => [s.mot, voisins(d, p, s, p.mots)])),
+    voisins: Object.fromEntries(sujets.filter((s, i) => comptes[i].liste + comptes[i].loin === 0).map(s => [s.mot, voisins(d, p, s, p.mots, domaines)])),
     noms: Object.fromEntries((await compterNoms(c, p.suivies)).map(x => [x.nom, x])),
     total: d.prep.length,
   };

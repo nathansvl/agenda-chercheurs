@@ -4,7 +4,7 @@
 // Même tri que la liste (classer en mode relâché) : les nombres annoncés sont ceux qu'on obtiendra.
 import Evenement from './Evenement.astro';
 import { commeUtilisateur } from '../lib/db';
-import { chargerDonnees, classer, sujetsDe, voisins, type Format, type Trie, type Motif } from '../lib/tri';
+import { chargerDonnees, classer, sujetsDuTri, voisins, type Format, type Trie, type Motif } from '../lib/tri';
 import { TEMPS, type Profil } from '../lib/profil';
 import { dureeLisible } from '../lib/lieux';
 
@@ -14,12 +14,14 @@ const { t } = Astro.locals;
 const opts = { format: format as Format, gratuit, avecEcartes };
 const { base, masques, aides } = await commeUtilisateur(profil.user_id, async c => {
   const d = await chargerDonnees(c, profil);
-  const sujets = await sujetsDe(c, profil.user_id);
-  const base = classer(d, profil, sujets, opts);
+  // R16 (30/11/2026) : les domaines entrent dans le classement comme dans l'agenda (trier), sinon les nombres différaient.
+  const { sujets, domaines } = await sujetsDuTri(c, profil);
+  const tous = [...sujets, ...domaines];
+  const base = classer(d, profil, tous, opts);
   const ids = new Set(base.map(e => e.id));
-  const masques = classer(d, profil, sujets, { ...opts, relache: true }).filter(e => !ids.has(e.id));
+  const masques = classer(d, profil, tous, { ...opts, relache: true }).filter(e => !ids.has(e.id));
   // Rien du tout, même en relâchant tout : des sujets voisins qui trouvent quelque chose, pris dans les données.
-  const aides = masques.length || base.some(e => e.zone === 'loin') ? [] : sujets.map(s => ({ mot: s.mot, voisins: voisins(d, profil, s, profil.mots) })).filter(x => x.voisins.length);
+  const aides = masques.length || base.some(e => e.zone === 'loin') ? [] : sujets.map(s => ({ mot: s.mot, voisins: voisins(d, profil, s, profil.mots, domaines) })).filter(x => x.voisins.length);
   return { base, masques, aides };
 });
 const ORDRE: Motif[] = ['format', 'gratuit', 'ecarte', 'type', 'trajet'];
