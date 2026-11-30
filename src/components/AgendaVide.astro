@@ -4,16 +4,16 @@
 // Même tri que la liste (classer en mode relâché) : les nombres annoncés sont ceux qu'on obtiendra.
 import Evenement from './Evenement.astro';
 import { commeUtilisateur } from '../lib/db';
-import { chargerDonnees, classer, sujetsDuTri, voisins, type Format, type Trie, type Motif } from '../lib/tri';
+import { classer, sujetsDuTri, voisins, type Donnees, type Format, type Trie, type Motif } from '../lib/tri';
 import { TEMPS, type Profil } from '../lib/profil';
 import { dureeLisible } from '../lib/lieux';
 
-interface Props { profil: Profil; format: string; gratuit: boolean; avecEcartes: boolean; retour: string }
-const { profil, format, gratuit, avecEcartes, retour } = Astro.props;
+// B10 (30/11/2026) : les données viennent d'agenda.astro, qui les a déjà lues (plus de seconde lecture ici).
+interface Props { profil: Profil; donnees: Donnees; format: string; gratuit: boolean; avecEcartes: boolean; retour: string }
+const { profil, donnees: d, format, gratuit, avecEcartes, retour } = Astro.props;
 const { t } = Astro.locals;
 const opts = { format: format as Format, gratuit, avecEcartes };
 const { base, masques, aides } = await commeUtilisateur(profil.user_id, async c => {
-  const d = await chargerDonnees(c, profil);
   // R16 (30/11/2026) : les domaines entrent dans le classement comme dans l'agenda (trier), sinon les nombres différaient.
   const { sujets, domaines } = await sujetsDuTri(c, profil);
   const tous = [...sujets, ...domaines];
@@ -36,7 +36,8 @@ const parFormat = groupe('format');
 const visioInconnue = parFormat.filter(e => !e.en_ligne && e.visio == null).length;
 const parGratuit = groupe('gratuit');
 const ecartes = groupe('ecarte');
-const filtreUrl = (f: string) => `/agenda?vue=liste&format=${f}${gratuit ? '&gratuit=1' : ''}`;
+// B3 (30/11/2026) : f=1 fait primer les filtres de l'adresse sur ceux gardés dans le cookie (sinon le lien ne changeait rien).
+const filtreUrl = (f: string) => `/agenda?vue=liste&f=1&format=${f}${gratuit ? '&gratuit=1' : ''}`;
 const voir = (liste: Trie[]) => liste.slice(0, 3);
 const rien = !loin.length && !parType.length && !parFormat.length && !parGratuit.length && !ecartes.length;
 ---
@@ -80,7 +81,7 @@ const rien = !loin.length && !parType.length && !parFormat.length && !parGratuit
     </div>
   )}
   {parGratuit.length > 0 && (
-    <p class="message">{t('vide.gratuit', { n: parGratuit.length })} <a href={`/agenda?vue=liste&format=${format}`}>{t('vide.voir_tous_prix')}</a></p>
+    <p class="message">{t('vide.gratuit', { n: parGratuit.length })} <a href={`/agenda?vue=liste&f=1&format=${format}`}>{t('vide.voir_tous_prix')}</a></p>
   )}
   {ecartes.length > 0 && (
     <p class="message">{t('vide.ecartes', { n: ecartes.length })} <a href={`/agenda?vue=liste&ecartes=1`}>{t('agenda.voir_ecartes')}</a></p>

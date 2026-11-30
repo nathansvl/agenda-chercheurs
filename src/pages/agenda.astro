@@ -365,7 +365,7 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
         </section>
       )}
       {principaux.length === 0 && suivies.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
-        <AgendaVide profil={profil} format={format} gratuit={gratuit} avecEcartes={avecEcartes} retour={retour} />
+        <AgendaVide profil={profil} donnees={donnees} format={format} gratuit={gratuit} avecEcartes={avecEcartes} retour={retour} />
       )}
       {parMois(principaux).map(([k, liste]) => (
         <section class="mois" aria-label={nomMois(k)}>

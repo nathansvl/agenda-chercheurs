@@ -21,8 +21,17 @@
     // Saisie en cours gardée dans l'onglet (test en personas du 29/11/2026 : sujets et domaine perdus quand on rechargeait,
     // revenait en arrière ou passait par une autre appli avant « Continuer »). Effacée à l'envoi du formulaire.
     var cleBrouillon = 'aux-aguets-saisie:' + location.pathname + ':' + ta.id;
+    // B4 (30/11/2026) : le brouillon garde la valeur que le serveur avait donnée (base). Si elle a changé depuis
+    // (personne suivie ou sujet ajouté depuis l'agenda), le brouillon est abandonné : il masquerait l'ajout et l'effacerait à l'enregistrement.
+    var valeurServeur = ta.value;
     var brouillon = null;
-    try { brouillon = JSON.parse(sessionStorage.getItem(cleBrouillon) || 'null'); } catch (e) {}
+    try {
+      var lu = JSON.parse(sessionStorage.getItem(cleBrouillon) || 'null');
+      if (lu && Array.isArray(lu.valeurs) && lu.base === valeurServeur) brouillon = lu.valeurs;
+      else if (lu) sessionStorage.removeItem(cleBrouillon);
+    } catch (e) {}
+    // B4 (30/11/2026) : rien n'est écrit dans le brouillon avant une vraie saisie (ajout ou retrait d'une étiquette).
+    var saisi = Array.isArray(brouillon);
     // Un domaine peut contenir une virgule (« Ethnologie, anthropologie ») : une ligne par valeur.
     var texteInitial = Array.isArray(brouillon) ? brouillon.join('\n') : ta.value;
     texteInitial.split(genre === 'domaines' ? /\n+/ : /[\n,;]+/).forEach(function (s) {
@@ -55,7 +64,8 @@
     var restaure = Array.isArray(brouillon) && brouillon.join('\n') !== ta.value;
     function sync() {
       ta.value = valeurs.join('\n');
-      try { sessionStorage.setItem(cleBrouillon, JSON.stringify(valeurs)); } catch (e) {}
+      if (!saisi) return;
+      try { sessionStorage.setItem(cleBrouillon, JSON.stringify({ base: valeurServeur, valeurs: valeurs })); } catch (e) {}
     }
 
     function ligne(v, nouvelle) {
@@ -100,6 +110,7 @@
         valeurs.push(s); ajoutes.push(s);
       });
       if (!ajoutes.length) return false;
+      saisi = true;
       rendre(ajoutes[ajoutes.length - 1]);
       dire(fmt(T.ajoute, { x: ajoutes.join(', ') }));
       suggestions.hidden = true;
@@ -111,6 +122,7 @@
       var i = valeurs.indexOf(v);
       if (i < 0) return;
       valeurs.splice(i, 1);
+      saisi = true;
       rendre();
       dire(fmt(T.retire, { x: v }));
       var boutons = ul.querySelectorAll('.etq-retirer');

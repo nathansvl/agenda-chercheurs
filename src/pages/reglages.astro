@@ -7,7 +7,6 @@ import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import { profilDe, enregistrerProfil, type Profil } from '../lib/profil';
 import { commeUtilisateur } from '../lib/db';
 import { pontsProposes } from '../lib/ponts';
-import { nouveauJetonAgenda } from '../lib/agenda-ics';
 import { compteurs } from '../lib/tri';
 import { nomDiscipline } from '../i18n';
 
@@ -15,23 +14,20 @@ const { t, user } = Astro.locals;
 Astro.response.headers.set('Cache-Control', 'no-store');
 if (!user) return Astro.redirect('/');
 const SECTIONS = ['sujets', 'trajet', 'mail', 'compte'] as const;
-let erreur = '', nouvelleAdresse = '';
+let erreur = '';
 let brouillon: Profil | null = null;
+// B9 (30/11/2026) : la branche action=jeton (jeton renouvelé sans afficher l'adresse) est retirée ; le changement
+// d'adresse passe par /api/abonnement (AjoutCalendrier).
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  if (f.get('action') === 'jeton') {
-    // Affiché une seule fois, dans la réponse, jamais dans une adresse (historique, journaux).
-    nouvelleAdresse = await nouveauJetonAgenda(user.id);
-  } else {
-    const section = (SECTIONS as readonly string[]).includes(String(f.get('section'))) ? String(f.get('section')) : 'sujets';
-    const r = await enregistrerProfil(user.id, f);
-    if (r.ok) {
-      if (f.get('langue')) Astro.cookies.set('langue', String(f.get('langue')), { path: '/', maxAge: 31536000, sameSite: 'lax' });
-      return Astro.redirect(`/reglages?ok=${section}${r.lieu ? '&ramene=1' : ''}#enregistre`);
-    }
-    erreur = t('profil.depart_introuvable');
-    brouillon = r.brouillon;
+  const section = (SECTIONS as readonly string[]).includes(String(f.get('section'))) ? String(f.get('section')) : 'sujets';
+  const r = await enregistrerProfil(user.id, f);
+  if (r.ok) {
+    if (f.get('langue')) Astro.cookies.set('langue', String(f.get('langue')), { path: '/', maxAge: 31536000, sameSite: 'lax' });
+    return Astro.redirect(`/reglages?ok=${section}${r.lieu ? '&ramene=1' : ''}#enregistre`);
   }
+  erreur = t('profil.depart_introuvable');
+  brouillon = r.brouillon;
 }
 const ok = Astro.url.searchParams.get('ok');
 const enBase = await profilDe(user.id);
@@ -39,8 +35,6 @@ const profil = brouillon ?? enBase;
 const ponts = enBase ? await commeUtilisateur(user.id, c => pontsProposes(c, user.id, enBase.mots, enBase.discipline)) : [];
 const comptes = enBase ? await commeUtilisateur(user.id, c => compteurs(c, enBase)) : undefined;
 const mauvaisMot = Astro.url.searchParams.has('confirmation');
-const aUneAdresse = await commeUtilisateur(user.id, async c => (await c.query('select 1 from jetons_agenda where user_id = $1', [user.id])).rowCount! > 0);
-const origine = Astro.url.origin;
 const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre'], ['trajet', 'reglages.trajet'], ['mail', 'reglages.mail'], ['abonnement', 'reglages.calendrier'], ['compte', 'reglages.compte']];
 ---
 <Page titre={t('profil.titre_reglages')} courant="/reglages">

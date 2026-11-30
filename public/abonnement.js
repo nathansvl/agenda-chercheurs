@@ -30,16 +30,22 @@
     if (!form) return;
     ev.preventDefault();
     const bouton = ev.submitter || form.querySelector('button');
+    // B5 (30/11/2026) : pendant l'envoi, tout nouvel appui est ignoré (un triple clic pouvait afficher un jeton déjà remplacé).
+    if (form.dataset.occupe === '1') return;
     // Changer d'adresse se confirme d'un second appui : l'ancienne cessera de marcher.
     if (bouton && bouton.dataset.confirmer && !bouton.dataset.arme) {
-      bouton.dataset.arme = '1';
+      bouton.dataset.arme = String(Date.now());
       bouton.dataset.texte = bouton.textContent;
       bouton.textContent = bouton.dataset.confirmer;
       setTimeout(() => { if (bouton.isConnected) { delete bouton.dataset.arme; bouton.textContent = bouton.dataset.texte; } }, 8000);
       return;
     }
+    // B5 (30/11/2026) : un double clic ne vaut pas confirmation ; le second appui compte seulement 500 ms après l'armement.
+    if (bouton && bouton.dataset.confirmer && Date.now() - Number(bouton.dataset.arme) < 500) return;
     const zone = form.closest('[data-abonnement]');
     const action = new FormData(form).get('action');
+    form.dataset.occupe = '1'; form.setAttribute('aria-busy', 'true');
+    if (zone) zone.setAttribute('aria-busy', 'true');
     try {
       const r = await fetch(form.getAttribute('action'), { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' });
       if (!r.ok) throw new Error();
@@ -52,6 +58,9 @@
       annoncer(zone, action === 'renouveler' ? (zone.querySelector('[data-abonnement-etat]')?.dataset.change || '') : (zone.querySelector('[data-abonnement-etat]')?.dataset.pret || ''));
     } catch {
       HTMLFormElement.prototype.submit.call(form);
+    } finally {
+      delete form.dataset.occupe; form.removeAttribute('aria-busy');
+      if (zone) zone.removeAttribute('aria-busy');
     }
   });
 })();

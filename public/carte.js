@@ -1,6 +1,9 @@
 // Carte libre (MapLibre, fond OpenFreeMap), sans pistage.
 // Cadrée au chargement sur le point de départ et tous les points dessinés ; fond clair ou sombre selon le thème.
 (function () {
+  // B8 (30/11/2026) : ce script est rejoué à chaque changement de filtre (avis.js, relancerScripts). L'ancienne carte est
+  // détruite d'abord (contexte WebGL, écouteurs du thème) : une seule instance à la fois.
+  if (window.__auxCarte) { try { window.__auxCarte(); } catch (e) {} window.__auxCarte = null; }
   const el = document.getElementById('carte');
   if (!el) return;
   const racine = document.documentElement;
@@ -151,6 +154,15 @@
 
   // Changement de thème : on change de fond sans recréer la carte (les points restent). L'évènement donne le thème visé :
   // la page, elle, ne change qu'à l'image suivante (fondu MO11).
-  document.addEventListener('theme', ev => carte.setStyle(style(ev.detail === 'dark')));
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!racine.dataset.theme) carte.setStyle(style()); });
+  const surTheme = ev => carte.setStyle(style(ev.detail === 'dark'));
+  const requeteSombre = matchMedia('(prefers-color-scheme: dark)');
+  const surSysteme = () => { if (!racine.dataset.theme) carte.setStyle(style()); };
+  document.addEventListener('theme', surTheme);
+  requeteSombre.addEventListener('change', surSysteme);
+  // B8 (30/11/2026) : de quoi tout défaire au prochain passage du script.
+  window.__auxCarte = () => {
+    document.removeEventListener('theme', surTheme);
+    requeteSombre.removeEventListener('change', surSysteme);
+    carte.remove();
+  };
 })();

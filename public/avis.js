@@ -34,6 +34,12 @@
     if (!r.ok) { const e = new Error('http'); e.status = r.status; throw e; }
     return r.json();
   }
+  // B6 (30/11/2026) : formulaire « occupé » pendant sa requête ; aria-busy le dit aux lecteurs d'écran, les boutons restent focalisables.
+  const occupe = (form) => form.dataset.occupe === '1';
+  const marquer = (form, oui) => {
+    if (oui) { form.dataset.occupe = '1'; form.setAttribute('aria-busy', 'true'); }
+    else { delete form.dataset.occupe; form.removeAttribute('aria-busy'); }
+  };
   // Repli : le formulaire part normalement, avec la valeur du bouton touché.
   function soumettre(form, nom, valeur) {
     const i = document.createElement('input'); i.type = 'hidden'; i.name = nom; i.value = valeur;
@@ -64,7 +70,8 @@
     if (nb && !vueEcartes && nb.dataset.nbN) {
       const v = Math.max(0, Number(nb.dataset.n || 0) - delta);
       nb.dataset.n = String(v);
-      nb.textContent = v === 0 ? nb.dataset.nb0 : v === 1 ? nb.dataset.nb1 : remplir(nb.dataset.nbN, { n: v });
+      // B2 (30/11/2026) : data-nb-0 et data-nb-1 ne donnent pas dataset.nb0 (un chiffre ne passe pas en majuscule) : lus par getAttribute.
+      nb.textContent = v === 0 ? nb.getAttribute('data-nb-0') : v === 1 ? nb.getAttribute('data-nb-1') : remplir(nb.dataset.nbN, { n: v });
     }
   }
 
@@ -135,8 +142,11 @@
       clearTimeout(minuteur); minuteur = null; fini = true;
       const fd = new FormData(form);
       fd.set('valeur', avant || 'pas_pour_moi');   // ancien avis rétabli, ou « Pas pour moi » retiré
+      // B6 (30/11/2026) : le formulaire reste occupé jusqu'à la réponse, pour qu'un appui sur la fiche remise n'en croise pas une autre.
+      marquer(form, true);
       try {
         await poster(form.action, fd);
+        marquer(form, false);
         form.dataset.avisAvant = avant || '';
         majBoutons(form, avant || null);
         const yBarre = barre.getBoundingClientRect().top;
@@ -149,7 +159,7 @@
         focaliser(form.querySelector('button.pas_pour_moi'));
         dire(T.annonceRemis || '');
         compterEcartes(-1);
-      } catch { fini = false; dire(T.erreur || ''); lancer(); }
+      } catch { marquer(form, false); fini = false; dire(T.erreur || ''); lancer(); }
     });
   }
 
@@ -159,10 +169,14 @@
     ev.preventDefault();
     const bouton = ev.submitter;
     if (!bouton || !bouton.value) return HTMLFormElement.prototype.submit.call(form);
+    // B6 (30/11/2026) : un second appui pendant la requête est ignoré (sinon un double « Pas pour moi » repliait une fiche que le serveur venait de remettre).
+    if (occupe(form)) return;
     const avant = form.dataset.avisAvant || '';
     const fd = new FormData(form); fd.set('valeur', bouton.value);
     let valeur;
-    try { valeur = (await poster(form.action, fd)).valeur; } catch (e) { if (e.status === 401 || e.status === 404) return soumettre(form, 'valeur', bouton.value); dire(T.erreur || ''); return; }
+    marquer(form, true);
+    try { valeur = (await poster(form.action, fd)).valeur; } catch (e) { marquer(form, false); if (e.status === 401 || e.status === 404) return soumettre(form, 'valeur', bouton.value); dire(T.erreur || ''); return; }
+    marquer(form, false);
     form.dataset.avisAvant = valeur || '';
     const li = form.closest('.evt');
     const vueEcartes = new URLSearchParams(location.search).has('ecartes');
@@ -238,7 +252,10 @@
     ev.preventDefault();
     const b = ev.submitter;
     if (!b || !b.value) return;
+    // B6 (30/11/2026) : suivre puis ne plus suivre d'un double appui ne part qu'une fois.
+    if (occupe(form)) return;
     const fd = new FormData(form); fd.set('nom', b.value);
+    marquer(form, true);
     try {
       const { suivi } = await poster(form.action, fd);
       for (const x of document.querySelectorAll('.nom-suivre')) {
@@ -252,7 +269,7 @@
       if (e.status === 409) dire(T.suiviLimite || '');
       else if (e.status === 401) soumettre(form, 'nom', b.value);
       else dire(T.erreur || '');
-    }
+    } finally { marquer(form, false); }
   });
 
   // ---------- F05 : poser une question depuis la fiche, déjà rattachée à l'événement ----------
@@ -265,7 +282,11 @@
     ouvreur = lien;
     dialogue.querySelector('[data-dq-titre]').textContent = lien.dataset.titre || '';
     dialogue.querySelector('[data-dq-date]').textContent = lien.dataset.date ? '(' + lien.dataset.date + ')' : '';
-    dialogue.querySelector('[data-dq-lien]').href = lien.dataset.lien || '#';
+    // B7 (30/11/2026) : sans lien http(s), la phrase « voir la source » est cachée (un href="#" lançait l'attente de départ de page).
+    const dqLien = dialogue.querySelector('[data-dq-lien]');
+    const http = /^https?:\/\//i.test(lien.dataset.lien || '');
+    if (http) dqLien.href = lien.dataset.lien; else dqLien.removeAttribute('href');
+    if (dqLien.closest('p')) dqLien.closest('p').hidden = !http;
     dialogue.querySelector('[data-dq-id]').value = lien.dataset.questionEvt;
     dialogue.querySelector('.etat').textContent = '';
     dialogue.querySelector('.dq-suivi').hidden = true;
@@ -385,7 +406,8 @@
         // Le nombre change en place, sans passer par un blanc ; la zone polie l'annonce.
         if (neuf.dataset.maj === 'nb') { if (ancien.textContent !== neuf.textContent) ancien.textContent = neuf.textContent; }
         else if (ancien.innerHTML !== neuf.innerHTML) { ancien.innerHTML = neuf.innerHTML; if (ancien === zone) resultatsChanges = true; }
-        for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'data-nb-1', 'data-nb-n', 'hidden']) {
+        // B2 (30/11/2026) : data-nb-0 recopié aussi, sinon le texte « aucun événement » reste celui de la vue précédente.
+        for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'data-nb-0', 'data-nb-1', 'data-nb-n', 'hidden']) {
           if (neuf.hasAttribute(a)) ancien.setAttribute(a, neuf.getAttribute(a)); else ancien.removeAttribute(a);
         }
       }
