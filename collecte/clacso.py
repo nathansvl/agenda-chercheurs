@@ -7,7 +7,7 @@ Une page de l'API n'est relue que si elle a changé (ETag ou Last-Modified quand
 Usage : python collecte/clacso.py sortie.json [--deja ids.txt] [--cache fichier.json]
 """
 import html, json, re, sys, time, urllib.parse
-from poli import Poli, nettoyer, dans_un_an
+from poli import Poli, TropDeRequetes, nettoyer, dans_un_an
 
 API = 'https://www.clacso.org/wp-json/tribe/events/v1/events?'
 PAYS_ES = {'Argentina': 'AR', 'Bolivia': 'BO', 'Brasil': 'BR', 'Brazil': 'BR', 'Chile': 'CL', 'Colombia': 'CO', 'Costa Rica': 'CR', 'Cuba': 'CU',
@@ -40,46 +40,51 @@ def main():
     a = time.strptime(aujourdhui, '%Y-%m-%d')
     fin = f'{a.tm_year + 1}-{aujourdhui[5:]}'
     resultats, page, pages, vus = [], 1, 1, 0
-    while page <= pages and page <= 40:
-        url = API + urllib.parse.urlencode({'start_date': aujourdhui, 'end_date': fin + ' 23:59:59', 'per_page': 50, 'page': page})
-        d, change = poli.lire_json(url)
-        if d is None and not change:
-            print('page', page, 'inchangée depuis le dernier passage'); page += 1; continue
-        if not d: break
-        pages = d.get('total_pages', 1)
-        for e in d.get('events', []):
-            vus += 1
-            # Un cycle a une entrée par séance (adresse « /actividad/<nom>/<date>/ ») : on les réunit sous le nom de l'activité.
-            slug = re.sub(r'/\d{4}-\d{2}-\d{2}/?$', '', e['url'].rstrip('/')).rsplit('/', 1)[-1]
-            ident = f'clacso-{slug}'[:120]
-            if ident in deja: continue
-            date = e['start_date'][:10]
-            if not dans_un_an(date, aujourdhui) or e.get('status') != 'publish': continue
-            titre = html.unescape(e['title']).strip()
-            cats = [html.unescape(c['name']) for c in e.get('categories', [])]
-            v = e.get('venue') if isinstance(e.get('venue'), dict) else {}
-            virtuel = bool(e.get('is_virtual')) or bool(re.search(r'(?i)\bwebinar|virtual|en l[íi]nea|online', titre + ' ' + (v.get('venue') or '')))
-            ville = (v.get('city') or '').strip()
-            pays_nom = (v.get('country') or '').strip()
-            lieu = ', '.join(x for x in [html.unescape(v.get('venue') or ''), html.unescape(v.get('address') or '')] if x.strip())
-            heure = '' if e.get('all_day') else e['start_date'][11:16]
-            heure_fin = '' if e.get('all_day') else e['end_date'][11:16]
-            r = {
-                'id': ident, 'titre': titre, 'type': type_de(titre, cats), 'date': date, 'lien': re.sub(r'\d{4}-\d{2}-\d{2}/?$', '', e['url']), 'source_url': e['url'],
-                'source': 'clacso', 'verifie_par': 'clacso', 'lieu': '' if virtuel and not ville else lieu,
-                'ville': '' if virtuel and not ville else ville, 'pays': PAYS_ES.get(pays_nom, '??' if pays_nom else ''),
-                'en_ligne': virtuel and not ville, 'langue': 'es', 'resume': '', 'heure': heure, 'fin': heure_fin,
-                'themes': [html.unescape(t['name']) for t in e.get('tags', [])][:8], 'verifie_le': aujourdhui,
-                'texte_source': '\n'.join(filter(None, [titre, f"{e['start_date']} - {e['end_date']} ({e.get('timezone', '')})", lieu, ville, pays_nom,
-                                                        'Costo: ' + e['cost'] if e.get('cost') else '', ', '.join(cats), nettoyer(e.get('description') or '')]))[:8000],
-            }
-            if not r['pays']: r['pays'] = '??'
-            if e['end_date'][:10] != date: r['date_fin'] = e['end_date'][:10]
-            if e.get('cost'):
-                r['prix'] = html.unescape(e['cost'])[:200]
-                if re.fullmatch(r'(?i)\s*(gratuito|gratis|libre y gratuito|entrada libre( y gratuita)?|free)\s*', r['prix']): r['gratuit'] = True
-            resultats.append(r)
-        page += 1
+    # 30/11/2026 (C8) : sur 429 ou 503, arrêt poli ; les activités déjà lues sont gardées et écrites.
+    arret = ''
+    try:
+        while page <= pages and page <= 40:
+            url = API + urllib.parse.urlencode({'start_date': aujourdhui, 'end_date': fin + ' 23:59:59', 'per_page': 50, 'page': page})
+            d, change = poli.lire_json(url)
+            if d is None and not change:
+                print('page', page, 'inchangée depuis le dernier passage'); page += 1; continue
+            if not d: break
+            pages = d.get('total_pages', 1)
+            for e in d.get('events', []):
+                vus += 1
+                # Un cycle a une entrée par séance (adresse « /actividad/<nom>/<date>/ ») : on les réunit sous le nom de l'activité.
+                slug = re.sub(r'/\d{4}-\d{2}-\d{2}/?$', '', e['url'].rstrip('/')).rsplit('/', 1)[-1]
+                ident = f'clacso-{slug}'[:120]
+                if ident in deja: continue
+                date = e['start_date'][:10]
+                if not dans_un_an(date, aujourdhui) or e.get('status') != 'publish': continue
+                titre = html.unescape(e['title']).strip()
+                cats = [html.unescape(c['name']) for c in e.get('categories', [])]
+                v = e.get('venue') if isinstance(e.get('venue'), dict) else {}
+                virtuel = bool(e.get('is_virtual')) or bool(re.search(r'(?i)\bwebinar|virtual|en l[íi]nea|online', titre + ' ' + (v.get('venue') or '')))
+                ville = (v.get('city') or '').strip()
+                pays_nom = (v.get('country') or '').strip()
+                lieu = ', '.join(x for x in [html.unescape(v.get('venue') or ''), html.unescape(v.get('address') or '')] if x.strip())
+                heure = '' if e.get('all_day') else e['start_date'][11:16]
+                heure_fin = '' if e.get('all_day') else e['end_date'][11:16]
+                r = {
+                    'id': ident, 'titre': titre, 'type': type_de(titre, cats), 'date': date, 'lien': re.sub(r'\d{4}-\d{2}-\d{2}/?$', '', e['url']), 'source_url': e['url'],
+                    'source': 'clacso', 'verifie_par': 'clacso', 'lieu': '' if virtuel and not ville else lieu,
+                    'ville': '' if virtuel and not ville else ville, 'pays': PAYS_ES.get(pays_nom, '??' if pays_nom else ''),
+                    'en_ligne': virtuel and not ville, 'langue': 'es', 'resume': '', 'heure': heure, 'fin': heure_fin,
+                    'themes': [html.unescape(t['name']) for t in e.get('tags', [])][:8], 'verifie_le': aujourdhui,
+                    'texte_source': '\n'.join(filter(None, [titre, f"{e['start_date']} - {e['end_date']} ({e.get('timezone', '')})", lieu, ville, pays_nom,
+                                                            'Costo: ' + e['cost'] if e.get('cost') else '', ', '.join(cats), nettoyer(e.get('description') or '')]))[:8000],
+                }
+                if not r['pays']: r['pays'] = '??'
+                if e['end_date'][:10] != date: r['date_fin'] = e['end_date'][:10]
+                if e.get('cost'):
+                    r['prix'] = html.unescape(e['cost'])[:200]
+                    if re.fullmatch(r'(?i)\s*(gratuito|gratis|libre y gratuito|entrada libre( y gratuita)?|free)\s*', r['prix']): r['gratuit'] = True
+                resultats.append(r)
+            page += 1
+    except TropDeRequetes as err:
+        arret = f' Arrêt poli : {err}.'
     # Réunion des séances d'un même cycle : première date, dernière date et liste des séances réelles (le calendrier
     # ne montre que ces jours-là). Une activité de plusieurs jours répétée (un cours par semestre) n'est pas fusionnée :
     # on garde sa prochaine session telle quelle.
@@ -96,7 +101,7 @@ def main():
     resultats = list(par_id.values())
     poli.garder()
     json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    print(f'CLACSO : {vus} activités lues du {aujourdhui} au {fin}, {len(resultats)} nouvelles ({poli.requetes} requêtes, {poli.inchangees} pages inchangées).')
+    print(f'CLACSO : {vus} activités lues du {aujourdhui} au {fin}, {len(resultats)} nouvelles ({poli.requetes} requêtes, {poli.inchangees} pages inchangées).{arret}')
 
 
 if __name__ == '__main__':

@@ -8,7 +8,7 @@ Usage : python collecte/echosciences.py sortie.json [--deja ids.txt] [--cache fi
 --ecartes : y ajoute les fiches écartées (expositions, ateliers...), pour ne plus les rouvrir aux passages suivants.
 """
 import json, re, sys, time, html
-from poli import Poli, MOIS, nettoyer, dans_un_an, deux_phrases
+from poli import Poli, TropDeRequetes, MOIS, nettoyer, dans_un_an, deux_phrases
 
 SITES = {
     'grenoble': 'https://www.echosciences-grenoble.fr', 'auvergne': 'https://www.echosciences-auvergne.fr',
@@ -132,44 +132,51 @@ def main():
     def noter(ident):
         if fichier_ecartes:
             with open(fichier_ecartes, 'a', encoding='utf-8') as f: f.write(ident + chr(10))
-    for cle in choisis:
-        base = SITES[cle]
-        accueil, _ = poli.lire(base + '/evenements', conditionnel=False)
-        if not accueil: continue
-        types = {i: html.unescape(n).strip() for i, n in re.findall(r'data-category-id="(\d+)">([^<]+)</button>', accueil)}
-        gardes = [i for i, n in types.items() if GARDER.search(n) and not NON.search(n)]
-        if not gardes: print(cle, ': aucun type de conférence ou de rencontre', types); continue
-        chemins = []
-        for de, a in mois_suivants(aujourdhui):
-            params = '&'.join([f'start_date={de}', f'end_date={a}'] + [f'category_ids%5B%5D={i}' for i in gardes]).replace('/', '%2F')
-            page, _ = poli.lire(f'{base}/evenements?{params}', conditionnel=False)
-            if not page: continue
-            liste = page.split('id="filters_bar"', 1)[-1]
-            for c in re.findall(r'href="(?:' + re.escape(base) + r')?(/(?:communautes/[\w-]+/)?evenements/[\w-]+)"', liste):
-                if c not in chemins: chemins.append(c)
-        lus = 0
-        for chemin in chemins:
-            ident = f'echosciences-{cle}-' + chemin.rsplit('/', 1)[1]
-            if ident in deja or ouvertes >= maxi: continue
-            deja.add(ident); ouvertes += 1
-            try:
-                e = lire_evenement(poli, cle, base, chemin)
-            except Exception as err:
-                print('échec', base + chemin, err, file=sys.stderr); continue
-            if not e: continue
-            fourre_tout = not re.search(r'(?i)conf[ée]rence|rencontre|d[ée]bat|caf[ée]|s[ée]minaire|colloque', e['_categorie'])
-            if NON.search(e['titre']) and not OUI.search(e['titre']) or (fourre_tout and not OUI.search(e['titre'] + ' ' + e['texte_source'][:400])):
-                ecartes += 1; noter(e['id']); continue
-            if e.get('date_fin') and e['date_fin'] > e['date'] and not OUI.search(e['titre']) and \
-               (time.mktime(time.strptime(e['date_fin'], '%Y-%m-%d')) - time.mktime(time.strptime(e['date'], '%Y-%m-%d'))) > 14 * 86400:
-                ecartes += 1; noter(e['id']); continue   # plusieurs semaines : exposition ou cycle mal classé
-            if not (dans_un_an(e['date'], aujourdhui) or (e.get('date_fin') or '') >= aujourdhui >= e['date']): continue
-            del e['_categorie']
-            resultats.append(e); lus += 1
-        print(f'{cle} : {len(chemins)} annonces listées ({", ".join(types[i] for i in gardes)}), {lus} gardées')
+    # 30/11/2026 (C8) : sur 429 ou 503, arrêt poli de tout le passage (les sites Echosciences partagent la même plateforme) ;
+    # les événements déjà lus sont gardés et écrits.
+    arret = ''
+    try:
+        for cle in choisis:
+            base = SITES[cle]
+            accueil, _ = poli.lire(base + '/evenements', conditionnel=False)
+            if not accueil: continue
+            types = {i: html.unescape(n).strip() for i, n in re.findall(r'data-category-id="(\d+)">([^<]+)</button>', accueil)}
+            gardes = [i for i, n in types.items() if GARDER.search(n) and not NON.search(n)]
+            if not gardes: print(cle, ': aucun type de conférence ou de rencontre', types); continue
+            chemins = []
+            for de, a in mois_suivants(aujourdhui):
+                params = '&'.join([f'start_date={de}', f'end_date={a}'] + [f'category_ids%5B%5D={i}' for i in gardes]).replace('/', '%2F')
+                page, _ = poli.lire(f'{base}/evenements?{params}', conditionnel=False)
+                if not page: continue
+                liste = page.split('id="filters_bar"', 1)[-1]
+                for c in re.findall(r'href="(?:' + re.escape(base) + r')?(/(?:communautes/[\w-]+/)?evenements/[\w-]+)"', liste):
+                    if c not in chemins: chemins.append(c)
+            lus = 0
+            for chemin in chemins:
+                ident = f'echosciences-{cle}-' + chemin.rsplit('/', 1)[1]
+                if ident in deja or ouvertes >= maxi: continue
+                deja.add(ident); ouvertes += 1
+                try:
+                    e = lire_evenement(poli, cle, base, chemin)
+                except TropDeRequetes: raise
+                except Exception as err:
+                    print('échec', base + chemin, err, file=sys.stderr); continue
+                if not e: continue
+                fourre_tout = not re.search(r'(?i)conf[ée]rence|rencontre|d[ée]bat|caf[ée]|s[ée]minaire|colloque', e['_categorie'])
+                if NON.search(e['titre']) and not OUI.search(e['titre']) or (fourre_tout and not OUI.search(e['titre'] + ' ' + e['texte_source'][:400])):
+                    ecartes += 1; noter(e['id']); continue
+                if e.get('date_fin') and e['date_fin'] > e['date'] and not OUI.search(e['titre']) and \
+                   (time.mktime(time.strptime(e['date_fin'], '%Y-%m-%d')) - time.mktime(time.strptime(e['date'], '%Y-%m-%d'))) > 14 * 86400:
+                    ecartes += 1; noter(e['id']); continue   # plusieurs semaines : exposition ou cycle mal classé
+                if not (dans_un_an(e['date'], aujourdhui) or (e.get('date_fin') or '') >= aujourdhui >= e['date']): continue
+                del e['_categorie']
+                resultats.append(e); lus += 1
+            print(f'{cle} : {len(chemins)} annonces listées ({", ".join(types[i] for i in gardes)}), {lus} gardées')
+    except TropDeRequetes as err:
+        arret = f' Arrêt poli : {err}.'
     poli.garder()
     json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    print(f'Echosciences : {ouvertes} fiches ouvertes, {ecartes} écartées (exposition, atelier, spectacle...), {len(resultats)} événements gardés ({poli.requetes} requêtes).')
+    print(f'Echosciences : {ouvertes} fiches ouvertes, {ecartes} écartées (exposition, atelier, spectacle...), {len(resultats)} événements gardés ({poli.requetes} requêtes).{arret}')
 
 
 if __name__ == '__main__':

@@ -2,8 +2,10 @@
 // que si sa citation figure MOT POUR MOT dans le texte : rien n'est déduit ni reformulé. Rôle role_collecte.
 // Usage : npx tsx --env-file=.env.local collecte/acces.ts [--tout]
 // 30/11/2026 (R03, R11, R23) : coût de chaque lot noté dans app.depenses_ia (poste « acces ») et plafond mensuel commun vérifié
-// avant chaque lot ; un seul passage à la fois (verrou consultatif) ; un événement omis ou dans un lot en échec compte un essai,
-// et n'est plus repayé après 3 essais.
+// avant chaque lot ; un seul passage à la fois (verrou consultatif) ; un événement omis compte un essai, et n'est plus repayé
+// après 3 essais.
+// 30/11/2026 (C10) : un essai ne compte que si l'appel a abouti (réponse reçue). Une erreur de l'API (crédit épuisé, panne,
+// surcharge, réseau) arrête le passage sans rien compter. Une réponse reçue mais illisible compte un essai à tout le lot.
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
@@ -36,7 +38,7 @@ if (!(await c.query("select pg_try_advisory_lock(hashtext('aux-aguets:acces')) o
 const ia = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const evts = (await c.query(`select id, titre, acces, texte_source from evenements
   where ${process.argv.includes('--tout') ? 'true' : `acces_lu_le is null and acces_essais < ${MAX_ESSAIS}`} and (texte_source <> '' or acces <> '') and coalesce(date_limite, date_fin, date_debut) >= current_date order by ajoute_le desc limit 400`)).rows;   // garde-fou de coût (30/11/2026) : 400 au plus par passage
-let n = 0, gardes = 0, rejetes = 0, depense = 0, arret = false;
+let n = 0, gardes = 0, rejetes = 0, depense = 0, arret = false, panne = '';
 for (let i = 0; i < evts.length; i += 8) {
   if ((await reste(c, 'acces')) <= 0) { arret = true; break; }
   const lot = evts.slice(i, i + 8);
@@ -70,9 +72,13 @@ ${JSON.stringify(lot.map(e => ({ id: e.id, titre: e.titre, texte: (e.texte_sourc
         [e.id, prix, gratuit, jauge, visio, visioCit]);
       n++; if (prix || jauge || visioCit) gardes++;
     }
-  } catch (err) { console.error('lot', i, (err as Error).message); }
+  } catch (err) {
+    if (err instanceof Anthropic.APIError) { panne = (err as Error).message; break; }   // C10 : rien n'est compté
+    console.error('lot', i, (err as Error).message);
+  }
   const oublies = lot.map(e => e.id).filter(id => !faits.has(id));
   if (oublies.length) await c.query('update evenements set acces_essais = acces_essais + 1 where id = any($1)', [oublies]);
 }
 console.log(`${n} événements lus, ${gardes} avec au moins une information d'accès, ${rejetes} citations refusées (absentes du texte), ${depense.toFixed(3)} $ dépensés.${arret ? ' Plafond mensuel atteint : arrêt, la suite au mois prochain.' : ''}`);
+if (panne) { console.error(`Erreur de l'API : passage arrêté, aucun essai compté (${panne}).`); process.exitCode = 1; }
 await c.end();

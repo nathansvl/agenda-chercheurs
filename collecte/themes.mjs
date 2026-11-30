@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { connexion, depenses, reste, PLAFOND_THEMES } from './budget.mjs';
+import { lireEvenements } from './lire-evenements.mjs';
 
 const PAR_LOT = 8;
 const [, , action, dossier] = process.argv;
@@ -48,14 +49,17 @@ if (action === 'lister') {
   const cout = lireJson('cout.json');
   // Un agent arrêté au nombre maximal de tours a bien cherché (ses fichiers sont écrits au fil de l'eau).
   const recherche = !!cout && Number(cout.num_turns) > 0 && (cout.is_error === false || cout.subtype === 'error_max_turns');
-  const trouves = lireJson('evenements.json')?.evenements?.length ?? 0;
-  const relu = trouves === 0 || fs.existsSync(path.join(dossier, 'verif-ok'));
+  // 30/11/2026 (C2) : un evenements.json au mauvais format n'est plus lu comme « rien trouvé » : le lot repart en file.
+  // (C3) : verif-ok n'est écrit que si l'import a publié quelque chose ou qu'il n'y avait rien à publier.
+  const lus = lireEvenements(path.join(dossier, 'evenements.json'));
+  const trouves = lus.evenements.length;
+  const relu = lus.etat !== 'illisible' && (trouves === 0 || fs.existsSync(path.join(dossier, 'verif-ok')));
   const aTourne = recherche && relu;
   if (aTourne) await c.query(`update app.themes_a_chercher set statut = 'fait', cherche_le = now() where cle = any($1)`, [cles]);
   else await c.query(`update app.themes_a_chercher set statut = 'attente' where cle = any($1)`, [cles]);
   // Un lot resté « en cours » plus de 6 h (tâche coupée) revient en attente.
   await c.query(`update app.themes_a_chercher set statut = 'attente' where statut = 'en_cours' and demande_le < now() - interval '6 hours' and not (cle = any($1))`, [cles]);
-  const motif = !recherche ? 'la recherche n’a pas tourné' : 'la relecture n’a pas abouti';
+  const motif = !recherche ? 'la recherche n’a pas tourné' : lus.etat === 'illisible' ? `evenements.json illisible : ${lus.motif}` : 'la relecture n’a pas abouti';
   console.log(`${cles.length} thèmes ${aTourne ? 'marqués faits' : `remis en attente (${motif})`}.`);
 }
 await c.end();

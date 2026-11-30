@@ -1,7 +1,8 @@
 // Relecture des sources SANS IA : ne transmet à l'IA que les pages dont le contenu a changé.
 //   node collecte/relire-sources.mjs sortie.json            : relit les sources dues, écrit les pages modifiées
 //   node collecte/relire-sources.mjs --ajouter sources.json : ajoute des sources ([{url, nom, zone, decouverte_par}])
-//   node collecte/relire-sources.mjs --analysees urls.json  : note que l'IA a analysé ces pages
+//   node collecte/relire-sources.mjs --analysees pages.json : note que l'IA a analysé le texte envoyé de ces pages
+//                                                             (une simple liste d'adresses note la page entière, ancien format)
 // Une page déjà lue n'envoie à l'IA que ses lignes nouvelles ; un changement de quelques signes (date du jour, compteur) ne compte pas.
 // Rythme : une page inchangée 3 fois de suite n'est plus relue que toutes les 2 semaines, 6 fois : toutes les 4 semaines.
 // 30/11/2026 (R09) : les lignes nouvelles se comptent par rapport au texte de la dernière analyse RÉUSSIE (texte_analyse,
@@ -9,6 +10,8 @@
 // au passage suivant, même si la page n'a plus bougé.
 // 30/11/2026 (R24) : robots.txt lu et respecté avant chaque page, comme dans poli.py. Une page interdite est désactivée avec
 // son motif ; le Crawl-delay d'un site est respecté (au-delà d'une minute, la page attend la semaine suivante).
+// 30/11/2026 (C4) : on envoie au plus 15 000 signes par page, coupés à une fin de ligne, et seul ce texte envoyé est noté
+// analysé : la fin d'une longue page (jusqu'à 30 000 signes gardés) repart au passage suivant au lieu d'être perdue.
 import pg from 'pg';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -16,6 +19,7 @@ import crypto from 'node:crypto';
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
 const NL = String.fromCharCode(10);
+const LIMITE = 15000;   // signes envoyés à l'IA par page et par passage (C4)
 const UA = 'Mozilla/5.0 (compatible; agenda-chercheurs/0.1; relecture hebdomadaire des agendas de la recherche)';
 
 if (process.argv[2] === '--ajouter') {
@@ -31,8 +35,25 @@ if (process.argv[2] === '--ajouter') {
   await c.end(); process.exit(0);
 }
 if (process.argv[2] === '--analysees') {
-  const urls = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
-  await c.query('update sources set analysee_le = now(), texte_analyse = texte where url = any($1)', [urls]);
+  const brut = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+  const pages = Array.isArray(brut) ? brut.map(url => ({ url, complet: true })) : brut.pages;
+  for (const p of pages) {
+    // Page envoyée en entier : le texte connu devient le texte analysé, comme avant.
+    if (p.complet !== false) {
+      await c.query('update sources set analysee_le = now(), texte_analyse = texte where url = $1', [p.url]);
+      continue;
+    }
+    // Page coupée (C4) : le texte analysé devient les lignes du texte connu déjà analysées ou envoyées cette fois.
+    const s = (await c.query('select texte, texte_analyse, analysee_le from sources where url = $1', [p.url])).rows[0];
+    if (!s) continue;
+    const envoyees = String(p.texte ?? '').split(NL).map(x => x.trim()).filter(Boolean);
+    const vues = new Set(envoyees);
+    // Une ligne seule plus longue que la limite a été envoyée tronquée : elle compte comme lue, sinon elle repartirait sans fin.
+    const debuts = envoyees.filter(l => l.length >= LIMITE - 1);
+    if (s.analysee_le && !p.premiere_lecture) for (const l of String(s.texte_analyse ?? '').split(NL)) if (l.trim()) vues.add(l.trim());
+    const analyse = String(s.texte ?? '').split(NL).filter(l => vues.has(l.trim()) || debuts.some(d => l.trim().startsWith(d))).join(NL);
+    await c.query('update sources set analysee_le = now(), texte_analyse = $2 where url = $1', [p.url, analyse]);
+  }
   await c.end(); process.exit(0);
 }
 
@@ -44,6 +65,15 @@ const texteDe = (html) => html
   .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
 
 // Lignes de « texte » absentes de « base » ; null (tout le texte) si la page n'a jamais été analysée.
+// Lignes envoyées à l'IA, au plus LIMITE signes, coupées à une fin de ligne (une ligne seule trop longue est tronquée).
+function decouper(lignes) {
+  const pris = []; let n = 0, tronque = false;
+  for (const l of lignes) {
+    if (n + l.length + 1 > LIMITE) { if (!pris.length) { pris.push(l.slice(0, LIMITE)); tronque = true; } break; }
+    pris.push(l); n += l.length + 1;
+  }
+  return { texte: pris.join(NL), complet: pris.length === lignes.length && !tronque };
+}
 const lignesNouvelles = (texte, base, analysee) => {
   if (!analysee) return null;
   const connues = new Set(String(base || '').split(NL).map(x => x.trim()));
@@ -155,7 +185,8 @@ for (const s of (await c.query(`select url, nom, zone, texte, texte_analyse, ana
     where actif and texte <> '' and (analysee_le is null or texte is distinct from texte_analyse) order by url`)).rows) {
   const ajouts = lignesNouvelles(s.texte, s.texte_analyse, !!s.analysee_le);
   if (ajouts && !ajouts.length) continue;
-  modifiees.push({ url: s.url, nom: s.nom, zone: s.zone, premiere_lecture: !s.analysee_le, texte: (ajouts ? ajouts.join(NL) : s.texte).slice(0, 15000) });
+  const envoi = decouper(ajouts ?? String(s.texte).split(NL));
+  modifiees.push({ url: s.url, nom: s.nom, zone: s.zone, premiere_lecture: !s.analysee_le, complet: envoi.complet, texte: envoi.texte });
 }
 const connus = (await c.query(`select titre, to_char(date_debut,'YYYY-MM-DD') date, lien from evenements where coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows;
 fs.writeFileSync(process.argv[2], JSON.stringify({ aujourdhui: new Date().toISOString().slice(0, 10), pages: modifiees, deja: connus }, null, 1));

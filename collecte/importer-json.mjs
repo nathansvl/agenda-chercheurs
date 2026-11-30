@@ -4,15 +4,22 @@
 // 30/11/2026 (R13) : chaque événement est contrôlé (identifiant, titre, dates réelles au format AAAA-MM-JJ, lien en http(s),
 // listes) puis importé dans son propre essai : un événement mal formé est écarté et journalisé, les suivants s'importent.
 // Code de sortie 4 s'il y a eu des rejets, pour que l'étape apparaisse en échec dans la tâche GitHub ; 1 pour une panne.
+// 30/11/2026 (C3) : code 5 quand TOUS les événements du fichier ont été rejetés (tout le lot serait perdu) ; code 1
+// pour un fichier qui n'est ni une liste ni {"evenements": [...]} (C2).
+// 30/11/2026 (C5) : un identifiant inventé par l'IA (« 2027-03-12-seminaire-histoire ») reçoit un suffixe tiré de l'adresse
+// de sa page, et un identifiant déjà pris par un événement au titre différent passe au suffixe suivant : deux événements
+// différents ne s'écrasent plus. (C6) : la mise à jour garde « masque » ; seul l'historique de l'ancien agenda peut masquer.
 import pg from 'pg';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 const fichier = process.argv[2];
 const ancien = process.argv.includes('--ancien');
 // --doublons fichier : y ajoute les identifiants écartés comme doublons, pour que les collecteurs ne rouvrent plus leur page.
 const fichierDoublons = process.argv.includes('--doublons') ? process.argv[process.argv.indexOf('--doublons') + 1] : null;
 const brut = JSON.parse(fs.readFileSync(fichier, 'utf8'));
-const liste = ancien ? brut.evenements : (brut.evenements ?? brut);
+const liste = ancien ? brut.evenements : (Array.isArray(brut) ? brut : brut?.evenements);
+if (!Array.isArray(liste)) { console.error(`${fichier} : format inattendu (ni liste, ni {"evenements": [...]}).`); process.exit(1); }
 
 const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conference', 'rencontre', 'exposition', 'projection', 'festival', 'ecole', 'atelier', 'financement', 'en_ligne', 'audience', 'visite', 'spectacle'];
 function devinerType(e) {
@@ -82,11 +89,27 @@ function defaut(e) {
   if (Array.isArray(e.seances) && e.seances.some(d => !dateValide(d))) return 'séance à une date invalide';
   return '';
 }
+// C5 : identifiant libre pour un événement venu de l'IA. Même suffixe pour la même page, donc une nouvelle lecture de la
+// même page met à jour son événement ; un identifiant déjà pris par un autre titre passe à « -2 », « -3 »...
+const IA_ID = /^\d{4}-\d{2}-\d{2}-/;
+const memeTitre = `regexp_replace(lower(public.unaccent_immutable(titre)), '[^a-z0-9]+', '', 'g') = regexp_replace(lower(public.unaccent_immutable($2)), '[^a-z0-9]+', '', 'g')`;
+async function identifiant(e) {
+  if (ancien || !IA_ID.test(e.id)) return e.id;
+  const page = String(e.source_url || e.lien || '').trim();
+  const base = `${e.id}-${crypto.createHash('sha1').update(page).digest('hex').slice(0, 6)}`;
+  for (let k = 1; k <= 20; k++) {
+    const id = k === 1 ? base : `${base}-${k}`;
+    const r = await c.query(`select ${memeTitre} meme from evenements where id = $1`, [id, e.titre]);
+    if (!r.rowCount || r.rows[0].meme) return id;
+  }
+  throw new Error("identifiant déjà pris 20 fois par d'autres événements");
+}
 let rejets = 0;
 for (const e of liste) {
   const pb = (() => { try { return defaut(e); } catch (err) { return err.message; } })();
   if (pb) { rejets++; console.error(`rejeté (${pb}) : ${e?.id ?? JSON.stringify(e)?.slice(0, 120)}`); continue; }
   try {
+    e.id = await identifiant(e);
     const domaine = exclu(e);
     if (domaine) { ecartes++; console.log(`écarté (${domaine}) : ${e.id}`); continue; }
     // Même titre et même date qu'un événement déjà en base sous un autre identifiant (autre source) : doublon, on garde le premier.
@@ -104,7 +127,7 @@ for (const e of liste) {
         intervenants, resume, langue, themes, disciplines, acces, lien, source, verifie_le, masque, seances)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
       on conflict (id) do update set titre=$2, type=$3, date_debut=$4, heure_debut=$5, heure_fin=$6, date_fin=$7, date_limite=$8, lieu=$9, ville=$10, pays=$11,
-        lat=$12, lon=$13, en_ligne=$14, intervenants=$15, resume=$16, langue=$17, themes=$18, disciplines=$19, acces=$20, lien=$21, source=$22, verifie_le=$23, masque=$24, seances=$25`,
+        lat=$12, lon=$13, en_ligne=$14, intervenants=$15, resume=$16, langue=$17, themes=$18, disciplines=$19, acces=$20, lien=$21, source=$22, verifie_le=$23, masque=evenements.masque or excluded.masque, seances=$25`,
       [e.id, e.titre, devinerType(e), e.date, e.heure ?? e.heure_debut ?? '', e.fin ?? e.heure_fin ?? '', e.date_fin || null, e.date_limite || null,
         e.lieu ?? '', enLigne ? '' : (e.ville ?? ''), e.pays ?? 'FR', lat, lon, enLigne, e.intervenants ?? '', e.resume ?? '', e.langue ?? 'fr',
         e.themes ?? [], e.disciplines ?? [], e.acces ?? '', e.lien, e.source ?? (ancien ? 'ancien-agenda' : ''), e.verifie_le ?? e.ajoute_le ?? null, masque, e.seances ?? []]);
@@ -119,4 +142,5 @@ for (const e of liste) {
 }
 console.log(`${n} événements insérés ou mis à jour, ${doublons} doublons d'une autre source laissés de côté, ${ecartes} écartés (plateformes prédatrices), ${rejets} rejetés (mal formés).`);
 await c.end();
+if (rejets && rejets === liste.length) process.exit(5);
 if (rejets) process.exit(4);

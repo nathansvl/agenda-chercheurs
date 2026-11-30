@@ -120,10 +120,14 @@ def lire_fiche(poli, chemin):
     externe = bloc(h, r'<a href="([^"]+)"[^>]*class="manif-btn"')
     texte = nettoyer(corps)
     en_ligne = 'fa-laptop' in chip_lieu or badge.lower() in ('en ligne', 'uniquement en ligne', 'exclusivement en ligne')
+    # 30/11/2026 (C9) : ville et en_ligne viennent de la même condition (une adresse écrite). En ligne avec une adresse :
+    # hybride, la ville est gardée et la visio notée ; en ligne sans adresse : pas de ville, et en_ligne vrai.
+    hybride = en_ligne and bool(adresse)
+    en_ligne = en_ligne and not adresse
     num = re.search(r'/(\d+)-', chemin).group(1)
     e = {'id': f'univ-droit-{num}', 'titre': titre, 'type': type_de(libelle, titre), 'lien': BASE + chemin, 'source_url': BASE + chemin,
          'source': 'univ-droit', 'verifie_par': 'univ-droit', 'lieu': adresse, 'ville': '' if en_ligne else ville, 'pays': 'FR',
-         'en_ligne': en_ligne and not adresse, 'langue': 'fr', 'intervenants': intervenants,
+         'en_ligne': en_ligne, 'langue': 'fr', 'intervenants': intervenants,
          'resume': deux_phrases(resume_site or texte), 'disciplines': list(dict.fromkeys(specialites))[:6] or ['Droit'],
          'themes': list(dict.fromkeys(themes))[:8], 'verifie_le': time.strftime('%Y-%m-%d'),
          'texte_source': '\n'.join(filter(None, [libelle, titre, sous_titre, badge, adresse, ville, intervenants, externe, resume_site, texte]))[:8000]}
@@ -132,6 +136,7 @@ def lire_fiche(poli, chemin):
         if (adresse.endswith(nom) or ville.endswith(', ' + nom)) and code != 'FR': e['pays'] = code
     e['ville'] = '' if en_ligne else ville_propre(adresse, ville)
     if 'sur place et en ligne' in badge.lower(): e['visio'] = True; e['visio_citation'] = badge
+    elif hybride: e['visio'] = True
     if debut:
         e['date'] = '-'.join(debut.group(1, 2, 3))
         if debut.group(4) and debut.group(4, 5) != ('00', '00'): e['heure'] = f'{debut.group(4)}:{debut.group(5)}'

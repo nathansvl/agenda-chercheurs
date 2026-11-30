@@ -6,6 +6,8 @@
 # Budget (30/11/2026, R03 et R11) : 30 $ par mois pour les thèmes (BUDGET_THEMES_USD), dans le plafond commun de 50 $ par mois
 # de toutes les tâches qui appellent l'API (BUDGET_IA_USD, collecte/budget.mjs), étiquetage et accès compris ; arrêt automatique.
 # Un lot n'est marqué fait que si la recherche a vraiment tourné et que sa relecture a abouti (R10) ; sinon il repart en file.
+# 30/11/2026 (C1) : secrets de la base et clé API posés seulement sur les étapes qui en ont besoin, et chaque claude -p tourne
+# dans un environnement minimal (collecte/claude-isole.sh), sans le mot de passe ni l'adresse de la base.
 name: ia-themes
 on:
   # Deux créneaux par heure : GitHub saute souvent des déclenchements programmés (un seul passage entre 13 h et 21 h le 29/11).
@@ -14,10 +16,6 @@ on:
 concurrency: { group: ia-themes, cancel-in-progress: false }
 permissions: { contents: read }
 env:
-  ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
-  DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
-  DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
-  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
   BUDGET_IA_USD: '50'
   BUDGET_THEMES_USD: '30'
   POSTE_IA: themes
@@ -32,6 +30,10 @@ jobs:
       - run: npm ci
       - id: lot
         name: Thèmes en attente (et budget du mois)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
         run: |
           set +e; node collecte/themes.mjs lister travail/zone-themes; r=$?; set -e
           if [ $r -eq 0 ]; then echo "a_faire=1" >> "$GITHUB_OUTPUT"; elif [ $r -eq 2 ]; then echo "a_faire=0" >> "$GITHUB_OUTPUT"; else exit $r; fi
@@ -39,18 +41,37 @@ jobs:
         run: npm install -g @anthropic-ai/claude-code
       - if: steps.lot.outputs.a_faire == '1'
         name: Recherche web sur les thèmes (Sonnet 5.5)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           d=travail/zone-themes
-          (cd "$d" && claude -p "$(cat ../../collecte/consignes-themes.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 70 --output-format json > cout.json; node -e "const j=require('./cout.json');console.log('tours', j.num_turns, 'erreur', j.is_error, j.subtype);console.log(String(j.result||'').slice(-1500))") || true
+          (cd "$d" && bash "$GITHUB_WORKSPACE/collecte/claude-isole.sh" -p "$(cat ../../collecte/consignes-themes.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 70 --output-format json > cout.json; node -e "const j=require('./cout.json');console.log('tours', j.num_turns, 'erreur', j.is_error, j.subtype);console.log(String(j.result||'').slice(-1500))") || true
           node collecte/budget.mjs noter themes-recherche "$d/cout.json" || true
           ls -la "$d"
           [ -s "$d/sources.json" ] && node -e "const f='$d/sources.json',s=require('./'+f);require('fs').writeFileSync(f,JSON.stringify(s.map(x=>({...x,decouverte_par:'recherche-themes'}))))" && node collecte/relire-sources.mjs --ajouter "$d/sources.json" || true
       - if: ${{ !cancelled() && steps.lot.outputs.a_faire == '1' }}
         name: Relecture par Opus 5.5 et publication
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: bash collecte/verifier-publier.sh travail
       - if: ${{ !cancelled() && steps.lot.outputs.a_faire == '1' }}
         name: Étiquettes de tri, puis prix, jauge et visio
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: npx tsx collecte/etiqueter.ts && npx tsx collecte/acces.ts
       - if: ${{ always() && steps.lot.outputs.a_faire == '1' }}
         name: Lot marqué fait, ou remis en file si la recherche ou la relecture n'a pas abouti
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
         run: node collecte/themes.mjs marquer travail/zone-themes

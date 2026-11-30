@@ -68,16 +68,22 @@ def lire_annonce(poli, chemin):
     corps = nettoyer(corps.group(1)) if corps else ''
     lien = re.search(r'field--name-field-announcement-url.*?<a href="([^"]+)"', h, re.S)
     en_ligne = bool(re.search(r'(?i)^(online|virtual|zoom)$', ville or pays_nom)) or bool(re.search(r'(?i)\b(virtual|online) (event|symposium|conference|workshop|seminar|lecture|talk)\b', titre))
+    # 30/11/2026 (C9) : ville et en_ligne viennent de la même condition. « Online » écrit à la place de la ville n'est pas une
+    # ville ; un événement annoncé en ligne qui donne une vraie ville est hybride : on garde la ville et on note la visio.
+    if re.search(r'(?i)^(online|virtual|zoom)$', ville): ville = ''
+    hybride = en_ligne and bool(ville)
+    en_ligne = en_ligne and not ville
     num = re.search(r'/announcements/(\d+)/', chemin).group(1)
     e = {
         'id': f'hnet-{num}', 'titre': titre, 'date': jours[0], 'lien': BASE + chemin, 'source_url': BASE + chemin,
         'source': 'hnet', 'verifie_par': 'hnet', 'ville': '' if en_ligne else ville,
-        'pays': PAYS_EN.get(pays_nom, '??'), 'lieu': '', 'en_ligne': en_ligne and not ville, 'langue': 'en', 'resume': deux_phrases(corps),
+        'pays': PAYS_EN.get(pays_nom, '??'), 'lieu': '', 'en_ligne': en_ligne, 'langue': 'en', 'resume': deux_phrases(corps),
         'disciplines': sujets, 'verifie_le': time.strftime('%Y-%m-%d'),
         'texte_source': '\n'.join(filter(None, [genre, titre, ' - '.join(jours), ', '.join(filter(None, [ville, pays_nom])), ', '.join(sujets),
                                                 lien.group(1) if lien else '', corps]))[:8000],
     }
     if len(jours) > 1 and jours[-1] != jours[0]: e['date_fin'] = jours[-1]
+    if hybride: e['visio'] = True
     if genre == 'Call for Papers':
         # Pour un appel, la « Date » de H-Net est tantôt celle du colloque, tantôt la période de dépôt : on ne garde
         # l'appel que si sa date limite est écrite dans le texte (« Deadline: 15 March 2027 »).

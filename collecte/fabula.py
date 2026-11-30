@@ -136,9 +136,13 @@ def lire_fiche(poli, num, info, limite):
     mode = evt.get('eventAttendanceMode', '')
     en_ligne = bool(carte.get('enligne')) or 'OnlineEventAttendanceMode' in mode or (lieu.lower() in ('en ligne', 'online'))
     hybride = 'MixedEventAttendanceMode' in mode or ligne_titre and not en_ligne
+    # 30/11/2026 (C9) : ville et en_ligne viennent de la même condition (une adresse écrite). En ligne avec une adresse :
+    # hybride, la ville est gardée et la visio notée ; en ligne sans adresse : pas de ville, et en_ligne vrai.
+    if en_ligne and adresse: hybride = True
+    en_ligne = en_ligne and not adresse
     e = {'id': f'fabula-{num}', 'titre': titre, 'lien': url, 'source_url': url, 'source': 'fabula', 'verifie_par': 'fabula',
-         'lieu': '' if lieu.lower() in ('en ligne', 'online') else lieu, 'ville': '' if en_ligne and not adresse else ville,
-         'pays': pays, 'en_ligne': en_ligne and not ville, 'langue': 'fr', 'resume': deux_phrases(texte),
+         'lieu': '' if lieu.lower() in ('en ligne', 'online') else lieu, 'ville': '' if en_ligne else ville,
+         'pays': pays, 'en_ligne': en_ligne, 'langue': 'fr', 'resume': deux_phrases(texte),
          'disciplines': ['Lettres'], 'verifie_le': time.strftime('%Y-%m-%d'),
          'texte_source': '\n'.join(filter(None, [titre, lieu, adresse, responsable and 'Responsable : ' + responsable, reference, texte]))[:8000]}
     if carte.get('lat') is not None and pays != 'FR': e['lat'], e['lon'] = carte['lat'], carte['lon']

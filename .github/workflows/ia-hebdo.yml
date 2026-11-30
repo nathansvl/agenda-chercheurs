@@ -10,6 +10,9 @@
 # Aucune étape ne voit de profil : elles reçoivent des mots et des noms seuls.
 # 30/11/2026 (R03) : plafond mensuel commun à toutes les tâches qui appellent l'API (collecte/budget.mjs, 50 $ dont 30 $ pour
 # les thèmes, règle de Nathan) : vérifié avant chaque appel, coût de chaque appel noté dans app.depenses_ia (postes hebdo-*).
+# 30/11/2026 (C1) : les secrets de la base et la clé API ne sont plus posés pour toute la tâche, mais seulement sur les étapes
+# qui en ont besoin (pas sur npm ci ni sur l'installation de claude), et chaque claude -p tourne dans un environnement
+# minimal (collecte/claude-isole.sh) : un agent qui lit une page piégée ne voit ni le mot de passe ni l'adresse de la base.
 name: ia-hebdo
 on:
   schedule: [{ cron: '0 2 * * 0' }]
@@ -19,10 +22,6 @@ on:
 concurrency: { group: ia-hebdo, cancel-in-progress: false }
 permissions: { contents: read }
 env:
-  ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
-  DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
-  DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
-  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
   BUDGET_IA_USD: '50'
   BUDGET_THEMES_USD: '30'
   POSTE_IA: hebdo
@@ -42,16 +41,30 @@ jobs:
         env: { DEMANDE: '${{ inputs.zones }}' }
         run: echo "zones=$(node collecte/plan-zones.mjs "${DEMANDE:-auto}")" >> "$GITHUB_OUTPUT"
       - name: Ponts (nouveaux sujets seulement)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           mkdir -p travail && node collecte/ponts.mjs lister travail/sujets.json
           if [ "$(tr -d ' \n' < travail/sujets.json)" != "[]" ] && node collecte/budget.mjs reste hebdo; then
-            (cd travail && claude -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20 --output-format json > cout-ponts.json) || true
+            (cd travail && bash "$GITHUB_WORKSPACE/collecte/claude-isole.sh" -p "$(cat ../collecte/consignes-ponts.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write" --max-turns 20 --output-format json > cout-ponts.json) || true
             node collecte/budget.mjs noter hebdo-ponts travail/cout-ponts.json || true
             [ -s travail/ponts.json ] && node collecte/ponts.mjs importer travail/ponts.json || true
           fi
       - name: Signalements versés dans les sources (021)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
         run: node collecte/signalements.mjs
       - name: Relecture des sources connues, sans IA ; extraction des seules nouveautés
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           mkdir -p travail/zone-sources
           node collecte/relire-sources.mjs travail/zone-sources/pages.json
@@ -62,16 +75,26 @@ jobs:
           else echo "Aucune source n'a changé : rien à faire lire à l'IA cette semaine."; fi
       - name: Personnes suivies
         if: ${{ !cancelled() }}
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           d=travail/zone-noms; mkdir -p "$d"
           ZONE="" node collecte/cibles.mjs "$d/cibles.json"
           if ! node -e "process.exit(require('./$d/cibles.json').noms.length ? 0 : 1)"; then echo "Aucun nom suivi."
           elif node collecte/budget.mjs reste hebdo; then
-            (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json) || true
+            (cd "$d" && bash "$GITHUB_WORKSPACE/collecte/claude-isole.sh" -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json) || true
             node collecte/budget.mjs noter hebdo-noms "$d/cout.json" || true
           fi
       - name: Relecture par Opus 5.5 et publication
         if: ${{ !cancelled() }}
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: bash collecte/verifier-publier.sh travail
 
   decouverte:
@@ -92,14 +115,23 @@ jobs:
       - name: Recherche de sources et d'événements (${{ matrix.zone }})
         env:
           ZONE: ${{ matrix.zone }}
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           d=travail/zone-x; mkdir -p "$d"
           node collecte/budget.mjs reste hebdo || exit 0
           node collecte/cibles.mjs "$d/cibles.json"
-          (cd "$d" && claude -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json) || true
+          (cd "$d" && bash "$GITHUB_WORKSPACE/collecte/claude-isole.sh" -p "$(cat ../../collecte/consignes-recherche.md)" --model claude-sonnet-5-5 --allowedTools "Read,Write,WebSearch,WebFetch" --max-turns 60 --output-format json > cout.json) || true
           node collecte/budget.mjs noter hebdo-decouverte "$d/cout.json" || true
           [ -s "$d/sources.json" ] && node collecte/relire-sources.mjs --ajouter "$d/sources.json" || true
       - name: Relecture par Opus 5.5 et publication
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: bash collecte/verifier-publier.sh travail
 
   # Une seule fois, après toutes les zones (R23) : quatre zones qui finissaient ensemble payaient quatre fois les mêmes événements.
@@ -114,4 +146,9 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - name: Étiquettes de tri, puis prix, jauge et visio (citations vérifiées), nouveaux événements seulement
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: npx tsx collecte/etiqueter.ts && npx tsx collecte/acces.ts
