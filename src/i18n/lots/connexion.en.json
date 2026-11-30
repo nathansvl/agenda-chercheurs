@@ -1,0 +1,16 @@
+{
+  "connexion.aide": "A code by email to sign in, no password.",
+  "connexion.expire": "This code has expired. Request a new one below.",
+  "connexion.trop": "Too many requests. Wait a quarter of an hour, then try again.",
+  "connexion.code.titre": "Enter the code from the email",
+  "connexion.code.texte": "A 6-digit code has just been sent to {email}. It is valid for {minutes} minutes.",
+  "connexion.code.champ": "6-digit code",
+  "connexion.code.bouton": "Sign in",
+  "connexion.code.faux": "This code does not match. Check it and try again.",
+  "connexion.code.perime": "This code has expired, has already been used or was mistyped 5 times. Request a new code below.",
+  "connexion.code.trop": "Too many attempts. Wait a quarter of an hour, then try again.",
+  "connexion.code.rien": "Nothing after a few minutes? Check your spam folder.",
+  "connexion.code.renvoyer": "Get a new code",
+  "mail.code.objet": "{code} is your sign-in code for {nom}",
+  "mail.code.texte": "Hello,\n\nHere is your code to sign in to {nom}:\n\n{code}\n\nEnter it on the page that opened after you gave your address. It is valid for {minutes} minutes and works only once. Do not share it with anyone.\n\nIf you did not ask for it, simply ignore this email: without this code, nobody can get into your account."
+}

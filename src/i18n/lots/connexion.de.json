@@ -1,0 +1,16 @@
+{
+  "connexion.aide": "Ein Code per E-Mail zum Anmelden, ohne Passwort.",
+  "connexion.expire": "Dieser Code ist abgelaufen. Fordere unten einen neuen an.",
+  "connexion.trop": "Zu viele Anfragen. Warte eine Viertelstunde und versuche es dann noch einmal.",
+  "connexion.code.titre": "Gib den Code aus der E-Mail ein",
+  "connexion.code.texte": "Ein 6-stelliger Code wurde gerade an {email} geschickt. Er ist {minutes} Minuten gültig.",
+  "connexion.code.champ": "6-stelliger Code",
+  "connexion.code.bouton": "Anmelden",
+  "connexion.code.faux": "Dieser Code stimmt nicht. Prüfe ihn und versuche es noch einmal.",
+  "connexion.code.perime": "Dieser Code ist abgelaufen, wurde schon benutzt oder 5 Mal falsch eingegeben. Fordere unten einen neuen Code an.",
+  "connexion.code.trop": "Zu viele Versuche. Warte eine Viertelstunde und versuche es dann noch einmal.",
+  "connexion.code.rien": "Nach ein paar Minuten nichts angekommen? Schau im Spam-Ordner nach.",
+  "connexion.code.renvoyer": "Neuen Code erhalten",
+  "mail.code.objet": "{code} ist dein Anmeldecode für {nom}",
+  "mail.code.texte": "Hallo,\n\nhier ist dein Code, um dich bei {nom} anzumelden:\n\n{code}\n\nGib ihn auf der Seite ein, die sich nach der Eingabe deiner Adresse geöffnet hat. Er ist {minutes} Minuten gültig und funktioniert nur einmal. Gib ihn niemandem weiter.\n\nWenn du nichts angefordert hast, ignoriere diese E-Mail einfach: Ohne diesen Code kann niemand auf dein Konto zugreifen."
+}

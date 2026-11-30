@@ -2,10 +2,13 @@
 import Page from '../layouts/Page.astro';
 import { pool } from '../lib/db';
 import { jourMois } from '../i18n';
+import { CODE_MINUTES } from '../lib/code-connexion';
 const { t, user, langue } = Astro.locals;
 if (user) return Astro.redirect('/agenda');
 const envoye = Astro.url.searchParams.get('envoye');
 const codeFaux = Astro.url.searchParams.has('code-faux');
+const codePerime = Astro.url.searchParams.has('code-perime');
+const codeTrop = Astro.url.searchParams.has('code-trop');
 const erreur = Astro.url.searchParams.has('erreur');
 const expire = Astro.url.searchParams.has('lien-expire') || Astro.url.searchParams.has('error');
 const supprime = Astro.url.searchParams.has('supprime');
@@ -34,21 +37,32 @@ if (!envoye) {
 <Page>
   {envoye ? (
     <>
-      <h1 tabindex="-1" data-focus>{t('accueil.envoye.titre')}</h1>
+      {/* Connexion par code (30/11/2026, demande de Nathan) : le mail ne contient que le code, cet écran sert à le taper.
+          Pensé pour tous les téléphones : clavier numérique (inputmode), code proposé par le clavier (one-time-code),
+          code collé avec des espaces ou un tiret accepté, envoi tout seul au 6e chiffre. */}
+      <h1>{t('connexion.code.titre')}</h1>
       {/* A41 : l'adresse dans sa propre boîte, qui passe à la ligne n'importe où si elle est longue. */}
-      <p class="chapeau">{t('accueil.envoye.texte').split('{email}').map((x, i) => <>{i > 0 && <span class="adresse-envoyee">{envoye}</span>}{x}</>)}</p>
-      <p class="note">{t('accueil.envoye.rien')} <a href="/">{t('accueil.recommencer')}</a></p>
-      {/* Code à 6 chiffres (025) : se connecter sur cet appareil quand le mail est lu sur un autre. */}
-      <form class="code-connexion" method="post" action="/connexion-code">
-        <h2>{t('accueil.code.titre')}</h2>
-        {codeFaux && <p class="message erreur" role="alert">{t('accueil.code.faux')}</p>}
-        <label for="code">{t('accueil.code.aide')}</label>
+      <p class="chapeau">{t('connexion.code.texte', { minutes: CODE_MINUTES }).split('{email}').map((x, i) => <>{i > 0 && <span class="adresse-envoyee">{envoye}</span>}{x}</>)}</p>
+      <form class="code-connexion" method="post" action="/connexion-code" data-code-form>
+        {codeFaux && <p class="message erreur" role="alert">{t('connexion.code.faux')}</p>}
+        {codePerime && <p class="message erreur" role="alert">{t('connexion.code.perime')}</p>}
+        {codeTrop && <p class="message erreur" role="alert">{t('connexion.code.trop')}</p>}
+        <label class="champ" for="code">{t('connexion.code.champ')}</label>
         <div class="code-ligne">
-          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
+          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 \-]{6,9}" maxlength="9"
+            autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required data-focus data-code>
           <input type="hidden" name="email" value={envoye}>
-          <button type="submit" class="bouton">{t('accueil.code.bouton')}</button>
+          <button type="submit" class="bouton" data-attente={t('aide.envoi_en_cours')}>{t('connexion.code.bouton')}</button>
         </div>
       </form>
+      <div class="code-autres">
+        <p class="note">{t('connexion.code.rien')}</p>
+        <form method="post" action="/connexion" class="code-renvoyer">
+          <input type="hidden" name="email" value={envoye}>
+          <button type="submit" class="bouton discret">{t('connexion.code.renvoyer')}</button>
+          <a href="/">{t('accueil.recommencer')}</a>
+        </form>
+      </div>
     </>
   ) : (
     <>
@@ -61,8 +75,8 @@ if (!envoye) {
         ))}
       </ol>
       {erreur && <p class="message erreur" role="alert">{t('accueil.erreur')}</p>}
-      {expire && <p class="message erreur" role="alert">{t('accueil.lien_expire')}</p>}
-      {trop && <p class="message erreur" role="alert">{t('accueil.trop_de_liens')}</p>}
+      {expire && <p class="message erreur" role="alert">{t('connexion.expire')}</p>}
+      {trop && <p class="message erreur" role="alert">{t('connexion.trop')}</p>}
       {supprime && <p class="message ok" role="status">{t('accueil.supprime')}</p>}
       <form method="post" action="/connexion" class="form-accueil">
         <label class="champ" for="email">{t('accueil.email')}</label>
@@ -70,7 +84,7 @@ if (!envoye) {
           <input id="email" name="email" type="email" autocomplete="email" required inputmode="email" aria-describedby="aide-email">
           <button class="bouton" type="submit" data-attente={t('aide.envoi_en_cours')}>{t('accueil2.bouton')}</button>
         </div>
-        <p class="aide" id="aide-email">{t('accueil2.aide')}</p>
+        <p class="aide" id="aide-email">{t('connexion.aide')}</p>
       </form>
 
       {exemples.length > 0 && (
@@ -102,6 +116,22 @@ if (!envoye) {
     </>
   )}
 </Page>
+<script>
+  // Code de connexion (30/11/2026) : seuls les chiffres comptent, quel que soit le téléphone ou la façon de saisir
+  // (frappe, code proposé par le clavier, copier-coller « 123 456 » ou « Code : 123456 »). Au 6e chiffre, envoi tout seul, une fois.
+  const champ = document.querySelector<HTMLInputElement>('[data-code]');
+  const form = document.querySelector<HTMLFormElement>('[data-code-form]');
+  if (champ && form) {
+    let parti = false;
+    const envoyer = () => { if (!parti && champ.value.length === 6) { parti = true; form.requestSubmit ? form.requestSubmit() : form.submit(); } };
+    const garder = (texte: string) => { champ.value = (texte.match(/\d{6}/)?.[0] ?? texte.replace(/\D/g, '')).slice(0, 6); };
+    champ.pattern = '[0-9]{6}';
+    champ.maxLength = 6;
+    champ.addEventListener('paste', e => { const x = e.clipboardData?.getData('text'); if (x) { e.preventDefault(); garder(x); envoyer(); } });
+    champ.addEventListener('input', () => { garder(champ.value); envoyer(); });
+    form.addEventListener('submit', () => { parti = true; });
+  }
+</script>
 <style>
   .etapes-accueil { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 12px; max-inline-size: 620px; }
   .etapes-accueil li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: center; }
@@ -114,4 +144,13 @@ if (!envoye) {
   .ligne-accueil .bouton { margin: 0; }
   .apercu { margin-block-start: 48px; }
   .couverture { margin-block-start: 24px; color: var(--gris); font-size: .9375rem; }
+  /* Écran du code (30/11/2026) : c'est désormais l'écran principal, plus un encart sous un trait. Angles droits. */
+  .code-connexion { margin-block-start: 24px; padding: 0; border: 0; max-inline-size: 520px; }
+  .code-connexion .code-ligne { margin-block-start: 8px; }
+  .code-connexion .code-ligne > * { block-size: 56px; box-sizing: border-box; border-radius: 0; }
+  /* 16 px au moins : en dessous, Safari sur iPhone zoome sur le champ. Chiffres de même largeur pour un code bien aligné. */
+  .code-connexion #code { margin: 0; font-size: max(1.5rem, 16px); font-variant-numeric: tabular-nums; min-inline-size: 0; }
+  .code-autres { margin-block-start: 28px; max-inline-size: 520px; }
+  .code-renvoyer { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-block-start: 8px; }
+  .code-renvoyer .bouton { margin: 0; }
 </style>

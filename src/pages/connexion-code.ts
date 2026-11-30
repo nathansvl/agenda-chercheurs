@@ -1,8 +1,6 @@
-// Connexion par le code à 6 chiffres du mail (025), pour se connecter sur un autre appareil que celui qui lit le mail.
+// Connexion par le code à 6 chiffres reçu par mail (025 ; seul moyen de connexion depuis le 30/11/2026, demande de Nathan).
 import type { APIRoute } from 'astro';
-import crypto from 'node:crypto';
-import { pool } from '../lib/db';
-import { lienDuCode } from '../lib/code-connexion';
+import { autoriserConnexion, ipDe, verifierCode } from '../lib/code-connexion';
 
 export const POST: APIRoute = async (ctx) => {
   const f = await ctx.request.formData();
@@ -10,10 +8,11 @@ export const POST: APIRoute = async (ctx) => {
   const code = String(f.get('code') ?? '').slice(0, 20);
   const retour = '/?envoye=' + encodeURIComponent(email);
   if (!email) return ctx.redirect('/');
-  // 5 essais par adresse en 15 minutes : un code à 6 chiffres ne se devine pas ainsi.
-  const cle = 'code:' + crypto.createHash('sha256').update(email).digest('hex');
-  const permis = (await pool('role_app').query("select app.autoriser($1, 5, interval '15 minutes') ok", [cle])).rows[0].ok;
-  if (!permis) return ctx.redirect('/?trop');
-  const lien = await lienDuCode(email, code);
-  return ctx.redirect(lien ?? retour + '&code-faux');
+  // R05 (30/11/2026) : limites par IP, par adresse et globale ; les échecs sont aussi comptés sur le code lui-même (R01).
+  let ip: string | undefined;
+  try { ip = ctx.clientAddress; } catch {}
+  if (!(await autoriserConnexion('code', email, ipDe(ctx.request, ip)))) return ctx.redirect(retour + '&code-trop');
+  const v = await verifierCode(email, code);
+  if ('lien' in v) return ctx.redirect(v.lien);
+  return ctx.redirect(retour + (v.etat === 'faux' ? '&code-faux' : '&code-perime'));
 };

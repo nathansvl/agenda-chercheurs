@@ -138,7 +138,8 @@ const nav = user
             <li><a href="/signaler">{t('nav.signaler')}</a></li>
             <li><a href="/organisateurs">{t('nav.organisateurs')}</a></li>
             <li><a href="/nouveautes">{t('pied.version', { v: VERSION })}</a></li>
-            {user && <li><a href="/deconnexion">{t('nav.deconnexion')}</a></li>}
+            {/* R21 (30/11/2026) : déconnexion en POST, un lien d'un autre site ne déconnecte plus. */}
+            {user && <li><form class="form-deconnexion" method="post" action="/deconnexion"><button type="submit">{t('nav.deconnexion')}</button></form></li>}
           </ul>
         </nav>
         <section class="soutenir" aria-labelledby="pied-soutenir">
@@ -162,3 +163,14 @@ const nav = user
   <script is:inline>document.querySelector('[data-focus]')?.focus();</script>
 </body>
 </html>
+<style>
+  /* R21 : le bouton de déconnexion a l'allure des autres liens du pied de page, cibles tactiles comprises (A06). */
+  .form-deconnexion { margin: 0; }
+  .form-deconnexion button {
+    appearance: none; background: none; border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 5px 0;
+    font: inherit; color: var(--encre); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+    cursor: pointer; min-block-size: 24px; inline-size: auto;
+  }
+  .form-deconnexion button:hover { text-decoration-thickness: 3px; }
+  @media (pointer: coarse) { .form-deconnexion button { display: inline-flex; align-items: center; min-block-size: 44px; padding-block: 0; } }
+</style>

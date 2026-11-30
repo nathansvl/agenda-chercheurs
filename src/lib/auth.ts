@@ -1,15 +1,14 @@
-// Connexion par lien unique envoyé par mail (S1) : aucun mot de passe.
+// Connexion sans mot de passe (S1). Depuis le 30/11/2026 (demande de Nathan), le mail ne contient qu'un code à 6 chiffres :
+// le lien magique de Better Auth reste le mécanisme interne qui ouvre la session, mais il n'est jamais envoyé (code-connexion.ts).
 import { betterAuth } from 'better-auth';
 import { magicLink } from 'better-auth/plugins';
 import { pool } from './db';
 import { envoyer } from './mail';
 import { NOM } from './marque';
-import { creerCode } from './code-connexion';
+import { creerCode, limiteLarge, CODE_MINUTES } from './code-connexion';
 import { traduire, LANGUES, type Langue } from '../i18n';
 
 const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
-// Tests locaux à plusieurs testeurs simultanés : limite élargie, seulement si la variable est posée et le site en http local.
-const limiteLarge = env('AUTH_LIMITE_LOCALE') === 'large' && (env('BETTER_AUTH_URL') ?? '').startsWith('http://localhost');
 
 export const auth = betterAuth({
   appName: NOM,
@@ -30,16 +29,18 @@ export const auth = betterAuth({
   },
   plugins: [
     magicLink({
-      expiresIn: 15 * 60,
+      expiresIn: CODE_MINUTES * 60,
       storeToken: 'hashed',
       rateLimit: { window: 60, max: limiteLarge ? 100 : 3 },
       async sendMagicLink({ email, url, metadata }) {
         const l = (LANGUES as readonly string[]).includes(metadata?.langue) ? (metadata!.langue as Langue) : 'fr';
         const t = traduire(l);
+        // Le code dans l'objet : il se lit dans la notification du téléphone et les claviers le proposent (one-time-code).
+        const code = await creerCode(email, url);
         await envoyer({
           a: email,
-          objet: t('mail.lien.objet', { nom: NOM }),
-          texte: t('mail.lien.texte', { nom: NOM, url, code: await creerCode(email, url) }),
+          objet: t('mail.code.objet', { nom: NOM, code }),
+          texte: t('mail.code.texte', { nom: NOM, code, minutes: CODE_MINUTES }),
         });
       },
     }),

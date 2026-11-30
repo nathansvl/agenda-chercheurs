@@ -4,6 +4,8 @@ import path from 'node:path';
 import { NOM } from './marque';
 
 const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
+// R38 (30/11/2026) : délai maximal de chaque appel à Google, pour qu'une page de connexion ne tourne pas sans fin.
+const DELAI_GOOGLE_MS = 8000;
 
 export type Mail = { a: string; objet: string; texte: string; html?: string };
 
@@ -25,6 +27,7 @@ function encoder(m: Mail) {
 async function jetonGmail() {
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
+    signal: AbortSignal.timeout(DELAI_GOOGLE_MS),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: env('GMAIL_CLIENT_ID')!, client_secret: env('GMAIL_CLIENT_SECRET')!,
@@ -46,6 +49,7 @@ export async function envoyer(m: Mail) {
   }
   const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST',
+    signal: AbortSignal.timeout(DELAI_GOOGLE_MS),
     headers: { Authorization: `Bearer ${await jetonGmail()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ raw: encoder(m) }),
   });

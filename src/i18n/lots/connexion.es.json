@@ -1,0 +1,16 @@
+{
+  "connexion.aide": "Un código por correo para entrar, sin contraseña.",
+  "connexion.expire": "Este código ha caducado. Pide otro aquí abajo.",
+  "connexion.trop": "Demasiadas solicitudes. Espera un cuarto de hora y vuelve a intentarlo.",
+  "connexion.code.titre": "Escribe el código recibido por correo",
+  "connexion.code.texte": "Acabamos de enviar un código de 6 cifras a {email}. Es válido durante {minutes} minutos.",
+  "connexion.code.champ": "Código de 6 cifras",
+  "connexion.code.bouton": "Entrar",
+  "connexion.code.faux": "Este código no coincide. Compruébalo y vuelve a intentarlo.",
+  "connexion.code.perime": "Este código ha caducado, ya se ha usado o se ha escrito mal 5 veces. Pide un código nuevo aquí abajo.",
+  "connexion.code.trop": "Demasiados intentos. Espera un cuarto de hora y vuelve a intentarlo.",
+  "connexion.code.rien": "¿No has recibido nada tras unos minutos? Mira en la carpeta de spam.",
+  "connexion.code.renvoyer": "Recibir un código nuevo",
+  "mail.code.objet": "{code} es tu código de acceso a {nom}",
+  "mail.code.texte": "Hola:\n\nAquí tienes tu código para entrar en {nom}:\n\n{code}\n\nEscríbelo en la página que se abrió después de indicar tu dirección. Es válido durante {minutes} minutos y solo funciona una vez. No se lo des a nadie.\n\nSi no has pedido nada, ignora este correo: sin este código, nadie puede entrar en tu cuenta."
+}

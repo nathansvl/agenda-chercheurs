@@ -1,0 +1,16 @@
+{
+  "connexion.aide": "Un code par mail pour entrer, sans mot de passe.",
+  "connexion.expire": "Ce code a expiré. Demande-en un nouveau ci-dessous.",
+  "connexion.trop": "Trop de demandes. Attends un quart d'heure, puis réessaie.",
+  "connexion.code.titre": "Tape le code reçu par mail",
+  "connexion.code.texte": "Un code à 6 chiffres vient de partir vers {email}. Il est valable {minutes} minutes.",
+  "connexion.code.champ": "Code à 6 chiffres",
+  "connexion.code.bouton": "Me connecter",
+  "connexion.code.faux": "Ce code ne correspond pas. Vérifie-le et réessaie.",
+  "connexion.code.perime": "Ce code a expiré, a déjà servi ou a été mal tapé 5 fois. Demande un nouveau code ci-dessous.",
+  "connexion.code.trop": "Trop d'essais. Attends un quart d'heure, puis réessaie.",
+  "connexion.code.rien": "Rien reçu après quelques minutes ? Regarde dans les indésirables.",
+  "connexion.code.renvoyer": "Recevoir un nouveau code",
+  "mail.code.objet": "{code} est ton code de connexion à {nom}",
+  "mail.code.texte": "Bonjour,\n\nVoici ton code pour te connecter à {nom} :\n\n{code}\n\nTape-le sur la page ouverte après avoir donné ton adresse. Il est valable {minutes} minutes et ne sert qu'une fois. Ne le donne à personne.\n\nSi tu n'as rien demandé, ignore simplement ce mail : sans ce code, personne ne peut entrer sur ton compte."
+}
