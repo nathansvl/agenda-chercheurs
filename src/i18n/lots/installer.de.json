@@ -1,0 +1,12 @@
+{
+  "installer.titre": "Installiere Aux aguets als App.",
+  "installer.texte": "Ein Symbol auf deinem Startbildschirm, ohne Umweg über den Browser.",
+  "installer.bouton": "Installieren",
+  "installer.ios": "Tippe auf Teilen {partager} (manchmal im Menü ⋯), dann auf „Zum Home-Bildschirm“.",
+  "installer.menu": "Öffne das Browsermenü (⋮ oder ☰), dann „App installieren“ oder „Zum Startbildschirm hinzufügen“.",
+  "installer.partager": "Teilen",
+  "installer.fermer": "Installation nicht mehr vorschlagen",
+  "hors_ligne.titre": "Keine Verbindung",
+  "hors_ligne.texte": "Aux aguets braucht Internet, um deinen aktuellen Kalender anzuzeigen. Prüfe deine Verbindung und versuche es erneut.",
+  "hors_ligne.bouton": "Erneut versuchen"
+}

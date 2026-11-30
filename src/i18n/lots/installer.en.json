@@ -1,0 +1,12 @@
+{
+  "installer.titre": "Install Aux aguets as an app.",
+  "installer.texte": "An icon on your home screen, without going through the browser.",
+  "installer.bouton": "Install",
+  "installer.ios": "Tap Share {partager} (sometimes inside the ⋯ menu), then “Add to Home Screen”.",
+  "installer.menu": "Open the browser menu (⋮ or ☰), then “Install app” or “Add to Home screen”.",
+  "installer.partager": "Share",
+  "installer.fermer": "Don't suggest installing again",
+  "hors_ligne.titre": "No connection",
+  "hors_ligne.texte": "Aux aguets needs the internet to show your up-to-date calendar. Check your connection, then try again.",
+  "hors_ligne.bouton": "Try again"
+}

@@ -219,6 +219,21 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
     {passesOnb.length > 0 && <> {t('onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
     {' '}{t('onb2.reste_reglages')} <a href={passesOnb.length ? `/reglages#${ANCRE_ONB[passesOnb[0]]}` : '/reglages'}>{t('onb.ouvrir_reglages')}</a></p>}
+  {bienvenue && (
+    /* Invitation à installer l'application (30/11/2026), à la fin de l'accueil : public/installer.js choisit le mode
+       (bouton, iPhone et iPad, menu du navigateur) et ne montre rien si l'appli est installée ou a été refusée. */
+    <aside class="installer" data-installer hidden aria-labelledby="installer-titre">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1.5" width="8" height="13"/><path d="M7 12.5h2"/></svg>
+      <div>
+        <p><strong id="installer-titre">{t('installer.titre')}</strong> {t('installer.texte')}</p>
+        <p class="installer-action" data-mode="bouton" hidden><button type="button" class="bouton" data-installer-ok>{t('installer.bouton')}</button></p>
+        <p class="installer-action" data-mode="ios" hidden>{t('installer.ios').split('{partager}').map((morceau, i) => <>{i > 0 && <svg class="ico ico-partager" viewBox="0 0 16 16" role="img" aria-label={t('installer.partager')}><path d="M5.5 6H3.5v8.5h9V6h-2M8 10V1.5M5.5 4 8 1.5 10.5 4"/></svg>}{morceau}</>)}</p>
+        <p class="installer-action" data-mode="menu" hidden>{t('installer.menu')}</p>
+      </div>
+      <button type="button" class="installer-fermer" data-installer-fermer aria-label={t('installer.fermer')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </aside>
+  )}
+  <script is:inline src="/installer.js" defer data-hors-ligne-titre={t('hors_ligne.titre')} data-hors-ligne-texte={t('hors_ligne.texte')} data-hors-ligne-bouton={t('hors_ligne.bouton')}></script>
   <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre)}>
     {t('agenda2.filtres_actifs', { liste: [format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : '', typeFiltre ? t('type.' + typeFiltre) : ''].filter(Boolean).join(', ') })}
     {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null })}>{t('agenda2.retirer_filtres')}</a>
@@ -411,6 +426,16 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   .mail-semaine p { margin: 0; max-inline-size: 72ch; }
   .mail-semaine-fermer { inline-size: 40px; block-size: 40px; display: grid; place-items: center; padding: 0; margin: -6px 0 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
   .mail-semaine-fermer .ico { inline-size: 14px; block-size: 14px; }
+  /* Invitation à installer (30/11/2026) : même encart discret que le mail de la semaine, coins carrés. */
+  .installer { display: grid; grid-template-columns: 18px minmax(0, 1fr) 40px; gap: 10px; align-items: start; margin-block: 12px; padding: 12px 8px 12px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
+  .installer[hidden], .installer [hidden] { display: none; }
+  .installer > .ico { inline-size: 18px; block-size: 18px; margin-block-start: 3px; }
+  .installer p { margin: 0; max-inline-size: 72ch; }
+  .installer .installer-action { margin-block-start: 8px; }
+  .installer .bouton { margin: 0; min-block-size: 44px; border-radius: 0; }
+  .installer .ico-partager { display: inline-block; vertical-align: -2px; margin-inline: 2px; inline-size: 16px; block-size: 16px; stroke-linecap: square; stroke-linejoin: miter; }
+  .installer-fermer { inline-size: 40px; block-size: 40px; display: grid; place-items: center; padding: 0; margin: -6px 0 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
+  .installer-fermer .ico { inline-size: 14px; block-size: 14px; }
   .tri-sujets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px 4px; }
   .sujets-agenda { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
   .sujets-agenda a { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 6px 10px; background: var(--filet); color: var(--encre); font: 600 .875rem/1.2 var(--sans); text-decoration: none; max-inline-size: 100%; }
@@ -441,6 +466,8 @@ const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.cal
   .analyse-barre { margin-block-start: 24px; block-size: 6px; background: var(--filet); overflow: hidden; }
   .analyse-barre span { display: block; block-size: 100%; background: var(--encre); transform-origin: left; transform: scaleX(0); }
   html.analyse-en-cours { overflow: hidden; }
-  .analyse-yeux { color: var(--encre); margin-block-end: 20px; }
+  /* 30/11/2026 : les reflets des yeux prennent la couleur du papier, comme dans l'en-tête ; sans cela ils retombaient sur
+     le blanc par défaut, et en mode sombre (yeux #f0f0ec) les pupilles disparaissaient. */
+  .analyse-yeux { color: var(--encre); --logo-reflet: var(--papier); margin-block-end: 20px; }
   .analyse-yeux svg { inline-size: 96px; block-size: auto; display: block; }
 </style>
