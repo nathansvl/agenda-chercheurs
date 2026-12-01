@@ -8,7 +8,8 @@
    place qui reste, avec la même marge des deux côtés. L'espace venait du `padding-inline-end: 48px` de la grille, posé
    après la colonne de droite alors que celle de gauche touche le bord (mesuré : 48 px à 1680, 1920 et 2560). */
 
-.appli { --cote: 48px; --side: 264px; --col: 820px; }
+/* Colonne de gauche : 288 à 320 px selon l'écran (repères courants : Gmail 256, Material 360, panneaux de filtres 280 à 320), 01/12/2026, demande de Nathan. */
+.appli { --cote: 48px; --side: clamp(288px, 21vw, 320px); --col: 820px; }
 .appli svg { flex: none; }
 .bandeau-appli, .panneau-tete, .panneau-pied, .sujets-rangee, .types-rangee { display: none; }
 
@@ -131,7 +132,7 @@ html:not(.aa-js) .bouton-menu { display: none; }
      (plus aucune marge propre au bord droit). */
   .appli { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); column-gap: 0; align-items: start; }
   .appli > .panneau { grid-column: 1; grid-row: 1; position: sticky; inset-block-start: 0; block-size: 100vh; box-sizing: border-box; overflow-y: auto;
-    padding: 20px 16px; border-inline-end: 1px solid var(--filet); background: var(--papier); scrollbar-width: thin; }
+    padding: 20px 20px; border-inline-end: 1px solid var(--filet); background: var(--papier); scrollbar-width: thin; }
   .appli > .panneau .panneau-defile { min-block-size: 100%; }
   .appli > .panneau .panneau-outils { margin-block-start: auto; }
   .colonne-principale { grid-column: 2; grid-row: 1; justify-self: center; inline-size: 100%; box-sizing: border-box;
