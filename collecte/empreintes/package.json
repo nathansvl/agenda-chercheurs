@@ -1,0 +1,9 @@
+{
+  "name": "empreintes",
+  "private": true,
+  "type": "module",
+  "description": "Empreintes sémantiques des événements et des sujets (modèle local, sans API). Installé à part pour ne pas alourdir le site.",
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2"
+  }
+}

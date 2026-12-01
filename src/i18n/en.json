@@ -200,6 +200,7 @@
   "agenda.trouve.titre": "“{terme}” in the title",
   "agenda.trouve.resume": "“{terme}” in the abstract",
   "agenda.trouve.mots_cles": "“{terme}” in the announcement's keywords",
+  "agenda.trouve.sens": "Close to this topic in meaning (title and abstract)",
   "agenda.nom_rapproche": "matched with “{nom}” (different spelling)",
   "acces.gratuit": "Free",
   "acces.payant": "Paid",

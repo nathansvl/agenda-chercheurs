@@ -1,0 +1,32 @@
+# Tri par le sens (01/12/2026) : empreinte sémantique des sujets et des domaines nouvellement saisis, toutes les 30 minutes,
+# pour que le tri par le sens s'applique peu après l'enregistrement (en attendant, les règles mot à mot seules). Modèle libre
+# exécuté ici (collecte/empreintes, multilingual-e5-small), sans API, avec le rôle role_collecte : il ne reçoit que les textes
+# des sujets (app.sujets_a_empreinter), sans compte ni identifiant. Sort aussitôt s'il n'y a rien de neuf.
+# Les événements sont calculés par la collecte (collecte.yml), après l'étiquetage.
+name: empreintes
+on:
+  schedule: [{ cron: '8,38 * * * *' }]
+  workflow_dispatch:
+concurrency: { group: empreintes, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  sujets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+      HF_CACHE: hf-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: compte
+        run: echo "n=$(node collecte/empreintes/manquants.mjs)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: steps.compte.outputs.n != '0'
+        with: { path: hf-cache, key: hf-e5-small-v1 }
+      - if: steps.compte.outputs.n != '0'
+        run: npm ci --prefix collecte/empreintes --no-audit --no-fund && node collecte/empreintes/calculer.mjs --sujets
