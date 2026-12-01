@@ -647,38 +647,48 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         data-t-sujets={t('sujets_agenda.g_sujets')} data-t-personnes={t('sujets_agenda.g_personnes')} data-t-suivre={t('sujets_agenda.suivre')}></ul>
     </section>
     {/* Toujours rendue (cachée s'il n'y a qu'un type) : sans elle, une synchro sans rechargement ne pouvait plus la faire
-        revenir, et la rubrique disparaissait après « Tout afficher » (T1). */}
+        revenir, et la rubrique disparaissait après « Tout afficher » (T1).
+        01/12/2026 : rubriques secondaires repliables (<details>, ouvert par défaut pour les types) ; l'état d'ouverture
+        n'est pas recopié par la synchro (avis.js ne recopie que le contenu et quelques attributs), il reste celui choisi. */}
     {(
-      <section class="panneau-groupe" aria-labelledby="g-types" data-maj="groupe-types" hidden={typesListe.length < 2 && !typeFiltre}>
-        <h2 class="panneau-titre-groupe" id="g-types">{t('menu.g_types')}</h2>
+      <details class="panneau-groupe pli" id="pli-types" open data-maj="groupe-types" hidden={typesListe.length < 2 && !typeFiltre}>
+        <summary class="panneau-titre-groupe" id="g-types"><span>{t('menu.g_types')}</span><span class="pli-valeur" data-pli-valeur>{typeFiltre ? t('etiq.' + typeFiltre) : ''}</span></summary>
         <ul class="filtres-liste types-agenda" role="list" data-maj="types-agenda">
           <li><a href={lienType('')} data-nav-agenda data-type-cle="" aria-current={!typeFiltre ? 'true' : undefined}><span class="lib"><span>{t('agenda2.tous_types')}</span></span></a></li>
           {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}><span class="lib"><span>{t('etiq.' + x)}</span></span> <span class="nb-sujet">{n}</span></a></li>)}
         </ul>
-      </section>
+      </details>
     )}
+    {/* Une seule colonne (01/12/2026, retour de Nathan : « 2 sidebar c'est assez oppressant ») : le mois quitte la colonne
+        de droite et vient ici, en petit, rempli par public/colonne.js (liste seulement) ; les appels à préparer restent dans
+        leur rubrique de la liste. */}
+    <section class="panneau-groupe mini-mois-groupe" aria-labelledby="g-mois" hidden data-colonne data-langue={langue}
+      data-prec={t('colonne.prec')} data-suiv={t('colonne.suiv')} data-aller={t('colonne.aller')}>
+      <h2 class="panneau-titre-groupe" id="g-mois">{t('colonne.mois')}</h2>
+      <div class="mini-mois" data-mini-mois></div>
+    </section>
     <form class="panneau-filtres" id="filtres-agenda" method="get" action="/agenda" data-filtres>
       <input type="hidden" name="vue" value={vue} data-maj="filtre-vue">
       <input type="hidden" name="f" value="1">
       <input type="hidden" name="sujet" value={sujetFiltre?.libelle ?? ''} disabled={!sujetFiltre} data-maj="filtre-sujet">
       <input type="hidden" name="ecartes" value="1" disabled={!avecEcartes} data-maj="filtre-ecartes">
       <input type="hidden" name="type" value={typeFiltre} disabled={!typeFiltre} data-maj="filtre-type">
-      <fieldset class="panneau-groupe">
-        <legend class="panneau-titre-groupe">{t('menu.g_format')}</legend>
-        <div class="choix-panneau">
-          {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f}><span>{t('agenda.format.' + f)}</span></label>)}
-        </div>
-      </fieldset>
-      <fieldset class="panneau-groupe">
-        <legend class="panneau-titre-groupe">{t('menu.g_options')}</legend>
-        <div class="choix-panneau">
+      <details class="panneau-groupe pli" id="pli-format" open={format !== profil.format || undefined}>
+        <summary class="panneau-titre-groupe"><span>{t('menu.g_format')}</span><span class="pli-valeur" data-pli-valeur>{format !== profil.format ? t('agenda.format.' + format) : ''}</span></summary>
+        <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_format')}</legend>
+          {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label data-format-choix={f}><input type="radio" name="format" value={f} checked={format === f}><span>{t('agenda.format.' + f)}</span></label>)}
+        </fieldset>
+      </details>
+      <details class="panneau-groupe pli" id="pli-options" open={gratuit || avecLoin || undefined}>
+        <summary class="panneau-titre-groupe"><span>{t('menu.g_options')}</span><span class="pli-valeur" data-pli-valeur></span></summary>
+        <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_options')}</legend>
           <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}><span>{t('agenda.gratuit_seulement')}</span></label>
           {(
             <p class="bascule-loin" data-maj="bascule-loin" hidden={vue === 'carte' || !(loinTous > 0 || avecLoin)}><a href={lienAgenda({ loin: avecLoin ? null : '1', vue: vueParam === 'loin' ? null : vueParam || null })} data-nav-agenda role="checkbox" aria-checked={avecLoin ? 'true' : 'false'}>
               <span class="case" aria-hidden="true"></span><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet">({loinTous})</span></span></a></p>
           )}
-        </div>
-      </fieldset>
+        </fieldset>
+      </details>
       <button class="bouton discret sans-js" type="submit">{t('nav.appliquer')}</button>
     </form>
     <section class="panneau-groupe" aria-label={t('menu.g_plus')}>
@@ -697,18 +707,6 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   <div class="panneau-pied" slot="panneau-pied">
     <button type="button" class="bouton-voir" data-voir data-voir-0={t('menu.voir_0')} data-voir-1={t('menu.voir_1')} data-voir-n={t('menu.voir_n')}>{texteVoir}</button>
   </div>
-  {/* Colonne de droite de L4 (écrans larges seulement) : le mois cliquable et les appels à préparer, remplis par public/colonne.js. */}
-  <aside class="colonne-droite" slot="droite" hidden data-colonne aria-label={t('colonne.titre')} data-langue={langue}
-    data-prec={t('colonne.prec')} data-suiv={t('colonne.suiv')} data-aller={t('colonne.aller')} data-aucune={t('colonne.aucune')}>
-    <section class="panneau-groupe" aria-labelledby="g-mois">
-      <h2 class="panneau-titre-groupe" id="g-mois">{t('colonne.mois')}</h2>
-      <div class="mini-mois" data-mini-mois></div>
-    </section>
-    <section class="panneau-groupe" aria-labelledby="g-ech">
-      <h2 class="panneau-titre-groupe" id="g-ech">{t('agenda.a_preparer')}</h2>
-      <ul class="echeances-droite" role="list" data-echeances></ul>
-    </section>
-  </aside>
 </Page>
 <style is:global>
   /* Invitation à installer (30/11/2026) : même encart discret que le mail de la semaine, coins carrés. */
