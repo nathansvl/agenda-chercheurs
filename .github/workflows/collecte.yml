@@ -14,7 +14,8 @@ permissions: { contents: read }
 jobs:
   calenda:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    # 01/12/2026 : 150 -> 240 min, pour les deux étapes du robot des laboratoires (25 + 45 min au plus).
+    timeout-minutes: 240
     env:
       ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
       DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
@@ -50,6 +51,37 @@ jobs:
         continue-on-error: true
         timeout-minutes: 60
         run: python collecte/ical_europe.py agendas-france.json --flux collecte/agendas_france.json --source agendas-france --deja ids.txt --cache cache-http/agendas-france.json --minutes 50 && node collecte/importer-json.mjs agendas-france.json --doublons cache-http/doublons.txt
+      # 01/12/2026 : robot des laboratoires (collecte/labos.py, décision de Nathan). Découverte : le Répertoire national des
+      # structures de recherche (RNSR) donne les unités et leur site ; chaque unité est revisitée tous les 30 jours au plus
+      # (18 min de découverte par passage, état gardé dans cache-http, amorcé par la découverte du 01/12/2026 versionnée) ;
+      # la liste du RNSR est retéléchargée le 1er du mois. Les pages sans format lisible vont aux sources surveillées.
+      - name: Laboratoires de recherche (RNSR), découverte des agendas
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          L=collecte/labos-rnsr.json
+          if [ "$(date -u +%d)" = 01 ] || [ ! -s cache-http/labos-rnsr.json ]; then python collecte/labos.py rnsr cache-http/labos-rnsr.json || true; fi
+          [ -s cache-http/labos-rnsr.json ] && L=cache-http/labos-rnsr.json
+          [ -s cache-http/labos-etat.json ] || cp collecte/labos-etat.json cache-http/labos-etat.json
+          python collecte/labos.py decouvrir "$L" --etat cache-http/labos-etat.json --jours 30 --minutes 18 --fils 16
+          python collecte/labos.py flux cache-http/labos-etat.json labos-flux.json --labos "$L" --ia labos-ia.json
+          node collecte/relire-sources.mjs --ajouter labos-ia.json
+      # Lecture des agendas trouvés, sans IA : quatre lectures en parallèle (sites répartis, jamais deux sur le même site),
+      # 35 min au plus, reprise là où le passage précédent s'est arrêté (--rotation) ; discipline RNSR posée sur les événements.
+      - name: Laboratoires de recherche (RNSR), lecture des agendas
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          [ -s labos-flux.json ] || python collecte/labos.py flux collecte/labos-etat.json labos-flux.json
+          for k in 0 1 2 3; do
+            python collecte/ical_europe.py labos-$k.json --flux labos-flux.json --source labos-rnsr --deja ids.txt --part $k/4 \
+              --cache cache-http/labos-fiches-$k.json --rotation cache-http/labos-rotation-$k.json --minutes 35 > labos-$k.log 2>&1 &
+          done
+          wait
+          grep -h "^labos-rnsr :" labos-*.log || true
+          r=0
+          for k in 0 1 2 3; do [ -s labos-$k.json ] && { node collecte/importer-json.mjs labos-$k.json --doublons cache-http/doublons.txt || r=1; }; done
+          exit $r
       - name: Sciencesconf
         continue-on-error: true
         # R25 : si l'import échoue, l'ETag de la liste est oublié, pour que les fiches non importées soient relues demain.

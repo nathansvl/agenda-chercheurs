@@ -58,7 +58,7 @@ PRATIQUE = re.compile(r'(?i)open day|tag der offenen|\bcareers?\b|karriere|job f
                       r'\bclosed\b|geschlossen|\bfermé|\bholidays?\b|\bferien|\bvacances|chiusura|christmas market|weihnachtsmarkt|blood donation|'
                       r'campus tour|info session|informationsveranstaltung|deadline for (?:applications|registration)|'
                       r'mittagstisch|lunch menu|\bconcerts?\b|\bkonzert|cinema night|film night|quiz night|\bpub\b|\bchoir|\bchor\b|meditation|'
-                      r'cancel+ed|abgesagt|annulé|annullato|cancelado|postponed|verschoben|ausschuss|\bsitzung|gremium|assemblea|'
+                      r'cancel+ed|abgesagt|annulé|annulation|annullato|cancelado|postponed|verschoben|ausschuss|\bsitzung|gremium|assemblea|'
                       r'committee meeting|board meeting|bewerbung|führungskompetenz|internal meeting|group meeting|\bweekly meeting|'
                       r'berufseinst|career[- ]service|selbstmanagement|zeitmanagement|weiterbildung|fortbildung|'
                       r'schulung|\btrainings?\b|im-studium|/verwaltung|personalentwicklung|studienberatung|studieninfo|'
@@ -240,7 +240,7 @@ def genre(t):
     if re.search(r'call for papers|appel à communication|cfp\b', t): return 'appel'
     if re.search(r'summer school|winter school|école d.été|sommerschule|scuola estiva|escuela de verano', t): return 'ecole'
     if re.search(r'colloqu|coloqu|symposi|congres|kongres|konferen|conference(?! room)|convegno|tagung|journée d.étude|study day|giornata di studi|jornada', t): return 'colloque'
-    if re.search(r'semin|kolloq|seminer|wykład|semin', t): return 'seminaire'
+    if re.search(r'semin|sémin|kolloq|seminer|wykład', t): return 'seminaire'   # 01/12/2026 : « Séminaire » accentué était rangé en conférence
     if re.search(r'workshop|atelier|werkstatt', t): return 'atelier'
     if re.search(r'exhibition|ausstellung|exposition|mostra|exposición|exposição', t): return 'exposition'
     if re.search(r'screening|film|projection|proiezione|proyección', t): return 'projection'
@@ -334,7 +334,8 @@ def convertir(f, e, aujourdhui):
         'intervenants': (e.get('intervenants') or intervenants(desc) or orateur_titre(titre, talk))[:300],
         'resume': resume(re.sub(r'^\s*(?:https?://\S+\s*)+', '', desc), ligne_intervenants(desc)),
         'langue': e.get('langue') or langue_de(titre + ' ' + desc, f.get('langue') or LANGUE_PAYS.get(pays, 'en')),
-        'disciplines': [c for c in (e.get('cat') or [])][:6], 'themes': [], 'lien': lien, 'source_url': f['url'],
+        # 01/12/2026 : discipline de l'agenda (laboratoire du RNSR, collecte/labos.py) posée devant les catégories de la source.
+        'disciplines': list(dict.fromkeys(list(f.get('disciplines') or []) + [c for c in (e.get('cat') or [])]))[:6], 'themes': [], 'lien': lien, 'source_url': f['url'],
         'source': SOURCE, 'verifie_par': SOURCE, 'verifie_le': aujourdhui,
         'texte_source': '\n'.join(filter(None, [f.get('nom', ''), e.get('citation', ''), titre, debut.isoformat(), fin.isoformat() if fin else '',
                                                 lieu, cats, e.get('organisateur', ''), lien, desc]))[:8000],
@@ -357,6 +358,18 @@ def main():
     deja = set(open(arg('--deja'), encoding='utf-8').read().split()) if arg('--deja') else set()
     flux = json.load(open(arg('--flux', os.path.join(ICI, 'ical_europe.json')), encoding='utf-8'))
     if arg('--seul'): flux = [f for f in flux if re.search(arg('--seul'), f['url'] + ' ' + f.get('nom', ''), re.I)]
+    # 01/12/2026 (robot des laboratoires) : --part k/n ne lit que la part k des agendas (répartis par site, pour que plusieurs
+    # lectures en parallèle ne visitent jamais le même site) ; --rotation fichier reprend la liste où le passage précédent
+    # s'est arrêté (avec --minutes, les derniers agendas de la liste ne restent pas toujours en attente).
+    if arg('--part'):
+        k, n = (int(x) for x in arg('--part').split('/'))
+        flux = [f for f in flux if int(hashlib.sha1(urllib.parse.urlsplit(f['url']).netloc.lower().encode()).hexdigest(), 16) % n == k]
+    rotation, depart = arg('--rotation'), 0
+    if rotation and flux:
+        try: depart = int(json.load(open(rotation, encoding='utf-8')).get('suivant', 0)) % len(flux)
+        except Exception: depart = 0
+        flux = flux[depart:] + flux[:depart]
+    lus = 0
     global SOURCE
     SOURCE = arg('--source', 'ical-europe')
     cache_fiches = {}
@@ -371,6 +384,7 @@ def main():
         # a été lu est quand même écrit et importé (au lieu d'une étape coupée par GitHub sans rien rendre).
         if arg('--minutes') and time.time() - debut_chrono > 60 * float(arg('--minutes')):
             bilan.append((f.get('nom', f['url']), 'reporté au passage suivant (temps écoulé)')); continue
+        lus += 1
         fuseau_flux = ZoneInfo(FUSEAU.get(f.get('pays'), 'Europe/Paris'))
         maintenant = dt.datetime.now(fuseau_flux)
         try:
@@ -407,6 +421,8 @@ def main():
         bilan.append((f.get('nom', f['url']), f'{gardes} gardés sur {len(bruts)}'))
     json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if arg('--cache'): json.dump(cache_fiches, open(arg('--cache'), 'w', encoding='utf-8'), ensure_ascii=False)
+    if rotation and flux:
+        json.dump({'suivant': (depart + lus) % len(flux) if lus < len(flux) else 0}, open(rotation, 'w', encoding='utf-8'))
     for nom, etat in bilan: print(f'  {nom} : {etat}')
     pays = sorted({r['pays'] for r in resultats})
     print(f'{SOURCE} : {len(flux)} flux, {len(resultats)} événements à venir, {len(pays)} pays ({", ".join(pays)}) '
