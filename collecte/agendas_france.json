@@ -75,17 +75,6 @@
   "langue": "fr"
  },
  {
-  "nom": "MSH Lyon Saint-Étienne, agenda",
-  "url": "https://www.msh-lse.fr/feed/",
-  "motif": "msh-lse\\.fr/(?!agenda/?$|feed|category|tag|author|wp-|actualites/?$|contact|equipe)[\\w-]+/?$",
-  "ville": "Lyon",
-  "pays": "FR",
-  "format": "fiches",
-  "nature": "recherche",
-  "droits": "reserves",
-  "langue": "fr"
- },
- {
   "nom": "Sciences Po Lyon, agenda",
   "url": "https://www.sciencespo-lyon.fr/agenda/",
   "listes": [
@@ -605,5 +594,343 @@
   "nature": "recherche",
   "droits": "reserves",
   "langue": "fr"
+ },
+ {
+  "nom": "Faculté Arts, Lettres, Langues (UJM), agenda",
+  "url": "https://fac-all.univ-st-etienne.fr/_plugins/web/faculteartslettreslangues/fr/filter/events/rss.xml",
+  "listes": [
+   "https://fac-all.univ-st-etienne.fr/fr/tout-l-agenda.html"
+  ],
+  "motif": "fac-all\\.univ-st-etienne\\.fr/fr/.+\\.html",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Faculté Sciences humaines et sociales (UJM), agenda",
+  "url": "https://fac-shs.univ-st-etienne.fr/_plugins/web/faculteshs/fr/filter/events/rss.xml",
+  "listes": [
+   "https://fac-shs.univ-st-etienne.fr/fr/tout-l-agenda.html"
+  ],
+  "motif": "fac-shs\\.univ-st-etienne\\.fr/fr/tout-l-agenda/.+\\.html",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Musée d'art moderne et contemporain de Saint-Étienne, agenda",
+  "url": "https://mamc.saint-etienne.fr/fr/agenda",
+  "motif": "mamc\\.saint-etienne\\.fr/fr/agenda/[\\w-]+$",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "MSH Lyon Saint-Étienne, agenda",
+  "url": "https://www.msh-lse.fr/agenda/",
+  "motif": "msh-lse\\.fr/agenda/[\\w-]+/$",
+  "ecarter": "opentheso|nakala|grist|sharedocs|isidore|rgpd|vœux|voeux|déposer|stocker|débuter",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "ICAR (ENS de Lyon, Lyon 2), agenda",
+  "url": "https://icar.cnrs.fr/agenda/?ical=1",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Collegium de Lyon (IEA), conférences et colloques",
+  "url": "https://collegium.universite-lyon.fr/conferences-et-colloques-23720.kjsp?RH=COLLEGIUM-LYON",
+  "motif": "collegium\\.universite-lyon\\.fr/[\\w-]*(?:colloque|seminaire|journee|symposium|conference|panel|atelier|table-ronde|workshop)[\\w-]*-\\d+\\.kjsp\\?RH=\\d+$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "EDIEC (Lyon 3), manifestations scientifiques",
+  "url": "https://ediec.univ-lyon3.fr/manifestations-scientifiques",
+  "motif": "ediec\\.univ-lyon3\\.fr/(?:seminaire|colloque|journee|conference|table-ronde|workshop|rencontre)[\\w-]*$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Faculté de droit (Lyon 3), conférences et soutenances",
+  "url": "https://facdedroit.univ-lyon3.fr/les-grandes-conferences-de-la-faculte-de-droit",
+  "listes": [
+   "https://facdedroit.univ-lyon3.fr/soutenances-de-theses",
+   "https://facdedroit.univ-lyon3.fr/"
+  ],
+  "motif": "facdedroit\\.univ-lyon3\\.fr/(?:colloque|conference|seminaire|journee|soutenance|table-ronde|rencontre)[\\w-]*(?:\\?id_agendaevenement=\\d+)?$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Villa Gillet, calendrier",
+  "url": "https://www.villagillet.net/calendrier/",
+  "motif": "villagillet\\.net/evenement/[\\w-]+/$",
+  "ecarter": "atelier d.écriture|webradio|spectacle",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "max": 80
+ },
+ {
+  "nom": "Université Clermont Auvergne, agenda",
+  "url": "https://www.uca.fr/agenda-1",
+  "listes": [
+   "https://www.uca.fr/recherche/sciences-et-societe/evenements"
+  ],
+  "motif": "uca\\.fr/agenda/[\\w-]+\\?RH=\\d+&LANGUE=0$",
+  "ville": "Clermont-Ferrand",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "CELIS (UCA), manifestations scientifiques",
+  "url": "https://celis.uca.fr/production-scientifique/manifestations-scientifiques",
+  "listes": [
+   "https://celis.uca.fr/"
+  ],
+  "motif": "celis\\.uca\\.fr/actualites/[^?]+$",
+  "ville": "Clermont-Ferrand",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "MSH de Clermont-Ferrand, agenda",
+  "url": "https://msh.uca.fr/fr/agenda",
+  "listes": [
+   "https://msh.uca.fr/fr/seminaires"
+  ],
+  "motif": "msh\\.uca\\.fr/fr/(?:agenda|a-la-une)/[\\w-]+$",
+  "ville": "Clermont-Ferrand",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Grenoble Alpes, agenda sciences et innovation",
+  "url": "https://www.univ-grenoble-alpes.fr/actualites/agenda/sciences-et-innovation/",
+  "listes": [
+   "https://www.univ-grenoble-alpes.fr/actualites/agenda/"
+  ],
+  "motif": "univ-grenoble-alpes\\.fr/[\\w/-]*-\\d+\\.kjsp\\?RH=1767711745470$",
+  "ecarter": "appel à projets|erc |portes ouvertes|forum post|poursuites d.études|salon",
+  "ville": "Grenoble",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "LUHCIE (UGA), rencontres",
+  "url": "https://luhcie.univ-grenoble-alpes.fr/colloques-et-journees-detude/",
+  "listes": [
+   "https://luhcie.univ-grenoble-alpes.fr/conferences-et-seminaires/",
+   "https://luhcie.univ-grenoble-alpes.fr/rencontres"
+  ],
+  "motif": "luhcie\\.univ-grenoble-alpes\\.fr/(?:rencontres/[\\w-]+|soutenance-[\\w-]+)/$",
+  "ville": "Grenoble",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "MRSH de Caen, agenda",
+  "url": "https://mrsh.unicaen.fr/agenda/?ical=1",
+  "ville": "Caen",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Institut d'études avancées de Paris, événements",
+  "url": "https://www.paris-iea.fr/fr/flux-evenements?format=feed&type=atom",
+  "listes": [
+   "https://www.paris-iea.fr/fr/evenements"
+  ],
+  "motif": "paris-iea\\.fr/fr/evenements/[\\w-]+$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "MSHE Ledoux (Besançon), agenda",
+  "url": "https://mshe.univ-fcomte.fr/agenda?format=feed&type=rss",
+  "motif": "mshe\\.univ-fcomte\\.fr/agenda/[\\w-]+$",
+  "ecarter": "canva|wikipedia|zotero|initiation|débuter",
+  "ville": "Besançon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Sciences Po (Paris), événements",
+  "url": "https://www.sciencespo.fr/fr/events-rss.xml",
+  "motif": "sciencespo\\.fr/fr/evenements/[\\w-]+$",
+  "ecarter": "cin[ée]-?club|avant-premi|portes ouvertes|afterwork",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Bourgogne Europe (Dijon), événements",
+  "url": "https://www.ube.fr/all-events/feed/",
+  "listes": [
+   "https://www.ube.fr/all-events/"
+  ],
+  "motif": "ube\\.fr/all-events/(?!page/|feed/)[\\w-]+/$",
+  "ville": "Dijon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Pop'Sciences (Université de Lyon), agenda",
+  "url": "https://popsciences.universite-lyon.fr/agenda/",
+  "listes": [
+   "https://popsciences.universite-lyon.fr/agenda/page/2/",
+   "https://popsciences.universite-lyon.fr/agenda/page/3/"
+  ],
+  "motif": "popsciences\\.universite-lyon\\.fr/agenda/(?!page/|feed/)[\\w-]+/$",
+  "ecarter": "club de lecture|jeune public|enfants?\\b|scolaires|escape|jeu\\b",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Faculté de droit (UJM), agenda",
+  "url": "https://fac-droit.univ-st-etienne.fr/_plugins/web/facultededroit/fr/filter/events/rss.xml",
+  "listes": [
+   "https://fac-droit.univ-st-etienne.fr/fr/index.html"
+  ],
+  "motif": "fac-droit\\.univ-st-etienne\\.fr/fr/.+\\.html",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Saint-Étienne School of Economics (UJM), agenda",
+  "url": "https://se2.univ-st-etienne.fr/_plugins/web/sese/fr/filter/events/rss.xml",
+  "listes": [
+   "https://se2.univ-st-etienne.fr/fr/tout-l-agenda.html"
+  ],
+  "motif": "se2\\.univ-st-etienne\\.fr/fr/tout-l-agenda/.+\\.html",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Centre de recherches juridiques (UGA), manifestations",
+  "url": "https://crj.univ-grenoble-alpes.fr/manifestations-scientifiques",
+  "listes": [
+   "https://crj.univ-grenoble-alpes.fr/manifestations-scientifiques/colloques-crj",
+   "https://crj.univ-grenoble-alpes.fr/manifestations-scientifiques/conferences-et-seminaires",
+   "https://crj.univ-grenoble-alpes.fr/"
+  ],
+  "motif": "crj\\.univ-grenoble-alpes\\.fr/actualites/[\\w-]+$",
+  "ville": "Grenoble",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "ILCEA4 (UGA), calendrier",
+  "url": "https://ilcea4.univ-grenoble-alpes.fr/calendrier-activites-laboratoire/colloques",
+  "listes": [
+   "https://ilcea4.univ-grenoble-alpes.fr/calendrier-activites-laboratoire/journees-detude",
+   "https://ilcea4.univ-grenoble-alpes.fr/calendrier-activites-laboratoire/seminaires",
+   "https://ilcea4.univ-grenoble-alpes.fr/calendrier-activites/conferences",
+   "https://ilcea4.univ-grenoble-alpes.fr/"
+  ],
+  "motif": "ilcea4\\.univ-grenoble-alpes\\.fr/actualites/[\\w-]+$",
+  "ville": "Grenoble",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "LIDILEM (UGA), événements scientifiques",
+  "url": "https://lidilem.univ-grenoble-alpes.fr/evenements-scientifiques",
+  "listes": [
+   "https://lidilem.univ-grenoble-alpes.fr/evenements/colloques-et-journees",
+   "https://lidilem.univ-grenoble-alpes.fr/"
+  ],
+  "motif": "lidilem\\.univ-grenoble-alpes\\.fr/actualites/[\\w-]+$",
+  "ville": "Grenoble",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "ecarter": "stage|formation"
  }
 ]
