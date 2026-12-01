@@ -1,5 +1,5 @@
 {
-"source": "Champs entiers par discipline, ajoutés à la main après les tests à l'aveugle du 01/12/2026 (absents de HAL, OpenAlex et Wikidata en français).",
+"source": "Champs entiers par discipline, ajoutés à la main après les tests à l'aveugle du 01/12/2026 (absents de HAL, OpenAlex et Wikidata en français). Vocabulaire des études animales, multispécifiques et de l'histoire rurale ajouté après les tests T8 et T9 (01/12/2026).",
 "domaines": [
 [
 "Sciences de l'éducation",
@@ -48,6 +48,36 @@
 ],
 [
 "Ethnologie",
+"fr",
+9
+],
+[
+"Études animales",
+"fr",
+9
+],
+[
+"Animal studies",
+"en",
+9
+],
+[
+"Histoire environnementale",
+"fr",
+9
+],
+[
+"Histoire rurale",
+"fr",
+9
+],
+[
+"Anthropologie de la nature",
+"fr",
+9
+],
+[
+"Humanités environnementales",
 "fr",
 9
 ]
@@ -1391,6 +1421,356 @@
 [
 "terrain ethnographique",
 "fr",
+9
+],
+[
+"études animales",
+"fr",
+9
+],
+[
+"histoire animale",
+"fr",
+9
+],
+[
+"histoire des animaux",
+"fr",
+9
+],
+[
+"relations homme-animal",
+"fr",
+9
+],
+[
+"relations entre espèces",
+"fr",
+9
+],
+[
+"relations interspécifiques",
+"fr",
+9
+],
+[
+"relations multispécifiques",
+"fr",
+9
+],
+[
+"ethnographie multispécifique",
+"fr",
+9
+],
+[
+"études multispécifiques",
+"fr",
+9
+],
+[
+"anthropologie des relations humains-animaux",
+"fr",
+9
+],
+[
+"sociologie des relations humains-animaux",
+"fr",
+9
+],
+[
+"géographie animale",
+"fr",
+9
+],
+[
+"géographies animales",
+"fr",
+9
+],
+[
+"géographies plus qu'humaines",
+"fr",
+9
+],
+[
+"animaux en ville",
+"fr",
+9
+],
+[
+"nature en ville",
+"fr",
+9
+],
+[
+"écologie urbaine",
+"fr",
+9
+],
+[
+"anthropozoologie",
+"fr",
+9
+],
+[
+"ethnozoologie",
+"fr",
+9
+],
+[
+"archéozoologie",
+"fr",
+9
+],
+[
+"zooarchéologie",
+"fr",
+9
+],
+[
+"tournant animal",
+"fr",
+9
+],
+[
+"question animale",
+"fr",
+9
+],
+[
+"condition animale",
+"fr",
+9
+],
+[
+"éthique animale",
+"fr",
+9
+],
+[
+"droit animal",
+"fr",
+9
+],
+[
+"droits des animaux",
+"fr",
+9
+],
+[
+"zoopoétique",
+"fr",
+9
+],
+[
+"zoopolitique",
+"fr",
+9
+],
+[
+"animalité",
+"fr",
+9
+],
+[
+"agentivité animale",
+"fr",
+9
+],
+[
+"domestication",
+"fr",
+9
+],
+[
+"histoire de la domestication",
+"fr",
+9
+],
+[
+"histoire de l'élevage",
+"fr",
+9
+],
+[
+"histoire agraire",
+"fr",
+9
+],
+[
+"histoire des campagnes",
+"fr",
+9
+],
+[
+"humanités environnementales",
+"fr",
+9
+],
+[
+"écocritique",
+"fr",
+9
+],
+[
+"histoire de la chasse",
+"fr",
+9
+],
+[
+"histoire vétérinaire",
+"fr",
+9
+],
+[
+"histoire naturelle",
+"fr",
+9
+],
+[
+"histoire des zoos",
+"fr",
+9
+],
+[
+"pastoralisme",
+"fr",
+9
+],
+[
+"sociologie de l'élevage",
+"fr",
+9
+],
+[
+"plus qu'humain",
+"fr",
+9
+],
+[
+"non-humains",
+"fr",
+9
+],
+[
+"justice multispécifique",
+"fr",
+9
+],
+[
+"éthologie et sciences sociales",
+"fr",
+9
+],
+[
+"faune sauvage",
+"fr",
+9
+],
+[
+"animal studies",
+"en",
+9
+],
+[
+"human-animal studies",
+"en",
+9
+],
+[
+"critical animal studies",
+"en",
+9
+],
+[
+"animal history",
+"en",
+9
+],
+[
+"human-animal relations",
+"en",
+9
+],
+[
+"multispecies ethnography",
+"en",
+9
+],
+[
+"multispecies studies",
+"en",
+9
+],
+[
+"multispecies justice",
+"en",
+9
+],
+[
+"more-than-human",
+"en",
+9
+],
+[
+"animal turn",
+"en",
+9
+],
+[
+"animal geographies",
+"en",
+9
+],
+[
+"urban wildlife",
+"en",
+9
+],
+[
+"anthrozoology",
+"en",
+9
+],
+[
+"zooarchaeology",
+"en",
+9
+],
+[
+"environmental humanities",
+"en",
+9
+],
+[
+"environmental history",
+"en",
+9
+],
+[
+"rural history",
+"en",
+9
+],
+[
+"agrarian history",
+"en",
+9
+],
+[
+"history of domestication",
+"en",
+9
+],
+[
+"animal ethics",
+"en",
+9
+],
+[
+"animal law",
+"en",
 9
 ]
 ]

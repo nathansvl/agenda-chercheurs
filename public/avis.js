@@ -463,7 +463,10 @@
       majDebord();
       // Tests à l'aveugle du 01/12/2026 (T1) : après un filtre choisi tout en bas de la colonne, la liste restait hors de
       // l'écran. Si son début est passé au-dessus, on y remonte (jamais pour un mois du calendrier).
-      if (zone && !opts.mois && !opts.silencieux) hautDeListe(zone);
+      // Tests à l'aveugle T9 : les lointains ajoutés arrivaient tout en bas, hors de vue ; on y descend.
+      const loin = opts.versLoin && document.querySelector('.section-loin:not([hidden])');
+      if (loin) loin.scrollIntoView({ block: 'start', behavior: reduit() ? 'auto' : 'smooth' });
+      else if (zone && !opts.mois && !opts.silencieux) hautDeListe(zone);
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       location.href = url;
@@ -554,7 +557,17 @@
     const a = ev.target.closest && ev.target.closest('a[data-nav-agenda]');
     if (!a || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     ev.preventDefault();
-    charger(new URL(a.getAttribute('href'), location.href).toString(), true);
+    // Tests à l'aveugle T8 et T9 (01/12/2026) : la case des lointains restait vide pendant le chargement (« j'ai cru qu'elle ne
+    // marchait pas »). La case se coche, et le lien de liste (Masqués, Enregistrés) s'allume, au moment du clic ; la réponse
+    // du serveur remet ensuite l'état exact.
+    let versLoin = false;
+    if (a.getAttribute('role') === 'checkbox') { versLoin = a.getAttribute('aria-checked') !== 'true'; a.setAttribute('aria-checked', versLoin ? 'true' : 'false'); }
+    else if (a.matches('.lien-ecartes, .lien-enregistres')) {
+      const actif = a.getAttribute('aria-current') === 'true';
+      for (const x of document.querySelectorAll('.lien-ecartes, .lien-enregistres')) x.removeAttribute('aria-current');
+      if (!actif) a.setAttribute('aria-current', 'true');
+    }
+    charger(new URL(a.getAttribute('href'), location.href).toString(), true, versLoin ? { versLoin: true } : undefined);
   });
   addEventListener('popstate', () => { if (location.pathname === '/agenda') charger(location.href, false); });
 

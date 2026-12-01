@@ -7,7 +7,7 @@ import { trier, type Trie } from '../src/lib/tri';
 import { traduire, dateLongue, nomDiscipline, type Langue } from '../src/i18n';
 import { envoyer } from '../src/lib/mail';
 import { NOM } from '../src/lib/marque';
-import { dureeLisible, lieuLisible, prixCourt } from '../src/lib/lieux';
+import { dureeLisible, dureeTrajet, lieuLisible, prixCourt } from '../src/lib/lieux';
 import { estRevue } from '../src/lib/tri';
 import { lienHttp } from '../src/lib/agenda-ics';
 
@@ -75,8 +75,9 @@ for (const { id, email } of comptes) {
     const ligne = (e: Trie) => {
       // A32 : même lieu que sur le site (accents rétablis, ville sans doublon) ; A44 : durée dans la langue du mail ; A04 : prix coupé à la fin d'un mot.
       const lieu = e.en_ligne ? t('agenda.en_ligne') : lieuLisible(e.lieu, e.ville);
-      const trajet = e.minutes == null ? '' : e.minutesMax
-        ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes, t), max: dureeLisible(e.minutesMax, t) })
+      // Même durée que sur le site (dureeTrajet : celle qui classe, « en avion » au-delà des mers).
+      const trajet = e.minutes == null ? '' : e.avion ? dureeTrajet(e.minutes, e.minutesMax, t, true) : e.minutesMax
+        ? t('agenda.trajet_estime', { duree: dureeTrajet(e.minutes, e.minutesMax, t) })
         : t('mail.lundi.trajet', { duree: dureeLisible(e.minutes, t) });
       const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? prixCourt(e.prix) : e.gratuit === false ? t('acces.payant') : t('acces.prix_inconnu');
       const visio = e.en_ligne ? t('acces.en_ligne') : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : '';

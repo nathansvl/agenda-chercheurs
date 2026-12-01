@@ -66,5 +66,6 @@
   "partage.copier_manuel": "Kopiere diesen Link:",
   "agenda.sujet_vide": "Noch keine Veranstaltung zu „{sujet}“.",
   "agenda.sujet_vide_recherche": "Noch keine Veranstaltung zu „{sujet}“: Eine eigene Suche läuft, sie erscheinen dann hier.",
-  "agenda.sujet_vide_tous": "Alle meine Themen ansehen"
+  "agenda.sujet_vide_tous": "Alle meine Themen ansehen",
+  "trajet.en_avion": "{duree} mit dem Flugzeug"
 }

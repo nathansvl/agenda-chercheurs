@@ -80,7 +80,7 @@ const langueEvt = langueReelle && langueReelle !== langue && LANGUES_CONNUES[lan
 let nomLangueEvt = '';
 try { nomLangueEvt = langueEvt ? new Intl.DisplayNames([langue], { type: 'language' }).of(langueReelle) ?? '' : ''; } catch {}
 const trajet = appel || pourVisio || e.minutes == null ? '' : e.minutesMax != null
-  ? t('agenda.trajet_estime', { duree: dureeTrajet(e.minutes, e.minutesMax, t) })
+  ? (e.avion ? dureeTrajet(e.minutes, e.minutesMax, t, true) : t('agenda.trajet_estime', { duree: dureeTrajet(e.minutes, e.minutesMax, t) }))
   : t('agenda.trajet', { duree: dureeLisible(e.minutes, t) });
 // A04 : un prix recopié long est coupé à la fin d'un mot (« … »), et n'est plus en gras au-delà de 40 caractères.
 const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? prixCourt(e.prix) : e.gratuit === false ? t('acces.payant') : '';
@@ -121,7 +121,7 @@ const ICO: Record<string, string> = {
   deplier: '<path d="M3.5 6l4.5 4.5L12.5 6"/>',
 };
 const villeCourte = e.en_ligne ? t('agenda.en_ligne') : (e.ville || lieu).split(',')[0].trim();
-const pLieu = appel || revue ? '' : [villeCourte, !pourVisio && e.minutes != null ? dureeTrajet(e.minutes, e.minutesMax, t) : '', !e.en_ligne && e.visio === true ? t('fiche.puce_ou_visio') : ''].filter(Boolean).join(', ');
+const pLieu = appel || revue ? '' : [villeCourte, !pourVisio && e.minutes != null ? dureeTrajet(e.minutes, e.minutesMax, t, e.avion) : '', !e.en_ligne && e.visio === true ? t('fiche.puce_ou_visio') : ''].filter(Boolean).join(', ');
 const pAcces = [e.gratuit === true ? t('acces.gratuit') : e.gratuit === false ? t('acces.payant') : '', e.en_ligne ? '' : e.visio === true ? t('fiche.puce_visio') : ''].filter(Boolean).join(', ') || t('fiche.puce_acces');
 const nomsQui = morceaux.filter(m => m.nom).map(m => m.nom as string);
 const pQui = !e.intervenants ? '' : nomsQui.length ? (nomsQui.length > 1 ? t('fiche.puce_qui_plus', { nom: nomsQui[0], n: nomsQui.length - 1 }) : nomsQui[0]) : t('fiche.puce_qui');

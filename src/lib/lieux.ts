@@ -145,10 +145,14 @@ export function fourchette(km: number, minutes: number): [number, number] | null
 /** Temps de trajet affiché (tests à l'aveugle du 01/12/2026, T1 et T3 : Turin « 1 h 35 » sur la fiche, « ≈ 2 h 45 » sur
  *  l'écran d'analyse, une fourchette sur la carte). Une seule valeur partout : celle qui classe l'événement, c'est-à-dire
  *  le haut de la fourchette quand le temps n'est qu'estimé (hors réseau SNCF), précédé de « ≈ ». */
-export function dureeTrajet(minutes: number | null | undefined, minutesMax: number | null | undefined, t?: (cle: string, vars?: Record<string, string | number>) => string) {
+export function dureeTrajet(minutes: number | null | undefined, minutesMax: number | null | undefined, t?: (cle: string, vars?: Record<string, string | number>) => string, avion?: boolean) {
   const m = minutesMax ?? minutes;
   if (m == null) return '';
-  return (minutesMax != null ? '≈ ' : '') + dureeLisible(m, t);
+  const d = (minutesMax != null ? '≈ ' : '') + dureeLisible(m, t);
+  // Tests à l'aveugle T9 (01/12/2026) : au-delà des mers, la durée est celle d'un vol, et elle le dit.
+  if (!avion) return d;
+  const r = t ? t('trajet.en_avion', { duree: d }) : '';
+  return r && r !== 'trajet.en_avion' ? r : `${d} en avion`;
 }
 
 export function dureeLisible(min: number, t?: (cle: string, vars?: Record<string, string | number>) => string) {

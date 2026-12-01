@@ -66,5 +66,6 @@
   "partage.copier_manuel": "Copie ce lien :",
   "agenda.sujet_vide": "Aucun événement pour « {sujet} » pour l'instant.",
   "agenda.sujet_vide_recherche": "Aucun événement pour « {sujet} » pour l'instant : une recherche dédiée est en cours, ils arriveront ici.",
-  "agenda.sujet_vide_tous": "Voir tous mes sujets"
+  "agenda.sujet_vide_tous": "Voir tous mes sujets",
+  "trajet.en_avion": "{duree} en avion"
 }
