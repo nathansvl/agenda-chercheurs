@@ -84,18 +84,21 @@ export const dansLeCalendrier = (e: Trie) => dansLaListe(e) || e.avis === 'jyvai
 export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; lon: number }) {
   const gares = (await c.query('select id, lat, lon from gares')).rows as { id: string; lat: number; lon: number }[];
   if (!gares.length) return null;
-  const proches = (lat: number, lon: number) => gares.map(g => ({ g, km: distanceKm({ lat, lon }, g) })).filter(x => x.km < 20).sort((a, b) => a.km - b.km).slice(0, 3);
+  // Tests à l'aveugle T6 et T7 (01/12/2026) : Paris à 4 h 10 de Saint-Étienne (2 h 50 en vrai), Lyon à 1 h 25. Seules les
+  // 3 gares les plus proches de chaque bout comptaient : au centre de Paris ce sont des haltes de RER, et la gare de Lyon,
+  // à 2 km, était ignorée ; à Saint-Étienne, Châteaucreux n'est que la 4e. Toutes les gares à moins de 20 km comptent
+  // désormais, le trajet d'accès (10 min + 2 min par km) départageant naturellement les plus lointaines.
+  const proches = (lat: number, lon: number) => gares.map(g => ({ g, km: distanceKm({ lat, lon }, g) })).filter(x => x.km < 20);
   const acces = (km: number) => (km < 1.5 ? 10 : 10 + km * 2);
   const departs = proches(depart.lat, depart.lon);
   if (!departs.length) return null;
   const table = new Map<string, number>();
-  for (const d of departs) {
-    for (const r of (await c.query('select a, minutes from temps_train where de = $1', [d.g.id])).rows) {
-      const m = r.minutes + acces(d.km);
-      if (m < (table.get(r.a) ?? Infinity)) table.set(r.a, m);
-    }
-    table.set(d.g.id, Math.min(table.get(d.g.id) ?? Infinity, acces(d.km)));
+  const accesDe = new Map(departs.map(d => [d.g.id, acces(d.km)]));
+  for (const r of (await c.query('select de, a, minutes from temps_train where de = any($1)', [departs.map(d => d.g.id)])).rows) {
+    const m = r.minutes + accesDe.get(r.de)!;
+    if (m < (table.get(r.a) ?? Infinity)) table.set(r.a, m);
   }
+  for (const d of departs) table.set(d.g.id, Math.min(table.get(d.g.id) ?? Infinity, acces(d.km)));
   return (lat: number, lon: number) => {
     let mieux: number | undefined;
     for (const a of proches(lat, lon)) { const t = table.get(a.g.id); if (t != null) { const total = t + acces(a.km); if (mieux == null || total < mieux) mieux = total; } }
@@ -107,15 +110,15 @@ export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; 
  *  (horaires SNCF, même calcul que le tri). Sert à dessiner les « anneaux » vrais au lieu de cercles géométriques. */
 export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number; lon: number }, max: number) {
   const gares = (await c.query('select id, lat, lon from gares')).rows as { id: string; lat: number; lon: number }[];
-  const departs = gares.map(g => ({ g, km: distanceKm(depart, g) })).filter(x => x.km < 20).sort((a, b) => a.km - b.km).slice(0, 3);
+  // Toutes les gares à moins de 20 km du départ, comme le tri (tempsTrainDepuis).
+  const departs = gares.map(g => ({ g, km: distanceKm(depart, g) })).filter(x => x.km < 20);
   if (!departs.length) return [];
   const acces = (km: number) => (km < 1.5 ? 10 : 10 + km * 2);
   const table = new Map<string, number>();
-  for (const d of departs) {
-    for (const r of (await c.query('select a, minutes from temps_train where de = $1 and minutes <= $2', [d.g.id, max])).rows) {
-      const m = r.minutes + acces(d.km);
-      if (m < (table.get(r.a) ?? Infinity)) table.set(r.a, m);
-    }
+  const accesDe = new Map(departs.map(d => [d.g.id, acces(d.km)]));
+  for (const r of (await c.query('select de, a, minutes from temps_train where de = any($1) and minutes <= $2', [departs.map(d => d.g.id), max])).rows) {
+    const m = r.minutes + accesDe.get(r.de)!;
+    if (m < (table.get(r.a) ?? Infinity)) table.set(r.a, m);
   }
   const parId = new Map(gares.map(g => [g.id, g]));
   return [...table].filter(([, m]) => m <= max).map(([id, m]) => { const g = parId.get(id)!; return [Math.round(g.lon * 1e4) / 1e4, Math.round(g.lat * 1e4) / 1e4, Math.round(m)]; });
@@ -144,7 +147,9 @@ const GENERIQUES = new Set(['etude', 'etudes', 'study', 'studies', 'recherche', 
   'social', 'sociale', 'sociaux', 'sociales', 'journee', 'journees', 'colloque', 'seminaire', 'science', 'sciences', 'perspective', 'perspectives',
   'regard', 'regards', 'pratique', 'pratiques', 'monde', 'temps', 'cas', 'autour', 'entre', 'travers', 'forme', 'formes', 'usage', 'usages',
   'international', 'internationale', 'contemporain', 'contemporaine', 'histoire', 'history', 'politique', 'politiques', 'culture', 'culturel', 'culturelle']);
-const racine = (m: string) => m.length > 4 ? m.replace(/(aux|eaux|s|x)$/, '') : m;
+// Pluriel et féminin (tests à l'aveugle T6, 01/12/2026 : « droit américain » ne trouvait pas « L'Indépendance américaine »,
+// « américaine » n'ayant pas la racine d'« américain »). « droite » (la droite politique) n'est pas « droit ».
+const racine = (m: string) => m.length > 4 && m !== 'droite' && m !== 'droites' ? m.replace(/(aux|eaux|s|x)$/, '').replace(/e+$/, '') : m;
 const QUALIFIANTS = new Set(['coloniale', 'coloniales', 'colonial', 'saint', 'saints', 'sainte', 'saintes', 'froide', 'civile', 'mondiale', 'numerique', 'virtuel', 'virtuelle']);
 const SEP = ' qqsep ';
 
@@ -182,6 +187,8 @@ export async function sujetsDe(c: pg.PoolClient, userId: string): Promise<Sujet[
 }
 
 type Champs = { titre: string; resume: string; mots_cles: string; themes: string[]; etiquettes: string; tout: Set<string>; propres: Set<string>;
+  /** Mots-clés que le site de l'événement pose sur la plupart de ses annonces (rubrique, pas information). */
+  rubriques?: Set<string>;
   r: { titre: string[]; resume: string[]; themes: string[][] } };
 /** Noms propres du résumé : mots en capitale au milieu d'une phrase (« Spinoza », « Fukushima »), hors noms d'organisateurs.
  *  Ignoré si le texte met des capitales partout (titres à l'anglaise). */
@@ -258,7 +265,9 @@ function procheDans(s: Sujet, ch: Champs): Trouve {
 }
 function correspondre(s: Sujet, ch: Champs): Trouve {
   const ctx = [...s.contexte].some(r => ch.tout.has(r));
-  for (const ou of ['titre', 'resume', 'mots_cles'] as const) {
+  // Les mots-clés de la source avant le résumé : un domaine posé en mot-clé (« droit du travail ») pèse plus que le même
+  // terme glissé dans un résumé (test à l'aveugle T7 : le séminaire de droit du travail d'Oxford n'était trouvé que « dans le résumé »).
+  for (const ou of ['titre', 'mots_cles', 'resume'] as const) {
     for (const t of s.termes) {
       const terme = s.affichage.get(t.n) ?? t.n;
       if (t.porteurs.length <= 1) {
@@ -281,6 +290,15 @@ function correspondre(s: Sujet, ch: Champs): Trouve {
       if (expressionDans(ch[ou], t.n)) return { ou, terme, partiel: false };
       if (t.forts.length >= 2 && rapproches(ch.r[ou], t.forts)) return { ou, terme: motsTrouves(s, t), partiel: true };
     }
+  }
+  // Test à l'aveugle T6 : « droit américain » et le colloque « L'Indépendance américaine » (mots-clés de la source : « droit
+  // constitutionnel », « États-Unis »). Les mots porteurs répartis entre le titre et les mots-clés de la source, deux champs
+  // courts et choisis, valent une correspondance partielle, rangée au titre si l'un d'eux y est. Jamais le résumé.
+  for (const t of s.termes) {
+    if (t.forts.length < 2) continue;
+    const dansTitre = t.forts.map(f => ch.r.titre.includes(racine(f)));
+    if (!dansTitre.some(Boolean)) continue;
+    if (t.forts.every((f, i) => dansTitre[i] || ch.r.themes.some(th => th.includes(racine(f))))) return { ou: 'titre', terme: motsTrouves(s, t), partiel: true };
   }
   return null;
 }
@@ -396,11 +414,30 @@ export function avecTraductions(d: Donnees, s: Sujet): Sujet {
   return r;
 }
 
+/** Rubriques de site : un mot-clé posé sur la moitié au moins des annonces d'un même site (4 au moins). Mesuré le 01/12/2026 :
+ *  171 cas, dont « histoire du droit » sur l'institut d'histoire du droit de Francfort et « neurosciences » à McGill. */
+function marquerRubriques(prep: Donnees['prep']) {
+  const site = (l: string) => { try { return new URL(l).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  const par = new Map<string, { n: number; t: Map<string, number> }>();
+  for (const { e, champs } of prep) {
+    const h = site(e.lien); if (!h) continue;
+    const m = par.get(h) ?? { n: 0, t: new Map<string, number>() }; m.n++;
+    for (const th of new Set(champs.themes)) m.t.set(th, (m.t.get(th) ?? 0) + 1);
+    par.set(h, m);
+  }
+  for (const { e, champs } of prep) {
+    const m = par.get(site(e.lien)); if (!m || m.n < 4) continue;
+    const r = champs.themes.filter(th => (m.t.get(th) ?? 0) >= Math.max(4, m.n * 0.5));
+    if (r.length) champs.rubriques = new Set(r);
+  }
+  return prep;
+}
+
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
   const maintenant = Date.now();
   if (!cacheEv || maintenant - cacheEv.le > 120_000 || cacheEv.jour !== aujourdhui()) {
     const ev = preparer(await chargerEvenements(c));
-    cacheEv = { le: maintenant, jour: aujourdhui(), prep: ev.map(e => ({ e, champs: champsDe(e) })) };
+    cacheEv = { le: maintenant, jour: aujourdhui(), prep: marquerRubriques(ev.map(e => ({ e, champs: champsDe(e) }))) };
   }
   const avis = new Map((await c.query('select evenement_id, valeur from avis where user_id = $1', [p.user_id])).rows.map(r => [r.evenement_id as string, r.valeur as string]));
   const ponts = (await c.query(`select p.mot_source, p.discipline, p.equivalent from ponts_gardes g join ponts p on p.id = g.pont_id where g.user_id = $1 and g.garde`, [p.user_id])).rows as Pont[];
@@ -430,7 +467,14 @@ function trajetDe(d: Donnees, p: Profil, e: Evenement, depart: { lat: number; lo
     if (p.transport === 'voiture') { minutes = voiture; minutesMax = fourchette(km, voiture)?.[1] ?? null; }
     else if (train != null) minutes = p.transport === 'les_deux' ? Math.min(train, voiture) : train;   // vrais horaires SNCF
     else if (p.transport === 'les_deux') { minutes = voiture; minutesMax = fourchette(km, voiture)?.[1] ?? null; }
-    else { minutes = tempsEstime(km, 'train'); minutesMax = fourchette(km, minutes)?.[1] ?? null; }
+    else {
+      // Hors du réseau SNCF (étranger surtout) : l'estimation grande vitesse donnait Zurich à 2 h 15 de Saint-Étienne, Oxford
+      // à 4 h 15, Munich à 3 h 20 (tests à l'aveugle T6, T7 ; 5 h 45, 8 h et 8 h en vrai). Le haut de la fourchette, qui
+      // classe l'événement, est au moins celui d'un trajet avec correspondances : 1 h, puis 80 km à vol d'oiseau par heure.
+      minutes = tempsEstime(km, 'train');
+      const f = fourchette(km, minutes);
+      minutesMax = f ? Math.max(f[1], Math.round((60 + km * 0.75) / 15) * 15) : null;
+    }
   }
   return { minutes, minutesMax };
 }
@@ -484,7 +528,7 @@ export function enregistres(d: Donnees, p: Profil, classes: Trie[]): Trie[] {
 }
 /** Classe les événements. En mode « relâché », rien n'est retiré pour le type, le format, la gratuité, l'écart ou la
  *  distance : chaque événement porte alors les motifs qui l'auraient masqué (agenda jamais vide, compteurs justes). */
-export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options = {}, generalConnu?: Map<string, boolean>): Trie[] {
+export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options = {}, generalConnu?: Map<string, boolean>, nombresConnus?: Map<string, number>): Trie[] {
   const sujets = sujets0.map(s => avecTraductions(d, s));
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const eviter = p.eviter.map(normaliser);
@@ -492,7 +536,14 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
   const ajd = aujourdhui();
   // Un sujet qui correspond à plus de 12 % des événements est trop général : il pèse moins et ne suffit pas seul.
   // generalConnu : mesuré par l'appelant sur TOUS les événements quand il classe un sous-ensemble (voisins, R20).
-  const general = generalConnu ?? new Map(sujets.map(s => [s.mot, estGeneral(d, s)]));
+  const nombres = nombresConnus ?? new Map(sujets.map(s => [s.mot, nombreDe(d, s)]));
+  const general = generalConnu ?? new Map(sujets.map(s => [s.mot, (nombres.get(s.mot) ?? 0) > seuilGeneral(d)]));
+  const domainesIci = sujets.filter(s => s.domaine);
+  // Un domaine ne sert de contexte que si l'agenda le connaît assez pour en juger : une expression (« droit public », pas
+  // « histoire ») qui trouve entre 5 et 40 événements (0,5 % de l'agenda au-delà). « Sociologia delle migrazioni » ou
+  // « Kunstgeschichte », absents des textes ou trop larges, ne retirent rien.
+  const domainePrecis = (s: Sujet) => s.termes[0]?.porteurs.length >= 2 && (nombres.get(s.mot) ?? 0) >= 5 && (nombres.get(s.mot) ?? 0) <= Math.max(40, d.prep.length * 0.005);
+  const contexteDomaine = domainesIci.some(domainePrecis);
   // Langues que la personne lit sans doute : français, anglais et celle de l'interface.
   const lues = new Set(['fr', 'en', p.langue]);
 
@@ -517,13 +568,42 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     const raisons: Raison[] = [];
     let score = 0;
     for (const nm of suiviesIci) { raisons.push({ genre: 'personne', libelle: nm }); score += 10; }
+    let faibles = 0, forts = 0, domaineVu = false, synonymeTitre = false;
     for (const s of sujets) {
       const m = correspond(s, champs);
       if (!m) continue;
       raisons.push({ genre: 'mot', libelle: s.mot, terme: m.terme, ou: m.ou, ...(s.domaine ? { domaine: true } : {}), ...(m.proche ? { proche: true } : {}) });
       // Un domaine (discipline) compte moitié : il suffit dans un titre, pas dans un résumé seul (P2 : le domaine ne servait à rien).
-      score += (m.ou === 'titre' ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1) * (m.partiel ? 0.75 : 1) * (m.proche ? 0.5 : 1) * (s.domaine ? 0.5 : 1);
+      // Test à l'aveugle T6 et T7 : posé tel quel en mot-clé par la source et confirmé par le contenu, il suffit aussi
+      // (« Défis administratifs de l'État », mot-clé « droit public » ; séminaire d'Oxford, mot-clé « droit du travail »).
+      // Un mot-clé que le site pose sur la plupart de ses annonces (« histoire du droit » sur 7 des 10 événements d'un institut)
+      // ne compte pas pour cela : c'est la rubrique du site, pas le sujet de l'événement.
+      // Seulement pour un domaine précis : une expression (« droit public », pas « histoire » ni « sociologie », posés en
+      // mot-clé sur des centaines d'annonces) qui trouve peu d'événements (40 au plus, ou 0,5 % de l'agenda).
+      const precis = !!s.domaine && s.termes[0]?.porteurs.length >= 2 && (nombres.get(s.mot) ?? 0) <= Math.max(40, d.prep.length * 0.005);
+      const plein = m.ou === 'titre' || (precis && m.ou === 'mots_cles' && !m.partiel && confirme(s, champs)
+        && champs.themes.some(th => !champs.rubriques?.has(th) && s.termes.some(t => expressionDans(th, t.n))));
+      score += (plein ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1) * (m.partiel ? 0.75 : 1) * (m.proche ? 0.5 : 1) * (s.domaine ? 0.5 : 1);
+      if (s.domaine) domaineVu = true;
+      // Un sujet courant (plus de 6 événements dans l'agenda) trouvé seulement dans le résumé, les mots-clés de la source ou
+      // par des mots épars du titre (« plateformes participatives » et le mot-clé « numérique » pour « plateformes
+      // numériques ») : indice faible. Un sujet trouvé en entier dans le titre, ou un sujet rare trouvé en entier : indice fort.
+      // Exception : un synonyme dans un titre de la langue de la personne (« plateformes en ligne » pour « plateformes
+      // numériques » : une thèse de sémiologie du direct pour une juriste du travail, T7) reste faible ; une traduction
+      // (« storia orale » dans un titre italien) reste forte.
+      else if (m.ou === 'titre' && !m.partiel && (normaliser(m.terme) === normaliser(s.mot) || (e.langue ?? 'fr') !== p.langue) || !m.partiel && (nombres.get(s.mot) ?? 0) <= 6) forts++;
+      else { faibles++; if (m.ou === 'titre') synonymeTitre = true; }
     }
+    // Tests à l'aveugle T6 et T7 (01/12/2026) : « droit comparé » envoyait une publiciste vers la procédure civile, le droit
+    // international privé ou la procédure pénale internationale, et « plateformes numériques » une juriste du travail vers des
+    // études kurdes ou le folklore numérisé. Quand la personne a déclaré ses domaines, un indice faible seul (sans autre sujet)
+    // ne suffit que si l'événement relève aussi d'un de ses domaines : trouvé dans le texte, ou dans les étiquettes tirées du contenu.
+    // Pour un synonyme ou des mots épars dans le titre, le grand champ du domaine suffit (« histoire » pour « Histoire contemporaine », « droit »
+    // pour « Droit social ») : le séminaire « Histoire du travail » reste pour un historien du mouvement ouvrier.
+    // Sans étiquettes (événement arrivé depuis le dernier passage d'étiquetage), seul le texte visible fait foi.
+    const affinite = (ds: Sujet) => champs.etiquettes.trim() ? confirme(ds, champs) : ds.termes.some(t => dans(tout, t.n));
+    const champ = (ds: Sujet) => synonymeTitre && ds.termes[0]?.porteurs[0] ? ` ${champs.etiquettes} ${champs.titre} ${champs.mots_cles} `.includes(' ' + ds.termes[0].porteurs[0] + ' ') : false;
+    if (faibles === 1 && !forts && !domaineVu && !suiviesIci.length && contexteDomaine && !domainesIci.some(ds => affinite(ds) || champ(ds))) score = 0;
     let parPont = false;
     if (score < 2 && p.curiosite > 0) {
       const pt = pontDans(d, champs);
@@ -536,7 +616,9 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
 
     const { minutes, minutesMax } = trajetDe(d, p, e, depart);
     const personne = raisons.some(r => r.genre === 'personne');
-    const tresPertinent = score >= 6 || personne;
+    // Tests à l'aveugle T7 : le colloque sur le salariat des plateformes (sujet en entier dans le titre, plus le domaine
+    // « droit du travail » en mot-clé : 5) n'était même pas dans les lointains. Un sujet dans le titre plus un domaine suffit.
+    const tresPertinent = score >= 5 || personne;
     let zone: Zone, exceptionnel = false;
     // F09 : « Sur place et en visio » contient tout ce que montre « En visio » : un événement lointain qu'on peut
     // suivre en visio est dans l'agenda, sauf si la personne ne veut que du sur place.
@@ -561,7 +643,8 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
   // R17 (30/11/2026) : un doublon a le même jour, le même titre en entier ET le même endroit (ville, sinon point arrondi
   // à 10 km environ, sinon lieu). Avant, deux « Research Colloquium » du même jour dans deux universités se fondaient en un,
   // et celui de la ville de la personne pouvait disparaître. Les vrais doublons entre sources sont déjà fusionnés à l'import.
-  const ouEst = (r: Trie) => normaliser(r.ville || '') || (r.lat != null && r.lon != null ? `${Number(r.lat).toFixed(1)},${Number(r.lon).toFixed(1)}` : normaliser(r.lieu || ''));
+  // « Genève » et « Genève - Suisse » sont la même ville (tests à l'aveugle T6 : la même conférence deux fois).
+  const ouEst = (r: Trie) => normaliser((r.ville || '').split(/\s+[-–(,]\s*|,/)[0]) || (r.lat != null && r.lon != null ? `${Number(r.lat).toFixed(1)},${Number(r.lon).toFixed(1)}` : normaliser(r.lieu || ''));
   const vus = new Set<string>();
   const sansDoublon = resultat.filter(r => {
     const k = r.date_debut + '|' + normaliser(r.titre) + '|' + ouEst(r);
@@ -574,7 +657,10 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
 }
 
 /** Un sujet qui correspond à plus de 12 % des événements est trop général. */
-const estGeneral = (d: Donnees, s: Sujet) => d.prep.filter(x => correspond(s, x.champs)).length > Math.max(6, d.prep.length * 0.12);
+const seuilGeneral = (d: Donnees) => Math.max(6, d.prep.length * 0.12);
+/** Nombre d'événements de l'agenda qu'un sujet trouve (même correspondance que la liste). */
+const nombreDe = (d: Donnees, s: Sujet) => d.prep.filter(x => correspond(s, x.champs)).length;
+const estGeneral = (d: Donnees, s: Sujet) => nombreDe(d, s) > seuilGeneral(d);
 /** Le premier pont gardé dont l'équivalent figure dans le titre, le résumé ou les mots-clés. */
 function pontDans(d: Donnees, ch: Champs) {
   for (const pt of d.ponts) {
