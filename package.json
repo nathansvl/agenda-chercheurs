@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "node collecte/instantane-telecharger.mjs && astro build",
     "preview": "astro preview",
     "astro": "astro"
   },
@@ -29,6 +29,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/pg": "^8.23.1",
+    "@vercel/blob": "^2.9.0",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15"
   }

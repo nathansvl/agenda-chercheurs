@@ -8,6 +8,7 @@ import type { Profil } from './profil';
 import { distanceKm, tempsEstime, cercle, fourchette } from './lieux';
 // Tests à l'aveugle T8 et T9 (01/12/2026) : familles de sujets écrites à la main (études animales, histoire rurale).
 import FAMILLES from '../data/familles-sujets.json';
+import { instantane, aVenir, type Instantane } from './instantane';
 
 export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens'; domaine?: boolean; proche?: boolean; famille?: boolean };
 export type Evenement = {
@@ -481,13 +482,23 @@ const octets = (b: Buffer) => new Int8Array(b.buffer.slice(b.byteOffset, b.byteO
 // relit les 10 dernières minutes à chaque fois, pour ne pas manquer une écriture encore en cours lors de la lecture précédente.
 const vecsEv = new Map<string, Int8Array>();
 let vecsDepuis = '1970-01-01';
-async function chargerEmpreintesEvenements(c: pg.PoolClient, prep: Donnees['prep']) {
+let vecsInstantane: string | null = null;   // date de l'instantané dont viennent les empreintes gardées
+async function chargerEmpreintesEvenements(c: pg.PoolClient, prep: Donnees['prep'], inst: Instantane | null) {
+  // Instantané (01/12/2026, alerte Neon) : empreintes lues sur le disque de la fonction, rien dans Neon.
+  if (inst && inst.modele === MODELE_SENS && inst.vecteurs.size) {
+    if (vecsInstantane !== inst.genere_le) { vecsEv.clear(); for (const [k, v] of inst.vecteurs) vecsEv.set(k, v); vecsInstantane = inst.genere_le; vecsDepuis = inst.vecteurs_depuis; }
+  } else {
+    if (vecsInstantane) { vecsInstantane = null; vecsDepuis = '1970-01-01'; vecsEv.clear(); }
+    await chargerEmpreintesNeon(c);
+  }
+  for (const x of prep) { const v = vecsEv.get(x.e.id) ?? null; if (x.vec !== v) x.vec = v; }
+}
+async function chargerEmpreintesNeon(c: pg.PoolClient) {
   if (!(await tableEmpreintes(c))) return;
   const r = await c.query(`select cle, vecteur, to_char(maj_le - interval '10 minutes', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') le from app.empreintes
     where genre = 'evenement' and modele = $1 and maj_le > $2::timestamptz order by maj_le`, [MODELE_SENS, vecsDepuis]);
   for (const x of r.rows) vecsEv.set(x.cle, octets(x.vecteur));
   if (r.rows.length) vecsDepuis = r.rows[r.rows.length - 1].le;
-  for (const x of prep) { const v = vecsEv.get(x.e.id) ?? null; if (x.vec !== v) x.vec = v; }
 }
 /** Empreintes des sujets et des domaines (calculées par la tâche des empreintes à partir du texte seul). */
 export async function chargerEmpreintesSujets(c: pg.PoolClient, sujets: Sujet[]) {
@@ -537,7 +548,8 @@ export type Donnees = {
 
 // Les événements publics changent une fois par jour (collecte) : textes préparés gardés 2 minutes ; temps de train par
 // point de départ gardés 10 minutes. Aucune donnée personnelle dans ces caches.
-let cacheEv: { le: number; jour: string; prep: Donnees['prep']; brut: Map<string, { cle: string; x: Donnees['prep'][number] }> } | null = null;
+// source : date de l'instantané embarqué dont viennent les événements, ou null s'ils ont été lus dans Neon.
+let cacheEv: { le: number; jour: string; source: string | null; prep: Donnees['prep']; brut: Map<string, { cle: string; x: Donnees['prep'][number] }> } | null = null;
 const cacheTrains = new Map<string, { le: number; f: Donnees['trains'] }>();
 
 /** Tests à l'aveugle du 01/12/2026 : préparation commune des événements chargés.
@@ -686,7 +698,10 @@ async function colonneModifiee(c: pg.PoolClient) {
 }
 /** Liste brute à jour : relecture complète au premier passage et chaque jour, sinon seuls les événements modifiés depuis
  *  la dernière lecture (0033). Les événements inchangés sont repris de leur copie brute gardée en cache (clé JSON). */
-async function evenementsAJour(c: pg.PoolClient): Promise<Evenement[]> {
+async function evenementsAJour(c: pg.PoolClient, inst: Instantane | null): Promise<Evenement[]> {
+  // Instantané embarqué (01/12/2026) : les événements à venir viennent du disque de la fonction, bornés au jour présent ;
+  // des copies, parce que preparer() les modifie. Neon ne sert que si l'instantané manque, est invalide ou périmé.
+  if (inst) { modifDepuis = null; return inst.evenements.filter(e => aVenir(e, aujourdhui())).map(e => structuredClone(e)); }
   const complet = !cacheEv || cacheEv.jour !== aujourdhui() || !modifDepuis || !(await colonneModifiee(c));
   if (complet) {
     const debut = (await c.query(`select to_char(now() - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`)).rows[0].t as string;
@@ -707,7 +722,8 @@ async function evenementsAJour(c: pg.PoolClient): Promise<Evenement[]> {
   return [...parId.values()].sort((a, b) => (a.date_debut ?? '').localeCompare(b.date_debut ?? '') || (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''));
 }
 async function rechargerEvenements(c: pg.PoolClient) {
-  const brut = await evenementsAJour(c);
+  const inst = instantane();
+  const brut = await evenementsAJour(c, inst);
   const avant = cacheEv?.brut ?? new Map<string, { cle: string; x: Donnees['prep'][number] }>();
   const apres = new Map<string, { cle: string; x: Donnees['prep'][number] }>();
   const cles = brut.map(e => JSON.stringify(e));
@@ -718,14 +734,17 @@ async function rechargerEvenements(c: pg.PoolClient) {
     apres.set(e.id, { cle: cles[i], x });
     return x;
   });
-  await chargerEmpreintesEvenements(c, prep);
-  cacheEv = { le: Date.now(), jour: aujourdhui(), prep: marquerRubriques(prep), brut: apres };
+  await chargerEmpreintesEvenements(c, prep, inst);
+  cacheEv = { le: Date.now(), jour: aujourdhui(), source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres };
 }
 let rechargement: Promise<unknown> | null = null;
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
   const maintenant = Date.now();
   if (!cacheEv || cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
-  else if (maintenant - cacheEv.le > 600_000 && !rechargement) {
+  else if (maintenant - cacheEv.le > 600_000 && cacheEv.source && instantane()?.genere_le === cacheEv.source) {
+    // Instantané toujours valable : rien à relire (il ne change qu'avec un nouveau déploiement).
+    cacheEv.le = maintenant;
+  } else if (maintenant - cacheEv.le > 600_000 && !rechargement) {
     // Mesuré le 01/12/2026 : le rechargement des 8 300 événements bloquait une page sur quelques-unes 2 à 3 s. Les données
     // gardées servent tout de suite, la relecture se fait à côté, sur sa propre connexion.
     cacheEv.le = maintenant;

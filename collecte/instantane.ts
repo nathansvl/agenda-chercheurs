@@ -1,0 +1,103 @@
+// Instantané de l'agenda public, écrit après chaque collecte (01/12/2026, alerte Neon ; format et lecture dans
+// src/lib/instantane.ts, choix dans ETAT-DE-L-ART.md « Instantané de l'agenda hors de Neon »).
+// Avec le rôle role_collecte : événements publics et empreintes seulement, aucun profil.
+//
+// Pour ménager le transfert de Neon, un passage repart de l'instantané précédent et ne relit que les événements modifiés
+// (modifie_le, migration 033) et les empreintes recalculées (maj_le) depuis ; relecture complète si aucun précédent,
+// avec --complet, ou si la dernière relecture complète a plus de 7 jours.
+// Garde-fou : un instantané qui perd plus de 30 % des événements du précédent n'est ni écrit ni envoyé (code 3).
+//
+// Usage : npx tsx collecte/instantane.ts [--sortie f] [--precedent f] [--complet] [--envoyer]
+//   --envoyer : envoie le fichier dans le Blob privé de Vercel (BLOB_READ_WRITE_TOKEN), lu par le build du site.
+// En local, avec le propriétaire de la base : INSTANTANE_URL=$DATABASE_URL_UNPOOLED.
+import pg from 'pg';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chargerEvenements, aujourdhui, MODELE_SENS, type Evenement } from '../src/lib/tri';
+import { encoder, decoder, aVenir, FICHIER_INSTANTANE, type Instantane } from '../src/lib/instantane';
+
+const opt = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
+const SORTIE = opt('--sortie') ?? FICHIER_INSTANTANE;
+const PRECEDENT = opt('--precedent') ?? SORTIE;
+const COMPLET = process.argv.includes('--complet');
+const BLOB = 'instantane/agenda.bin.gz';
+
+const url = process.env.INSTANTANE_URL || process.env.EMPREINTES_URL
+  || `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`;
+const c = new pg.Client({ connectionString: url });
+const t0 = performance.now();
+await c.connect();
+await c.query('set search_path to app, public');
+const octetsLus = () => ((c as any).connection?.stream?.bytesRead ?? 0) as number;
+
+let prec: Instantane | null = null;
+try { prec = decoder(fs.readFileSync(PRECEDENT)); } catch (e) { console.log(`précédent local : aucun (${(e as Error).message.slice(0, 80)})`); }
+if (!prec && !COMPLET && process.env.BLOB_READ_WRITE_TOKEN) {
+  // Dans la tâche GitHub, le précédent est celui du Blob (environ 5 Mo de transfert Blob, rien dans Neon).
+  try {
+    const { get } = await import('@vercel/blob');
+    const r = await get(BLOB, { access: 'private', useCache: false });
+    if (r?.statusCode === 200) prec = decoder(Buffer.from(await new Response(r.stream).arrayBuffer()));
+    console.log(`précédent du Blob : ${prec ? `généré le ${prec.genere_le}` : 'aucun'}`);
+  } catch (e) { console.log(`précédent du Blob illisible (${(e as Error).message.slice(0, 120)}) : relecture complète`); }
+}
+const jour = aujourdhui();
+const maintenant = (await c.query(`select to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') t`)).rows[0].t as string;
+const ilYa = async (min: number, t = maintenant) => (await c.query(`select to_char(($1::timestamptz - make_interval(mins => $2)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') t`, [t, min])).rows[0].t as string;
+const complet = COMPLET || !prec || prec.modele !== MODELE_SENS || Date.now() - Date.parse(prec.complet_le) > 7 * 86400_000;
+const octets = (b: Buffer) => new Int8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+
+let evenements: Evenement[], evenementsDepuis: string, vecteurs: Map<string, Int8Array>, vecteursDepuis: string, nModifies = 0, nVecs = 0;
+if (complet) {
+  evenementsDepuis = await ilYa(1);
+  evenements = await chargerEvenements(c as unknown as pg.PoolClient, jour);
+  vecteursDepuis = await ilYa(10);
+  vecteurs = new Map();
+  const r = await c.query(`select cle, vecteur from empreintes where genre = 'evenement' and modele = $1 and cle = any($2)`, [MODELE_SENS, evenements.map(e => e.id)]);
+  for (const x of r.rows) vecteurs.set(x.cle, octets(x.vecteur));
+  nVecs = r.rows.length;
+} else {
+  const p = prec!;
+  const parId = new Map(p.evenements.map(e => [e.id, e]));
+  const mod = await chargerEvenements(c as unknown as pg.PoolClient, jour, p.evenements_depuis);
+  for (const m of mod) { const { retenu, modifie_le, ...e } = m; if (retenu) parId.set(e.id, e as Evenement); else parId.delete(e.id); }
+  nModifies = mod.length;
+  // Une minute de recouvrement : une écriture en cours pendant la lecture est relue la fois suivante.
+  evenementsDepuis = mod.length ? await ilYa(1, mod[mod.length - 1].modifie_le) : p.evenements_depuis;
+  evenements = [...parId.values()].filter(e => aVenir(e, jour))
+    .sort((a, b) => (a.date_debut ?? '').localeCompare(b.date_debut ?? '') || (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''));
+  vecteurs = new Map(p.vecteurs);
+  const r = await c.query(`select cle, vecteur, to_char(maj_le - interval '10 minutes', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') le from empreintes
+    where genre = 'evenement' and modele = $1 and maj_le > $2::timestamptz order by maj_le`, [MODELE_SENS, p.vecteurs_depuis]);
+  for (const x of r.rows) vecteurs.set(x.cle, octets(x.vecteur));
+  nVecs = r.rows.length;
+  vecteursDepuis = r.rows.length ? r.rows[r.rows.length - 1].le : p.vecteurs_depuis;
+}
+const lus = octetsLus();
+await c.end();
+const ids = new Set(evenements.map(e => e.id));
+for (const k of [...vecteurs.keys()]) if (!ids.has(k)) vecteurs.delete(k);
+
+const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : prec!.complet_le, evenements_depuis: evenementsDepuis,
+  vecteurs_depuis: vecteursDepuis, jour, modele: MODELE_SENS, evenements }, vecteurs);
+const verif = decoder(gz);   // relu avant d'être écrit
+if (verif.evenements.length !== evenements.length) throw new Error('relecture de l\'instantané incohérente');
+const duree = Math.round(performance.now() - t0);
+console.log(`${complet ? 'relecture complète' : `${nModifies} événements modifiés relus`}, ${nVecs} empreintes relues ; `
+  + `${evenements.length} événements à venir, ${vecteurs.size} empreintes ; ${(lus / 1e6).toFixed(2)} Mo lus dans Neon ; `
+  + `${(gz.length / 1e6).toFixed(2)} Mo compressés ; ${duree} ms`);
+
+if (prec && evenements.length < prec.evenements.length * 0.7) {
+  console.error(`ARRÊT : ${evenements.length} événements contre ${prec.evenements.length} dans le précédent (plus de 30 % perdus) ; rien d'écrit.`);
+  process.exit(3);
+}
+fs.mkdirSync(path.dirname(SORTIE), { recursive: true });
+fs.writeFileSync(SORTIE + '.tmp', gz);
+fs.renameSync(SORTIE + '.tmp', SORTIE);
+console.log(`écrit : ${SORTIE}`);
+
+if (process.argv.includes('--envoyer')) {
+  const { put } = await import('@vercel/blob');
+  const r = await put(BLOB, gz, { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/gzip', cacheControlMaxAge: 60 });
+  console.log(`envoyé dans le Blob : ${r.pathname} (${(gz.length / 1e6).toFixed(2)} Mo)`);
+}
