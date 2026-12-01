@@ -4,6 +4,8 @@ name: trains
 on:
   schedule: [{ cron: '0 3 1 * *' }]
   workflow_dispatch:
+# 01/12/2026 : aussi lancé par Vercel Cron (api/cron/[tache].ts) ; un passage à la fois, le second recalcule la même table.
+concurrency: { group: trains, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
   trains:

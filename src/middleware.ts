@@ -23,6 +23,13 @@ const ENTETES: Record<string, string> = {
 };
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
+  // Déclencheur Vercel Cron (01/12/2026) : ni session ni langue, aucune lecture de la base.
+  if (ctx.url.pathname.startsWith('/api/cron/')) {
+    ctx.locals.user = null; ctx.locals.session = null;
+    const r = await next();
+    for (const [k, v] of Object.entries(ENTETES)) r.headers.set(k, v);
+    return r;
+  }
   const session = await auth.api.getSession({ headers: ctx.request.headers }).catch(() => null);
   ctx.locals.user = session?.user ?? null;
   ctx.locals.session = session?.session ?? null;

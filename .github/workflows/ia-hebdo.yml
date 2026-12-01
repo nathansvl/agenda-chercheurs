@@ -19,6 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       zones: { description: 'Découverte : auto, base, tout, ou des zones séparées par des points-virgules', type: string, default: 'auto' }
+      auto: { description: 'Lancé par Vercel Cron (sauté si un passage a réussi depuis 5 jours)', type: boolean, default: false }
 concurrency: { group: ia-hebdo, cancel-in-progress: false }
 permissions: { contents: read }
 env:
@@ -30,7 +31,32 @@ env:
   BUDGET_HEBDO_PASSAGE_USD: '10'
   POSTE_IA: hebdo
 jobs:
+  # 01/12/2026 : la tâche est lancée deux fois le dimanche (créneau GitHub et Vercel Cron, api/cron/[tache].ts). Un lancement
+  # automatique (schedule, ou inputs.auto envoyé par Vercel) est sauté si un passage a réussi dans les 5 derniers jours ;
+  # un lancement à la main passe toujours.
+  garde:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { actions: read }
+    outputs:
+      faire: ${{ steps.g.outputs.faire }}
+    steps:
+      - id: g
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTO: ${{ github.event_name == 'schedule' || inputs.auto == true }}
+        run: |
+          faire=true
+          if [ "$AUTO" = "true" ]; then
+            depuis=$(date -u -d '5 days ago' +%Y-%m-%dT%H:%M:%SZ)
+            n=$(gh api "repos/${{ github.repository }}/actions/workflows/ia-hebdo.yml/runs?status=success&created=>$depuis" --jq '.total_count')
+            [ "${n:-0}" -gt 0 ] && faire=false
+          fi
+          echo "Passage réussi depuis 5 jours : $([ $faire = true ] && echo non || echo oui) ; on fait : $faire"
+          echo "faire=$faire" >> "$GITHUB_OUTPUT"
   semaine:
+    needs: garde
+    if: ${{ needs.garde.outputs.faire == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     outputs:
@@ -141,7 +167,7 @@ jobs:
   # Une seule fois, après toutes les zones (R23) : quatre zones qui finissaient ensemble payaient quatre fois les mêmes événements.
   etiquetage:
     needs: [semaine, decouverte]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.semaine.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
