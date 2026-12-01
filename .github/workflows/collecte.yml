@@ -131,3 +131,13 @@ jobs:
         continue-on-error: true
         env: { HF_CACHE: hf-cache }
         run: npm ci --prefix collecte/empreintes --no-audit --no-fund && node collecte/empreintes/calculer.mjs --minutes 30
+      # 01/12/2026 (alerte Neon à 84 % du transfert mensuel) : instantané de l'agenda public (événements à venir et leurs
+      # empreintes, rien de personnel) envoyé dans le Blob privé de Vercel, puis redéploiement par le deploy hook : le build
+      # l'embarque dans la fonction et le site ne relit plus l'agenda dans Neon (choix dans ETAT-DE-L-ART.md). Ne relit dans
+      # Neon que les événements modifiés depuis l'instantané précédent (environ 0,5 Mo au lieu de 15).
+      - name: Instantané de l'agenda, puis redéploiement du site
+        if: always()
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: npx tsx collecte/instantane.ts --envoyer && curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null && echo "redéploiement demandé"

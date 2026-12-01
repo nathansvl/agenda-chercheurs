@@ -1,0 +1,28 @@
+# Instantané de l'agenda hors des passages de collecte (01/12/2026, alerte Neon ; voir collecte.yml et ETAT-DE-L-ART.md).
+# Le soir, il reprend ce que la recherche par thème (ia-themes), la relecture hebdomadaire (ia-hebdo) et les passages
+# manuels ont publié depuis la collecte de 10 h 47 UTC. Lançable à la main (--complet pour tout relire).
+name: instantane
+on:
+  schedule: [{ cron: '37 18 * * *' }]
+  workflow_dispatch:
+    inputs:
+      complet: { description: 'Relecture complète (environ 15 Mo lus dans Neon)', type: boolean, default: false }
+concurrency: { group: collecte, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  instantane:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+      BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+      VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+      COMPLET: ${{ inputs.complet && '--complet' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx collecte/instantane.ts --envoyer $COMPLET && curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null && echo "redéploiement demandé"

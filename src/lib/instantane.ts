@@ -1,0 +1,104 @@
+// Instantané de l'agenda public (01/12/2026, alerte Neon à 84 % du transfert mensuel ; choix dans ETAT-DE-L-ART.md,
+// « Instantané de l'agenda hors de Neon »). Après chaque collecte, collecte/instantane.ts écrit les événements à venir
+// (au format de chargerEvenements) et leurs empreintes sémantiques dans un fichier compressé, envoyé dans le Blob privé
+// de Vercel ; le build de Vercel le télécharge et l'embarque dans la fonction (astro.config.mjs, includeFiles).
+// Au démarrage, le site le lit sur le disque de la fonction : aucun octet ne sort de Neon pour l'agenda.
+// Rien de personnel : seulement les événements publics et leurs empreintes.
+//
+// Format (version 1) : gzip( "AGI1" + longueur du JSON en uint32 LE + JSON + empreintes brutes en int8, bout à bout ).
+// Le JSON porte la date de génération, le modèle et la dimension des empreintes, les événements et l'ordre des empreintes.
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import type { Evenement } from './tri';
+
+export const VERSION_INSTANTANE = 1;
+/** Au-delà, l'instantané est jugé périmé (collecte en panne) et le site relit Neon. */
+export const AGE_MAX_H = 36;
+const MAGIE = Buffer.from('AGI1');
+
+export type Entete = {
+  version: number;
+  genere_le: string;            // ISO, horloge de la base au début de la lecture
+  complet_le: string;           // dernière relecture complète (les passages suivants ne relisent que les modifiés)
+  evenements_depuis: string;    // repère des événements modifiés (modifie_le), pour le passage suivant
+  vecteurs_depuis: string;      // repère des empreintes recalculées (maj_le), pour le passage suivant
+  jour: string;                 // jour de Paris de la génération (bornes des événements à venir)
+  modele: string;
+  dim: number;
+  evenements: Evenement[];
+  ids_vecteurs: string[];
+};
+export type Instantane = Entete & { vecteurs: Map<string, Int8Array> };
+
+export function encoder(e: Omit<Entete, 'version' | 'dim' | 'ids_vecteurs'>, vecteurs: Map<string, Int8Array>): Buffer {
+  const ids = [...vecteurs.keys()];
+  const dim = ids.length ? vecteurs.get(ids[0])!.length : 0;
+  for (const id of ids) if (vecteurs.get(id)!.length !== dim) throw new Error(`empreinte de ${id} : dimension ${vecteurs.get(id)!.length} au lieu de ${dim}`);
+  const json = Buffer.from(JSON.stringify({ version: VERSION_INSTANTANE, ...e, dim, ids_vecteurs: ids }));
+  const long = Buffer.alloc(4); long.writeUInt32LE(json.length);
+  const vec = Buffer.alloc(ids.length * dim);
+  ids.forEach((id, i) => { const v = vecteurs.get(id)!; vec.set(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), i * dim); });
+  return zlib.gzipSync(Buffer.concat([MAGIE, long, json, vec]), { level: 9 });
+}
+
+/** Décode et contrôle un instantané ; lève une erreur parlante s'il est invalide. */
+export function decoder(gz: Buffer): Instantane {
+  const b = zlib.gunzipSync(gz);   // le CRC de gzip détecte un fichier tronqué ou abîmé
+  if (b.length < 8 || !b.subarray(0, 4).equals(MAGIE)) throw new Error('signature absente');
+  const n = b.readUInt32LE(4);
+  if (8 + n > b.length) throw new Error('entête tronqué');
+  const e = JSON.parse(b.subarray(8, 8 + n).toString('utf8')) as Entete;
+  if (e.version !== VERSION_INSTANTANE) throw new Error(`version ${e.version} (attendue ${VERSION_INSTANTANE})`);
+  if (!Array.isArray(e.evenements) || !e.evenements.length) throw new Error('aucun événement');
+  if (e.evenements.some(x => !x || typeof x.id !== 'string' || typeof x.titre !== 'string' || typeof x.date_debut !== 'string')) throw new Error('événement mal formé');
+  if (Number.isNaN(Date.parse(e.genere_le))) throw new Error('date de génération illisible');
+  const brut = b.subarray(8 + n);
+  if (!Array.isArray(e.ids_vecteurs) || brut.length !== e.ids_vecteurs.length * e.dim) throw new Error(`empreintes : ${brut.length} octets pour ${e.ids_vecteurs?.length} x ${e.dim}`);
+  const tout = new Int8Array(brut.buffer.slice(brut.byteOffset, brut.byteOffset + brut.byteLength));
+  const vecteurs = new Map<string, Int8Array>();
+  e.ids_vecteurs.forEach((id, i) => vecteurs.set(id, tout.subarray(i * e.dim, (i + 1) * e.dim)));
+  return { ...e, vecteurs };
+}
+
+/** Mêmes bornes que chargerEvenements (R15 : appel ou financement clos écarté), pour un autre jour que celui de la génération. */
+export function aVenir(e: Evenement, jour: string) {
+  if (!((e.date_fin ?? e.date_debut) >= jour || (e.date_limite != null && e.date_limite >= jour))) return false;
+  return !((e.type === 'appel' || e.type === 'financement') && e.date_limite != null && e.date_limite < jour);
+}
+
+export const FICHIER_INSTANTANE = 'instantane/agenda.bin.gz';
+const chemin = () => process.env.INSTANTANE_FICHIER || path.join(process.cwd(), FICHIER_INSTANTANE);
+
+let lu: { inst: Instantane | null; raison: string; ms: number } | null = null;
+let dernierEtat = '';
+/** L'instantané embarqué, ou null s'il manque, est invalide ou a plus de AGE_MAX_H heures (raison dans les journaux,
+ *  une fois par changement d'état). INSTANTANE=off le coupe sans redéployer autre chose. Lu une seule fois par instance. */
+export function instantane(): Instantane | null {
+  if (process.env.INSTANTANE === 'off') return etat(null, 'coupé (INSTANTANE=off)');
+  if (!lu) {
+    const t0 = performance.now();
+    try {
+      const inst = decoder(fs.readFileSync(chemin()));
+      lu = { inst, raison: '', ms: Math.round(performance.now() - t0) };
+    } catch (e) {
+      const err = e as NodeJS.ErrnoException;
+      lu = { inst: null, raison: err.code === 'ENOENT' ? 'fichier absent' : `invalide (${err.message})`, ms: Math.round(performance.now() - t0) };
+    }
+  }
+  if (!lu.inst) return etat(null, lu.raison);
+  const ageH = (Date.now() - Date.parse(lu.inst.genere_le)) / 3600_000;
+  if (ageH > AGE_MAX_H) return etat(null, `périmé (${Math.round(ageH)} h, généré le ${lu.inst.genere_le})`);
+  return etat(lu.inst, `lu en ${lu.ms} ms : ${lu.inst.evenements.length} événements, ${lu.inst.vecteurs.size} empreintes, généré le ${lu.inst.genere_le}`);
+}
+function etat(inst: Instantane | null, texte: string) {
+  const cle = (inst ? 'ok ' : 'neon ') + texte.replace(/\d+ h,/, '');
+  if (cle !== dernierEtat) {
+    dernierEtat = cle;
+    if (inst) console.log(`[instantane] ${texte}`);
+    else console.warn(`[instantane] ${texte} : l'agenda est relu dans Neon`);
+  }
+  return inst;
+}
+/** Pour l'en-tête de diagnostic : « instantane <date> » ou « neon ». */
+export const sourceAgenda = () => { const i = instantane(); return i ? `instantane ${i.genere_le}` : 'neon'; };
