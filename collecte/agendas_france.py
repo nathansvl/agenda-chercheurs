@@ -260,7 +260,22 @@ def lire_fiche(h, url, fuseau):
     lm = re.search(r'(?:^|\|)\s*(?:Lieu|LIEU|Adresse|ADRESSE)\s*:?\s*\|?\s*([^|]{4,160})', zone)
     lieu = lm.group(1).strip() if lm else ''
     return {'uid': url, 'titre': titre_long or titre_h1 or titre_og, 'debut': debut, 'fin': fin, 'journee': journee, 'url': url,
-            'lieu': lieu, 'ville_lieu': _ville(lieu), 'description': '', 'texte': zone[:1500]}
+            'lieu': lieu, 'ville_lieu': _ville(lieu), 'description': '', 'texte': zone[:6000]}
+
+
+def prochaine_seance(texte, aujourdhui):
+    """Première date à venir (dans l'année) écrite dans le texte d'une fiche, avec l'heure qui la suit : (date, h1, h2) ou None."""
+    t = re.sub(r'\s*\|\s*', ' ', texte)
+    borne = (dt.date.fromisoformat(aujourdhui) + dt.timedelta(days=365)).isoformat()
+    cands = []
+    for m in D_SEULE.finditer(t):
+        d = _date(m.group(3), _mois(m.group(2)), m.group(1))
+        if d and aujourdhui <= d.isoformat() <= borne and not EXCLU_AVANT.search(t[max(0, m.start() - 40):m.start()]):
+            cands.append((d, m.end()))
+    if not cands: return None
+    d, fin = min(cands)
+    h1, h2 = _heures(t[fin:fin + 60])
+    return d, h1, h2
 
 
 def liens(texte, base, motif):
@@ -268,7 +283,8 @@ def liens(texte, base, motif):
     vus, out = set(), []
     # Flux RSS (<link>), plan du site (<loc>), page HTML (href), API WordPress (« "link": "..." »).
     bruts = (re.findall(r'<link>\s*([^<\s]+)\s*</link>', texte) + re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', texte)
-             + re.findall(r'(?i)href="([^"#]+)"', texte) + [x.replace('\\/', '/') for x in re.findall(r'"link"\s*:\s*"([^"]+)"', texte)])
+             # 01/12/2026 : liens entre apostrophes aussi (href='…', IHTP, Modern Events Calendar).
+             + re.findall(r'(?i)href="([^"#]+)"', texte) + re.findall(r"(?i)href='([^'#]+)'", texte) + [x.replace('\\/', '/') for x in re.findall(r'"link"\s*:\s*"([^"]+)"', texte)])
     for u in bruts:
         u = urllib.parse.urljoin(base, html.unescape(u.strip()))
         # Adresses accentuées (/events/évènement/...) encodées ; paramètre de rang « nc » (Université de Rennes) retiré.
@@ -316,6 +332,16 @@ def evenements_fiches(poli, f, fuseau, deja, cache):
             continue
         fin = (e.get('fin') or e['debut']).date().isoformat()
         texte = e.pop('texte', '') or ''
+        # 01/12/2026 (robot des laboratoires, option « seances ») : une fiche de cycle de séminaires porte toutes ses séances,
+        # la première est souvent passée (CRESPPA) : on garde la prochaine séance écrite dans la fiche.
+        if f.get('seances') and fin < aujourdhui and re.search(r'(?i)s[ée]minaire|cycle|s[ée]ances?|programme|rencontres|atelier|journ[ée]es', e['titre'] + ' ' + texte[:400]):
+            prochaine = prochaine_seance(texte, aujourdhui)
+            if prochaine:
+                d, h1, h2 = prochaine
+                e['debut'] = dt.datetime.combine(d, dt.time(*(h1 or (0, 0))), fuseau)
+                e['fin'] = dt.datetime.combine(d, dt.time(*h2), fuseau) if h2 else None
+                e['journee'] = not h1
+                fin = d.isoformat()
         if APPEL.search(e['titre']):
             e['type'] = 'appel'
             lm = LIMITE.search(texte)

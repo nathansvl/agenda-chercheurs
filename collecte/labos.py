@@ -569,7 +569,7 @@ def entree(l, e):
     f = {'nom': nom, 'rnsr': l['rnsr'], 'url': e['url'], 'format': e['format'], 'ville': l['ville'], 'pays': 'FR',
          # Agenda propre au laboratoire : tout est de la recherche ; agenda d'établissement atteint depuis son site : tri par genre.
          'nature': 'recherche' if propre or l['shs'] else 'mixte', 'droits': 'reserves', 'langue': 'fr',
-         'disciplines': l['disciplines'], 'ecarter': ECARTER, 'max': 30}
+         'disciplines': l['disciplines'], 'ecarter': ECARTER, 'max': 30, 'seances': True}
     if e.get('motif'): f['motif'] = e['motif']
     if e.get('listes'): f['listes'] = e['listes'][:4]
     return f
