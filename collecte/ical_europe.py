@@ -367,6 +367,10 @@ def main():
     aujourdhui = time.strftime('%Y-%m-%d')
     resultats, bilan, vus = [], [], set()
     for f in flux:
+        # 01/12/2026 : --minutes N, temps de lecture au plus ; les agendas restants attendent le passage suivant, et ce qui
+        # a été lu est quand même écrit et importé (au lieu d'une étape coupée par GitHub sans rien rendre).
+        if arg('--minutes') and time.time() - debut_chrono > 60 * float(arg('--minutes')):
+            bilan.append((f.get('nom', f['url']), 'reporté au passage suivant (temps écoulé)')); continue
         fuseau_flux = ZoneInfo(FUSEAU.get(f.get('pays'), 'Europe/Paris'))
         maintenant = dt.datetime.now(fuseau_flux)
         try:

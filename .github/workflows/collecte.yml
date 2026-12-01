@@ -44,9 +44,12 @@ jobs:
         run: python collecte/calenda.py calenda.json --plan --jours 4 --deja ids.txt --max 300 --minutes 40 && node collecte/importer-json.mjs calenda.json --doublons cache-http/doublons.txt
       # 01/12/2026 : agendas des universités, laboratoires et MSH françaises (Saint-Étienne, Lyon, Clermont puis autres villes),
       # lus sans IA par leurs fiches (JSON-LD, hCalendar ou date écrite en français) ; faits et lien seulement.
+      # 01/12/2026 (nuit) : 73 agendas (Saint-Étienne, Lyon, Clermont et Grenoble en profondeur) ; lecture arrêtée à 50 min
+      # (--minutes, le reste au passage suivant) et étape coupée à 60 ; les fiches lues restent dans cache-http/agendas-france.json.
       - name: Agendas des universités et laboratoires français
         continue-on-error: true
-        run: python collecte/ical_europe.py agendas-france.json --flux collecte/agendas_france.json --source agendas-france --deja ids.txt --cache cache-http/agendas-france.json && node collecte/importer-json.mjs agendas-france.json --doublons cache-http/doublons.txt
+        timeout-minutes: 60
+        run: python collecte/ical_europe.py agendas-france.json --flux collecte/agendas_france.json --source agendas-france --deja ids.txt --cache cache-http/agendas-france.json --minutes 50 && node collecte/importer-json.mjs agendas-france.json --doublons cache-http/doublons.txt
       - name: Sciencesconf
         continue-on-error: true
         # R25 : si l'import échoue, l'ETag de la liste est oublié, pour que les fiches non importées soient relues demain.
