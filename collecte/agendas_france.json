@@ -125,5 +125,485 @@
   "droits": "reserves",
   "langue": "fr",
   "max": 120
+ },
+ {
+  "nom": "Université Bordeaux Montaigne, agenda",
+  "url": "https://www.u-bordeaux-montaigne.fr/_plugins/web/www/fr/filter/events/rss.xml",
+  "motif": "u-bordeaux-montaigne\\.fr/fr/.+\\.html",
+  "ville": "Bordeaux",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Toulouse Jean Jaurès, colloques",
+  "url": "https://www.univ-tlse2.fr/accueil/recherche/colloques",
+  "motif": "univ-tlse2\\.fr/accueil/(?:recherche/colloques|agenda)/[\\w-]+$",
+  "ville": "Toulouse",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Toulouse Jean Jaurès, agenda",
+  "url": "https://www.univ-tlse2.fr/accueil/agenda",
+  "motif": "univ-tlse2\\.fr/accueil/agenda/[\\w-]+$",
+  "ville": "Toulouse",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université de Strasbourg, agenda",
+  "url": "https://www.unistra.fr/fr/agenda",
+  "motif": "unistra\\.fr/fr/(?:agenda/20\\d\\d|evenements/20\\d\\d/\\d\\d)/[\\w-]+$",
+  "ville": "Strasbourg",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "MISHA Strasbourg, agenda",
+  "url": "https://www.misha.fr/agenda/feed.xml",
+  "listes": [
+   "https://www.misha.fr/agenda/"
+  ],
+  "motif": "misha\\.fr/agenda/(?!theme-|page|feed)[\\w-]+/?$",
+  "ville": "Strasbourg",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "MMSH Aix-en-Provence, agenda",
+  "url": "https://www.mmsh.fr/agenda/",
+  "motif": "mmsh\\.fr/evenements/[\\w-]+/?$",
+  "ville": "Aix-en-Provence",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Paris 1 Panthéon-Sorbonne, événements de la recherche",
+  "url": "https://recherche.pantheonsorbonne.fr/evenements",
+  "motif": "pantheonsorbonne\\.fr/evenements/[\\w.-]+$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Paris 1 Panthéon-Sorbonne, événements",
+  "url": "https://www.pantheonsorbonne.fr/evenements",
+  "motif": "pantheonsorbonne\\.fr/evenements/[\\w.-]+$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Sorbonne Université, événements",
+  "url": "https://www.sorbonne-universite.fr/evenements",
+  "motif": "sorbonne-universite\\.fr/evenements/[\\w-]+$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Campus Condorcet, agenda",
+  "url": "https://www.campus-condorcet.fr/fr/agenda",
+  "motif": "campus-condorcet\\.fr/fr/agenda/[\\w-]+$",
+  "ville": "Aubervilliers",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Collège de France, agenda",
+  "url": "https://www.college-de-france.fr/fr/agenda",
+  "motif": "college-de-france\\.fr/fr/agenda/(?:colloque|seminaire|conference|grand-evenement|cours)/[\\w/-]+$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "ENS de Lyon, agenda",
+  "url": "https://www.ens-lyon.fr/agenda?affichage=mois&genre=evenement&typeE=*",
+  "motif": "ens-lyon\\.fr/evenement/(?:recherche|savoirs|education|international|lecole)/[\\w-]+$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Centre Michel de l'Hospital (UCA), manifestations scientifiques",
+  "url": "https://cmh.uca.fr/fr/navigation/manifestations-scientifiques",
+  "motif": "cmh\\.uca\\.fr/fr/navigation/manifestations-scientifiques/[\\w-]+$",
+  "ville": "Clermont-Ferrand",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "MSH Paris Nord, événements",
+  "url": "https://www.mshparisnord.fr/events/",
+  "listes": [
+   "https://www.mshparisnord.fr/feed/"
+  ],
+  "motif": "mshparisnord\\.fr/event/[\\w-]+/?$",
+  "ville": "Saint-Denis",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "INSEI (ex-INSHEA), événements",
+  "url": "https://www.inshea.fr/recherche/actualites-et-evenements-du-pole-recherche",
+  "motif": "ins(?:hea|ei)\\.fr/evenement/[\\w-]+$",
+  "ville": "Suresnes",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Litt&Arts (UGA), événements",
+  "url": "https://litt-arts.univ-grenoble-alpes.fr/evenements",
+  "listes": [
+   "https://litt-arts.univ-grenoble-alpes.fr/evenements/colloques",
+   "https://litt-arts.univ-grenoble-alpes.fr/evenements/seminaires",
+   "https://litt-arts.univ-grenoble-alpes.fr/evenements/journees-detude"
+  ],
+  "motif": "litt-arts\\.univ-grenoble-alpes\\.fr/actualites/[\\w-]+$",
+  "ville": "Grenoble",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "MSH Alpes, agenda",
+  "url": "https://www.msh-alpes.fr/agenda/agenda-2026",
+  "listes": [
+   "https://www.msh-alpes.fr/agenda"
+  ],
+  "motif": "msh-alpes\\.fr/actualites/[\\w-]+$",
+  "ville": "Grenoble",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "PACTE Grenoble, prochains événements",
+  "url": "https://www.pacte-grenoble.fr/fr/prochains-evenements",
+  "listes": [
+   "https://www.pacte-grenoble.fr/fr/prochains-evenements/colloques",
+   "https://www.pacte-grenoble.fr/fr/prochains-evenements/seminaires-et-ateliers"
+  ],
+  "motif": "pacte-grenoble\\.fr/fr/actualites/[\\w-]+$",
+  "ville": "Grenoble",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université de Lille, culture, conférences et rencontres",
+  "url": "https://culture.univ-lille.fr/agenda/conferences-rencontres/",
+  "motif": "culture\\.univ-lille\\.fr/agenda/details/news/[\\w-]+/?$",
+  "ville": "Lille",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Paris Nanterre, agenda (page agenda)",
+  "url": "https://www.parisnanterre.fr/agenda",
+  "motif": "parisnanterre\\.fr/agenda/[a-z0-9-]+$",
+  "ville": "Nanterre",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "ENS-PSL, agenda",
+  "url": "https://www.ens.psl.eu/agenda",
+  "motif": "ens\\.psl\\.eu/agenda/[a-z0-9-]+/\\d{4}-\\d\\d-\\d\\dt\\d{6}$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "INHA, agenda",
+  "url": "https://www.inha.fr/agenda/",
+  "motif": "inha\\.fr/agenda/[a-z0-9-]+/$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université de Montpellier, agenda",
+  "url": "https://www.umontpellier.fr/agenda",
+  "motif": "umontpellier\\.fr/agenda/[a-z0-9-]+$",
+  "ville": "Montpellier",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "LISST (Toulouse Jean Jaurès), agenda",
+  "url": "https://lisst.univ-tlse2.fr/accueil/agenda-3",
+  "listes": [
+   "https://lisst.univ-tlse2.fr/accueil/agenda-2"
+  ],
+  "motif": "lisst\\.univ-tlse2\\.fr/accueil/agenda/[a-z0-9-]+$",
+  "ville": "Toulouse",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "SAGE (Unistra), agenda",
+  "url": "https://sage.unistra.fr/agenda/feed.xml",
+  "listes": [
+   "https://sage.unistra.fr/agenda/"
+  ],
+  "motif": "sage\\.unistra\\.fr/agenda/(?!theme-|page|feed)[a-z0-9-]+/?$",
+  "ville": "Strasbourg",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "ARCHE (Unistra), agenda",
+  "url": "https://arche.unistra.fr/agenda/feed.xml",
+  "listes": [
+   "https://arche.unistra.fr/agenda/"
+  ],
+  "motif": "arche\\.unistra\\.fr/agenda/(?!theme-|page|feed)[a-z0-9-]+/?$",
+  "ville": "Strasbourg",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "LinCS (Unistra), agenda",
+  "url": "https://lincs.unistra.fr/agenda/feed.xml",
+  "listes": [
+   "https://lincs.unistra.fr/agenda/"
+  ],
+  "motif": "lincs\\.unistra\\.fr/agenda/(?!theme-|page|feed)[a-z0-9-]+/?$",
+  "ville": "Strasbourg",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "HiSAAR (Unistra), agenda",
+  "url": "https://hisaar.unistra.fr/agenda/feed.xml",
+  "listes": [
+   "https://hisaar.unistra.fr/agenda/"
+  ],
+  "motif": "hisaar\\.unistra\\.fr/agenda/(?!theme-|page|feed)[a-z0-9-]+/?$",
+  "ville": "Strasbourg",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "LIRIC (Unistra), agenda",
+  "url": "https://liric.unistra.fr/agenda/feed.xml",
+  "listes": [
+   "https://liric.unistra.fr/agenda/"
+  ],
+  "motif": "liric\\.unistra\\.fr/agenda/(?!theme-|page|feed)[a-z0-9-]+/?$",
+  "ville": "Strasbourg",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "DRES (Unistra), agenda",
+  "url": "https://dres.unistra.fr/agenda/feed.xml",
+  "listes": [
+   "https://dres.unistra.fr/agenda/"
+  ],
+  "motif": "dres\\.unistra\\.fr/agenda/(?!theme-|page|feed)[a-z0-9-]+/?$",
+  "ville": "Strasbourg",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "CDPF (Unistra), agenda",
+  "url": "https://cdpf.unistra.fr/agenda/feed.xml",
+  "listes": [
+   "https://cdpf.unistra.fr/agenda/"
+  ],
+  "motif": "cdpf\\.unistra\\.fr/agenda/(?!theme-|page|feed)[a-z0-9-]+/?$",
+  "ville": "Strasbourg",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Arènes (Rennes), calendrier des événements",
+  "url": "https://arenes.eu/calendrier-des-evenements/",
+  "listes": [
+   "https://arenes.eu/"
+  ],
+  "motif": "arenes\\.eu/events/event/[a-z0-9-]+/$",
+  "ville": "Rennes",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "CRESPPA (Paris), événements",
+  "url": "https://www.cresppa.cnrs.fr/colloques-journees-detude-conferences/",
+  "listes": [
+   "https://www.cresppa.cnrs.fr/"
+  ],
+  "motif": "cresppa\\.cnrs\\.fr/evenement/[a-z0-9-]+/$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "ACTé (UCA), agenda",
+  "url": "https://acte.uca.fr/",
+  "listes": [
+   "https://acte.uca.fr/actualites/agenda"
+  ],
+  "motif": "acte\\.uca\\.fr/(?:[a-z0-9-]+/)*agenda/[a-z0-9-]+(?:\\?RH=\\d+&LANGUE=0)?$",
+  "ville": "Clermont-Ferrand",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Jean Moulin Lyon 3, manifestations scientifiques",
+  "url": "https://www.univ-lyon3.fr/manifestations-scientifiques",
+  "motif": "//(?!www\\.)[a-z0-9-]+\\.univ-lyon3\\.fr/[a-z0-9-]*(?:seminaire|colloque|journee|conference|table-ronde|workshop)[a-z0-9-]*$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Toulouse Capitole, colloques, conférences, séminaires",
+  "url": "https://www.ut-capitole.fr/accueil/recherche/unites-et-structures-de-recherche/colloques-conferences-seminaires",
+  "motif": "ut-capitole\\.fr/accueil/recherche/unites-et-structures-de-recherche/colloques-conferences-seminaires/[a-z0-9-]+$",
+  "ville": "Toulouse",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université de Rennes, agenda",
+  "url": "https://agenda.univ-rennes.fr/",
+  "motif": "agenda\\.univ-rennes\\.fr/events/[a-z0-9-]+(?:\\?nc=\\w+)?$",
+  "ville": "Rennes",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Lumière Lyon 2, agenda scientifique",
+  "url": "https://www.univ-lyon2.fr/recherche/agenda-scientifique",
+  "motif": "univ-lyon2\\.fr/recherche/agenda-scientifique/[\\w-]+$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Fondation Maison des sciences de l'homme (FMSH), agenda",
+  "url": "https://www.fmsh.fr/agenda",
+  "motif": "fmsh\\.fr/(fr/)?agenda/[\\w-]+$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
  }
 ]

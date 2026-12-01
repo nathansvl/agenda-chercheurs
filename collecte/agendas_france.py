@@ -30,6 +30,8 @@ HEURE = re.compile(r'(?i)\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?\b(?:\s*(?:-|à|a|–)\
 EXCLU_AVANT = re.compile(r'(?i)(publi[ée]e?|mis[e]? à jour|modifi[ée]e?|date limite|deadline|avant le|jusqu.au|candidatures?|inscriptions?)\s*(?:le|:)?\s*$')
 LIMITE = re.compile(r'(?i)(?:date limite|deadline|avant le|jusqu.au|au plus tard le|propositions?.{0,40}?le)\s*(?:de\s+\w+\s*)?:?\s*(?:le\s+)?' + JOUR + r'(\d{1,2})(?:er)?\s+' + NOM_MOIS + r'\s+(20\d\d)')
 APPEL = re.compile(r"(?i)appels? (?:à|a) (?:communications?|contributions?|propositions?|articles?|candidatures?|posters?)|call for (?:papers|proposals|abstracts)")
+# Titre de rubrique pris pour un titre, ou annonce pratique : pas un événement.
+NON_EVENEMENT = re.compile(r"(?i)^\s*(agenda|événements?|evenements?|actualités?|manifestations)\b.{0,30}$|fermeture (du|des|de l)|congés|vacances (universitaires|de)|^\s*\[[^\]]*\]\s*$")
 CP_VILLE = re.compile(r'\b(\d{2})\s?(\d{3})\s+([A-ZÉÈ][\wÀ-ÿ\'’ -]{1,40}?)(?:\s+(?:cedex|CEDEX)\b.*)?(?=\s*(?:$|[,|.<(]|\d))')
 
 
@@ -263,6 +265,8 @@ def evenements_fiches(poli, f, fuseau, deja, cache):
             continue
         if not h: continue
         e = lire_fiche(h, u, fuseau)
+        if e and (NON_EVENEMENT.search(e['titre']) or len(e['titre']) < 6): e = None
+        if e and not re.search(r'\w{3}', e.get('lieu') or ''): e['lieu'] = ''   # « (x) », « - » : pas un lieu
         if not e or not e['titre']:
             cache[u] = '0000-00-00'   # pas une fiche d'événement : n'est plus rouverte
             continue
