@@ -38,7 +38,7 @@ jobs:
       - run: pip install playwright==1.58.0 && python -m playwright install --with-deps chromium
       - run: node collecte/ids-connus.mjs ids.txt && mkdir -p cache-http && touch cache-http/doublons.txt && cat cache-http/doublons.txt >> ids.txt
       # 01/12/2026 : Calenda par son plan du site (annonces publiées ou modifiées depuis 4 jours), et plus par ses flux RSS
-      # limités aux 30 dernières annonces ; le stock à venir a été rattrapé une fois sur le forfait Max (--plan --jours 365).
+      # limités aux 30 dernières annonces ; le stock à venir a été rattrapé une fois en local le 01/12/2026 (--plan --jours 365).
       - name: Calenda
         continue-on-error: true
         run: python collecte/calenda.py calenda.json --plan --jours 4 --deja ids.txt --max 300 --minutes 40 && node collecte/importer-json.mjs calenda.json --doublons cache-http/doublons.txt
