@@ -34,7 +34,7 @@ APPEL = re.compile(r"(?i)appels? (?:à|a) (?:communications?|contributions?|prop
 NON_EVENEMENT = re.compile(r"(?i)^\s*(agenda|événements?|evenements?|actualités?|manifestations)\b.{0,30}$|fermeture (du|des|de l|hivernale|estivale|annuelle|exceptionnelle)|congés|vacances (universitaires|de)|^\s*\[[^\]]*\]\s*$"
                            r"|^\s*appels? (?:à|a) (?:communications?|contributions?|projets?|candidatures?)\s*$")
 GENERIQUE = re.compile(r"(?i)^\s*(agenda|événements?|évènements?|evenements?|actualités?|manifestations|page d.accueil|accueil|"
-                       r"cherche[rz]? (un|une|dans).*|rechercher?.{0,30}|menu|navigation)\s*$")
+                       r"cherche[rz]? (un|une|dans).*|que recherchez.vous.*|rechercher?.{0,30}|menu|navigation)\s*$")
 CP_VILLE = re.compile(r'\b(\d{2})\s?(\d{3})\s+([A-ZÉÈ][\wÀ-ÿ\'’ -]{1,40}?)(?:\s+(?:cedex|CEDEX)\b.*)?(?=\s*(?:$|[,|.<(]|\d))')
 
 
@@ -161,6 +161,12 @@ def lire_fiche(h, url, fuseau):
     RUBRIQUE = r'(?i)^(les |la |le )?(rencontres?|séminaires?|conférences?|événements?|colloques?|manifestations?)\b.{0,25}$'
     if len(h1s) > 1 and any(not re.search(RUBRIQUE, x) for x in h1s):
         h1s = [x for x in h1s if not re.search(RUBRIQUE, x)]   # « Les rencontres du LUHCIE » puis le vrai titre
+    # 01/12/2026 (passe 3, P3-06) : premier <h1> = nom du site (Ifé, ATIEF) ; le <h1> que reprend le <title> de la page
+    # (« Table ronde Marc Bloch | ife ») est le titre de l'événement et passe devant.
+    tp = re.search(r'(?is)<title[^>]*>(.*?)</title>', h)
+    tp = re.split(r'\s+[|–-]\s+', html.unescape(re.sub(r'<[^>]+>', '', tp.group(1))).strip())[0].strip().lower() if tp else ''
+    if tp and len(h1s) > 1:
+        h1s = sorted(h1s, key=lambda x: x.lower() != tp)
     entiers = [x for x in h1s if not re.search(r'\(…\)|\(\.\.\.\)|…$', x)]
     titre_h1 = (entiers or h1s or [''])[0]
     titre_long = ''
@@ -312,9 +318,15 @@ def evenements_fiches(poli, f, fuseau, deja, cache):
         for u in liens(texte, liste, f.get('motif') or re.escape(urllib.parse.urlsplit(liste).netloc)):
             if u not in candidats and u != liste and u not in (f.get('listes') or []): candidats.append(u)
     out = []
-    for u in candidats[: int(f.get('max', 60))]:
+    # 01/12/2026 (passe 3, P3-06) : « max » borne les fiches OUVERTES, et non plus les liens de la liste. Avant, une liste
+    # plus longue que « max » (IRM Bordeaux : 41 liens, 30 lus) ne lisait jamais sa fin, où sont souvent les annonces
+    # nouvelles ; les fiches déjà en base ou passées (cache) sont sautées sans compter, la suite est lue le jour suivant.
+    ouvertes = 0
+    for u in candidats:
         i = ident(u)
         if i in deja or (cache.get(u) or '9999') < aujourdhui: continue
+        if ouvertes >= int(f.get('max', 60)): break
+        ouvertes += 1
         try:
             h, _ = poli.lire(u, conditionnel=False)
         except Exception:

@@ -2194,6 +2194,138 @@
     "prosopo@groupes.renater.fr"
    ],
    "abonne": true
+  },
+  {
+   "id": "LD171",
+   "nom": "Neophil, liste parrainée par la Société de philosophie des sciences",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://sps.ens.fr/v2/informations/neophil.php",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD172",
+   "nom": "Lettre d'information de l'Association Henri Capitant",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://www.henricapitant.org/newsletter/",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD173",
+   "nom": "Lettre d'information du Cnesco",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://www.cnesco.fr/fr/sabonner-a-la-lettre-dinformation-2/",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD174",
+   "nom": "Lettre d'information de l'ATIEF (communauté EIAH)",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://www.atief.fr/lettre-information",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD175",
+   "nom": "Infolettres de l'Ifé (ENS de Lyon)",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://ife.ens-lyon.fr/actualites/suivre-nos-actualites",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD176",
+   "nom": "Lettre « Actualités du Centre Alain-Savary » (éducation prioritaire, Ifé)",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "http://centre-alain-savary.ens-lyon.fr/CAS/actualite/sabonner-a-la-lettre-dinformation-actualites-du-centre-alain-savary",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD177",
+   "nom": "Lettre d'info du laboratoire ECP (Lyon 2)",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD178",
+   "nom": "Lettre d'information mensuelle de l'AHSR (Association d'histoire des sociétés rurales)",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://hsr.hypotheses.org/",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD179",
+   "nom": "Lettre de la justice administrative (Conseil d'État)",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://www.conseil-etat.fr/publications-colloques/lettre-de-la-justice-administrative",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD180",
+   "nom": "La lettre du Centre Maurice Halbwachs",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://www.cmh.ens.fr/la-lettre-du-cmh/",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
+  },
+  {
+   "id": "LD181",
+   "nom": "Lettre d'information de l'Institut de recherche Montesquieu (Bordeaux)",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://irm.u-bordeaux.fr/ (lien « lettre d'information » du menu, non ouvert)",
+   "list_id": "",
+   "expediteurs": [],
+   "abonne": false
   }
  ]
 }

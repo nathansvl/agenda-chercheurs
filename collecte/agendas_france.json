@@ -932,5 +932,421 @@
   "droits": "reserves",
   "langue": "fr",
   "ecarter": "stage|formation"
+ },
+ {
+  "nom": "Association Henri Capitant, événements",
+  "url": "https://www.henricapitant.org/category/evenement/",
+  "motif": "www\\.henricapitant\\.org/agenda/[a-z0-9-]+/$",
+  "ville": "",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Droit"
+  ],
+  "ecarter": "(?i)assembl[ée]e g[ée]n[ée]rale",
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "AFDT, Association française de droit du travail, événements",
+  "url": "https://www.afdt-asso.fr/category/evenement/",
+  "motif": "www\\.afdt-asso\\.fr/[a-z0-9-]+-\\d{1,2}-[a-z]+-20\\d\\d/$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "listes": [
+   "https://www.afdt-asso.fr/rss.xml"
+  ],
+  "disciplines": [
+   "Droit"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "Université de Limoges, agenda de la recherche (OMIJ, CRIDEAU)",
+  "url": "https://www.unilim.fr/recherche/events/event/",
+  "motif": "www\\.unilim\\.fr/recherche/events/event/[a-z0-9-]+/$",
+  "ville": "Limoges",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "listes": [
+   "https://www.unilim.fr/recherche/events/event/feed/"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "Faculté de droit de Poitiers, actualités et colloques",
+  "url": "https://droit.univ-poitiers.fr/feed/",
+  "motif": "droit\\.univ-poitiers\\.fr/[a-z0-9-]+/$",
+  "ville": "Poitiers",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Droit"
+  ],
+  "ecarter": "(?i)festival|film|ciné|portes ouvertes|inscriptions?|résultats|stage",
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "Conseil d'État, colloques, séminaires et conférences",
+  "url": "https://www.conseil-etat.fr/rss/colloques-seminaires-et-conferences-rss",
+  "motif": "www\\.conseil-etat\\.fr/publications-colloques/colloques-et-conferences/[a-z0-9.-]+$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Droit"
+  ],
+  "ecarter": "(?i)\\[revoir\\]",
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "Équipe de recherche Louis Josserand (Lyon 3, droit privé), calendrier",
+  "url": "https://elj.univ-lyon3.fr/servlet/com.kosmos.agenda.export.ExportAgendaServlet?DTSTART=01%2F12%2F2026&DTEND=31%2F12%2F2027&CODE_RUBRIQUE=9773834253721155&EXT=agenda",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "z_local": true,
+  "disciplines": [
+   "Droit"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "nom": "Faculté de droit de Lyon 2, agenda de la recherche",
+  "url": "https://droit.univ-lyon2.fr/servlet/com.kosmos.agenda.export.ExportAgendaServlet?DTSTART=01%2F12%2F2026&DTEND=31%2F12%2F2027&CODE_RUBRIQUE=7613121336968943&EXT=agenda",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr",
+  "z_local": true,
+  "disciplines": [
+   "Droit"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "nom": "IRERP (Paris Nanterre, droit social), agenda",
+  "url": "https://droitsocial.parisnanterre.fr/servlet/com.kosmos.agenda.export.ExportAgendaServlet?DTSTART=01%2F12%2F2026&DTEND=31%2F12%2F2027&CODE_RUBRIQUE=CDR_IRERP_LANGUE&EXT=agenda",
+  "ville": "Nanterre",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "z_local": true,
+  "disciplines": [
+   "Droit"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "nom": "CEDCACE (Paris Nanterre, droit des affaires et de la consommation), agenda",
+  "url": "https://cedcace.parisnanterre.fr/servlet/com.kosmos.agenda.export.ExportAgendaServlet?DTSTART=01%2F12%2F2026&DTEND=31%2F12%2F2027&CODE_RUBRIQUE=CDR_CEDCACE_LANGUE&EXT=agenda",
+  "ville": "Nanterre",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "z_local": true,
+  "disciplines": [
+   "Droit"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "nom": "Ifé, Institut français de l'éducation (ENS de Lyon), agenda des manifestations",
+  "url": "https://ife.ens-lyon.fr/actualites/agenda-des-manifestations?start_date%5Bmin%5D=2026/12/01&start_date%5Bmax%5D=2030/12/31&field_type_evenement_target_id=All",
+  "motif": "ife\\.ens-lyon\\.fr/actualites/agenda-des-manifestations/[a-z0-9-]+$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Sciences de l'éducation"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "IREDU (Université Bourgogne Europe), séminaires et colloques",
+  "url": "https://iredu.ube.fr/evenements/seminaires-a-venir/",
+  "motif": "iredu\\.ube\\.fr/all-events/[a-z0-9-]+/?$",
+  "ville": "Dijon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "listes": [
+   "https://iredu.ube.fr/evenements/colloques-a-venir/"
+  ],
+  "disciplines": [
+   "Sciences de l'éducation"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "ATIEF, communauté EIAH, prochains événements",
+  "url": "https://www.atief.fr/prochains-evenements",
+  "motif": "www\\.atief\\.fr/conference/[^/?#]+$",
+  "ville": "",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Sciences de l'éducation"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "ENS de Lyon, événements en éducation",
+  "url": "https://www.ens-lyon.fr/indexation/structures-affiliees-lens-et-partenaires/laboratoire-de-leducation-lle",
+  "motif": "www\\.ens-lyon\\.fr/evenement/education/[a-z0-9-]+$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "Cnesco, colloques et conférences de consensus",
+  "url": "https://www.cnesco.fr/fr/feed/",
+  "motif": "www\\.cnesco\\.fr/fr/(colloque|conference)[a-z0-9/-]*/$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Sciences de l'éducation"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "Laboratoire d'anthropologie sociale (Collège de France, EHESS), événements",
+  "url": "https://las.ehess.fr/sitemap.xml",
+  "motif": "las\\.ehess\\.fr/evenement/[a-z0-9-]+$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "max": 40,
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "format": "rss",
+  "date_de": "texte",
+  "garder": "colloque|journ[ée]e|s[ée]minaire|conf[ée]rence|rencontre|table.ronde|workshop|atelier|appel|congr[eè]s|webinaire|soutenance|\\bJE\\b|CFP|AAC|a[àa]c\\b|\\| *\\d{1,2}(er)? \\w+\\.? 20\\d\\d",
+  "ecarter": "exposition|galerie|vernissage|parution|vient de para[iî]tre|compte.rendu|note de lecture|nécrologie|hommage|offre d.emploi|poste|recrutement|contrat doctoral|lettre d.information",
+  "ville": "",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "nom": "Animots, carnet d'études animales (Hypothèses)",
+  "url": "https://animots.hypotheses.org/feed",
+  "disciplines": [
+   "Études animales"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "format": "rss",
+  "date_de": "texte",
+  "garder": "colloque|journ[ée]e|s[ée]minaire|conf[ée]rence|rencontre|table.ronde|workshop|atelier|appel|congr[eè]s|webinaire|soutenance|\\bJE\\b|CFP|AAC|a[àa]c\\b|\\| *\\d{1,2}(er)? \\w+\\.? 20\\d\\d",
+  "ecarter": "exposition|galerie|vernissage|parution|vient de para[iî]tre|compte.rendu|note de lecture|nécrologie|hommage|offre d.emploi|poste|recrutement|contrat doctoral|lettre d.information",
+  "ville": "",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "nom": "RUCHE, réseau universitaire de chercheurs en histoire environnementale (Hypothèses)",
+  "url": "https://leruche.hypotheses.org/feed",
+  "disciplines": [
+   "Histoire"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "format": "rss",
+  "date_de": "texte",
+  "garder": "colloque|journ[ée]e|s[ée]minaire|conf[ée]rence|rencontre|table.ronde|workshop|atelier|appel|congr[eè]s|webinaire|soutenance|\\bJE\\b|CFP|AAC|a[àa]c\\b|\\| *\\d{1,2}(er)? \\w+\\.? 20\\d\\d",
+  "ecarter": "exposition|galerie|vernissage|parution|vient de para[iî]tre|compte.rendu|note de lecture|nécrologie|hommage|offre d.emploi|poste|recrutement|contrat doctoral|lettre d.information",
+  "ville": "",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "nom": "Société de philosophie des sciences, actualités",
+  "url": "https://www.sps-philoscience.org/feed/",
+  "disciplines": [
+   "Philosophie"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "format": "rss",
+  "date_de": "texte",
+  "garder": "colloque|journ[ée]e|s[ée]minaire|conf[ée]rence|rencontre|table.ronde|workshop|atelier|appel|congr[eè]s|webinaire|soutenance|\\bJE\\b|CFP|AAC|a[àa]c\\b|\\| *\\d{1,2}(er)? \\w+\\.? 20\\d\\d",
+  "ecarter": "exposition|galerie|vernissage|parution|vient de para[iî]tre|compte.rendu|note de lecture|nécrologie|hommage|offre d.emploi|poste|recrutement|contrat doctoral|lettre d.information",
+  "ville": "",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "nom": "AFHMT, histoire des mondes du travail (Hypothèses)",
+  "url": "https://afhmt.hypotheses.org/feed",
+  "disciplines": [
+   "Histoire"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "format": "rss",
+  "date_de": "texte",
+  "garder": "colloque|journ[ée]e|s[ée]minaire|conf[ée]rence|rencontre|table.ronde|workshop|atelier|appel|congr[eè]s|webinaire|soutenance|\\bJE\\b|CFP|AAC|a[àa]c\\b|\\| *\\d{1,2}(er)? \\w+\\.? 20\\d\\d",
+  "ecarter": "exposition|galerie|vernissage|parution|vient de para[iî]tre|compte.rendu|note de lecture|nécrologie|hommage|offre d.emploi|poste|recrutement|contrat doctoral|lettre d.information",
+  "ville": "",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "nom": "Le Mouvement social, autour de la revue (Hypothèses)",
+  "url": "https://lms.hypotheses.org/category/autour-du-mouvement-social/feed",
+  "disciplines": [
+   "Histoire"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "format": "rss",
+  "date_de": "texte",
+  "garder": "colloque|journ[ée]e|s[ée]minaire|conf[ée]rence|rencontre|table.ronde|workshop|atelier|appel|congr[eè]s|webinaire|soutenance|\\bJE\\b|CFP|AAC|a[àa]c\\b|\\| *\\d{1,2}(er)? \\w+\\.? 20\\d\\d",
+  "ecarter": "exposition|galerie|vernissage|parution|vient de para[iî]tre|compte.rendu|note de lecture|nécrologie|hommage|offre d.emploi|poste|recrutement|contrat doctoral|lettre d.information",
+  "ville": "",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "nom": "AFS, RT18 Relations professionnelles (Hypothèses)",
+  "url": "https://rt18.hypotheses.org/feed",
+  "disciplines": [
+   "Sociologie"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "format": "rss",
+  "date_de": "texte",
+  "garder": "colloque|journ[ée]e|s[ée]minaire|conf[ée]rence|rencontre|table.ronde|workshop|atelier|appel|congr[eè]s|webinaire|soutenance|\\bJE\\b|CFP|AAC|a[àa]c\\b|\\| *\\d{1,2}(er)? \\w+\\.? 20\\d\\d",
+  "ecarter": "exposition|galerie|vernissage|parution|vient de para[iî]tre|compte.rendu|note de lecture|nécrologie|hommage|offre d.emploi|poste|recrutement|contrat doctoral|lettre d.information",
+  "ville": "",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "nom": "AFS, RT23 Travail, activité, technique (Hypothèses)",
+  "url": "https://sociactivite.hypotheses.org/feed",
+  "disciplines": [
+   "Sociologie"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "format": "rss",
+  "date_de": "texte",
+  "garder": "colloque|journ[ée]e|s[ée]minaire|conf[ée]rence|rencontre|table.ronde|workshop|atelier|appel|congr[eè]s|webinaire|soutenance|\\bJE\\b|CFP|AAC|a[àa]c\\b|\\| *\\d{1,2}(er)? \\w+\\.? 20\\d\\d",
+  "ecarter": "exposition|galerie|vernissage|parution|vient de para[iî]tre|compte.rendu|note de lecture|nécrologie|hommage|offre d.emploi|poste|recrutement|contrat doctoral|lettre d.information",
+  "ville": "",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "nom": "Association française de sociologie, annonces",
+  "url": "https://afs-socio.fr/feed/",
+  "disciplines": [
+   "Sociologie"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "nom": "Centre d'histoire sociale des mondes contemporains (Paris 1), séminaires",
+  "url": "https://histoire-sociale.cnrs.fr/wp-json/tribe/events/v1/events",
+  "format": "tribe",
+  "ville": "Paris",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Histoire"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "nom": "Institut CGT d'histoire sociale, agenda",
+  "url": "https://www.ihs.cgt.fr/agenda/feed/",
+  "motif": "www\\.ihs\\.cgt\\.fr/agenda/[^/]+/$",
+  "format": "fiches",
+  "ville": "Montreuil",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "ajoute": "2026-12-01 (passe 3, P3-06)",
+  "max": 40
+ },
+ {
+  "nom": "LiRIS (Université Rennes 2, sociologie), événements",
+  "url": "https://sites-recherche.univ-rennes2.fr/liris/wp-json/tribe/events/v1/events",
+  "format": "tribe",
+  "ville": "Rennes",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Sociologie"
+  ],
+  "ajoute": "2026-12-01 (passe 3, P3-06)"
  }
 ]

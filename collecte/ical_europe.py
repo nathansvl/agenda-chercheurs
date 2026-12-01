@@ -404,6 +404,9 @@ def main():
                 texte, _ = poli.lire(f['url'], conditionnel=False)
                 if not texte or 'BEGIN:VCALENDAR' not in texte[:2000].upper():
                     bilan.append((f.get('nom', f['url']), 'pas un iCal')); continue
+                # 01/12/2026 (passe 3) : export K-Sup (ExportAgendaServlet de Lyon 2, Lyon 3, Nanterre) marqué Z alors que ce sont
+                # des heures de Paris (08:45Z pour 8 h 45 sur la fiche) : « z_local » lit ces heures comme locales.
+                if f.get('z_local'): texte = re.sub(r'(?m)(T\d{6})Z\s*$', r'\1', texte)
                 bruts = evenements_ics(texte, fuseau_flux, maintenant)
         except TropDeRequetes as err:
             bilan.append((f.get('nom', f['url']), f'arrêt poli ({err})')); continue

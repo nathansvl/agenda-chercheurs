@@ -96,14 +96,40 @@ def evenements_rss(poli, f, fuseau):
             desc = _enfant(it, 'content:encoded', 'description')
             uid = _enfant(it, 'guid') or lien
         debut = _date_rss(_enfant(it, 'eventDate', 'schema:startDate', 'ev:startdate'), fuseau)
+        limite = None
         fin = _date_rss(_enfant(it, 'eventEndDate', 'schema:endDate', 'ev:enddate'), fuseau)
         if not debut and f.get('date_de') == 'pubDate':
             debut = _date_rss(_enfant(it, 'pubDate', 'atom:published'), fuseau)
+        if not debut and f.get('date_de') == 'texte':
+            # 01/12/2026 (passe 3, P3-06) : carnets Hypothèses (Animots, RUCHE...) dont le flux ne date que la publication.
+            # On garde un billet seulement si son titre annonce une rencontre (« garder ») et qu'une date d'événement est
+            # écrite en français dans le titre ou le début du texte, postérieure à la publication ; rien n'est deviné.
+            import agendas_france as AF, unicodedata
+            titre = unicodedata.normalize('NFC', titre or '')
+            if f.get('garder') and not re.search(f['garder'], titre or '', re.I): continue
+            pub = _date_rss(_enfant(it, 'pubDate', 'atom:published'), fuseau)
+            brut = propre(titre) + ' | ' + texte_html(desc or '')[:800]
+            if f.get('ecarter') and re.search(f['ecarter'], titre or '', re.I): continue
+            limite = None
+            if AF.APPEL.search(brut[:200]) or re.search(r'(?i)\ba[aà]c\b|\bcfp\b|\bappels? (?:à|a) ', titre or ''):
+                lm = AF.LIMITE.search(brut)
+                # appel sans date limite écrite : gardé seulement par la date de la rencontre annoncée, s'il y en a une
+                limite = AF._date(lm.group(3), AF._mois(lm.group(2)), lm.group(1)) if lm else None
+            d1, d2, _ = AF.dates_francaises(brut)
+            if d1 and (not pub or d1 >= pub.date()):
+                debut = dt.datetime.combine(d1, dt.time(0, 0), fuseau)
+                fin = dt.datetime.combine(d2, dt.time(23, 59), fuseau) if d2 else None
+            if limite:
+                appel_limite = limite.isoformat()
+                if not debut: debut = dt.datetime.combine(limite, dt.time(0, 0), fuseau)
         if not debut or not titre: continue
         titre = propre(titre)
         if titre.endswith('...') and complets.get(lien): titre = complets[lien]
         e = {'uid': uid, 'titre': titre, 'debut': debut, 'fin': fin, 'journee': False, 'url': lien,
              'lieu': propre(_enfant(it, 'schema:location')), 'cat': [], 'description': ''}
+        if f.get('date_de') == 'texte':
+            e['journee'] = True
+            if limite: e['type'], e['date_limite'] = 'appel', appel_limite
         cats = [propre(c.text) for c in it.findall('category') if c.text] + [propre(_enfant(it, 'schema:eventType'))]
         e['cat'] = [x.strip() for c in cats for x in c.split(',') if x.strip()]
         if '<p' in (desc or '') and '<strong>' in desc and 'kalender.univie' in f['url']:
