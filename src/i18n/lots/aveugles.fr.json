@@ -3,8 +3,8 @@
   "compte.masques_court": "{n} hors de tes réglages",
   "compte.masques_aide": "des événements existent, mais au-delà de ton trajet ou hors de tes réglages (types, format)",
   "compte.nom_inconnu": "aucune intervention connue",
-  "onb2.compteur_n_partout": "{n} événements sur tes sujets, toutes distances : ton trajet fera le tri à l'écran 3.",
-  "onb2.compteur_1_partout": "1 événement sur tes sujets, toutes distances : ton trajet fera le tri à l'écran 3.",
+  "onb2.compteur_n_partout": "{n} événements sur tes sujets, toutes distances : ton trajet fera le tri.",
+  "onb2.compteur_1_partout": "1 événement sur tes sujets, toutes distances : ton trajet fera le tri.",
   "onb2.compteur_0": "Aucun pour l'instant : ajoute un domaine ou un sujet.",
   "onb2.compteur_0_personnes": "Aucun pour l'instant : ajoute une personne, ou passe cet écran.",
   "etiq_saisie.tel_quel": "« {x} » tel quel",
@@ -30,7 +30,7 @@
   "fiche.ecarte_marque": "Masqué",
   "fiche.ecartes_n": "Masqués ({n})",
   "fiche.cacher_ecartes": "Cacher les masqués",
-  "fiche.bandeau_ecartes": "Tu vois aussi tes événements masqués, marqués « Masqué ». « Remettre dans mon agenda » en fait revenir un.",
+  "fiche.bandeau_ecartes": "Tu vois seulement tes événements masqués. « Remettre dans mon agenda » en fait revenir un.",
   "fiche.ecarte_titre": "Événement masqué : « {titre} ».",
   "fiche.ecarte_barre": "Événement masqué.",
   "fiche.annonce_ecarte": "Événement masqué. Bouton Annuler disponible quelques secondes.",
@@ -67,5 +67,10 @@
   "agenda.sujet_vide": "Aucun événement pour « {sujet} » pour l'instant.",
   "agenda.sujet_vide_recherche": "Aucun événement pour « {sujet} » pour l'instant : une recherche dédiée est en cours, ils arriveront ici.",
   "agenda.sujet_vide_tous": "Voir tous mes sujets",
-  "trajet.en_avion": "{duree} en avion"
+  "trajet.en_avion": "{duree} en avion",
+  "fiche.masques_titre": "Tes événements masqués",
+  "fiche.masques_vide": "Aucun événement masqué.",
+  "vide.ajuste_personne": "Personne suivie : ses interventions apparaîtront dans ton agenda dès qu'elles seront annoncées.",
+  "agenda.semaine": "Cette semaine, sur place, à moins de {h}",
+  "agenda.a_preparer": "Appels et financements, par date limite"
 }

@@ -10,7 +10,7 @@ import QuestionEvenement from '../components/QuestionEvenement.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions } from '../lib/profil';
-import { trier, rechercher, enregistres, domainesDe, chargerDonnees, normaliser, aujourdhui, jourPlus, estEcheance, dansLaListe, dansLeCalendrier, type Trie, type Donnees, type Format } from '../lib/tri';
+import { trier, rechercher, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, jourPlus, estEcheance, dansLaListe, dansLeCalendrier, type Trie, type Donnees, type Format } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
@@ -61,6 +61,7 @@ if (!profil || !donnees) return Astro.redirect('/bienvenue');
 // U8 (30/11/2026) : accueil commencé mais pas fini, on y revient (les écrans déjà remplis gardent leurs réponses).
 if (!profil.onboarding_fini) return Astro.redirect('/bienvenue');
 const mesEnregistres = enregistres(donnees, profil, tousEvenements);
+const mesMasques = avecEcartes ? masques(donnees, profil, tousEvenements) : [];
 // Sujets restés sans traduction (plafond du mois atteint à leur enregistrement) : relancés en tâche de fond.
 if (profil.mots.length) relancerTraductions(user.id);
 // Filtre par type, directement sur l'agenda (test en personas : on ne le trouvait que dans les réglages).
@@ -117,26 +118,30 @@ const retour = Astro.url.pathname + (sansEcarte.size ? '?' + sansEcarte : '');
 // se fait alors dans le navigateur, sans attendre le serveur. Si le sujet ne trouve rien, la page garde son ancien rendu
 // (agenda vide avec ses propositions).
 const listeComplete = vue === 'liste' && !q && !avecEnregistres && (!sujetFiltre || evenements.some(e => e.zone !== 'loin'));
-const base = listeComplete ? tousEvenements : evenements;
+// Passe 2 (choix de Nathan) : les appels qui ferment dans moins de 2 jours, ou sans lieu ni date limite, sont masqués d'office.
+const base = (listeComplete ? tousEvenements : evenements).filter(e => !appelMasque(e));
 // Type d'événement en pastilles (30/11/2026, Nathan : « pouvoir facilement trier le type d'événements, comme pour les
 // intérêts ») : même principe que le sujet, la fiche hors filtre est seulement masquée.
 const horsSujet = (e: Trie) => listeComplete && ((!!sujetFiltre && !touche(sujetFiltre)(e)) || (!!typeFiltre && e.type !== typeFiltre));
 const toutCache = (l: Trie[]) => l.length > 0 && l.every(horsSujet);
 const proches = base.filter(e => e.zone === 'proche');
 const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
-const principaux = proches.filter(e => !estEcheance(e) && !suivies.includes(e));
+const principaux0 = proches.filter(e => !estEcheance(e) && !suivies.includes(e));
+// Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui est sur place, dans le trajet, dans les 7 jours et sûr (lieu situé,
+// pas seulement une ville devinée) ; puis le reste par mois ; les appels ont leur rubrique, triée par date limite, après.
+const dans7 = jourPlus(ajd, 7);
+const semaine = principaux0.filter(e => !e.en_ligne && e.minutes != null && (e.minutesMax ?? e.minutes) <= profil.temps_max_min
+  && e.prochaine <= dans7 && e.lat != null && !!(e.lieu || '').trim());
+const principaux = principaux0.filter(e => !semaine.includes(e));
 const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin').sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
 // R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
 const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
 const sansLieu = base.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
-const loin = evenements.filter(e => e.zone === 'loin');
+const loin = evenements.filter(e => e.zone === 'loin' && !appelMasque(e));
 // La case « Inclure les événements à plus de N h » reste là quel que soit le sujet ou le type choisi (T2 : elle disparaissait
 // avec un type actif) ; son nombre suit le sujet et le type, comme les autres compteurs.
-const loinTous = parType.filter(e => e.zone === 'loin' && (!sujetFiltre || touche(sujetFiltre)(e))).length;
+const loinTous = parType.filter(e => e.zone === 'loin' && !appelMasque(e) && (!sujetFiltre || touche(sujetFiltre)(e))).length;
 const loinListe = base.filter(e => e.zone === 'loin');
-const dans30 = jourPlus(ajd, 30);
-// R15 (30/11/2026) : urgent = date limite entre aujourd'hui et dans 30 jours (les appels clos sont déjà écartés par le tri).
-const echeancesUrgentes = echeances.some(e => !!e.date_limite && e.date_limite >= ajd && e.date_limite <= dans30);
 
 // Recherche complémentaire (019) : un sujet qui trouve moins de 3 événements (liste et « plus loin » comptés), et le domaine
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
@@ -256,13 +261,13 @@ const avecLesLoin = (f: (e: Trie) => boolean) => avecLoin ? (e: Trie) => f(e) ||
 const dansLaVue: (e: Trie) => boolean = vue === 'carte' ? surCarte
   : vue === 'calendrier' ? avecLesLoin(dansLeCalendrier) : avecLesLoin(dansLaListe);
 const compteVue = (liste: Trie[]) => liste.filter(dansLaVue).length;
-const nbVue = q && vue === 'liste' ? trouves.length : avecEnregistres && vue === 'liste' ? mesEnregistres.length : compteVue(evenements);
+const nbVue = q && vue === 'liste' ? trouves.length : avecEnregistres && vue === 'liste' ? mesEnregistres.length : avecEcartes && vue === 'liste' ? mesMasques.length : compteVue(evenements);
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
 const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNb + '_1') : t(cleNb + '_n', { n: nbVue });
-// A33 : en montrant les écartés, ceux d'une autre vue sont signalés avec un lien vers elle (« Écartés (1) » ne paraît plus faux).
-const ecartesAilleurs = avecEcartes && vue === 'liste' && !avecLoin
-  ? evenements.filter(e => e.avis === 'pas_pour_moi' && e.zone === 'loin').length : 0;
+// A33 : en montrant les écartés, ceux d'une autre vue étaient signalés avec un lien vers elle. Depuis la passe 2, la vue liste
+// des masqués les montre tous, lointains compris : plus rien n'est ailleurs.
+const ecartesAilleurs = 0;
 const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')], ['carte', t('agenda.vue.carte')]];
 // Mise en page L2, L5 à L7 (30/11/2026) : les filtres rangés dans le panneau et actifs sont comptés sur le bouton « Menu ».
 // T5 (01/12/2026) : « 1 filtre actif » alors que sujet et type l'étaient ; le sujet compte aussi.
@@ -477,7 +482,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null, sujet: null, q: null })} data-nav-agenda>{t('agenda2.retirer_filtres')}</a>
   </p>
   {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}</p>}
-  {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
+  {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'personne' ? 'vide.ajuste_personne' : Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   <div data-maj="bandeau-enregistres">{avecEnregistres && <p class="message bandeau-ecartes">{t('fiche.bandeau_enregistres')} <a href={lienAgenda({ enregistres: null })} data-nav-agenda>{t('fiche.tout_agenda')}</a></p>}</div>
   <div data-maj="bandeau-ecartes">{avecEcartes && <p class="message bandeau-ecartes">{t('fiche.bandeau_ecartes')} <a href={lienAgenda({ ecartes: null })} data-nav-agenda>{t('fiche.cacher_ecartes')}</a>
     {ecartesAilleurs > 0 && <> {t('fiche.ecartes_ailleurs', { n: ecartesAilleurs })} <a href={lienAgenda({ loin: '1', ecartes: '1' })} data-nav-agenda>{t('fiche.vue_loin')}</a></>}</p>}</div>
@@ -524,18 +529,25 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         : <p class="vide">{t('fiche.enregistres_vide')}</p>}
     </section>
   )}
-  {vue === 'liste' && !q && !avecEnregistres && (
+  {vue === 'liste' && !q && avecEcartes && (
+    <section class="mois section-enregistres section-masques" data-section-masques>
+      <h2>{t('fiche.masques_titre')}</h2>
+      {mesMasques.length ? <ol class="frise">{mesMasques.map(e => <Evenement e={e} retour={retour} />)}</ol>
+        : <p class="vide">{t('fiche.masques_vide')}</p>}
+    </section>
+  )}
+  {vue === 'liste' && !q && !avecEnregistres && !avecEcartes && (
     <>
+      {semaine.length > 0 && (
+        <section class="mois section-semaine" data-section-semaine hidden={toutCache(semaine)}>
+          <h2>{t('agenda.semaine', { h: dureeMax })}</h2>
+          <ol class="frise">{semaine.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+        </section>
+      )}
       {profil.suivies.length > 0 && (
         <section class="mois" data-section-suivies hidden={toutCache(suivies) || (!suivies.length && !!sujetFiltre)}>
           <h2>{t('agenda.suivies')}</h2>
           {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
-        </section>
-      )}
-      {echeancesUrgentes && (
-        <section class="mois" data-section-echeances hidden={toutCache(echeances)}>
-          <h2>{t('agenda.a_preparer')}</h2>
-          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
       {/* Tests à l'aveugle du 01/12/2026 (T3) : un sujet sans événement grisait la liste sans un mot (l'agenda vide de tous
@@ -544,7 +556,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <p class="message vide-sujet" role="status">{t(enRecherche.some(x => normaliser(x) === normaliser(sujetFiltre.libelle)) ? 'agenda.sujet_vide_recherche' : 'agenda.sujet_vide', { sujet: sujetFiltre.libelle })}
           {' '}<a href={lienSujet('')} data-nav-agenda>{t('agenda.sujet_vide_tous')}</a></p>
       )}
-      {!sujetFiltre && principaux.length === 0 && suivies.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
+      {!sujetFiltre && principaux.length === 0 && semaine.length === 0 && suivies.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
         <AgendaVide profil={profil} donnees={donnees} format={format} gratuit={gratuit} avecEcartes={avecEcartes} retour={retour} />
       )}
       {parMois(principaux).map(([k, liste]) => (
@@ -557,7 +569,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <h2>{t('agenda.ailleurs')}</h2>
         {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
       </section>
-      {echeances.length > 0 && !echeancesUrgentes && (
+      {echeances.length > 0 && (
         <section class="mois" data-section-echeances hidden={toutCache(echeances)}>
           <h2>{t('agenda.a_preparer')}</h2>
           <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>

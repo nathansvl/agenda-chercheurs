@@ -237,7 +237,7 @@
       const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
       const neuf = doc.querySelector('[data-section-suivies]'), ancien = document.querySelector('[data-section-suivies]');
       if (neuf && ancien && !ancien.contains(document.activeElement)) ancien.replaceWith(neuf);
-      else if (neuf && !ancien) { const liste = document.querySelector('main .mois'); if (liste) liste.before(neuf); }
+      else if (neuf && !ancien) { const liste = document.querySelector('main .mois:not([data-section-semaine])'); if (liste) liste.before(neuf); }
       // Tests à l'aveugle du 01/12/2026 (T3) : la personne suivie depuis une fiche n'apparaissait dans la colonne qu'après
       // un rechargement ; les pastilles des sujets et personnes suivent tout de suite.
       for (const cle of ['sujets-agenda', 'sujets-rangee']) {
