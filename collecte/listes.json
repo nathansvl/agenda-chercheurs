@@ -1,0 +1,2030 @@
+{
+ "_note": "Listes de diffusion suivies par l'adresse dédiée (01/12/2026). list_id : en-tête List-Id ; expediteurs : morceaux d'adresse d'expéditeur ; droits : « libres » seulement si la liste autorise la reprise de ses annonces (sinon faits et lien seulement) ; ville_defaut et pays : quand une liste est locale. Complété depuis cadrage/listes-diffusion/inventaire.md.",
+ "listes": [
+  {
+   "id": "LD001",
+   "nom": "Capdroits",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/communaute_mixte_capdroits",
+   "list_id": "communaute_mixte_capdroits.listes.services.cnrs.fr",
+   "expediteurs": [
+    "communaute_mixte_capdroits@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD002",
+   "nom": "Actualités de l'axe Religions et croyances du LARHRA",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/larhra_axe_religions_croyances_actualites",
+   "list_id": "larhra_axe_religions_croyances_actualites.groupes.renater.fr",
+   "expediteurs": [
+    "larhra_axe_religions_croyances_actualites@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD003",
+   "nom": "Questes",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/questes",
+   "list_id": "questes.groupes.renater.fr",
+   "expediteurs": [
+    "questes@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD004",
+   "nom": "Séminaire Paris au Moyen Âge",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/paris_au_moyen-age",
+   "list_id": "paris_au_moyen-age.groupes.renater.fr",
+   "expediteurs": [
+    "paris_au_moyen-age@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD005",
+   "nom": "CREST Sociology seminar",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/crest_sociology_seminar",
+   "list_id": "crest_sociology_seminar.groupes.renater.fr",
+   "expediteurs": [
+    "crest_sociology_seminar@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD006",
+   "nom": "Séminaire Corps et sciences sociales",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/corps_et_sciences_sociales",
+   "list_id": "corps_et_sciences_sociales.groupes.renater.fr",
+   "expediteurs": [
+    "corps_et_sciences_sociales@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD007",
+   "nom": "Séminaire de sociologie des psychologues",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/sociopsy",
+   "list_id": "sociopsy.listes.services.cnrs.fr",
+   "expediteurs": [
+    "sociopsy@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD008",
+   "nom": "Actualités du laboratoire EDA",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/eda",
+   "list_id": "eda.groupes.renater.fr",
+   "expediteurs": [
+    "eda@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD009",
+   "nom": "Lettre d'information du laboratoire ECP",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/ecpinfo",
+   "list_id": "ecpinfo.groupes.renater.fr",
+   "expediteurs": [
+    "ecpinfo@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD010",
+   "nom": "Lettre d'information de Triangle",
+   "disciplines": [
+    "science politique"
+   ],
+   "droits": "reserves",
+   "page": "https://triangle.ens-lyon.fr/IMG/pdf/lettre_d_information_-_triangle_umr_5206_-_12_fevrier_2024.pdf"
+  },
+  {
+   "id": "LD011",
+   "nom": "Genre Rhône-Alpes",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/genre.rhonealpes",
+   "list_id": "genre.rhonealpes.groupes.renater.fr",
+   "expediteurs": [
+    "genre.rhonealpes@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD012",
+   "nom": "La Lettre de l'EHESS",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.ehess.fr/jcms/ehess_25076/fr/je-m-inscris-a-la-newsletter"
+  },
+  {
+   "id": "LD013",
+   "nom": "La lettre du Campus Condorcet",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.campus-condorcet.fr/fr/la-lettre-du-campus"
+  },
+  {
+   "id": "LD014",
+   "nom": "La Lettre du Collège",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.college-de-france.fr/fr/la-lettre-du-college"
+  },
+  {
+   "id": "LD015",
+   "nom": "Lettre d'information de l'IEA de Paris",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.paris-iea.fr/fr/l-institut/lettre-d-information"
+  },
+  {
+   "id": "LD016",
+   "nom": "Lettre d'information de la FMSH",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.fmsh.fr/inscription-la-lettre-dinformation"
+  },
+  {
+   "id": "LD017",
+   "nom": "Newsletter MSH Paris Nord",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.mshparisnord.fr/actualites/newsletters/",
+   "list_id": "mshpn-newsletter.groupes.renater.fr",
+   "expediteurs": [
+    "mshpn-newsletter@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD018",
+   "nom": "H-Law",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-law",
+   "list_id": "h-law.networks.h-net.org",
+   "expediteurs": [
+    "h-law@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD019",
+   "nom": "Liste de l'AFDA",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/afda",
+   "list_id": "afda.groupes.renater.fr",
+   "expediteurs": [
+    "afda@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD020",
+   "nom": "Newsletter du Portail universitaire du droit",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://univ-droit.fr/"
+  },
+  {
+   "id": "LD021",
+   "nom": "AFHMT",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/afhmt",
+   "list_id": "afhmt.groupes.renater.fr",
+   "expediteurs": [
+    "afhmt@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD022",
+   "nom": "Antiquité classique",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/antiquite_classique",
+   "list_id": "antiquite_classique.listes.services.cnrs.fr",
+   "expediteurs": [
+    "antiquite_classique@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD023",
+   "nom": "H-France",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://h-france.net/?p=259",
+   "list_id": "h-france.lists.uakron.edu",
+   "expediteurs": [
+    "h-france@lists.uakron.edu"
+   ]
+  },
+  {
+   "id": "LD024",
+   "nom": "H2C, Historiennes et historiens du contemporain",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/h2c",
+   "list_id": "h2c.groupes.renater.fr",
+   "expediteurs": [
+    "h2c@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD025",
+   "nom": "Histoire des mondes du livre",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/hist_livre",
+   "list_id": "hist_livre.groupes.renater.fr",
+   "expediteurs": [
+    "hist_livre@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD026",
+   "nom": "Histoire économique",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/histoire_eco",
+   "list_id": "histoire_eco.groupes.renater.fr",
+   "expediteurs": [
+    "histoire_eco@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD027",
+   "nom": "Lettre de la SHMESP",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://www.shmesp.fr/categorie/lettre-information/"
+  },
+  {
+   "id": "LD028",
+   "nom": "Liste de l'ASES",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/ases",
+   "list_id": "ases.groupes.renater.fr",
+   "expediteurs": [
+    "ases@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD029",
+   "nom": "Newsletter de l'AFS (formulaire du site)",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://afs-socio.fr/"
+  },
+  {
+   "id": "LD030",
+   "nom": "Newsletter de l'AFS (liste de diffusion)",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/afs_diffusion",
+   "list_id": "afs_diffusion.groupes.renater.fr",
+   "expediteurs": [
+    "afs_diffusion@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD031",
+   "nom": "PolSoc",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/polsoc",
+   "list_id": "polsoc.groupes.renater.fr",
+   "expediteurs": [
+    "polsoc@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD032",
+   "nom": "RT23 Travail, activité, technique",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/rt23",
+   "list_id": "rt23.groupes.renater.fr",
+   "expediteurs": [
+    "rt23@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD033",
+   "nom": "PhilEnvi",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/philenvi",
+   "list_id": "philenvi.listes.services.cnrs.fr",
+   "expediteurs": [
+    "philenvi@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD034",
+   "nom": "Philo-normes",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/philo-normes",
+   "list_id": "philo-normes.groupes.renater.fr",
+   "expediteurs": [
+    "philo-normes@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD035",
+   "nom": "Philofem",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/philofem",
+   "list_id": "philofem.groupes.renater.fr",
+   "expediteurs": [
+    "philofem@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD036",
+   "nom": "PhiloMed",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/philomed",
+   "list_id": "philomed.groupes.renater.fr",
+   "expediteurs": [
+    "philomed@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD037",
+   "nom": "PHILOS-L",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://www.liverpool.ac.uk/philosophy/philos-l/",
+   "list_id": "philos-l.listserv.liv.ac.uk",
+   "expediteurs": [
+    "philos-l@listserv.liv.ac.uk"
+   ]
+  },
+  {
+   "id": "LD038",
+   "nom": "Philosophie antique",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/philosophieantique",
+   "list_id": "philosophieantique.groupes.renater.fr",
+   "expediteurs": [
+    "philosophieantique@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD039",
+   "nom": "Anthropologie (veille)",
+   "disciplines": [
+    "anthropologie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/anthropologie",
+   "list_id": "anthropologie.listes.services.cnrs.fr",
+   "expediteurs": [
+    "anthropologie@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD040",
+   "nom": "Liste de l'AECSE",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/liste_aecse",
+   "list_id": "liste_aecse.groupes.renater.fr",
+   "expediteurs": [
+    "liste_aecse@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD041",
+   "nom": "Mnémosyne",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/mnemosyne",
+   "list_id": "mnemosyne.groupes.renater.fr",
+   "expediteurs": [
+    "mnemosyne@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD042",
+   "nom": "Newsletter de l'Institut du genre",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/nouvelles_idg",
+   "list_id": "nouvelles_idg.listes.services.cnrs.fr",
+   "expediteurs": [
+    "nouvelles_idg@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD043",
+   "nom": "Metzger",
+   "disciplines": [
+    "sciences et techniques"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/metzger",
+   "list_id": "metzger.groupes.renater.fr",
+   "expediteurs": [
+    "metzger@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD044",
+   "nom": "H-Announce",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-announce",
+   "list_id": "h-announce.networks.h-net.org",
+   "expediteurs": [
+    "h-announce@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD045",
+   "nom": "Séminaire d'histoire de la construction",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/seminaire_histoireconstruction",
+   "list_id": "seminaire_histoireconstruction.groupes.renater.fr",
+   "expediteurs": [
+    "seminaire_histoireconstruction@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD046",
+   "nom": "Lectures en sociologie de l'informatique",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/lectures-socio-info",
+   "list_id": "lectures-socio-info.groupes.renater.fr",
+   "expediteurs": [
+    "lectures-socio-info@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD047",
+   "nom": "Rencontres d'histoire et philosophie des sciences",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/rencontres_hpst",
+   "list_id": "rencontres_hpst.listes.services.cnrs.fr",
+   "expediteurs": [
+    "rencontres_hpst@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD048",
+   "nom": "Séminaire Dewey",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.ens-lyon.fr/sympa/info/seminairedewey",
+   "list_id": "seminairedewey.listes.ens-lyon.fr",
+   "expediteurs": [
+    "seminairedewey@listes.ens-lyon.fr"
+   ]
+  },
+  {
+   "id": "LD049",
+   "nom": "Séminaire Spinoza",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.ens-lyon.fr/sympa/info/seminaire_spinoza",
+   "list_id": "seminaire_spinoza.listes.ens-lyon.fr",
+   "expediteurs": [
+    "seminaire_spinoza@listes.ens-lyon.fr"
+   ]
+  },
+  {
+   "id": "LD050",
+   "nom": "Séminaire État prédateur",
+   "disciplines": [
+    "science politique"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/seminaireetatpredateur",
+   "list_id": "seminaireetatpredateur.groupes.renater.fr",
+   "expediteurs": [
+    "seminaireetatpredateur@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD051",
+   "nom": "Parislinguists",
+   "disciplines": [
+    "lettres et langues"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/parislinguists",
+   "list_id": "parislinguists.listes.services.cnrs.fr",
+   "expediteurs": [
+    "parislinguists@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD052",
+   "nom": "Newsletters de l'INHA",
+   "disciplines": [
+    "arts et archéologie"
+   ],
+   "droits": "reserves",
+   "page": "https://www.inha.fr/"
+  },
+  {
+   "id": "LD053",
+   "nom": "iRHiST",
+   "disciplines": [
+    "sciences et techniques"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/info-irhist",
+   "list_id": "info-irhist.groupes.renater.fr",
+   "expediteurs": [
+    "info-irhist@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD054",
+   "nom": "Association DéMesures",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://listes.ens-lyon.fr/sympa/info/demesures.diffusion",
+   "list_id": "demesures.diffusion.listes.ens-lyon.fr",
+   "expediteurs": [
+    "demesures.diffusion@listes.ens-lyon.fr"
+   ]
+  },
+  {
+   "id": "LD055",
+   "nom": "Lettre d'information de la MSH Mondes",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.mshmondes.cnrs.fr/msh-mondes/lettres-information/"
+  },
+  {
+   "id": "LD056",
+   "nom": "Newsletter de l'Université Jean Monnet",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.univ-st-etienne.fr/fr/index.html"
+  },
+  {
+   "id": "LD057",
+   "nom": "Newsletters de l'ED 483 ScSo",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://edsciencessociales.universite-lyon.fr/ecoles-doctorales/ed-483-sciences-sociales/site-francais/navigation/l-ed-483/newsletters/"
+  },
+  {
+   "id": "LD058",
+   "nom": "Séminaire Héritages toxiques",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/heritages_toxiques",
+   "list_id": "heritages_toxiques.groupes.renater.fr",
+   "expediteurs": [
+    "heritages_toxiques@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD059",
+   "nom": "Actualités de la revue Droit et Cultures",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/droit-et-cultures_actus",
+   "list_id": "droit-et-cultures_actus.listes.services.cnrs.fr",
+   "expediteurs": [
+    "droit-et-cultures_actus@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD060",
+   "nom": "Actualités Droits-Libertés",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/droits-libertes",
+   "list_id": "droits-libertes.groupes.renater.fr",
+   "expediteurs": [
+    "droits-libertes@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD061",
+   "nom": "CHAN",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/chan",
+   "list_id": "chan.listes.services.cnrs.fr",
+   "expediteurs": [
+    "chan@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD062",
+   "nom": "H-Africa",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-africa",
+   "list_id": "h-africa.networks.h-net.org",
+   "expediteurs": [
+    "h-africa@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD063",
+   "nom": "H-Environment",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-environment",
+   "list_id": "h-environment.networks.h-net.org",
+   "expediteurs": [
+    "h-environment@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD064",
+   "nom": "H-Labor",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-labor",
+   "list_id": "h-labor.networks.h-net.org",
+   "expediteurs": [
+    "h-labor@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD065",
+   "nom": "H-Migration",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-migration",
+   "list_id": "h-migration.networks.h-net.org",
+   "expediteurs": [
+    "h-migration@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD066",
+   "nom": "H-Socialisms",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-socialisms",
+   "list_id": "h-socialisms.networks.h-net.org",
+   "expediteurs": [
+    "h-socialisms@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD067",
+   "nom": "H-Soz-Kult",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://www.hsozkult.de/abonnement"
+  },
+  {
+   "id": "LD068",
+   "nom": "Histoire, humanités numériques et informatique",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/h2ni",
+   "list_id": "h2ni.groupes.renater.fr",
+   "expediteurs": [
+    "h2ni@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD069",
+   "nom": "Lettre de Criminocorpus",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/criminocorpus-info",
+   "list_id": "criminocorpus-info.groupes.renater.fr",
+   "expediteurs": [
+    "criminocorpus-info@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD070",
+   "nom": "Réseau francophone d'histoire ludique",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/histoireludique",
+   "list_id": "histoireludique.groupes.renater.fr",
+   "expediteurs": [
+    "histoireludique@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD071",
+   "nom": "RICHIE-HEIRS, histoire de l'intégration européenne",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/europehist",
+   "list_id": "europehist.groupes.renater.fr",
+   "expediteurs": [
+    "europehist@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD072",
+   "nom": "BSA News",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://www.britsoc.co.uk/about/subscribe-to-bsa-news/"
+  },
+  {
+   "id": "LD073",
+   "nom": "Ethnographies des mondes ruraux",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/ethno_mondes_ruraux",
+   "list_id": "ethno_mondes_ruraux.groupes.renater.fr",
+   "expediteurs": [
+    "ethno_mondes_ruraux@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD074",
+   "nom": "GT Relations professionnelles de l'AFS",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/gtrepro",
+   "list_id": "gtrepro.groupes.renater.fr",
+   "expediteurs": [
+    "gtrepro@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD075",
+   "nom": "Lettre du Gis GESTES",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/gestes-diffusion",
+   "list_id": "gestes-diffusion.groupes.renater.fr",
+   "expediteurs": [
+    "gestes-diffusion@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD076",
+   "nom": "RT2 de l'AFS",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/rt2_afs",
+   "list_id": "rt2_afs.listes.services.cnrs.fr",
+   "expediteurs": [
+    "rt2_afs@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD077",
+   "nom": "RT46 Formation, certification, qualification",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/rt46",
+   "list_id": "rt46.groupes.renater.fr",
+   "expediteurs": [
+    "rt46@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD078",
+   "nom": "RT5 de l'AFS",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/rt5_afs",
+   "list_id": "rt5_afs.listes.services.cnrs.fr",
+   "expediteurs": [
+    "rt5_afs@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD079",
+   "nom": "Sociologie de l'enfance (CR31 AISLF)",
+   "disciplines": [
+    "sociologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/cr31-sociologie-enfance",
+   "list_id": "cr31-sociologie-enfance.groupes.renater.fr",
+   "expediteurs": [
+    "cr31-sociologie-enfance@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD080",
+   "nom": "Philosophie et sciences arabes",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/philosophie-et-sciences-arabes",
+   "list_id": "philosophie-et-sciences-arabes.groupes.renater.fr",
+   "expediteurs": [
+    "philosophie-et-sciences-arabes@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD081",
+   "nom": "Anthropology Matters",
+   "disciplines": [
+    "anthropologie"
+   ],
+   "droits": "reserves",
+   "page": "https://www.jiscmail.ac.uk/Anthropology-Matters",
+   "list_id": "anthropology-matters.jiscmail.ac.uk",
+   "expediteurs": [
+    "anthropology-matters@jiscmail.ac.uk"
+   ]
+  },
+  {
+   "id": "LD082",
+   "nom": "Infolettre ethnographiques.org",
+   "disciplines": [
+    "anthropologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/ethnographiques_infolettre",
+   "list_id": "ethnographiques_infolettre.groupes.renater.fr",
+   "expediteurs": [
+    "ethnographiques_infolettre@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD083",
+   "nom": "Lettre de la Fabrique des écritures ethnographiques",
+   "disciplines": [
+    "anthropologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/lettre-fee",
+   "list_id": "lettre-fee.groupes.renater.fr",
+   "expediteurs": [
+    "lettre-fee@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD084",
+   "nom": "Newsletter Bérose",
+   "disciplines": [
+    "anthropologie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.huma-num.fr/wws/lists",
+   "list_id": "newsletter-berose.listes.huma-num.fr",
+   "expediteurs": [
+    "newsletter-berose@listes.huma-num.fr"
+   ]
+  },
+  {
+   "id": "LD085",
+   "nom": "Liste de diffusion de l'AECSE (formulaire)",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://aecse.net/"
+  },
+  {
+   "id": "LD086",
+   "nom": "Recherches sur l'animation sociale et socioculturelle",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/recherches-assc",
+   "list_id": "recherches-assc.groupes.renater.fr",
+   "expediteurs": [
+    "recherches-assc@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD087",
+   "nom": "RJC-SHS-CAP",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/rjc-shs-cap",
+   "list_id": "rjc-shs-cap.groupes.renater.fr",
+   "expediteurs": [
+    "rjc-shs-cap@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD088",
+   "nom": "Géopolitique (veille)",
+   "disciplines": [
+    "science politique"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/geopolitique",
+   "list_id": "geopolitique.listes.services.cnrs.fr",
+   "expediteurs": [
+    "geopolitique@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD089",
+   "nom": "IPSA Monthly Newsletter",
+   "disciplines": [
+    "science politique"
+   ],
+   "droits": "reserves",
+   "page": "https://www.ipsa.org/publications/newsletter"
+  },
+  {
+   "id": "LD090",
+   "nom": "Newsletters du CNFG",
+   "disciplines": [
+    "géographie"
+   ],
+   "droits": "reserves",
+   "page": "https://cnfg.fr/newsletters/"
+  },
+  {
+   "id": "LD091",
+   "nom": "Liste de l'AFEP",
+   "disciplines": [
+    "économie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/diffusion_afep",
+   "list_id": "diffusion_afep.groupes.renater.fr",
+   "expediteurs": [
+    "diffusion_afep@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD092",
+   "nom": "Newsletter de l'AFSE",
+   "disciplines": [
+    "économie"
+   ],
+   "droits": "reserves",
+   "page": "https://www.afse.fr/"
+  },
+  {
+   "id": "LD093",
+   "nom": "RT GEODEV de l'AFEP",
+   "disciplines": [
+    "économie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/rt_afep_geodev",
+   "list_id": "rt_afep_geodev.groupes.renater.fr",
+   "expediteurs": [
+    "rt_afep_geodev@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD094",
+   "nom": "AFLiCo",
+   "disciplines": [
+    "lettres et langues"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/aflico",
+   "list_id": "aflico.groupes.renater.fr",
+   "expediteurs": [
+    "aflico@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD095",
+   "nom": "ICHoLS",
+   "disciplines": [
+    "lettres et langues"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/ichols",
+   "list_id": "ichols.listes.services.cnrs.fr",
+   "expediteurs": [
+    "ichols@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD096",
+   "nom": "Réseau francophone de sociolinguistique",
+   "disciplines": [
+    "lettres et langues"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/rfs_discussion",
+   "list_id": "rfs_discussion.groupes.renater.fr",
+   "expediteurs": [
+    "rfs_discussion@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD097",
+   "nom": "Culture numérique",
+   "disciplines": [
+    "information-communication"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/culture.numerique",
+   "list_id": "culture.numerique.groupes.renater.fr",
+   "expediteurs": [
+    "culture.numerique@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD098",
+   "nom": "Newsletter de la SFSIC",
+   "disciplines": [
+    "information-communication"
+   ],
+   "droits": "reserves",
+   "page": "https://www.sfsic.org/newsletter/"
+  },
+  {
+   "id": "LD099",
+   "nom": "AFPSY",
+   "disciplines": [
+    "psychologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/afpsy",
+   "list_id": "afpsy.groupes.renater.fr",
+   "expediteurs": [
+    "afpsy@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD100",
+   "nom": "Philibert",
+   "disciplines": [
+    "arts et archéologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/philibert",
+   "list_id": "philibert.groupes.renater.fr",
+   "expediteurs": [
+    "philibert@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD101",
+   "nom": "Femmes et ESR",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.ens-lyon.fr/sympa/info/femmes-et-esr",
+   "list_id": "femmes-et-esr.listes.ens-lyon.fr",
+   "expediteurs": [
+    "femmes-et-esr@listes.ens-lyon.fr"
+   ]
+  },
+  {
+   "id": "LD102",
+   "nom": "Genre et urbanisme",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/urba.genre",
+   "list_id": "urba.genre.groupes.renater.fr",
+   "expediteurs": [
+    "urba.genre@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD103",
+   "nom": "H-Histsex",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-histsex",
+   "list_id": "h-histsex.networks.h-net.org",
+   "expediteurs": [
+    "h-histsex@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD104",
+   "nom": "H-Women",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-women",
+   "list_id": "h-women.networks.h-net.org",
+   "expediteurs": [
+    "h-women@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD105",
+   "nom": "Newsletter de l'Institut du genre (site)",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://www.institut-du-genre.fr/"
+  },
+  {
+   "id": "LD106",
+   "nom": "Athena",
+   "disciplines": [
+    "sciences et techniques"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/athena",
+   "list_id": "athena.listes.services.cnrs.fr",
+   "expediteurs": [
+    "athena@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD107",
+   "nom": "H-Sci-Med-Tech",
+   "disciplines": [
+    "sciences et techniques"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-sci-med-tech",
+   "list_id": "h-sci-med-tech.networks.h-net.org",
+   "expediteurs": [
+    "h-sci-med-tech@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD108",
+   "nom": "liSTS",
+   "disciplines": [
+    "sciences et techniques"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/lists",
+   "list_id": "lists.groupes.renater.fr",
+   "expediteurs": [
+    "lists@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD109",
+   "nom": "[DH] Humanistica",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/dh",
+   "list_id": "dh.groupes.renater.fr",
+   "expediteurs": [
+    "dh@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD110",
+   "nom": "énergieSSH",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/energiessh",
+   "list_id": "energiessh.listes.services.cnrs.fr",
+   "expediteurs": [
+    "energiessh@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD111",
+   "nom": "EUI Newsletter",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.eui.eu/news-hub"
+  },
+  {
+   "id": "LD112",
+   "nom": "La lettre d'OpenEdition (Les actualités d'OpenEdition)",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.openedition.org/41045"
+  },
+  {
+   "id": "LD113",
+   "nom": "Lettre de la Plateforme SHS-Santé",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/plateformeshssante",
+   "list_id": "plateformeshssante.groupes.renater.fr",
+   "expediteurs": [
+    "plateformeshssante@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD114",
+   "nom": "REAS, écritures alternatives en sciences sociales",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/ecritures-alternatives-shs",
+   "list_id": "ecritures-alternatives-shs.groupes.renater.fr",
+   "expediteurs": [
+    "ecritures-alternatives-shs@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD115",
+   "nom": "Reprofr (reproduction en SHS)",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/reprofr",
+   "list_id": "reprofr.groupes.renater.fr",
+   "expediteurs": [
+    "reprofr@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD116",
+   "nom": "Réseau Émotions",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/reseau-emotions",
+   "list_id": "reseau-emotions.groupes.renater.fr",
+   "expediteurs": [
+    "reseau-emotions@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD117",
+   "nom": "Séminaire Sciences sociales du vivant",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/ssv",
+   "list_id": "ssv.groupes.renater.fr",
+   "expediteurs": [
+    "ssv@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD118",
+   "nom": "SHS du PEPR Risques (IRiMa)",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/risc",
+   "list_id": "risc.listes.services.cnrs.fr",
+   "expediteurs": [
+    "risc@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD119",
+   "nom": "CREDA Droit des sociétés",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/creda-societes",
+   "list_id": "creda-societes.groupes.renater.fr",
+   "expediteurs": [
+    "creda-societes@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD120",
+   "nom": "Atelier De la tiare à la couronne",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/atelier-tiare",
+   "list_id": "atelier-tiare.groupes.renater.fr",
+   "expediteurs": [
+    "atelier-tiare@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD121",
+   "nom": "Lettre du LARHRA",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://larhra.fr/lettre-du-larhra/"
+  },
+  {
+   "id": "LD122",
+   "nom": "Séminaire Les platonismes de l'Antiquité tardive",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/lesplatonismes",
+   "list_id": "lesplatonismes.listes.services.cnrs.fr",
+   "expediteurs": [
+    "lesplatonismes@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD123",
+   "nom": "Publications du CREM",
+   "disciplines": [
+    "anthropologie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/crem_publications",
+   "list_id": "crem_publications.listes.services.cnrs.fr",
+   "expediteurs": [
+    "crem_publications@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD124",
+   "nom": "Lettre de Géoconfluences",
+   "disciplines": [
+    "géographie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.ens-lyon.fr/sympa/info/geoconfluences-info",
+   "list_id": "geoconfluences-info.listes.ens-lyon.fr",
+   "expediteurs": [
+    "geoconfluences-info@listes.ens-lyon.fr"
+   ]
+  },
+  {
+   "id": "LD125",
+   "nom": "Lettre du Cestes",
+   "disciplines": [
+    "économie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/cestes",
+   "list_id": "cestes.groupes.renater.fr",
+   "expediteurs": [
+    "cestes@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD126",
+   "nom": "Séminaire Économies du monde musulman",
+   "disciplines": [
+    "économie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/semm",
+   "list_id": "semm.listes.services.cnrs.fr",
+   "expediteurs": [
+    "semm@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD127",
+   "nom": "Collectif Penser d'ailleurs",
+   "disciplines": [
+    "lettres et langues"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/collectif-penserdailleurs",
+   "list_id": "collectif-penserdailleurs.listes.services.cnrs.fr",
+   "expediteurs": [
+    "collectif-penserdailleurs@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD128",
+   "nom": "Alec-SIC",
+   "disciplines": [
+    "information-communication"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/alecsic",
+   "list_id": "alecsic.groupes.renater.fr",
+   "expediteurs": [
+    "alecsic@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD129",
+   "nom": "Réseau Mate-SHS Lyon Saint-Étienne",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/mate-shs-lyon",
+   "list_id": "mate-shs-lyon.groupes.renater.fr",
+   "expediteurs": [
+    "mate-shs-lyon@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD130",
+   "nom": "Villes et migrations",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/ville_migrations",
+   "list_id": "ville_migrations.groupes.renater.fr",
+   "expediteurs": [
+    "ville_migrations@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD131",
+   "nom": "Droit et informatique",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/droit-informatique",
+   "list_id": "droit-informatique.groupes.renater.fr",
+   "expediteurs": [
+    "droit-informatique@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD132",
+   "nom": "Droit-Net",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/droit-net",
+   "list_id": "droit-net.groupes.renater.fr",
+   "expediteurs": [
+    "droit-net@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD133",
+   "nom": "Droit-net annonce",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/droit-net-annonce",
+   "list_id": "droit-net-annonce.groupes.renater.fr",
+   "expediteurs": [
+    "droit-net-annonce@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD134",
+   "nom": "Éthique et droit des données SHS",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/ethiquedroit",
+   "list_id": "ethiquedroit.groupes.renater.fr",
+   "expediteurs": [
+    "ethiquedroit@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD135",
+   "nom": "Socio-Legal Newsletter",
+   "disciplines": [
+    "droit"
+   ],
+   "droits": "reserves",
+   "page": "https://www.slsa.ac.uk/newsletter"
+  },
+  {
+   "id": "LD136",
+   "nom": "H-German",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-german",
+   "list_id": "h-german.networks.h-net.org",
+   "expediteurs": [
+    "h-german@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD137",
+   "nom": "H-Urban",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-urban",
+   "list_id": "h-urban.networks.h-net.org",
+   "expediteurs": [
+    "h-urban@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD138",
+   "nom": "IHR Digital History Seminar Announce",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groups.google.com/g/ihr-digital-history-seminar-announce/about",
+   "list_id": "ihr-digital-history-seminar-announce.groups.google.com",
+   "expediteurs": [
+    "ihr-digital-history-seminar-announce@groups.google.com"
+   ]
+  },
+  {
+   "id": "LD139",
+   "nom": "IHR History of Sexuality Seminar",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://jiscmail.ac.uk/lists/IHR-HISTORY-OF-SEXUALITY-SEMINAR.html",
+   "list_id": "ihr-history-of-sexuality-seminar.jiscmail.ac.uk",
+   "expediteurs": [
+    "ihr-history-of-sexuality-seminar@jiscmail.ac.uk"
+   ]
+  },
+  {
+   "id": "LD140",
+   "nom": "Lettre de la SPHM",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/sphm",
+   "list_id": "sphm.listes.services.cnrs.fr",
+   "expediteurs": [
+    "sphm@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD141",
+   "nom": "Prosopographie Antiquité et haut Moyen Âge",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/prosopam",
+   "list_id": "prosopam.groupes.renater.fr",
+   "expediteurs": [
+    "prosopam@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD142",
+   "nom": "Séminaire Vu du Quai",
+   "disciplines": [
+    "histoire"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/shdc-vuduquai",
+   "list_id": "shdc-vuduquai.groupes.renater.fr",
+   "expediteurs": [
+    "shdc-vuduquai@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD143",
+   "nom": "Levinas",
+   "disciplines": [
+    "philosophie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/levinas",
+   "list_id": "levinas.listes.services.cnrs.fr",
+   "expediteurs": [
+    "levinas@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD144",
+   "nom": "GIS Arts et Éducation",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/gis-arts-education",
+   "list_id": "gis-arts-education.groupes.renater.fr",
+   "expediteurs": [
+    "gis-arts-education@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD145",
+   "nom": "H-Education",
+   "disciplines": [
+    "sciences de l'éducation"
+   ],
+   "droits": "reserves",
+   "page": "https://networks.h-net.org/h-education",
+   "list_id": "h-education.networks.h-net.org",
+   "expediteurs": [
+    "h-education@networks.h-net.org"
+   ]
+  },
+  {
+   "id": "LD146",
+   "nom": "CollEx Science politique",
+   "disciplines": [
+    "science politique"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/collexsciencepolitique",
+   "list_id": "collexsciencepolitique.groupes.renater.fr",
+   "expediteurs": [
+    "collexsciencepolitique@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD147",
+   "nom": "ECPR News",
+   "disciplines": [
+    "science politique"
+   ],
+   "droits": "reserves",
+   "page": "https://ecpr.eu/Publications/ECPRNews"
+  },
+  {
+   "id": "LD148",
+   "nom": "Sociologie politique de l'international",
+   "disciplines": [
+    "science politique"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/sociopo-international",
+   "list_id": "sociopo-international.groupes.renater.fr",
+   "expediteurs": [
+    "sociopo-international@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD149",
+   "nom": "Humanités numériques spatialisées",
+   "disciplines": [
+    "géographie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/hns-magis",
+   "list_id": "hns-magis.groupes.renater.fr",
+   "expediteurs": [
+    "hns-magis@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD150",
+   "nom": "Microgéographies",
+   "disciplines": [
+    "géographie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/microgeos",
+   "list_id": "microgeos.groupes.renater.fr",
+   "expediteurs": [
+    "microgeos@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD151",
+   "nom": "Association d'économie sociale",
+   "disciplines": [
+    "économie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/diffusion_aes",
+   "list_id": "diffusion_aes.groupes.renater.fr",
+   "expediteurs": [
+    "diffusion_aes@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD152",
+   "nom": "Langues minorées de France",
+   "disciplines": [
+    "lettres et langues"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/lmdf",
+   "list_id": "lmdf.groupes.renater.fr",
+   "expediteurs": [
+    "lmdf@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD153",
+   "nom": "Liste de l'ILF",
+   "disciplines": [
+    "lettres et langues"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/listeilf",
+   "list_id": "listeilf.listes.services.cnrs.fr",
+   "expediteurs": [
+    "listeilf@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD154",
+   "nom": "PARES, Gaston Paris",
+   "disciplines": [
+    "lettres et langues"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/pares_actualites",
+   "list_id": "pares_actualites.listes.services.cnrs.fr",
+   "expediteurs": [
+    "pares_actualites@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD155",
+   "nom": "Sémantique des textes",
+   "disciplines": [
+    "lettres et langues"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/sdt",
+   "list_id": "sdt.groupes.renater.fr",
+   "expediteurs": [
+    "sdt@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD156",
+   "nom": "Comorga",
+   "disciplines": [
+    "information-communication"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/comorga",
+   "list_id": "comorga.groupes.renater.fr",
+   "expediteurs": [
+    "comorga@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD157",
+   "nom": "Sciences, communication et société",
+   "disciplines": [
+    "information-communication"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/sciences-communication",
+   "list_id": "sciences-communication.groupes.renater.fr",
+   "expediteurs": [
+    "sciences-communication@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD158",
+   "nom": "Informations de la Société française de psychologie",
+   "disciplines": [
+    "psychologie"
+   ],
+   "droits": "reserves",
+   "page": "https://www.sfpsy.org/"
+  },
+  {
+   "id": "LD159",
+   "nom": "ArtHist.net",
+   "disciplines": [
+    "arts et archéologie"
+   ],
+   "droits": "reserves",
+   "page": "https://arthist.net/mailing-list/",
+   "list_id": "arthist.net.arthist.net",
+   "expediteurs": [
+    "arthist.net@arthist.net"
+   ]
+  },
+  {
+   "id": "LD160",
+   "nom": "FRANTIQ",
+   "disciplines": [
+    "arts et archéologie"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/frantiq",
+   "list_id": "frantiq.listes.services.cnrs.fr",
+   "expediteurs": [
+    "frantiq@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD161",
+   "nom": "Lettre des RMPR",
+   "disciplines": [
+    "arts et archéologie"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/rmpr",
+   "list_id": "rmpr.groupes.renater.fr",
+   "expediteurs": [
+    "rmpr@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD162",
+   "nom": "AgriGenre",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/agrigenre",
+   "list_id": "agrigenre.groupes.renater.fr",
+   "expediteurs": [
+    "agrigenre@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD163",
+   "nom": "Newsletter Drogues Genres Villes",
+   "disciplines": [
+    "études de genre"
+   ],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/news_drogues_genres_villes",
+   "list_id": "news_drogues_genres_villes.listes.services.cnrs.fr",
+   "expediteurs": [
+    "news_drogues_genres_villes@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD164",
+   "nom": "Forum Santé Société",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/forum-sante-societe",
+   "list_id": "forum-sante-societe.groupes.renater.fr",
+   "expediteurs": [
+    "forum-sante-societe@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD165",
+   "nom": "Huma-Num diffusion",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://listes.huma-num.fr/wws/info/humanum-diffusion",
+   "list_id": "humanum-diffusion.listes.huma-num.fr",
+   "expediteurs": [
+    "humanum-diffusion@listes.huma-num.fr"
+   ]
+  },
+  {
+   "id": "LD166",
+   "nom": "Newsletter de l'IEA de Nantes",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://www.iea-nantes.fr/"
+  },
+  {
+   "id": "LD167",
+   "nom": "Nuclear HSS",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://listes.services.cnrs.fr/wws/info/nuclear_hss",
+   "list_id": "nuclear_hss.listes.services.cnrs.fr",
+   "expediteurs": [
+    "nuclear_hss@listes.services.cnrs.fr"
+   ]
+  },
+  {
+   "id": "LD168",
+   "nom": "Pôle Sud-Ouest de l'Institut des Amériques",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/pole.sud-ouest.ida",
+   "list_id": "pole.sud-ouest.ida.groupes.renater.fr",
+   "expediteurs": [
+    "pole.sud-ouest.ida@groupes.renater.fr"
+   ]
+  },
+  {
+   "id": "LD169",
+   "nom": "Prosopo",
+   "disciplines": [],
+   "droits": "reserves",
+   "page": "https://groupes.renater.fr/sympa/info/prosopo",
+   "list_id": "prosopo.groupes.renater.fr",
+   "expediteurs": [
+    "prosopo@groupes.renater.fr"
+   ]
+  }
+ ]
+}
