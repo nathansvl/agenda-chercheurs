@@ -1443,7 +1443,7 @@
    "disciplines": [],
    "droits": "reserves",
    "page": "https://www.openedition.org/41045",
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD113",
@@ -2217,7 +2217,7 @@
    "page": "https://www.henricapitant.org/newsletter/",
    "list_id": "",
    "expediteurs": [],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD173",
@@ -2262,10 +2262,12 @@
     "sciences de l'éducation"
    ],
    "droits": "reserves",
-   "page": "http://centre-alain-savary.ens-lyon.fr/CAS/actualite/sabonner-a-la-lettre-dinformation-actualites-du-centre-alain-savary",
-   "list_id": "",
-   "expediteurs": [],
-   "abonne": false
+   "page": "https://listes.ens-lyon.fr/sympa/info/actualites.centre.alain-savary",
+   "list_id": "actualites.centre.alain-savary.listes.ens-lyon.fr",
+   "expediteurs": [
+    "actualites.centre.alain-savary@listes.ens-lyon.fr"
+   ],
+   "abonne": true
   },
   {
    "id": "LD177",
@@ -2274,10 +2276,12 @@
     "sciences de l'éducation"
    ],
    "droits": "reserves",
-   "page": "",
-   "list_id": "",
-   "expediteurs": [],
-   "abonne": false
+   "page": "https://ecp.univ-lyon2.fr/lettre-dinfo-du-labo",
+   "list_id": "ecpnewsletter.listes.univ-lyon2.fr",
+   "expediteurs": [
+    "ecpnewsletter@listes.univ-lyon2.fr"
+   ],
+   "abonne": true
   },
   {
    "id": "LD178",
@@ -2301,7 +2305,7 @@
    "page": "https://www.conseil-etat.fr/publications-colloques/lettre-de-la-justice-administrative",
    "list_id": "",
    "expediteurs": [],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD180",
