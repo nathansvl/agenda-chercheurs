@@ -11,7 +11,8 @@ const liens = jeton ? liensAgenda(Astro.url.origin, jeton) : null;
 const id = 'adresse-agenda-' + Math.random().toString(36).slice(2, 8);
 ---
 <div class="ajout-cal" data-abonnement data-maj="abonnement">
-  <p class="ajout-cal-intro">{t('fiche.cal_intro')}</p>
+  {/* Tests à l'aveugle du 01/12/2026 (T1, T2) : la phrase parlait des seuls enregistrés, même avec « tout ton agenda » coché. */}
+  <p class="ajout-cal-intro" data-intro-choix={t('fiche.cal_intro')} data-intro-tout={t('fiche.cal_intro_tout')}>{t('fiche.cal_intro')}</p>
   {liens ? (
     <>
       <fieldset class="choix-ligne cal-contenu" data-cal-contenu>
@@ -53,7 +54,7 @@ const id = 'adresse-agenda-' + Math.random().toString(36).slice(2, 8);
       <form method="post" action="/api/abonnement" data-abonnement-form>
         <input type="hidden" name="action" value={existe ? 'renouveler' : 'creer'}>
         <input type="hidden" name="retour" value={retour}>
-        <button class="bouton" type="submit" style="margin:0">{t('fiche.cal_preparer')}</button>
+        <button class="bouton" type="submit" style="margin:0" data-attente-abo={t('fiche.cal_preparation')}>{t('fiche.cal_preparer')}</button>
       </form>
     </>
   )}

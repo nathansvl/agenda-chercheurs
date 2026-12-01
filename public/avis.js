@@ -64,7 +64,7 @@
     const n = Math.max(0, Number(lien.dataset.n || 0) + delta);
     lien.dataset.n = String(n);
     const vueEcartes = new URLSearchParams(location.search).has('ecartes');
-    if (!vueEcartes) lien.textContent = remplir(lien.dataset.gabarit, { n });
+    (lien.querySelector('span') || lien).textContent = remplir(lien.dataset.gabarit, { n });
     // A33 : le nombre d'événements de la vue suit (« 6 événements » devient « 5 événements » après un écart).
     const nb = document.getElementById('nb-resultats');
     if (nb && !vueEcartes && nb.dataset.nbN) {
@@ -73,6 +73,17 @@
       // B2 (30/11/2026) : data-nb-0 et data-nb-1 ne donnent pas dataset.nb0 (un chiffre ne passe pas en majuscule) : lus par getAttribute.
       nb.textContent = v === 0 ? nb.getAttribute('data-nb-0') : v === 1 ? nb.getAttribute('data-nb-1') : remplir(nb.dataset.nbN, { n: v });
     }
+  }
+
+  // Tests à l'aveugle du 01/12/2026 : « Enregistrés (n) » dans le panneau suit chaque signet posé ou retiré.
+  const ENREG = ['interesse', 'jyvais'];
+  function compterEnregistres(avant, apres) {
+    const lien = document.querySelector('.lien-enregistres');
+    const delta = (ENREG.includes(apres) ? 1 : 0) - (ENREG.includes(avant) ? 1 : 0);
+    if (!lien || !delta) return;
+    const n = Math.max(0, Number(lien.dataset.n || 0) + delta);
+    lien.dataset.n = String(n);
+    (lien.querySelector('span') || lien).textContent = remplir(lien.dataset.gabarit, { n });
   }
 
   // A15 : on retient si la dernière action venait du clavier (lecteur d'écran compris) : le focus posé sur « Annuler »
@@ -178,6 +189,7 @@
     try { valeur = (await poster(form.action, fd)).valeur; } catch (e) { marquer(form, false); if (e.status === 401 || e.status === 404) return soumettre(form, 'valeur', bouton.value); dire(T.erreur || ''); return; }
     marquer(form, false);
     form.dataset.avisAvant = valeur || '';
+    compterEnregistres(avant, valeur || '');
     const li = form.closest('.evt');
     const vueEcartes = new URLSearchParams(location.search).has('ecartes');
     if (valeur === 'pas_pour_moi' && li && !vueEcartes) { majBoutons(form, valeur); replier(li, form, avant); return; }
@@ -226,6 +238,12 @@
       const neuf = doc.querySelector('[data-section-suivies]'), ancien = document.querySelector('[data-section-suivies]');
       if (neuf && ancien && !ancien.contains(document.activeElement)) ancien.replaceWith(neuf);
       else if (neuf && !ancien) { const liste = document.querySelector('main .mois'); if (liste) liste.before(neuf); }
+      // Tests à l'aveugle du 01/12/2026 (T3) : la personne suivie depuis une fiche n'apparaissait dans la colonne qu'après
+      // un rechargement ; les pastilles des sujets et personnes suivent tout de suite.
+      for (const cle of ['sujets-agenda', 'sujets-rangee']) {
+        const n2 = doc.querySelector(`[data-maj="${cle}"]`), a2 = document.querySelector(`[data-maj="${cle}"]`);
+        if (n2 && a2 && !a2.contains(document.activeElement)) a2.innerHTML = n2.innerHTML;
+      }
     } catch (e) { /* la page complète se mettra à jour au prochain chargement */ }
   }
 
@@ -443,6 +461,9 @@
         focaliser(tiroir ? (tiroir.querySelector('.filtres-liste a[aria-current="true"]') || tiroir.querySelector('.panneau-titre')) : document.querySelector('.vues a[aria-current="page"]'));
       }
       majDebord();
+      // Tests à l'aveugle du 01/12/2026 (T1) : après un filtre choisi tout en bas de la colonne, la liste restait hors de
+      // l'écran. Si son début est passé au-dessus, on y remonte (jamais pour un mois du calendrier).
+      if (zone && !opts.mois && !opts.silencieux) hautDeListe(zone);
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       location.href = url;
@@ -451,6 +472,10 @@
       zone && zone.removeAttribute('aria-busy');
       if (finYeux) finYeux();
     }
+  }
+  function hautDeListe(zone) {
+    const cible = document.querySelector('.barre-liste') || zone;
+    if (cible.getBoundingClientRect().top < 0) cible.scrollIntoView({ block: 'start', behavior: reduit() ? 'auto' : 'smooth' });
   }
   const urlFiltres = () => {
     const u = new URL('/agenda', location.href);
@@ -522,6 +547,7 @@
       if (champ) { const v = url.searchParams.get(k) || ''; champ.value = v; champ.disabled = !v; }
     }
     history.pushState({ agenda: true }, '', url);
+    hautDeListe(zone);
     charger(url.toString(), false, { silencieux: true });
   }, true);
   document.addEventListener('click', (ev) => {
@@ -567,25 +593,76 @@ document.addEventListener('click', function (ev) {
   var barre = document.getElementById('barre-agenda'); if (barre) barre.classList.toggle('filtres-ouverts', ouvrir);
 });
 
-// Ajout d'un sujet depuis l'agenda (30/11/2026) : propositions du lexique, comme dans les réglages.
+// Ajout d'un sujet ou d'une personne depuis l'agenda (30/11/2026, revu après les tests à l'aveugle du 01/12/2026) :
+// propositions du lexique (sujets) et des annuaires (personnes), dans une liste à soi qui se vide avec le champ (la
+// datalist d'avant gardait ses anciennes propositions et les montrait sur un champ vide). Une personne choisie est suivie.
 (function () {
-  var minuterie = null, dernier = '';
+  var minuterie = null, demande = 0;
+  var liste = function () { return document.querySelector('[data-ajout-propositions]'); };
+  var champ = function (f) { return f && f.querySelector('input[name=sujet]'); };
+  function fermer(f) {
+    var ul = liste(); if (ul) { ul.hidden = true; ul.textContent = ''; }
+    var i = champ(f || document.querySelector('[data-ajout-sujet]')); if (i) { i.setAttribute('aria-expanded', 'false'); i.removeAttribute('aria-activedescendant'); }
+  }
+  function choisir(f, valeur, personne) {
+    var i = champ(f), p = f.querySelector('[data-ajout-personne]');
+    i.value = valeur;
+    if (p) { p.value = personne ? valeur : ''; p.disabled = !personne; }
+    fermer(f);
+    if (f.requestSubmit) f.requestSubmit(); else f.submit();
+  }
+  function option(ul, texte, f, valeur, personne, n) {
+    var li = document.createElement('li'); li.setAttribute('role', 'option'); li.id = 'ajout-prop-' + n; li.tabIndex = -1;
+    li.textContent = texte; li.dataset.valeur = valeur; if (personne) li.dataset.personne = '1';
+    li.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+    li.addEventListener('click', function () { choisir(f, valeur, personne); });
+    ul.appendChild(li);
+  }
+  function titre(ul, texte) { var li = document.createElement('li'); li.className = 'ajout-groupe'; li.setAttribute('role', 'presentation'); li.textContent = texte; ul.appendChild(li); }
   document.addEventListener('input', function (ev) {
     var i = ev.target;
     if (!i.closest || !i.closest('[data-ajout-sujet]') || i.name !== 'sujet') return;
+    var f = i.closest('form'), p = f.querySelector('[data-ajout-personne]');
+    if (p) { p.value = ''; p.disabled = true; }
     var q = i.value.trim();
     clearTimeout(minuterie);
-    if (q.length < 2 || q === dernier) return;
+    if (q.length < 2) { demande++; fermer(f); return; }
+    var n = ++demande;
     minuterie = setTimeout(function () {
-      dernier = q;
-      fetch('/api/lexique?genre=sujets&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : { termes: [] }; })
-        .then(function (j) {
-          var dl = document.getElementById('lexique-agenda'); if (!dl) return;
-          dl.textContent = '';
-          (j.termes || []).forEach(function (x) { var o = document.createElement('option'); o.value = x.t; dl.appendChild(o); });
-        }).catch(function () {});
-    }, 180);
+      var enc = encodeURIComponent(q);
+      Promise.all([
+        fetch('/api/lexique?genre=sujets&q=' + enc, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : { termes: [] }; }).catch(function () { return { termes: [] }; }),
+        fetch('/api/noms?q=' + enc, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : { noms: [] }; }).catch(function () { return { noms: [] }; }),
+      ]).then(function (rep) {
+        if (n !== demande || i.value.trim() !== q) return;   // le champ a changé (ou a été vidé) entre-temps
+        var ul = liste(); if (!ul) return;
+        ul.textContent = '';
+        var termes = (rep[0].termes || []).slice(0, 6), k = 0;
+        // Seulement des noms de personnes (prénom et nom, sans chiffre) : pas « 75 - Paris (France). Centre de… ».
+        var noms = (rep[1].noms || []).filter(function (x) { var n = String(x.nom || ''); return n.length <= 50 && !/\d/.test(n) && n.trim().split(/\s+/).length >= 2 && n.trim().split(/\s+/).length <= 5; }).slice(0, 5);
+        if (termes.length) { titre(ul, ul.dataset.tSujets || ''); termes.forEach(function (x) { option(ul, x.t, f, x.t, false, k++); }); }
+        if (noms.length) { titre(ul, ul.dataset.tPersonnes || ''); noms.forEach(function (x) { option(ul, (ul.dataset.tSuivre || '{nom}').split('{nom}').join(x.nom + (x.precision ? ', ' + x.precision : '')), f, x.nom, true, k++); }); }
+        ul.hidden = k === 0; i.setAttribute('aria-expanded', String(k > 0));
+      });
+    }, 200);
+  });
+  // Flèches, Entrée et Échap dans la liste ; un clic ailleurs la ferme.
+  document.addEventListener('keydown', function (ev) {
+    var i = ev.target;
+    if (!i.closest || !i.closest('[data-ajout-sujet]') || i.name !== 'sujet') return;
+    var ul = liste(); if (!ul || ul.hidden) return;
+    var opts = [].slice.call(ul.querySelectorAll('[role=option]')), cur = opts.findIndex(function (o) { return o.getAttribute('aria-selected') === 'true'; });
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      var k = ev.key === 'ArrowDown' ? Math.min(opts.length - 1, cur + 1) : Math.max(0, cur - 1);
+      opts.forEach(function (o, x) { o.setAttribute('aria-selected', String(x === k)); });
+      i.setAttribute('aria-activedescendant', opts[k].id); opts[k].scrollIntoView({ block: 'nearest' });
+    } else if (ev.key === 'Enter' && cur >= 0) { ev.preventDefault(); choisir(i.closest('form'), opts[cur].dataset.valeur, !!opts[cur].dataset.personne); }
+    else if (ev.key === 'Escape') { fermer(i.closest('form')); }
+  });
+  document.addEventListener('click', function (ev) {
+    if (ev.target.closest && (ev.target.closest('[data-ajout-sujet]') || ev.target.closest('[data-ajout-propositions]'))) return;
+    var ul = liste(); if (ul && !ul.hidden) fermer();
   });
 })();
 
@@ -608,3 +685,32 @@ document.addEventListener('keydown', function (ev) {
   if (ev.key !== 'Escape') return;
   document.querySelectorAll('.ajout-evt[open]').forEach(function (d) { d.open = false; var s = d.querySelector('summary'); if (s) s.focus(); });
 });
+
+// Menu « Ajouter à mon calendrier » au clavier (tests à l'aveugle du 01/12/2026, T5) : les flèches parcourent les choix,
+// et après un choix le focus revient sur le bouton du menu (il repartait en haut de la page).
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+  var d = ev.target.closest && ev.target.closest('.ajout-evt[open]');
+  if (!d) return;
+  var liens = [].slice.call(d.querySelectorAll('.ajout-evt-menu a')), i = liens.indexOf(document.activeElement);
+  if (!liens.length) return;
+  ev.preventDefault();
+  var k = i < 0 ? (ev.key === 'ArrowDown' ? 0 : liens.length - 1) : (i + (ev.key === 'ArrowDown' ? 1 : -1) + liens.length) % liens.length;
+  liens[k].focus();
+});
+document.addEventListener('click', function (ev) {
+  var a = ev.target.closest && ev.target.closest('.ajout-evt-menu a');
+  if (!a) return;
+  var d = a.closest('.ajout-evt'), s = d && d.querySelector('summary');
+  if (s) setTimeout(function () { s.focus({ preventScroll: true }); }, 0);
+});
+
+// Rangée des sujets sur téléphone (T4) : un fondu au bord droit dit qu'elle défile, tant qu'il reste à voir.
+(function () {
+  document.querySelectorAll('.sujets-rangee, .types-rangee').forEach(function (r) {
+    var ul = r.querySelector('ul'); if (!ul) return;
+    var maj = function () { r.classList.toggle('deborde', ul.scrollWidth > ul.clientWidth + 1 && ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2); };
+    ul.addEventListener('scroll', maj, { passive: true }); addEventListener('resize', maj);
+    new MutationObserver(maj).observe(ul, { childList: true, subtree: true }); maj();
+  });
+})();

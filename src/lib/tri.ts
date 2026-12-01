@@ -285,6 +285,32 @@ function correspondre(s: Sujet, ch: Champs): Trouve {
   return null;
 }
 
+// ---------- Langue du titre (tests à l'aveugle du 01/12/2026) ----------
+
+// La langue enregistrée est souvent celle du RÉSUMÉ que la recherche web a rédigé (en français), pas celle de l'événement :
+// un colloque en roumain à Chișinău ou un exposé en anglais à Oxford portaient « FR ». On la lit dans le titre, par ses
+// mots outils et ses lettres propres ; sans indice net, la langue enregistrée reste.
+const OUTILS: Record<string, string[]> = {
+  fr: ['le', 'la', 'les', 'des', 'du', 'de', 'et', 'une', 'un', 'pour', 'dans', 'sur', 'au', 'aux', 'est', 'par', 'avec', 'entre', 'quelle', 'quel'],
+  en: ['the', 'of', 'and', 'in', 'for', 'on', 'with', 'to', 'an', 'is', 'from', 'at', 'by', 'what', 'how', 'why', 'its', 'their', 'between', 'towards'],
+  de: ['der', 'die', 'das', 'und', 'für', 'mit', 'von', 'im', 'zur', 'zum', 'den', 'des', 'ein', 'eine', 'auf', 'über', 'ist', 'zwischen'],
+  es: ['el', 'los', 'las', 'del', 'y', 'para', 'con', 'en', 'una', 'por', 'sobre', 'entre', 'su', 'sus'],
+  it: ['il', 'lo', 'gli', 'della', 'delle', 'dei', 'degli', 'e', 'per', 'con', 'una', 'nel', 'nella', 'sul', 'tra', 'fra', 'di', 'del'],
+  pt: ['o', 'os', 'as', 'do', 'da', 'dos', 'das', 'e', 'para', 'com', 'uma', 'em', 'no', 'na', 'entre', 'sobre'],
+  ro: ['și', 'în', 'pentru', 'privind', 'asupra', 'ale', 'al', 'cu', 'din', 'la', 'a', 'unei', 'unui'],
+};
+const LETTRES: [RegExp, string, number][] = [[/[șță]/u, 'ro', 3], [/[őű]/u, 'hu', 3], [/[ãõ]/u, 'pt', 2], [/ñ/u, 'es', 2], [/ß/u, 'de', 2], [/[ąęłńśźż]/u, 'pl', 3], [/[čřůě]/u, 'cs', 3]];
+export function langueDuTitre(titre: string): string | null {
+  if (/[Ѐ-ӿͰ-Ͽ֐-ۿ぀-ヿ一-鿿]/u.test(titre)) return 'autre';
+  const mots = titre.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+  const score: Record<string, number> = {};
+  for (const [l, liste] of Object.entries(OUTILS)) score[l] = mots.filter(m => liste.includes(m)).length;
+  for (const [re, l, n] of LETTRES) if (re.test(titre.toLowerCase())) score[l] = (score[l] ?? 0) + n;
+  const tri = Object.entries(score).sort((a, b) => b[1] - a[1]);
+  const [l1, s1] = tri[0], s2 = tri[1]?.[1] ?? 0;
+  return s1 >= 2 && s1 >= 2 * s2 ? l1 : null;
+}
+
 // ---------- Classement ----------
 
 export type Format = 'les_deux' | 'sur_place' | 'visio';
@@ -301,10 +327,79 @@ export type Donnees = {
 let cacheEv: { le: number; jour: string; prep: Donnees['prep'] } | null = null;
 const cacheTrains = new Map<string, { le: number; f: Donnees['trains'] }>();
 
+/** Tests à l'aveugle du 01/12/2026 : préparation commune des événements chargés.
+ *  - Langue lue dans le titre quand elle contredit nettement la langue enregistrée (badge et règle de la visio lointaine).
+ *  - Ville connue sans coordonnées (« Budapest » rangé sous « Lieu à préciser ») : les coordonnées les plus fréquentes
+ *    des autres événements de la même ville, pour calculer le trajet. */
+function preparer(ev: Evenement[]) {
+  const nv = (v: string) => normaliser(String(v || '').replace(/\(.*\)/, ''));
+  const coords = new Map<string, Map<string, { lat: number; lon: number; n: number }>>();
+  for (const e of ev) {
+    if (e.lat == null || e.lon == null || !e.ville) continue;
+    const k = nv(e.ville); if (!k) continue;
+    const m = coords.get(k) ?? new Map(); const kk = `${Number(e.lat).toFixed(1)},${Number(e.lon).toFixed(1)}`;
+    const x = m.get(kk) ?? { lat: Number(e.lat), lon: Number(e.lon), n: 0 }; x.n++; m.set(kk, x); coords.set(k, m);
+  }
+  for (const e of ev) {
+    const l = langueDuTitre(e.titre);
+    if (l && l !== e.langue) e.langue = l;
+    if ((e.lat == null || e.lon == null) && e.ville && !e.en_ligne) {
+      const m = coords.get(nv(e.ville));
+      const best = m && [...m.values()].sort((a, b) => b.n - a.n)[0];
+      if (best && best.n >= 2) { e.lat = best.lat; e.lon = best.lon; }
+    }
+  }
+  return ev;
+}
+
+/** Traductions tirées des étiquettes des événements (tests à l'aveugle du 01/12/2026, T3 : « epistemology » à 0 alors que
+ *  « épistémologie » en trouvait 16). Les étiquettes sont écrites par paires, le terme français puis son équivalent anglais :
+ *  sur tout l'agenda, un terme se traduit par le voisin qu'il a le plus souvent, s'il l'a dans la majorité des cas et
+ *  nettement plus souvent que tout autre. Aucun appel à un modèle, et rien de personnel. */
+function traductionsDe(prep: Donnees['prep']) {
+  const occ = new Map<string, number>(), paires = new Map<string, Map<string, number>>();
+  for (const { e } of prep) {
+    const l = (e.etiquettes ?? []).map(normaliser).filter(Boolean);
+    for (const x of new Set(l)) occ.set(x, (occ.get(x) ?? 0) + 1);
+    for (let i = 0; i + 1 < l.length; i++) {
+      const [a, b] = [l[i], l[i + 1]]; if (a === b) continue;
+      for (const [x, y] of [[a, b], [b, a]]) { const m = paires.get(x) ?? new Map<string, number>(); m.set(y, (m.get(y) ?? 0) + 1); paires.set(x, m); }
+    }
+  }
+  // À égalité de fréquence, le voisin qui ressemble le plus au terme (racines communes : philosophy, philosophie) l'emporte.
+  const tri3 = (w: string) => { const t = new Set<string>(); const x = ` ${w} `; for (let i = 0; i + 3 <= x.length; i++) t.add(x.slice(i, i + 3)); return t; };
+  const sim = (a: string, b: string) => { const A = tri3(a), B = tri3(b); let n = 0; for (const t of A) if (B.has(t)) n++; return n / (A.size + B.size - n); };
+  const res = new Map<string, string>();
+  for (const [x, m] of paires) {
+    const o = occ.get(x) ?? 0;
+    const [p1, p2] = [...m.entries()].map(([y, n]) => ({ y, n, s: sim(x, y) })).sort((a, b) => b.n - a.n || b.s - a.s);
+    if (p1.n < Math.max(1, o * 0.5)) continue;
+    if (!p2 || p1.n >= 2 * p2.n || (p1.n >= p2.n && p1.s >= 0.3 && p1.s >= p2.s + 0.15)) res.set(x, p1.y);
+  }
+  return res;
+}
+let traductionsCache: { prep: Donnees['prep']; t: Map<string, string> } | null = null;
+const enrichis = new WeakMap<Sujet, Sujet>();
+/** Le sujet avec la traduction tirée des étiquettes (si l'agenda en connaît une et qu'elle n'y est pas déjà). Le même objet
+ *  revient à chaque appel, pour que la mémoire de correspond() serve. La raison affichée reste le mot de la personne. */
+export function avecTraductions(d: Donnees, s: Sujet): Sujet {
+  if (!traductionsCache || traductionsCache.prep !== d.prep) traductionsCache = { prep: d.prep, t: traductionsDe(d.prep) };
+  const deja = enrichis.get(s); if (deja) return deja;
+  const n = normaliser(s.mot);
+  const tr = traductionsCache.t.get(n);
+  let r = s;
+  if (tr && !s.affichage.has(tr) && tr.split(' ').length <= 6) {
+    const exp = [...s.affichage.entries()].filter(([k]) => k !== n).map(([, v]) => v);
+    r = { ...construireSujet(s.mot, [...exp, tr], s.proches.map(x => x.brut)), ...(s.domaine ? { domaine: true } : {}) };
+  }
+  enrichis.set(s, r);
+  return r;
+}
+
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
   const maintenant = Date.now();
   if (!cacheEv || maintenant - cacheEv.le > 120_000 || cacheEv.jour !== aujourdhui()) {
-    const ev = await chargerEvenements(c);
+    const ev = preparer(await chargerEvenements(c));
     cacheEv = { le: maintenant, jour: aujourdhui(), prep: ev.map(e => ({ e, champs: champsDe(e) })) };
   }
   const avis = new Map((await c.query('select evenement_id, valeur from avis where user_id = $1', [p.user_id])).rows.map(r => [r.evenement_id as string, r.valeur as string]));
@@ -368,9 +463,29 @@ export function rechercher(d: Donnees, p: Profil, q: string, opts: OptionsRecher
   }
   return res.sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, max);
 }
+/** Événements enregistrés (signet), tous à venir, quels que soient le trajet, les filtres et les réglages (tests à
+ *  l'aveugle du 01/12/2026 : « il y a Écartés dans la colonne mais pas Enregistrés »). Un événement déjà classé garde
+ *  ses raisons et son trajet ; un autre (sorti des sujets depuis, ou masqué par un réglage) est repris tel quel. */
+export function enregistres(d: Donnees, p: Profil, classes: Trie[]): Trie[] {
+  const parId = new Map(classes.map(e => [e.id, e]));
+  const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
+  const ajd = aujourdhui();
+  const res: Trie[] = [];
+  for (const { e } of d.prep) {
+    const a = d.avis.get(e.id);
+    if (a !== 'interesse' && a !== 'jyvais') continue;
+    const deja = parId.get(e.id);
+    if (deja) { res.push(deja); continue; }
+    const { minutes, minutesMax } = trajetDe(d, p, e, depart);
+    const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
+    res.push({ ...e, score: 0, raisons: [], minutes, minutesMax, zone: 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: a, prochaine });
+  }
+  return res.sort((x, y) => x.prochaine.localeCompare(y.prochaine));
+}
 /** Classe les événements. En mode « relâché », rien n'est retiré pour le type, le format, la gratuité, l'écart ou la
  *  distance : chaque événement porte alors les motifs qui l'auraient masqué (agenda jamais vide, compteurs justes). */
-export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = {}, generalConnu?: Map<string, boolean>): Trie[] {
+export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options = {}, generalConnu?: Map<string, boolean>): Trie[] {
+  const sujets = sujets0.map(s => avecTraductions(d, s));
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const eviter = p.eviter.map(normaliser);
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
@@ -378,6 +493,8 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
   // Un sujet qui correspond à plus de 12 % des événements est trop général : il pèse moins et ne suffit pas seul.
   // generalConnu : mesuré par l'appelant sur TOUS les événements quand il classe un sous-ensemble (voisins, R20).
   const general = generalConnu ?? new Map(sujets.map(s => [s.mot, estGeneral(d, s)]));
+  // Langues que la personne lit sans doute : français, anglais et celle de l'interface.
+  const lues = new Set(['fr', 'en', p.langue]);
 
   const resultat: Trie[] = [];
   for (const { e, champs } of d.prep) {
@@ -423,7 +540,14 @@ export function classer(d: Donnees, p: Profil, sujets: Sujet[], opts: Options = 
     let zone: Zone, exceptionnel = false;
     // F09 : « Sur place et en visio » contient tout ce que montre « En visio » : un événement lointain qu'on peut
     // suivre en visio est dans l'agenda, sauf si la personne ne veut que du sur place.
-    if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
+    // Tests à l'aveugle du 01/12/2026 (T1, T2) : un colloque en roumain à Chișinău, gardé pour sa visio, venait en tête de
+    // la liste d'une historienne de Lyon et d'un sociologue de Rennes. Une visio lointaine (au-delà du trajet exceptionnel,
+    // ou lieu inconnu) dans une langue que la personne ne lit sans doute pas reste dans « plus loin », sauf personne suivie
+    // ou correspondance forte.
+    const langueEtrangere = !!e.langue && !lues.has(e.langue);
+    const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || (minutesMax ?? minutes) > p.temps_exception_min);
+    if (langueEtrangere && visioLointaine && !tresPertinent && format !== 'visio') zone = 'loin';
+    else if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
     else if (minutes == null) zone = 'sans_lieu';
     else if ((minutesMax ?? minutes) <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
     else if ((minutesMax ?? minutes) <= p.temps_exception_min) { zone = tresPertinent ? 'proche' : 'loin'; exceptionnel = true; }

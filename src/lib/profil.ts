@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { commeUtilisateur } from './db';
 import { chercherLieu } from './lieux';
 import { etiqueterSujets } from './ia';
-import { normaliser } from './tri';
+import { normaliser, memeNom, nomTropVague } from './tri';
 import { disciplinesDe } from './ponts';
 import { LANGUES } from '../i18n';
 import { waitUntil } from '@vercel/functions';
@@ -149,6 +149,20 @@ export async function ajouterSujet(userId: string, mot: string) {
   return true;
 }
 
+/** Suit une personne depuis le champ « Ajouter » de l'agenda (tests à l'aveugle du 01/12/2026) : mêmes règles que le
+ *  bouton Suivre d'une fiche (nom assez précis, 40 personnes au plus, jamais deux fois le même nom). */
+export async function suivrePersonne(userId: string, nom: string) {
+  const n0 = nom.trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (n0.length < 4 || nomTropVague(n0)) return false;
+  return commeUtilisateur(userId, async c => {
+    const deja = (await c.query(`select nom from personnes where user_id = $1 and sens = 'suivre'`, [userId])).rows.map(r => r.nom as string);
+    if (deja.some(x => memeNom(x, n0))) return true;
+    if (deja.length >= 40) return false;
+    await c.query(`insert into personnes (user_id, nom, sens) values ($1, $2, 'suivre') on conflict do nothing`, [userId, n0]);
+    return true;
+  });
+}
+
 /** Ajuste un réglage depuis l'agenda vide (F01) : trajet habituel, types cochés, format préféré. */
 export async function ajusterReglage(userId: string, a: { temps?: number; types?: string[]; format?: string }) {
   await commeUtilisateur(userId, async c => {
@@ -161,6 +175,19 @@ export async function ajusterReglage(userId: string, a: { temps?: number; types?
     if (types.length) await c.query(`update profils set types = array(select distinct unnest(types || $2::text[])), maj_le = now() where user_id = $1`, [userId, types]);
     if (a.format && ['les_deux', 'sur_place', 'visio'].includes(a.format)) await c.query(`update profils set format = $2, maj_le = now() where user_id = $1`, [userId, a.format]);
   });
+}
+
+/** Tests à l'aveugle du 01/12/2026 : quand le plafond de dépense du mois est atteint (constaté le 30/11 au soir : 53 $ sur 50),
+ *  la traduction d'un nouveau sujet est sautée, et rien ne la relançait avant le prochain enregistrement des sujets. L'agenda
+ *  la relance en tâche de fond, au plus une fois toutes les 10 minutes par compte et par instance ; les limites et le
+ *  plafond restent ceux d'etiqueterNouveauxSujets. */
+const relances = new Map<string, number>();
+export function relancerTraductions(userId: string) {
+  const t = relances.get(userId) ?? 0;
+  if (Date.now() - t < 600_000) return;
+  if (relances.size > 5000) relances.clear();
+  relances.set(userId, Date.now());
+  enFond(etiqueterNouveauxSujets(userId));
 }
 
 /** Traduit les sujets sans équivalents (synonymes, traductions) et ajoute leurs ponts. Une panne du modèle ne bloque pas l'enregistrement. */

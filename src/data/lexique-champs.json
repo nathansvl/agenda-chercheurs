@@ -1,0 +1,1397 @@
+{
+"source": "Champs entiers par discipline, ajoutés à la main après les tests à l'aveugle du 01/12/2026 (absents de HAL, OpenAlex et Wikidata en français).",
+"domaines": [
+[
+"Sciences de l'éducation",
+"fr",
+9
+],
+[
+"Didactique",
+"fr",
+9
+],
+[
+"Sociologie des organisations",
+"fr",
+9
+],
+[
+"Sociologie du travail",
+"fr",
+9
+],
+[
+"Droit privé",
+"fr",
+9
+],
+[
+"Droit public",
+"fr",
+9
+],
+[
+"Histoire contemporaine",
+"fr",
+9
+],
+[
+"Philosophie",
+"fr",
+9
+],
+[
+"Anthropologie",
+"fr",
+9
+],
+[
+"Ethnologie",
+"fr",
+9
+]
+],
+"sujets": [
+[
+"formation des enseignants",
+"fr",
+9
+],
+[
+"sciences de l'éducation",
+"fr",
+9
+],
+[
+"didactique",
+"fr",
+9
+],
+[
+"didactique des mathématiques",
+"fr",
+9
+],
+[
+"didactique des langues",
+"fr",
+9
+],
+[
+"didactique des sciences",
+"en",
+9
+],
+[
+"didactique de l'histoire",
+"fr",
+9
+],
+[
+"didactique du français",
+"fr",
+9
+],
+[
+"pédagogie",
+"fr",
+9
+],
+[
+"pédagogie universitaire",
+"fr",
+9
+],
+[
+"formation des adultes",
+"fr",
+9
+],
+[
+"formation professionnelle",
+"fr",
+9
+],
+[
+"formation continue",
+"fr",
+9
+],
+[
+"éducation populaire",
+"fr",
+9
+],
+[
+"éducation prioritaire",
+"fr",
+9
+],
+[
+"éducation inclusive",
+"fr",
+9
+],
+[
+"éducation spécialisée",
+"fr",
+9
+],
+[
+"éducation à la citoyenneté",
+"fr",
+9
+],
+[
+"éducation comparée",
+"fr",
+9
+],
+[
+"éducation à l'environnement",
+"fr",
+9
+],
+[
+"éducation au développement durable",
+"fr",
+9
+],
+[
+"éducation numérique",
+"fr",
+9
+],
+[
+"numérique éducatif",
+"fr",
+9
+],
+[
+"décrochage scolaire",
+"fr",
+9
+],
+[
+"inégalités scolaires",
+"fr",
+9
+],
+[
+"orientation scolaire",
+"fr",
+9
+],
+[
+"évaluation scolaire",
+"fr",
+9
+],
+[
+"politiques éducatives",
+"fr",
+9
+],
+[
+"histoire de l'éducation",
+"fr",
+9
+],
+[
+"sociologie de l'éducation",
+"fr",
+9
+],
+[
+"philosophie de l'éducation",
+"fr",
+9
+],
+[
+"psychologie de l'éducation",
+"fr",
+9
+],
+[
+"enseignement supérieur",
+"fr",
+9
+],
+[
+"enseignement secondaire",
+"fr",
+9
+],
+[
+"école primaire",
+"fr",
+9
+],
+[
+"petite enfance",
+"fr",
+9
+],
+[
+"professionnalisation des enseignants",
+"fr",
+9
+],
+[
+"métier d'enseignant",
+"fr",
+9
+],
+[
+"analyse de pratiques",
+"fr",
+9
+],
+[
+"formation initiale des enseignants",
+"fr",
+9
+],
+[
+"INSPE",
+"fr",
+9
+],
+[
+"éducation thérapeutique",
+"fr",
+9
+],
+[
+"teacher education",
+"en",
+9
+],
+[
+"educational sciences",
+"en",
+9
+],
+[
+"sociologie des organisations",
+"fr",
+9
+],
+[
+"sociologie du travail",
+"fr",
+9
+],
+[
+"sociologie urbaine",
+"fr",
+9
+],
+[
+"sociologie rurale",
+"fr",
+9
+],
+[
+"sociologie de la famille",
+"fr",
+9
+],
+[
+"sociologie du genre",
+"fr",
+9
+],
+[
+"sociologie politique",
+"fr",
+9
+],
+[
+"sociologie économique",
+"fr",
+9
+],
+[
+"sociologie de la santé",
+"fr",
+9
+],
+[
+"sociologie de la religion",
+"fr",
+9
+],
+[
+"sociologie de la culture",
+"fr",
+9
+],
+[
+"sociologie de l'art",
+"fr",
+9
+],
+[
+"sociologie des sciences",
+"en",
+9
+],
+[
+"sociologie de la déviance",
+"fr",
+9
+],
+[
+"sociologie du droit",
+"fr",
+9
+],
+[
+"sociologie des migrations",
+"fr",
+9
+],
+[
+"sociologie des professions",
+"fr",
+9
+],
+[
+"sociologie de l'action publique",
+"fr",
+9
+],
+[
+"sociologie des mouvements sociaux",
+"fr",
+9
+],
+[
+"sociologie du numérique",
+"fr",
+9
+],
+[
+"sociologie de l'environnement",
+"fr",
+9
+],
+[
+"sociologie de la jeunesse",
+"fr",
+9
+],
+[
+"sociologie du vieillissement",
+"fr",
+9
+],
+[
+"sociologie du sport",
+"fr",
+9
+],
+[
+"sociologie de la consommation",
+"fr",
+9
+],
+[
+"sociologie des classes sociales",
+"fr",
+9
+],
+[
+"sociologie des inégalités",
+"fr",
+9
+],
+[
+"sociologie de l'immigration",
+"fr",
+9
+],
+[
+"sociologie clinique",
+"fr",
+9
+],
+[
+"sociologie de la connaissance",
+"fr",
+9
+],
+[
+"sociologie des émotions",
+"fr",
+9
+],
+[
+"sociologie du corps",
+"fr",
+9
+],
+[
+"sociologie de l'alimentation",
+"fr",
+9
+],
+[
+"sociologie des médias",
+"fr",
+9
+],
+[
+"sociologie des élites",
+"fr",
+9
+],
+[
+"sociologie de la police",
+"fr",
+9
+],
+[
+"sociologie de la prison",
+"fr",
+9
+],
+[
+"stratification sociale",
+"fr",
+9
+],
+[
+"mobilité sociale",
+"fr",
+9
+],
+[
+"méthodes qualitatives",
+"fr",
+9
+],
+[
+"méthodes quantitatives",
+"fr",
+9
+],
+[
+"ethnographie",
+"fr",
+9
+],
+[
+"sociologie de l'entreprise",
+"fr",
+9
+],
+[
+"organizational sociology",
+"en",
+9
+],
+[
+"sociology of work",
+"en",
+9
+],
+[
+"droit de la consommation",
+"fr",
+9
+],
+[
+"droit des contrats",
+"fr",
+9
+],
+[
+"droit des obligations",
+"fr",
+9
+],
+[
+"droit civil",
+"fr",
+9
+],
+[
+"droit pénal",
+"fr",
+9
+],
+[
+"droit administratif",
+"fr",
+9
+],
+[
+"droit constitutionnel",
+"fr",
+9
+],
+[
+"droit public",
+"fr",
+9
+],
+[
+"droit privé",
+"fr",
+9
+],
+[
+"droit international public",
+"fr",
+9
+],
+[
+"droit international privé",
+"fr",
+9
+],
+[
+"droit européen",
+"fr",
+9
+],
+[
+"droit de l'Union européenne",
+"fr",
+9
+],
+[
+"droit des affaires",
+"fr",
+9
+],
+[
+"droit commercial",
+"fr",
+9
+],
+[
+"droit des sociétés",
+"fr",
+9
+],
+[
+"droit du travail",
+"fr",
+9
+],
+[
+"droit de la sécurité sociale",
+"fr",
+9
+],
+[
+"droit fiscal",
+"fr",
+9
+],
+[
+"droit de l'environnement",
+"fr",
+9
+],
+[
+"droit de l'urbanisme",
+"fr",
+9
+],
+[
+"droit de la santé",
+"fr",
+9
+],
+[
+"droit de la famille",
+"fr",
+9
+],
+[
+"droit des personnes",
+"fr",
+9
+],
+[
+"droit des biens",
+"fr",
+9
+],
+[
+"droit de la propriété intellectuelle",
+"fr",
+9
+],
+[
+"droit du numérique",
+"fr",
+9
+],
+[
+"droit des données personnelles",
+"fr",
+9
+],
+[
+"droit de la concurrence",
+"fr",
+9
+],
+[
+"droit bancaire",
+"fr",
+9
+],
+[
+"droit des assurances",
+"fr",
+9
+],
+[
+"droit des étrangers",
+"fr",
+9
+],
+[
+"droit d'asile",
+"fr",
+9
+],
+[
+"droit des migrations",
+"fr",
+9
+],
+[
+"droit pénal international",
+"fr",
+9
+],
+[
+"droit humanitaire",
+"fr",
+9
+],
+[
+"droits de l'homme",
+"fr",
+9
+],
+[
+"droits fondamentaux",
+"fr",
+9
+],
+[
+"libertés fondamentales",
+"fr",
+9
+],
+[
+"droit comparé",
+"fr",
+9
+],
+[
+"histoire du droit",
+"fr",
+9
+],
+[
+"philosophie du droit",
+"fr",
+9
+],
+[
+"théorie du droit",
+"fr",
+9
+],
+[
+"droit animalier",
+"fr",
+9
+],
+[
+"droit de l'animal",
+"fr",
+9
+],
+[
+"droit de la chasse",
+"fr",
+9
+],
+[
+"droit rural",
+"fr",
+9
+],
+[
+"droit de l'énergie",
+"fr",
+9
+],
+[
+"droit des collectivités territoriales",
+"fr",
+9
+],
+[
+"contentieux administratif",
+"fr",
+9
+],
+[
+"procédure civile",
+"fr",
+9
+],
+[
+"procédure pénale",
+"fr",
+9
+],
+[
+"droit de la responsabilité",
+"fr",
+9
+],
+[
+"droit des contrats publics",
+"fr",
+9
+],
+[
+"droit américain",
+"fr",
+9
+],
+[
+"droit de la mer",
+"fr",
+9
+],
+[
+"droit spatial",
+"fr",
+9
+],
+[
+"droit du sport",
+"fr",
+9
+],
+[
+"droit de la culture",
+"fr",
+9
+],
+[
+"droit électoral",
+"fr",
+9
+],
+[
+"droit parlementaire",
+"fr",
+9
+],
+[
+"justice constitutionnelle",
+"fr",
+9
+],
+[
+"consumer law",
+"en",
+9
+],
+[
+"contract law",
+"en",
+9
+],
+[
+"histoire contemporaine",
+"fr",
+9
+],
+[
+"histoire moderne",
+"fr",
+9
+],
+[
+"histoire médiévale",
+"fr",
+9
+],
+[
+"histoire ancienne",
+"fr",
+9
+],
+[
+"histoire sociale",
+"fr",
+9
+],
+[
+"histoire économique",
+"fr",
+9
+],
+[
+"histoire politique",
+"fr",
+9
+],
+[
+"histoire culturelle",
+"fr",
+9
+],
+[
+"histoire des femmes",
+"fr",
+9
+],
+[
+"histoire du genre",
+"fr",
+9
+],
+[
+"histoire des sciences",
+"en",
+9
+],
+[
+"histoire des techniques",
+"fr",
+9
+],
+[
+"histoire de l'art",
+"fr",
+9
+],
+[
+"histoire du livre",
+"fr",
+9
+],
+[
+"histoire des religions",
+"fr",
+9
+],
+[
+"histoire coloniale",
+"fr",
+9
+],
+[
+"histoire de l'esclavage",
+"fr",
+9
+],
+[
+"histoire du travail",
+"fr",
+9
+],
+[
+"histoire ouvrière",
+"fr",
+9
+],
+[
+"histoire du mouvement ouvrier",
+"fr",
+9
+],
+[
+"histoire urbaine",
+"fr",
+9
+],
+[
+"histoire rurale",
+"fr",
+9
+],
+[
+"histoire environnementale",
+"fr",
+9
+],
+[
+"histoire militaire",
+"fr",
+9
+],
+[
+"histoire de la médecine",
+"fr",
+9
+],
+[
+"histoire de la santé",
+"fr",
+9
+],
+[
+"histoire des relations internationales",
+"fr",
+9
+],
+[
+"histoire globale",
+"fr",
+9
+],
+[
+"histoire connectée",
+"fr",
+9
+],
+[
+"histoire orale",
+"fr",
+9
+],
+[
+"histoire du temps présent",
+"fr",
+9
+],
+[
+"histoire des idées",
+"fr",
+9
+],
+[
+"histoire intellectuelle",
+"fr",
+9
+],
+[
+"histoire des émotions",
+"fr",
+9
+],
+[
+"histoire de l'immigration",
+"fr",
+9
+],
+[
+"histoire de la Shoah",
+"fr",
+9
+],
+[
+"guerre d'Algérie",
+"fr",
+9
+],
+[
+"Première Guerre mondiale",
+"fr",
+9
+],
+[
+"Seconde Guerre mondiale",
+"fr",
+9
+],
+[
+"Révolution française",
+"fr",
+9
+],
+[
+"histoire de l'Europe",
+"fr",
+9
+],
+[
+"histoire de l'Afrique",
+"fr",
+9
+],
+[
+"histoire de l'Amérique latine",
+"fr",
+9
+],
+[
+"histoire de l'Asie",
+"fr",
+9
+],
+[
+"historiographie",
+"fr",
+9
+],
+[
+"épigraphie",
+"fr",
+9
+],
+[
+"paléographie",
+"fr",
+9
+],
+[
+"archivistique",
+"fr",
+9
+],
+[
+"histoire publique",
+"fr",
+9
+],
+[
+"philosophie politique",
+"fr",
+9
+],
+[
+"philosophie morale",
+"fr",
+9
+],
+[
+"éthique",
+"fr",
+9
+],
+[
+"philosophie des sciences",
+"en",
+9
+],
+[
+"épistémologie",
+"fr",
+9
+],
+[
+"philosophie de la biologie",
+"fr",
+9
+],
+[
+"philosophie de l'esprit",
+"fr",
+9
+],
+[
+"philosophie du langage",
+"fr",
+9
+],
+[
+"logique",
+"fr",
+9
+],
+[
+"métaphysique",
+"fr",
+9
+],
+[
+"esthétique",
+"fr",
+9
+],
+[
+"phénoménologie",
+"fr",
+9
+],
+[
+"philosophie analytique",
+"fr",
+9
+],
+[
+"philosophie antique",
+"fr",
+9
+],
+[
+"philosophie médiévale",
+"fr",
+9
+],
+[
+"philosophie moderne",
+"fr",
+9
+],
+[
+"philosophie contemporaine",
+"fr",
+9
+],
+[
+"philosophie sociale",
+"fr",
+9
+],
+[
+"philosophie de la technique",
+"fr",
+9
+],
+[
+"philosophie de l'environnement",
+"fr",
+9
+],
+[
+"éthique environnementale",
+"fr",
+9
+],
+[
+"éthique de l'intelligence artificielle",
+"fr",
+9
+],
+[
+"bioéthique",
+"fr",
+9
+],
+[
+"éthique médicale",
+"fr",
+9
+],
+[
+"philosophie de l'histoire",
+"fr",
+9
+],
+[
+"philosophie de la religion",
+"fr",
+9
+],
+[
+"philosophie féministe",
+"fr",
+9
+],
+[
+"philosophie des mathématiques",
+"fr",
+9
+],
+[
+"philosophie de la physique",
+"fr",
+9
+],
+[
+"philosophie de l'économie",
+"fr",
+9
+],
+[
+"histoire de la philosophie",
+"fr",
+9
+],
+[
+"pragmatisme",
+"fr",
+9
+],
+[
+"existentialisme",
+"fr",
+9
+],
+[
+"philosophy of biology",
+"en",
+9
+],
+[
+"philosophy of science",
+"en",
+9
+],
+[
+"ethics of artificial intelligence",
+"en",
+9
+],
+[
+"anthropologie sociale",
+"fr",
+9
+],
+[
+"anthropologie culturelle",
+"fr",
+9
+],
+[
+"anthropologie politique",
+"fr",
+9
+],
+[
+"anthropologie économique",
+"fr",
+9
+],
+[
+"anthropologie religieuse",
+"fr",
+9
+],
+[
+"anthropologie de la santé",
+"fr",
+9
+],
+[
+"anthropologie médicale",
+"fr",
+9
+],
+[
+"anthropologie urbaine",
+"fr",
+9
+],
+[
+"anthropologie de l'environnement",
+"fr",
+9
+],
+[
+"anthropologie de la nature",
+"fr",
+9
+],
+[
+"anthropologie du corps",
+"fr",
+9
+],
+[
+"anthropologie de la parenté",
+"fr",
+9
+],
+[
+"anthropologie juridique",
+"fr",
+9
+],
+[
+"anthropologie visuelle",
+"fr",
+9
+],
+[
+"anthropologie biologique",
+"fr",
+9
+],
+[
+"anthropologie du développement",
+"fr",
+9
+],
+[
+"anthropologie des migrations",
+"fr",
+9
+],
+[
+"anthropologie du genre",
+"fr",
+9
+],
+[
+"anthropologie de l'alimentation",
+"fr",
+9
+],
+[
+"anthropologie des techniques",
+"fr",
+9
+],
+[
+"anthropologie de l'art",
+"fr",
+9
+],
+[
+"anthropologie historique",
+"fr",
+9
+],
+[
+"ethnologie",
+"fr",
+9
+],
+[
+"ethnomusicologie",
+"fr",
+9
+],
+[
+"ethnobotanique",
+"fr",
+9
+],
+[
+"relations humains-animaux",
+"fr",
+9
+],
+[
+"faune urbaine",
+"fr",
+9
+],
+[
+"anthropologie de l'animal",
+"fr",
+9
+],
+[
+"anthropologie multispécifique",
+"fr",
+9
+],
+[
+"terrain ethnographique",
+"fr",
+9
+]
+]
+}

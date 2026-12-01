@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { commeUtilisateur } from './db';
 import { NOM } from './marque';
 import { lireProfil } from './profil';
-import { trier } from './tri';
+import { trier, aujourdhui } from './tri';
 import { LANGUES, traduire, type Langue } from '../i18n';
 import localist from '../../collecte/localist.json';
 
@@ -201,7 +201,7 @@ export async function calendrier(jeton: string, tout = false): Promise<string | 
         if (e.zone === 'loin' && !e.raisons.some(x => x.genre === 'personne')) continue;
         r.rows.push({ id: e.id, titre: e.titre, date_debut: e.date_debut, date_fin: e.date_fin, heure_debut: e.heure_debut, heure_fin: e.heure_fin,
           lieu: e.lieu, ville: e.ville, pays: e.pays, lat: e.lat, lon: e.lon, en_ligne: e.en_ligne, intervenants: e.intervenants, resume: e.resume,
-          lien: e.lien, type: e.type, date_limite: e.date_limite, propose: true });
+          lien: e.lien, type: e.type, date_limite: e.date_limite, seances: e.seances, propose: true });
       }
       r.rows.sort((a: any, b: any) => String(a.date_debut).localeCompare(String(b.date_debut)));
     }
@@ -232,8 +232,24 @@ export function ics(rows: any[], langue: Langue = 'fr'): string {
         'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${echapper(t('fiche.cal_rappel_limite', { titre: e.titre }))}`, 'TRIGGER:-P3D', 'END:VALARM', 'END:VEVENT');
       continue;
     }
+    // Séminaire en plusieurs séances (tests à l'aveugle du 01/12/2026, T1) : une entrée par séance à venir, chacune à son
+    // jour et à ses heures, au lieu d'un bloc continu du premier au dernier jour.
+    const aVenir = Array.isArray(e.seances) ? e.seances.map(String).filter((x: string) => x >= aujourdhui()) : [];
+    if (aVenir.length > 1) {
+      for (const jour of aVenir) lignes.push(...vevent({ ...e, date_debut: jour, date_fin: jour }, `${e.id}-${jour.replace(/-/g, '')}`, maintenant, lien));
+      continue;
+    }
+    lignes.push(...vevent(e, e.id, maintenant, lien));
+  }
+  lignes.push('END:VCALENDAR');
+  return lignes.map(plier).join('\r\n') + '\r\n';
+}
+
+/** Un VEVENT daté (pas une échéance) : heures dans le fuseau du lieu quand elles sont connues, sinon sur la journée. */
+function vevent(e: any, uid: string, maintenant: string, lien: string): string[] {
+    const lignes: string[] = [];
     const d = String(e.date_debut).replace(/-/g, '');
-    lignes.push('BEGIN:VEVENT', `UID:${e.id}@agenda-chercheurs`, `DTSTAMP:${maintenant}`);
+    lignes.push('BEGIN:VEVENT', `UID:${uid}@agenda-chercheurs`, `DTSTAMP:${maintenant}`);
     const tz = /^\d{2}:\d{2}$/.test(e.heure_debut) ? fuseauDe(e) : null;
     if (tz) {
       // Paris garde son TZID (bloc VTIMEZONE ci-dessus) ; un autre fuseau part en heure universelle, que tout agenda convertit.
@@ -250,7 +266,5 @@ export function ics(rows: any[], langue: Langue = 'fr'): string {
       `DESCRIPTION:${echapper([e.intervenants, e.resume, lien].filter(Boolean).join('\n\n'))}`);
     if (lien) lignes.push(`URL:${lien}`);
     lignes.push(`STATUS:${e.valeur === 'jyvais' ? 'CONFIRMED' : 'TENTATIVE'}`, 'END:VEVENT');
-  }
-  lignes.push('END:VCALENDAR');
-  return lignes.map(plier).join('\r\n') + '\r\n';
+    return lignes;
 }

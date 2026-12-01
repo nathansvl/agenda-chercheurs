@@ -46,6 +46,8 @@
     const action = new FormData(form).get('action');
     form.dataset.occupe = '1'; form.setAttribute('aria-busy', 'true');
     if (zone) zone.setAttribute('aria-busy', 'true');
+    // Tests à l'aveugle du 01/12/2026 (T3) : « Préparer mon adresse » ne montrait rien pendant plusieurs secondes.
+    if (bouton && bouton.dataset.attenteAbo) { bouton.style.minInlineSize = bouton.offsetWidth + 'px'; bouton.textContent = bouton.dataset.attenteAbo; }
     try {
       const r = await fetch(form.getAttribute('action'), { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' });
       if (!r.ok) throw new Error();
@@ -70,6 +72,8 @@ document.addEventListener('change', function (ev) {
   var f = ev.target.closest && ev.target.closest('[data-cal-contenu]');
   if (!f) return;
   var bloc = f.closest('.ajout-cal'); var tout = ev.target.value === 'tout';
+  var intro = bloc.querySelector('.ajout-cal-intro');
+  if (intro) intro.textContent = intro.getAttribute(tout ? 'data-intro-tout' : 'data-intro-choix') || intro.textContent;
   bloc.querySelectorAll('[data-choix][data-tout]').forEach(function (x) {
     var v = tout ? x.getAttribute('data-tout') : x.getAttribute('data-choix');
     if (x.tagName === 'INPUT') x.value = v; else x.setAttribute('href', v);

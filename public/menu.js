@@ -50,7 +50,7 @@
   tiroir.addEventListener('click', (ev) => {
     // Le voile : un clic hors du tiroir (la cible est alors le <dialog> lui-même).
     if (ev.target === tiroir) { const r = tiroir.getBoundingClientRect(); if (ev.clientX > r.right || ev.clientX < r.left || ev.clientY < r.top || ev.clientY > r.bottom) fermer(); return; }
-    if (ev.target.closest('[data-fermer-menu], [data-voir]')) fermer();
+    if (ev.target.closest('[data-fermer-menu], [data-voir], [data-fermer-tiroir]')) fermer();
   });
   // Un lien qui ouvre un élément du panneau (« l'ajouter à mon calendrier ») ouvre d'abord le tiroir.
   document.addEventListener('click', (ev) => {

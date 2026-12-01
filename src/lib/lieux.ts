@@ -30,8 +30,11 @@ async function baseAdresse(essai: string, tape: string, signal: AbortSignal): Pr
   if (r.status >= 500 || r.status === 429) throw new Panne(`base adresse : ${r.status}`);
   if (!r.ok) return null;
   const j = await r.json().catch(() => ({}));
+  // Une commune choisie dans la liste arrive avec son département (« Clermont-Ferrand (63) ») : celle-là d'abord.
+  const depDe = (f: any) => String(f.properties.context ?? '').split(',')[0]?.trim();
+  const depTape = (x: any) => tape.includes(' ' + norm(depDe(x) ?? '') + ' ') ? 1 : 0;
   const candidats = (j.features ?? []).filter((f: any) => norm(f.properties.city ?? f.properties.name).split(' ').every((m: string) => tape.includes(' ' + m + ' ')))
-    .sort((a: any, b: any) => (norm(b.properties.city).length - norm(a.properties.city).length) || ((b.properties.population ?? 0) - (a.properties.population ?? 0)));
+    .sort((a: any, b: any) => (depTape(b) - depTape(a)) || (norm(b.properties.city).length - norm(a.properties.city).length) || ((b.properties.population ?? 0) - (a.properties.population ?? 0)));
   const f = candidats[0];
   if (!f) return null;
   const [lon, lat] = f.geometry.coordinates;
@@ -87,6 +90,33 @@ export async function chercherLieu(texte: string, signal?: AbortSignal): Promise
   return point;
 }
 
+/** Tests à l'aveugle du 01/12/2026 (T4) : « Clermont » était retenu tout seul comme Clermont (Oise), 10 000 habitants, avant
+ *  même la fin de la frappe, alors que Clermont-Ferrand en compte 146 000. Quand le texte tapé désigne plusieurs communes
+ *  (début d'un nom plus peuplé, ou homonymes de taille voisine), on propose la liste au lieu de choisir. Rien n'est retenu
+ *  sans confirmation ; renvoie null quand le texte désigne sans doute possible une commune (la recherche habituelle suit). */
+export async function communesPossibles(texte: string, signal?: AbortSignal): Promise<Point[] | null> {
+  const q = texte.trim().replace(/\s+/g, ' ').slice(0, 120);
+  const nq = norm(q);
+  if (nq.length < 2 || /\(\s*\w+\s*\)$/.test(q)) return null;   // déjà choisie dans la liste (« … (63) »)
+  let r: Response;
+  try { r = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&type=municipality&autocomplete=1&limit=15`, { signal: avecDelai(DELAI_BAN, signal) }); }
+  catch { return null; }
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => ({}));
+  const vus = new Set<string>();
+  const liste = (j.features ?? []).map((f: any) => {
+    const nom = String(f.properties.city ?? f.properties.name ?? ''); const dep = String(f.properties.context ?? '').split(',')[0]?.trim();
+    const [lon, lat] = f.geometry.coordinates;
+    return { nom, dep, pop: Number(f.properties.population ?? 0), lat: arrondir(lat), lon: arrondir(lon) };
+  }).filter((x: any) => x.nom && norm(x.nom).startsWith(nq) && !/arrondissement/i.test(x.nom) && !vus.has(x.nom + x.dep) && (vus.add(x.nom + x.dep), true))
+    .sort((a: any, b: any) => b.pop - a.pop);
+  if (liste.length < 2) return null;
+  const exacts = liste.filter((x: any) => norm(x.nom) === nq);
+  // Sans ambiguïté : la commune au nom exact est la plus peuplée, et aucun homonyme n'approche sa taille.
+  if (exacts.length && exacts[0] === liste[0] && !(exacts[1] && exacts[1].pop >= exacts[0].pop * 0.3)) return null;
+  return liste.slice(0, 5).map((x: any) => ({ lat: x.lat, lon: x.lon, libelle: x.dep ? `${x.nom} (${x.dep})` : x.nom }));
+}
+
 export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
   const R = 6371, rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
@@ -112,6 +142,15 @@ export function fourchette(km: number, minutes: number): [number, number] | null
 
 /** Durée lisible dans la langue affichée (A44) : « 5 h 45 » en français, « 5 hr 45 min » en anglais, « 5 Std. 45 Min. » en allemand.
  *  Sans traducteur, la notation française. */
+/** Temps de trajet affiché (tests à l'aveugle du 01/12/2026, T1 et T3 : Turin « 1 h 35 » sur la fiche, « ≈ 2 h 45 » sur
+ *  l'écran d'analyse, une fourchette sur la carte). Une seule valeur partout : celle qui classe l'événement, c'est-à-dire
+ *  le haut de la fourchette quand le temps n'est qu'estimé (hors réseau SNCF), précédé de « ≈ ». */
+export function dureeTrajet(minutes: number | null | undefined, minutesMax: number | null | undefined, t?: (cle: string, vars?: Record<string, string | number>) => string) {
+  const m = minutesMax ?? minutes;
+  if (m == null) return '';
+  return (minutesMax != null ? '≈ ' : '') + dureeLisible(m, t);
+}
+
 export function dureeLisible(min: number, t?: (cle: string, vars?: Record<string, string | number>) => string) {
   const h = Math.floor(min / 60), m = min % 60;
   const fr = min < 60 ? `${min} min` : m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;

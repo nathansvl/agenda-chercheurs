@@ -1,7 +1,7 @@
 ---
 import '../styles/fiche.css';
-import { estRevue, nomPresent, normaliser, type Trie, aujourdhui, memeNom } from '../lib/tri';
-import { dureeLisible, lieuLisible, prixCourt } from '../lib/lieux';
+import { estRevue, nomPresent, normaliser, type Trie, aujourdhui, memeNom, langueDuTitre } from '../lib/tri';
+import { dureeLisible, dureeTrajet, lieuLisible, prixCourt } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
 import { jourMois, dateLongue, nomDiscipline } from '../i18n';
 import { fuseauDe, lienHttp, versUtc } from '../lib/agenda-ics';
@@ -39,8 +39,12 @@ const enregistre = e.avis === 'interesse' || e.avis === 'jyvais';
 const jourPlus = (d: string) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
 const hh = (h: string | null | undefined) => (h && /^\d{2}:\d{2}$/.test(h) ? h : '');
 const titreCal = appel && e.date_limite ? t('fiche.cal_limite', { titre: e.titre }) : e.titre;
-const debutCal = appel && e.date_limite ? e.date_limite : e.date_debut;
-const finCal = appel && e.date_limite ? e.date_limite : (e.date_fin ?? e.date_debut);
+// Tests à l'aveugle du 01/12/2026 (T1) : un séminaire en plusieurs séances s'ajoutait comme un bloc d'une journée
+// entière du 26/11 au 16/04. Google et Outlook reçoivent la prochaine séance (avec ses heures), le fichier .ics toutes les
+// séances à venir, chacune à son jour ; le menu le dit.
+const seancesCal = !appel && futures.length > 1;
+const debutCal = appel && e.date_limite ? e.date_limite : seancesCal ? futures[0] : e.date_debut;
+const finCal = appel && e.date_limite ? e.date_limite : seancesCal ? futures[0] : (e.date_fin ?? e.date_debut);
 // R04 (30/11/2026) : l'heure collectée est l'heure locale du lieu ; elle part avec le fuseau du lieu, pas celui de Paris.
 // Fuseau introuvable (États-Unis sans ville reconnue) : l'événement s'ajoute sur la journée, sans heure fausse.
 const fuseau = fuseauDe(e);
@@ -66,16 +70,22 @@ const kmDepart = depart && e.lat != null && e.lon != null
   ? Math.hypot((depart[0] - e.lon) * 111 * Math.cos(e.lat * Math.PI / 180), (depart[1] - e.lat) * 111) : null;
 const tempsMax: number | null = (Astro.locals as any).tempsMax ?? null;
 // P3 : un événement lointain gardé parce qu'il est aussi en visio le dit, au lieu d'afficher un trajet hors de la limite.
-const pourVisio = !appel && !e.en_ligne && e.visio === true && tempsMax != null && e.minutes != null && e.minutes > tempsMax && e.zone !== 'loin';
+const pourVisio = !appel && !e.en_ligne && e.visio === true && tempsMax != null && e.minutes != null && (e.minutesMax ?? e.minutes) > tempsMax && e.zone !== 'loin';
 // P5 : la langue d'un événement qui n'est pas dans celle de l'interface.
-const LANGUES_CONNUES: Record<string, string> = { fr: 'FR', en: 'EN', de: 'DE', es: 'ES', it: 'IT', pt: 'PT', nl: 'NL' };
-const langueEvt = e.langue && e.langue !== langue && LANGUES_CONNUES[e.langue] ? LANGUES_CONNUES[e.langue] : '';
-const trajet = appel || pourVisio ? '' : e.minutes == null ? '' : e.minutesMax
-  ? t('agenda.trajet_fourchette', { min: dureeLisible(e.minutes, t), max: dureeLisible(e.minutesMax, t) })
+const LANGUES_CONNUES: Record<string, string> = { fr: 'FR', en: 'EN', de: 'DE', es: 'ES', it: 'IT', pt: 'PT', nl: 'NL', ro: 'RO', hu: 'HU', pl: 'PL', cs: 'CS' };
+// Tests à l'aveugle du 01/12/2026 (T3) : « FR » sur des exposés en anglais à Oxford. La langue lue dans le titre l'emporte
+// sur celle de la source, et l'infobulle la nomme en toutes lettres.
+const langueReelle = langueDuTitre(e.titre) ?? e.langue ?? '';
+const langueEvt = langueReelle && langueReelle !== langue && LANGUES_CONNUES[langueReelle] ? LANGUES_CONNUES[langueReelle] : '';
+let nomLangueEvt = '';
+try { nomLangueEvt = langueEvt ? new Intl.DisplayNames([langue], { type: 'language' }).of(langueReelle) ?? '' : ''; } catch {}
+const trajet = appel || pourVisio || e.minutes == null ? '' : e.minutesMax != null
+  ? t('agenda.trajet_estime', { duree: dureeTrajet(e.minutes, e.minutesMax, t) })
   : t('agenda.trajet', { duree: dureeLisible(e.minutes, t) });
 // A04 : un prix recopié long est coupé à la fin d'un mot (« … »), et n'est plus en gras au-delà de 40 caractères.
 const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? prixCourt(e.prix) : e.gratuit === false ? t('acces.payant') : '';
-const visio = e.en_ligne ? t('acces.en_ligne') : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : '';
+// T3 (01/12/2026) : « En ligne » puis « En ligne seulement » se répétaient ; le lieu le dit déjà.
+const visio = e.en_ligne ? '' : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : '';
 const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge }) : '';
 // F19 : une journée d'étude n'est pas un colloque ; on le lit dans le titre recopié de la source.
 const journee = e.type === 'colloque' && /journ[ée]e?s?\s+d[’']\s?[ée]tudes?/i.test(e.titre);
@@ -111,11 +121,40 @@ const ICO: Record<string, string> = {
   deplier: '<path d="M3.5 6l4.5 4.5L12.5 6"/>',
 };
 const villeCourte = e.en_ligne ? t('agenda.en_ligne') : (e.ville || lieu).split(',')[0].trim();
-const pLieu = appel || revue ? '' : [villeCourte, !pourVisio && e.minutes != null ? dureeLisible(e.minutes, t) : '', !e.en_ligne && e.visio === true ? t('fiche.puce_ou_visio') : ''].filter(Boolean).join(', ');
+const pLieu = appel || revue ? '' : [villeCourte, !pourVisio && e.minutes != null ? dureeTrajet(e.minutes, e.minutesMax, t) : '', !e.en_ligne && e.visio === true ? t('fiche.puce_ou_visio') : ''].filter(Boolean).join(', ');
 const pAcces = [e.gratuit === true ? t('acces.gratuit') : e.gratuit === false ? t('acces.payant') : '', e.en_ligne ? '' : e.visio === true ? t('fiche.puce_visio') : ''].filter(Boolean).join(', ') || t('fiche.puce_acces');
 const nomsQui = morceaux.filter(m => m.nom).map(m => m.nom as string);
 const pQui = !e.intervenants ? '' : nomsQui.length ? (nomsQui.length > 1 ? t('fiche.puce_qui_plus', { nom: nomsQui[0], n: nomsQui.length - 1 }) : nomsQui[0]) : t('fiche.puce_qui');
-const pPourquoi = raisonsPers[0]?.libelle ?? raisonsMot[0]?.libelle ?? (pont ? nomDiscipline(t, pont.discipline!) : '');
+// Tests à l'aveugle du 01/12/2026 (T2) : la puce d'un pont portait le nom de la discipline (« histoire »), qu'on prenait pour
+// un de ses sujets ; elle porte désormais le terme équivalent qui a été trouvé.
+const pPourquoi = raisonsPers[0]?.libelle ?? raisonsMot[0]?.libelle ?? (pont ? pont.libelle : '');
+// Tests à l'aveugle du 01/12/2026 (T2 : « Pour toi : syndicalisme » sur un séminaire dont le texte visible n'en parle pas) :
+// chaque raison dit où le terme a été trouvé, et cite le passage du résumé quand c'est là.
+const brutNorm = (texte: string) => {
+  // Texte normalisé caractère par caractère, avec la position de chaque caractère dans le texte d'origine.
+  let n = '', pos: number[] = [];
+  for (let i = 0; i < texte.length; i++) {
+    const c = normaliser(texte[i]) || ' ';
+    for (const x of c) { if (x === ' ' && n.endsWith(' ')) continue; n += x; pos.push(i); }
+  }
+  return { n, pos };
+};
+const extrait = (texte: string, terme: string) => {
+  const cle = normaliser(terme); if (!cle || !texte) return '';
+  const { n, pos } = brutNorm(texte);
+  const k = (' ' + n + ' ').indexOf(' ' + cle + ' ');
+  if (k < 0) return '';
+  const deb = pos[k], fin = pos[Math.min(pos.length - 1, k + cle.length - 1)] + 1;
+  let a = Math.max(0, deb - 70), b = Math.min(texte.length, fin + 70);
+  while (a > 0 && !/\s/.test(texte[a - 1])) a--;
+  while (b < texte.length && !/\s/.test(texte[b])) b++;
+  return (a > 0 ? '… ' : '') + texte.slice(a, b).trim() + (b < texte.length ? ' …' : '');
+};
+const ouTrouve = (r: typeof raisonsMot[number]) => {
+  if (!r.ou || !r.terme) return '';
+  if (r.ou === 'resume') { const x = extrait(e.resume, r.terme); if (x) return t('agenda.trouve_extrait', { extrait: x }); }
+  return t(`agenda.trouve.${r.ou}`, { terme: r.terme });
+};
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
 <li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 }]} id={`e-${e.id}`} hidden={cache} data-type={e.type}
@@ -133,7 +172,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
   <div class="quoi">
     <p class="tete-evt">
       <span class={`type-evt t-${revue ? 'appel' : e.type}`}>{etiquette}</span>
-      {langueEvt && <span class="langue-evt" title={t('fiche.langue_evt')}>{langueEvt}</span>}
+      {langueEvt && <span class="langue-evt" title={nomLangueEvt ? t('fiche.langue_evt_nom', { langue: nomLangueEvt }) : t('fiche.langue_evt')}>{langueEvt}</span>}
       <span class="marque-ecarte" hidden={!ecarte}>{t('fiche.ecarte_marque')}</span>
     </p>
     {/* F1 (30/11/2026, choix de Nathan) : toucher le titre déplie toute la fiche (un + carré devient −) ; on ne quitte plus
@@ -199,6 +238,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     <div class="volet" id={vid('pourquoi')}>
     {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
     {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {raisonsMot.map((r, i) => <>{i > 0 && ' ; '}<mark>{r.libelle}</mark></>)}</p>}
+    {raisonsMot.map(r => ouTrouve(r)).filter(Boolean).map(x => <p class="pourquoi trouve">{x}</p>)}
     {pont && <p class="pourquoi">{t('agenda.pont', { discipline: nomDiscipline(t, pont.discipline!) })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
     </div>
     <form class="avis" method="post" action="/api/avis" data-avis aria-labelledby={idTitre} data-avis-avant={e.avis ?? ''}>
@@ -208,7 +248,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <details class="ajout-evt">
         <summary class="bouton-avis"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.agenda} /><span class="libelle-avis"><span class="long">{appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}</span><span class="court">{t('fiche.ajouter_court')}</span></span></summary>
         <ul class="ajout-evt-menu" role="list">
-          <li><a href={lienGoogle} target="_blank" rel="noopener">Google Agenda</a></li>
+          {seancesCal && <li class="ajout-evt-note">{t('fiche.ajout_seances', { n: futures.length })}</li>}
+          <li><a href={lienGoogle} target="_blank" rel="noopener">{t('service.google_agenda')}</a></li>
           <li><a href={lienOutlook} target="_blank" rel="noopener">Outlook</a></li>
           {/* Sans « download » : sur iPhone et iPad, le .ics servi en inline propose tout de suite « Ajouter au calendrier » ;
             Android et les ordinateurs le téléchargent puis l'ouvrent avec leur agenda (30/11/2026). */}

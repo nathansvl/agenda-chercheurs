@@ -7,6 +7,8 @@
   .envoi-profil { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block-start: 24px; }
   .envoi-profil .bouton { margin-block-start: 0; }
   .etat-envoi { color: var(--gris); font-size: .875rem; }
+  /* Tests à l'aveugle du 01/12/2026 (T4, T5) : « Enregistré » arrivait sous la barre fixe du haut (téléphone, zoom 150 %). */
+  #enregistre { scroll-margin-block: 40vh; }
   .ok-envoi { display: inline-flex; align-items: center; gap: 8px; color: var(--encre); font-weight: 600; }
   .ok-envoi::before { content: ""; inline-size: .7em; block-size: .38em; border-inline-start: 2.5px solid currentColor; border-block-end: 2.5px solid currentColor; transform: translateY(-2px) rotate(-45deg); }
   .aides-profil { display: grid; gap: 4px; margin-block-start: 16px; }
@@ -30,6 +32,13 @@
   .etq-retirer { flex: none; inline-size: 36px; block-size: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--encre); font: 700 1.25rem/1 var(--sans); cursor: pointer; display: grid; place-items: center; }
   .etq-retirer:hover, .etq-retirer:focus-visible { background: var(--filet); }
   @media (max-width: 480px) { .etq-compte { display: none; } .etq.zero .etq-compte { display: inline; } }
+  /* Tests à l'aveugle du 01/12/2026 (T1, T2) : la pastille passait sur deux ou trois lignes (nombre seul, croix dessous).
+     Une seule ligne : le texte peut se couper sur lui-même, le compte (« 7 à venir ») et la croix restent à sa droite. */
+  .etq { flex-wrap: nowrap; }
+  .etq-texte { flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+  .etq-compte { flex: 0 0 auto; white-space: nowrap; }
+  .etq-compte::before { content: "·"; margin-inline-end: 6px; color: var(--gris); }
+  .etq-compte:empty::before { content: none; }
   .etq-aides { display: grid; gap: 6px 8px; margin-block-start: 10px; max-width: 640px; }
   .etq-aides:empty { display: none; }
   .etq-voisins { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: .875rem; color: var(--gris); }
@@ -53,3 +62,7 @@
   @keyframes etq-arrive { from { opacity: 0; transform: translateY(8px); } }
   @keyframes etq-fondu { from { opacity: 0; } }
   .suite-envoi { font-weight: 600; }
+
+/* Tests à l'aveugle du 01/12/2026 (T1, T4) : la ligne sous un champ (« Retenu : Lyon », « Quelqu'un ou un mot… ») touchait
+   le cadre de focus (3 px plus 2 px d'écart) ; 12 px la détachent. */
+.form-profil [data-etat-depart], .form-profil .champ-etiquettes + .note, .form-profil .etq-saisie + .note { margin-block-start: 12px; }

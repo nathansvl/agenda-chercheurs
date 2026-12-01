@@ -49,6 +49,17 @@ async function finir(liste: Etape[]) {
   await enregistrerProfil(user!.id, f, { fini: true });
   return Astro.redirect(lienAgenda(liste));
 }
+// Tests à l'aveugle du 01/12/2026 (T1, T2) : après l'écran bonus des ponts, « Voir mon agenda » et « Passer cet écran »
+// menaient à /agenda sans marquer l'accueil fini, et l'agenda renvoyait à l'écran 1 : une boucle. Tout chemin de sortie
+// du dernier écran passe désormais par ici (« finir=1 », simple lien ou retour de /api/ponts), qui marque l'accueil fini.
+if (Astro.request.method === 'GET' && url.searchParams.has('finir')) return await finir(passes);
+// Accueil commencé puis quitté (lien Agenda de la colonne, retour plus tard) : on reprend là où il en était, jamais à
+// l'écran 1 quand les sujets sont déjà là ; le trajet donné, il ne reste que l'écran bonus, et l'accueil est fini.
+if (Astro.request.method === 'GET' && !url.searchParams.has('etape') && enBase0 && !enBase0.onboarding_fini) {
+  if (enBase0.depart_libelle) return await finir(passes);
+  if (enBase0.suivies.length) return Astro.redirect(lienEtape('trajet', passes));
+  if (enBase0.mots.length || enBase0.discipline) return Astro.redirect(lienEtape('personnes', passes));
+}
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
@@ -83,7 +94,9 @@ if (!etapes.includes(etape)) etape = 'trajet';
 const rang = etapes.indexOf(etape);
 const suivante = etapes[rang + 1];
 const precedente = etapes[rang - 1];
-const lienPasser = suivante ? lienEtape(suivante, [...passes, etape]) : lienAgenda([...passes, etape]);
+// Dernier écran : « Passer » finit l'accueil (lien « finir »), il ne mène plus à un agenda qui renverrait ici.
+const lienFinir = (liste: Etape[]) => `/bienvenue?etape=${etape}&finir=1` + (liste.length ? '&passe=' + [...new Set(liste)].join(',') : '');
+const lienPasser = suivante ? lienEtape(suivante, [...passes, etape]) : lienFinir([...passes, etape]);
 const textes = JSON.stringify(textesProfil(t, etape === 'sujets'));
 const action = `/bienvenue?etape=${etape}` + (passes.length ? '&passe=' + passes.join(',') : '');
 const dernier = !suivante;
@@ -92,7 +105,10 @@ const titre = t(`onb.${etape}.titre`);
 const intros: Record<Etape, string> = { sujets: t('onb2.sujets_intro'), personnes: t('onb2.personnes_intro'), ponts: t('profil.ponts_aide'), trajet: t('onb2.trajet_intro') };
 const tempsChoisi = DUREES.includes(p?.temps_max_min ?? 120) ? (p?.temps_max_min ?? 120) : DUREES.reduce((a, b) => Math.abs(b - (p?.temps_max_min ?? 120)) < Math.abs(a - (p?.temps_max_min ?? 120)) ? b : a);
 const jour = (j: number) => new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, j)));
-const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t('onb2.compteur_0'), zeroAvec: t('onb2.compteur_0_avec') };
+// Tests à l'aveugle du 01/12/2026 (T1, T3, T4) : « 19 événements pour toi » à l'écran 1, puis 5 dans l'agenda. Avant le
+// trajet, le compte est fait à toutes distances : il le dit, et l'écran du trajet donne le même chiffre que l'agenda.
+const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t(etape === 'personnes' ? 'onb2.compteur_0_personnes' : 'onb2.compteur_0'), zeroAvec: t('onb2.compteur_0_avec'),
+  nPartout: t('onb2.compteur_n_partout'), unPartout: t('onb2.compteur_1_partout') };
 const principales = ORDRE.filter(e => e !== 'ponts');
 // Sur l'écran bonus des ponts, la barre montre les sujets faits et les personnes en cours.
 const rangPrincipal = etape === 'ponts' ? principales.length : principales.indexOf(etape);
@@ -120,7 +136,7 @@ const rangPrincipal = etape === 'ponts' ? principales.length : principales.index
 
     {etape === 'ponts' ? (
       <form method="post" action="/api/ponts" class="form-profil">
-        <input type="hidden" name="retour" value={suivante ? lienEtape(suivante, passes) : lienAgenda(passes)}>
+        <input type="hidden" name="retour" value={suivante ? lienEtape(suivante, passes) : lienFinir(passes)}>
         {Object.entries(Object.groupBy(ponts, x => x.mot_source)).map(([source, liste]) => (
           <fieldset class="onb-ponts">
             <legend>{source}</legend>
@@ -179,7 +195,7 @@ const rangPrincipal = etape === 'ponts' ? principales.length : principales.index
             </select>
           </>
         )}
-        <p class="onb-compteur" aria-live="polite" data-compteur data-n={compteur.n} data-un={compteur.un} data-zero={compteur.zero} data-zero-avec={compteur.zeroAvec}></p>
+        <p class="onb-compteur" aria-live="polite" data-compteur data-n={compteur.n} data-un={compteur.un} data-zero={compteur.zero} data-zero-avec={compteur.zeroAvec} data-n-partout={compteur.nPartout} data-un-partout={compteur.unPartout}></p>
         <div class="onb-actions envoi-profil">
           <button class="bouton" type="submit">{boutonSuite}</button>
           <a class="onb-passer" href={lienPasser}>{t('onb.passer')}</a>
@@ -217,4 +233,8 @@ const rangPrincipal = etape === 'ponts' ? principales.length : principales.index
   .choix-pastilles input:checked + span { background: var(--encre); color: var(--papier); }
   .choix-pastilles input:focus-visible + span { outline: 3px solid var(--encre); outline-offset: 2px; }
   fieldset { margin-block-start: 20px; }
+  /* Tests à l'aveugle du 01/12/2026 (T1, T4) : la ligne sous le champ touchait le cadre du focus. */
+  .onb [data-etat-depart] { margin-block-start: 10px; }
+  .onb :global(.champ-etiquettes) + .note { margin-block-start: 16px; }
+  .onb :global(.choix-lieu) { margin-block-start: 8px; }
 </style>
