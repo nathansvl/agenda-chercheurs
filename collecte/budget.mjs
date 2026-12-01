@@ -11,7 +11,7 @@
 //  - une RÉSERVE (BUDGET_RESERVE_SITE_USD, 8 $) que seules la traduction des sujets du site (« site-* ») et les ponts
 //    (« *-ponts », familles « site » et « ponts ») peuvent entamer : toutes les autres tâches s'arrêtent avant ;
 //  - un PLAFOND PAR PASSAGE pour la relecture hebdomadaire (BUDGET_HEBDO_PASSAGE_USD, 10 $) : la famille « hebdo » ne peut
-//    pas dépenser plus que ce plafond sur six jours glissants (un passage par semaine), ponts exclus.
+//    pas dépenser plus que ce plafond sur cinq jours glissants (un passage par semaine, qui dure moins d'un jour), ponts exclus.
 import pg from 'pg';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -39,13 +39,13 @@ export function coutUsage(usage, modele) {
     + (usage.cache_read_input_tokens ?? 0) * p.entree * 0.1 + (usage.output_tokens ?? 0) * p.sortie) / M;
 }
 
-/** Dépense du mois en cours : totale, thèmes, site (réserve) ; et relecture hebdomadaire des six derniers jours. */
+/** Dépense du mois en cours : totale, thèmes, site (réserve) ; et relecture hebdomadaire des cinq derniers jours. */
 export async function depenses(c) {
   const r = (await c.query(`select coalesce(sum(cout_usd), 0) total, coalesce(sum(cout_usd) filter (where poste like 'themes%'), 0) themes,
       coalesce(sum(cout_usd) filter (where ${SITE}), 0) site
     from app.depenses_ia where le >= date_trunc('month', now())`)).rows[0];
   const h = (await c.query(`select coalesce(sum(cout_usd), 0) s from app.depenses_ia
-    where le >= now() - interval '6 days' and poste like 'hebdo%' and not ${SITE}`)).rows[0];
+    where le >= now() - interval '5 days' and poste like 'hebdo%' and not ${SITE}`)).rows[0];
   return { total: Number(r.total), themes: Number(r.themes), site: Number(r.site), hebdoPassage: Number(h.s) };
 }
 
@@ -82,7 +82,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     if (action === 'reste' && a) {
       const r = await reste(c, a);
       const d = await depenses(c);
-      console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $, site et ponts ${d.site.toFixed(2)} $ (réserve ${RESERVE_SITE} $) ; relecture des six derniers jours ${d.hebdoPassage.toFixed(2)} $ sur ${PLAFOND_HEBDO_PASSAGE} $ par passage.`);
+      console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $, site et ponts ${d.site.toFixed(2)} $ (réserve ${RESERVE_SITE} $) ; relecture des cinq derniers jours ${d.hebdoPassage.toFixed(2)} $ sur ${PLAFOND_HEBDO_PASSAGE} $ par passage.`);
       if (r <= 0) { console.log('Plafond du mois atteint : rien n’est lancé, la suite attend le mois prochain.'); code = 2; }
     } else if (action === 'noter' && a && b) {
       let v = 0;
@@ -93,7 +93,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       for (const r of (await c.query(`select poste, sum(cout_usd) s from app.depenses_ia where le >= date_trunc('month', now()) group by poste order by 2 desc`)).rows)
         console.log(`${r.poste} : ${Number(r.s).toFixed(2)} $`);
       const d = await depenses(c);
-      console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $ ; site et ponts ${d.site.toFixed(2)} $, réserve ${RESERVE_SITE} $ ; relecture hebdomadaire ${d.hebdoPassage.toFixed(2)} $ sur six jours, plafond ${PLAFOND_HEBDO_PASSAGE} $ par passage).`);
+      console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $ ; site et ponts ${d.site.toFixed(2)} $, réserve ${RESERVE_SITE} $ ; relecture hebdomadaire ${d.hebdoPassage.toFixed(2)} $ sur cinq jours, plafond ${PLAFOND_HEBDO_PASSAGE} $ par passage).`);
     } else { console.error('usage : budget.mjs reste <famille> | noter <poste> <cout.json> | bilan'); code = 1; }
   } finally { await c.end(); }
   process.exit(code);
