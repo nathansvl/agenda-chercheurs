@@ -3,8 +3,8 @@
   "compte.masques_court": "{n} fuera de tus ajustes",
   "compte.masques_aide": "hay eventos, pero más allá de tu tiempo de trayecto o fuera de tus ajustes (tipos, formato)",
   "compte.nom_inconnu": "ninguna intervención conocida",
-  "onb2.compteur_n_partout": "{n} eventos sobre tus temas, a cualquier distancia: tu trayecto los filtrará en la pantalla 3.",
-  "onb2.compteur_1_partout": "1 evento sobre tus temas, a cualquier distancia: tu trayecto filtrará en la pantalla 3.",
+  "onb2.compteur_n_partout": "{n} eventos sobre tus temas, a cualquier distancia: tu trayecto los filtrará.",
+  "onb2.compteur_1_partout": "1 evento sobre tus temas, a cualquier distancia: tu trayecto lo filtrará.",
   "onb2.compteur_0": "Ninguno por ahora: añade una disciplina o un tema.",
   "onb2.compteur_0_personnes": "Ninguno por ahora: añade una persona o salta esta pantalla.",
   "etiq_saisie.tel_quel": "«{x}» tal cual",
@@ -30,7 +30,7 @@
   "fiche.ecarte_marque": "Oculto",
   "fiche.ecartes_n": "Ocultos ({n})",
   "fiche.cacher_ecartes": "Ocultar los ocultos",
-  "fiche.bandeau_ecartes": "También ves tus eventos ocultos, marcados «Oculto». «Volver a mi agenda» devuelve uno.",
+  "fiche.bandeau_ecartes": "Solo ves tus eventos ocultos. «Volver a mi agenda» devuelve uno.",
   "fiche.ecarte_titre": "Evento oculto: «{titre}».",
   "fiche.ecarte_barre": "Evento oculto.",
   "fiche.annonce_ecarte": "Evento oculto. Un botón Deshacer está disponible unos segundos.",
@@ -67,5 +67,10 @@
   "agenda.sujet_vide": "Todavía no hay eventos sobre «{sujet}».",
   "agenda.sujet_vide_recherche": "Todavía no hay eventos sobre «{sujet}»: hay una búsqueda dedicada en curso, aparecerán aquí.",
   "agenda.sujet_vide_tous": "Ver todos mis temas",
-  "trajet.en_avion": "{duree} en avión"
+  "trajet.en_avion": "{duree} en avión",
+  "fiche.masques_titre": "Tus eventos ocultos",
+  "fiche.masques_vide": "Ningún evento oculto.",
+  "vide.ajuste_personne": "Sigues a esta persona: sus intervenciones aparecerán en tu agenda en cuanto se anuncien.",
+  "agenda.semaine": "Esta semana, presencial, a menos de {h}",
+  "agenda.a_preparer": "Convocatorias y financiaciones, por fecha límite"
 }

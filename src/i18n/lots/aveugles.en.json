@@ -3,8 +3,8 @@
   "compte.masques_court": "{n} outside your settings",
   "compte.masques_aide": "events exist, but beyond your travel time or outside your settings (types, format)",
   "compte.nom_inconnu": "no talk known yet",
-  "onb2.compteur_n_partout": "{n} events on your topics, at any distance: your travel time will sort them on screen 3.",
-  "onb2.compteur_1_partout": "1 event on your topics, at any distance: your travel time will sort it on screen 3.",
+  "onb2.compteur_n_partout": "{n} events on your topics, at any distance: your travel time will sort them.",
+  "onb2.compteur_1_partout": "1 event on your topics, at any distance: your travel time will sort it.",
   "onb2.compteur_0": "None yet: add a field or a topic.",
   "onb2.compteur_0_personnes": "None yet: add a person, or skip this screen.",
   "etiq_saisie.tel_quel": "“{x}” as typed",
@@ -30,7 +30,7 @@
   "fiche.ecarte_marque": "Hidden",
   "fiche.ecartes_n": "Hidden ({n})",
   "fiche.cacher_ecartes": "Hide hidden events",
-  "fiche.bandeau_ecartes": "You are also seeing your hidden events, marked “Hidden”. “Put back in my agenda” brings one back.",
+  "fiche.bandeau_ecartes": "You are seeing only your hidden events. “Put back in my agenda” brings one back.",
   "fiche.ecarte_titre": "Event hidden: “{titre}”.",
   "fiche.ecarte_barre": "Event hidden.",
   "fiche.annonce_ecarte": "Event hidden. An Undo button is available for a few seconds.",
@@ -67,5 +67,10 @@
   "agenda.sujet_vide": "No event for “{sujet}” yet.",
   "agenda.sujet_vide_recherche": "No event for “{sujet}” yet: a dedicated search is under way, they will show up here.",
   "agenda.sujet_vide_tous": "See all my topics",
-  "trajet.en_avion": "{duree} by plane"
+  "trajet.en_avion": "{duree} by plane",
+  "fiche.masques_titre": "Your hidden events",
+  "fiche.masques_vide": "No hidden events.",
+  "vide.ajuste_personne": "You now follow this person: their talks will appear in your agenda as soon as they are announced.",
+  "agenda.semaine": "This week, in person, under {h} away",
+  "agenda.a_preparer": "Calls and funding, by deadline"
 }

@@ -21,7 +21,8 @@ export const POST: APIRoute = async (ctx) => {
     format: String(f.get('format') ?? '') || undefined,
   });
   const u = new URL(vers, ctx.url);
-  u.searchParams.set('ajuste', sujet ? 'sujet' : '1');
+  // Passe 2 (P1 à P3) : suivre une personne affichait « Sujet ajouté. Ses traductions et synonymes… ».
+  u.searchParams.set('ajuste', personne ? 'personne' : sujet ? 'sujet' : '1');
   // Ajouté depuis la rangée des sujets de l'agenda : on montre tout de suite les événements de ce sujet.
   if (sujet && f.get('filtrer')) u.searchParams.set('sujet', sujet);
   return ctx.redirect(u.pathname + u.search + u.hash);
