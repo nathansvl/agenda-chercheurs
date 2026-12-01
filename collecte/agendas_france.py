@@ -25,7 +25,7 @@ JOUR = r'(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*'
 # « du 13 au 14 mai 2027 », « du 30 novembre au 2 décembre 2026 », « 3 décembre 2026 », « le 1er décembre 2026 »
 D_PLAGE = re.compile(r'(?i)\bdu\s+' + JOUR + r'(\d{1,2})(?:er)?(?:\s+' + NOM_MOIS + r')?(?:\s+(20\d\d))?\s+au\s+' + JOUR + r'(\d{1,2})(?:er)?\s+' + NOM_MOIS + r'\s+(20\d\d)')
 D_SEULE = re.compile(r'(?i)\b' + JOUR + r'(\d{1,2})(?:er)?\s+' + NOM_MOIS + r'\s+(20\d\d)')
-D_NUM = re.compile(r'\b(\d{1,2})[/.](\d{1,2})[/.](20\d\d)\b')
+D_NUM = re.compile(r'\b(\d{1,2})[/.](\d{1,2})[/.]((?:20)?\d\d)\b')   # 08/04/2027, 08.04.27
 HEURE = re.compile(r'(?i)\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?\b(?:\s*(?:-|à|a|–)\s*(\d{1,2})\s*(?:h|:)\s*(\d{2})?)?')
 EXCLU_AVANT = re.compile(r'(?i)(publi[ée]e?|mis[e]? à jour|modifi[ée]e?|date limite|deadline|avant le|jusqu.au|candidatures?|inscriptions?)\s*(?:le|:)?\s*$')
 LIMITE = re.compile(r'(?i)(?:date limite|deadline|avant le|jusqu.au|au plus tard le|propositions?.{0,40}?le)\s*(?:de\s+\w+\s*)?:?\s*(?:le\s+)?' + JOUR + r'(\d{1,2})(?:er)?\s+' + NOM_MOIS + r'\s+(20\d\d)')
@@ -63,7 +63,8 @@ def dates_francaises(texte):
         d = _date(m.group(3), _mois(m.group(2)), m.group(1))
         if d: trouves.append((m.start(), d, None, m.end()))
     for m in D_NUM.finditer(texte):
-        d = _date(m.group(3), m.group(2), m.group(1))
+        a = m.group(3) if len(m.group(3)) == 4 else '20' + m.group(3)
+        d = _date(a, m.group(2), m.group(1))
         if d: trouves.append((m.start(), d, None, m.end()))
     trouves.sort(key=lambda x: (x[0], x[2] is None))
     for pos, d1, d2, fin in trouves:
@@ -192,18 +193,26 @@ def lire_fiche(h, url, fuseau):
         titre_h1 = re.sub(r'\s+[-|–]\s+[^-|–]{2,60}$', '', tt) or titre_og
     pos = texte.find(titre_h1[:40]) if titre_h1 else -1
     zone = texte[max(0, pos - 300):pos + 2500] if pos >= 0 else ''
+    if pos < 0:
+        # Titre hors du texte lu (<h1> dans le <header>, retiré, ou titre pris dans <title>) : le texte qui suit le <h1>,
+        # sinon celui du <main> ou de l'<article>.
+        m = re.search(r'(?is)<h1[^>]*>', corps) or re.search(r'(?is)<main\b|<article\b', corps)
+        zone = _texte(corps[m.start():])[:2800] if m else ''
+        pos = 0
+    # Date coupée par des balises (« Jeudi | 03 | décembre | 2026 ») : les dates se lisent sur le texte sans séparateurs.
+    zone_d = re.sub(r'\s*\|\s*', ' ', zone)
     p0 = min(300, pos) if pos >= 0 else 0
     # Priorité : une date annoncée par « Date : », puis une plage « du ... au ... » juste sous le titre (la date de
     # publication est souvent écrite avant la date de l'événement), puis la première date du texte.
     d1 = d2 = None
-    lab = re.search(r'(?i)(?:^|\|)\s*dates?\s*:\s*', zone)
-    if lab: d1, d2, _ = dates_francaises(zone[lab.end():lab.end() + 200])
+    lab = re.search(r'(?i)(?:^|\s)dates?\s*:\s*', zone_d)
+    if lab: d1, d2, _ = dates_francaises(zone_d[lab.end():lab.end() + 200])
     if not d1:
-        pl = D_PLAGE.search(zone[p0:p0 + 700])
+        pl = D_PLAGE.search(zone_d[p0:p0 + 700])
         if pl: d1, d2, _ = dates_francaises(pl.group(0))
-    if not d1: d1, d2, _ = dates_francaises(zone)
+    if not d1: d1, d2, _ = dates_francaises(zone_d)
     if not d1: return None
-    suite = zone[lab.end():lab.end() + 200] if lab else zone[zone.find(str(d1.year)) if str(d1.year) in zone else 0:][:160]
+    suite = zone_d[lab.end():lab.end() + 200] if lab else zone_d[zone_d.find(str(d1.year)) if str(d1.year) in zone_d else 0:][:160]
     h1, h2 = _heures(suite)
     journee = not h1
     debut = dt.datetime.combine(d1, dt.time(*(h1 or (0, 0))), fuseau)
@@ -222,6 +231,9 @@ def liens(texte, base, motif):
              + re.findall(r'(?i)href="([^"#]+)"', texte) + [x.replace('\\/', '/') for x in re.findall(r'"link"\s*:\s*"([^"]+)"', texte)])
     for u in bruts:
         u = urllib.parse.urljoin(base, html.unescape(u.strip()))
+        # Adresses accentuées (/events/évènement/...) encodées ; paramètre de rang « nc » (Université de Rennes) retiré.
+        u = urllib.parse.quote(u, safe=":/?&=%#+,;@!$'()*~")
+        u = re.sub(r'[?&]nc=[^&#]*$', '', u)
         if not u.startswith('http') or u in vus or not re.search(motif, u): continue
         if re.search(r'(?i)\.(pdf|jpe?g|png|docx?|ics|xml)(\?|$)|/(rss|feed)\b|[?&](page|pagination|lang)=', u): continue
         vus.add(u); out.append(u)
