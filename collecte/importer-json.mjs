@@ -12,6 +12,10 @@
 import pg from 'pg';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+// Passe 3 (01/12/2026, P3-17) : géocodage avec code postal et métropole d'abord, entités HTML décodées, langue lue dans le
+// titre et le résumé, doublons entre sources reconnus par date, lieu et titre proche.
+import { coordsFrance, codePostal, OUTRE_MER } from './geocoder-fr.mjs';
+import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles } from '../src/lib/nettoyage.ts';
 
 const fichier = process.argv[2];
 const ancien = process.argv.includes('--ancien');
@@ -39,17 +43,19 @@ function devinerType(e) {
 const cache = new Map();
 // Coordonnées de la ville : Base adresse nationale en France ; ailleurs, Nominatim (OpenStreetMap), une requête par seconde au plus.
 let dernierNominatim = 0;
-async function coords(ville, lieu, pays = 'FR') {
-  if (!ville || /en ligne/i.test(ville)) return [null, null];
-  const q = `${ville}|${pays}`;
+async function coords(ville, lieu, pays = 'FR', contexte = '') {
+  if (/en ligne/i.test(ville ?? '')) return [null, null];
+  if (!ville && !(pays === 'FR' && lieu)) return [null, null];
+  // Même commune, même code postal du lieu, même mention de l'outre-mer : même réponse (une requête par commune et par passage).
+  const q = pays === 'FR' ? `${ville}|FR|${codePostal(lieu)}|${OUTRE_MER.test(`${ville} ${lieu} ${contexte}`)}` : `${ville}|${pays}`;
   if (cache.has(q)) return cache.get(q);
   let r = [null, null];
   try {
     if (!pays || pays === 'FR') {
-      const j = await (await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(ville)}&type=municipality&limit=1`)).json();
-      const f = j.features?.[0];
-      if (f) r = [f.geometry.coordinates[1], f.geometry.coordinates[0]];
-    } else {
+      // Code postal du lieu, puis métropole avant l'outre-mer (collecte/geocoder-fr.mjs).
+      const f = await coordsFrance(ville, lieu ?? '', contexte);
+      if (f) r = [f.lat, f.lon, f.ville];
+    } else if (ville) {
       const attente = dernierNominatim + 1100 - Date.now();
       if (attente > 0) await new Promise(ok => setTimeout(ok, attente));
       dernierNominatim = Date.now();
@@ -109,6 +115,9 @@ for (const e of liste) {
   const pb = (() => { try { return defaut(e); } catch (err) { return err.message; } })();
   if (pb) { rejets++; console.error(`rejeté (${pb}) : ${e?.id ?? JSON.stringify(e)?.slice(0, 120)}`); continue; }
   try {
+    for (const k of ['titre', 'resume', 'lieu', 'ville', 'intervenants']) if (typeof e[k] === 'string') e[k] = decoderEntites(e[k]).trim();
+    // Langue lue dans le titre et le résumé (sauf résumé rédigé par notre recherche) ; sans indice net, celle de la source.
+    e.langue = langueDuTexte(e.titre, e.resume ?? '', !resumeRedige(e.source, e.id)) ?? e.langue;
     e.id = await identifiant(e);
     const domaine = exclu(e);
     if (domaine) { ecartes++; console.log(`écarté (${domaine}) : ${e.id}`); continue; }
@@ -119,10 +128,22 @@ for (const e of liste) {
           and regexp_replace(lower(public.unaccent_immutable(titre)), '[^a-z0-9]+', '', 'g') = regexp_replace(lower(public.unaccent_immutable($3)), '[^a-z0-9]+', '', 'g')
           and not exists (select 1 from evenements x where x.id = $1) limit 1`, [e.id, e.date, e.titre]);
       if (d.rowCount) { doublons++; if (fichierDoublons) fs.appendFileSync(fichierDoublons, e.id + String.fromCharCode(10)); continue; }
+      // Passe 3 : même jour, lieu compatible (même ville, ou l'une inconnue), heure compatible et titre proche
+      // (« Ritvo: Appropriating the Wild » et « Appropriating the Wild », « Actualité du droit du travail » et
+      // « Rencontre du dialogue social, Actualité du droit du travail (Metz) ») : doublon d'une autre source.
+      if (!['appel', 'financement'].includes(devinerType(e))) {
+        const p = await c.query(`select id, titre, ville, heure_debut from evenements where id <> $1 and date_debut = $2::date and not masque
+            and type not in ('appel', 'financement') and not exists (select 1 from evenements x where x.id = $1)`, [e.id, e.date]);
+        const enLigneE = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
+        const meme = p.rows.find(x => (enLigneE || villesCompatibles(x.ville, e.ville)) && heuresCompatibles(x.heure_debut, e.heure ?? e.heure_debut) && titresProches(x.titre, e.titre));
+        if (meme) { doublons++; console.log(`doublon de ${meme.id} : ${e.id}`); if (fichierDoublons) fs.appendFileSync(fichierDoublons, e.id + String.fromCharCode(10)); continue; }
+      }
     }
     const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
     const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
-    const [lat, lon] = e.lat != null ? [e.lat, e.lon] : await coords(e.ville, e.lieu, (e.pays || 'FR').toUpperCase());
+    const [lat, lon, villeBan] = e.lat != null ? [e.lat, e.lon] : enLigne ? [null, null] : await coords(e.ville, e.lieu, (e.pays || 'FR').toUpperCase(), `${e.titre} ${e.resume ?? ''}`);
+    // Une ville qui n'en est pas une (« France ») ou que le code postal du lieu contredit prend le nom de la commune trouvée.
+    if (villeBan && (!e.ville || /^(france|frankreich|francia)$/i.test(e.ville.trim()) || (e.lieu && /\d{5}/.test(e.lieu)))) e.ville = villeBan;
     await c.query(`insert into evenements (id, titre, type, date_debut, heure_debut, heure_fin, date_fin, date_limite, lieu, ville, pays, lat, lon, en_ligne,
         intervenants, resume, langue, themes, disciplines, acces, lien, source, verifie_le, masque, seances)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)

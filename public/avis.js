@@ -225,8 +225,16 @@
     if (!b) return;
     const d = b.dataset;
     const texte = [d.titre, [d.quand, d.lieu].filter(Boolean).join(', '), d.lien].filter(Boolean).join(String.fromCharCode(10));
+    // Passe 3 (P3-26) : copié d'abord, et dit sur le bouton (3 s), puis le menu de partage s'il existe.
+    let copie = false;
+    try {
+      await navigator.clipboard.writeText(texte); copie = true; dire(d.copie || '');
+      if (!d.texte0) { d.texte0 = b.textContent; b.style.minInlineSize = b.offsetWidth + 'px'; }
+      b.textContent = d.copie || b.textContent;
+      clearTimeout(b.minuteurCopie); b.minuteurCopie = setTimeout(() => { b.textContent = d.texte0; }, 3000);
+    } catch (e) {}
     if (navigator.share) { try { await navigator.share({ title: d.titre, text: texte, url: d.lien }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(texte); dire(d.copie || ''); b.textContent = d.copie || b.textContent; } catch (e) { dire(texte); }
+    if (!copie) dire(texte);
   });
 
   // La section « Les personnes que tu suis » est relue seule, sans toucher au reste de la page ni au focus (P8).
@@ -417,6 +425,9 @@
       if (!squelette) estompe = setTimeout(() => { montrerSquelette(zone); squelette = true; }, 200);
     } else if (zone && !opts.silencieux) { if (memeVue || opts.mois) estompe = setTimeout(() => zone.setAttribute('aria-busy', 'true'), 200); else zone.setAttribute('aria-busy', 'true'); }
     const finYeux = window.AuxYeux && !opts.silencieux ? window.AuxYeux.attendre() : null;
+    // P3-20 : la liste reste affichée, la barre fine du haut dit que la suite arrive.
+    const barre = !opts.silencieux && window.AuxBarre ? window.AuxBarre : null;
+    if (barre) barre.debut();
     try {
       const r = await fetch(url, { signal: controleur.signal, credentials: 'same-origin', headers: { Accept: 'text/html' } });
       if (!r.ok || new URL(r.url).pathname !== '/agenda') throw new Error('page');
@@ -431,6 +442,9 @@
         if (!ancien) continue;
         // Le nombre change en place, sans passer par un blanc ; la zone polie l'annonce.
         if (neuf.dataset.maj === 'nb') { if (ancien.textContent !== neuf.textContent) ancien.textContent = neuf.textContent; }
+        // P3-07 : un bloc qui contient un vrai champ (la case des lointains) ne garde que ses attributs : remplacer son contenu
+        // ferait perdre le focus clavier ; ses morceaux variables ont leur propre data-maj.
+        else if (neuf.hasAttribute('data-maj-attributs')) { /* attributs seulement, ci-dessous */ }
         else if (ancien.innerHTML !== neuf.innerHTML) { ancien.innerHTML = neuf.innerHTML; if (ancien === zone) resultatsChanges = true; }
         // B2 (30/11/2026) : data-nb-0 recopié aussi, sinon le texte « aucun événement » reste celui de la vue précédente.
         for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'data-nb-0', 'data-nb-1', 'data-nb-n', 'hidden']) {
@@ -478,8 +492,17 @@
       // Tests à l'aveugle du 01/12/2026 (T1) : après un filtre choisi tout en bas de la colonne, la liste restait hors de
       // l'écran. Si son début est passé au-dessus, on y remonte (jamais pour un mois du calendrier).
       // Tests à l'aveugle T9 : les lointains ajoutés arrivaient tout en bas, hors de vue ; on y descend.
+      // P3-14 (passe 3) : le lien du bas de liste rechargeait la page en haut sans rien dire. On descend jusqu'à la section,
+      // son titre prend le focus (lu par les lecteurs d'écran) et la zone polie annonce l'ajout.
       const loin = opts.versLoin && document.querySelector('.section-loin:not([hidden])');
-      if (loin) loin.scrollIntoView({ block: 'start', behavior: reduit() ? 'auto' : 'smooth' });
+      if (loin) {
+        // De loin (la liste vient d'être remplacée, plusieurs écrans d'écart), on y va d'un coup plutôt que de faire défiler
+        // toute la liste sous les yeux.
+        loin.scrollIntoView({ block: 'start', behavior: reduit() || Math.abs(loin.getBoundingClientRect().top) > innerHeight * 1.5 ? 'auto' : 'smooth' });
+        const h = loin.querySelector('h2');
+        if (h && opts.depuisLien) { h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (e) {} }
+        if (loin.dataset.annonce) dire(loin.dataset.annonce);
+      }
       else if (zone && !opts.mois && !opts.silencieux) hautDeListe(zone);
     } catch (e) {
       if (e && e.name === 'AbortError') return;
@@ -488,6 +511,7 @@
       clearTimeout(estompe);
       zone && zone.removeAttribute('aria-busy');
       if (finYeux) finYeux();
+      if (barre) barre.fin();
     }
   }
   function montrerSquelette(zone) {
@@ -523,7 +547,8 @@
     document.addEventListener('change', (ev) => {
       if (!ev.target || ev.target.form !== filtres) return;
       if (estRecherche(ev.target)) { clearTimeout(minuterieQ); if (ev.target.value.trim() === qAffiche()) return; charger(urlFiltres(), false, { recherche: true }); return; }
-      charger(urlFiltres(), false);
+      // P3-07 : la case des lointains est un vrai champ du formulaire ; cochée, on descend jusqu'aux événements ajoutés.
+      charger(urlFiltres(), false, ev.target.name === 'loin' && ev.target.checked ? { versLoin: true } : undefined);
     });
     filtres.addEventListener('submit', (ev) => {
       ev.preventDefault(); clearTimeout(minuterieQ);
@@ -600,14 +625,27 @@
     // Tests à l'aveugle T8 et T9 (01/12/2026) : la case des lointains restait vide pendant le chargement (« j'ai cru qu'elle ne
     // marchait pas »). La case se coche, et le lien de liste (Masqués, Enregistrés) s'allume, au moment du clic ; la réponse
     // du serveur remet ensuite l'état exact.
-    let versLoin = false;
+    let versLoin = false, depuisLien = false;
     if (a.getAttribute('role') === 'checkbox') { versLoin = a.getAttribute('aria-checked') !== 'true'; a.setAttribute('aria-checked', versLoin ? 'true' : 'false'); }
+    // P3-14 : le lien du bas de liste coche aussitôt la case des lointains, puis la page descend jusqu'à eux.
+    else if (a.hasAttribute('data-vers-loin')) {
+      versLoin = depuisLien = true;
+      const c = filtres && filtres.elements.namedItem('loin'); if (c) c.checked = true;
+    }
     else if (a.matches('.lien-ecartes, .lien-enregistres')) {
       const actif = a.getAttribute('aria-current') === 'true';
       for (const x of document.querySelectorAll('.lien-ecartes, .lien-enregistres')) x.removeAttribute('aria-current');
       if (!actif) a.setAttribute('aria-current', 'true');
     }
-    charger(new URL(a.getAttribute('href'), location.href).toString(), true, versLoin ? { versLoin: true } : undefined);
+    charger(new URL(a.getAttribute('href'), location.href).toString(), true, versLoin ? { versLoin: true, depuisLien } : undefined);
+  });
+  // P3-07 (passe 3) : toute case à cocher de l'agenda répond à Espace (le navigateur) ET à Entrée, qui sinon envoyait le
+  // formulaire sans rien cocher.
+  document.addEventListener('keydown', (ev) => {
+    const c = ev.target;
+    if (ev.key !== 'Enter' || ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey || !c || c.tagName !== 'INPUT' || c.type !== 'checkbox' || c.disabled) return;
+    ev.preventDefault();
+    c.click();
   });
   addEventListener('popstate', () => { if (location.pathname === '/agenda') charger(location.href, false); });
 
@@ -640,12 +678,22 @@
     const [s, d] = await Promise.all([jsonDe('/api/lexique?genre=sujets&q=' + enc), jsonDe('/api/lexique?genre=domaines&q=' + enc)]);
     if (!encore()) return;
     if ([...(s.termes || []), ...(d.termes || [])].some((x) => norm(x.t) === n)) { poserProposition(z, 'sujet', terme); return; }
-    if (resultats > 0 && n.split(' ').length >= 2) {
+    // Passe 3 (P3-10, P3-13) : « Dirringer » ou « Despret » ne proposaient pas de suivre, et rien n'était proposé à 0
+    // résultat (P7, P10). Les annuaires sont interrogés même sans résultat : nom complet exact, ou nom de famille seul qui
+    // ne désigne qu'une personne connue (en tête des annuaires). Sinon, le mot est proposé comme sujet.
+    if (n.split(' ').length <= 4) {
       const r = await jsonDe('/api/noms?q=' + enc);
       if (!encore()) return;
-      const nom = (r.noms || []).find((x) => norm(x.nom) === n && !/\d/.test(x.nom));
-      if (nom) poserProposition(z, 'personne', nom.nom);
+      const noms = (r.noms || []).filter((x) => !/\d/.test(x.nom));
+      let nom = noms.find((x) => norm(x.nom) === n);
+      if (!nom && n.split(' ').length === 1) {
+        const memeFamille = noms.filter((x) => norm(x.nom).split(' ').pop() === n);
+        if (memeFamille.length >= 1 && new Set(memeFamille.map((x) => norm(x.nom))).size === 1) nom = memeFamille[0];
+      }
+      if (nom) { poserProposition(z, 'personne', nom.nom); return; }
     }
+    // Sans résultat, seul un terme connu du lexique (vérifié plus haut) est proposé : jamais une suite de lettres au hasard.
+    if (resultats > 0) poserProposition(z, 'sujet', terme);
   }
   document.addEventListener('submit', async (ev) => {
     const f = ev.target.closest && ev.target.closest('form[data-proposition]');
@@ -800,6 +848,17 @@ document.addEventListener('keydown', function (ev) {
   if (ev.key !== 'Escape') return;
   document.querySelectorAll('.ajout-evt[open]').forEach(function (d) { d.open = false; var s = d.querySelector('summary'); if (s) s.focus(); });
 });
+// Passe 3 à l'aveugle (P3-19, P3-23) : le déclencheur du menu est annoncé comme un bouton ouvert ou fermé ; et le menu ne
+// s'ouvre plus par-dessus l'invitation à abonner son calendrier posée juste sous la fiche : elle se replie le temps du menu.
+document.addEventListener('toggle', function (ev) {
+  var d = ev.target;
+  if (!d || !d.matches || !d.matches('details.ajout-evt')) return;
+  var s = d.querySelector('summary'); if (s) s.setAttribute('aria-expanded', String(d.open));
+  var form = d.closest('form'), inv = form && form.nextElementSibling;
+  if (!inv || !inv.matches('[data-invite-cal]')) return;
+  if (d.open && !inv.hidden) { inv.hidden = true; inv.dataset.replie = '1'; }
+  else if (!d.open && inv.dataset.replie) { delete inv.dataset.replie; inv.hidden = false; }
+}, true);
 
 // Menu « Ajouter à mon calendrier » au clavier (tests à l'aveugle du 01/12/2026, T5) : les flèches parcourent les choix,
 // et après un choix le focus revient sur le bouton du menu (il repartait en haut de la page).
@@ -827,5 +886,38 @@ document.addEventListener('click', function (ev) {
     var maj = function () { r.classList.toggle('deborde', ul.scrollWidth > ul.clientWidth + 1 && ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2); };
     ul.addEventListener('scroll', maj, { passive: true }); addEventListener('resize', maj);
     new MutationObserver(maj).observe(ul, { childList: true, subtree: true }); maj();
+  });
+})();
+
+// Passe 3 à l'aveugle (P3-19, clavier) : une trentaine de Tab avant le premier événement, la rangée des sujets parcourue
+// pastille par pastille. Chaque rangée (sujets, types) n'est plus qu'un arrêt au Tab, sur la pastille choisie ; les flèches,
+// Début et Fin passent d'une pastille à l'autre, Entrée choisit. La rangée peut être rechargée : on repose l'arrêt après.
+// Même chose pour les listes de sujets et de types de la colonne et pour les jours de son petit calendrier.
+(function () {
+  var GROUPES = '.sujets-rangee ul, .types-rangee ul, #panneau .filtres-liste, [data-mini-mois]';
+  var cibles = function (g) { return [].slice.call(g.querySelectorAll(g.matches('[data-mini-mois]') ? 'td > button' : 'a')); };
+  function poser(ul) {
+    var liens = cibles(ul);
+    if (!liens.length) return;
+    var actif = liens.filter(function (a) { return a.getAttribute('aria-current') === 'true' || a.getAttribute('aria-current') === 'date'; })[0] || liens[0];
+    if (liens.indexOf(document.activeElement) >= 0) actif = document.activeElement;
+    liens.forEach(function (a) { var v = a === actif ? 0 : -1; if (a.tabIndex !== v) a.tabIndex = v; });
+  }
+  document.querySelectorAll(GROUPES).forEach(function (ul) {
+    poser(ul);
+    new MutationObserver(function () { poser(ul); }).observe(ul, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+  });
+  document.addEventListener('keydown', function (ev) {
+    var a = ev.target.closest && ev.target.closest('.sujets-rangee a, .types-rangee a, #panneau .filtres-liste a, [data-mini-mois] td > button');
+    if (!a || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    var liens = cibles(a.closest(GROUPES)), i = liens.indexOf(a), k = null;
+    if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') k = Math.min(liens.length - 1, i + 1);
+    else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') k = Math.max(0, i - 1);
+    else if (ev.key === 'Home') k = 0;
+    else if (ev.key === 'End') k = liens.length - 1;
+    if (k === null) return;
+    ev.preventDefault();
+    liens.forEach(function (x) { x.tabIndex = -1; });
+    liens[k].tabIndex = 0; liens[k].focus(); liens[k].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
 })();

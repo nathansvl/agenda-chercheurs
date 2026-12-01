@@ -1,0 +1,50 @@
+// Coordonnées d'une commune française (passe 3 des tests à l'aveugle, 01/12/2026, P3-17). Avant, la Base adresse nationale
+// recevait le nom seul avec limit=1 : « Saint-Denis » donnait Saint-Denis de La Réunion (plus peuplée), et la MSH Paris Nord
+// s'affichait « ≈ 15 h en avion ». Désormais :
+//   1. un code postal écrit dans le lieu (« 93200 », « 75002 ») tranche : la commune est cherchée avec lui, et s'il contredit
+//      la ville annoncée (« INHA, …, Paris, 75002 » rangé à « Saint-Denis » par la source), c'est le code postal qui gagne ;
+//   2. sans code postal, parmi les communes du même nom, la métropole passe devant l'outre-mer, sauf si le texte nomme
+//      l'outre-mer (Réunion, Moufia, Guadeloupe…) ; puis la plus peuplée ;
+//   3. une « ville » qui est un nom de pays (« France ») ne donne aucun point (avant : la Martinique).
+// Rien n'est inventé : sans commune trouvée, pas de coordonnées.
+export const OUTRE_MER = /(r[ée]union|moufia|guadeloupe|martinique|guyane|mayotte|polyn[ée]sie|tahiti|nouvelle[- ]cal[ée]donie|noum[ée]a|pointe[- ][àa][- ]pitre|cayenne|fort[- ]de[- ]france|saint[- ]pierre[- ]et[- ]miquelon|wallis|outre[- ]mer|antilles)/i;
+const PAYS = new Set(['france', 'french', 'frankreich', 'francia', 'metropole', 'en ligne', 'online', 'visio']);
+const norm = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Premier code postal français plausible du texte (5 chiffres isolés, département existant), ou ''. */
+export function codePostal(texte) {
+  const m = String(texte ?? '').match(/(?<!\d|\d[.,])((?:0[1-9]|[1-8]\d|9[0-5]|97[1-6]|98[78])\d{3})(?!\d|[.,]\d)/);
+  return m ? m[1] : '';
+}
+
+async function ban(params) {
+  const u = 'https://api-adresse.data.gouv.fr/search/?' + new URLSearchParams({ type: 'municipality', ...params });
+  const r = await fetch(u, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) return [];
+  return (await r.json()).features ?? [];
+}
+const point = (f) => ({ lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ville: String(f.properties.city ?? f.properties.name ?? '').replace(/\s+\d+(er|e)\s+arrondissement$/i, ''), cp: f.properties.postcode ?? '' });
+const estOutreMer = (f) => /^9[78]/.test(String(f.properties.postcode ?? f.properties.citycode ?? ''));
+
+/** { lat, lon, ville, cp } ou null. contexte : titre et autres textes de l'événement (pour repérer l'outre-mer). */
+export async function coordsFrance(ville, lieu = '', contexte = '') {
+  const v = String(ville ?? '').trim();
+  const cp = codePostal(lieu) || codePostal(v);
+  if (cp) {
+    if (v && !PAYS.has(norm(v))) {
+      const f = (await ban({ q: v, postcode: cp, limit: '1' }))[0];
+      if (f) return point(f);
+    }
+    const f = (await ban({ q: cp, limit: '1' }))[0];
+    if (f) return point(f);
+  }
+  if (!v || PAYS.has(norm(v)) || /en ligne/i.test(v)) return null;
+  const tous = await ban({ q: v, limit: '10' });
+  if (!tous.length) return null;
+  const exacts = tous.filter(f => norm(f.properties.city ?? f.properties.name) === norm(v));
+  const candidats = exacts.length ? exacts : tous;
+  const dom = OUTRE_MER.test(`${v} ${lieu} ${contexte}`);
+  candidats.sort((a, b) => (dom ? 0 : (estOutreMer(a) ? 1 : 0) - (estOutreMer(b) ? 1 : 0))
+    || (exacts.length ? (b.properties.population ?? 0) - (a.properties.population ?? 0) : 0));
+  return point(candidats[0]);
+}

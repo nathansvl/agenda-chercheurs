@@ -23,10 +23,17 @@ interface Props {
   suite?: { href: string; texte: string };
 }
 const { profil: p, action, section, comptes, enregistre, lieuRamene, suite } = Astro.props;
-const { t, langue } = Astro.locals;
+const { t, langue, user } = Astro.locals;
 const types = p?.types ?? TYPES_DEFAUT;
 const bienvenue = section === 'bienvenue';
 const avec = (s: Section) => bienvenue || section === s;
+// Passe 3 (P3-18) : dans les réglages, chaque rubrique s'enregistre seule à chaque changement (public/profil.js, « Enregistré »
+// à côté) ; le bouton ne reste que sans JavaScript, et pour la langue (qui recharge la page). Mêmes contrôles qu'à l'accueil :
+// durées en pastilles, sur la même échelle.
+const auto = !bienvenue && section !== 'compte';
+const DUREES = [30, 60, 120, 180, 300];
+const DUREES_EXC = [60, 120, 180, 240, 300, 420];
+const proche = (liste: number[], v: number) => liste.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
 const idForm = `profil-${section}`;
 const textes = textesProfil(t, bienvenue || section === 'sujets');
 const detailSujet = (m: string) => {
@@ -43,7 +50,7 @@ const detailNom = (n: string) => {
 };
 const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.enregistrer_' + section);
 ---
-<form method="post" action={action} id={idForm} class="form-profil" data-profil={section} data-textes={JSON.stringify(textes)} novalidate>
+<form method="post" action={action} id={idForm} class="form-profil" data-profil={section} data-textes={JSON.stringify(textes)} data-auto={auto ? '1' : undefined} data-compte={user ? user.id.slice(-10) : undefined} novalidate>
   <input type="hidden" name="section" value={section}>
 
   {avec('sujets') && (
@@ -66,17 +73,19 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
 
       <fieldset>
         <legend>{t('profil.transport')}</legend>
-        <div class="choix-ligne">
+        <div class="choix-pastilles">
           {(['train', 'voiture', 'les_deux'] as const).map(x => (
-            <label><input type="radio" name="transport" value={x} checked={(p?.transport ?? 'train') === x}>{t('profil.transport.' + x)}</label>
+            <label><input type="radio" name="transport" value={x} checked={(p?.transport ?? 'train') === x}><span>{t('profil.transport.' + x)}</span></label>
           ))}
         </div>
       </fieldset>
 
-      <label class="champ" for="temps_max">{t('profil.temps')}</label>
-      <select id="temps_max" name="temps_max">
-        {TEMPS.slice(0, 7).map(m => <option value={m} selected={(p?.temps_max_min ?? 120) === m}>{dureeLisible(m, t)}</option>)}
-      </select>
+      <fieldset>
+        <legend>{t('profil.temps')}</legend>
+        <div class="choix-pastilles">
+          {DUREES.map(m => <label><input type="radio" name="temps_max" value={m} checked={proche(DUREES, p?.temps_max_min ?? 120) === m}><span>{dureeLisible(m, t)}</span></label>)}
+        </div>
+      </fieldset>
     </>
   )}
 
@@ -137,14 +146,17 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
       )}
       {section === 'trajet' && (
         <>
-          <label class="champ" for="temps_exception">{t('profil.temps_exception')}</label>
-          <select id="temps_exception" name="temps_exception">
-            {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m, t)}</option>)}
-          </select>
+          <fieldset aria-describedby="aide-exception">
+            <legend>{t('profil.temps_exception')}</legend>
+            <p class="aide" id="aide-exception">{t('profil.temps_exception_aide')}</p>
+            <div class="choix-pastilles">
+              {DUREES_EXC.map(m => <label><input type="radio" name="temps_exception" value={m} checked={proche(DUREES_EXC, p?.temps_exception_min ?? 300) === m}><span>{dureeLisible(m, t)}</span></label>)}
+            </div>
+          </fieldset>
           <fieldset>
             <legend>{t('profil.format')}</legend>
-            <div class="choix-ligne">
-              {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={(p?.format ?? 'les_deux') === f}>{t('profil.format.' + f)}</label>)}
+            <div class="choix-pastilles">
+              {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={(p?.format ?? 'les_deux') === f}><span>{t('profil.format.' + f)}</span></label>)}
             </div>
           </fieldset>
         </>

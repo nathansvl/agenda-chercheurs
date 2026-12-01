@@ -1,0 +1,38 @@
+// Passe 3 (P3-03 et P3-18, 01/12/2026) : enregistrement au fil de la saisie, sans bouton.
+// - Accueil : les dix testeurs avaient perdu leurs domaines, sujets, personnes ou ville en revenant sur un écran avant
+//   « Continuer ». Chaque pastille, personne et commune retenue est désormais enregistrée dès qu'elle est ajoutée
+//   (l'accueil n'est pas marqué fini pour autant).
+// - Réglages : un bouton par rubrique faisait perdre une rubrique modifiée quand on en enregistrait une autre (P6).
+// Reçoit les champs du formulaire (FormData) ; seuls les champs présents changent (fusionner, dans lib/profil).
+import type { APIRoute } from 'astro';
+import { enregistrerProfil, profilDe } from '../../lib/profil';
+
+const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+const CHAMPS = new Set(['discipline', 'mots', 'suivies', 'eviter', 'evitees', 'depart', 'transport', 'temps_max', 'temps_exception', 'format',
+  'types', 'types_presents', 'curiosite', 'recevoir_mail', 'jour_mail', 'langue']);
+
+export const POST: APIRoute = async ({ locals, request }) => {
+  const user = locals.user;
+  if (!user) return json({ ok: false, erreur: 'connexion' }, 401);
+  let f0: FormData;
+  try { f0 = await request.formData(); } catch { return json({ ok: false, erreur: 'format' }, 400); }
+  const f = new FormData();
+  for (const [k, v] of f0.entries()) if (CHAMPS.has(k)) f.append(k, v);
+  // Comme sur l'écran du trajet de l'accueil : le temps exceptionnel n'est pas demandé, il suit le temps habituel.
+  if (f0.get('suivre_exception') === '1' && f.has('temps_max')) {
+    const { exceptionPour } = await import('../../lib/profil');
+    f.set('temps_exception', String(exceptionPour(parseInt(String(f.get('temps_max')), 10) || 120)));
+  }
+  // Accueil : le jour du mail tient en une liste (un jour, ou pas de mail), comme dans bienvenue.astro.
+  if (f0.has('mail_jour')) {
+    const j = String(f0.get('mail_jour'));
+    if (j === 'non') f.set('recevoir_mail', 'non'); else { f.set('recevoir_mail', 'oui'); f.set('jour_mail', j); }
+  }
+  // Une commune vide n'efface jamais une commune enregistrée au fil de la saisie (le champ est en cours de frappe).
+  if (f.has('depart') && !String(f.get('depart') ?? '').trim()) f.delete('depart');
+  const actuel = await profilDe(user.id);
+  // L'accueil reste « en cours » ; les réglages d'un accueil fini le restent.
+  const r = await enregistrerProfil(user.id, f, { fini: actuel?.onboarding_fini ?? false });
+  if (!r.ok) return json({ ok: false, erreur: 'lieu' }, 200);
+  return json({ ok: true, lieu: r.lieu ?? null });
+};

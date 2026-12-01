@@ -5,7 +5,8 @@
 // pendant la saisie et les sujets voisins proposés (F02 : un compteur compte exactement ce que la liste montre).
 import type pg from 'pg';
 import type { Profil } from './profil';
-import { distanceKm, tempsEstime, cercle, fourchette } from './lieux';
+import { distanceKm, tempsEstime, cercle } from './lieux';
+import { langueEvenement } from './nettoyage';
 // Tests à l'aveugle T8 et T9 (01/12/2026) : familles de sujets écrites à la main (études animales, histoire rurale).
 import FAMILLES from '../data/familles-sujets.json';
 import { instantane, aVenir, type Instantane } from './instantane';
@@ -89,7 +90,7 @@ export const dansLeCalendrier = (e: Trie) => dansLaListe(e) || e.avis === 'jyvai
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
  *  (à moins de 20 km), plus le trajet d'accès estimé (10 min + 2 min par km). Renvoie une fonction (lat, lon) -> minutes ou undefined. */
 export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; lon: number }) {
-  const gares = (await c.query('select id, lat, lon from gares')).rows as { id: string; lat: number; lon: number }[];
+  const gares = await toutesGares(c);
   if (!gares.length) return null;
   // Tests à l'aveugle T6 et T7 (01/12/2026) : Paris à 4 h 10 de Saint-Étienne (2 h 50 en vrai), Lyon à 1 h 25. Seules les
   // 3 gares les plus proches de chaque bout comptaient : au centre de Paris ce sont des haltes de RER, et la gare de Lyon,
@@ -111,34 +112,53 @@ export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; 
  *  Tests à l'aveugle T8 et T9 (01/12/2026) : avec 10 min plus 2 min par km à chaque bout, Paris-Lyon s'affichait 2 h 35
  *  (1 h 56 en TGV) et Paris-Saint-Étienne 4 h ; les chercheurs comparent au temps du train, l'accès doit rester modeste. */
 const accesGare = (km: number) => (km < 2 ? 5 : 5 + (km - 2) * 1.5);
+/** Passe 3 (P3-04, 01/12/2026) : la liste des gares (1 500 lignes) était relue dans Neon à chaque calcul de trajet. Elle
+ *  ne change qu'au recalcul mensuel de la table : gardée en mémoire 12 heures par instance. */
+let garesMemo: { le: number; liste: { id: string; lat: number; lon: number }[] } | null = null;
+async function toutesGares(c: pg.PoolClient) {
+  if (garesMemo && Date.now() - garesMemo.le < 12 * 3600_000) return garesMemo.liste;
+  const liste = (await c.query('select id, lat, lon from gares')).rows as { id: string; lat: number; lon: number }[];
+  if (liste.length) garesMemo = { le: Date.now(), liste };
+  return liste;
+}
 /** Meilleur temps (accès compris) vers chaque gare depuis les gares de départ. Le trajet le plus court de l'aller ou du
  *  retour compte : la table, calculée sur un seul jour, n'a pas toujours le direct dans les deux sens (Paris-Saint-Étienne
- *  3 h 10 à l'aller, 2 h 50 au retour). */
+ *  3 h 10 à l'aller, 2 h 50 au retour).
+ *  Passe 3 (P3-04) : le minimum est calculé dans la base, qui ne renvoie qu'une ligne par gare d'arrivée (environ 1 500)
+ *  au lieu de toutes les lignes de chaque gare de départ (plus de 100 000 depuis le centre de Paris, qui a des dizaines de
+ *  gares à moins de 20 km). Mesure dans travail/mesure_trains.ts. */
 async function tableTrains(c: pg.PoolClient, departs: { g: { id: string }; km: number }[], max?: number) {
   const table = new Map<string, number>();
-  const accesDe = new Map(departs.map(d => [d.g.id, accesGare(d.km)]));
   const ids = departs.map(d => d.g.id);
-  const borne = max != null ? ' and minutes <= $2' : '';
-  const args = max != null ? [ids, max] : [ids];
-  const garder = (depart: string, autre: string, minutes: number) => {
-    const m = minutes + accesDe.get(depart)!;
-    if (m < (table.get(autre) ?? Infinity)) table.set(autre, m);
-  };
-  for (const r of (await c.query('select de, a, minutes from temps_train where de = any($1)' + borne, args)).rows) garder(r.de, r.a, r.minutes);
-  for (const r of (await c.query('select de, a, minutes from temps_train where a = any($1)' + borne, args)).rows) garder(r.a, r.de, r.minutes);
+  const acces = departs.map(d => accesGare(d.km));
+  const r = await c.query(`with d(id, acc) as (select * from unnest($1::text[], $2::float8[]))
+    select x.autre, min(x.m) m from (
+      select t.a autre, t.minutes + d.acc m from temps_train t join d on t.de = d.id
+      union all
+      select t.de autre, t.minutes + d.acc m from temps_train t join d on t.a = d.id) x
+    ${max != null ? 'where x.m <= $3' : ''} group by x.autre`, max != null ? [ids, acces, max] : [ids, acces]);
+  for (const x of r.rows) table.set(x.autre, Number(x.m));
   return table;
 }
 
 /** Carte des trajets (K3, 28/11/2026) : gares réellement atteignables en train depuis le point de départ, avec leur temps
- *  (horaires SNCF, même calcul que le tri). Sert à dessiner les « anneaux » vrais au lieu de cercles géométriques. */
+ *  (horaires SNCF, même calcul que le tri). Sert à dessiner les « anneaux » vrais au lieu de cercles géométriques.
+ *  Gardé en mémoire par point de départ et durée (P3-04). */
+const garesAtteignablesMemo = new Map<string, { le: number; v: number[][] }>();
 export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number; lon: number }, max: number) {
-  const gares = (await c.query('select id, lat, lon from gares')).rows as { id: string; lat: number; lon: number }[];
+  const cle = `${depart.lat},${depart.lon},${max}`;
+  const m0 = garesAtteignablesMemo.get(cle);
+  if (m0 && Date.now() - m0.le < 6 * 3600_000) return m0.v;
+  const gares = await toutesGares(c);
   // Toutes les gares à moins de 20 km du départ, comme le tri (tempsTrainDepuis).
   const departs = gares.map(g => ({ g, km: distanceKm(depart, g) })).filter(x => x.km < 20);
   if (!departs.length) return [];
   const table = await tableTrains(c, departs, max);
   const parId = new Map(gares.map(g => [g.id, g]));
-  return [...table].filter(([, m]) => m <= max).map(([id, m]) => { const g = parId.get(id)!; return [Math.round(g.lon * 1e4) / 1e4, Math.round(g.lat * 1e4) / 1e4, Math.round(m)]; });
+  const v = [...table].filter(([id, m]) => m <= max && parId.has(id)).map(([id, m]) => { const g = parId.get(id)!; return [Math.round(g.lon * 1e4) / 1e4, Math.round(g.lat * 1e4) / 1e4, Math.round(m)]; });
+  if (garesAtteignablesMemo.size > 200) garesAtteignablesMemo.clear();
+  garesAtteignablesMemo.set(cle, { le: Date.now(), v });
+  return v;
 }
 
 export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui(), modifiesDepuis: string | null = null) {
@@ -577,7 +597,8 @@ function preparer(ev: Evenement[]) {
     return null;
   };
   for (const e of ev) {
-    const l = langueDuTitre(e.titre);
+    // Passe 3 (P3-17) : langue lue sur le titre et le résumé (un titre court seul se trompait : RO sur un titre hongrois).
+    const l = langueEvenement(e);
     if (l && l !== e.langue) e.langue = l;
     if (e.lieu && e.ville && !e.en_ligne) {
       const v = villeDeLieu(e.lieu), k = nv(e.ville);
@@ -756,9 +777,11 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   let trains: Donnees['trains'] = null;
   if (depart && p.transport !== 'voiture') {
-    const cle = `${depart.lat},${depart.lon}`;
+    // Passe 3 (P3-04) : clé arrondie au centième de degré (1 km environ), comme les compteurs de l'accueil (/api/compter),
+    // pour qu'une même commune ne relise jamais la table deux fois ; gardée 24 h (la table change une fois par mois).
+    const cle = `${Math.round(depart.lat * 100) / 100},${Math.round(depart.lon * 100) / 100}`;
     const x = cacheTrains.get(cle);
-    if (x && maintenant - x.le < 6 * 3600_000) trains = x.f;   // la table des trains change une fois par mois
+    if (x && maintenant - x.le < 24 * 3600_000) trains = x.f;
     else {
       trains = await tempsTrainDepuis(c, depart);
       if (cacheTrains.size > 200) cacheTrains.clear();
@@ -781,44 +804,77 @@ const GARES_ETRANGERES: [string, number, number, number][] = [
   ['Zurich', 47.378, 8.54, 245], ['Turin', 45.062, 7.678, 335], ['Milan', 45.486, 9.204, 430], ['Barcelone', 41.379, 2.14, 400], ['Madrid', 40.406, -3.689, 600],
 ];
 const PARIS = { lat: 48.8566, lon: 2.3522 };
-// Au-delà des mers (et à plus de 1 500 km) : en avion. Une durée en train pour Princeton (27 h 30) n'avait pas de sens.
+// Au-delà des mers : en avion. Une durée en train pour Princeton (27 h 30) n'avait pas de sens.
 const ILES = new Set(['IE', 'IS', 'CY', 'MT']);
 /** Trajet en avion : 3 h d'aéroports et d'accès, puis 750 km/h. */
-const tempsAvion = (km: number) => Math.round((180 + km / 750 * 60) / 15) * 15;
+export const tempsAvion = (km: number) => Math.round((180 + km / 750 * 60) / 15) * 15;
+/** Passe 3 (P3-05, 01/12/2026) : en voiture, Paris s'affichait à 10 h de Clermont, Oslo à 46 h 45, Oxford à 23 h 15. La
+ *  voiture prenait le haut d'une fourchette de 1,8 fois l'estimation, sans plafond ni avion. Désormais : distance routière
+ *  (vol d'oiseau plus 30 % de détour en dessous de 300 km, 20 % au-delà) à une vitesse moyenne qui croît avec la distance
+ *  (55 km/h en ville et autour, 75 sur route, 85 sur les trajets régionaux, 95 sur autoroute), plus 10 min de départ et d'arrivée ; estimation marquée
+ *  « ≈ », sans fourchette. */
+export function tempsVoiture(km: number) {
+  const route = km * (km < 300 ? 1.3 : 1.2);
+  const v = km < 30 ? 55 : km < 100 ? 75 : km < 250 ? 85 : 95;
+  return Math.round((10 + route / v * 60) / 5) * 5;
+}
+/** Au-delà de cette distance (vol d'oiseau), l'avion est proposé dès qu'il est plus court, quel que soit le mode choisi. */
+export const SEUIL_AVION_KM = 700;
+/** Plafond de vraisemblance : aucun trajet terrestre affiché au-delà de deux fois le vol d'oiseau à 80 km/h, plus 1 h. */
+const plafond = (km: number) => 60 + 2 * km / 80 * 60;
+
+/** Passe 3 (P3-05) : une seule logique pour les trois modes, la liste, la carte, la recherche et le mail :
+ *  1. temps terrestre selon le mode : train (vrais horaires SNCF, sinon estimation), voiture (estimation routière), ou
+ *     le plus court des deux pour « train et voiture » ;
+ *  2. au-delà des mers, ou au-delà de 700 km quand le vol est plus court, l'avion ;
+ *  3. un temps terrestre invraisemblable (plafond ci-dessus) est remplacé par l'avion au-delà de 300 km, sinon borné.
+ *  Rejoué sur une table de cas (6 départs, 6 arrivées, 3 modes) : travail/test_trajets_p3.ts. */
 export function trajetDe(d: Donnees, p: Profil, e: Evenement, depart: { lat: number; lon: number } | null) {
-  let minutes: number | null = null, minutesMax: number | null = null, avion = false;
-  if (!e.en_ligne && depart && e.lat != null && e.lon != null) {
-    const km = distanceKm(depart, { lat: e.lat, lon: e.lon });
-    const voiture = tempsEstime(km, 'voiture');
-    const train = d.trains ? d.trains(e.lat, e.lon) : undefined;
-    const outreMer = train == null && (cercle(e.pays) === 'monde' && km > 900 || ILES.has(e.pays));
-    if (outreMer || (p.transport !== 'voiture' && train == null && km > 1500)) { minutes = minutesMax = tempsAvion(km); avion = true; }
-    else if (p.transport === 'voiture') { minutes = voiture; minutesMax = fourchette(km, voiture)?.[1] ?? null; }
-    else if (train != null) minutes = p.transport === 'les_deux' ? Math.min(train, voiture) : train;   // vrais horaires SNCF
-    else if (p.transport === 'les_deux') { minutes = voiture; minutesMax = fourchette(km, voiture)?.[1] ?? null; }
-    else if (e.pays === 'FR' || ((!e.pays || e.pays === '??') && e.lat > 41.3 && e.lat < 51.1 && e.lon > -5.2 && e.lon < 9.6)) {
-      // Ville française sans gare dans la table (Apt, Melle) : 1 h, puis 80 km à vol d'oiseau par heure.
-      minutes = tempsEstime(km, 'train');
-      const f = fourchette(km, minutes);
-      minutesMax = f ? Math.max(f[1], Math.round((60 + km * 0.75) / 15) * 15) : null;
-    } else {
-      // Étranger hors réseau SNCF (tests T6, T7 : Zurich à 2 h 15 de Saint-Étienne, Munich à 3 h 20 ; 5 h 45 et 8 h en vrai) :
-      // 1 h, puis 85 km à vol d'oiseau par heure, ou par Paris et une grande gare étrangère si c'est plus court.
-      let m = 60 + km * 0.7;
-      const versParis = distanceKm(depart, PARIS) < 20 ? 5 : d.trains ? d.trains(PARIS.lat, PARIS.lon) : undefined;
-      if (versParis != null) for (const [, lat, lon, depuisParis] of GARES_ETRANGERES) {
-        const k = distanceKm({ lat, lon }, { lat: e.lat, lon: e.lon });
-        if (k > 150) continue;
-        const v = versParis + (versParis > 5 ? 60 : 0) + depuisParis + (k > 5 ? 30 + k * 0.75 : 0) + 10;
-        if (v < m) m = v;
-      }
-      // Passe 2 (P3) : Athènes à 5 h 45 en avion, mais Zagreb à 13 h 30 « en train ». Au-delà de 900 km, l'avion quand il
-      // est plus court.
-      if (km > 900 && tempsAvion(km) < m) { m = tempsAvion(km); avion = true; }
-      minutes = minutesMax = Math.round(m / 15) * 15;
+  if (e.en_ligne || !depart || e.lat == null || e.lon == null) return { minutes: null as number | null, minutesMax: null as number | null, avion: false };
+  return trajetEntre(d.trains, p.transport, depart, { lat: e.lat, lon: e.lon, pays: e.pays });
+}
+export function trajetEntre(trains: Donnees['trains'], transport: Profil['transport'], depart: { lat: number; lon: number }, arrivee: { lat: number; lon: number; pays?: string | null }) {
+  const km = distanceKm(depart, arrivee);
+  const pays = arrivee.pays ?? '';
+  const avionMin = tempsAvion(km);
+  const outreMer = ILES.has(pays) || (cercle(pays) === 'monde' && km > 900);
+  if (outreMer) return { minutes: avionMin as number | null, minutesMax: avionMin as number | null, avion: true };
+  // Train : [temps, haut de l'estimation ou null si horaires réels].
+  const parTrain = (): [number, number | null] => {
+    const reel = trains ? trains(arrivee.lat, arrivee.lon) : undefined;
+    if (reel != null) return [reel, null];
+    if (pays === 'FR' || ((!pays || pays === '??') && arrivee.lat > 41.3 && arrivee.lat < 51.1 && arrivee.lon > -5.2 && arrivee.lon < 9.6)) {
+      // Ville française sans gare dans la table (Apt, Melle) : estimation, haut borné à 1,35 fois.
+      const m = tempsEstime(km, 'train');
+      return [m, km < 150 ? m : Math.round(m * 1.35 / 15) * 15];
     }
+    // Étranger hors réseau SNCF (tests T6, T7 : Zurich à 2 h 15 de Saint-Étienne, Munich à 3 h 20 ; 5 h 45 et 8 h en vrai) :
+    // 1 h, puis 85 km à vol d'oiseau par heure, ou par Paris et une grande gare étrangère si c'est plus court.
+    let m = 60 + km * 0.7;
+    const versParis = distanceKm(depart, PARIS) < 20 ? 5 : trains ? trains(PARIS.lat, PARIS.lon) : undefined;
+    if (versParis != null) for (const [, lat, lon, depuisParis] of GARES_ETRANGERES) {
+      const k = distanceKm({ lat, lon }, arrivee);
+      if (k > 150) continue;
+      const v = versParis + (versParis > 5 ? 60 : 0) + depuisParis + (k > 5 ? 30 + k * 0.75 : 0) + 10;
+      if (v < m) m = v;
+    }
+    m = Math.round(m / 15) * 15;
+    return [m, m];
+  };
+  const voiture = tempsVoiture(km);
+  let minutes: number, minutesMax: number | null;
+  if (transport === 'voiture') { minutes = voiture; minutesMax = voiture; }
+  else {
+    const [t, tMax] = parTrain();
+    if (transport === 'les_deux' && voiture < (tMax ?? t)) { minutes = voiture; minutesMax = voiture; }
+    else { minutes = t; minutesMax = tMax; }
   }
-  return { minutes, minutesMax, avion };
+  const haut = minutesMax ?? minutes;
+  // Passe 2 (P3) puis passe 3 : au-delà de 700 km, l'avion quand il est plus court (Oslo, Lisbonne, Naples), en train
+  // comme en voiture ; et jamais un temps terrestre invraisemblable.
+  if ((km > SEUIL_AVION_KM && avionMin < haut) || (km > 300 && haut > plafond(km) && avionMin < haut)) return { minutes: avionMin, minutesMax: avionMin, avion: true };
+  if (haut > plafond(km)) { const b = Math.round(plafond(km) / 15) * 15; return { minutes: Math.min(minutes, b), minutesMax: b, avion: false }; }
+  return { minutes, minutesMax, avion: false };
 }
 
 /** Format : en visio, seuls les événements qu'on peut suivre à distance ; sur place, pas ceux uniquement en ligne. */
@@ -829,42 +885,72 @@ export type OptionsRecherche = { format?: Format; gratuit?: boolean; type?: stri
  *  Chaque mot tapé doit commencer un mot du titre, des intervenants, du lieu, de la ville, du résumé ou des mots-clés.
  *  R33 (30/11/2026) : les filtres affichés comme actifs (format, « Sans les payants », type) et les événements écartés
  *  s'appliquent aussi à la recherche, avec les mêmes règles que classer ; les sujets et le trajet, eux, ne filtrent pas. */
-const textesMemo = new WeakMap<object, { fond: string[]; autour: string[] }>();
+type TextesRecherche = { fond: string[]; autour: string[]; titre: string[]; titreN: string; fondN: string; brut: Set<string> };
+const textesMemo = new WeakMap<object, TextesRecherche>();
+/** Mots en minuscules avec leurs accents (« über » reste « über ») : pour les mots courts, où l'accent fait le sens. */
+const motsBruts = (x: string) => x.normalize('NFC').toLocaleLowerCase('fr').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 function textesRecherche(e: Evenement, ch: Champs) {
   let t = textesMemo.get(ch);
   if (!t) {
     const mots = (x: string) => [...new Set(normaliser(x).split(' ').filter(Boolean))];
-    t = { fond: mots(`${e.titre} ${e.resume} ${e.themes.join(' ')}`), autour: mots(`${e.intervenants} ${e.lieu} ${e.ville}`) };
+    const fondTexte = `${e.titre} ${e.resume} ${e.themes.join(' ')}`;
+    t = { fond: mots(fondTexte), autour: mots(`${e.intervenants} ${e.lieu} ${e.ville}`), titre: mots(e.titre),
+      titreN: ' ' + normaliser(e.titre) + ' ', fondN: ' ' + normaliser(fondTexte) + ' ',
+      brut: new Set(motsBruts(`${fondTexte} ${e.intervenants} ${e.lieu} ${e.ville}`)) };
     textesMemo.set(ch, t);
   }
   return t;
 }
-const trouveMot = (liste: string[], m: string) => liste.some(w => w.startsWith(m) && (m.length >= 6 || w.length - m.length <= 3));
+/** Passe 3 (P3-10) : un mot tapé de 4 lettres au plus ne trouve qu'un mot entier (ou son pluriel), avec ses accents :
+ *  « Uber » ne trouve plus « über » (38 conférences allemandes), « rat » ne trouve plus « Rates », « Keck » ne trouve plus
+ *  « Keckley ». Au-delà, comme avant : début de mot sans accents, s'il n'y manque que quelques lettres, puis tout mot
+ *  qui commence ainsi à partir de 6 lettres. Renvoie 2 pour un mot entier, 1 pour un début de mot, 0 sinon. */
+function niveauMot(liste: string[], m: string, brutTape: string, brut: Set<string>): number {
+  if (m.length <= 4) return [brutTape, brutTape + 's', brutTape + 'x'].some(f => brut.has(f)) && liste.length > 0 && hasNorm(liste, m) ? 2 : 0;
+  if (liste.includes(m)) return 2;
+  return liste.some(w => w.startsWith(m) && (m.length >= 6 || w.length - m.length <= 3)) ? 1 : 0;
+}
+const hasNorm = (liste: string[], m: string) => liste.some(w => w === m || w === m + 's' || w === m + 'x');
 export function rechercher(d: Donnees, p: Profil, q: string, opts: OptionsRecherche = {}, max = 80): Trie[] {
   const mots = normaliser(q).split(' ').filter(m => m.length > 1);
   if (!mots.length) return [];
+  // Les mêmes mots, avec leurs accents, pour les mots courts.
+  const brutsTapes = motsBruts(q).filter(m => normaliser(m).length > 1);
+  const brutDe = (m: string) => brutsTapes.find(b => normaliser(b) === m) ?? m;
+  const expression = mots.length > 1 ? ' ' + mots.join(' ') + ' ' : '';
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   const ajd = aujourdhui();
-  const res: Trie[] = [];
+  const res: (Trie & { pertinence: number })[] = [];
+  const vus = new Set<string>();
   for (const { e, champs } of d.prep) {
     if (opts.type && e.type !== opts.type) continue;
     if (horsFormat(e, format)) continue;
     if (opts.gratuit && e.gratuit === false) continue;
     if (d.avis.get(e.id) === 'pas_pour_moi' && !opts.avecEcartes) continue;
     const t = textesRecherche(e, champs);
-    // Tests à l'aveugle T9 (01/12/2026) : « rats » trouvait « Ratskoff », « renard » une rue Louis-Renard. Un mot tapé
-    // trouve le début d'un mot du texte (accents ignorés : « especes » trouve « espèces ») s'il n'y manque que quelques
-    // lettres (pluriel, féminin, dérivé court : « animal » trouve « animalité », pas « rats » « Ratskoff ») ; à partir de
-    // 6 lettres tapées, tout mot qui commence ainsi. Les événements où tout est trouvé dans le titre, le résumé ou les
-    // mots-clés passent devant ceux trouvés par un nom de personne ou de lieu.
-    const fond = mots.every(m => trouveMot(t.fond, m));
-    if (!fond && !mots.every(m => trouveMot(t.fond, m) || trouveMot(t.autour, m))) continue;
+    // Chaque mot doit être trouvé quelque part (titre, résumé, mots-clés, puis intervenants, lieu, ville).
+    let pertinence = 0, ok = true;
+    for (const m of mots) {
+      const b = brutDe(m);
+      const enTitre = niveauMot(t.titre, m, b, t.brut), auFond = enTitre || niveauMot(t.fond, m, b, t.brut), autour = auFond ? 0 : niveauMot(t.autour, m, b, t.brut);
+      if (!enTitre && !auFond && !autour) { ok = false; break; }
+      // Titre avant résumé, mots entiers avant débuts de mots, intervenants et lieux en dernier.
+      pertinence += enTitre ? 10 + enTitre * 3 : auFond ? 4 + auFond * 2 : 1 + autour;
+    }
+    if (!ok) continue;
+    // L'expression exacte (« front populaire ») vaut bien plus que ses mots épars.
+    if (expression) { if (t.titreN.includes(expression)) pertinence += 40; else if (t.fondN.includes(expression)) pertinence += 15; }
+    // Doublons entre sources : même titre et même jour, une seule fois.
+    const cle = normaliser(e.titre) + '|' + e.date_debut;
+    if (vus.has(cle)) continue;
+    vus.add(cle);
     const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
-    res.push({ ...e, score: fond ? 1 : 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine });
+    res.push({ ...e, score: 0, pertinence, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine });
   }
-  return res.sort((a, b) => b.score - a.score || a.prochaine.localeCompare(b.prochaine)).slice(0, max).map(x => ({ ...x, score: 0 }));
+  // Triés par pertinence, puis par date.
+  return res.sort((a, b) => b.pertinence - a.pertinence || a.prochaine.localeCompare(b.prochaine)).slice(0, max).map(({ pertinence, ...x }) => x as Trie);
 }
 /** Événements enregistrés (signet), tous à venir, quels que soient le trajet, les filtres et les réglages (tests à
  *  l'aveugle du 01/12/2026 : « il y a Écartés dans la colonne mais pas Enregistrés »). Un événement déjà classé garde
@@ -1091,7 +1177,11 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     else if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
     else if (minutes == null) zone = 'sans_lieu';
     else if ((minutesMax ?? minutes) <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
-    else if ((minutesMax ?? minutes) <= p.temps_exception_min) { zone = tresPertinent ? 'proche' : 'loin'; exceptionnel = true; }
+    // Passe 3 (P3-08) : le trajet exceptionnel (le double du trajet habituel, posé sans être demandé) ne fait entrer dans la
+    // liste que les événements très pertinents (sujet en entier dans le titre avec le domaine, ou personne suivie), jamais
+    // un vol (Nicosie, Lisbonne), et la fiche le dit en tête (« Trajet exceptionnel »). Choix : on le garde, parce qu'il
+    // fait remonter le meilleur événement d'un profil qui n'a presque rien près de chez lui (Méda à Nantes, passe 2).
+    else if ((minutesMax ?? minutes) <= p.temps_exception_min) { zone = tresPertinent && !avion ? 'proche' : 'loin'; exceptionnel = true; }
     else if (tresPertinent || familleForte) zone = 'loin';
     else if (opts.relache) { zone = 'loin'; motifs.push('trajet'); }
     else continue;
@@ -1100,7 +1190,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     resultat.push({ ...e, score, raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}) });
     // Relais (voir plus bas) : seulement un événement qui relève aussi d'un des domaines déclarés (« sociologie du droit »
     // pour un sociologue, pas « économie industrielle » ni « sociolinguistique »).
-    if (zone === 'loin' && exceptionnel && !parPont && score >= 4 && (!domainesIci.length || domainesIci.some(affinite))) candidatsRelais.push(resultat[resultat.length - 1]);
+    if (zone === 'loin' && exceptionnel && !avion && !parPont && score >= 4 && (!domainesIci.length || domainesIci.some(affinite))) candidatsRelais.push(resultat[resultat.length - 1]);
   }
   // Passe 2 (P2, sociologue du travail à Rennes) : rien sur place dans son trajet, seulement des visios lointaines, et le
   // meilleur événement de la liste (« Un (im)possible salariat ? », Strasbourg, sujet en entier dans le titre) rangé au-delà.
@@ -1142,6 +1232,21 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
 const seuilGeneral = (d: Donnees) => Math.max(6, d.prep.length * 0.12);
 /** Nombre d'événements de l'agenda qu'un sujet trouve (même correspondance que la liste). */
 const nombreDe = (d: Donnees, s: Sujet) => d.prep.filter(x => correspond(s, x.champs)).length;
+/** Passe 3 (P3-09) : nombre d'événements à venir qui contiennent un terme (écran des ponts : on ne propose que des ponts
+ *  qui mènent quelque part, les plus fournis d'abord). Gardé en mémoire pour la journée. */
+const nombreTermeMemo = new Map<string, { jour: string; n: number }>();
+export async function nombresPourTermes(c: pg.PoolClient, termes: string[]) {
+  if (!cacheEv || cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
+  const jour = aujourdhui(), res = new Map<string, number>();
+  for (const t of termes) {
+    const k = normaliser(t), m = nombreTermeMemo.get(k);
+    if (m && m.jour === jour) { res.set(t, m.n); continue; }
+    const n = nombreDe({ prep: cacheEv!.prep } as Donnees, construireSujet(t));
+    if (nombreTermeMemo.size > 5000) nombreTermeMemo.clear();
+    nombreTermeMemo.set(k, { jour, n }); res.set(t, n);
+  }
+  return res;
+}
 const estGeneral = (d: Donnees, s: Sujet) => nombreDe(d, s) > seuilGeneral(d);
 /** Le premier pont gardé dont l'équivalent figure dans le titre, le résumé ou les mots-clés.
  *  Tests à l'aveugle T9 (01/12/2026) : l'équivalent seul ne suffit plus quand on connaît les sujets de la personne ; il faut
@@ -1323,7 +1428,8 @@ let cacheIntervenants: { le: number; lignes: { mots: string[]; fin: string }[] }
 /** Les noms suivis : combien d'événements (à venir et passés) les citent parmi les intervenants. */
 export async function compterNoms(c: pg.PoolClient, noms: string[]) {
   if (!noms.length) return [];
-  if (!cacheIntervenants || Date.now() - cacheIntervenants.le > 600_000) {
+  // Passe 3 (P3-04) : relu au plus une fois par heure (quota de transfert de Neon).
+  if (!cacheIntervenants || Date.now() - cacheIntervenants.le > 3600_000) {
     const rows = (await c.query(`select intervenants, to_char(coalesce(date_fin, date_debut),'YYYY-MM-DD') fin from evenements where not masque and intervenants <> ''`)).rows as { intervenants: string; fin: string }[];
     cacheIntervenants = { le: Date.now(), lignes: rows.map(r => ({ mots: normaliser(r.intervenants).split(' '), fin: r.fin })) };
   }
@@ -1333,9 +1439,14 @@ export async function compterNoms(c: pg.PoolClient, noms: string[]) {
     if (nomTropVague(nom)) return { nom, vague: true, avenir: 0, passes: 0 };
     const trouves = lignes.filter(r => nomDansMots(r.mots, nom));
     const avenir = trouves.filter(r => r.fin >= ajd).length;
-    return { nom, vague: false, avenir, passes: trouves.length - avenir };
+    // Passe 3 (P3-22, P8) : « aucune intervention connue » pour Éric Baratay alors qu'un appel le cite. Les événements à
+    // venir (déjà en mémoire, aucune lecture de la base) qui le nomment dans leur titre ou leur résumé sont comptés à part.
+    const mentions = avenir ? 0 : (cacheEv?.prep ?? []).filter(x => nomDansMots(motsTexte(x.champs), nom)).length;
+    return { nom, vague: false, avenir, passes: trouves.length - avenir, mentions };
   });
 }
+const motsTexteMemo = new WeakMap<Champs, string[]>();
+const motsTexte = (ch: Champs) => { let m = motsTexteMemo.get(ch); if (!m) { m = `${ch.titre} ${ch.resume}`.split(' '); motsTexteMemo.set(ch, m); } return m; };
 
 /** Nombre d'événements à venir que chaque sujet et chaque nom suivi trouvent (réglages). */
 export async function compteurs(c: pg.PoolClient, p: Profil) {

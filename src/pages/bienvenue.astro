@@ -7,7 +7,7 @@ import Page from '../layouts/Page.astro';
 import ChampEtiquettes from '../components/ChampEtiquettes.astro';
 import { profilDe, enregistrerProfil, TEMPS, exceptionPour, type Profil } from '../lib/profil';
 import { commeUtilisateur } from '../lib/db';
-import { pontsProposes, disciplinesDe } from '../lib/ponts';
+import { pontsEcran, disciplinesDe } from '../lib/ponts';
 import { dureeLisible } from '../lib/lieux';
 import { textesProfil } from '../lib/textes-profil';
 import { nomDiscipline } from '../i18n';
@@ -32,7 +32,7 @@ const enBase0 = await profilDe(user.id);
 if (Astro.request.method === 'GET' && !url.searchParams.has('etape') && enBase0?.onboarding_fini) return Astro.redirect('/agenda');
 
 // Les ponts n'existent qu'une fois les sujets enregistrés : l'écran n'apparaît que s'il a quelque chose à montrer.
-const pontsDe = async (p: Profil | null) => p ? await commeUtilisateur(user.id, c => pontsProposes(c, user.id, p.mots, p.discipline)) : [];
+const pontsDe = async (p: Profil | null) => p ? await commeUtilisateur(user.id, c => pontsEcran(c, user.id, p.mots, p.discipline)) : [];
 const etapesDe = (nbPonts: number) => ORDRE.filter(e => e !== 'ponts' || nbPonts > 0);
 
 const lienAgenda = (liste: Etape[]) => '/agenda?bienvenue' + (liste.length ? '&passe=' + [...new Set(liste)].join(',') : '');
@@ -60,6 +60,9 @@ if (Astro.request.method === 'GET' && !url.searchParams.has('etape') && enBase0 
   if (enBase0.suivies.length) return Astro.redirect(lienEtape('trajet', passes));
   if (enBase0.mots.length || enBase0.discipline) return Astro.redirect(lienEtape('personnes', passes));
 }
+// Passe 3 (P3-03) : l'écran 1 a toujours son adresse (?etape=sujets). Les sujets étant désormais enregistrés dès la saisie,
+// un rechargement de « /bienvenue » aurait mené à l'écran 2 par la règle de reprise ci-dessus.
+if (Astro.request.method === 'GET' && !url.searchParams.has('etape')) return Astro.redirect(lienEtape('sujets', passes));
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
@@ -75,15 +78,18 @@ if (Astro.request.method === 'POST') {
     const j = String(f.get('mail_jour'));
     if (j === 'non') f.set('recevoir_mail', 'non'); else { f.set('recevoir_mail', 'oui'); f.set('jour_mail', j); }
   }
-  const r = await enregistrerProfil(user.id, f, { fini: false });
-  if (r.ok) {
+  // Passe 3 (P3-03, P8) : « Continuer » sans commune sur l'écran du trajet est refusé (sans JavaScript aussi) ; « Passer
+  // cet écran » reste le moyen de voir tout l'agenda sans trajet.
+  const departVide = etape === 'trajet' && f.has('depart') && !String(f.get('depart') ?? '').trim() && !enBase0?.depart_libelle;
+  const r = departVide ? null : await enregistrerProfil(user.id, f, { fini: false });
+  if (!r) { erreur = t('profil.depart_requis'); brouillon = enBase0; }
+  else if (r.ok) {
     const p = await profilDe(user.id);
     const etapes = etapesDe((await pontsDe(p)).length);
     const suivante = etapes[etapes.indexOf(etape) + 1];
     return suivante ? Astro.redirect(lienEtape(suivante, passes)) : await finir(passes);
   }
-  erreur = t('profil.depart_introuvable');
-  brouillon = r.brouillon;
+  else { erreur = t('profil.depart_introuvable'); brouillon = r.brouillon; }
 }
 
 const enBase = await profilDe(user.id);
@@ -141,7 +147,7 @@ const rangPrincipal = etape === 'ponts' ? principales.length : principales.index
           <fieldset class="onb-ponts">
             <legend>{source}</legend>
             <div class="choix-liste">
-              {liste!.map(x => <label><input type="checkbox" name="pont" value={x.id} checked={x.garde}><span><span lang="fr">{x.equivalent}</span> <span class="note">({nomDiscipline(t, x.discipline)})</span></span></label>)}
+              {liste!.map(x => <label><input type="checkbox" name="pont" value={x.id} checked={x.garde}><span><span lang="fr">{x.equivalent}</span> <span class="note">({nomDiscipline(t, x.discipline)}, {t('ponts.nombre', { n: x.n })})</span></span></label>)}
             </div>
             <input type="hidden" name="vus" value={liste!.map(x => x.id).join(',')}>
           </fieldset>
@@ -149,7 +155,8 @@ const rangPrincipal = etape === 'ponts' ? principales.length : principales.index
         <div class="onb-actions"><button class="bouton" type="submit">{boutonSuite}</button><a class="onb-passer" href={lienPasser}>{t('onb.passer')}</a></div>
       </form>
     ) : (
-      <form method="post" action={action} class="form-profil" data-profil={etape} data-textes={textes} novalidate>
+      <form method="post" action={action} class="form-profil" data-profil={etape} data-textes={textes} data-auto="1" data-compte={user.id.slice(-10)}
+        data-depart-requis={etape === 'trajet' ? '1' : undefined} data-suivre-exception={etape === 'trajet' ? '1' : undefined} novalidate>
         <input type="hidden" name="section" value={etape}>
         {etape === 'sujets' && (
           <>
@@ -196,6 +203,7 @@ const rangPrincipal = etape === 'ponts' ? principales.length : principales.index
           </>
         )}
         <p class="onb-compteur" aria-live="polite" data-compteur data-n={compteur.n} data-un={compteur.un} data-zero={compteur.zero} data-zero-avec={compteur.zeroAvec} data-n-partout={compteur.nPartout} data-un-partout={compteur.unPartout}></p>
+        <p class="etat-auto" role="status" aria-live="polite" data-etat-auto></p>
         <div class="onb-actions envoi-profil">
           <button class="bouton" type="submit">{boutonSuite}</button>
           <a class="onb-passer" href={lienPasser}>{t('onb.passer')}</a>
@@ -225,6 +233,7 @@ const rangPrincipal = etape === 'ponts' ? principales.length : principales.index
   .onb-compteur { margin-block: 28px 0; font-weight: 700; font-size: 1.125rem; min-block-size: 1.5em; }
   .onb-compteur + .onb-actions { margin-block-start: 12px; }
   .onb-compteur.zero { font-weight: 400; color: var(--gris); }
+  .etat-auto { margin: 8px 0 0; font-size: .875rem; color: var(--gris); min-block-size: 1.3em; }
   .lien-bouton { background: none; border: 0; padding: 0; font: inherit; font-size: .9375rem; font-weight: 600; color: var(--encre); text-decoration: underline; cursor: pointer; min-block-size: 44px; }
   .choix-pastilles { display: flex; flex-wrap: wrap; gap: 8px; }
   .choix-pastilles label { position: relative; display: inline-flex; }

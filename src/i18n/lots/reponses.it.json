@@ -1,0 +1,9 @@
+{
+  "retours.prevenir": "Avvisami per e-mail quando la risposta è pubblicata",
+  "retours.merci_mail": "Ricevuto, grazie. La risposta apparirà qui, sotto il tuo messaggio, di solito entro 48 ore, e una breve e-mail ti avviserà appena sarà pubblicata.",
+  "mail.reponse.objet": "Aux aguets: abbiamo risposto alla tua domanda",
+  "mail.reponse.intro": "Abbiamo risposto alla tua domanda del {date}.",
+  "mail.reponse.plusieurs": "Abbiamo risposto a {n} delle tue domande.",
+  "mail.reponse.lien": "Leggi la risposta",
+  "mail.reponse.pied": "Ricevi questa e-mail perché hai spuntato «Avvisami per e-mail» quando hai fatto la domanda. Non ce ne saranno altre per questa domanda."
+}

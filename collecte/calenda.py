@@ -23,16 +23,31 @@ UA = 'Mozilla/5.0 (compatible; agenda-chercheurs/0.1; veille hebdomadaire des é
 def arg(nom, defaut=None):
     return sys.argv[sys.argv.index(nom) + 1] if nom in sys.argv else defaut
 
-def geocoder(ville, cp, pays):
-    """Renvoie (lat, lon, code pays). Base adresse nationale pour la France, OpenStreetMap ailleurs."""
+OUTRE_MER = re.compile(r'(r[ée]union|moufia|guadeloupe|martinique|guyane|mayotte|polyn[ée]sie|tahiti|nouvelle[- ]cal[ée]donie|noum[ée]a|pointe[- ][àa][- ]pitre|cayenne|fort[- ]de[- ]france|saint[- ]pierre[- ]et[- ]miquelon|wallis|outre[- ]mer|antilles)', re.I)
+
+def geocoder(ville, cp, pays, lieu=''):
+    """Renvoie (lat, lon, code pays). Base adresse nationale pour la France, OpenStreetMap ailleurs.
+    Passe 3 (01/12/2026, P3-17) : « Saint-Denis » seul donnait Saint-Denis de La Réunion (MSH Paris Nord « à 15 h en avion »).
+    Code postal complet d'abord ; un numéro de département (« 93 ») filtre les communes ; sinon la métropole passe devant
+    l'outre-mer, sauf si le lieu nomme l'outre-mer (même règle que collecte/geocoder-fr.mjs)."""
     try:
         if pays == 'FR':
-            for params in ({'q': ville, 'type': 'municipality', 'limit': 1, 'postcode': cp} if cp and cp.isdigit() else None, {'q': ville, 'type': 'municipality', 'limit': 1}):
-                if not params: continue
-                j = json.load(urllib.request.urlopen('https://api-adresse.data.gouv.fr/search/?' + urllib.parse.urlencode(params), timeout=8))
+            if cp and cp.isdigit() and len(cp) == 5:
+                j = json.load(urllib.request.urlopen('https://api-adresse.data.gouv.fr/search/?' + urllib.parse.urlencode({'q': ville, 'type': 'municipality', 'limit': 1, 'postcode': cp}), timeout=8))
                 if j['features']:
                     lon, lat = j['features'][0]['geometry']['coordinates']; return lat, lon, 'FR'
                 time.sleep(0.3)
+            j = json.load(urllib.request.urlopen('https://api-adresse.data.gouv.fr/search/?' + urllib.parse.urlencode({'q': ville, 'type': 'municipality', 'limit': 10}), timeout=8))
+            fs = j['features']
+            norm = lambda x: re.sub(r'[^a-z]+', '', __import__('unicodedata').normalize('NFD', x or '').encode('ascii', 'ignore').decode().lower())
+            exacts = [f for f in fs if norm(f['properties'].get('city') or f['properties'].get('name')) == norm(ville)] or fs
+            if cp and cp.isdigit() and len(cp) in (2, 3):
+                exacts = [f for f in exacts if str(f['properties'].get('citycode', '')).startswith(cp)] or exacts
+            dom = bool(OUTRE_MER.search(f'{ville} {lieu}'))
+            outre = lambda f: 1 if str(f['properties'].get('postcode') or f['properties'].get('citycode') or '').startswith(('97', '98')) else 0
+            exacts.sort(key=lambda f: ((0 if dom else outre(f)), -(f['properties'].get('population') or 0)))
+            if exacts:
+                lon, lat = exacts[0]['geometry']['coordinates']; return lat, lon, 'FR'
         q = urllib.parse.urlencode({'q': ville if pays in ('', '??') else f'{ville}, {pays}', 'format': 'jsonv2', 'limit': 1, 'addressdetails': 1})
         req = urllib.request.Request('https://nominatim.openstreetmap.org/search?' + q, headers={'User-Agent': UA})
         j = json.load(urllib.request.urlopen(req, timeout=8)); time.sleep(1.1)
@@ -95,7 +110,7 @@ def lire_page(pg, url, type_flux):
         # Séances réelles d'un cycle (séminaire sur plusieurs mois) : le calendrier ne montre que ces jours-là.
         if len(dates) > 2: e['seances'] = dates
     if ville and not en_ligne:
-        e['lat'], e['lon'], e['pays'] = geocoder(ville, cp, pays)
+        e['lat'], e['lon'], e['pays'] = geocoder(ville, cp, pays, lieu)
     if len(e['pays']) != 2: e['pays'] = '??'
     return e
 

@@ -1,0 +1,9 @@
+{
+  "retours.prevenir": "Me prévenir par mail quand la réponse est publiée",
+  "retours.merci_mail": "Bien reçu, merci. La réponse s'affichera ici sous ton message en général sous 48 h, et un mail court te préviendra dès qu'elle est publiée.",
+  "mail.reponse.objet": "Aux aguets : on a répondu à ta question",
+  "mail.reponse.intro": "On a répondu à ta question du {date}.",
+  "mail.reponse.plusieurs": "On a répondu à {n} de tes questions.",
+  "mail.reponse.lien": "Lire la réponse",
+  "mail.reponse.pied": "Tu reçois ce mail parce que tu as coché « Me prévenir par mail » en posant ta question. Il n'y en aura pas d'autre pour cette question."
+}

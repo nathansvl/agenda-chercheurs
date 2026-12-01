@@ -3,6 +3,7 @@ import '../styles/fiche.css';
 import { estRevue, nomPresent, normaliser, type Trie, aujourdhui, memeNom, langueDuTitre } from '../lib/tri';
 import { dureeLisible, dureeTrajet, lieuLisible, prixCourt } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
+import { langueEvenement } from '../lib/nettoyage';
 import { jourMois, dateLongue, nomDiscipline } from '../i18n';
 import { fuseauDe, lienHttp, versUtc } from '../lib/agenda-ics';
 
@@ -23,7 +24,16 @@ const { jour, mois } = jourMois(langue, quand);
 const annee = quand.slice(0, 4);
 const anneeAffichee = annee !== ajd.slice(0, 4);
 // Recommandation du test d'affichage : une fin égale au début (« 12:15 - 12:15 ») n'affiche que le début.
-const heure = !appel && e.heure_debut ? (e.heure_fin && e.heure_fin !== e.heure_debut ? `${e.heure_debut} - ${e.heure_fin}` : e.heure_debut) : '';
+// Passe 3 à l'aveugle (P3-26) : l'heure d'un séminaire n'était parfois que dans le texte du lieu (« … 14 :30 - 16 :30 ») ;
+// elle est reprise à côté de la date (affichage seulement, l'ajout au calendrier garde l'heure collectée).
+const heureDuLieu = (() => {
+  const m = String(e.lieu ?? '').match(/(?:^|[^\d])([01]?\d|2[0-3])\s*[h:]\s*([0-5]\d)?(?:\s*(?:-|–|à|to|bis|a)\s*([01]?\d|2[0-3])\s*[h:]\s*([0-5]\d)?)?(?!\d)/i);
+  // Une heure seule sans minutes (« Amphi 2 h ») est trop ambiguë : il faut des minutes ou une plage.
+  if (!m || (!m[2] && !m[3])) return '';
+  const f = (h: string, mi?: string) => `${h.padStart(2, '0')}:${mi ?? '00'}`;
+  return m[3] ? `${f(m[1], m[2])} - ${f(m[3], m[4])}` : f(m[1], m[2]);
+})();
+const heure = appel ? '' : e.heure_debut ? (e.heure_fin && e.heure_fin !== e.heure_debut ? `${e.heure_debut} - ${e.heure_fin}` : e.heure_debut) : heureDuLieu;
 // F19 : lieu sans doublon (la ville est souvent déjà dans le lieu) et sans les accents perdus (lieux.ts, commun avec le mail, A32).
 const lieu = e.en_ligne ? t('agenda.en_ligne') : lieuLisible(e.lieu, e.ville);
 const raisonsMot = e.raisons.filter(r => r.genre === 'mot');
@@ -75,7 +85,8 @@ const pourVisio = !appel && !e.en_ligne && e.visio === true && tempsMax != null 
 const LANGUES_CONNUES: Record<string, string> = { fr: 'FR', en: 'EN', de: 'DE', es: 'ES', it: 'IT', pt: 'PT', nl: 'NL', ro: 'RO', hu: 'HU', pl: 'PL', cs: 'CS' };
 // Tests à l'aveugle du 01/12/2026 (T3) : « FR » sur des exposés en anglais à Oxford. La langue lue dans le titre l'emporte
 // sur celle de la source, et l'infobulle la nomme en toutes lettres.
-const langueReelle = langueDuTitre(e.titre) ?? e.langue ?? '';
+// Passe 3 (P3-17) : langue lue dans le titre ET le résumé (src/lib/nettoyage.ts), plus le titre court seul.
+const langueReelle = langueEvenement(e as any);
 const langueEvt = langueReelle && langueReelle !== langue && LANGUES_CONNUES[langueReelle] ? LANGUES_CONNUES[langueReelle] : '';
 let nomLangueEvt = '';
 try { nomLangueEvt = langueEvt ? new Intl.DisplayNames([langue], { type: 'language' }).of(langueReelle) ?? '' : ''; } catch {}
@@ -177,6 +188,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <span class={`type-evt t-${revue ? 'appel' : e.type}`}>{etiquette}</span>
       {langueEvt && <span class="langue-evt" title={nomLangueEvt ? t('fiche.langue_evt_nom', { langue: nomLangueEvt }) : t('fiche.langue_evt')}>{langueEvt}</span>}
       <span class="marque-ecarte" hidden={!ecarte}>{t('fiche.ecarte_marque')}</span>
+      {/* Passe 3 (P3-08) : un événement entré par le trajet exceptionnel le dit en tête de fiche, avec sa durée. */}
+      {e.exceptionnel && e.zone !== 'loin' && !pourVisio && !appel && e.minutes != null && <span class="marque-exception">{t('agenda.exceptionnel_marque', { duree: dureeTrajet(e.minutes, e.minutesMax, t, e.avion) })}</span>}
     </p>
     {/* F1 (30/11/2026, choix de Nathan) : toucher le titre déplie toute la fiche (un + carré devient −) ; on ne quitte plus
         l'agenda par surprise : la page de l'événement s'ouvre par son bouton, dans la fiche dépliée. */}
@@ -241,8 +254,9 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     </div>
     <div class="volet" id={vid('pourquoi')}>
     {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
-    {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {raisonsMot.map((r, i) => <>{i > 0 && ' ; '}<mark>{r.libelle}</mark></>)}</p>}
-    {raisonsMot.map(r => ouTrouve(r)).filter(Boolean).map(x => <p class="pourquoi trouve">{x}</p>)}
+    {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {[...new Set(raisonsMot.map(r => r.libelle))].map((l, i) => <>{i > 0 && ' ; '}<mark>{l}</mark></>)}</p>}
+    {/* Passe 3 (P3-16) : une même phrase (« Proche de ce sujet par le sens… ») n'est écrite qu'une fois. */}
+    {[...new Set(raisonsMot.map(r => ouTrouve(r)).filter(Boolean))].map(x => <p class="pourquoi trouve">{x}</p>)}
     {pont && <p class="pourquoi">{t('agenda.pont', { discipline: nomDiscipline(t, pont.discipline!) })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
     </div>
     <form class="avis" method="post" action="/api/avis" data-avis aria-labelledby={idTitre} data-avis-avant={e.avis ?? ''}>
@@ -250,7 +264,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <input type="hidden" name="retour" value={retour}>
       <button type="submit" name="valeur" value="interesse" class="interesse" aria-pressed={String(enregistre)} data-non={t('fiche.enregistrer')} data-oui={t('fiche.enregistre')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.interesse} /><span class="libelle-avis">{enregistre ? t('fiche.enregistre') : t('fiche.enregistrer')}</span></button>
       <details class="ajout-evt">
-        <summary class="bouton-avis"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.agenda} /><span class="libelle-avis"><span class="long">{appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}</span><span class="court">{t('fiche.ajouter_court')}</span></span></summary>
+        <summary class="bouton-avis" role="button" aria-expanded="false" aria-haspopup="true"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.agenda} /><span class="libelle-avis"><span class="long">{appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}</span><span class="court">{t('fiche.ajouter_court')}</span></span></summary>
         <ul class="ajout-evt-menu" role="list">
           {seancesCal && <li class="ajout-evt-note">{t('fiche.ajout_seances', { n: futures.length })}</li>}
           <li><a href={lienGoogle} target="_blank" rel="noopener">{t('service.google_agenda')}</a></li>

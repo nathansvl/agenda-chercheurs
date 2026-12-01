@@ -10,6 +10,14 @@
   var el = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   // Mouvement MO3 (noyau dans Page.astro) : transform et opacity seulement, rien en mouvement réduit.
   var anim = function (e, kf, o) { return window.AuxMouvement ? window.AuxMouvement.anim(e, kf, o) : null; };
+  // Passe 3 (P3-03, 01/12/2026) : la saisie en cours est gardée dans le navigateur (localStorage, propre à chaque compte,
+  // 7 jours au plus) et non plus seulement dans l'onglet : un rechargement, une autre appli, un onglet rouvert ne la perdent
+  // plus. Elle part aussi dans la base au fil de la saisie (sauverAuto, plus bas).
+  var stock = (function () { try { localStorage.setItem('aux-aguets-t', '1'); localStorage.removeItem('aux-aguets-t'); return localStorage; } catch (e) { try { return sessionStorage; } catch (e2) { return null; } } })();
+  var SEPT_JOURS = 7 * 864e5;
+  var lireStock = function (k) { try { var x = JSON.parse(stock.getItem(k) || 'null'); if (x && x.le && Date.now() - x.le > SEPT_JOURS) { stock.removeItem(k); return null; } return x; } catch (e) { return null; } };
+  var ecrireStock = function (k, v) { try { v.le = Date.now(); stock.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  var oublierStock = function (k) { try { stock.removeItem(k); } catch (e) {} };
 
   function etiquettes(div, T, quandChange) {
     var ta = div.querySelector('textarea');
@@ -20,15 +28,16 @@
     var vus = {};
     // Saisie en cours gardée dans l'onglet (test en personas du 29/11/2026 : sujets et domaine perdus quand on rechargeait,
     // revenait en arrière ou passait par une autre appli avant « Continuer »). Effacée à l'envoi du formulaire.
-    var cleBrouillon = 'aux-aguets-saisie:' + location.pathname + ':' + ta.id;
+    var formParent = div.closest('form');
+    var cleBrouillon = 'aux-aguets-saisie:' + ((formParent && formParent.getAttribute('data-compte')) || '') + ':' + location.pathname + ':' + ta.id;
     // B4 (30/11/2026) : le brouillon garde la valeur que le serveur avait donnée (base). Si elle a changé depuis
     // (personne suivie ou sujet ajouté depuis l'agenda), le brouillon est abandonné : il masquerait l'ajout et l'effacerait à l'enregistrement.
     var valeurServeur = ta.value;
     var brouillon = null;
     try {
-      var lu = JSON.parse(sessionStorage.getItem(cleBrouillon) || 'null');
+      var lu = lireStock(cleBrouillon);
       if (lu && Array.isArray(lu.valeurs) && lu.base === valeurServeur) brouillon = lu.valeurs;
-      else if (lu) sessionStorage.removeItem(cleBrouillon);
+      else if (lu) oublierStock(cleBrouillon);
     } catch (e) {}
     // B4 (30/11/2026) : rien n'est écrit dans le brouillon avant une vraie saisie (ajout ou retrait d'une étiquette).
     var saisi = Array.isArray(brouillon);
@@ -65,7 +74,7 @@
     function sync() {
       ta.value = valeurs.join('\n');
       if (!saisi) return;
-      try { sessionStorage.setItem(cleBrouillon, JSON.stringify({ base: valeurServeur, valeurs: valeurs })); } catch (e) {}
+      ecrireStock(cleBrouillon, { base: valeurServeur, valeurs: valeurs });
     }
 
     function ligne(v, nouvelle) {
@@ -191,6 +200,8 @@
 
     // Noms connus (F10) : intervenants des événements publiés.
     var tmNoms, dernier = '';
+    // Passe 3 (P3-22) : un nom choisi, les homonymes et l'en-tête des propositions disparaissent (ils restaient affichés).
+    function fermerNoms() { clearTimeout(tmNoms); suggestions.textContent = ''; suggestions.hidden = true; dernier = ''; }
     function chercherNoms() {
       clearTimeout(tmNoms);
       tmNoms = setTimeout(function () {
@@ -205,7 +216,7 @@
           // N'importe quel nom se suit, même absent des programmes. Tests à l'aveugle du 01/12/2026 (T1) : le nom tapé,
           // tronqué (« Michelle Zanca »), venait en premier et se touchait par erreur ; il vient désormais en dernier.
           var libre = el('button', 'etq-libre', '+ ' + fmt(T.suivre_libre || '{x}', { x: q })); libre.type = 'button';
-          libre.addEventListener('click', function () { input.value = ''; ajouter(q, true); });
+          libre.addEventListener('click', function () { input.value = ''; ajouter(q, true); fermerNoms(); });
           if (!noms.length) {
             // Aucun nom connu : la proposition du texte tapé n'apparaît qu'une fois la frappe arrêtée.
             setTimeout(function () { if (input.value.trim() !== q) return; suggestions.textContent = ''; suggestions.appendChild(libre); if (T.nom_libre) suggestions.appendChild(el('span', 'etq-libre-note', T.nom_libre)); suggestions.hidden = false; }, 600);
@@ -220,7 +231,7 @@
               : n.source === 'openalex' && n.total ? (n.total === 1 && T.nom_travail_1 ? T.nom_travail_1 : fmt(T.nom_travaux || '{n}', { n: n.total })) : '';
             var b = el('button', '', '+ ' + n.nom + (n.precision ? ', ' + n.precision : '') + (detail ? ' (' + detail + ')' : ''));
             b.type = 'button'; b.dataset.terme = n.nom;
-            b.addEventListener('click', function () { input.value = ''; ajouter(n.nom, true, false, true); });
+            b.addEventListener('click', function () { input.value = ''; ajouter(n.nom, true, false, true); fermerNoms(); });
             suggestions.appendChild(b);
           });
           if (!noms.some(function (n) { return norm(n.nom) === norm(q); })) suggestions.appendChild(libre);
@@ -297,7 +308,7 @@
       if (!span) return;
       span.classList.remove('zero'); li.classList.remove('zero');
       if (genre === 'noms') {
-        span.textContent = c.vague ? T.nom_vague : c.avenir ? fmt(T.nom_avenir, { n: c.avenir }) : c.passes ? fmt(T.nom_passe, { n: c.passes }) : T.nom_inconnu;
+        span.textContent = c.vague ? T.nom_vague : c.avenir ? fmt(T.nom_avenir, { n: c.avenir }) : c.mentions && T.nom_cite ? fmt(T.nom_cite, { n: c.mentions }) : c.passes ? fmt(T.nom_passe, { n: c.passes }) : T.nom_inconnu;
         if (c.vague) { span.classList.add('zero'); li.classList.add('zero'); }
         return;
       }
@@ -315,10 +326,14 @@
     return {
       genre: genre,
       restaure: restaure,
-      oublier: function () { try { sessionStorage.removeItem(cleBrouillon); } catch (e) {} },
+      oublier: function () { oublierStock(cleBrouillon); },
+      // Enregistré dans la base : la valeur du serveur est désormais celle-ci, le brouillon n'a plus lieu d'être.
+      enregistre: function () { valeurServeur = valeurs.join(String.fromCharCode(10)); oublierStock(cleBrouillon); saisi = false; },
       valeurs: function () { return valeurs.slice(); },
       vider: vider,
       attente: function () { ul.querySelectorAll('.etq-compte').forEach(function (s) { if (!s.textContent) s.textContent = T.calcul; }); },
+      // Passe 3 (P3-15, P9) : jamais de « calcul… » qui reste affiché ; sans réponse, la pastille redevient muette.
+      finAttente: function () { ul.querySelectorAll('.etq-compte').forEach(function (s) { if (s.textContent === T.calcul) s.textContent = ''; }); },
       comptes: function (liste) {
         liste.forEach(function (c) { comptes[norm(c.mot || c.nom)] = c; });
         ul.querySelectorAll('li.etq').forEach(function (li) { var c = comptes[li.getAttribute('data-cle')]; if (c) peindre(li, c); });
@@ -334,10 +349,46 @@
     var champs = {};
     var modifie = false, envoi = false;
     var tmC, ctrl, coord = null;
+    // Passe 3 (P3-03 et P3-18, 01/12/2026) : enregistrement automatique dans la base, 700 ms après chaque changement
+    // (pastille ajoutée ou retirée, commune retenue, bouton coché), avec « Enregistré » à côté. Une commune tapée mais pas
+    // encore retenue ne part pas. En cas d'échec, deux nouvelles tentatives, et la saisie reste gardée dans le navigateur.
+    var auto = form.getAttribute('data-auto') === '1';
+    if (auto) form.classList.add('auto');
+    var departRetenu = false, tmS = null, enCours = null, encore = false, echecs = 0;
+    var etatAuto = form.querySelector('[data-etat-auto]') || etat;
+    function sauverPlus() { if (!auto || envoi) return; clearTimeout(tmS); tmS = setTimeout(sauverAuto, 700); }
+    function sauverAuto() {
+      if (envoi) return;
+      if (enCours) { encore = true; return; }
+      var fd = new FormData(form);
+      fd.delete('section'); fd.delete('action');
+      if (form.querySelector('[data-depart]') && !departRetenu) fd.delete('depart');
+      if (form.hasAttribute('data-suivre-exception')) fd.set('suivre_exception', '1');
+      if (etatAuto) etatAuto.textContent = T.auto_en_cours || '';
+      // Une seule sauvegarde à la fois pour toute la page : deux rubriques enregistrées en même temps se réécrivaient
+      // l'une l'autre (chaque enregistrement relit le profil puis l'écrit en entier).
+      var file = window.__auxFileAuto || Promise.resolve();
+      enCours = window.__auxFileAuto = file.catch(function () {}).then(function () { return fetch('/api/profil-auto', { method: 'POST', body: fd, credentials: 'same-origin' }); })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j || !j.ok) throw new Error('enregistrement');
+          echecs = 0;
+          Object.keys(champs).forEach(function (k) { champs[k].enregistre(); });
+          if (form.__oublierDepart && departRetenu) form.__oublierDepart();
+          form.__modifie = false; modifie = false;
+          if (etatAuto) { etatAuto.textContent = T.auto_ok || ''; anim(etatAuto, [{ opacity: .3 }, { opacity: 1 }], { d: 260 }); }
+        })
+        .catch(function () {
+          echecs++;
+          if (etatAuto) etatAuto.textContent = T.auto_echec || '';
+          if (echecs <= 2) setTimeout(sauverPlus, 3000 * echecs);
+        })
+        .then(function () { enCours = null; if (encore) { encore = false; sauverPlus(); } });
+    }
 
     function marquer() { form.__modifie = true; if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
     form.__preparer = function () { Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); }); };
-    function changement() { marquer(); planifier(); }
+    function changement() { marquer(); planifier(); sauverPlus(); }
     form.querySelectorAll('.champ-etiquettes').forEach(function (div) { champs[div.getAttribute('data-champ')] = etiquettes(div, T, changement); });
     // Une saisie retrouvée (rechargement, retour arrière) compte comme une modification non enregistrée.
     if (Object.keys(champs).some(function (k) { return champs[k].restaure; })) setTimeout(changement, 0);
@@ -368,7 +419,7 @@
             j.choix.forEach(function (x) {
               var b = el('button', '', x.libelle); b.type = 'button';
               b.addEventListener('click', function () {
-                depart.value = x.libelle; dernierLieu = x.libelle; coord = { lat: x.lat, lon: x.lon, libelle: x.libelle }; try { sessionStorage.setItem(cleDepart, JSON.stringify({ base: baseDepart, v: x.libelle })); } catch (e) {}
+                depart.value = x.libelle; dernierLieu = x.libelle; coord = { lat: x.lat, lon: x.lon, libelle: x.libelle }; ecrireStock(cleDepart, { base: baseDepart, v: x.libelle }); departRetenu = true; sauverPlus();
                 viderChoix(); etatDepart.textContent = fmt(T.lieu_retenu, { lieu: x.libelle }); planifier(); marquer();
                 anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
               });
@@ -378,7 +429,7 @@
             return;
           }
           if (j.trouve) {
-            coord = j.trouve; etatDepart.textContent = fmt(T.lieu_retenu, { lieu: j.trouve.libelle }); planifier();
+            coord = j.trouve; etatDepart.textContent = fmt(T.lieu_retenu, { lieu: j.trouve.libelle }); planifier(); departRetenu = true; sauverPlus();
             // MO3 : la commune retenue monte de 8 px et apparaît, sous le champ, sans rien pousser.
             anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
           }
@@ -387,15 +438,27 @@
       };
       // Tests à l'aveugle du 01/12/2026 (T2, T3) : un rechargement effaçait la commune tapée (les pastilles, elles, étaient
       // gardées). Même brouillon d'onglet que les pastilles, abandonné si la valeur enregistrée a changé entre-temps.
-      var cleDepart = 'aux-aguets-saisie:' + location.pathname + ':depart', baseDepart = depart.value;
+      var cleDepart = 'aux-aguets-saisie:' + (form.getAttribute('data-compte') || '') + ':' + location.pathname + ':depart', baseDepart = depart.value;
       try {
-        var bd = JSON.parse(sessionStorage.getItem(cleDepart) || 'null');
+        var bd = lireStock(cleDepart);
         if (bd && bd.base === baseDepart && bd.v && bd.v !== depart.value) { depart.value = bd.v; dernierLieu = ''; setTimeout(function () { marquer(); chercher(); }, 0); }
-        else if (bd) sessionStorage.removeItem(cleDepart);
+        else if (bd) oublierStock(cleDepart);
       } catch (e) {}
-      form.addEventListener('submit', function () { try { sessionStorage.removeItem(cleDepart); } catch (e) {} });
+      form.addEventListener('submit', function () { oublierStock(cleDepart); });
+      form.__oublierDepart = function () { oublierStock(cleDepart); baseDepart = depart.value; };
+      // Passe 3 (P3-03, P8) : « Continuer » acceptait un départ vide, et l'agenda se remplissait de « trajet non calculé ».
+      // Sur l'écran du trajet de l'accueil, la commune est demandée (« Passer cet écran » reste possible, c'est un choix).
+      if (form.getAttribute('data-depart-requis') === '1') form.addEventListener('submit', function (e) {
+        if (depart.value.trim()) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        etatDepart.textContent = T.depart_requis || T.lieu_a_choisir || '';
+        etatDepart.classList.add('erreur');
+        depart.setAttribute('aria-invalid', 'true');
+        depart.focus();
+      }, true);
+      depart.addEventListener('input', function () { etatDepart.classList.remove('erreur'); depart.removeAttribute('aria-invalid'); });
       depart.addEventListener('input', function () { clearTimeout(tmL); coord = null; tmL = setTimeout(chercher, 900);
-        try { sessionStorage.setItem(cleDepart, JSON.stringify({ base: baseDepart, v: depart.value })); } catch (e) {} });
+        departRetenu = false; ecrireStock(cleDepart, { base: baseDepart, v: depart.value }); });
       // Envoi pendant qu'un choix de commune attend : on ne retient rien à la place de la personne.
       form.addEventListener('submit', function (e) {
         if (!choixLieu) return;
@@ -429,10 +492,12 @@
       if (ctrl) ctrl.abort();
       ctrl = 'AbortController' in window ? new AbortController() : null;
       if (champs.mots) champs.mots.attente();
+      var garde = setTimeout(function () { if (ctrl) ctrl.abort(); if (champs.mots) champs.mots.finAttente(); }, 15000);
       fetch('/api/compter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), signal: ctrl ? ctrl.signal : undefined })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
-          if (!j) return;
+          clearTimeout(garde);
+          if (!j) { if (champs.mots) champs.mots.finAttente(); return; }
           if (champs.mots) champs.mots.comptes(j.sujets || []);
           if (champs.suivies) champs.suivies.comptes(j.noms || []);
           if (compteurEl && typeof j.pour_toi === 'number') {
@@ -447,7 +512,7 @@
           // Les compteurs allongent la section : la confirmation d'enregistrement reste sous les yeux.
           var conf = form.querySelector('#enregistre');
           if (conf && !conf.dataset.vu && location.hash === '#enregistre') { conf.dataset.vu = '1'; conf.scrollIntoView({ block: 'center' }); }
-        }).catch(function () {});
+        }).catch(function (e) { clearTimeout(garde); if (champs.mots && !(e && e.name === 'AbortError' && ctrl && !ctrl.signal.aborted)) champs.mots.finAttente(); });
     }
     if (champs.mots || champs.suivies || compteurEl) compter();
     // Une requête en cours est annulée avant de quitter la page (sinon Safari la signale comme une erreur).

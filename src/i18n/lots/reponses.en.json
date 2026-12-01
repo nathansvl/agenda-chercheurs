@@ -1,0 +1,9 @@
+{
+  "retours.prevenir": "Email me when the answer is published",
+  "retours.merci_mail": "Received, thank you. The answer will appear here, under your message, usually within 48 h, and a short email will let you know as soon as it is published.",
+  "mail.reponse.objet": "Aux aguets: we answered your question",
+  "mail.reponse.intro": "We answered your question of {date}.",
+  "mail.reponse.plusieurs": "We answered {n} of your questions.",
+  "mail.reponse.lien": "Read the answer",
+  "mail.reponse.pied": "You are receiving this email because you ticked \"Email me\" when asking your question. There will be no other email about it."
+}

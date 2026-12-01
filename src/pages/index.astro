@@ -5,6 +5,7 @@ import { pool } from '../lib/db';
 import { jourMois } from '../i18n';
 import { CODE_MINUTES } from '../lib/code-connexion';
 import { langueDuTitre, aujourdhui, jourPlus } from '../lib/tri';
+import { langueDuTexte } from '../lib/nettoyage';
 import { instantane } from '../lib/instantane';
 const { t, user, langue } = Astro.locals;
 if (user) return Astro.redirect('/agenda');
@@ -35,18 +36,36 @@ if (!envoye) {
         && e.date_debut >= j && (e.ville ?? '') !== '' && (e.heure_debut ?? '') !== '' && !e.en_ligne && e.titre.length < 110 && e.titre !== e.titre.toUpperCase())
       .sort((a, b) => Number(b.date_debut <= j10) - Number(a.date_debut <= j10) || Number(b.pays === 'FR' && b.langue === 'fr') - Number(a.pays === 'FR' && a.langue === 'fr')
         || Number(forts.includes(b.type)) - Number(forts.includes(a.type)) || a.date_debut.localeCompare(b.date_debut) || (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''))
-      .slice(0, 30) as unknown as (Ex & { langue: string })[]
-      : (await db.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, lieu, ville, intervenants, lien, gratuit, langue
+      .slice(0, 400).map(e => ({ ...e, disc: [...(e.disciplines ?? []), ...(e.etiquettes ?? []), ...(e.themes ?? [])].join(' ') })) as unknown as (Ex & { langue: string; disc: string })[]
+      : (await db.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, lieu, ville, intervenants, lien, gratuit, langue,
+        array_to_string(disciplines || etiquettes || themes, ' ') disc
       from evenements where not masque and source <> 'ancien-agenda' and type in ('seminaire','colloque','conference','rencontre','exposition','projection')
         and date_debut >= current_date and coalesce(ville,'') <> '' and coalesce(heure_debut,'') <> '' and not en_ligne and length(titre) < 110 and titre <> upper(titre)
-      order by date_debut <= current_date + 10 desc, (pays = 'FR' and langue = 'fr') desc, type in ('seminaire','colloque','conference') desc, date_debut, heure_debut limit 30`)).rows as (Ex & { langue: string })[];
+      order by date_debut <= current_date + 10 desc, (pays = 'FR' and langue = 'fr') desc, type in ('seminaire','colloque','conference') desc, date_debut, heure_debut limit 400`)).rows as (Ex & { langue: string; disc: string })[];
     // Test à l'aveugle du 01/12/2026 (T3) : dans l'interface anglaise, les deux exemples étaient des titres français.
     // Hors du français, les événements dont le titre est dans la langue de l'interface passent devant (ordre gardé sinon).
-    const dansLaLangue = (e: Ex & { langue: string }) => (langueDuTitre(e.titre) ?? e.langue) === langue;
+    // Passe 3 (P3-17) : détection complétée (hongrois, mots savants anglais), src/lib/nettoyage.ts.
+    const dansLaLangue = (e: Ex & { langue: string }) => (langueDuTexte(e.titre) ?? e.langue) === langue;
     const r = langue === 'fr' ? r0 : [...r0.filter(dansLaLangue), ...r0.filter(e => !dansLaLangue(e))];
-    const premier = r[0];
-    const second = r.find(e => premier && e.type !== premier.type && e.ville !== premier.ville) ?? r[1];
-    exemples = [premier, second].filter(Boolean);
+    // Passe 3 à l'aveugle (P3-25) : les deux exemples (pollutions marines à La Rochelle, plateformes de chimie à Rennes)
+    // faisaient croire à un agenda de sciences dures. Un exemple par discipline des sciences humaines et sociales, dans
+    // l'ordre histoire, droit, sociologie, lu dans le titre, les disciplines et les étiquettes ; jamais un sujet de
+    // sciences de la nature. Faute de trois, on complète par l'ancien choix, sans sciences dures non plus.
+    const sans = (s: string) => ` ${s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()} `;
+    const DUR = /\b(chimi|physique|biolog|ecolog|marin|pollution|climat|genom|molecul|cellul|spectro|materiau|nanotech|geolog|astro|mathemati|informatique|ingenier|agronom|ocean|chemistry|physics|biology|ecology)/;
+    const DISC: [string, RegExp][] = [
+      ['histoire', /\b(histoire|historien|historique|history|historical|geschichte|storia|historia)/],
+      ['droit', /\b(droit|juridique|juriste|justice|law|legal|recht|diritto|derecho)/],
+      ['sociologie', /\b(sociolog|soziolog)/],
+    ];
+    const r2 = r.filter(e => !DUR.test(sans(`${e.titre} ${(e as any).disc ?? ''}`)));
+    const choisis: typeof r = [];
+    for (const [, re] of DISC) {
+      const x = r2.find(e => !choisis.includes(e) && re.test(sans(`${e.titre} ${(e as any).disc ?? ''}`)) && !choisis.some(c => c.ville === e.ville && c.type === e.type));
+      if (x) choisis.push(x);
+    }
+    for (const e of r2) { if (choisis.length >= 2) break; if (!choisis.includes(e) && !choisis.some(c => c.type === e.type && c.ville === e.ville)) choisis.push(e); }
+    exemples = choisis.slice(0, 3);
     const n = inst ? inst.evenements.filter(e => (e.date_limite ?? e.date_fin ?? e.date_debut) >= j).length
       : (await db.query(`select count(*)::int n from evenements where not masque and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows[0].n;
     couverture = { n, villes: [] };

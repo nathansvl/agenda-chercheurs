@@ -29,7 +29,12 @@
         center: lieu, zoom: 13, interactive: false, attributionControl: false, localIdeographFontFamily: 'sans-serif',
       });
       carte.addControl(new maplibregl.AttributionControl({ compact: true }));
-      carte.on('load', function () { var x = boite.querySelector('.maplibregl-ctrl-attrib'); if (x) x.classList.remove('maplibregl-compact-show'); });
+      // Passe 3 à l'aveugle (P3-26) : « Comment y aller » suivi d'un cadre vide quand les tuiles ne venaient pas. Sans carte
+      // dessinée au bout de 6 s (réseau, tuiles refusées), le cadre se retire et seuls les liens restent.
+      var dessinee = false;
+      var retirer = function () { if (!dessinee) { boite.hidden = true; try { carte.remove(); } catch (e) {} } };
+      var minuteur = setTimeout(retirer, 6000);
+      carte.on('load', function () { dessinee = true; clearTimeout(minuteur); var x = boite.querySelector('.maplibregl-ctrl-attrib'); if (x) x.classList.remove('maplibregl-compact-show'); });
       var m = document.createElement('span'); m.className = 'mini-lieu'; m.setAttribute('role', 'img'); m.setAttribute('aria-label', det.dataset.nomLieu || '');
       new maplibregl.Marker({ element: m }).setLngLat(lieu).addTo(carte);
       // Le départ n'entre dans le cadre que s'il est assez proche pour qu'on voie encore la rue du lieu (moins de 60 km).

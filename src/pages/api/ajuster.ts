@@ -24,6 +24,9 @@ export const POST: APIRoute = async (ctx) => {
   // Passe 2 (P1 à P3) : suivre une personne affichait « Sujet ajouté. Ses traductions et synonymes… ».
   u.searchParams.set('ajuste', personne ? 'personne' : sujet ? 'sujet' : '1');
   // Ajouté depuis la rangée des sujets de l'agenda : on montre tout de suite les événements de ce sujet.
-  if (sujet && f.get('filtrer')) u.searchParams.set('sujet', sujet);
+  // Passe 3 (P3-13) : suivre une personne n'applique aucun filtre (l'agenda filtré sur elle affichait « Aucun événement
+  // avec ces filtres », et l'on croyait avoir tout perdu) ; la confirmation dit que ses interventions arriveront.
+  if (sujet && !personne && f.get('filtrer')) u.searchParams.set('sujet', sujet);
+  else if (personne) u.searchParams.delete('sujet');
   return ctx.redirect(u.pathname + u.search + u.hash);
 };

@@ -12,4 +12,5 @@ export const textesProfil = (t: T, sujets: boolean) => ({
   suivre_libre: t('etiq_saisie.suivre_libre'), nom_libre: t('compte.nom_libre'), dans_agenda: t('etiq_saisie.dans_agenda'), zero_court: t('compte.zero_court'), deux_points: t('ponct.deux_points'),
   masques_court: t('compte.masques_court'), masques_aide: t('compte.masques_aide'), tel_quel: t('etiq_saisie.tel_quel'),
   lieu_choix: t('profil.lieu_choix'), lieu_a_choisir: t('profil.lieu_a_choisir'),
+  auto_en_cours: t('profil.auto_en_cours'), auto_ok: t('profil.auto_ok'), auto_echec: t('profil.auto_echec'), depart_requis: t('profil.depart_requis'), nom_cite: t('compte.nom_cite'),
 });

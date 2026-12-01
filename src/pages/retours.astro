@@ -20,13 +20,16 @@ const evtDemande = demande ? evts.get(demande) ?? null : null;
   <p class="note">{t('retours.qui_repond')}</p>
   {/* Tests à l'aveugle du 01/12/2026 (T1, T4, T5) : l'accusé renvoyait vers la page où l'on est déjà, et ne disait pas
       si la réponse arrive par mail ; elle s'affiche ici, sous le message (aucun mail n'est envoyé). Date de Paris. */}
-  {merci && <p class="message ok" role="status">{t('aide.merci_ici')}</p>}
+  {merci && <p class="message ok" role="status">{Astro.url.searchParams.get('merci') === 'mail' ? t('retours.merci_mail') : t('aide.merci_ici')}</p>}
   <form method="post" action="/api/retour">
     <input type="hidden" name="page" value="/retours">
     <input type="hidden" name="fonction" value="general">
     {evtDemande && <p class="message">{t('fiche.retours_contexte')} <strong>{evtDemande.titre}</strong> ({dateLongue(langue, evtDemande.le)})<input type="hidden" name="evenement" value={demande}></p>}
     <label class="champ" for="message">{evtDemande ? t('fiche.q_champ') : t('retours.nouveau')}</label>
     <textarea id="message" name="message" required maxlength="2000"></textarea>
+    {/* Passe 3 (P3-21) : un mail court quand la réponse est publiée, case cochée par défaut. */}
+    <input type="hidden" name="prevenir_champ" value="1">
+    <label class="case-prevenir" style="display:flex;gap:.5em;align-items:center;margin:.5em 0;font-size:.9em"><input type="checkbox" name="prevenir" value="1" checked> {t('retours.prevenir')}</label>
     <div><button class="bouton" type="submit">{t('aide.envoyer')}</button></div>
   </form>
   <h2>{t('fiche.retours_envoyes')}</h2>

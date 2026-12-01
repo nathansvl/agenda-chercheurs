@@ -112,9 +112,43 @@
   const main = document.getElementById('contenu');
   let finAttente = null, voile = null;
   let garde = null;
+  // Passe 3 à l'aveugle (P3-20, 01/12/2026) : « écran entièrement blanc plusieurs secondes » après « Voir mon agenda »,
+  // « Enregistrer » et les lointains. La page en cours reste affichée et une fine barre, en haut, dit que la suite arrive :
+  // elle avance par transform seul, lentement et sans jamais finir d'elle-même ; immobile (pleine largeur) en mouvement réduit.
+  const barre = document.createElement('div');
+  barre.className = 'barre-chargement'; barre.hidden = true; barre.setAttribute('aria-hidden', 'true');
+  document.body.append(barre);
+  let barreMin = null, barreN = 0;
+  function barreDebut() {
+    barreN++;
+    if (barreN > 1) return;
+    clearTimeout(barreMin);
+    barreMin = setTimeout(() => {
+      if (!barreN) return;
+      barre.hidden = false;
+      barre.getAnimations().forEach(a => a.cancel());
+      if (M.reduit()) { barre.style.transform = 'none'; return; }
+      barre.style.transform = '';
+      barre.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(.3)', offset: .1 }, { transform: 'scaleX(.9)' }], { duration: 8000, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' });
+    }, 120);
+  }
+  function barreFin() {
+    if (!barreN) return;
+    barreN = Math.max(0, barreN - 1);
+    if (barreN) return;
+    clearTimeout(barreMin);
+    if (barre.hidden) return;
+    const a = M.reduit() ? null : barre.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    const fin = () => { if (!barreN) { barre.hidden = true; barre.getAnimations().forEach(x => x.cancel()); } };
+    if (a) a.onfinish = fin; else fin();
+  }
+  window.AuxBarre = { debut: barreDebut, fin: barreFin };
   function partir(bouton) {
     if (finAttente) return;
     finAttente = attendre();
+    barreDebut();
+    // Un bouton sans libellé d'attente prévu dit « Chargement… » (seulement un bouton de texte seul, jamais une icône).
+    if (bouton && !bouton.dataset.attente && bouton.tagName === 'BUTTON' && !bouton.children.length && racine.dataset.chargement && bouton.textContent.trim()) bouton.dataset.attente = racine.dataset.chargement;
     // Une réponse qui ne change pas de page (téléchargement, 204) ne doit pas laisser l'attente tourner.
     garde = setTimeout(revenir, 10000);
     // Au-delà de 400 ms, le contenu s'estompe : on voit que la suite arrive, sans page blanche.
@@ -130,6 +164,7 @@
   }
   function revenir() {
     clearTimeout(garde);
+    if (finAttente) barreFin();
     if (finAttente) { finAttente(); finAttente = null; }
     clearTimeout(voile);
     if (main) { main.style.removeProperty('opacity'); main.getAnimations().forEach(a => a.cancel()); }

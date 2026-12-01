@@ -86,6 +86,11 @@
 .panneau-liens details.ajout-cal-pli > summary { min-height: 30px; border: 0; background: transparent; }
 .panneau-liens details.ajout-cal-pli[open] > summary { text-decoration: underline; text-underline-offset: 4px; }
 .panneau .ajout-cal-pli .ajout-cal-panneau { position: static; margin: 8px 0 0; padding: 12px; border: 1px solid var(--champ); background: var(--carte); }
+/* Passe 3 (P3-11, P8) : dans la colonne (264 à 320 px), le champ de l'adresse (base de 320 px) et les boutons débordaient de
+   l'écran ; tout tient dans la largeur de la colonne, l'adresse est lisible en entier sur deux lignes au besoin. */
+.panneau .ajout-cal { min-inline-size: 0; overflow-wrap: anywhere; }
+.panneau .cal-boutons { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.panneau .adresse-agenda input { flex: 1 1 100%; inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
 .panneau-mail { cursor: default; font-weight: 500; }
 .panneau-mail .ico { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
 .panneau-mail a { margin-inline-start: auto; font-weight: 600; color: var(--encre); }

@@ -27,7 +27,11 @@
   if (!boite) return;
   const mm = q => window.matchMedia && matchMedia(q).matches;
   const installee = mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)') || mm('(display-mode: minimal-ui)') || navigator.standalone === true;
-  if (installee || lire(REFUS)) return;
+  // P3-23 (passe 3) : proposée une seule fois sur cet appareil, et jamais par-dessus un autre message en tête de l'agenda.
+  const VUE = 'aux-aguets-installer-vu';
+  // Choix de Nathan (30/11) : à la fin de l'accueil (agenda?bienvenue), l'invitation passe quand même.
+  const autreEncart = () => !/[?&]bienvenue/.test(location.search) && [...document.querySelectorAll('#contenu .message, #contenu .invite-cal')].some(x => x.getClientRects().length && !x.closest('#resultats'));
+  if (installee || lire(REFUS) || lire(VUE)) return;
 
   const ua = navigator.userAgent || '';
   // iPadOS se présente comme un Mac : on le reconnaît à l'écran tactile.
@@ -42,9 +46,11 @@
   // Pose le mode voulu ; l'entrée n'est jouée qu'à la première apparition (un passage du menu au bouton se fait sur place).
   function montrer(mode) {
     clearTimeout(attente);
+    if (!affiche && autreEncart()) return;
     for (const el of boite.querySelectorAll('[data-mode]')) el.hidden = el.dataset.mode !== mode;
     if (affiche) return;
     affiche = true;
+    ecrire(VUE);
     boite.hidden = false;
     const M = window.AuxMouvement;
     if (M) M.anim(boite, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 400 });

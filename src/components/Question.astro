@@ -4,7 +4,7 @@
 // le texte et le bouton visent un formulaire posé après, rendu par <QuestionsExternes />.
 interface Props { fonction: string; externe?: boolean; libelle?: string; }
 const { fonction, externe, libelle } = Astro.props;
-const { t } = Astro.locals;
+const { t, user } = Astro.locals;
 const page = Astro.url.pathname;
 const id = `q-${fonction}`;
 const etiquette = libelle ?? t('aide.question_sur');
@@ -16,6 +16,7 @@ const etiquette = libelle ?? t('aide.question_sur');
     <div>
       <label class="sr" for={`${id}-texte`}>{etiquette}</label>
       <textarea id={`${id}-texte`} name="message" form={id} maxlength="2000"></textarea>
+      {user && <><input type="hidden" name="prevenir_champ" value="1" form={id}><label class="case-prevenir" style="display:flex;gap:.5em;align-items:center;margin:.5em 0;font-size:.9em"><input type="checkbox" name="prevenir" value="1" form={id} checked> {t('retours.prevenir')}</label></>}
       <div><button class="bouton discret" type="button" data-envoyer-question={id}>{t('aide.envoyer')}</button></div>
       <p class="etat" role="status" aria-live="polite" data-encours={t('aide.envoi_en_cours')} data-merci={t('aide.merci_court')} data-erreur={t('aide.erreur')}></p>
     </div>
@@ -25,6 +26,7 @@ const etiquette = libelle ?? t('aide.question_sur');
       <input type="hidden" name="fonction" value={fonction}>
       <label class="sr" for={`${id}-texte`}>{etiquette}</label>
       <textarea id={`${id}-texte`} name="message" required maxlength="2000"></textarea>
+      {user && <><input type="hidden" name="prevenir_champ" value="1"><label class="case-prevenir" style="display:flex;gap:.5em;align-items:center;margin:.5em 0;font-size:.9em"><input type="checkbox" name="prevenir" value="1" checked> {t('retours.prevenir')}</label></>}
       <div><button class="bouton discret" type="submit">{t('aide.envoyer')}</button></div>
       <p class="etat" role="status" aria-live="polite" data-encours={t('aide.envoi_en_cours')} data-merci={t('aide.merci_court')} data-erreur={t('aide.erreur')}></p>
     </form>

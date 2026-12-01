@@ -29,7 +29,7 @@
   "fiche.tout_agenda": "Volver a toda la agenda",
   "fiche.ecarte_marque": "Oculto",
   "fiche.ecartes_n": "Ocultos ({n})",
-  "fiche.cacher_ecartes": "Ocultar los ocultos",
+  "fiche.cacher_ecartes": "Volver a mi agenda",
   "fiche.bandeau_ecartes": "Solo ves tus eventos ocultos. «Volver a mi agenda» devuelve uno.",
   "fiche.ecarte_titre": "Evento oculto: «{titre}».",
   "fiche.ecarte_barre": "Evento oculto.",
@@ -37,7 +37,7 @@
   "fiche.ecartes_ailleurs": "Otros eventos ocultos ({n}) están en otra vista:",
   "agenda.ecarte_annoncé": "Evento oculto. Lo encontrarás en «Ocultos», en el menú.",
   "agenda.voir_ecartes": "Ver también los eventos ocultos",
-  "agenda.cacher_ecartes": "Ocultar los eventos ocultos",
+  "agenda.cacher_ecartes": "Volver a mi agenda",
   "vide.ecartes": "Eventos sobre tus temas que ocultaste: {n}.",
   "profil.eviter_aide": "Una palabra por línea. Un evento que contenga una no aparece.",
   "profil.eviter_aide_etiquettes": "Una palabra cada vez. Un evento que contenga una no aparece.",
@@ -71,6 +71,6 @@
   "fiche.masques_titre": "Tus eventos ocultos",
   "fiche.masques_vide": "Ningún evento oculto.",
   "vide.ajuste_personne": "Sigues a esta persona: sus intervenciones aparecerán en tu agenda en cuanto se anuncien.",
-  "agenda.semaine": "Esta semana, presencial, a menos de {h}",
+  "agenda.semaine": "En los próximos 7 días, presencial, a menos de {h}",
   "agenda.a_preparer": "Convocatorias y financiaciones, por fecha límite"
 }

@@ -5,12 +5,15 @@
 //   node collecte/localiser.mjs [--essai]
 import pg from 'pg';
 const essai = process.argv.includes('--essai');
-const r = await fetch('https://geo.api.gouv.fr/communes?fields=nom,centre,population&format=json', { headers: { 'User-Agent': 'aux-aguets/1.0' } });
+const r = await fetch('https://geo.api.gouv.fr/communes?fields=nom,centre,population,codeDepartement&format=json', { headers: { 'User-Agent': 'aux-aguets/1.0' } });
 const communes = (await r.json()).filter(x => x.population >= 15000 && x.centre);
 // Noms trop ambigus dans un texte (mots courants, prénoms, noms d'autres pays) : jamais retenus seuls.
 const AMBIGUS = new Set(['Tours', 'Orange', 'Sens', 'Vienne', 'Nice', 'Grasse', 'Bastia', 'Lens', 'Meaux', 'Marcq-en-Barœul', 'Agde', 'Gap', 'Laval', 'Montréal', 'Salon-de-Provence', 'Dole', 'Vertou', 'Bron', 'Rosny-sous-Bois', 'Valence', 'Cholet']);
 const parNom = new Map();
-for (const x of communes) if (!AMBIGUS.has(x.nom)) { const y = parNom.get(x.nom); if (!y || y.population < x.population) parNom.set(x.nom, x); }
+// Passe 3 (01/12/2026, P3-17) : à nom égal, la métropole passe devant l'outre-mer (« Saint-Denis » désignait La Réunion,
+// plus peuplée que Saint-Denis en Seine-Saint-Denis) ; l'outre-mer n'est retenu que s'il est seul à porter ce nom.
+const outreMer = x => String(x.codeDepartement ?? '').startsWith('97');
+for (const x of communes) if (!AMBIGUS.has(x.nom)) { const y = parNom.get(x.nom); if (!y || (outreMer(y) && !outreMer(x)) || (outreMer(y) === outreMer(x) && y.population < x.population)) parNom.set(x.nom, x); }
 const noms = [...parNom.keys()].sort((a, b) => b.length - a.length);
 const echap = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const motif = new RegExp(`(?<![\\p{L}-])(${noms.map(echap).join('|')})(?![\\p{L}-])`, 'u');

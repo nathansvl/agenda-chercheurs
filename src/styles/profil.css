@@ -66,3 +66,15 @@
 /* Tests à l'aveugle du 01/12/2026 (T1, T4) : la ligne sous un champ (« Retenu : Lyon », « Quelqu'un ou un mot… ») touchait
    le cadre de focus (3 px plus 2 px d'écart) ; 12 px la détachent. */
 .form-profil [data-etat-depart], .form-profil .champ-etiquettes + .note, .form-profil .etq-saisie + .note { margin-block-start: 12px; }
+
+/* Passe 3 (P3-18) : mêmes contrôles qu'à l'accueil dans les réglages (durées, transport, format en pastilles), et
+   enregistrement automatique : le bouton « Enregistrer » d'une rubrique n'apparaît que sans JavaScript. */
+.form-profil .choix-pastilles { display: flex; flex-wrap: wrap; gap: 8px; }
+.form-profil .choix-pastilles label { position: relative; display: inline-flex; }
+.form-profil .choix-pastilles input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.form-profil .choix-pastilles span { display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: 16px; border: 2px solid var(--encre); border-radius: 999px; font-weight: 600; background: var(--carte); }
+.form-profil .choix-pastilles input:checked + span { background: var(--encre); color: var(--papier); }
+.form-profil .choix-pastilles input:focus-visible + span { outline: 3px solid var(--encre); outline-offset: 2px; }
+.section-reglages .form-profil.auto .envoi-profil .bouton { display: none; }
+.section-reglages .form-profil.auto .envoi-profil { margin-block-start: 12px; min-block-size: 1.5em; }
+.form-profil [data-etat-depart].erreur { color: var(--erreur); font-weight: 600; }

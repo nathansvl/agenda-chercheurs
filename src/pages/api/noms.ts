@@ -52,11 +52,15 @@ function requeteTheses(mots: string[]) {
   const dernier = m.pop()!;
   return [...m.map(w => `(nom:${w} OR prenom:${w})`), `(nom:${dernier} OR prenom:${dernier} OR nom:${dernier}* OR prenom:${dernier}*)`].join(' AND ');
 }
+// Passe 3 (P3-22) : discipline et établissement gardés à part, pour remplacer l'établissement (celui des thèses, souvent
+// ancien : Albane Geslin « Paris 10 », Vinciane Despret « Grenoble ») par l'affiliation la plus récente connue d'OpenAlex.
+type NomTheses = Nom & { discipline?: string; etablissement?: string };
 const theses = (q: string) => annuaire('t:' + q, `https://theses.fr/api/v1/personnes/recherche/?q=${encodeURIComponent(q)}&debut=0&nombre=12`,
   j => (j.personnes ?? []).map((p: any) => ({
     nom: `${p.prenom ?? ''} ${p.nom ?? ''}`.trim(), source: 'theses' as const, avenir: 0, total: 0,
+    discipline: premiers(p.disciplines), etablissement: premiers(p.etablissements),
     precision: [premiers(p.disciplines), premiers(p.etablissements)].filter(Boolean).join(', '),
-  })));
+  } as NomTheses)));
 const openalex = (q: string) => {
   const cle = env('OPENALEX_KEY');
   return annuaire('o:' + q, `https://api.openalex.org/autocomplete/authors?q=${encodeURIComponent(q)}${cle ? '&api_key=' + encodeURIComponent(cle) : ''}`,
@@ -75,13 +79,37 @@ export const GET: APIRoute = async ({ locals, url }) => {
   // Chaque mot tapé commence un mot du nom (« corine pell » trouve Corine Pelluchon, pas « Pellerin Corinne » seul).
   const colle = (nom: string) => { const k = normaliser(nom).split(' '); return mots.every(m => k.some(w => w.startsWith(m))); };
   // theses.fr par début de nom (requeteTheses), dès 3 lettres en tout.
+  // Passe 3 (P3-22) : « Philippe Hune » ne proposait rien quand la requête par champ de theses.fr ne répondait pas à temps
+  // ou que le quota d'OpenAlex (partagé par adresse IP) était épuisé. Si la recherche à plusieurs mots ne donne rien, on
+  // relance theses.fr sur le seul nom en cours de frappe (« hune* »), et le filtre « chaque mot tapé commence un mot du nom »
+  // garde Philippe Huneman.
+  const parDebut = async () => {
+    if (q.length < 3 || !requeteTheses(mots)) return [] as NomTheses[];
+    const r = await theses(requeteTheses(mots)) as NomTheses[];
+    if (r.length || mots.length < 2) return r;
+    const dernier = mots[mots.length - 1];
+    return dernier.length >= 3 ? await theses(requeteTheses([dernier])) as NomTheses[] : r;
+  };
   const [ag, th, oa] = await Promise.all([
     nomsAgenda(user.id),
-    q.length >= 3 && requeteTheses(mots) ? theses(requeteTheses(mots)) : Promise.resolve([] as Nom[]),
+    parDebut(),
     q.length >= 3 ? openalex(brut) : Promise.resolve([] as Nom[]),
   ]);
+  // Affiliation la plus récente : l'indice d'OpenAlex (dernier établissement connu, last_known_institutions) remplace
+  // l'établissement tiré des thèses quand les deux existent. Pour les trois premiers noms de theses.fr sans jumeau dans la
+  // réponse d'OpenAlex, une recherche par le nom complet (gardée une heure) ; l'homonyme le plus publié l'emporte.
+  const affiliation = new Map<string, string>();
+  const noter = (liste: Nom[]) => { for (const n of [...liste].sort((a, b) => b.total - a.total)) { const k = normaliser(n.nom); if (n.precision && !affiliation.has(k)) affiliation.set(k, n.precision); } };
+  noter(oa);
+  const aCompleter = th.filter(n => colle(n.nom) && !affiliation.has(normaliser(n.nom))).slice(0, 3);
+  const cherches = new Set(aCompleter.map(n => normaliser(n.nom)));
+  if (aCompleter.length) for (const r of await Promise.all(aCompleter.map(n => openalex(n.nom)))) noter(r.filter(x => cherches.has(normaliser(x.nom))));
+  for (const n of th) {
+    const recent = affiliation.get(normaliser(n.nom));
+    if (recent) n.precision = [n.discipline, recent].filter(Boolean).join(', ');
+  }
   const vus = new Set<string>(); const sortie: Nom[] = [];
-  const prendre = (n: Nom) => { const k = normaliser(n.nom); if (!n.nom || vus.has(k) || !colle(n.nom)) return; vus.add(k); sortie.push(n); };
+  const prendre = (n: Nom) => { const k = normaliser(n.nom); if (!n.nom || vus.has(k) || !colle(n.nom)) return; vus.add(k); sortie.push({ nom: n.nom, precision: n.precision, avenir: n.avenir, total: n.total, source: n.source }); };
   [...ag.values()].filter(n => colle(n.nom)).sort((a, b) => b.avenir - a.avenir || b.total - a.total || a.nom.localeCompare(b.nom)).slice(0, 5).forEach(prendre);
   th.slice(0, 6).forEach(prendre);
   oa.sort((a, b) => b.total - a.total).slice(0, 6).forEach(prendre);

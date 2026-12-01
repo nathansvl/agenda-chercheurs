@@ -29,7 +29,7 @@
   "fiche.tout_agenda": "Zurück zur ganzen Agenda",
   "fiche.ecarte_marque": "Ausgeblendet",
   "fiche.ecartes_n": "Ausgeblendet ({n})",
-  "fiche.cacher_ecartes": "Ausgeblendete verbergen",
+  "fiche.cacher_ecartes": "Zurück zu meinem Kalender",
   "fiche.bandeau_ecartes": "Du siehst nur deine ausgeblendeten Veranstaltungen. „Wieder in meine Agenda“ holt eine zurück.",
   "fiche.ecarte_titre": "Veranstaltung ausgeblendet: „{titre}“.",
   "fiche.ecarte_barre": "Veranstaltung ausgeblendet.",
@@ -37,7 +37,7 @@
   "fiche.ecartes_ailleurs": "Weitere ausgeblendete Veranstaltungen ({n}) sind in einer anderen Ansicht:",
   "agenda.ecarte_annoncé": "Veranstaltung ausgeblendet. Du findest sie unter „Ausgeblendet“ im Menü.",
   "agenda.voir_ecartes": "Auch ausgeblendete Veranstaltungen anzeigen",
-  "agenda.cacher_ecartes": "Ausgeblendete Veranstaltungen verbergen",
+  "agenda.cacher_ecartes": "Zurück zu meinem Kalender",
   "vide.ecartes": "Von dir ausgeblendete Veranstaltungen zu deinen Themen: {n}.",
   "profil.eviter_aide": "Ein Wort pro Zeile. Eine Veranstaltung, die eines enthält, erscheint nicht.",
   "profil.eviter_aide_etiquettes": "Ein Wort nach dem anderen. Eine Veranstaltung, die eines enthält, erscheint nicht.",
@@ -71,6 +71,6 @@
   "fiche.masques_titre": "Deine ausgeblendeten Veranstaltungen",
   "fiche.masques_vide": "Keine ausgeblendeten Veranstaltungen.",
   "vide.ajuste_personne": "Du folgst dieser Person: ihre Vorträge erscheinen in deiner Agenda, sobald sie angekündigt sind.",
-  "agenda.semaine": "Diese Woche, vor Ort, unter {h} entfernt",
+  "agenda.semaine": "In den nächsten 7 Tagen, vor Ort, unter {h} entfernt",
   "agenda.a_preparer": "Aufrufe und Förderungen, nach Frist"
 }

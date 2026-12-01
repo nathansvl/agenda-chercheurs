@@ -111,7 +111,7 @@
     const o = panneau.querySelector('#pli-options');
     if (o) {
       const v = o.querySelector('[data-pli-valeur]');
-      const n = (o.querySelector('input[name=gratuit]:checked') ? 1 : 0) + (o.querySelector('.bascule-loin:not([hidden]) a[aria-checked="true"]') ? 1 : 0);
+      const n = (o.querySelector('input[name=gratuit]:checked') ? 1 : 0) + (o.querySelector('.bascule-loin:not([hidden]) input:checked') ? 1 : 0);
       const txt = n ? String(n) : '';
       if (v && v.textContent !== txt) v.textContent = txt;
     }
@@ -132,7 +132,7 @@
     for (const a of panneau.querySelectorAll('.sujets-agenda a[data-cle]')) if (a.dataset.cle) tables.sujets.set(a.dataset.cle, a);
     for (const a of panneau.querySelectorAll('.types-agenda a[data-type-cle]')) if (a.getAttribute('data-type-cle')) tables.types.set(a.getAttribute('data-type-cle'), a);
     for (const l of panneau.querySelectorAll('[data-format-choix]')) tables.formats.set(l.dataset.formatChoix, l);
-    tables.loin = panneau.querySelector('.bascule-loin:not([hidden]) a');
+    tables.loin = panneau.querySelector('label.bascule-loin:not([hidden])');
     tables.enregistres = panneau.querySelector('.lien-enregistres');
   }
   function lireJours() {

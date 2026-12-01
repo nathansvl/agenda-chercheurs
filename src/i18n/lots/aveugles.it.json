@@ -29,7 +29,7 @@
   "fiche.tout_agenda": "Torna a tutta l'agenda",
   "fiche.ecarte_marque": "Nascosto",
   "fiche.ecartes_n": "Nascosti ({n})",
-  "fiche.cacher_ecartes": "Nascondi i nascosti",
+  "fiche.cacher_ecartes": "Torna alla mia agenda",
   "fiche.bandeau_ecartes": "Vedi solo i tuoi eventi nascosti. «Rimetti nella mia agenda» ne fa tornare uno.",
   "fiche.ecarte_titre": "Evento nascosto: «{titre}».",
   "fiche.ecarte_barre": "Evento nascosto.",
@@ -37,7 +37,7 @@
   "fiche.ecartes_ailleurs": "Altri eventi nascosti ({n}) sono in un'altra vista:",
   "agenda.ecarte_annoncé": "Evento nascosto. Lo ritroverai in «Nascosti», nel menu.",
   "agenda.voir_ecartes": "Mostra anche gli eventi nascosti",
-  "agenda.cacher_ecartes": "Nascondi gli eventi nascosti",
+  "agenda.cacher_ecartes": "Torna alla mia agenda",
   "vide.ecartes": "Eventi sui tuoi temi che hai nascosto: {n}.",
   "profil.eviter_aide": "Una parola per riga. Un evento che ne contiene una non compare.",
   "profil.eviter_aide_etiquettes": "Una parola alla volta. Un evento che ne contiene una non compare.",
@@ -71,6 +71,6 @@
   "fiche.masques_titre": "I tuoi eventi nascosti",
   "fiche.masques_vide": "Nessun evento nascosto.",
   "vide.ajuste_personne": "Segui questa persona: i suoi interventi appariranno nella tua agenda appena annunciati.",
-  "agenda.semaine": "Questa settimana, in presenza, a meno di {h}",
+  "agenda.semaine": "Nei prossimi 7 giorni, in presenza, a meno di {h}",
   "agenda.a_preparer": "Bandi e finanziamenti, per scadenza"
 }

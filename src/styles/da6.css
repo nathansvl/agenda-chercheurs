@@ -315,6 +315,16 @@ h1 .mot { display: inline-block; }
   background: var(--papier); color: var(--encre); border: 2px solid var(--encre); }
 .haut-de-page svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
 .haut-de-page:hover { background: var(--encre); color: var(--papier); }
+/* P3-23 (passe 3, téléphone) : la flèche recouvrait « Masquer » sur la dernière fiche visible. Une marge sous le contenu
+   permet de faire passer toute fiche au-dessus d'elle, et une cible atteinte par le clavier ou une ancre s'arrête au-dessus. */
+@media (max-width: 600px) {
+  body { padding-block-end: 76px; }
+  html { scroll-padding-block-end: 76px; }
+}
+/* P3-20 (passe 3) : barre de chargement fine en haut de l'écran pendant une navigation ; elle avance par transform seul. */
+.barre-chargement { position: fixed; inset-block-start: 0; inset-inline: 0; block-size: 3px; z-index: 60; background: var(--encre);
+  transform-origin: 0 50%; transform: scaleX(0); pointer-events: none; }
+.barre-chargement[hidden] { display: none; }
 
 /* MO11 : la nouvelle teinte se pose en fondu sur l'ancienne (page entière, même image). */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 350ms; animation-timing-function: cubic-bezier(.3,0,.2,1); }

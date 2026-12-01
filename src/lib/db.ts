@@ -30,8 +30,29 @@ export function pool(role: 'role_auth' | 'role_app' | 'role_collecte') {
   return (pools[role] = p);
 }
 
-/** Exécute fn dans une transaction où la base sait qui est connecté (règles par ligne). */
+/** Passe 3 (P3-04, 01/12/2026) : panne passagère de la base (connexion refusée ou coupée, délai de lecture ou de connexion
+ *  dépassé, base en réveil). Mesuré pendant la passe 3 : « Query read timeout » et délais de connexion entre 20 h 05 et
+ *  20 h 07, affichés en anglais avec la pile du code, puis lus comme une déconnexion. */
+export function estPassagere(e: unknown): boolean {
+  const x = e as { code?: string; message?: string } | null;
+  if (!x) return false;
+  if (x.code && ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'ENOTFOUND', 'EAI_AGAIN', '57P01', '57P03', '53300', '08000', '08001', '08003', '08006', '57014'].includes(x.code)) return true;
+  return /timeout|timed out|connection (terminated|error)|terminating connection|server closed the connection|too many (clients|connections)|getaddrinfo|socket hang up|fetch failed|Connection terminated/i.test(x.message ?? '');
+}
+const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/** Exécute fn dans une transaction où la base sait qui est connecté (règles par ligne). Une panne passagère est retentée
+ *  une fois après 400 ms : la transaction a été annulée, la rejouer ne fait rien en double. */
 export async function commeUtilisateur<T>(userId: string | null, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+  try { return await transaction(userId, fn); }
+  catch (e) {
+    if (!estPassagere(e)) throw e;
+    console.warn('base : panne passagère, nouvel essai :', (e as Error).message);
+    await pause(400);
+    return await transaction(userId, fn);
+  }
+}
+async function transaction<T>(userId: string | null, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
   const c = await pool('role_app').connect();
   try {
     await c.query('begin');

@@ -6,7 +6,7 @@ import FormProfil from '../components/FormProfil.astro';
 import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import { profilDe, enregistrerProfil, type Profil } from '../lib/profil';
 import { commeUtilisateur } from '../lib/db';
-import { pontsProposes } from '../lib/ponts';
+import { pontsEcran } from '../lib/ponts';
 import { compteurs } from '../lib/tri';
 import { nomDiscipline } from '../i18n';
 
@@ -32,7 +32,8 @@ if (Astro.request.method === 'POST') {
 const ok = Astro.url.searchParams.get('ok');
 const enBase = await profilDe(user.id);
 const profil = brouillon ?? enBase;
-const ponts = enBase ? await commeUtilisateur(user.id, c => pontsProposes(c, user.id, enBase.mots, enBase.discipline)) : [];
+// Passe 3 (P3-09) : sans doublons, seulement les ponts qui mènent à des événements, les plus fournis d'abord (24 au plus).
+const ponts = enBase ? await commeUtilisateur(user.id, c => pontsEcran(c, user.id, enBase.mots, enBase.discipline, 24)) : [];
 const comptes = enBase ? await commeUtilisateur(user.id, c => compteurs(c, enBase)) : undefined;
 const mauvaisMot = Astro.url.searchParams.has('confirmation');
 const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre'], ['trajet', 'reglages.trajet'], ['mail', 'reglages.mail'], ['abonnement', 'reglages.calendrier'], ['compte', 'reglages.compte']];
@@ -60,7 +61,7 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
             <fieldset>
               <legend class="sr">{source}</legend>
               <div class="choix-liste">
-                {liste!.map(p => <label><input type="checkbox" name="pont" value={p.id} checked={p.garde}><span class="pont-texte"><span lang="fr">{p.equivalent}</span> <span class="note">({nomDiscipline(t, p.discipline)})</span></span></label>)}
+                {liste!.map(p => <label><input type="checkbox" name="pont" value={p.id} checked={p.garde}><span class="pont-texte"><span lang="fr">{p.equivalent}</span> <span class="note">({nomDiscipline(t, p.discipline)}, {t('ponts.nombre', { n: p.n })})</span></span></label>)}
               </div>
             </fieldset>
             <input type="hidden" name="vus" value={liste!.map(p => p.id).join(',')}>

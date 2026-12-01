@@ -6,6 +6,10 @@ import { autoriserConnexion, ipDe, nouveauJetonAppareil } from '../lib/code-conn
 // R06 (30/11/2026) : % refusé dans l'adresse (il n'a rien à y faire et servait de joker).
 const ADRESSE = /^[^\s@%]+@[^\s@%]+\.[^\s@%]+$/;
 
+// Passe 3 (P3-04, P9) : /connexion ouverte directement (bouton retour, adresse retapée) affichait « Cette page n'existe pas ».
+// La connexion se fait depuis l'accueil.
+export const GET: APIRoute = (ctx) => ctx.redirect(ctx.locals.user ? '/agenda' : '/');
+
 export const POST: APIRoute = async (ctx) => {
   const f = await ctx.request.formData();
   const email = String(f.get('email') ?? '').trim().toLowerCase().slice(0, 200);

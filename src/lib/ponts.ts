@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { normaliser } from './tri';
+import { normaliser, nombresPourTermes } from './tri';
 
 /** Le domaine peut en compter plusieurs (pastilles), rangés en une ligne séparée par « ; ». */
 export const disciplinesDe = (s: string) => String(s || '').split(/\s*;\s*|\n/).map(x => x.trim()).filter(Boolean);
@@ -19,4 +19,30 @@ export async function pontsProposes(c: pg.PoolClient, userId: string, mots: stri
   const d = disciplinesDe(discipline).map(normaliser);
   // Jamais vers sa propre discipline ni vers un de ses sujets ; ordre stable (les cases ne bougent pas après l'enregistrement).
   return r.rows.filter(p => cles.includes(normaliser(p.mot_source)) && !d.includes(normaliser(p.discipline)) && !cles.includes(normaliser(p.equivalent)));
+}
+
+export type PontEcran = PontPropose & { n: number };
+/** Passe 3 (P3-09, 01/12/2026) : l'écran des ponts alignait 40 à 80 cases, avec des doublons (« géographies animales »
+ *  quatre fois, « Animal studies » et « animal studies ») et des ponts qui ne menaient à rien. Désormais : un seul exemplaire
+ *  de chaque équivalent (sans tenir compte des majuscules ni des accents), seulement ceux qui mènent à au moins un
+ *  événement, les 12 plus fournis (plus ceux déjà cochés), regroupés par sujet de départ, avec leur nombre d'événements.
+ *  L'enregistrement (api/ponts) reste fondé sur la liste complète : rien de ce qui n'est pas montré n'est modifié. */
+export async function pontsEcran(c: pg.PoolClient, userId: string, mots: string[], discipline = '', max = 12): Promise<PontEcran[]> {
+  const tous = await pontsProposes(c, userId, mots, discipline);
+  if (!tous.length) return [];
+  const uniques = new Map<string, PontPropose>();
+  for (const p of tous) {
+    const k = normaliser(p.equivalent);
+    const deja = uniques.get(k);
+    if (!deja || (p.garde && !deja.garde)) uniques.set(k, p);
+  }
+  const nombres = await nombresPourTermes(c, [...uniques.values()].map(p => p.equivalent));
+  const liste = [...uniques.values()].map(p => ({ ...p, n: nombres.get(p.equivalent) ?? 0 }));
+  const gardes = liste.filter(p => p.garde);
+  const autres = liste.filter(p => !p.garde && p.n > 0).sort((a, b) => b.n - a.n || a.equivalent.localeCompare(b.equivalent));
+  const choisis = [...gardes, ...autres].slice(0, Math.max(max, gardes.length));
+  // Regroupés par sujet de départ, les groupes les plus fournis d'abord ; ordre stable à l'intérieur.
+  const total = new Map<string, number>();
+  for (const p of choisis) total.set(p.mot_source, (total.get(p.mot_source) ?? 0) + p.n);
+  return choisis.sort((a, b) => (total.get(b.mot_source)! - total.get(a.mot_source)!) || a.mot_source.localeCompare(b.mot_source) || b.n - a.n);
 }

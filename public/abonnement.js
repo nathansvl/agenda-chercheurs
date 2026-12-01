@@ -51,12 +51,17 @@
     try {
       const r = await fetch(form.getAttribute('action'), { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' });
       if (!r.ok) throw new Error();
-      const page = await fetch(location.pathname + location.search, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
-      const doc = new DOMParser().parseFromString(await page.text(), 'text/html');
-      const neuf = doc.querySelector('[data-abonnement]');
-      if (!neuf || !zone) throw new Error();
-      zone.innerHTML = neuf.innerHTML;
-      zone.querySelector('[data-premier-lien]')?.focus();
+      // Passe 3 (P3-11) : la section restait sur « Création de ton adresse… » (la page entière était relue, parfois plusieurs
+      // secondes). Le jeton revient dans la réponse : le gabarit de la page est rempli tout de suite.
+      const rep = await r.json().catch(() => ({}));
+      const gab = zone && zone.querySelector('template[data-abonnement-gabarit]');
+      const corps = zone && zone.querySelector('[data-abonnement-corps]');
+      if (!rep.jeton || !/^[A-Za-z0-9_-]+$/.test(rep.jeton) || !gab || !corps) throw new Error();
+      corps.innerHTML = gab.innerHTML.split(gab.dataset.jeton).join(rep.jeton);
+      const intro = zone.querySelector('.ajout-cal-intro');
+      if (intro && intro.dataset.introChoix) intro.textContent = intro.dataset.introChoix;
+      const premier = zone.querySelector('[data-premier-lien]');
+      if (premier) { premier.focus({ preventScroll: true }); premier.scrollIntoView({ block: 'nearest' }); }
       annoncer(zone, action === 'renouveler' ? (zone.querySelector('[data-abonnement-etat]')?.dataset.change || '') : (zone.querySelector('[data-abonnement-etat]')?.dataset.pret || ''));
     } catch {
       HTMLFormElement.prototype.submit.call(form);
@@ -79,3 +84,11 @@ document.addEventListener('change', function (ev) {
     if (x.tagName === 'INPUT') x.value = v; else x.setAttribute('href', v);
   });
 });
+
+// Passe 3 (P3-11, P8) : le panneau s'ouvrait en bas de la colonne, hors de l'écran ; il vient dans la vue à l'ouverture.
+document.addEventListener('toggle', function (ev) {
+  var d = ev.target;
+  if (!d || !d.matches || !d.matches('details.ajout-cal-pli') || !d.open) return;
+  var p = d.querySelector('.ajout-cal-panneau');
+  if (p) requestAnimationFrame(function () { p.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+}, true);

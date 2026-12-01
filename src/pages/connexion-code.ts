@@ -2,6 +2,9 @@
 import type { APIRoute } from 'astro';
 import { autoriserConnexion, ipDe, verifierCode } from '../lib/code-connexion';
 
+// Passe 3 (P3-04) : ouverte directement, l'adresse ramène à l'accueil au lieu d'une page introuvable.
+export const GET: APIRoute = (ctx) => ctx.redirect(ctx.locals.user ? '/agenda' : '/');
+
 export const POST: APIRoute = async (ctx) => {
   const f = await ctx.request.formData();
   const email = String(f.get('email') ?? '').trim().toLowerCase().slice(0, 200);

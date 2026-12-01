@@ -1,0 +1,9 @@
+{
+  "retours.prevenir": "Avisarme por correo cuando se publique la respuesta",
+  "retours.merci_mail": "Recibido, gracias. La respuesta aparecerá aquí, bajo tu mensaje, en general en 48 h, y un correo breve te avisará en cuanto se publique.",
+  "mail.reponse.objet": "Aux aguets: hemos respondido a tu pregunta",
+  "mail.reponse.intro": "Hemos respondido a tu pregunta del {date}.",
+  "mail.reponse.plusieurs": "Hemos respondido a {n} de tus preguntas.",
+  "mail.reponse.lien": "Leer la respuesta",
+  "mail.reponse.pied": "Recibes este correo porque marcaste «Avisarme por correo» al hacer tu pregunta. No habrá otro sobre esta pregunta."
+}

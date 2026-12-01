@@ -29,7 +29,7 @@
   "fiche.tout_agenda": "Back to the whole agenda",
   "fiche.ecarte_marque": "Hidden",
   "fiche.ecartes_n": "Hidden ({n})",
-  "fiche.cacher_ecartes": "Hide hidden events",
+  "fiche.cacher_ecartes": "Back to my calendar",
   "fiche.bandeau_ecartes": "You are seeing only your hidden events. “Put back in my agenda” brings one back.",
   "fiche.ecarte_titre": "Event hidden: “{titre}”.",
   "fiche.ecarte_barre": "Event hidden.",
@@ -37,7 +37,7 @@
   "fiche.ecartes_ailleurs": "Other hidden events ({n}) are in another view:",
   "agenda.ecarte_annoncé": "Event hidden. You will find it under “Hidden” in the menu.",
   "agenda.voir_ecartes": "Also show hidden events",
-  "agenda.cacher_ecartes": "Hide hidden events",
+  "agenda.cacher_ecartes": "Back to my calendar",
   "vide.ecartes": "Events on your topics that you hid: {n}.",
   "profil.eviter_aide": "One word per line. Any event containing one is left out.",
   "profil.eviter_aide_etiquettes": "One word at a time. Any event containing one is left out.",
@@ -71,6 +71,6 @@
   "fiche.masques_titre": "Your hidden events",
   "fiche.masques_vide": "No hidden events.",
   "vide.ajuste_personne": "You now follow this person: their talks will appear in your agenda as soon as they are announced.",
-  "agenda.semaine": "This week, in person, under {h} away",
+  "agenda.semaine": "In the next 7 days, in person, under {h} away",
   "agenda.a_preparer": "Calls and funding, by deadline"
 }

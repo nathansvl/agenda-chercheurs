@@ -1,0 +1,9 @@
+{
+  "retours.prevenir": "Mich per E-Mail benachrichtigen, wenn die Antwort veröffentlicht ist",
+  "retours.merci_mail": "Angekommen, danke. Die Antwort erscheint hier unter deiner Nachricht, meist binnen 48 Std., und eine kurze E-Mail sagt dir Bescheid, sobald sie veröffentlicht ist.",
+  "mail.reponse.objet": "Aux aguets: Wir haben deine Frage beantwortet",
+  "mail.reponse.intro": "Wir haben deine Frage vom {date} beantwortet.",
+  "mail.reponse.plusieurs": "Wir haben {n} deiner Fragen beantwortet.",
+  "mail.reponse.lien": "Antwort lesen",
+  "mail.reponse.pied": "Du erhältst diese E-Mail, weil du beim Stellen deiner Frage „Per E-Mail benachrichtigen“ angekreuzt hast. Zu dieser Frage kommt keine weitere."
+}

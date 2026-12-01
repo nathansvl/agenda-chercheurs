@@ -1,0 +1,41 @@
+---
+// Les boutons Google, Apple, Outlook et l'adresse d'abonnement (F06), sortis d'AjoutCalendrier.astro le 01/12/2026
+// (passe 3 à l'aveugle, P3-11) : le même bloc sert à la page et au gabarit que public/abonnement.js remplit dès la réponse
+// de création, sans relire toute la page (la section restait sur « Création de ton adresse… »).
+import type { liensAgenda } from '../lib/agenda-ics';
+interface Props { liens: ReturnType<typeof liensAgenda>; id: string; retour: string; }
+const { liens, id, retour } = Astro.props;
+const { t } = Astro.locals;
+---
+<fieldset class="choix-ligne cal-contenu" data-cal-contenu>
+  <legend>{t('cal3.contenu')}</legend>
+  <label><input type="radio" name={`contenu-${id}`} value="choix" checked>{t('cal3.choix')}</label>
+  <label><input type="radio" name={`contenu-${id}`} value="tout">{t('cal3.tout')}</label>
+</fieldset>
+<ul class="cal-boutons" role="list">
+  <li>
+    <a class="bouton" href={liens.google} data-choix={liens.google} data-tout={liens.tout.google} rel="noopener" data-premier-lien>{t('service.google_agenda')}</a>
+    <p class="note">{t('fiche.cal_google')}</p>
+  </li>
+  <li>
+    <a class="bouton" href={liens.apple} data-choix={liens.apple} data-tout={liens.tout.apple}>{t('fiche.cal_apple_nom')}</a>
+    <p class="note">{t('fiche.cal_apple')}</p>
+  </li>
+  <li>
+    <a class="bouton" href={liens.outlook} data-choix={liens.outlook} data-tout={liens.tout.outlook} rel="noopener">Outlook</a>
+    <p class="note">{t('fiche.cal_outlook')} <a href={liens.outlookPerso} data-choix={liens.outlookPerso} data-tout={liens.tout.outlookPerso} rel="noopener">Outlook.com</a>.</p>
+  </li>
+</ul>
+<p class="note">{t('fiche.cal_autre')}</p>
+<div class="adresse-agenda">
+  <label class="sr" for={id}>{t('fiche.cal_adresse')}</label>
+  <input id={id} type="text" readonly value={liens.adresse} data-adresse data-choix={liens.adresse} data-tout={liens.tout.adresse}>
+  <button class="bouton discret" type="button" style="margin:0" data-copier={id} data-ok={t('profil.copie')} data-echec={t('fiche.cal_copie_echec')}>{t('profil.copier')}</button>
+</div>
+<p class="etat-copie" role="status" aria-live="polite" data-copie-etat></p>
+<p class="note">{t('fiche.cal_secret')}</p>
+<form method="post" action="/api/abonnement" data-abonnement-form>
+  <input type="hidden" name="action" value="renouveler">
+  <input type="hidden" name="retour" value={retour}>
+  <button class="bouton discret" type="submit" data-confirmer={t('fiche.cal_changer_confirmer')}>{t('fiche.cal_changer')}</button>
+</form>

@@ -29,7 +29,7 @@
   "fiche.tout_agenda": "Revoir tout l'agenda",
   "fiche.ecarte_marque": "Masqué",
   "fiche.ecartes_n": "Masqués ({n})",
-  "fiche.cacher_ecartes": "Cacher les masqués",
+  "fiche.cacher_ecartes": "Revenir à mon agenda",
   "fiche.bandeau_ecartes": "Tu vois seulement tes événements masqués. « Remettre dans mon agenda » en fait revenir un.",
   "fiche.ecarte_titre": "Événement masqué : « {titre} ».",
   "fiche.ecarte_barre": "Événement masqué.",
@@ -37,7 +37,7 @@
   "fiche.ecartes_ailleurs": "D'autres événements masqués ({n}) sont dans une autre vue :",
   "agenda.ecarte_annoncé": "Événement masqué. Tu le retrouveras dans « Masqués », dans le menu.",
   "agenda.voir_ecartes": "Voir aussi les événements masqués",
-  "agenda.cacher_ecartes": "Cacher les événements masqués",
+  "agenda.cacher_ecartes": "Revenir à mon agenda",
   "vide.ecartes": "Événements sur tes sujets que tu as masqués : {n}.",
   "profil.eviter_aide": "Un mot par ligne. Un événement qui en contient un n'apparaît pas.",
   "profil.eviter_aide_etiquettes": "Un mot à la fois. Un événement qui en contient un n'apparaît pas.",
@@ -71,6 +71,6 @@
   "fiche.masques_titre": "Tes événements masqués",
   "fiche.masques_vide": "Aucun événement masqué.",
   "vide.ajuste_personne": "Personne suivie : ses interventions apparaîtront dans ton agenda dès qu'elles seront annoncées.",
-  "agenda.semaine": "Cette semaine, sur place, à moins de {h}",
+  "agenda.semaine": "Dans les 7 prochains jours, sur place, à moins de {h}",
   "agenda.a_preparer": "Appels et financements, par date limite"
 }
