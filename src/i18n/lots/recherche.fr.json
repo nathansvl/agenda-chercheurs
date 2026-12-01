@@ -1,0 +1,7 @@
+{
+  "recherche.ajouter_sujet": "Ajouter « {terme} » à mes sujets",
+  "recherche.suivre": "Suivre {nom}",
+  "recherche.sujet_ajoute": "« {terme} » est ajouté à tes sujets.",
+  "recherche.personne_suivie": "Tu suis {nom}. Ses interventions remontent en tête de ton agenda.",
+  "recherche.en_cours": "Recherche en cours…"
+}
