@@ -97,3 +97,13 @@ jobs:
         if: always()
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # 01/12/2026 : tri par le sens. Empreintes des événements nouveaux ou modifiés et des sujets, par un petit modèle libre
+      # (multilingual-e5-small, ONNX 8 bits) exécuté ici, sans API ; modèle gardé en cache d'un passage à l'autre.
+      - uses: actions/cache@v4
+        if: always()
+        with: { path: hf-cache, key: hf-e5-small-v1 }
+      - name: Empreintes sémantiques (modèle local, gratuit)
+        if: always()
+        continue-on-error: true
+        env: { HF_CACHE: hf-cache }
+        run: npm ci --prefix collecte/empreintes --no-audit --no-fund && node collecte/empreintes/calculer.mjs --minutes 30

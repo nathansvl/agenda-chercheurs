@@ -151,6 +151,8 @@ const extrait = (texte: string, terme: string) => {
   return (a > 0 ? '… ' : '') + texte.slice(a, b).trim() + (b < texte.length ? ' …' : '');
 };
 const ouTrouve = (r: typeof raisonsMot[number]) => {
+  // Tri par le sens : aucun mot commun, l'empreinte du sujet et celle de l'événement sont proches.
+  if (r.ou === 'sens') return t('agenda.trouve.sens');
   if (!r.ou || !r.terme) return '';
   if (r.ou === 'resume') { const x = extrait(e.resume, r.terme); if (x) return t('agenda.trouve_extrait', { extrait: x }); }
   return t(`agenda.trouve.${r.ou}`, { terme: r.terme });
