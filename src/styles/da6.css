@@ -401,14 +401,12 @@ html { scroll-padding-block: 64px; }
   :root:not([data-theme="light"]) #carte .maplibregl-ctrl-icon, :root:not([data-theme="light"]) #carte .maplibregl-ctrl-attrib-button { filter: invert(1); }
   :root:not([data-theme="light"]) #carte .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--carte) 88%, transparent); color: var(--encre); }
   :root:not([data-theme="light"]) #carte .maplibregl-ctrl-attrib a { color: var(--encre); }
-  :root:not([data-theme="light"]) dialog.dialogue-question::backdrop { background: rgb(0 0 0 / .7); }
 }
 :root[data-theme="dark"] #carte .maplibregl-ctrl-group { background: var(--carte); }
 :root[data-theme="dark"] #carte .maplibregl-ctrl-group button + button { border-top-color: var(--filet); }
 :root[data-theme="dark"] #carte .maplibregl-ctrl-icon, :root[data-theme="dark"] #carte .maplibregl-ctrl-attrib-button { filter: invert(1); }
 :root[data-theme="dark"] #carte .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--carte) 88%, transparent); color: var(--encre); }
 :root[data-theme="dark"] #carte .maplibregl-ctrl-attrib a { color: var(--encre); }
-:root[data-theme="dark"] dialog.dialogue-question::backdrop { background: rgb(0 0 0 / .7); }
 
 /* A05 : en contraste renforcé, les bords des champs et des boutons discrets prennent l'encre. */
 @media (prefers-contrast: more) {

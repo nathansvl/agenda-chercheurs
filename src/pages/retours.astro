@@ -8,6 +8,8 @@ if (!user) return Astro.redirect('/');
 const mes = await commeUtilisateur(user.id, async c => (await c.query(`select page, fonction, message, statut, reponse, version, to_char(cree_le at time zone 'Europe/Paris','YYYY-MM-DD') le from retours where user_id = $1 order by cree_le desc`, [user.id])).rows);
 const signales = await commeUtilisateur(user.id, async c => (await c.query(`select lien, note, statut, to_char(cree_le at time zone 'Europe/Paris','YYYY-MM-DD') le from signalements where user_id = $1 order by cree_le desc`, [user.id])).rows);
 const merci = Astro.url.searchParams.has('merci');
+// 02/12/2026 : les réponses présentes sont vues ; la pastille du lien « Mes questions et retours » s'éteint (layouts/Page.astro).
+Astro.cookies.set('aa_retours_vus', String(mes.filter(r => r.reponse).length), { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', secure: Astro.url.protocol === 'https:', httpOnly: true });
 // F05 : les questions posées depuis une fiche gardent leur événement (page « /agenda#e-<id> »).
 const idsEvt = [...new Set(mes.map(r => String(r.page).match(/^\/agenda#e-(.+)$/)?.[1]).filter(Boolean))] as string[];
 const demande = Astro.url.searchParams.get('evenement') ?? '';

@@ -52,6 +52,7 @@
       const presse = b.value === valeur;
       b.setAttribute('aria-pressed', String(presse));
       if (b.dataset.oui) (b.querySelector('.libelle-avis') || b).textContent = presse ? b.dataset.oui : b.dataset.non;
+      if (b.dataset.titreOui) b.title = presse ? b.dataset.titreOui : b.dataset.titreNon;
     }
     const li = form.closest('.evt');
     const marque = li && li.querySelector('.marque-ecarte');
@@ -297,35 +298,6 @@
       else dire(T.erreur || '');
     } finally { marquer(form, false); }
   });
-
-  // ---------- F05 : poser une question depuis la fiche, déjà rattachée à l'événement ----------
-  const dialogue = document.getElementById('dialogue-question');
-  let ouvreur = null;
-  document.addEventListener('click', (ev) => {
-    const lien = ev.target.closest && ev.target.closest('a[data-question-evt]');
-    if (!lien || !dialogue || typeof dialogue.showModal !== 'function') return;
-    ev.preventDefault();
-    ouvreur = lien;
-    dialogue.querySelector('[data-dq-titre]').textContent = lien.dataset.titre || '';
-    dialogue.querySelector('[data-dq-date]').textContent = lien.dataset.date ? '(' + lien.dataset.date + ')' : '';
-    // B7 (30/11/2026) : sans lien http(s), la phrase « voir la source » est cachée (un href="#" lançait l'attente de départ de page).
-    const dqLien = dialogue.querySelector('[data-dq-lien]');
-    const http = /^https?:\/\//i.test(lien.dataset.lien || '');
-    if (http) dqLien.href = lien.dataset.lien; else dqLien.removeAttribute('href');
-    if (dqLien.closest('p')) dqLien.closest('p').hidden = !http;
-    dialogue.querySelector('[data-dq-id]').value = lien.dataset.questionEvt;
-    dialogue.querySelector('.etat').textContent = '';
-    dialogue.querySelector('.dq-suivi').hidden = true;
-    dialogue.showModal();
-    dialogue.querySelector('textarea').focus();
-  });
-  if (dialogue) {
-    dialogue.querySelector('[data-dq-fermer]').addEventListener('click', () => dialogue.close());
-    dialogue.addEventListener('close', () => { if (ouvreur && ouvreur.isConnected) ouvreur.focus(); });
-    dialogue.addEventListener('question-envoyee', () => { dialogue.querySelector('.dq-suivi').hidden = false; });
-    // Un clic sur le fond ferme la boîte.
-    dialogue.addEventListener('click', (ev) => { if (ev.target === dialogue) dialogue.close(); });
-  }
 
   // Le lien « l'ajouter à mon calendrier » ouvre le panneau sur place.
   document.addEventListener('click', (ev) => {
@@ -740,7 +712,7 @@
 
 // Fiche compacte (30/11/2026) : une puce ouvre ou ferme son volet ; la liste peut être rechargée, d'où la délégation.
 document.addEventListener('click', function (ev) {
-  var b = ev.target.closest && ev.target.closest('.evt .puce, .evt .titre-deplier');
+  var b = ev.target.closest && ev.target.closest('.evt button.puce, .evt .titre-deplier');  // 02/12/2026 : l'étiquette jaune (span) n'est pas un bouton, elle ne réagit à rien
   if (!b) return;
   var ouvrir = b.getAttribute('aria-expanded') !== 'true';
   b.setAttribute('aria-expanded', String(ouvrir));

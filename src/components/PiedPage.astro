@@ -87,6 +87,7 @@ const { t, langue, user } = Astro.locals;
         <li><a href="/signaler">{t('nav.signaler')}</a></li>
         <li><a href="/organisateurs">{t('nav.organisateurs')}</a></li>
         <li><a href="/nouveautes">{t('pied.version', { v: VERSION })}</a></li>
+        {user && <li><a href="/retours">{t('nav.retours')}</a></li>}
         {/* R21 (30/11/2026) : déconnexion en POST, un lien d'un autre site ne déconnecte plus. */}
         {user && <li><form class="form-deconnexion" method="post" action="/deconnexion"><button type="submit">{t('nav.deconnexion')}</button></form></li>}
       </ul>

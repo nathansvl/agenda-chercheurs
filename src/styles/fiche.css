@@ -4,7 +4,7 @@
 /* F20 : titres rétablis (h1, h2 pour les mois, h3 pour les fiches), avec l'allure d'avant */
 .mois > h2.titre-mois { font: 700 .875rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--encre);
   margin: 0 0 8px; padding-block-end: 8px; border-block-end: 2px solid var(--encre); }
-.evt .quoi h3.titre-evt { font: 700 1.625rem/1.12 var(--sans); letter-spacing: -.015em; margin: 0; text-wrap: balance; }
+.evt .quoi h3.titre-evt { font: 700 1.625rem/1.12 var(--sans); letter-spacing: -.015em; margin: 0; text-wrap: balance; max-inline-size: 40em; }  /* 02/12/2026 : longueur de lecture gardée dans la liste élargie */
 .evt.fort .quoi h3.titre-evt { font-size: 2rem; }
 .evt .quoi h3.titre-evt a { color: var(--encre); text-decoration: none; }
 .evt .quoi h3.titre-evt a:hover { text-decoration: underline; }
@@ -61,7 +61,6 @@ form.qui { margin: 0; font-weight: 600; line-height: 1.6; }
 .resume-pli details > summary { cursor: pointer; font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; inline-size: max-content; }
 .resume-pli details[open] > summary { margin-block-end: 4px; }
 
-.liens-evt .poser-question { font-weight: 600; }
 
 /* Barre d'outils de l'agenda : filtres, écartés, calendrier */
 .barre-agenda { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-block-end: 8px; }
@@ -112,23 +111,6 @@ details.ajout-cal-pli[open] { flex: 1 1 100%; }
 }
 .plus-loin-indice { margin-block: 8px 24px; }
 
-/* F05 : boîte de question sur un événement */
-dialog.dialogue-question { inline-size: min(560px, calc(100% - 32px)); max-block-size: calc(100% - 32px); max-block-size: calc(100dvh - 16px);
-  overflow: auto; overscroll-behavior: contain; border: 2px solid var(--encre); background: var(--papier); color: var(--encre); padding: 24px; padding-block-end: 0; }
-dialog.dialogue-question::backdrop { background: rgba(0, 0, 0, .45); }
-/* A20 : en paysage sur téléphone, la boîte défile et « Envoyer » et « Fermer » restent visibles en bas. */
-dialog.dialogue-question .dq-actions { position: sticky; inset-block-end: 0; z-index: 1; background: var(--papier); padding-block: 10px 16px; margin-block-end: 0; }
-dialog.dialogue-question .etat:empty, dialog.dialogue-question .dq-suivi[hidden] { margin: 0; }
-@media (max-height: 500px) {
-  dialog.dialogue-question { padding: 14px 18px 0; }
-  dialog.dialogue-question h2 { font-size: 1.25rem; margin-block-end: 6px; }
-  dialog.dialogue-question textarea { min-block-size: 4.5em; }
-}
-dialog.dialogue-question h2 { margin: 0 0 12px; font-size: 1.5rem; }
-dialog.dialogue-question .dq-evt { font-size: 1rem; }
-dialog.dialogue-question label.champ { margin-block-start: 12px; }
-.dq-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
-dialog.dialogue-question .etat { margin: 10px 0 0; font-weight: 600; }
 details.question .qui-repond { margin: 8px 0 12px; }
 /* F05 : statut d'une question bien visible dans « Mes questions et retours » */
 .statut-retour { font: 700 .75rem/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border: 2px solid var(--encre); }
@@ -136,7 +118,6 @@ details.question .qui-repond { margin: 8px 0 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .barre-ecarte { animation: fiche-apparait 220ms cubic-bezier(.3,0,.2,1); }
   .ajout-cal-pli[open] .ajout-cal-panneau { animation: fiche-glisse 320ms cubic-bezier(.3,0,.2,1); }
-  dialog.dialogue-question[open] { animation: fiche-glisse 320ms cubic-bezier(.3,0,.2,1); }
   .nom-suivre[aria-pressed="true"] .pastille { animation: fiche-apparait 220ms cubic-bezier(.3,0,.2,1); }
   .resume-pli details[open] > .resume { animation: fiche-apparait 240ms cubic-bezier(.3,0,.2,1); }
 }
@@ -198,6 +179,9 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
 /* Le picto remplace la coche ajoutée au bouton pressé : un seul signe, qui se remplit. */
 .evt .avis button:has(.ico)::before { content: none !important; }
 .evt .avis button.interesse[aria-pressed="true"] .ico { fill: currentColor; }
+/* 02/12/2026 : bascule de « Masquer », comme l'œil d'un mot de passe. Visible : œil barré, « Masquer » ; masqué : œil ouvert,
+   « Afficher ». Les deux pictos sont dans le bouton, aria-pressed choisit lequel se voit (aucun saut, aucun chargement). */
+.evt .avis button.pas_pour_moi[aria-pressed="true"] .ico-masquer, .evt .avis button.pas_pour_moi:not([aria-pressed="true"]) .ico-afficher { display: none; }
 
 /* Haut de l'agenda (« afficher l'essentiel ») : recherche visible, le reste derrière « Filtres » ; sections vides masquées. */
 .js .barre-agenda { gap: 8px; margin-block: 12px 4px; }
@@ -228,6 +212,19 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
   .js .evt .avis { flex-wrap: wrap; }
   .js .evt .avis button, .js .evt .avis .ajout-evt { min-inline-size: max-content; }
   .js .barre-agenda .recherche-agenda { flex: 0 1 520px; }
+}
+/* 02/12/2026 (Nathan : « beaucoup de marge vide au niveau du corps de la page ») : dès que la liste dépasse 960 px, les
+   actions remontent sur la rangée des puces, ferrées à droite : les infos à gauche, les gestes à droite, une rangée de
+   boutons de moins par fiche, et la largeur gagnée sert au lieu de laisser un vide à droite. Les volets dépliés passent
+   dessous, sur toute la largeur (placement automatique après les trois premières rangées). */
+@media (min-width: 1400px) {
+  .js .evt .quoi { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: center; }
+  .js .evt .quoi > * { grid-column: 1 / -1; }
+  .js .evt .quoi > .tete-evt { grid-row: 1; }
+  .js .evt .quoi > .titre-evt { grid-row: 2; }
+  .js .evt .quoi > .puces { grid-row: 3; grid-column: 1; }
+  .js .evt .quoi > .avis { grid-row: 3; grid-column: 2; margin-block: 8px 2px; flex-wrap: nowrap; max-inline-size: none; }
+  .js .evt .avis button, .js .evt .avis .ajout-evt { flex: none; }
 }
 /* Téléphone : tout se resserre ; « Pas pour moi » se réduit à sa croix (le nom reste lu par les lecteurs d'écran). */
 @media (max-width: 640px) {
@@ -289,11 +286,11 @@ html:not(.js) .titre-deplier .plus { display: none; }
 .liens-evt .bouton-page:hover { background: var(--encre); color: var(--papier); }
 .liens-evt .bouton-page svg.externe { inline-size: 12px; block-size: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
 
-/* Fiche dépliée (30/11/2026) : la page de l'événement en bouton plein, partager et poser une question en boutons discrets de même hauteur. */
+/* Fiche dépliée (30/11/2026) : la page de l'événement en bouton plein, partager en bouton discret de même hauteur. */
 .js .evt .liens-evt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.js .evt .liens-evt .partager-evt, .js .evt .liens-evt .poser-question { display: inline-flex; align-items: center; min-block-size: 40px; padding: 4px 12px;
+.js .evt .liens-evt .partager-evt { display: inline-flex; align-items: center; min-block-size: 40px; padding: 4px 12px;
   border: 2px solid var(--filet); color: var(--encre); font-weight: 600; text-decoration: none; background: transparent; box-sizing: border-box; }
-.js .evt .liens-evt .partager-evt:hover, .js .evt .liens-evt .poser-question:hover { border-color: var(--encre); }
+.js .evt .liens-evt .partager-evt:hover { border-color: var(--encre); }
 
 /* Bascule « Inclure les événements à plus de N h » (30/11/2026, choix de Nathan) : case carrée, comme une case à cocher. */
 .bascule-loin { margin: 4px 0 12px; }
@@ -312,3 +309,9 @@ html:not(.js) .titre-deplier .plus { display: none; }
 .ajout-evt-menu .ajout-evt-note { padding: 8px 14px 6px; min-inline-size: 240px; max-inline-size: 300px; font: 400 .8125rem/1.35 var(--sans); color: var(--gris); white-space: normal; }
 /* T4 : le bouton « Haut de page » ne recouvre plus les boutons de la dernière fiche. */
 @media (max-width: 640px) { #resultats { padding-block-end: 72px; } }
+
+/* 02/12/2026 (Nathan : « le libellé jaune… ressemble à un bouton et quand on clique une ligne blanche s'affiche dessous ») :
+   l'étiquette du sujet ou de la personne est une étiquette, pas un bouton : plus basse, plus petite, sans curseur de lien,
+   jamais de trait ni de changement au survol ou au clic (avis.js ne cible plus que button.puce). */
+.js .evt .puce.puce-pourquoi { min-block-size: 0; padding: 4px 8px; font-size: .75rem; align-self: center; cursor: default; box-shadow: none; user-select: text; }
+.js .evt .puce.puce-pourquoi .ico { inline-size: 13px; block-size: 13px; }

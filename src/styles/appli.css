@@ -8,8 +8,13 @@
    place qui reste, avec la même marge des deux côtés. L'espace venait du `padding-inline-end: 48px` de la grille, posé
    après la colonne de droite alors que celle de gauche touche le bord (mesuré : 48 px à 1680, 1920 et 2560). */
 
-/* Colonne de gauche : 288 à 320 px selon l'écran (repères courants : Gmail 256, Material 360, panneaux de filtres 280 à 320), 01/12/2026, demande de Nathan. */
-.appli { --cote: 48px; --side: clamp(288px, 21vw, 320px); --col: 820px; }
+/* Colonne de gauche : 330 à 368 px (02/12/2026, +15 % à la demande de Nathan ; 288 à 320 auparavant) selon l'écran (repères courants : Gmail 256, Material 360, panneaux de filtres 280 à 320), 01/12/2026, demande de Nathan. */
+.appli { --cote: 48px; --side: clamp(330px, 24vw, 368px); --col: 1040px; }
+/* 02/12/2026 (Nathan : « beaucoup de marge vide au niveau du corps de la page ») : la liste passe de 820 px à 1040 px au plus
+   (1120 px au-delà de 1800 px d'écran) ; sous ces largeurs elle prend toute la place entre la colonne et la marge de 48 px.
+   Part d'écran vide mesurée (hors colonne de gauche) : 1280 10,2 % vers 7,5 % ; 1440 19,1 % vers 6,7 % ; 1680 29,3 % vers
+   16,2 % ; 1920 38,1 % vers 22,0 %. Les titres des fiches restent bornés à 40em (environ 80 signes), les volets à 72ch. */
+@media (min-width: 1800px) { .appli { --col: 1120px; } }
 .appli svg { flex: none; }
 .bandeau-appli, .panneau-tete, .panneau-pied, .sujets-rangee, .types-rangee { display: none; }
 
@@ -95,6 +100,13 @@
 .panneau-mail .ico { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
 .panneau-mail a { margin-inline-start: auto; font-weight: 600; color: var(--encre); }
 
+/* 02/12/2026 : « Mes questions et retours » en lien discret au-dessus de la langue et du thème ; pastille si réponse non vue. */
+.panneau-retours { margin: 16px 0 8px; }
+.panneau-retours .lien-retours { display: inline-flex; align-items: center; gap: 8px; min-block-size: 32px; padding: 4px 8px; font: 400 .875rem/1.2 var(--sans); color: var(--encre); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--filet); }
+.panneau-retours .lien-retours:hover { text-decoration-color: currentColor; }
+.panneau-retours .lien-retours[aria-current="page"] { font-weight: 700; text-decoration-color: currentColor; }
+.panneau-retours .pastille-nouveau { inline-size: 8px; block-size: 8px; background: var(--t-seminaire, #d62b2b); flex: none; }
+.tiroir .panneau-retours .lien-retours { min-block-size: 44px; }
 .panneau-outils { display: flex; align-items: center; gap: 8px; margin: 0; padding-block-start: 12px; border-block-start: 1px solid var(--filet); }
 
 /* Rubriques repliables : le titre est le bouton (chevron à droite) ; repliée, la rubrique garde son choix en cours à côté du titre. */
@@ -136,8 +148,11 @@ html:not(.aa-js) .bouton-menu { display: none; }
   /* Deux pistes seulement : la colonne, puis la place qui reste, où la liste est centrée avec la même marge des deux côtés
      (plus aucune marge propre au bord droit). */
   .appli { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); column-gap: 0; align-items: start; }
-  .appli > .panneau { grid-column: 1; grid-row: 1; position: sticky; inset-block-start: 0; block-size: 100vh; box-sizing: border-box; overflow-y: auto;
-    padding: 20px 20px; border-inline-end: 1px solid var(--filet); background: var(--papier); scrollbar-width: thin; }
+  /* 02/12/2026 (Nathan : « que sur ordi la side barre de gauche n'ait jamais de barre de scroll ») : la colonne n'a plus sa
+     propre zone de défilement. Elle colle en haut quand elle tient dans l'écran ; plus haute que l'écran, elle défile avec la
+     page puis colle par le bas (public/colonne.js pose --panneau-haut, décalage négatif = hauteur de l'écran moins la sienne). */
+  .appli > .panneau { grid-column: 1; grid-row: 1; position: sticky; inset-block-start: var(--panneau-haut, 0px); min-block-size: 100vh; box-sizing: border-box; overflow: visible;
+    padding: 20px 20px; border-inline-end: 1px solid var(--filet); background: var(--papier); }
   .appli > .panneau .panneau-defile { min-block-size: 100%; }
   .appli > .panneau .panneau-outils { margin-block-start: auto; }
   .colonne-principale { grid-column: 2; grid-row: 1; justify-self: center; inline-size: 100%; box-sizing: border-box;

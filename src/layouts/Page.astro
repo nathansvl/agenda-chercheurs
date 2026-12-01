@@ -10,18 +10,30 @@ import MarqueSite from '../components/MarqueSite.astro';
 import OutilsTete from '../components/OutilsTete.astro';
 import PiedPage from '../components/PiedPage.astro';
 import { NOM } from '../lib/marque';
+import { commeUtilisateur } from '../lib/db';
 
 interface Props { titre?: string; courant?: string; }
 const { titre, courant } = Astro.props;
 const { t, langue, user } = Astro.locals;
 const chemin = Astro.url.pathname;
 const nav = user
-  ? [['/agenda', t('nav.agenda')], ['/reglages', t('nav.reglages')], ['/retours', t('nav.retours')]]
+  ? [['/agenda', t('nav.agenda')], ['/reglages', t('nav.reglages')]]
   : [['/comment-ca-marche', t('nav.comment')], ['/qui-est-derriere', t('nav.qui')]];
 // Mise en page d'application (30/11/2026, choix L2 et L5 à L7 de Nathan) : sur l'agenda, les réglages et « Mes questions »,
 // une seule colonne à gauche porte la marque, la navigation, les filtres de la page, la langue et le thème, sans en-tête ;
 // sous 1100 px, la même colonne s'ouvre en tiroir par le bouton « Menu » (public/menu.js). Les pages publiques gardent l'en-tête.
 const appli = !!user && ['/agenda', '/reglages', '/retours'].includes(courant ?? chemin);
+// 02/12/2026 (Nathan : « on réserve le main menu aux fonctionnalités et parties importantes du site ») : « Mes questions et
+// retours » quitte la navigation principale pour un lien discret en bas de la colonne (et dans le pied de page), marqué
+// seulement s'il y a une réponse pas encore vue. « Vue » = nombre de réponses présent au dernier passage sur /retours (cookie
+// aa_retours_vus posé par cette page) ; une requête de comptage par page, sans effet si la base ne répond pas.
+let reponseNonLue = false;
+if (appli && user) {
+  try {
+    const n = await commeUtilisateur(user.id, async c => (await c.query(`select count(*)::int n from retours where user_id = $1 and reponse <> ''`, [user.id])).rows[0]?.n ?? 0);
+    reponseNonLue = n > Number(Astro.cookies.get('aa_retours_vus')?.value ?? 0);
+  } catch { reponseNonLue = false; }
+}
 // Nombre de filtres actifs rangés dans le panneau (posé par la page) : affiché sur le bouton « Menu » du téléphone.
 const badgeMenu = Number((Astro.locals as any).filtresPanneau ?? 0);
 const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('menu.actifs_1') : t('menu.actifs_n', { n: badgeMenu });
@@ -79,6 +91,7 @@ const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('me
             {nav.map(([href, label]) => <a href={href} aria-current={(courant ?? chemin) === href ? 'page' : undefined}>{label}</a>)}
           </nav>
           <slot name="panneau" />
+          <p class="panneau-retours"><a href="/retours" class="lien-retours" aria-current={(courant ?? chemin) === '/retours' ? 'page' : undefined}>{t('nav.retours')}{reponseNonLue && <><span class="pastille-nouveau" aria-hidden="true"></span><span class="sr">{t('nav.retours_nouveau')}</span></>}</a></p>
           <div class="outils-tete panneau-outils"><OutilsTete /></div>
         </div>
         <slot name="panneau-pied" />

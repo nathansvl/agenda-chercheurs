@@ -221,3 +221,10 @@
     .observe(panneau, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-current', 'aria-checked', 'hidden'] });
   dessiner(); resumes();
 })();
+
+// 02/12/2026 : colonne sans barre de défilement. Plus haute que l'écran, elle colle par le bas : décalage = écran - colonne.
+(() => {
+  const p = document.querySelector('.appli > .panneau'); if (!p || !window.ResizeObserver) return;
+  const caler = () => { const d = Math.min(0, window.innerHeight - p.offsetHeight); p.style.setProperty('--panneau-haut', d + 'px'); };
+  new ResizeObserver(caler).observe(p); addEventListener('resize', caler, { passive: true }); caler();
+})();
