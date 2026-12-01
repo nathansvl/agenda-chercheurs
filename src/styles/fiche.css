@@ -222,6 +222,10 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
   .js .evt .avis { max-inline-size: 520px; }
   .js .evt .avis button { flex: 1 1 0; }
   .js .evt .avis button.pas_pour_moi { flex: 0 1 auto; }
+  /* T1, T2 : dans la vue des masqués, « Remettre dans mon agenda » écrasait « Enregistrer » (texte sur l'icône) ; aucun
+     bouton ne descend sous la largeur de son texte, la rangée passe à la ligne s'il le faut. */
+  .js .evt .avis { flex-wrap: wrap; }
+  .js .evt .avis button, .js .evt .avis .ajout-evt { min-inline-size: max-content; }
   .js .barre-agenda .recherche-agenda { flex: 0 1 520px; }
 }
 /* Téléphone : tout se resserre ; « Pas pour moi » se réduit à sa croix (le nom reste lu par les lecteurs d'écran). */
@@ -234,8 +238,8 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
   .js .evt .quoi h3.titre-evt, .js .evt.fort .quoi h3.titre-evt { font-size: 1.0625rem; line-height: 1.2; }
   .js .evt .tete-evt .type-evt { font-size: .625rem; padding: 2px 5px; }
   .js .evt .avis button { min-height: 40px; font-size: .75rem; padding: 3px 6px; }
-  .js .evt .avis button.pas_pour_moi { flex: 0 0 44px; padding: 0; }
-  .js .evt .avis button.pas_pour_moi .libelle-avis { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Tests à l'aveugle du 01/12/2026 (T4) : l'œil fermé seul se touchait « au hasard » ; il garde son mot, « Masquer ». */
+  .js .evt .avis button.pas_pour_moi { flex: 0 1 auto; padding: 3px 8px; }
   .js main h1 { font-size: 1.75rem; margin-block-end: 12px; }
   .js .vues-nav .vues { display: flex; gap: 4px; }
   .js .vues-nav .vues li { flex: 1 1 auto; }
@@ -302,3 +306,8 @@ html:not(.js) .titre-deplier .plus { display: none; }
 
 /* Tests à l'aveugle du 01/12/2026 : où le sujet a été trouvé (passage du résumé ou mots-clés de l'annonce). */
 .pourquoi.trouve { color: var(--gris); margin-block-start: 4px; }
+
+/* Séminaire en plusieurs séances : ce que reçoit chaque calendrier (tests à l'aveugle du 01/12/2026, T1). */
+.ajout-evt-menu .ajout-evt-note { padding: 8px 14px 6px; min-inline-size: 240px; max-inline-size: 300px; font: 400 .8125rem/1.35 var(--sans); color: var(--gris); white-space: normal; }
+/* T4 : le bouton « Haut de page » ne recouvre plus les boutons de la dernière fiche. */
+@media (max-width: 640px) { #resultats { padding-block-end: 72px; } }

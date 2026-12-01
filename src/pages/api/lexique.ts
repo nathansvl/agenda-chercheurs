@@ -3,6 +3,9 @@
 // Aucun profil n'est lu.
 import type { APIRoute } from 'astro';
 import lexique from '../../data/lexique.json';
+// Champs entiers de chaque discipline absents des sources ouvertes en français (tests à l'aveugle du 01/12/2026 :
+// « sociologie des organisations », « formation des enseignants », « droit de la consommation »…), écrits à la main.
+import champs from '../../data/lexique-champs.json';
 import { commeUtilisateur } from '../../lib/db';
 import { normaliser } from '../../lib/tri';
 
@@ -26,7 +29,8 @@ let index: { domaines: Terme[]; sujets: Terme[] } | null = null;
 function indexer() {
   if (index) return index;
   const f = (liste: Brut[]) => liste.map(e => ({ t: e[0], l: e[1], p: e[2], b: cleRapide(e), k: e[3] }));
-  index = { domaines: f(lexique.domaines as unknown as Brut[]), sujets: f(lexique.sujets as unknown as Brut[]) };
+  index = { domaines: f([...(champs.domaines as unknown as Brut[]), ...(lexique.domaines as unknown as Brut[])]),
+    sujets: f([...(champs.sujets as unknown as Brut[]), ...(lexique.sujets as unknown as Brut[])]) };
   return index;
 }
 const cleComplete = (x: Terme) => { if (x.k === undefined) x.k = normaliser(x.t); return x.k; };

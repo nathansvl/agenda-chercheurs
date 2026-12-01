@@ -131,8 +131,9 @@
       saisi = true;
       rendre();
       dire(fmt(T.retire, { x: v }));
-      var boutons = ul.querySelectorAll('.etq-retirer');
-      (boutons[Math.min(i, boutons.length - 1)] || input).focus();
+      // Tests à l'aveugle du 01/12/2026 (T5) : le focus passait sur la croix de la pastille voisine, et la frappe qui
+      // suivait (une espace) la retirait aussi, sans annulation. Il revient dans le champ de saisie.
+      input.focus();
       quandChange();
     }
     function vider() { var v = input.value; input.value = ''; return ajouter(v, false); }
@@ -334,7 +335,8 @@
     var modifie = false, envoi = false;
     var tmC, ctrl, coord = null;
 
-    function marquer() { if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
+    function marquer() { form.__modifie = true; if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
+    form.__preparer = function () { Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); }); };
     function changement() { marquer(); planifier(); }
     form.querySelectorAll('.champ-etiquettes').forEach(function (div) { champs[div.getAttribute('data-champ')] = etiquettes(div, T, changement); });
     // Une saisie retrouvée (rechargement, retour arrière) compte comme une modification non enregistrée.
@@ -366,7 +368,7 @@
             j.choix.forEach(function (x) {
               var b = el('button', '', x.libelle); b.type = 'button';
               b.addEventListener('click', function () {
-                depart.value = x.libelle; dernierLieu = x.libelle; coord = { lat: x.lat, lon: x.lon, libelle: x.libelle };
+                depart.value = x.libelle; dernierLieu = x.libelle; coord = { lat: x.lat, lon: x.lon, libelle: x.libelle }; try { sessionStorage.setItem(cleDepart, JSON.stringify({ base: baseDepart, v: x.libelle })); } catch (e) {}
                 viderChoix(); etatDepart.textContent = fmt(T.lieu_retenu, { lieu: x.libelle }); planifier(); marquer();
                 anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
               });
@@ -383,7 +385,17 @@
           else etatDepart.textContent = T.lieu_introuvable;
         }).catch(function (e) { if (!e || e.name !== 'AbortError') etatDepart.textContent = ''; });
       };
-      depart.addEventListener('input', function () { clearTimeout(tmL); coord = null; tmL = setTimeout(chercher, 900); });
+      // Tests à l'aveugle du 01/12/2026 (T2, T3) : un rechargement effaçait la commune tapée (les pastilles, elles, étaient
+      // gardées). Même brouillon d'onglet que les pastilles, abandonné si la valeur enregistrée a changé entre-temps.
+      var cleDepart = 'aux-aguets-saisie:' + location.pathname + ':depart', baseDepart = depart.value;
+      try {
+        var bd = JSON.parse(sessionStorage.getItem(cleDepart) || 'null');
+        if (bd && bd.base === baseDepart && bd.v && bd.v !== depart.value) { depart.value = bd.v; dernierLieu = ''; setTimeout(function () { marquer(); chercher(); }, 0); }
+        else if (bd) sessionStorage.removeItem(cleDepart);
+      } catch (e) {}
+      form.addEventListener('submit', function () { try { sessionStorage.removeItem(cleDepart); } catch (e) {} });
+      depart.addEventListener('input', function () { clearTimeout(tmL); coord = null; tmL = setTimeout(chercher, 900);
+        try { sessionStorage.setItem(cleDepart, JSON.stringify({ base: baseDepart, v: depart.value })); } catch (e) {} });
       // Envoi pendant qu'un choix de commune attend : on ne retient rien à la place de la personne.
       form.addEventListener('submit', function (e) {
         if (!choixLieu) return;
@@ -443,6 +455,28 @@
 
     form.addEventListener('submit', function (e) {
       if (envoi) { e.preventDefault(); return; }
+      // Tests à l'aveugle du 01/12/2026 (T1 à T5) : dans les réglages, un bouton par rubrique, et une rubrique modifiée
+      // mais pas enregistrée était perdue sans un mot en en enregistrant une autre. Les autres rubriques modifiées
+      // partent d'abord (dans l'ordre de la page), puis celle-ci, comme avant.
+      var autres = [].slice.call(document.querySelectorAll('form[data-profil]')).filter(function (f) { return f !== form && f.__modifie; });
+      if (autres.length && !e.defaultPrevented) {
+        e.preventDefault();
+        var b0 = form.querySelector('button[type=submit]');
+        if (b0) { b0.style.minInlineSize = b0.offsetWidth + 'px'; b0.setAttribute('aria-busy', 'true'); b0.textContent = T.enregistrement; }
+        envoi = true;
+        autres.reduce(function (p, f) {
+          return p.then(function () {
+            if (f.__preparer) f.__preparer();
+            return fetch(f.getAttribute('action') || location.pathname, { method: 'POST', body: new FormData(f), credentials: 'same-origin' })
+              .then(function () { f.__modifie = false; });
+          });
+        }, Promise.resolve()).catch(function () {}).then(function () {
+          envoi = false; form.__preparer();
+          HTMLFormElement.prototype.submit.call(form);
+        });
+        return;
+      }
+      form.__modifie = false;
       Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); });
       clearTimeout(tmC); if (ctrl) ctrl.abort();
       envoi = true;
@@ -450,6 +484,14 @@
       if (b) { b.style.minInlineSize = b.offsetWidth + 'px'; b.setAttribute('aria-busy', 'true'); b.textContent = T.enregistrement; }
       if (etat) etat.textContent = T.enregistrement;
     });
+    // Quitter les réglages avec une rubrique modifiée et pas enregistrée : le navigateur demande confirmation.
+    if (document.documentElement.dataset.page === '/reglages' && !window.__gardeReglages) {
+      window.__gardeReglages = true;
+      window.addEventListener('beforeunload', function (e) {
+        var sale = [].slice.call(document.querySelectorAll('form[data-profil]')).some(function (f) { return f.__modifie; });
+        if (sale) { e.preventDefault(); e.returnValue = ''; }
+      });
+    }
     // Retour arrière du navigateur (page restaurée depuis le cache) : le bouton redevient utilisable.
     window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
   });

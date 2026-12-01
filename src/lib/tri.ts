@@ -463,6 +463,25 @@ export function rechercher(d: Donnees, p: Profil, q: string, opts: OptionsRecher
   }
   return res.sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, max);
 }
+/** Événements enregistrés (signet), tous à venir, quels que soient le trajet, les filtres et les réglages (tests à
+ *  l'aveugle du 01/12/2026 : « il y a Écartés dans la colonne mais pas Enregistrés »). Un événement déjà classé garde
+ *  ses raisons et son trajet ; un autre (sorti des sujets depuis, ou masqué par un réglage) est repris tel quel. */
+export function enregistres(d: Donnees, p: Profil, classes: Trie[]): Trie[] {
+  const parId = new Map(classes.map(e => [e.id, e]));
+  const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
+  const ajd = aujourdhui();
+  const res: Trie[] = [];
+  for (const { e } of d.prep) {
+    const a = d.avis.get(e.id);
+    if (a !== 'interesse' && a !== 'jyvais') continue;
+    const deja = parId.get(e.id);
+    if (deja) { res.push(deja); continue; }
+    const { minutes, minutesMax } = trajetDe(d, p, e, depart);
+    const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
+    res.push({ ...e, score: 0, raisons: [], minutes, minutesMax, zone: 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: a, prochaine });
+  }
+  return res.sort((x, y) => x.prochaine.localeCompare(y.prochaine));
+}
 /** Classe les événements. En mode « relâché », rien n'est retiré pour le type, le format, la gratuité, l'écart ou la
  *  distance : chaque événement porte alors les motifs qui l'auraient masqué (agenda jamais vide, compteurs justes). */
 export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options = {}, generalConnu?: Map<string, boolean>): Trie[] {

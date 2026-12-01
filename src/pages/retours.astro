@@ -5,8 +5,8 @@ import { commeUtilisateur } from '../lib/db';
 import { dateLongue } from '../i18n';
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
-const mes = await commeUtilisateur(user.id, async c => (await c.query(`select page, fonction, message, statut, reponse, version, to_char(cree_le,'YYYY-MM-DD') le from retours where user_id = $1 order by cree_le desc`, [user.id])).rows);
-const signales = await commeUtilisateur(user.id, async c => (await c.query(`select lien, note, statut, to_char(cree_le,'YYYY-MM-DD') le from signalements where user_id = $1 order by cree_le desc`, [user.id])).rows);
+const mes = await commeUtilisateur(user.id, async c => (await c.query(`select page, fonction, message, statut, reponse, version, to_char(cree_le at time zone 'Europe/Paris','YYYY-MM-DD') le from retours where user_id = $1 order by cree_le desc`, [user.id])).rows);
+const signales = await commeUtilisateur(user.id, async c => (await c.query(`select lien, note, statut, to_char(cree_le at time zone 'Europe/Paris','YYYY-MM-DD') le from signalements where user_id = $1 order by cree_le desc`, [user.id])).rows);
 const merci = Astro.url.searchParams.has('merci');
 // F05 : les questions posées depuis une fiche gardent leur événement (page « /agenda#e-<id> »).
 const idsEvt = [...new Set(mes.map(r => String(r.page).match(/^\/agenda#e-(.+)$/)?.[1]).filter(Boolean))] as string[];
@@ -18,7 +18,9 @@ const evtDemande = demande ? evts.get(demande) ?? null : null;
 <Page titre={t('retours.titre')} courant="/retours">
   <h1>{t('retours.titre')}</h1>
   <p class="note">{t('retours.qui_repond')}</p>
-  {merci && <p class="message ok" role="status">{t('aide.merci')}</p>}
+  {/* Tests à l'aveugle du 01/12/2026 (T1, T4, T5) : l'accusé renvoyait vers la page où l'on est déjà, et ne disait pas
+      si la réponse arrive par mail ; elle s'affiche ici, sous le message (aucun mail n'est envoyé). Date de Paris. */}
+  {merci && <p class="message ok" role="status">{t('aide.merci_ici')}</p>}
   <form method="post" action="/api/retour">
     <input type="hidden" name="page" value="/retours">
     <input type="hidden" name="fonction" value="general">

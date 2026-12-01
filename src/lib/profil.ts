@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { commeUtilisateur } from './db';
 import { chercherLieu } from './lieux';
 import { etiqueterSujets } from './ia';
-import { normaliser } from './tri';
+import { normaliser, memeNom, nomTropVague } from './tri';
 import { disciplinesDe } from './ponts';
 import { LANGUES } from '../i18n';
 import { waitUntil } from '@vercel/functions';
@@ -147,6 +147,20 @@ export async function ajouterSujet(userId: string, mot: string) {
   });
   enFond(etiqueterNouveauxSujets(userId));
   return true;
+}
+
+/** Suit une personne depuis le champ « Ajouter » de l'agenda (tests à l'aveugle du 01/12/2026) : mêmes règles que le
+ *  bouton Suivre d'une fiche (nom assez précis, 40 personnes au plus, jamais deux fois le même nom). */
+export async function suivrePersonne(userId: string, nom: string) {
+  const n0 = nom.trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (n0.length < 4 || nomTropVague(n0)) return false;
+  return commeUtilisateur(userId, async c => {
+    const deja = (await c.query(`select nom from personnes where user_id = $1 and sens = 'suivre'`, [userId])).rows.map(r => r.nom as string);
+    if (deja.some(x => memeNom(x, n0))) return true;
+    if (deja.length >= 40) return false;
+    await c.query(`insert into personnes (user_id, nom, sens) values ($1, $2, 'suivre') on conflict do nothing`, [userId, n0]);
+    return true;
+  });
 }
 
 /** Ajuste un réglage depuis l'agenda vide (F01) : trajet habituel, types cochés, format préféré. */

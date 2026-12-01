@@ -142,6 +142,15 @@ export function fourchette(km: number, minutes: number): [number, number] | null
 
 /** Durée lisible dans la langue affichée (A44) : « 5 h 45 » en français, « 5 hr 45 min » en anglais, « 5 Std. 45 Min. » en allemand.
  *  Sans traducteur, la notation française. */
+/** Temps de trajet affiché (tests à l'aveugle du 01/12/2026, T1 et T3 : Turin « 1 h 35 » sur la fiche, « ≈ 2 h 45 » sur
+ *  l'écran d'analyse, une fourchette sur la carte). Une seule valeur partout : celle qui classe l'événement, c'est-à-dire
+ *  le haut de la fourchette quand le temps n'est qu'estimé (hors réseau SNCF), précédé de « ≈ ». */
+export function dureeTrajet(minutes: number | null | undefined, minutesMax: number | null | undefined, t?: (cle: string, vars?: Record<string, string | number>) => string) {
+  const m = minutesMax ?? minutes;
+  if (m == null) return '';
+  return (minutesMax != null ? '≈ ' : '') + dureeLisible(m, t);
+}
+
 export function dureeLisible(min: number, t?: (cle: string, vars?: Record<string, string | number>) => string) {
   const h = Math.floor(min / 60), m = min % 60;
   const fr = min < 60 ? `${min} min` : m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;

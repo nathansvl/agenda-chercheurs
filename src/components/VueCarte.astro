@@ -8,7 +8,7 @@ import type { Trie } from '../lib/tri';
 import type { Profil } from '../lib/profil';
 import { garesAtteignables, normaliser } from '../lib/tri';
 import { commeUtilisateur } from '../lib/db';
-import { dureeLisible } from '../lib/lieux';
+import { dureeLisible, dureeTrajet } from '../lib/lieux';
 import { dateLongue, jourMois } from '../i18n';
 
 interface Props { evenements: Trie[]; profil: Profil; }
@@ -63,7 +63,8 @@ const periode = (du: string, au: string) => {
   a.jour = String(Number(a.jour)); b.jour = String(Number(b.jour));
   return a.mois === b.mois ? t('carte2.periode_meme_mois', { de: a.jour, a: b.jour, mois: b.mois }) : t('carte2.periode', { de: `${a.jour} ${a.mois}`, a: `${b.jour} ${b.mois}` });
 };
-const duree = (v: { minutes: number | null; minutesMax: number | null }) => v.minutes == null ? '' : v.minutesMax ? t('agenda.trajet_fourchette', { min: dureeLisible(v.minutes, t), max: dureeLisible(v.minutesMax, t) }) : dureeLisible(v.minutes, t);
+// Tests à l'aveugle du 01/12/2026 (T3) : une seule durée partout, celle qui classe (dureeTrajet, lib/lieux.ts).
+const duree = (v: { minutes: number | null; minutesMax: number | null }) => dureeTrajet(v.minutes, v.minutesMax, t);
 const trajetDe = (v: { minutes: number | null; minutesMax: number | null }) => v.minutes == null ? '' : v.minutesMax ? duree(v) : t(train ? 'carte2.en_train' : 'carte2.en_voiture', { duree: dureeLisible(v.minutes, t) });
 
 // Gares atteignables (train seulement) : le vrai dessin des temps de trajet.
@@ -72,7 +73,7 @@ const gares = aDepart && train && user
   : [];
 
 const pourCarte = surCarte.map(v => ({
-  nom: v.nom, lat: v.lat, lon: v.lon, bande: v.bande, n: v.evts.length, trajet: v.minutesMax ? `${dureeLisible(v.minutes!, t)}-${dureeLisible(v.minutesMax, t)}` : v.minutes != null ? dureeLisible(v.minutes, t) : '',
+  nom: v.nom, lat: v.lat, lon: v.lon, bande: v.bande, n: v.evts.length, trajet: dureeTrajet(v.minutes, v.minutesMax, t),
   jyvais: v.evts.some(e => e.avis === 'jyvais'),
   evts: v.evts.slice(0, 12).map(e => ({ titre: e.titre, date: dateLongue(langue, e.prochaine), href: lien(e), visio: e.visio === true })),
   plus: Math.max(0, v.evts.length - 12),

@@ -31,6 +31,11 @@ const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('me
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Pas de page « en miniature » ni à moitié vide entre deux écrans (test à l'aveugle T4, 01/12/2026) : la page arrive en
+       flux (en-tête d'abord, contenu après la lecture de la base) et le téléphone peignait l'en-tête seul, parfois avant
+       d'avoir appliqué la largeur de l'écran. Rien n'est peint avant le pied de page : l'écran précédent reste affiché
+       (voilé par mouvement.js) jusqu'à ce que la nouvelle page soit entière. Navigateurs sans `blocking` : sans effet. -->
+  <link rel="expect" href="#pied" blocking="render">
   <title>{titre ? `${titre}, ${NOM}` : NOM}</title>
   <meta name="description" content={t('meta.description')}>
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
