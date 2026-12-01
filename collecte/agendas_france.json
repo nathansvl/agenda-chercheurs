@@ -1,0 +1,129 @@
+[
+ {
+  "nom": "CERCRID (UJM), agenda",
+  "url": "https://cercrid.univ-st-etienne.fr/_plugins/web/cercrid/fr/filter/events/rss.xml",
+  "listes": [
+   "https://cercrid.univ-st-etienne.fr/fr/tout-l-agenda.html"
+  ],
+  "motif": "cercrid\\.univ-st-etienne\\.fr/fr/tout-l-agenda/.+\\.html",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Université Jean Monnet Saint-Étienne, tous les événements",
+  "url": "https://www.univ-st-etienne.fr/_plugins/web/ujm/fr/filter/events/rss.xml",
+  "listes": [
+   "https://www.univ-st-etienne.fr/fr/tout-l-agenda.html"
+  ],
+  "motif": "www\\.univ-st-etienne\\.fr/fr/.+\\.html",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "IHRIM Saint-Étienne (UJM), agenda",
+  "url": "https://www.univ-st-etienne.fr/fr/ihrim/agenda.html",
+  "motif": "univ-st-etienne\\.fr/fr/ihrim/agenda/.+\\.html",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "ECLLA (UJM), agenda",
+  "url": "https://eclla.univ-st-etienne.fr/_plugins/web/eccla/fr/filter/events/rss.xml",
+  "listes": [
+   "https://eclla.univ-st-etienne.fr/fr/tout-l-agenda.html"
+  ],
+  "motif": "eclla\\.univ-st-etienne\\.fr/fr/.+\\.html",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "GATE Lyon Saint-Étienne (UJM), agenda",
+  "url": "https://www.univ-st-etienne.fr/fr/gate-lse/actualites-agenda.html",
+  "motif": "univ-st-etienne\\.fr/fr/gate-lse/actualites-agenda/.+\\.html",
+  "ville": "Saint-Étienne",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Centre Max Weber (Lyon, Saint-Étienne)",
+  "url": "https://centre-max-weber.fr/spip.php?page=rss",
+  "motif": "centre-max-weber\\.fr/[A-Z][\\w-]+$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "MSH Lyon Saint-Étienne, agenda",
+  "url": "https://www.msh-lse.fr/feed/",
+  "motif": "msh-lse\\.fr/(?!agenda/?$|feed|category|tag|author|wp-|actualites/?$|contact|equipe)[\\w-]+/?$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "Sciences Po Lyon, agenda",
+  "url": "https://www.sciencespo-lyon.fr/agenda/",
+  "listes": [
+   "https://www.sciencespo-lyon.fr/feed/?post_type=mec-events"
+  ],
+  "motif": "sciencespo-lyon\\.fr/evenement/[\\w-]+/?$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr"
+ },
+ {
+  "nom": "LARHRA, agenda",
+  "url": "https://larhra.fr/agenda/",
+  "motif": "larhra\\.fr/agenda/[\\w-]+/$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "listes": [
+   "https://larhra.fr/wp-json/wp/v2/event?per_page=60&orderby=date&order=desc&_fields=link"
+  ],
+  "max": 90
+ },
+ {
+  "nom": "Triangle (ENS de Lyon)",
+  "url": "https://triangle.ens-lyon.fr/spip.php?page=backend",
+  "motif": "triangle\\.ens-lyon\\.fr/spip\\.php\\?article\\d+$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr",
+  "max": 120
+ }
+]
