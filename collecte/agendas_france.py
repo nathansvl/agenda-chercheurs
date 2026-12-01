@@ -31,7 +31,10 @@ EXCLU_AVANT = re.compile(r'(?i)(publi[ée]e?|mis[e]? à jour|modifi[ée]e?|date 
 LIMITE = re.compile(r'(?i)(?:date limite|deadline|avant le|jusqu.au|au plus tard le|propositions?.{0,40}?le)\s*(?:de\s+\w+\s*)?:?\s*(?:le\s+)?' + JOUR + r'(\d{1,2})(?:er)?\s+' + NOM_MOIS + r'\s+(20\d\d)')
 APPEL = re.compile(r"(?i)appels? (?:à|a) (?:communications?|contributions?|propositions?|articles?|candidatures?|posters?)|call for (?:papers|proposals|abstracts)")
 # Titre de rubrique pris pour un titre, ou annonce pratique : pas un événement.
-NON_EVENEMENT = re.compile(r"(?i)^\s*(agenda|événements?|evenements?|actualités?|manifestations)\b.{0,30}$|fermeture (du|des|de l)|congés|vacances (universitaires|de)|^\s*\[[^\]]*\]\s*$")
+NON_EVENEMENT = re.compile(r"(?i)^\s*(agenda|événements?|evenements?|actualités?|manifestations)\b.{0,30}$|fermeture (du|des|de l|hivernale|estivale|annuelle|exceptionnelle)|congés|vacances (universitaires|de)|^\s*\[[^\]]*\]\s*$"
+                           r"|^\s*appels? (?:à|a) (?:communications?|contributions?|projets?|candidatures?)\s*$")
+GENERIQUE = re.compile(r"(?i)^\s*(agenda|événements?|évènements?|evenements?|actualités?|manifestations|page d.accueil|accueil|"
+                       r"cherche[rz]? (un|une|dans).*|rechercher?.{0,30}|menu|navigation)\s*$")
 CP_VILLE = re.compile(r'\b(\d{2})\s?(\d{3})\s+([A-ZÉÈ][\wÀ-ÿ\'’ -]{1,40}?)(?:\s+(?:cedex|CEDEX)\b.*)?(?=\s*(?:$|[,|.<(]|\d))')
 
 
@@ -44,8 +47,8 @@ def _date(a, m, j):
     except Exception: return None
 
 
-def _texte(h):
-    h = re.sub(r'(?is)<(script|style|noscript|svg|nav|footer|header)\b.*?</\1>', ' ', h)
+def _texte(h, entete=False):
+    h = re.sub(r'(?is)<(script|style|noscript|svg|nav|footer' + ('' if entete else '|header') + r')\b.*?</\1>', ' ', h)
     h = re.sub(r'(?i)<br\s*/?>|</(p|div|li|h\d|tr|dd|dt|span|abbr|time|a)>', ' | ', h)
     t = html.unescape(re.sub(r'<[^>]+>', ' ', h)).replace('\xa0', ' ')
     t = re.sub(r'\s+', ' ', t)
@@ -105,6 +108,9 @@ def _iso(v, fuseau):
     if not v: return None, False
     try:
         if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v): return dt.datetime.fromisoformat(v).replace(tzinfo=fuseau), True
+        # Minuit UTC (« 2027-01-14T00:00:00Z ») : une date sans heure, pas un rendez-vous à 1 h du matin à Paris.
+        if re.fullmatch(r'\d{4}-\d{2}-\d{2}T00:00(?::00)?(?:\.0+)?(?:Z|\+00:?00)', v):
+            return dt.datetime.fromisoformat(v[:10]).replace(tzinfo=fuseau), True
         d = dt.datetime.fromisoformat(v.replace('Z', '+00:00'))
         d = d.replace(tzinfo=fuseau) if d.tzinfo is None else d.astimezone(fuseau)
         return d, False
@@ -137,6 +143,8 @@ def _ville(lieu):
     m = CP_VILLE.findall(lieu or '')
     if m:
         v = m[-1][2].strip(" -'’")
+        # « 42100 Saint-Étienne - Bât. B », « Clermont-Ferrand - Amphithéâtre » : la ville s'arrête au tiret entouré d'espaces.
+        v = re.split(r'\s+[-–]\s+', v)[0]
         return re.sub(r'(?i)\s+cedex.*$', '', v)
     for v in VILLES:
         if re.search(r'(?<![\w-])' + re.escape(v) + r'(?![\w-])', lieu or ''): return v
@@ -147,11 +155,28 @@ def lire_fiche(h, url, fuseau):
     """Un événement lu dans une fiche (dict au format du connecteur), ou None si la page n'a pas de date reconnaissable."""
     # Plusieurs <h1> possibles (SPIP en cache un tronqué « (…) » pour la synthèse vocale) : le premier entier, sinon le premier.
     h1s = [re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', x))).strip() for x in re.findall(r'(?is)<h1[^>]*>(.*?)</h1>', h)]
-    h1s = [x for x in h1s if x]
+    # 01/12/2026 : <h1> de gabarit écartés (logo, « Agenda », « Page d'accueil », champ de recherche : Pop'Sciences, EHESS),
+    # et lettrine en double retirée (« D De vive voix »).
+    h1s = [re.sub(r'^([A-ZÀ-Ý]) (?=\1)', '', x) for x in h1s if x and not GENERIQUE.search(x)]
+    RUBRIQUE = r'(?i)^(les |la |le )?(rencontres?|séminaires?|conférences?|événements?|colloques?|manifestations?)\b.{0,25}$'
+    if len(h1s) > 1 and any(not re.search(RUBRIQUE, x) for x in h1s):
+        h1s = [x for x in h1s if not re.search(RUBRIQUE, x)]   # « Les rencontres du LUHCIE » puis le vrai titre
     entiers = [x for x in h1s if not re.search(r'\(…\)|\(\.\.\.\)|…$', x)]
     titre_h1 = (entiers or h1s or [''])[0]
+    titre_long = ''
+    if titre_h1.rstrip().endswith(':'):
+        # Titre en deux temps (MSH Lyon Saint-Étienne : <h1> « La ville à hauteur d'enfants : » puis <h2> du sous-titre).
+        h2 = re.search(r'(?is)<h2[^>]*>(.*?)</h2>', h[h.find(titre_h1[:20]) if titre_h1[:20] in h else 0:])
+        h2 = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', h2.group(1)))).strip() if h2 else ''
+        if 3 < len(h2) < 200: titre_long = titre_h1.rstrip() + ' ' + h2
     og = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', h)
     titre_og = html.unescape(og.group(1)).strip() if og else ''
+    titre_og = re.sub(r'\s+[-|–]\s+[^-|–]{2,60}$', '', titre_og)   # sans le nom du site
+    # Titre de rubrique répété sur chaque fiche (« Les rencontres du LUHCIE ») ou titre coupé (« La ville à hauteur d'enfants : »),
+    # alors que og:title porte le titre entier : og:title l'emporte.
+    if titre_og and len(titre_og) > len(titre_h1) + 3 and (not titre_h1 or titre_og.lower().startswith(titre_h1.rstrip(' :').lower())
+                                                       or re.search(r'(?i)^(les |la |le )?(rencontres?|séminaires?|conférences?|événements?)\b.{0,25}$', titre_h1)):
+        titre_h1 = titre_og
     # 1. JSON-LD
     for x in _jsonld(h):
         debut, journee = _iso(x.get('startDate'), fuseau)
@@ -161,7 +186,7 @@ def lire_fiche(h, url, fuseau):
         mode = str(x.get('eventAttendanceMode') or '')
         en_ligne = True if 'OnlineEventAttendanceMode' in mode else (False if 'Offline' in mode else None)
         if str(x.get('eventStatus') or '').endswith('EventCancelled'): return None
-        titre = html.unescape(str(x.get('name') or '')).strip() or titre_h1 or titre_og
+        titre = html.unescape(str(x.get('name') or '')).strip() or titre_long or titre_h1 or titre_og
         return {'uid': url, 'titre': titre, 'debut': debut, 'fin': fin, 'journee': journee, 'url': x.get('url') if str(x.get('url') or '').startswith('http') else url,
                 'lieu': lieu, 'ville_lieu': ville or _ville(lieu), 'description': '', 'en_ligne': en_ligne,
                 'hybride': 'MixedEventAttendanceMode' in mode}
@@ -195,6 +220,11 @@ def lire_fiche(h, url, fuseau):
         titre_h1 = re.sub(r'\s+[-|–]\s+[^-|–]{2,60}$', '', tt) or titre_og
     pos = texte.find(titre_h1[:40]) if titre_h1 else -1
     zone = texte[max(0, pos - 300):pos + 2500] if pos >= 0 else ''
+    if pos < 0 and titre_h1:
+        # Titre et date dans un <header> (Pop'Sciences, WordPress) : le même texte, en gardant l'en-tête de la fiche.
+        texte_e = _texte(corps, entete=True)
+        pos = texte_e.find(titre_h1[:40])
+        if pos >= 0: zone = texte_e[max(0, pos - 300):pos + 2500]
     if pos < 0:
         # Titre hors du texte lu (<h1> dans le <header>, retiré, ou titre pris dans <title>) : le texte qui suit le <h1>,
         # sinon celui du <main> ou de l'<article>.
@@ -213,6 +243,14 @@ def lire_fiche(h, url, fuseau):
         pl = D_PLAGE.search(zone_d[p0:p0 + 700])
         if pl: d1, d2, _ = dates_francaises(pl.group(0))
     if not d1: d1, d2, _ = dates_francaises(zone_d)
+    if not d1 and titre_h1 and '<header' in corps:
+        # Date rangée dans le <header> de l'article, retiré du texte lu (Pop'Sciences) : on relit en le gardant.
+        texte_e = _texte(corps, entete=True)
+        pe = texte_e.find(titre_h1[:40])
+        if pe >= 0:
+            zone = texte_e[max(0, pe - 300):pe + 2500]
+            zone_d = re.sub(r'\s*\|\s*', ' ', zone)
+            d1, d2, _ = dates_francaises(zone_d)
     if not d1: return None
     suite = zone_d[lab.end():lab.end() + 200] if lab else zone_d[zone_d.find(str(d1.year)) if str(d1.year) in zone_d else 0:][:160]
     h1, h2 = _heures(suite)
@@ -221,7 +259,7 @@ def lire_fiche(h, url, fuseau):
     fin = dt.datetime.combine(d2 or d1, dt.time(*(h2 or (0, 0))), fuseau) if (d2 or h2) else None
     lm = re.search(r'(?:^|\|)\s*(?:Lieu|LIEU|Adresse|ADRESSE)\s*:?\s*\|?\s*([^|]{4,160})', zone)
     lieu = lm.group(1).strip() if lm else ''
-    return {'uid': url, 'titre': titre_h1 or titre_og, 'debut': debut, 'fin': fin, 'journee': journee, 'url': url,
+    return {'uid': url, 'titre': titre_long or titre_h1 or titre_og, 'debut': debut, 'fin': fin, 'journee': journee, 'url': url,
             'lieu': lieu, 'ville_lieu': _ville(lieu), 'description': '', 'texte': zone[:1500]}
 
 
@@ -236,6 +274,8 @@ def liens(texte, base, motif):
         # Adresses accentuées (/events/évènement/...) encodées ; paramètre de rang « nc » (Université de Rennes) retiré.
         u = urllib.parse.quote(u, safe=":/?&=%#+,;@!$'()*~")
         u = re.sub(r'[?&]nc=[^&#]*$', '', u)
+        # Liens de partage (facebook.com/sharer…?u=<fiche>) : le motif reconnaît la fiche dans le paramètre, on les écarte.
+        if any(x in u for x in ('sharer', 'shareArticle', 'share?', 'intent/tweet', '?url=http', '&url=http', '&u=http', '?u=http')): continue
         if not u.startswith('http') or u in vus or not re.search(motif, u): continue
         if re.search(r'(?i)\.(pdf|jpe?g|png|docx?|ics|xml)(\?|$)|/(rss|feed)\b|[?&](page|pagination|lang)=', u): continue
         vus.add(u); out.append(u)
@@ -265,7 +305,11 @@ def evenements_fiches(poli, f, fuseau, deja, cache):
             continue
         if not h: continue
         e = lire_fiche(h, u, fuseau)
+        # Attribut HTML resté collé au titre (« … " onclick="window.open(…) », IEA de Paris).
+        if e: e['titre'] = re.sub(r'"\s*[\w-]+\s*=\s*["\'].*$', '', e['titre']).strip()
         if e and (NON_EVENEMENT.search(e['titre']) or len(e['titre']) < 6): e = None
+        # « ecarter » : titres propres à une source qui ne sont pas des rencontres savantes (formations aux outils, vœux, visites).
+        if e and f.get('ecarter') and re.search(f['ecarter'], e['titre'], re.I): e = None
         if e and not re.search(r'\w{3}', e.get('lieu') or ''): e['lieu'] = ''   # « (x) », « - » : pas un lieu
         if not e or not e['titre']:
             cache[u] = '0000-00-00'   # pas une fiche d'événement : n'est plus rouverte

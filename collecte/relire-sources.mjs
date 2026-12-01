@@ -1,6 +1,7 @@
 // Relecture des sources SANS IA : ne transmet à l'IA que les pages dont le contenu a changé.
 //   node collecte/relire-sources.mjs sortie.json            : relit les sources dues, écrit les pages modifiées
 //   node collecte/relire-sources.mjs --ajouter sources.json : ajoute des sources ([{url, nom, zone, decouverte_par}])
+//   node collecte/relire-sources.mjs sortie.json --seul adresses.json : ne relit que ces adresses (passage ciblé)
 //   node collecte/relire-sources.mjs --analysees pages.json : note que l'IA a analysé le texte envoyé de ces pages
 //                                                             (une simple liste d'adresses note la page entière, ancien format)
 // Une page déjà lue n'envoie à l'IA que ses lignes nouvelles ; un changement de quelques signes (date du jour, compteur) ne compte pas.
@@ -129,7 +130,13 @@ function permis(r, url) {
 }
 const derniere = new Map();   // origine -> instant de la dernière requête
 
-const dues = (await c.query(`select * from sources where actif and (lue_le is null or lue_le + make_interval(days => intervalle_jours) <= now()) order by lue_le nulls first limit 300`)).rows;
+// 01/12/2026 : « --seul <adresses.json> » limite le passage à une liste d'adresses (passage manuel ciblé sur le forfait Max,
+// pour les agendas sans format lisible ajoutés le même jour), sans toucher aux autres sources dues.
+const iSeul = process.argv.indexOf('--seul');
+const seul = iSeul > 0 ? JSON.parse(fs.readFileSync(process.argv[iSeul + 1], 'utf8')).map(x => typeof x === 'string' ? x : x.url) : null;
+const dues = seul
+  ? (await c.query(`select * from sources where actif and url = any($1)`, [seul])).rows
+  : (await c.query(`select * from sources where actif and (lue_le is null or lue_le + make_interval(days => intervalle_jours) <= now()) order by lue_le nulls first limit 300`)).rows;
 const modifiees = [];
 let inchangees = 0, echecs = 0, interdites = 0, reportees = 0;
 for (const s of dues) {
@@ -182,7 +189,7 @@ async function marquerInchangee(s, rep, empreinte, texte, vu = false) {
 // Toutes les pages dont le texte connu n'a pas encore été analysé avec succès partent chez l'IA : celles qui viennent de
 // changer, celles jamais analysées, et celles dont l'extraction ou la relecture a échoué à un passage précédent.
 for (const s of (await c.query(`select url, nom, zone, texte, texte_analyse, analysee_le from sources
-    where actif and texte <> '' and (analysee_le is null or texte is distinct from texte_analyse) order by url`)).rows) {
+    where actif and texte <> '' and (analysee_le is null or texte is distinct from texte_analyse) and ($1::text[] is null or url = any($1)) order by url`, [seul])).rows) {
   const ajouts = lignesNouvelles(s.texte, s.texte_analyse, !!s.analysee_le);
   if (ajouts && !ajouts.length) continue;
   const envoi = decouper(ajouts ?? String(s.texte).split(NL));
