@@ -58,7 +58,7 @@ PRATIQUE = re.compile(r'(?i)open day|tag der offenen|\bcareers?\b|karriere|job f
                       r'\bclosed\b|geschlossen|\bfermé|\bholidays?\b|\bferien|\bvacances|chiusura|christmas market|weihnachtsmarkt|blood donation|'
                       r'campus tour|info session|informationsveranstaltung|deadline for (?:applications|registration)|'
                       r'mittagstisch|lunch menu|\bconcerts?\b|\bkonzert|cinema night|film night|quiz night|\bpub\b|\bchoir|\bchor\b|meditation|'
-                      r'cancel+ed|abgesagt|annulé|annulation|annullato|cancelado|postponed|verschoben|ausschuss|\bsitzung|gremium|assemblea|'
+                      r'cancel+ed|abgesagt|annulé|annulation|portes ouvertes|annullato|cancelado|postponed|verschoben|ausschuss|\bsitzung|gremium|assemblea|'
                       r'committee meeting|board meeting|bewerbung|führungskompetenz|internal meeting|group meeting|\bweekly meeting|'
                       r'berufseinst|career[- ]service|selbstmanagement|zeitmanagement|weiterbildung|fortbildung|'
                       r'schulung|\btrainings?\b|im-studium|/verwaltung|personalentwicklung|studienberatung|studieninfo|'
@@ -335,7 +335,8 @@ def convertir(f, e, aujourdhui):
         'resume': resume(re.sub(r'^\s*(?:https?://\S+\s*)+', '', desc), ligne_intervenants(desc)),
         'langue': e.get('langue') or langue_de(titre + ' ' + desc, f.get('langue') or LANGUE_PAYS.get(pays, 'en')),
         # 01/12/2026 : discipline de l'agenda (laboratoire du RNSR, collecte/labos.py) posée devant les catégories de la source.
-        'disciplines': list(dict.fromkeys(list(f.get('disciplines') or []) + [c for c in (e.get('cat') or [])]))[:6], 'themes': [], 'lien': lien, 'source_url': f['url'],
+        # (seule, sans les catégories de la source, qui y mêlent « Agenda » ou « Salle de réunion »).
+        'disciplines': list(f['disciplines'])[:6] if f.get('disciplines') else [c for c in (e.get('cat') or [])][:6], 'themes': [], 'lien': lien, 'source_url': f['url'],
         'source': SOURCE, 'verifie_par': SOURCE, 'verifie_le': aujourdhui,
         'texte_source': '\n'.join(filter(None, [f.get('nom', ''), e.get('citation', ''), titre, debut.isoformat(), fin.isoformat() if fin else '',
                                                 lieu, cats, e.get('organisateur', ''), lien, desc]))[:8000],

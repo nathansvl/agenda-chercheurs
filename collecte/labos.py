@@ -246,10 +246,17 @@ ICAL = re.compile(r'(?i)\.ics(\?|$)|^webcal:|[?&](ical|ics)=1|/ical/?$|/ics/?$|o
 NAV_TITRE = re.compile(r"(?i)^\s*(les |nos )?(accueil|home|contact|pr[ée]sentation|le laboratoire|l[’']?unit[ée]|[ée]quipes?|membres|publications|"
                        r"recherche|formation|ressources|plan du site|mentions l[ée]gales|actualit[ée]s?|agenda|[ée]v[ée]nements?|news|events?|"
                        r"colloques|tables? rondes|s[ée]minaires|conf[ée]rences|journ[ée]es d[’'][ée]tudes?|manifestations( scientifiques)?|ouvrages|revues?|archives)\s*$")
+# Titre qui n'est qu'une date (« Vendredi 18 décembre 2026 ») : vue « jour » d'un calendrier K-Sup prise pour une fiche
+# (493 événements de ce genre au premier import du 01/12/2026, retirés).
+TITRE_DATE = (r"^\s*(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*\d{1,2}(er)?\s+(janvier|f[ée]vrier|mars|avril|mai|juin|"
+              r"juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)\s+20\d\d\s*$")
+# Agendas qui ne sont pas des annonces publiques (réservation de salles du LPG de Nantes : 365 « événements » internes).
+EXCLUS_AGENDAS = re.compile(r"lpg-umr6112\.fr")
 # Titres de vie interne d'un laboratoire, écartés à la lecture (option « ecarter » des agendas).
 ECARTER = (r"conseil (de laboratoire|d[’']unit[ée]|scientifique|d[’'][ée]cole)|assembl[ée]e g[ée]n[ée]rale|\bAG\b|r[ée]union (d[’'][ée]quipe|interne|de service)|"
            r"pot de|galette|f[eê]te de|fermeture|recrutement|offre (de|d[’'])|fiche de poste|appel [àa] candidatures? (pour|de) (post|stage|contrat|bourse)|"
            r"prix de th[èe]se|newsletter|lettre d[’']information|^\s*bienvenue|nouvel(le)? (arriv|membre)|f[ée]licitations|nomination|"
+           r"portes ouvertes|r[ée]servation (de )?salle|salle de r[ée]union|" + TITRE_DATE + "|"
            r"inscriptions? (administratives|p[ée]dagogiques)|formation (zotero|hal|latex|endnote)|visite (guid[ée]e|du campus)|"
            # titre de rubrique pris pour une fiche (« Colloques », « Tables rondes », ICP d'Assas)
            r"^\s*(les |nos )?(colloques|tables? rondes|s[ée]minaires|conf[ée]rences|journ[ée]es d[’'][ée]tudes?|manifestations( scientifiques)?|"
@@ -358,7 +365,7 @@ class Lab:
             if not h: continue
             try: e = AF.lire_fiche(h, final, FUSEAU)
             except Exception: e = None
-            if not e or not e.get('titre') or len(e['titre']) < 6 or NAV_TITRE.search(e['titre']) or AF.NON_EVENEMENT.search(e['titre']): continue
+            if not e or not e.get('titre') or len(e['titre']) < 6 or NAV_TITRE.search(e['titre']) or AF.NON_EVENEMENT.search(e['titre'])                     or re.search(TITRE_DATE, e['titre'], re.I): continue
             ok += 1; struct += structuree(h); titres.append(e['titre'][:80]); dates.add(e['debut'].date())
         # Le même titre partout (nom du laboratoire pris dans un <h1> de gabarit, IHTP) : ce ne sont pas des fiches lisibles.
         if len(set(titres)) < len(titres) or any(t.lower() in (self.l['nom'].lower(), self.l['sigle'].lower()) for t in titres):
@@ -531,6 +538,9 @@ def cmd_flux(etat_f, sortie):
         l = labos.get(rnsr)
         if not l: continue
         for e in r.get('entrees') or []:
+            if EXCLUS_AGENDAS.search(e['url']): continue
+            # Liste validée sur des titres qui n'étaient que des dates (découverte du 01/12/2026, avant le filtre) : écartée.
+            if e.get('exemples') and all(re.search(TITRE_DATE, t, re.I) for t in e['exemples']): continue
             par_rnsr.setdefault(rnsr, []).append(entree(l, e))
         for e in r.get('ia') or []:
             ia.append({'url': e['url'], 'nom': f"{l['sigle'] or l['nom'][:60]} (RNSR {rnsr}), agenda", 'zone': l['ville'], 'decouverte_par': 'rnsr'})
