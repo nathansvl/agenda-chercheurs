@@ -1,0 +1,10 @@
+{
+  "sources.listes_titre": "Liste di diffusione lette",
+  "sources.listes_intro": "L'agenda è iscritta a queste {n} liste di diffusione accademiche e ne legge gli annunci di eventi. Ogni nome porta alla pagina pubblica della lista, dove puoi iscriverti anche tu.",
+  "sources.listes_pluri": "Più discipline",
+  "discipline.etudes de genre": "studi di genere",
+  "discipline.lettres et langues": "lettere e lingue",
+  "discipline.sciences et techniques": "scienza e tecnica",
+  "discipline.arts et archeologie": "arti e archeologia",
+  "discipline.information communication": "scienze della comunicazione"
+}

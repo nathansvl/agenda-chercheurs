@@ -131,3 +131,32 @@ jobs:
         continue-on-error: true
         env: { HF_CACHE: hf-cache }
         run: npm ci --prefix collecte/empreintes --no-audit --no-fund && node collecte/empreintes/calculer.mjs --minutes 30
+  # 01/12/2026 : confirmations automatiques des abonnements du robot aux listes de diffusion (seulement les demandes des
+  # robots de listes, jamais de réponse à une personne) et état « abonne » de collecte/listes.json, qui décide des listes
+  # affichées sur /sources. Tâche à part, après la collecte, parce qu'elle seule a le droit d'écrire dans le dépôt : elle
+  # ne pousse que si une liste change d'état, et ce commit redéploie le site.
+  abonnements:
+    needs: calenda
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Confirmer les abonnements aux listes de diffusion
+        continue-on-error: true
+        env:
+          LISTES_GMAIL_CLIENT_ID: ${{ secrets.LISTES_GMAIL_CLIENT_ID }}
+          LISTES_GMAIL_CLIENT_SECRET: ${{ secrets.LISTES_GMAIL_CLIENT_SECRET }}
+          LISTES_GMAIL_REFRESH_TOKEN: ${{ secrets.LISTES_GMAIL_REFRESH_TOKEN }}
+        run: |
+          pip install requests==2.32.3
+          python collecte/listes-confirmer.py
+          if ! git diff --quiet -- collecte/listes.json; then
+            git config user.name "Nathan" && git config user.email "nathansvl@users.noreply.github.com"
+            git add collecte/listes.json
+            git commit -m "Listes de diffusion : état des abonnements mis à jour par la collecte"
+            git pull --rebase origin main && git push origin HEAD:main
+          fi

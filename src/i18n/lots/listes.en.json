@@ -1,0 +1,10 @@
+{
+  "sources.listes_titre": "Mailing lists we read",
+  "sources.listes_intro": "The agenda is subscribed to these {n} academic mailing lists and reads the event announcements they send. Each name links to the list's public page, where you can subscribe too.",
+  "sources.listes_pluri": "Several disciplines",
+  "discipline.etudes de genre": "gender studies",
+  "discipline.lettres et langues": "literature and languages",
+  "discipline.sciences et techniques": "science and technology",
+  "discipline.arts et archeologie": "arts and archaeology",
+  "discipline.information communication": "media and communication studies"
+}
