@@ -140,7 +140,17 @@ export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number;
   return [...table].filter(([, m]) => m <= max).map(([id, m]) => { const g = parId.get(id)!; return [Math.round(g.lon * 1e4) / 1e4, Math.round(g.lat * 1e4) / 1e4, Math.round(m)]; });
 }
 
-export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui()) {
+export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui(), modifiesDepuis: string | null = null) {
+  // 033 (01/12/2026, alerte Neon à 84 % du transfert mensuel) : avec modifiesDepuis, on ne relit que les événements modifiés
+  // depuis, masqués compris (avec leur état « retenu ») pour que l'appelant retire ceux qui ne doivent plus paraître.
+  const filtre = `not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
+      and not (type in ('appel', 'financement') and date_limite is not null and date_limite < $1)`;
+  if (modifiesDepuis) return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
+      to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
+      case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
+      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances,
+      (${filtre}) as retenu, to_char(modifie_le, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') as modifie_le
+    from evenements where modifie_le > $2::timestamptz order by modifie_le`, [depuis, modifiesDepuis])).rows as (Evenement & { retenu: boolean; modifie_le: string })[];
   return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
       -- Résumés de l'ancien agenda rédigés par un modèle : ni affichés ni utilisés pour le tri (règle des faits recopiés).
@@ -665,8 +675,37 @@ function marquerRubriques(prep: Donnees['prep']) {
 /** Relit les événements à venir et prépare leurs champs. Un événement inchangé garde ses champs préparés d'un rechargement
  *  à l'autre, et avec eux la mémoire des correspondances (tests à l'aveugle T8 et T9 : sinon chaque rechargement, toutes les
  *  2 minutes, recomparait tout, 2 à 4 s). */
+let modifDepuis: string | null = null;   // dernière date de modification lue (horloge de la base)
+let colonneModif: { le: number; ok: boolean } | null = null;
+async function colonneModifiee(c: pg.PoolClient) {
+  if (!colonneModif || Date.now() - colonneModif.le > 600_000) colonneModif = { le: Date.now(), ok: (await c.query(
+    `select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'modifie_le'`)).rowCount === 1 };
+  return colonneModif.ok;
+}
+/** Liste brute à jour : relecture complète au premier passage et chaque jour, sinon seuls les événements modifiés depuis
+ *  la dernière lecture (0033). Les événements inchangés sont repris de leur copie brute gardée en cache (clé JSON). */
+async function evenementsAJour(c: pg.PoolClient): Promise<Evenement[]> {
+  const complet = !cacheEv || cacheEv.jour !== aujourdhui() || !modifDepuis || !(await colonneModifiee(c));
+  if (complet) {
+    const debut = (await c.query(`select to_char(now() - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`)).rows[0].t as string;
+    const tout = await chargerEvenements(c);
+    if (await colonneModifiee(c)) modifDepuis = debut;
+    return tout;
+  }
+  const modifies = await chargerEvenements(c, aujourdhui(), modifDepuis);
+  if (!modifies.length) return [...cacheEv!.brut.values()].map(v => JSON.parse(v.cle) as Evenement);
+  const parId = new Map([...cacheEv!.brut.entries()].map(([id, v]) => [id, JSON.parse(v.cle) as Evenement]));
+  for (const m of modifies) {
+    const { retenu, modifie_le, ...e } = m;
+    if (retenu) parId.set(e.id, e as Evenement); else parId.delete(e.id);
+  }
+  // Une minute de recouvrement : une écriture en cours pendant la lecture est relue la fois suivante.
+  const dernier = modifies[modifies.length - 1].modifie_le;
+  modifDepuis = (await c.query(`select to_char($1::timestamptz - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`, [dernier])).rows[0].t;
+  return [...parId.values()].sort((a, b) => (a.date_debut ?? '').localeCompare(b.date_debut ?? '') || (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''));
+}
 async function rechargerEvenements(c: pg.PoolClient) {
-  const brut = await chargerEvenements(c);
+  const brut = await evenementsAJour(c);
   const avant = cacheEv?.brut ?? new Map<string, { cle: string; x: Donnees['prep'][number] }>();
   const apres = new Map<string, { cle: string; x: Donnees['prep'][number] }>();
   const cles = brut.map(e => JSON.stringify(e));
@@ -684,7 +723,7 @@ let rechargement: Promise<unknown> | null = null;
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
   const maintenant = Date.now();
   if (!cacheEv || cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
-  else if (maintenant - cacheEv.le > 120_000 && !rechargement) {
+  else if (maintenant - cacheEv.le > 600_000 && !rechargement) {
     // Mesuré le 01/12/2026 : le rechargement des 8 300 événements bloquait une page sur quelques-unes 2 à 3 s. Les données
     // gardées servent tout de suite, la relecture se fait à côté, sur sa propre connexion.
     cacheEv.le = maintenant;
