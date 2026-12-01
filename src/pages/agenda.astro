@@ -15,6 +15,7 @@ import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
 import { disciplinesDe } from '../lib/ponts';
+import { proposer } from '../lib/proposition';
 
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
@@ -279,6 +280,12 @@ const pastilles = [
     n: nbInteret(i) as number | null, actif: !!sujetFiltre && normaliser(sujetFiltre.libelle) === normaliser(i.libelle) })),
 ];
 const icoPersonne = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>';
+// Proposition d'ajout depuis la recherche (01/12/2026, demande de Nathan) : le mot cherché, s'il n'est ni un sujet ni une
+// personne suivie, est proposé au-dessus des résultats ; « verifier » laisse le navigateur demander au lexique ou aux annuaires.
+const proposition = vue === 'liste' && q ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
+const propAjout = proposition && proposition.genre !== 'verifier' ? proposition : null;
+const propVerifier = proposition && proposition.genre === 'verifier' ? proposition : null;
+const icoPlus = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1') : t('menu.voir_n', { n: nbVue });
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
@@ -481,6 +488,20 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     {t('agenda2.filtres_actifs', { liste: [sujetFiltre ? sujetFiltre.libelle : '', typeFiltre ? t('etiq.' + typeFiltre) : '', format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean).join(', ') })}
     {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null, sujet: null, q: null })} data-nav-agenda>{t('agenda2.retirer_filtres')}</a>
   </p>
+  {/* Proposition d'ajout du mot cherché (sujet ou personne). Toujours rendue, cachée si rien à proposer, pour que la
+      synchro sans rechargement (avis.js, data-maj) la fasse apparaître ou disparaître. Le formulaire marche sans JavaScript. */}
+  <div class="proposition-zone" data-maj="proposition" hidden={!propAjout} data-proposition-zone
+    data-t-sujet={t('recherche.ajouter_sujet')} data-t-personne={t('recherche.suivre')} data-t-sujet-ok={t('recherche.sujet_ajoute')}
+    data-t-personne-ok={t('recherche.personne_suivie')} data-t-erreur={t('aide.erreur')} data-ico-plus={icoPlus} data-ico-personne={icoPersonne}>
+    {propAjout && (
+      <form method="post" action="/api/ajuster" class="proposition" data-proposition data-genre={propAjout.genre} data-libelle={propAjout.libelle}>
+        <input type="hidden" name="retour" value={retour}>
+        <input type="hidden" name={propAjout.genre === 'personne' ? 'personne' : 'sujet'} value={propAjout.libelle}>
+        <button type="submit" class="bouton discret"><Fragment set:html={propAjout.genre === 'personne' ? icoPersonne : icoPlus} /><span>{propAjout.genre === 'personne' ? t('recherche.suivre', { nom: propAjout.libelle }) : t('recherche.ajouter_sujet', { terme: propAjout.libelle })}</span></button>
+      </form>
+    )}
+    {propVerifier && <span hidden data-proposition-verifier data-terme={propVerifier.terme} data-resultats={propVerifier.resultats}></span>}
+  </div>
   {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}</p>}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'personne' ? 'vide.ajuste_personne' : Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   <div data-maj="bandeau-enregistres">{avecEnregistres && <p class="message bandeau-ecartes">{t('fiche.bandeau_enregistres')} <a href={lienAgenda({ enregistres: null })} data-nav-agenda>{t('fiche.tout_agenda')}</a></p>}</div>
@@ -511,6 +532,11 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     data-annonce-retire={t('fiche.annonce_retire')} data-annonce-suivi={t('fiche.annonce_suivi')} data-annonce-plus-suivi={t('fiche.annonce_plus_suivi')}
     data-suivi-limite={t('fiche.suivi_limite')} data-erreur={t('aide.erreur')} data-mois-affiche={t('mouvement.mois_affiche')}></p>
   <script is:inline>document.documentElement.classList.add('js');</script>
+  {/* Fiches squelettes affichées pendant une recherche qui tarde (avis.js) : mêmes proportions qu'une vraie fiche. */}
+  <template id="gabarit-squelette"><section class="mois squelettes" aria-hidden="true"><span class="sq sq-h2"></span><ol class="frise">
+    {[0, 1, 2, 3, 4].map(i => <li class="sq-evt"><div class="quand"><span class="sq sq-jour"></span><span class="sq sq-mois"></span></div>
+      <div class="quoi"><span class="sq sq-type"></span><span class="sq sq-titre"></span><span class:list={['sq sq-titre', 'court', { tres: i % 2 }]}></span><span class="sq sq-puces"></span><span class="sq sq-actions"></span></div></li>)}
+  </ol></section><p class="sr" role="status">{t('recherche.en_cours')}</p></template>
   <div id="resultats" data-maj="resultats">
 
   {profil.mots.length === 0 && profil.suivies.length === 0 && <p class="message">{t('agenda.profil_vide')} <a href="/reglages">{t('nav.reglages')}</a></p>}
@@ -722,6 +748,41 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   .filtres-actifs { margin-block: 8px; font-weight: 600; }
   .filtre-type select { min-block-size: 44px; max-inline-size: 100%; }
   .recherche-agenda { display: block; margin-block: 8px; }
+  /* Recherche (01/12/2026) : fiches squelettes aux proportions d'une vraie fiche (DA6 : jour en très grand, étiquette de type,
+     titre sur deux lignes, puces), carrées, en pulsation lente ; immobiles si l'appareil demande moins d'animations. */
+  #resultats.en-squelette[aria-busy], #resultats.en-squelette { opacity: 1; }
+  .squelettes { pointer-events: none; }
+  .squelettes .frise { list-style: none; margin: 0; padding: 0; }
+  .sq { display: block; background: var(--filet); border-radius: 0; animation: sq-pulse 1.6s ease-in-out infinite alternate; }
+  .sq-h2 { inline-size: 11rem; block-size: 1.1rem; margin-block: 8px 20px; }
+  .sq-evt { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding-block: 24px; border-block-start: 2px solid var(--filet); }
+  .sq-evt:first-child { border-block-start: 0; }
+  .sq-evt .quand, .sq-evt .quoi { display: flex; flex-direction: column; gap: 10px; }
+  .sq-jour { inline-size: 76px; block-size: 3.6rem; }
+  .sq-mois { inline-size: 56px; block-size: .875rem; }
+  .sq-type { inline-size: 96px; block-size: 22px; }
+  .sq-titre { inline-size: 92%; block-size: 1.45rem; }
+  .sq-titre.court { inline-size: 64%; }
+  .sq-titre.court.tres { inline-size: 42%; }
+  .sq-puces { inline-size: 210px; max-inline-size: 70%; block-size: 32px; margin-block-start: 4px; }
+  .sq-actions { inline-size: 520px; max-inline-size: 100%; block-size: 44px; margin-block-start: 6px; }
+  .sq-evt:nth-child(2) .sq { animation-delay: .2s; } .sq-evt:nth-child(3) .sq { animation-delay: .4s; }
+  .sq-evt:nth-child(4) .sq { animation-delay: .6s; } .sq-evt:nth-child(5) .sq { animation-delay: .8s; }
+  @keyframes sq-pulse { from { opacity: 1; } to { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .sq { animation: none; opacity: .75; } }
+  @media (max-width: 600px) {
+    .sq-evt { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
+    .sq-jour { inline-size: 46px; block-size: 2.25rem; }
+    .sq-mois { inline-size: 40px; }
+    .sq-titre { block-size: 1.2rem; }
+  }
+  /* Proposition d'ajout du mot cherché : un vrai bouton à contour, au-dessus des résultats. */
+  .proposition-zone { margin-block: 8px 4px; }
+  .proposition-zone[hidden] { display: none; }
+  .proposition { margin: 0; }
+  .proposition .bouton { display: inline-flex; align-items: center; gap: 8px; margin: 0; min-block-size: 44px; border-radius: 0; text-align: start; }
+  .proposition .ico { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: square; }
+  .proposition-ok { margin: 0; padding: 10px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); font-weight: 600; max-inline-size: 72ch; }
   .recherche-agenda input { inline-size: 100%; max-inline-size: 520px; min-block-size: 44px; font: inherit; padding-inline: 12px; border: 2px solid var(--champ, var(--encre)); background: var(--carte); color: var(--encre); }
   /* scrollbar-gutter : la barre de défilement garde sa place, la page ne se recompose pas quand l'écran s'en va. */
   html.analyse-en-cours { overflow: hidden; scrollbar-gutter: stable; }

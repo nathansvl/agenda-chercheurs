@@ -177,6 +177,8 @@ const GENERIQUES = new Set(['etude', 'etudes', 'study', 'studies', 'recherche', 
 // Pluriel et féminin (tests à l'aveugle T6, 01/12/2026 : « droit américain » ne trouvait pas « L'Indépendance américaine »,
 // « américaine » n'ayant pas la racine d'« américain »). « droite » (la droite politique) n'est pas « droit ».
 const racine = (m: string) => m.length > 4 && m !== 'droite' && m !== 'droites' ? m.replace(/(aux|eaux|s|x)$/, '').replace(/e+$/, '') : m;
+/** Un mot vide ou trop général pour faire un sujet à lui seul (proposition d'ajout depuis la recherche, 01/12/2026). */
+export const motTropGeneral = (m: string) => VIDES.has(m) || GENERIQUES.has(m);
 const QUALIFIANTS = new Set(['coloniale', 'coloniales', 'colonial', 'saint', 'saints', 'sainte', 'saintes', 'froide', 'civile', 'mondiale', 'numerique', 'virtuel', 'virtuelle']);
 const SEP = ' qqsep ';
 
