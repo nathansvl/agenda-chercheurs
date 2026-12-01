@@ -1543,7 +1543,7 @@
    "expediteurs": [
     "atelier-tiare@groupes.renater.fr"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD121",
@@ -1867,7 +1867,7 @@
    "expediteurs": [
     "gis-arts-education@groupes.renater.fr"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD145",
