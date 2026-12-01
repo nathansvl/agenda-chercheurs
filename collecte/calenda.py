@@ -3,10 +3,18 @@ Les annonces Calenda sont sous licence CC0 (domaine public). On lit les flux RSS
 d'événement avec un vrai navigateur (le site est protégé par une épreuve anti-robots en JavaScript),
 au rythme d'une page toutes les deux secondes.
 Usage : python collecte/calenda.py sortie.json [--deja ids.txt] [--max 120]
+        python collecte/calenda.py sortie.json --plan [--jours 365] [--max 4000] [--deja ids.txt] [--minutes 300]
+01/12/2026 (diagnostic de couverture) : les flux RSS ne donnent que les 30 dernières annonces de chaque type, et la
+pagination y est ignorée. Le mode --plan lit le plan du site déclaré dans le robots.txt (http://calenda.org/?page=sitemap :
+un plan par discipline, chaque annonce avec sa date de modification), garde les annonces modifiées depuis --jours jours,
+les plus récentes d'abord, et ouvre chacune au même rythme (une page toutes les deux secondes). Le type est lu dans la page.
+Rattrapage du stock : --plan --jours 365 ; suivi quotidien : --plan --jours 4 (ce qui a été publié ou modifié depuis).
+Les pages de recherche, interdites par le robots.txt, ne sont jamais utilisées.
 """
 import json, re, sys, time, html, urllib.request, urllib.parse
 from playwright.sync_api import sync_playwright
 
+from datetime import date, timedelta
 FLUX = {40: 'appel', 41: 'colloque', 42: 'seminaire', 45: 'colloque', 46: 'financement', 47: 'financement'}
 MOIS = {'janv': 1, 'jan': 1, 'févr': 2, 'fév': 2, 'feb': 2, 'mars': 3, 'mar': 3, 'avr': 4, 'apr': 4, 'mai': 5, 'may': 5, 'juin': 6, 'jun': 6,
         'juil': 7, 'jul': 7, 'août': 8, 'aout': 8, 'aug': 8, 'sept': 9, 'sep': 9, 'oct': 10, 'nov': 11, 'déc': 12, 'dec': 12}
@@ -93,10 +101,13 @@ def lire_page(pg, url, type_flux):
 
 def main():
     sortie = sys.argv[1]
-    deja = set(open(arg('--deja')).read().split()) if arg('--deja') else set()
+    deja = set(open(arg('--deja'), encoding='utf-8').read().split()) if arg('--deja') else set()
     # --relire ids.txt : relit ces pages Calenda précises (correction de données déjà importées)
-    relire = [l.strip() for l in open(arg('--relire')).read().split() if l.strip().startswith('calenda-')] if arg('--relire') else []
+    relire = [l.strip() for l in open(arg('--relire'), encoding='utf-8').read().split() if l.strip().startswith('calenda-')] if arg('--relire') else []
     maxi = int(arg('--max', '120'))
+    plan = '--plan' in sys.argv
+    jours = int(arg('--jours', '365'))
+    fin_au_plus_tard = time.time() + 60 * float(arg('--minutes', '100000'))
     aujourdhui = time.strftime('%Y-%m-%d')
     resultats, vus = [], set()
     with sync_playwright() as p:
@@ -112,7 +123,43 @@ def main():
             except Exception as err:
                 print('échec', url, err, file=sys.stderr)
             time.sleep(2)
-        for type_num, type_flux in ({} if relire else FLUX).items():
+        if plan:
+            # Plan du site : index, puis un plan par discipline (une annonce peut figurer dans plusieurs).
+            pg.goto('https://calenda.org/?page=sitemap', timeout=120000); time.sleep(2)
+            index = [html.unescape(x) for x in re.findall(r'<loc>([^<]+)</loc>', pg.request.get('https://calenda.org/?page=sitemap', timeout=120000).text())]
+            limite = (date.today() - timedelta(days=jours)).isoformat()
+            annonces = {}
+            for u in index:
+                if 'subject=' not in u: continue
+                try:
+                    x = pg.request.get(u, timeout=120000).text()
+                except Exception as err:
+                    print('plan illisible', u, err, file=sys.stderr); continue
+                for m in re.finditer(r'<loc>https?://calenda\.org/(\d+)</loc>\s*<lastmod>([^<]+)</lastmod>', x):
+                    if m.group(2) >= limite: annonces[m.group(1)] = max(annonces.get(m.group(1), ''), m.group(2))
+                time.sleep(2)
+            file_ = sorted(annonces, key=lambda k: (annonces[k], int(k)), reverse=True)
+            nouvelles = [k for k in file_ if 'calenda-' + k not in deja]
+            print(f'Plan du site : {len(annonces)} annonces modifiées depuis {limite}, {len(nouvelles)} pas encore en base.', flush=True)
+            for k in nouvelles:
+                if len(vus) >= maxi or time.time() > fin_au_plus_tard: break
+                url = 'https://calenda.org/' + k
+                vus.add('calenda-' + k)
+                try:
+                    pg.goto(url, wait_until='domcontentloaded', timeout=60000)
+                    m = re.search(r'ftype=(\d+)', pg.content())
+                    e = lire_page(pg, url, FLUX.get(int(m.group(1))) if m else None)
+                except Exception as err:
+                    print('échec', url, err, file=sys.stderr); time.sleep(2); continue
+                if e and (e.get('date_limite') or e.get('date_fin') or e['date']) >= aujourdhui:
+                    if not e.get('type'): e.pop('type', None)
+                    resultats.append(e)
+                if len(vus) % 100 == 0:
+                    print(f'{len(vus)} pages ouvertes, {len(resultats)} événements à venir', flush=True)
+                    # Sauvegarde au fil de l'eau : un passage interrompu garde ce qu'il a lu.
+                    json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+                time.sleep(2)
+        for type_num, type_flux in ({} if (relire or plan) else FLUX).items():
             pg.goto(f'https://calenda.org/feed.php?type={type_num}', timeout=60000)
             liens = list(dict.fromkeys(re.findall(r'https://calenda\.org/\d+', pg.content())))
             for url in liens:
