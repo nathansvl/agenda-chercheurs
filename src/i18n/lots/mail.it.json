@@ -1,0 +1,19 @@
+{
+  "mail.semaine.objet": "{nom}: la tua settimana dal {date}",
+  "mail.semaine.titre": "La tua settimana dal {date}",
+  "mail.semaine.rdv": "I tuoi appuntamenti",
+  "mail.semaine.nouveaux": "Novità per te",
+  "mail.semaine.a_preparer": "Da preparare",
+  "mail.semaine.avant": "Entro il {date}",
+  "mail.semaine.ou_visio": "{lieu} o online",
+  "mail.semaine.bouton": "Vedi tutto nell’agenda",
+  "mail.semaine.dons": "{nom} è gratuito e vive di donazioni.",
+  "mail.semaine.reglages": "Modifica questa email o annulla l’iscrizione",
+  "mail.semaine.pre_rdv_1": "1 appuntamento",
+  "mail.semaine.pre_rdv_n": "{n} appuntamenti",
+  "mail.semaine.pre_nouveaux_1": "1 novità",
+  "mail.semaine.pre_nouveaux_n": "{n} novità",
+  "mail.semaine.pre_appels_1": "1 bando da preparare",
+  "mail.semaine.pre_appels_n": "{n} bandi da preparare",
+  "mail.semaine.et": "e"
+}
