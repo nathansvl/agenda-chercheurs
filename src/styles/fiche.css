@@ -184,7 +184,7 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .puce { display: inline-flex; align-items: center; gap: 6px; font: 600 .8125rem/1.2 var(--sans); min-block-size: 40px; padding: 6px 10px; margin: 0;
   border: 0; border-radius: 0; background: var(--filet); color: var(--encre); cursor: pointer; max-inline-size: 100%; box-shadow: inset 0 -3px 0 transparent; }
 .puce > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.puce-pourquoi { background: var(--surligneur); color: var(--sur-surligneur); }
+.puce-pourquoi { background: var(--surligneur); color: var(--sur-surligneur); cursor: default; }
 /* Ouvert : un trait sous la puce, qui la relie à son volet (plus de fond noir, retour de Nathan du 30/11). */
 .puce[aria-expanded="true"] { box-shadow: inset 0 -3px 0 var(--encre); }
 .puce-details { inline-size: 44px; justify-content: center; padding: 0; }

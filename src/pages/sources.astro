@@ -2,7 +2,8 @@
 import { lienHttp } from '../lib/agenda-ics';  // U9 (30/11/2026) : une source mal formée ne fait plus tomber la page
 import Page from '../layouts/Page.astro';
 import { pool } from '../lib/db';
-import { dateLongue } from '../i18n';
+import { dateLongue, nomDiscipline } from '../i18n';
+import listesConf from '../../collecte/listes.json';
 import { normaliser } from '../lib/tri';
 import carteBrute from '../data/carte-monde.svg?raw';  // Natural Earth (domaine public), collecte/carte/generer-carte.mjs
 const { t, langue } = Astro.locals;
@@ -48,6 +49,14 @@ const AGENDAS = [
   { source: 'hnet', nom: 'H-Net (H-Announce)', url: 'https://networks.h-net.org/h-announce' },
   { source: 'clacso', nom: 'CLACSO', url: 'https://www.clacso.org' },
 ];
+// Listes de diffusion lues (décision de Nathan du 01/12/2026) : seules celles où l'adresse du robot est abonnée (champ
+// « abonne » de collecte/listes.json, tenu à jour chaque jour par collecte/listes-confirmer.py), par discipline puis par nom.
+// Une liste rangée dans plusieurs disciplines figure sous la première ; sans discipline, sous « Plusieurs disciplines », en fin.
+const capitale = (x: string) => x.charAt(0).toLocaleUpperCase(langue) + x.slice(1);
+const listesLues = (listesConf.listes as any[]).filter(x => x.abonne === true && x.nom && lienHttp(x.page));
+const parDiscipline = Object.entries(Object.groupBy(listesLues, (x: any) => x.disciplines?.[0] ? capitale(nomDiscipline(t, x.disciplines[0])) : ''))
+  .map(([d, l]) => ({ d: d || t('sources.listes_pluri'), pluri: !d, l: (l as any[]).sort((a, b) => a.nom.localeCompare(b.nom, langue, { sensitivity: 'base' })) }))
+  .sort((a, b) => Number(a.pluri) - Number(b.pluri) || a.d.localeCompare(b.d, langue));
 const compte = Object.fromEntries((await pool('role_app').query(`select source, count(*)::int n from evenements where not masque and source = any($1) and coalesce(date_limite, date_fin, date_debut) >= current_date group by source`, [AGENDAS.map(a => a.source)])).rows.map((r: any) => [r.source, r.n]));
 ---
 <Page titre={t('sources.titre')}>
@@ -137,6 +146,26 @@ const compte = Object.fromEntries((await pool('role_app').query(`select source, 
     .pays-puces a[aria-current] { background: var(--encre); color: var(--papier); }
     .pays-detail h3 { margin-block: 20px 6px; }
     .pays-invite { font-weight: 600; }
+    .sources-listes { margin-block-start: 32px; }
+    .listes-disciplines { columns: 2 22rem; column-gap: 40px; }
+    .listes-disciplines > section { break-inside: avoid; padding-block-end: 8px; }
+    .listes-disciplines h3 { margin-block: 16px 4px; }
+    .listes-disciplines h3 .note { font-weight: 400; font-variant-numeric: tabular-nums; }
+    .listes-lues { list-style: square; margin: 0; overflow-wrap: anywhere; }
   </style>
+  <section id="listes" class="sources-listes">
+    <h2>{t('sources.listes_titre')}</h2>
+    <p>{t('sources.listes_intro', { n: listesLues.length })}</p>
+    <div class="listes-disciplines">
+      {parDiscipline.map(g => (
+        <section>
+          <h3>{g.d} <span class="note">{g.l.length}</span></h3>
+          <ul class="simple-liste listes-lues">
+            {g.l.map((x: any) => <li><a href={lienHttp(x.page)} rel="noopener">{x.nom}</a></li>)}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </section>
   <p><a href="/signaler?source">{t('sources.signaler')}</a></p>
 </Page>

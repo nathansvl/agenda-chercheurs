@@ -117,6 +117,30 @@ jobs:
       - name: CLACSO
         continue-on-error: true
         run: python collecte/clacso.py clacso.json --deja ids.txt --cache cache-http/clacso.json && node collecte/importer-json.mjs clacso.json --doublons cache-http/doublons.txt
+      # 01/12/2026 : listes de diffusion savantes reçues par l'adresse dédiée (IMAP ou API Gmail, selon les secrets posés ;
+      # sans secret LISTES_BOITE l'étape ne fait rien). Règles d'abord, puis Sonnet 5.5 par l'API, sans outil, dans le plafond
+      # mensuel commun (poste listes-extraction) et 1,5 $ par passage au plus ; chaque fait contrôlé contre le texte du message.
+      # Les messages ne sont marqués traités qu'après l'import (code 0, 4 ou 5 : un lot entièrement mal formé n'est pas repayé).
+      - name: Listes de diffusion
+        continue-on-error: true
+        env:
+          LISTES_BOITE: ${{ secrets.LISTES_BOITE }}
+          LISTES_IMAP_HOTE: ${{ secrets.LISTES_IMAP_HOTE }}
+          LISTES_IMAP_PORT: ${{ secrets.LISTES_IMAP_PORT }}
+          LISTES_IMAP_UTILISATEUR: ${{ secrets.LISTES_IMAP_UTILISATEUR }}
+          LISTES_IMAP_MDP: ${{ secrets.LISTES_IMAP_MDP }}
+          LISTES_GMAIL_CLIENT_ID: ${{ secrets.LISTES_GMAIL_CLIENT_ID }}
+          LISTES_GMAIL_CLIENT_SECRET: ${{ secrets.LISTES_GMAIL_CLIENT_SECRET }}
+          LISTES_GMAIL_REFRESH_TOKEN: ${{ secrets.LISTES_GMAIL_REFRESH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LISTES_PASSAGE_USD: '1.5'
+        run: |
+          r=0; node collecte/listes.mjs lire --ia api --sortie listes.json --a-marquer listes-a-marquer.json --rapport listes-rapport.json || r=$?
+          if [ $r -eq 2 ]; then exit 0; fi
+          [ $r -eq 0 ] || exit $r
+          r=0; node collecte/importer-json.mjs listes.json --doublons cache-http/doublons.txt || r=$?
+          if [ $r -eq 0 ] || [ $r -eq 4 ] || [ $r -eq 5 ]; then node collecte/listes.mjs marquer listes-a-marquer.json; fi
+          exit $r
       - name: Événements sans lieu situés par la ville nommée dans leur texte (gratuit, sans IA)
         if: always()
         continue-on-error: true
@@ -129,3 +153,52 @@ jobs:
         if: always()
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # 01/12/2026 : tri par le sens. Empreintes des événements nouveaux ou modifiés et des sujets, par un petit modèle libre
+      # (multilingual-e5-small, ONNX 8 bits) exécuté ici, sans API ; modèle gardé en cache d'un passage à l'autre.
+      - uses: actions/cache@v4
+        if: always()
+        with: { path: hf-cache, key: hf-e5-small-v1 }
+      - name: Empreintes sémantiques (modèle local, gratuit)
+        if: always()
+        continue-on-error: true
+        env: { HF_CACHE: hf-cache }
+        run: npm ci --prefix collecte/empreintes --no-audit --no-fund && node collecte/empreintes/calculer.mjs --minutes 30
+      # 01/12/2026 (alerte Neon à 84 % du transfert mensuel) : instantané de l'agenda public (événements à venir et leurs
+      # empreintes, rien de personnel) envoyé dans le Blob privé de Vercel, puis redéploiement par le deploy hook : le build
+      # l'embarque dans la fonction et le site ne relit plus l'agenda dans Neon (choix dans ETAT-DE-L-ART.md). Ne relit dans
+      # Neon que les événements modifiés depuis l'instantané précédent (environ 0,5 Mo au lieu de 15).
+      - name: Instantané de l'agenda, puis redéploiement du site
+        if: always()
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: npx tsx collecte/instantane.ts --envoyer && curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null && echo "redéploiement demandé"
+  # 01/12/2026 : confirmations automatiques des abonnements du robot aux listes de diffusion (seulement les demandes des
+  # robots de listes, jamais de réponse à une personne) et état « abonne » de collecte/listes.json, qui décide des listes
+  # affichées sur /sources. Tâche à part, après la collecte, parce qu'elle seule a le droit d'écrire dans le dépôt : elle
+  # ne pousse que si une liste change d'état, et ce commit redéploie le site.
+  abonnements:
+    needs: calenda
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Confirmer les abonnements aux listes de diffusion
+        continue-on-error: true
+        env:
+          LISTES_GMAIL_CLIENT_ID: ${{ secrets.LISTES_GMAIL_CLIENT_ID }}
+          LISTES_GMAIL_CLIENT_SECRET: ${{ secrets.LISTES_GMAIL_CLIENT_SECRET }}
+          LISTES_GMAIL_REFRESH_TOKEN: ${{ secrets.LISTES_GMAIL_REFRESH_TOKEN }}
+        run: |
+          pip install requests==2.32.3
+          python collecte/listes-confirmer.py
+          if ! git diff --quiet -- collecte/listes.json; then
+            git config user.name "Nathan" && git config user.email "nathansvl@users.noreply.github.com"
+            git add collecte/listes.json
+            git commit -m "Listes de diffusion : état des abonnements mis à jour par la collecte"
+            git pull --rebase origin main && git push origin HEAD:main
+          fi

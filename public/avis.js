@@ -237,7 +237,7 @@
       const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
       const neuf = doc.querySelector('[data-section-suivies]'), ancien = document.querySelector('[data-section-suivies]');
       if (neuf && ancien && !ancien.contains(document.activeElement)) ancien.replaceWith(neuf);
-      else if (neuf && !ancien) { const liste = document.querySelector('main .mois'); if (liste) liste.before(neuf); }
+      else if (neuf && !ancien) { const liste = document.querySelector('main .mois:not([data-section-semaine])'); if (liste) liste.before(neuf); }
       // Tests à l'aveugle du 01/12/2026 (T3) : la personne suivie depuis une fiche n'apparaissait dans la colonne qu'après
       // un rechargement ; les pastilles des sujets et personnes suivent tout de suite.
       for (const cle of ['sujets-agenda', 'sujets-rangee']) {
@@ -409,12 +409,20 @@
     const memeVue = vueDe(url) === vueDe(location.href) && !opts.mois;
     // Une autre vue s'estompe tout de suite ; un filtre ou un mois ne s'estompe que si la réponse tarde (200 ms).
     let estompe = null;
-    if (zone && !opts.silencieux) { if (memeVue || opts.mois) estompe = setTimeout(() => zone.setAttribute('aria-busy', 'true'), 200); else zone.setAttribute('aria-busy', 'true'); }
+    // Recherche (01/12/2026, demande de Nathan) : si la réponse tarde plus de 200 ms, des fiches squelettes remplacent la
+    // liste (jamais de flash pour une réponse rapide) ; déjà affichées par une frappe précédente, elles restent.
+    let squelette = !!(zone && zone.classList.contains('en-squelette'));
+    if (zone && opts.recherche) {
+      zone.setAttribute('aria-busy', 'true');
+      if (!squelette) estompe = setTimeout(() => { montrerSquelette(zone); squelette = true; }, 200);
+    } else if (zone && !opts.silencieux) { if (memeVue || opts.mois) estompe = setTimeout(() => zone.setAttribute('aria-busy', 'true'), 200); else zone.setAttribute('aria-busy', 'true'); }
     const finYeux = window.AuxYeux && !opts.silencieux ? window.AuxYeux.attendre() : null;
     try {
       const r = await fetch(url, { signal: controleur.signal, credentials: 'same-origin', headers: { Accept: 'text/html' } });
       if (!r.ok || new URL(r.url).pathname !== '/agenda') throw new Error('page');
       const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      // Réponse arrivée : plus de squelette à venir pour cette recherche.
+      clearTimeout(estompe);
       let resultatsChanges = false;
       const avant = zone && memeVue ? relever(zone) : new Map();
       const vieuxMois = opts.mois ? [document.querySelector('.vue-cal .cal-titre'), document.querySelector('.vue-cal table.cal')].map(x => x && x.cloneNode(true)) : [];
@@ -444,8 +452,13 @@
         if (n && i !== document.activeElement && i.value !== n.value) i.value = n.value;
       }
       document.title = doc.title;
+      // Les résultats remplacent les squelettes en fondu court (180 ms), sans le glissement des fiches.
+      if (zone && squelette) {
+        zone.classList.remove('en-squelette');
+        if (M && !reduit()) M.anim(zone, [{ opacity: 0 }, { opacity: 1 }], { d: 180 });
+      }
       if (pousser) history.pushState({ agenda: true }, '', url); else history.replaceState({ agenda: true }, '', url);
-      if (zone && resultatsChanges && memeVue) rejouer(zone, avant);
+      if (zone && resultatsChanges && memeVue && !squelette) rejouer(zone, avant);
       if (opts.mois) {
         glisserMois(vieuxMois[0], document.querySelector('.vue-cal .cal-titre'), opts.mois);
         glisserMois(vieuxMois[1], document.querySelector('.vue-cal table.cal:not(.mois-sortant)'), opts.mois);
@@ -461,6 +474,7 @@
         focaliser(tiroir ? (tiroir.querySelector('.filtres-liste a[aria-current="true"]') || tiroir.querySelector('.panneau-titre')) : document.querySelector('.vues a[aria-current="page"]'));
       }
       majDebord();
+      verifierProposition();
       // Tests à l'aveugle du 01/12/2026 (T1) : après un filtre choisi tout en bas de la colonne, la liste restait hors de
       // l'écran. Si son début est passé au-dessus, on y remonte (jamais pour un mois du calendrier).
       // Tests à l'aveugle T9 : les lointains ajoutés arrivaient tout en bas, hors de vue ; on y descend.
@@ -476,6 +490,13 @@
       if (finYeux) finYeux();
     }
   }
+  function montrerSquelette(zone) {
+    const g = document.getElementById('gabarit-squelette');
+    if (!g || !zone.isConnected) return;
+    zone.replaceChildren(g.content.cloneNode(true));
+    zone.classList.add('en-squelette');
+    const p = document.querySelector('[data-proposition-zone]'); if (p) p.hidden = true;
+  }
   function hautDeListe(zone) {
     const cible = document.querySelector('.barre-liste') || zone;
     if (cible.getBoundingClientRect().top < 0) cible.scrollIntoView({ block: 'start', behavior: reduit() ? 'auto' : 'smooth' });
@@ -488,8 +509,27 @@
   if (filtres) {
     // Un champ rattaché par l'attribut form (la recherche, posée au-dessus de la liste) ne fait pas remonter son « change »
     // jusqu'au formulaire : on écoute le document.
-    document.addEventListener('change', (ev) => { if (ev.target && ev.target.form === filtres) charger(urlFiltres(), false); });
-    filtres.addEventListener('submit', (ev) => { ev.preventDefault(); charger(urlFiltres(), false); });
+    // Recherche lancée à la frappe (300 ms après la dernière touche, 3 caractères au moins, ou champ vidé) et à Entrée.
+    const qAffiche = () => (new URL(location.href).searchParams.get('q') || '').trim();
+    const estRecherche = (i) => i && i.name === 'q' && i.form === filtres;
+    let minuterieQ = null;
+    document.addEventListener('input', (ev) => {
+      if (!estRecherche(ev.target)) return;
+      clearTimeout(minuterieQ);
+      const v = ev.target.value.trim();
+      if (v === qAffiche() || (v.length > 0 && v.length < 3)) return;
+      minuterieQ = setTimeout(() => charger(urlFiltres(), false, { recherche: true }), 300);
+    });
+    document.addEventListener('change', (ev) => {
+      if (!ev.target || ev.target.form !== filtres) return;
+      if (estRecherche(ev.target)) { clearTimeout(minuterieQ); if (ev.target.value.trim() === qAffiche()) return; charger(urlFiltres(), false, { recherche: true }); return; }
+      charger(urlFiltres(), false);
+    });
+    filtres.addEventListener('submit', (ev) => {
+      ev.preventDefault(); clearTimeout(minuterieQ);
+      const i = filtres.elements.namedItem('q');
+      charger(urlFiltres(), false, i && i.value.trim() !== qAffiche() ? { recherche: true } : undefined);
+    });
   }
   // MO7 : « Mois précédent » et « Mois suivant » changent la grille sans recharger ni faire bouger la page.
   document.addEventListener('click', (ev) => {
@@ -570,6 +610,68 @@
     charger(new URL(a.getAttribute('href'), location.href).toString(), true, versLoin ? { versLoin: true } : undefined);
   });
   addEventListener('popstate', () => { if (location.pathname === '/agenda') charger(location.href, false); });
+
+  // ---------- Proposition d'ajout du mot cherché (01/12/2026, demande de Nathan) ----------
+  // Le serveur propose ce qu'il sait (étiquettes et intervenants des résultats) ; sinon il pose data-proposition-verifier et
+  // l'on demande au lexique (sujet connu, même sans résultat) puis aux annuaires (nom exact, seulement s'il y a des résultats).
+  const norm = (x) => String(x || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const zoneProp = () => document.querySelector('[data-proposition-zone]');
+  const jsonDe = (u) => fetch(u, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  function poserProposition(z, genre, libelle) {
+    const d = z.dataset;
+    const f = document.createElement('form');
+    f.method = 'post'; f.action = '/api/ajuster'; f.className = 'proposition'; f.dataset.proposition = ''; f.dataset.genre = genre; f.dataset.libelle = libelle;
+    const cache = (n, v) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = v; f.appendChild(i); };
+    cache('retour', location.pathname + location.search); cache(genre === 'personne' ? 'personne' : 'sujet', libelle);
+    const b = document.createElement('button'); b.type = 'submit'; b.className = 'bouton discret';
+    b.innerHTML = genre === 'personne' ? (d.icoPersonne || '') : (d.icoPlus || '');
+    const s = document.createElement('span');
+    s.textContent = genre === 'personne' ? remplir(d.tPersonne, { nom: libelle }) : remplir(d.tSujet, { terme: libelle });
+    b.appendChild(s); f.appendChild(b);
+    z.replaceChildren(f); z.hidden = false;
+    if (M && !reduit()) M.anim(z, [{ opacity: 0 }, { opacity: 1 }], { d: 180 });
+  }
+  async function verifierProposition() {
+    const z = zoneProp(), v = z && z.querySelector('[data-proposition-verifier]');
+    if (!v) return;
+    const terme = v.dataset.terme || '', n = norm(terme), resultats = Number(v.dataset.resultats || 0);
+    const encore = () => v.isConnected;
+    const enc = encodeURIComponent(terme);
+    const [s, d] = await Promise.all([jsonDe('/api/lexique?genre=sujets&q=' + enc), jsonDe('/api/lexique?genre=domaines&q=' + enc)]);
+    if (!encore()) return;
+    if ([...(s.termes || []), ...(d.termes || [])].some((x) => norm(x.t) === n)) { poserProposition(z, 'sujet', terme); return; }
+    if (resultats > 0 && n.split(' ').length >= 2) {
+      const r = await jsonDe('/api/noms?q=' + enc);
+      if (!encore()) return;
+      const nom = (r.noms || []).find((x) => norm(x.nom) === n && !/\d/.test(x.nom));
+      if (nom) poserProposition(z, 'personne', nom.nom);
+    }
+  }
+  document.addEventListener('submit', async (ev) => {
+    const f = ev.target.closest && ev.target.closest('form[data-proposition]');
+    if (!f) return;
+    ev.preventDefault();
+    const z = zoneProp(), b = f.querySelector('button');
+    if (b) { if (b.disabled) return; b.disabled = true; }
+    const genre = f.dataset.genre, libelle = f.dataset.libelle;
+    try {
+      const r = await fetch(f.action, { method: 'POST', body: new FormData(f), credentials: 'same-origin', redirect: 'manual' });
+      if (!(r.type === 'opaqueredirect' || r.ok)) throw new Error('ajout');
+      // La colonne (pastilles) et la rangée du téléphone se mettent à jour sans recharger ; la proposition disparaît.
+      await charger(location.href, false, { silencieux: true });
+      if (!z) return;
+      const p = document.createElement('p');
+      p.className = 'proposition-ok'; p.setAttribute('role', 'status'); p.tabIndex = -1;
+      p.textContent = genre === 'personne' ? remplir(z.dataset.tPersonneOk, { nom: libelle }) : remplir(z.dataset.tSujetOk, { terme: libelle });
+      z.replaceChildren(p); z.hidden = false;
+      if (M && !reduit()) M.anim(p, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { d: 220 });
+      focaliser(p);
+    } catch (e) {
+      if (b) b.disabled = false;
+      if (z && z.dataset.tErreur) dire(z.dataset.tErreur);
+    }
+  });
+  verifierProposition();
 
   // ---------- F18 : onglets qui défilent sur téléphone, avec un fondu au bord tant qu'il reste à voir ----------
   const nav = document.querySelector('[data-vues]');

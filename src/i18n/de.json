@@ -200,6 +200,7 @@
   "agenda.trouve.titre": "„{terme}“ im Titel",
   "agenda.trouve.resume": "„{terme}“ in der Zusammenfassung",
   "agenda.trouve.mots_cles": "„{terme}“ in den Schlagwörtern der Ankündigung",
+  "agenda.trouve.sens": "Inhaltlich nah an diesem Thema (Titel und Zusammenfassung)",
   "agenda.nom_rapproche": "zugeordnet zu „{nom}“ (andere Schreibweise)",
   "acces.gratuit": "Kostenlos",
   "acces.payant": "Kostenpflichtig",

@@ -10,11 +10,12 @@ import QuestionEvenement from '../components/QuestionEvenement.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions } from '../lib/profil';
-import { trier, rechercher, enregistres, domainesDe, chargerDonnees, normaliser, aujourdhui, jourPlus, estEcheance, dansLaListe, dansLeCalendrier, type Trie, type Donnees, type Format } from '../lib/tri';
+import { trier, rechercher, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, jourPlus, estEcheance, dansLaListe, dansLeCalendrier, type Trie, type Donnees, type Format } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
 import { disciplinesDe } from '../lib/ponts';
+import { proposer } from '../lib/proposition';
 
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
@@ -61,6 +62,7 @@ if (!profil || !donnees) return Astro.redirect('/bienvenue');
 // U8 (30/11/2026) : accueil commencé mais pas fini, on y revient (les écrans déjà remplis gardent leurs réponses).
 if (!profil.onboarding_fini) return Astro.redirect('/bienvenue');
 const mesEnregistres = enregistres(donnees, profil, tousEvenements);
+const mesMasques = avecEcartes ? masques(donnees, profil, tousEvenements) : [];
 // Sujets restés sans traduction (plafond du mois atteint à leur enregistrement) : relancés en tâche de fond.
 if (profil.mots.length) relancerTraductions(user.id);
 // Filtre par type, directement sur l'agenda (test en personas : on ne le trouvait que dans les réglages).
@@ -117,26 +119,30 @@ const retour = Astro.url.pathname + (sansEcarte.size ? '?' + sansEcarte : '');
 // se fait alors dans le navigateur, sans attendre le serveur. Si le sujet ne trouve rien, la page garde son ancien rendu
 // (agenda vide avec ses propositions).
 const listeComplete = vue === 'liste' && !q && !avecEnregistres && (!sujetFiltre || evenements.some(e => e.zone !== 'loin'));
-const base = listeComplete ? tousEvenements : evenements;
+// Passe 2 (choix de Nathan) : les appels qui ferment dans moins de 2 jours, ou sans lieu ni date limite, sont masqués d'office.
+const base = (listeComplete ? tousEvenements : evenements).filter(e => !appelMasque(e));
 // Type d'événement en pastilles (30/11/2026, Nathan : « pouvoir facilement trier le type d'événements, comme pour les
 // intérêts ») : même principe que le sujet, la fiche hors filtre est seulement masquée.
 const horsSujet = (e: Trie) => listeComplete && ((!!sujetFiltre && !touche(sujetFiltre)(e)) || (!!typeFiltre && e.type !== typeFiltre));
 const toutCache = (l: Trie[]) => l.length > 0 && l.every(horsSujet);
 const proches = base.filter(e => e.zone === 'proche');
 const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
-const principaux = proches.filter(e => !estEcheance(e) && !suivies.includes(e));
+const principaux0 = proches.filter(e => !estEcheance(e) && !suivies.includes(e));
+// Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui est sur place, dans le trajet, dans les 7 jours et sûr (lieu situé,
+// pas seulement une ville devinée) ; puis le reste par mois ; les appels ont leur rubrique, triée par date limite, après.
+const dans7 = jourPlus(ajd, 7);
+const semaine = principaux0.filter(e => !e.en_ligne && e.minutes != null && (e.minutesMax ?? e.minutes) <= profil.temps_max_min
+  && e.prochaine <= dans7 && e.lat != null && !!(e.lieu || '').trim());
+const principaux = principaux0.filter(e => !semaine.includes(e));
 const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin').sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
 // R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
 const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
 const sansLieu = base.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
-const loin = evenements.filter(e => e.zone === 'loin');
+const loin = evenements.filter(e => e.zone === 'loin' && !appelMasque(e));
 // La case « Inclure les événements à plus de N h » reste là quel que soit le sujet ou le type choisi (T2 : elle disparaissait
 // avec un type actif) ; son nombre suit le sujet et le type, comme les autres compteurs.
-const loinTous = parType.filter(e => e.zone === 'loin' && (!sujetFiltre || touche(sujetFiltre)(e))).length;
+const loinTous = parType.filter(e => e.zone === 'loin' && !appelMasque(e) && (!sujetFiltre || touche(sujetFiltre)(e))).length;
 const loinListe = base.filter(e => e.zone === 'loin');
-const dans30 = jourPlus(ajd, 30);
-// R15 (30/11/2026) : urgent = date limite entre aujourd'hui et dans 30 jours (les appels clos sont déjà écartés par le tri).
-const echeancesUrgentes = echeances.some(e => !!e.date_limite && e.date_limite >= ajd && e.date_limite <= dans30);
 
 // Recherche complémentaire (019) : un sujet qui trouve moins de 3 événements (liste et « plus loin » comptés), et le domaine
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
@@ -256,13 +262,13 @@ const avecLesLoin = (f: (e: Trie) => boolean) => avecLoin ? (e: Trie) => f(e) ||
 const dansLaVue: (e: Trie) => boolean = vue === 'carte' ? surCarte
   : vue === 'calendrier' ? avecLesLoin(dansLeCalendrier) : avecLesLoin(dansLaListe);
 const compteVue = (liste: Trie[]) => liste.filter(dansLaVue).length;
-const nbVue = q && vue === 'liste' ? trouves.length : avecEnregistres && vue === 'liste' ? mesEnregistres.length : compteVue(evenements);
+const nbVue = q && vue === 'liste' ? trouves.length : avecEnregistres && vue === 'liste' ? mesEnregistres.length : avecEcartes && vue === 'liste' ? mesMasques.length : compteVue(evenements);
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
 const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNb + '_1') : t(cleNb + '_n', { n: nbVue });
-// A33 : en montrant les écartés, ceux d'une autre vue sont signalés avec un lien vers elle (« Écartés (1) » ne paraît plus faux).
-const ecartesAilleurs = avecEcartes && vue === 'liste' && !avecLoin
-  ? evenements.filter(e => e.avis === 'pas_pour_moi' && e.zone === 'loin').length : 0;
+// A33 : en montrant les écartés, ceux d'une autre vue étaient signalés avec un lien vers elle. Depuis la passe 2, la vue liste
+// des masqués les montre tous, lointains compris : plus rien n'est ailleurs.
+const ecartesAilleurs = 0;
 const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')], ['carte', t('agenda.vue.carte')]];
 // Mise en page L2, L5 à L7 (30/11/2026) : les filtres rangés dans le panneau et actifs sont comptés sur le bouton « Menu ».
 // T5 (01/12/2026) : « 1 filtre actif » alors que sujet et type l'étaient ; le sujet compte aussi.
@@ -274,6 +280,12 @@ const pastilles = [
     n: nbInteret(i) as number | null, actif: !!sujetFiltre && normaliser(sujetFiltre.libelle) === normaliser(i.libelle) })),
 ];
 const icoPersonne = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>';
+// Proposition d'ajout depuis la recherche (01/12/2026, demande de Nathan) : le mot cherché, s'il n'est ni un sujet ni une
+// personne suivie, est proposé au-dessus des résultats ; « verifier » laisse le navigateur demander au lexique ou aux annuaires.
+const proposition = vue === 'liste' && q ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
+const propAjout = proposition && proposition.genre !== 'verifier' ? proposition : null;
+const propVerifier = proposition && proposition.genre === 'verifier' ? proposition : null;
+const icoPlus = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1') : t('menu.voir_n', { n: nbVue });
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
@@ -476,8 +488,22 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     {t('agenda2.filtres_actifs', { liste: [sujetFiltre ? sujetFiltre.libelle : '', typeFiltre ? t('etiq.' + typeFiltre) : '', format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean).join(', ') })}
     {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null, sujet: null, q: null })} data-nav-agenda>{t('agenda2.retirer_filtres')}</a>
   </p>
+  {/* Proposition d'ajout du mot cherché (sujet ou personne). Toujours rendue, cachée si rien à proposer, pour que la
+      synchro sans rechargement (avis.js, data-maj) la fasse apparaître ou disparaître. Le formulaire marche sans JavaScript. */}
+  <div class="proposition-zone" data-maj="proposition" hidden={!propAjout} data-proposition-zone
+    data-t-sujet={t('recherche.ajouter_sujet')} data-t-personne={t('recherche.suivre')} data-t-sujet-ok={t('recherche.sujet_ajoute')}
+    data-t-personne-ok={t('recherche.personne_suivie')} data-t-erreur={t('aide.erreur')} data-ico-plus={icoPlus} data-ico-personne={icoPersonne}>
+    {propAjout && (
+      <form method="post" action="/api/ajuster" class="proposition" data-proposition data-genre={propAjout.genre} data-libelle={propAjout.libelle}>
+        <input type="hidden" name="retour" value={retour}>
+        <input type="hidden" name={propAjout.genre === 'personne' ? 'personne' : 'sujet'} value={propAjout.libelle}>
+        <button type="submit" class="bouton discret"><Fragment set:html={propAjout.genre === 'personne' ? icoPersonne : icoPlus} /><span>{propAjout.genre === 'personne' ? t('recherche.suivre', { nom: propAjout.libelle }) : t('recherche.ajouter_sujet', { terme: propAjout.libelle })}</span></button>
+      </form>
+    )}
+    {propVerifier && <span hidden data-proposition-verifier data-terme={propVerifier.terme} data-resultats={propVerifier.resultats}></span>}
+  </div>
   {enRecherche.length > 0 && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}</p>}
-  {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
+  {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus>{t(Astro.url.searchParams.get('ajuste') === 'personne' ? 'vide.ajuste_personne' : Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   <div data-maj="bandeau-enregistres">{avecEnregistres && <p class="message bandeau-ecartes">{t('fiche.bandeau_enregistres')} <a href={lienAgenda({ enregistres: null })} data-nav-agenda>{t('fiche.tout_agenda')}</a></p>}</div>
   <div data-maj="bandeau-ecartes">{avecEcartes && <p class="message bandeau-ecartes">{t('fiche.bandeau_ecartes')} <a href={lienAgenda({ ecartes: null })} data-nav-agenda>{t('fiche.cacher_ecartes')}</a>
     {ecartesAilleurs > 0 && <> {t('fiche.ecartes_ailleurs', { n: ecartesAilleurs })} <a href={lienAgenda({ loin: '1', ecartes: '1' })} data-nav-agenda>{t('fiche.vue_loin')}</a></>}</p>}</div>
@@ -506,6 +532,11 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     data-annonce-retire={t('fiche.annonce_retire')} data-annonce-suivi={t('fiche.annonce_suivi')} data-annonce-plus-suivi={t('fiche.annonce_plus_suivi')}
     data-suivi-limite={t('fiche.suivi_limite')} data-erreur={t('aide.erreur')} data-mois-affiche={t('mouvement.mois_affiche')}></p>
   <script is:inline>document.documentElement.classList.add('js');</script>
+  {/* Fiches squelettes affichées pendant une recherche qui tarde (avis.js) : mêmes proportions qu'une vraie fiche. */}
+  <template id="gabarit-squelette"><section class="mois squelettes" aria-hidden="true"><span class="sq sq-h2"></span><ol class="frise">
+    {[0, 1, 2, 3, 4].map(i => <li class="sq-evt"><div class="quand"><span class="sq sq-jour"></span><span class="sq sq-mois"></span></div>
+      <div class="quoi"><span class="sq sq-type"></span><span class="sq sq-titre"></span><span class:list={['sq sq-titre', 'court', { tres: i % 2 }]}></span><span class="sq sq-puces"></span><span class="sq sq-actions"></span></div></li>)}
+  </ol></section><p class="sr" role="status">{t('recherche.en_cours')}</p></template>
   <div id="resultats" data-maj="resultats">
 
   {profil.mots.length === 0 && profil.suivies.length === 0 && <p class="message">{t('agenda.profil_vide')} <a href="/reglages">{t('nav.reglages')}</a></p>}
@@ -524,18 +555,25 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         : <p class="vide">{t('fiche.enregistres_vide')}</p>}
     </section>
   )}
-  {vue === 'liste' && !q && !avecEnregistres && (
+  {vue === 'liste' && !q && avecEcartes && (
+    <section class="mois section-enregistres section-masques" data-section-masques>
+      <h2>{t('fiche.masques_titre')}</h2>
+      {mesMasques.length ? <ol class="frise">{mesMasques.map(e => <Evenement e={e} retour={retour} />)}</ol>
+        : <p class="vide">{t('fiche.masques_vide')}</p>}
+    </section>
+  )}
+  {vue === 'liste' && !q && !avecEnregistres && !avecEcartes && (
     <>
+      {semaine.length > 0 && (
+        <section class="mois section-semaine" data-section-semaine hidden={toutCache(semaine)}>
+          <h2>{t('agenda.semaine', { h: dureeMax })}</h2>
+          <ol class="frise">{semaine.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+        </section>
+      )}
       {profil.suivies.length > 0 && (
         <section class="mois" data-section-suivies hidden={toutCache(suivies) || (!suivies.length && !!sujetFiltre)}>
           <h2>{t('agenda.suivies')}</h2>
           {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
-        </section>
-      )}
-      {echeancesUrgentes && (
-        <section class="mois" data-section-echeances hidden={toutCache(echeances)}>
-          <h2>{t('agenda.a_preparer')}</h2>
-          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
       {/* Tests à l'aveugle du 01/12/2026 (T3) : un sujet sans événement grisait la liste sans un mot (l'agenda vide de tous
@@ -544,7 +582,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <p class="message vide-sujet" role="status">{t(enRecherche.some(x => normaliser(x) === normaliser(sujetFiltre.libelle)) ? 'agenda.sujet_vide_recherche' : 'agenda.sujet_vide', { sujet: sujetFiltre.libelle })}
           {' '}<a href={lienSujet('')} data-nav-agenda>{t('agenda.sujet_vide_tous')}</a></p>
       )}
-      {!sujetFiltre && principaux.length === 0 && suivies.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
+      {!sujetFiltre && principaux.length === 0 && semaine.length === 0 && suivies.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
         <AgendaVide profil={profil} donnees={donnees} format={format} gratuit={gratuit} avecEcartes={avecEcartes} retour={retour} />
       )}
       {parMois(principaux).map(([k, liste]) => (
@@ -557,7 +595,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <h2>{t('agenda.ailleurs')}</h2>
         {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
       </section>
-      {echeances.length > 0 && !echeancesUrgentes && (
+      {echeances.length > 0 && (
         <section class="mois" data-section-echeances hidden={toutCache(echeances)}>
           <h2>{t('agenda.a_preparer')}</h2>
           <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
@@ -635,38 +673,48 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         data-t-sujets={t('sujets_agenda.g_sujets')} data-t-personnes={t('sujets_agenda.g_personnes')} data-t-suivre={t('sujets_agenda.suivre')}></ul>
     </section>
     {/* Toujours rendue (cachée s'il n'y a qu'un type) : sans elle, une synchro sans rechargement ne pouvait plus la faire
-        revenir, et la rubrique disparaissait après « Tout afficher » (T1). */}
+        revenir, et la rubrique disparaissait après « Tout afficher » (T1).
+        01/12/2026 : rubriques secondaires repliables (<details>, ouvert par défaut pour les types) ; l'état d'ouverture
+        n'est pas recopié par la synchro (avis.js ne recopie que le contenu et quelques attributs), il reste celui choisi. */}
     {(
-      <section class="panneau-groupe" aria-labelledby="g-types" data-maj="groupe-types" hidden={typesListe.length < 2 && !typeFiltre}>
-        <h2 class="panneau-titre-groupe" id="g-types">{t('menu.g_types')}</h2>
+      <details class="panneau-groupe pli" id="pli-types" open data-maj="groupe-types" hidden={typesListe.length < 2 && !typeFiltre}>
+        <summary class="panneau-titre-groupe" id="g-types"><span>{t('menu.g_types')}</span><span class="pli-valeur" data-pli-valeur>{typeFiltre ? t('etiq.' + typeFiltre) : ''}</span></summary>
         <ul class="filtres-liste types-agenda" role="list" data-maj="types-agenda">
           <li><a href={lienType('')} data-nav-agenda data-type-cle="" aria-current={!typeFiltre ? 'true' : undefined}><span class="lib"><span>{t('agenda2.tous_types')}</span></span></a></li>
           {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}><span class="lib"><span>{t('etiq.' + x)}</span></span> <span class="nb-sujet">{n}</span></a></li>)}
         </ul>
-      </section>
+      </details>
     )}
+    {/* Une seule colonne (01/12/2026, retour de Nathan : « 2 sidebar c'est assez oppressant ») : le mois quitte la colonne
+        de droite et vient ici, en petit, rempli par public/colonne.js (liste seulement) ; les appels à préparer restent dans
+        leur rubrique de la liste. */}
+    <section class="panneau-groupe mini-mois-groupe" aria-labelledby="g-mois" hidden data-colonne data-langue={langue}
+      data-prec={t('colonne.prec')} data-suiv={t('colonne.suiv')} data-aller={t('colonne.aller')}>
+      <h2 class="panneau-titre-groupe" id="g-mois">{t('colonne.mois')}</h2>
+      <div class="mini-mois" data-mini-mois></div>
+    </section>
     <form class="panneau-filtres" id="filtres-agenda" method="get" action="/agenda" data-filtres>
       <input type="hidden" name="vue" value={vue} data-maj="filtre-vue">
       <input type="hidden" name="f" value="1">
       <input type="hidden" name="sujet" value={sujetFiltre?.libelle ?? ''} disabled={!sujetFiltre} data-maj="filtre-sujet">
       <input type="hidden" name="ecartes" value="1" disabled={!avecEcartes} data-maj="filtre-ecartes">
       <input type="hidden" name="type" value={typeFiltre} disabled={!typeFiltre} data-maj="filtre-type">
-      <fieldset class="panneau-groupe">
-        <legend class="panneau-titre-groupe">{t('menu.g_format')}</legend>
-        <div class="choix-panneau">
-          {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={format === f}><span>{t('agenda.format.' + f)}</span></label>)}
-        </div>
-      </fieldset>
-      <fieldset class="panneau-groupe">
-        <legend class="panneau-titre-groupe">{t('menu.g_options')}</legend>
-        <div class="choix-panneau">
+      <details class="panneau-groupe pli" id="pli-format" open={format !== profil.format || undefined}>
+        <summary class="panneau-titre-groupe"><span>{t('menu.g_format')}</span><span class="pli-valeur" data-pli-valeur>{format !== profil.format ? t('agenda.format.' + format) : ''}</span></summary>
+        <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_format')}</legend>
+          {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label data-format-choix={f}><input type="radio" name="format" value={f} checked={format === f}><span>{t('agenda.format.' + f)}</span></label>)}
+        </fieldset>
+      </details>
+      <details class="panneau-groupe pli" id="pli-options" open={gratuit || avecLoin || undefined}>
+        <summary class="panneau-titre-groupe"><span>{t('menu.g_options')}</span><span class="pli-valeur" data-pli-valeur></span></summary>
+        <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_options')}</legend>
           <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}><span>{t('agenda.gratuit_seulement')}</span></label>
           {(
             <p class="bascule-loin" data-maj="bascule-loin" hidden={vue === 'carte' || !(loinTous > 0 || avecLoin)}><a href={lienAgenda({ loin: avecLoin ? null : '1', vue: vueParam === 'loin' ? null : vueParam || null })} data-nav-agenda role="checkbox" aria-checked={avecLoin ? 'true' : 'false'}>
               <span class="case" aria-hidden="true"></span><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet">({loinTous})</span></span></a></p>
           )}
-        </div>
-      </fieldset>
+        </fieldset>
+      </details>
       <button class="bouton discret sans-js" type="submit">{t('nav.appliquer')}</button>
     </form>
     <section class="panneau-groupe" aria-label={t('menu.g_plus')}>
@@ -685,18 +733,6 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   <div class="panneau-pied" slot="panneau-pied">
     <button type="button" class="bouton-voir" data-voir data-voir-0={t('menu.voir_0')} data-voir-1={t('menu.voir_1')} data-voir-n={t('menu.voir_n')}>{texteVoir}</button>
   </div>
-  {/* Colonne de droite de L4 (écrans larges seulement) : le mois cliquable et les appels à préparer, remplis par public/colonne.js. */}
-  <aside class="colonne-droite" slot="droite" hidden data-colonne aria-label={t('colonne.titre')} data-langue={langue}
-    data-prec={t('colonne.prec')} data-suiv={t('colonne.suiv')} data-aller={t('colonne.aller')} data-aucune={t('colonne.aucune')}>
-    <section class="panneau-groupe" aria-labelledby="g-mois">
-      <h2 class="panneau-titre-groupe" id="g-mois">{t('colonne.mois')}</h2>
-      <div class="mini-mois" data-mini-mois></div>
-    </section>
-    <section class="panneau-groupe" aria-labelledby="g-ech">
-      <h2 class="panneau-titre-groupe" id="g-ech">{t('agenda.a_preparer')}</h2>
-      <ul class="echeances-droite" role="list" data-echeances></ul>
-    </section>
-  </aside>
 </Page>
 <style is:global>
   /* Invitation à installer (30/11/2026) : même encart discret que le mail de la semaine, coins carrés. */
@@ -712,6 +748,41 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   .filtres-actifs { margin-block: 8px; font-weight: 600; }
   .filtre-type select { min-block-size: 44px; max-inline-size: 100%; }
   .recherche-agenda { display: block; margin-block: 8px; }
+  /* Recherche (01/12/2026) : fiches squelettes aux proportions d'une vraie fiche (DA6 : jour en très grand, étiquette de type,
+     titre sur deux lignes, puces), carrées, en pulsation lente ; immobiles si l'appareil demande moins d'animations. */
+  #resultats.en-squelette[aria-busy], #resultats.en-squelette { opacity: 1; }
+  .squelettes { pointer-events: none; }
+  .squelettes .frise { list-style: none; margin: 0; padding: 0; }
+  .sq { display: block; background: var(--filet); border-radius: 0; animation: sq-pulse 1.6s ease-in-out infinite alternate; }
+  .sq-h2 { inline-size: 11rem; block-size: 1.1rem; margin-block: 8px 20px; }
+  .sq-evt { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding-block: 24px; border-block-start: 2px solid var(--filet); }
+  .sq-evt:first-child { border-block-start: 0; }
+  .sq-evt .quand, .sq-evt .quoi { display: flex; flex-direction: column; gap: 10px; }
+  .sq-jour { inline-size: 76px; block-size: 3.6rem; }
+  .sq-mois { inline-size: 56px; block-size: .875rem; }
+  .sq-type { inline-size: 96px; block-size: 22px; }
+  .sq-titre { inline-size: 92%; block-size: 1.45rem; }
+  .sq-titre.court { inline-size: 64%; }
+  .sq-titre.court.tres { inline-size: 42%; }
+  .sq-puces { inline-size: 210px; max-inline-size: 70%; block-size: 32px; margin-block-start: 4px; }
+  .sq-actions { inline-size: 520px; max-inline-size: 100%; block-size: 44px; margin-block-start: 6px; }
+  .sq-evt:nth-child(2) .sq { animation-delay: .2s; } .sq-evt:nth-child(3) .sq { animation-delay: .4s; }
+  .sq-evt:nth-child(4) .sq { animation-delay: .6s; } .sq-evt:nth-child(5) .sq { animation-delay: .8s; }
+  @keyframes sq-pulse { from { opacity: 1; } to { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .sq { animation: none; opacity: .75; } }
+  @media (max-width: 600px) {
+    .sq-evt { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
+    .sq-jour { inline-size: 46px; block-size: 2.25rem; }
+    .sq-mois { inline-size: 40px; }
+    .sq-titre { block-size: 1.2rem; }
+  }
+  /* Proposition d'ajout du mot cherché : un vrai bouton à contour, au-dessus des résultats. */
+  .proposition-zone { margin-block: 8px 4px; }
+  .proposition-zone[hidden] { display: none; }
+  .proposition { margin: 0; }
+  .proposition .bouton { display: inline-flex; align-items: center; gap: 8px; margin: 0; min-block-size: 44px; border-radius: 0; text-align: start; }
+  .proposition .ico { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: square; }
+  .proposition-ok { margin: 0; padding: 10px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); font-weight: 600; max-inline-size: 72ch; }
   .recherche-agenda input { inline-size: 100%; max-inline-size: 520px; min-block-size: 44px; font: inherit; padding-inline: 12px; border: 2px solid var(--champ, var(--encre)); background: var(--carte); color: var(--encre); }
   /* scrollbar-gutter : la barre de défilement garde sa place, la page ne se recompose pas quand l'écran s'en va. */
   html.analyse-en-cours { overflow: hidden; scrollbar-gutter: stable; }

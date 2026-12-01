@@ -7,7 +7,8 @@ import lexique from '../../data/lexique.json';
 // « sociologie des organisations », « formation des enseignants », « droit de la consommation »…), écrits à la main.
 import champs from '../../data/lexique-champs.json';
 import { commeUtilisateur } from '../../lib/db';
-import { normaliser } from '../../lib/tri';
+import { normaliser, aujourdhui } from '../../lib/tri';
+import { instantane } from '../../lib/instantane';
 
 type Brut = [string, string, number, string?];
 type Terme = { t: string; l: string; p: number; b: string; k?: string; m?: string[] };
@@ -40,7 +41,10 @@ const motsDe = (x: Terme) => (x.m ??= cleComplete(x).split(' '));
 let agenda: { quand: number; sujets: Map<string, { t: string; n: number }>; domaines: Map<string, { t: string; n: number }> } | null = null;
 async function termesAgenda(userId: string) {
   if (agenda && Date.now() - agenda.quand < 600_000) return agenda;
-  const lignes = await commeUtilisateur(userId, async c => (await c.query(
+  // Instantané embarqué (01/12/2026, alerte Neon) : mêmes événements, lus sur le disque de la fonction.
+  const inst = instantane(), jour = aujourdhui();
+  const lignes = inst ? inst.evenements.filter(e => (e.date_fin ?? e.date_debut) >= jour)
+    : await commeUtilisateur(userId, async c => (await c.query(
     `select themes, disciplines from evenements where not masque and coalesce(date_fin, date_debut) >= current_date`)).rows as { themes: string[]; disciplines: string[] }[]);
   const compter = (m: Map<string, { t: string; n: number }>, t: string) => {
     t = t.replace(/\s+/g, ' ').trim();

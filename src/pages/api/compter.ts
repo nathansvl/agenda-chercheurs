@@ -5,7 +5,7 @@ import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 import { lireProfil, profilVide, TEMPS, TYPES, lignes, exceptionPour } from '../../lib/profil';
 import { disciplinesDe } from '../../lib/ponts';
-import { chargerDonnees, compterDetail, compterNoms, construireSujet, voisins, normaliser, domainesDe, dansLaListe } from '../../lib/tri';
+import { chargerDonnees, compterDetail, compterNoms, construireSujet, voisins, normaliser, domainesDe, dansLaListe, chargerEmpreintesSujets } from '../../lib/tri';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
@@ -53,6 +53,8 @@ export const POST: APIRoute = async ({ locals, request }) => {
     // R16 (30/11/2026) : même construction que l'agenda (domainesDe), et les domaines entrent aussi dans le compte de
     // chaque sujet et de ses voisins, sinon un sujet trouvé en partie plus le domaine était annoncé à 0.
     const domaines = domainesDe(Array.isArray(b.disciplines) ? b.disciplines.map(String).slice(0, 6) : disciplinesDe(p.discipline), sujetsDemandes);
+    // Tri par le sens : mêmes empreintes que l'agenda (un sujet tout neuf n'en a pas encore : règles seules).
+    await chargerEmpreintesSujets(c, [...sujets, ...domaines]);
     // R20 (30/11/2026) : le classement de la liste sert aussi à « pour toi » (A7), au lieu d'un troisième classement.
     const { comptes, base } = compterDetail(d, p, sujets, domaines);
     const pourToi = base.filter(e => e.raisons.length > 0 && dansLaListe(e)).length;

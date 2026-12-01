@@ -200,6 +200,7 @@
   "agenda.trouve.titre": "«{terme}» nel titolo",
   "agenda.trouve.resume": "«{terme}» nel riassunto",
   "agenda.trouve.mots_cles": "«{terme}» nelle parole chiave dell'annuncio",
+  "agenda.trouve.sens": "Vicino a questo tema per il senso del titolo e del riassunto",
   "agenda.nom_rapproche": "associato a «{nom}» (grafia diversa)",
   "acces.gratuit": "Gratuito",
   "acces.payant": "A pagamento",

@@ -151,6 +151,8 @@ const extrait = (texte: string, terme: string) => {
   return (a > 0 ? '… ' : '') + texte.slice(a, b).trim() + (b < texte.length ? ' …' : '');
 };
 const ouTrouve = (r: typeof raisonsMot[number]) => {
+  // Tri par le sens : aucun mot commun, l'empreinte du sujet et celle de l'événement sont proches.
+  if (r.ou === 'sens') return t('agenda.trouve.sens');
   if (!r.ou || !r.terme) return '';
   if (r.ou === 'resume') { const x = extrait(e.resume, r.terme); if (x) return t('agenda.trouve_extrait', { extrait: x }); }
   return t(`agenda.trouve.${r.ou}`, { terme: r.terme });
@@ -158,7 +160,8 @@ const ouTrouve = (r: typeof raisonsMot[number]) => {
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
 <li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 }]} id={`e-${e.id}`} hidden={cache} data-type={e.type}
-  data-jour={quand} data-appel={appel && e.date_limite ? '1' : undefined}
+  data-jour={quand} data-appel={appel && e.date_limite ? '1' : undefined} data-loin={e.zone === 'loin' ? '1' : undefined}
+  data-format={e.en_ligne ? 'visio' : e.visio === true ? 'les_deux' : 'sur_place'}
   data-interets={e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|')}>
   <div class="quand">
     {/* Recommandation du test d'affichage : la date est lue en entier, les chiffres d'affiche ne sont pas lus un à un. */}
@@ -180,7 +183,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     <h3 class="titre-evt" id={idTitre}><button type="button" class="titre-deplier" aria-expanded="false"
       aria-controls={[vid('pourquoi'), vid('lieu'), vid('acces'), vid('qui'), vid('resume'), vid('liens')].join(' ')}><span class="plus" aria-hidden="true"></span><span class="titre-texte">{e.titre}</span></button></h3>
     <div class="puces" role="group" aria-label={t('fiche.puces')}>
-      {pPourquoi && <button type="button" class="puce puce-pourquoi" aria-expanded="false" aria-controls={vid('pourquoi')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={raisonsPers.length ? ICO.personne : ICO.oeil} /><span>{pPourquoi}</span></button>}
+      {/* 01/12/2026 (Nathan : cliquer l'étiquette n'apportait rien) : simple étiquette, le détail « Pour toi » reste dans la fiche dépliée par le titre. */}
+      {pPourquoi && <span class="puce puce-pourquoi"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={raisonsPers.length ? ICO.personne : ICO.oeil} /><span>{pPourquoi}</span></span>}
       {pLieu && <button type="button" class="puce" aria-expanded="false" aria-controls={`${vid('lieu')} ${vid('acces')}`}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" set:html={ICO.lieu} /><span>{pLieu}</span></button>}
     </div>
     <div class="volet" id={vid('lieu')}>

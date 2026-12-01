@@ -1,0 +1,10 @@
+{
+  "sources.listes_titre": "Listas de difusión leídas",
+  "sources.listes_intro": "La agenda está suscrita a estas {n} listas de difusión académicas y lee los anuncios de eventos que envían. Cada nombre lleva a la página pública de la lista, donde tú también puedes suscribirte.",
+  "sources.listes_pluri": "Varias disciplinas",
+  "discipline.etudes de genre": "estudios de género",
+  "discipline.lettres et langues": "letras y lenguas",
+  "discipline.sciences et techniques": "ciencia y tecnología",
+  "discipline.arts et archeologie": "artes y arqueología",
+  "discipline.information communication": "ciencias de la información y la comunicación"
+}

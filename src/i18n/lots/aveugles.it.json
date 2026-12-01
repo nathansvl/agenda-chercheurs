@@ -3,8 +3,8 @@
   "compte.masques_court": "{n} fuori dalle tue impostazioni",
   "compte.masques_aide": "ci sono eventi, ma oltre il tuo tempo di viaggio o fuori dalle tue impostazioni (tipi, formato)",
   "compte.nom_inconnu": "nessun intervento noto",
-  "onb2.compteur_n_partout": "{n} eventi sui tuoi temi, a qualsiasi distanza: il tuo tempo di viaggio li filtrerà nella schermata 3.",
-  "onb2.compteur_1_partout": "1 evento sui tuoi temi, a qualsiasi distanza: il tuo tempo di viaggio filtrerà nella schermata 3.",
+  "onb2.compteur_n_partout": "{n} eventi sui tuoi temi, a qualsiasi distanza: il tuo tempo di viaggio li filtrerà.",
+  "onb2.compteur_1_partout": "1 evento sui tuoi temi, a qualsiasi distanza: il tuo tempo di viaggio lo filtrerà.",
   "onb2.compteur_0": "Nessuno per ora: aggiungi una disciplina o un tema.",
   "onb2.compteur_0_personnes": "Nessuno per ora: aggiungi una persona o salta questa schermata.",
   "etiq_saisie.tel_quel": "«{x}» così com'è",
@@ -30,7 +30,7 @@
   "fiche.ecarte_marque": "Nascosto",
   "fiche.ecartes_n": "Nascosti ({n})",
   "fiche.cacher_ecartes": "Nascondi i nascosti",
-  "fiche.bandeau_ecartes": "Vedi anche i tuoi eventi nascosti, segnati «Nascosto». «Rimetti nella mia agenda» ne fa tornare uno.",
+  "fiche.bandeau_ecartes": "Vedi solo i tuoi eventi nascosti. «Rimetti nella mia agenda» ne fa tornare uno.",
   "fiche.ecarte_titre": "Evento nascosto: «{titre}».",
   "fiche.ecarte_barre": "Evento nascosto.",
   "fiche.annonce_ecarte": "Evento nascosto. Un pulsante Annulla resta disponibile per qualche secondo.",
@@ -67,5 +67,10 @@
   "agenda.sujet_vide": "Ancora nessun evento su «{sujet}».",
   "agenda.sujet_vide_recherche": "Ancora nessun evento su «{sujet}»: è in corso una ricerca dedicata, compariranno qui.",
   "agenda.sujet_vide_tous": "Vedi tutti i miei temi",
-  "trajet.en_avion": "{duree} in aereo"
+  "trajet.en_avion": "{duree} in aereo",
+  "fiche.masques_titre": "I tuoi eventi nascosti",
+  "fiche.masques_vide": "Nessun evento nascosto.",
+  "vide.ajuste_personne": "Segui questa persona: i suoi interventi appariranno nella tua agenda appena annunciati.",
+  "agenda.semaine": "Questa settimana, in presenza, a meno di {h}",
+  "agenda.a_preparer": "Bandi e finanziamenti, per scadenza"
 }

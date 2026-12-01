@@ -8,8 +8,9 @@ import type { Profil } from './profil';
 import { distanceKm, tempsEstime, cercle, fourchette } from './lieux';
 // Tests à l'aveugle T8 et T9 (01/12/2026) : familles de sujets écrites à la main (études animales, histoire rurale).
 import FAMILLES from '../data/familles-sujets.json';
+import { instantane, aVenir, type Instantane } from './instantane';
 
-export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles'; domaine?: boolean; proche?: boolean; famille?: boolean };
+export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens'; domaine?: boolean; proche?: boolean; famille?: boolean };
 export type Evenement = {
   id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; date_fin: string | null;
   date_limite: string | null; lieu: string; ville: string; pays: string; lat: number | null; lon: number | null; en_ligne: boolean;
@@ -76,7 +77,11 @@ export const jourPlus = (iso: string, n: number) => { const d = new Date(iso + '
 export const estEcheance = (e: Evenement) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
 /** Ce que la LISTE montre : tout sauf la zone « loin », plus les interventions des personnes suivies où qu'elles soient
  *  (hors échéances). Seule définition, reprise par la page Agenda, les pastilles et les compteurs (F02). */
-export const dansLaListe = (e: Trie) => e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
+export const dansLaListe = (e: Trie) => !appelMasque(e) && (e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e)));
+/** Passe 2 (choix de Nathan, 01/12/2026) : masqués d'office, un appel ou un financement qui ferme dans moins de 2 jours
+ *  (P3 : deux appels clos le jour même en haut de page, « inutilisables »), et celui qui n'a ni lieu ni date limite. */
+export const appelMasque = (e: Evenement) => (e.type === 'appel' || e.type === 'financement')
+  && (e.date_limite ? e.date_limite < jourPlus(aujourdhui(), 2) : (!e.en_ligne && !e.ville && e.lat == null));
 /** R34 (30/11/2026) : ce que la grille du CALENDRIER montre : la liste, plus les événements lointains enregistrés.
  *  Le nombre annoncé au-dessus de la vue se calcule avec la même fonction que la grille. */
 export const dansLeCalendrier = (e: Trie) => dansLaListe(e) || e.avis === 'jyvais' || e.avis === 'interesse';
@@ -136,7 +141,17 @@ export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number;
   return [...table].filter(([, m]) => m <= max).map(([id, m]) => { const g = parId.get(id)!; return [Math.round(g.lon * 1e4) / 1e4, Math.round(g.lat * 1e4) / 1e4, Math.round(m)]; });
 }
 
-export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui()) {
+export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui(), modifiesDepuis: string | null = null) {
+  // 033 (01/12/2026, alerte Neon à 84 % du transfert mensuel) : avec modifiesDepuis, on ne relit que les événements modifiés
+  // depuis, masqués compris (avec leur état « retenu ») pour que l'appelant retire ceux qui ne doivent plus paraître.
+  const filtre = `not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
+      and not (type in ('appel', 'financement') and date_limite is not null and date_limite < $1)`;
+  if (modifiesDepuis) return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
+      to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
+      case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
+      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances,
+      (${filtre}) as retenu, to_char(modifie_le, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') as modifie_le
+    from evenements where modifie_le > $2::timestamptz order by modifie_le`, [depuis, modifiesDepuis])).rows as (Evenement & { retenu: boolean; modifie_le: string })[];
   return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
       -- Résumés de l'ancien agenda rédigés par un modèle : ni affichés ni utilisés pour le tri (règle des faits recopiés).
@@ -158,10 +173,12 @@ const GENERIQUES = new Set(['etude', 'etudes', 'study', 'studies', 'recherche', 
   'question', 'questions', 'enjeu', 'enjeux', 'theorie', 'theories', 'nouveau', 'nouveaux', 'nouvelle', 'nouvelles', 'rapport', 'rapports',
   'social', 'sociale', 'sociaux', 'sociales', 'journee', 'journees', 'colloque', 'seminaire', 'science', 'sciences', 'perspective', 'perspectives',
   'regard', 'regards', 'pratique', 'pratiques', 'monde', 'temps', 'cas', 'autour', 'entre', 'travers', 'forme', 'formes', 'usage', 'usages',
-  'international', 'internationale', 'contemporain', 'contemporaine', 'histoire', 'history', 'politique', 'politiques', 'culture', 'culturel', 'culturelle']);
+  'international', 'internationale', 'contemporain', 'contemporaine', 'histoire', 'history', 'politique', 'politiques', 'culture', 'culturel', 'culturelle', 'case', 'cases']);
 // Pluriel et féminin (tests à l'aveugle T6, 01/12/2026 : « droit américain » ne trouvait pas « L'Indépendance américaine »,
 // « américaine » n'ayant pas la racine d'« américain »). « droite » (la droite politique) n'est pas « droit ».
 const racine = (m: string) => m.length > 4 && m !== 'droite' && m !== 'droites' ? m.replace(/(aux|eaux|s|x)$/, '').replace(/e+$/, '') : m;
+/** Un mot vide ou trop général pour faire un sujet à lui seul (proposition d'ajout depuis la recherche, 01/12/2026). */
+export const motTropGeneral = (m: string) => VIDES.has(m) || GENERIQUES.has(m);
 const QUALIFIANTS = new Set(['coloniale', 'coloniales', 'colonial', 'saint', 'saints', 'sainte', 'saintes', 'froide', 'civile', 'mondiale', 'numerique', 'virtuel', 'virtuelle']);
 const SEP = ' qqsep ';
 
@@ -178,7 +195,12 @@ export type Sujet = { mot: string; termes: Terme[]; affichage: Map<string, strin
   /** Familles du sujet (familles-sujets.json) : « relations interspécifiques » est de la famille « animal ». */
   familles?: string[];
   /** Termes proches du même domaine (024) : trouvés seulement en expression entière, ils comptent moitié moins. */
-  proches: { n: string; brut: string; mots: number }[] };
+  proches: { n: string; brut: string; mots: number }[];
+  /** Traductions des termes proches tirées des étiquettes (« syndicalisme » pour « trade unionism ») : titre seulement. */
+  prochesTraduits?: { n: string; brut: string }[];
+  /** Empreinte sémantique du sujet (tri par le sens) : undefined tant qu'elle n'a pas été cherchée, null si elle manque
+   *  encore (calculée par la tâche des empreintes ; le tri s'en passe en attendant). */
+  vec?: Float32Array | null };
 
 const porteursDe = (n: string) => n.split(' ').filter(m => m.length > 2 && !VIDES.has(m));
 /** Un sujet et ses équivalents (synonymes, traductions). Le contexte sert à lever l'ambiguïté d'un mot isolé :
@@ -204,7 +226,9 @@ function construireSujet0(mot: string, expansions: string[], proches: string[]):
   const contexte = new Set(termes.filter(t => t.porteurs.length >= 2).flatMap(t => t.forts.map(racine)).filter(r => !seuls.has(r) && r.length > 3));
   const pris = new Set(affichage.keys());
   const pro = proches.map(t => ({ n: normaliser(t), brut: t })).filter(x => x.n.length > 3 && !pris.has(x.n) && (pris.add(x.n), true))
-    .map(x => ({ ...x, mots: porteursDe(x.n).length })).filter(x => x.mots >= 2);   // un mot seul ramène trop de bruit (« écoconception » pour « chimie verte »)
+    // Passe 2 (P2) : « case study », proche de « méthodes qualitatives », ramenait un webinaire sur les PFAS : un proche fait
+    // seulement de mots généraux ne porte pas de sens.
+    .map(x => ({ ...x, mots: porteursDe(x.n).length })).filter(x => x.mots >= 2 && porteursDe(x.n).some(m => !GENERIQUES.has(m)));   // un mot seul ramène trop de bruit (« écoconception » pour « chimie verte »)
   const n0 = normaliser(mot);
   const familles = FAMILLES.familles.filter(f => f.sujets.some(t => dans(n0, t))).map(f => f.nom);
   return { mot, termes, affichage, contexte, proches: pro, ...(familles.length ? { familles } : {}) };
@@ -313,7 +337,7 @@ function rapproches(mots: string[], forts: string[]) {
  *  Un mot isolé (« genre », « droit », « patrimoine ») : seulement s'il est un mot-clé de la source à lui seul, s'il est
  *  employé comme nom propre, ou si le texte contient aussi un mot du même sens (contexte). Les étiquettes de l'IA ne
  *  suffisent jamais. Renvoie ce qui a été trouvé et où, pour l'afficher. */
-type Trouve = { ou: 'titre' | 'resume' | 'mots_cles'; terme: string; partiel: boolean; proche?: boolean } | null;
+type Trouve = { ou: 'titre' | 'resume' | 'mots_cles' | 'sens'; terme: string; partiel: boolean; proche?: boolean } | null;
 const memo = new WeakMap<Sujet, WeakMap<Champs, Trouve>>();
 export function correspond(s: Sujet, ch: Champs): Trouve {
   let m = memo.get(s);
@@ -327,6 +351,14 @@ export function correspond(s: Sujet, ch: Champs): Trouve {
 function confirme(s: Sujet, ch: Champs) {
   if (ch.etiquettes.trim() === '') return true;
   return s.termes.some(t => ch.etiquettes.includes(' ' + t.n + ' ') || ch.etiquettes.includes(' ' + t.n + ' |') || ch.etiquettes.includes('| ' + t.n + ' '));
+}
+/** Tri par le sens : comme confirme, mais seulement par un terme précis (une expression, ou un mot long qui n'est ni
+ *  générique ni trop large) : « La nation et le droit » portait l'étiquette « droit », qu'un équivalent de « droit
+ *  américain » reprenait tel quel. */
+function confirmeExact(s: Sujet, ch: Champs) {
+  if (!ch.etiquettes.trim()) return false;
+  return s.termes.some(t => (t.porteurs.length >= 2 || (t.porteurs.length === 1 && t.n.length >= 6 && !GENERIQUES.has(t.n) && !TROP_LARGES.has(t.n)))
+    && (ch.etiquettes.includes(' ' + t.n + ' ') || ch.etiquettes.includes(' ' + t.n + ' |') || ch.etiquettes.includes('| ' + t.n + ' ')));
 }
 /** Pour une correspondance partielle, on montre les mots réellement trouvés, jamais l'expression entière qui n'y est pas. */
 function motsTrouves(s: Sujet, t: Terme) {
@@ -352,6 +384,10 @@ function correspondre(s: Sujet, ch: Champs): Trouve {
       const terme = s.affichage.get(t.n) ?? t.n;
       if (t.porteurs.length <= 1) {
         const u = t.porteurs[0] ?? t.n;
+        // Passe 2 (P3) : « épistémologie » dans le titre d'une soutenance (« … : épistémologie, éthique, IA de confiance ») ne
+        // comptait pas, faute d'un mot du même sens dans le texte. Un mot long, peu ambigu, dans le titre, que les étiquettes
+        // tirées du contenu reprennent, suffit (avant le mot-clé de la source : le titre dit mieux où il a été trouvé).
+        if (ou === 'titre' && !s.domaine && t.n.length >= 8 && !GENERIQUES.has(u) && !TROP_LARGES.has(u) && expressionDans(ch.titre, t.n) && ch.etiquettes.trim() && confirme(s, ch)) return { ou, terme, partiel: false };
         // Un mot-clé de source seul (« patrimoine », « IA » posés en nuage sur toute une rubrique) ne suffit que si le
         // contenu le confirme : les étiquettes tirées du titre et du résumé contiennent le sujet ou un équivalent (test du 29/11/2026).
         if (ch.themes.includes(t.n) && confirme(s, ch)) return { ou: 'mots_cles' as const, terme, partiel: false };
@@ -390,7 +426,9 @@ function correspondre(s: Sujet, ch: Champs): Trouve {
 // mots outils et ses lettres propres ; sans indice net, la langue enregistrée reste.
 const OUTILS: Record<string, string[]> = {
   fr: ['le', 'la', 'les', 'des', 'du', 'de', 'et', 'une', 'un', 'pour', 'dans', 'sur', 'au', 'aux', 'est', 'par', 'avec', 'entre', 'quelle', 'quel'],
-  en: ['the', 'of', 'and', 'in', 'for', 'on', 'with', 'to', 'an', 'is', 'from', 'at', 'by', 'what', 'how', 'why', 'its', 'their', 'between', 'towards'],
+  en: ['the', 'of', 'and', 'in', 'for', 'on', 'with', 'to', 'an', 'is', 'from', 'at', 'by', 'what', 'how', 'why', 'its', 'their', 'between', 'towards',
+    // Passe 2 (P3) : « Zagreb Applied Ethics Conference (ZAEC) 2027 », « CEPE 2027 » portaient « FR » : des mots propres à l'anglais.
+    'conference', 'workshop', 'lecture', 'seminar', 'symposium', 'annual', 'ethics', 'artificial', 'scientific', 'theories'],
   de: ['der', 'die', 'das', 'und', 'für', 'mit', 'von', 'im', 'zur', 'zum', 'den', 'des', 'ein', 'eine', 'auf', 'über', 'ist', 'zwischen'],
   es: ['el', 'los', 'las', 'del', 'y', 'para', 'con', 'en', 'una', 'por', 'sobre', 'entre', 'su', 'sus'],
   it: ['il', 'lo', 'gli', 'della', 'delle', 'dei', 'degli', 'e', 'per', 'con', 'una', 'nel', 'nella', 'sul', 'tra', 'fra', 'di', 'del'],
@@ -409,12 +447,100 @@ export function langueDuTitre(titre: string): string | null {
   return s1 >= 2 && s1 >= 2 * s2 ? l1 : null;
 }
 
+
+// ---------- Tri par le sens (01/12/2026) ----------
+// Décision de Nathan après la passe 2 à l'aveugle (pertinence 3 à 4/10) : les règles mot à mot ratent des événements
+// (autre langue, autre formulation) et en laissent passer de faux (un mot-clé de source seul, un homonyme). Chaque événement
+// et chaque sujet a une empreinte sémantique calculée par un petit modèle libre, en local ou dans une tâche GitHub, sans API
+// (collecte/empreintes, choix et mesures dans ETAT-DE-L-ART.md). La similarité est un indice de plus : elle écarte un
+// indice faible qu'elle ne confirme pas, et fait entrer un événement sans mot commun quand elle est forte et que les
+// étiquettes tirées du contenu la confirment. Sans empreinte
+// (événement arrivé depuis le dernier calcul, sujet tout neuf), les règles seules s'appliquent, comme avant.
+export const MODELE_SENS = 'e5-small';
+/** Seuils calibrés sur les jugements de spécialiste des tests à l'aveugle (travail/semantique/calibrer.ts). Mesuré : la
+ *  similarité brute d'un petit modèle sépare bien un événement du sujet d'un événement quelconque (AUC 0,95), mal un faux ami
+ *  d'un vrai voisin (0,61) ; le RANG de l'événement parmi tous ceux de l'agenda pour ce sujet sépare mieux que la valeur.
+ *  veto : un indice faible (résumé, mot-clé de la source, mots épars), hors terme proche, ne compte plus si l'événement n'est
+ *  pas parmi cette part des plus proches du sujet dans l'agenda (0,02 : les 2 %, environ 170 événements sur 8 400) ;
+ *  entree / entreeRang : sans mot commun, l'événement entre s'il est parmi cette part des plus proches (1,2 %, environ 100),
+ *  au-dessus de entree, ET si les étiquettes tirées de son contenu nomment le sujet ou un équivalent.
+ *  Mesure (10 premiers de 13 listes, T5 à T9 et P1 à P3) : pertinents et voisins 122 -> 127, hors sujet 6 -> 3. */
+export const SENS = { veto: 0.02, entree: 0.82, entreeRang: 0.012 };
+// Interrupteur : TRI_SENS=off (variable d'environnement) remet les seules règles mot à mot, sans rien redéployer d'autre.
+if (process.env.TRI_SENS === 'off') Object.assign(SENS, { veto: Infinity, entree: Infinity, entreeRang: 0 });
+/** Clé d'un sujet dans app.empreintes (même calcul que collecte/empreintes/calculer.mjs). */
+export const cleSujet = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+let tableVue: { le: number; ok: boolean } | null = null;
+async function tableEmpreintes(c: pg.PoolClient) {
+  // La migration 032 peut arriver après le déploiement : on revérifie toutes les 10 minutes, sans jamais faire échouer la page.
+  if (!tableVue || Date.now() - tableVue.le > 600_000) tableVue = { le: Date.now(), ok: !!(await c.query(`select to_regclass('app.empreintes') t`)).rows[0].t };
+  return tableVue.ok;
+}
+const octets = (b: Buffer) => new Int8Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+// Empreintes des événements gardées d'un rechargement à l'autre : seules les nouvelles ou recalculées sont relues
+// (3,3 Mo la première fois, presque rien ensuite ; mesuré en local : 0,4 à 3,7 s pour tout relire selon le réseau). On
+// relit les 10 dernières minutes à chaque fois, pour ne pas manquer une écriture encore en cours lors de la lecture précédente.
+const vecsEv = new Map<string, Int8Array>();
+let vecsDepuis = '1970-01-01';
+let vecsInstantane: string | null = null;   // date de l'instantané dont viennent les empreintes gardées
+async function chargerEmpreintesEvenements(c: pg.PoolClient, prep: Donnees['prep'], inst: Instantane | null) {
+  // Instantané (01/12/2026, alerte Neon) : empreintes lues sur le disque de la fonction, rien dans Neon.
+  if (inst && inst.modele === MODELE_SENS && inst.vecteurs.size) {
+    if (vecsInstantane !== inst.genere_le) { vecsEv.clear(); for (const [k, v] of inst.vecteurs) vecsEv.set(k, v); vecsInstantane = inst.genere_le; vecsDepuis = inst.vecteurs_depuis; }
+  } else {
+    if (vecsInstantane) { vecsInstantane = null; vecsDepuis = '1970-01-01'; vecsEv.clear(); }
+    await chargerEmpreintesNeon(c);
+  }
+  for (const x of prep) { const v = vecsEv.get(x.e.id) ?? null; if (x.vec !== v) x.vec = v; }
+}
+async function chargerEmpreintesNeon(c: pg.PoolClient) {
+  if (!(await tableEmpreintes(c))) return;
+  const r = await c.query(`select cle, vecteur, to_char(maj_le - interval '10 minutes', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') le from app.empreintes
+    where genre = 'evenement' and modele = $1 and maj_le > $2::timestamptz order by maj_le`, [MODELE_SENS, vecsDepuis]);
+  for (const x of r.rows) vecsEv.set(x.cle, octets(x.vecteur));
+  if (r.rows.length) vecsDepuis = r.rows[r.rows.length - 1].le;
+}
+/** Empreintes des sujets et des domaines (calculées par la tâche des empreintes à partir du texte seul). */
+export async function chargerEmpreintesSujets(c: pg.PoolClient, sujets: Sujet[]) {
+  const manque = sujets.filter(s => !s.vec);
+  if (!manque.length || !(await tableEmpreintes(c))) return;
+  const r = await c.query(`select cle, vecteur from app.empreintes where genre = 'sujet' and modele = $1 and cle = any($2)`, [MODELE_SENS, [...new Set(manque.map(s => cleSujet(s.mot)))]]);
+  const m = new Map(r.rows.map(x => [x.cle as string, x.vecteur as Buffer]));
+  for (const s of manque) { const b = m.get(cleSujet(s.mot)); s.vec = b ? Float32Array.from(octets(b), v => v / 127) : null; }
+}
+const simMemo = new WeakMap<Float32Array, WeakMap<object, number>>();
+const triMemo = new WeakMap<Float32Array, { prep: object; tri: Float32Array }>();
+/** Rang d'une similarité parmi celles du sujet avec tous les événements de d (0 : le plus proche de l'agenda). */
+export function rangSens(d: Donnees, vec: Float32Array, sim: number) {
+  let t = triMemo.get(vec);
+  if (!t || t.prep !== d.prep) {
+    const v: number[] = [];
+    for (const x of d.prep) { const s = similarite(vec, x); if (s != null) v.push(s); }
+    t = { prep: d.prep, tri: Float32Array.from(v.sort((a, b) => b - a)) };
+    triMemo.set(vec, t);
+  }
+  let lo = 0, hi = t.tri.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (t.tri[m] > sim) lo = m + 1; else hi = m; }
+  return lo;
+}
+/** Similarité (cosinus) entre un sujet et un événement, ou null si l'une des deux empreintes manque. */
+export function similarite(vec: Float32Array | null | undefined, x: Donnees['prep'][number]): number | null {
+  if (!vec || !x.vec) return null;
+  let m = simMemo.get(vec); if (!m) { m = new WeakMap(); simMemo.set(vec, m); }
+  const deja = m.get(x); if (deja !== undefined) return deja;
+  const e = x.vec; let s = 0;
+  for (let k = 0; k < e.length; k++) s += e[k] * vec[k];
+  s /= 127; m.set(x, s);
+  return s;
+}
+
 // ---------- Classement ----------
 
 export type Format = 'les_deux' | 'sur_place' | 'visio';
 type Pont = { mot_source: string; discipline: string; equivalent: string };
 export type Donnees = {
-  prep: { e: Evenement; champs: Champs }[];
+  /** vec : empreinte sémantique de l'événement (8 bits par composante), absente tant que la tâche ne l'a pas calculée. */
+  prep: { e: Evenement; champs: Champs; vec?: Int8Array | null }[];
   avis: Map<string, string>;
   ponts: Pont[];
   trains: ((lat: number, lon: number) => number | undefined) | null;
@@ -422,7 +548,8 @@ export type Donnees = {
 
 // Les événements publics changent une fois par jour (collecte) : textes préparés gardés 2 minutes ; temps de train par
 // point de départ gardés 10 minutes. Aucune donnée personnelle dans ces caches.
-let cacheEv: { le: number; jour: string; prep: Donnees['prep']; brut: Map<string, { cle: string; x: Donnees['prep'][number] }> } | null = null;
+// source : date de l'instantané embarqué dont viennent les événements, ou null s'ils ont été lus dans Neon.
+let cacheEv: { le: number; jour: string; source: string | null; prep: Donnees['prep']; brut: Map<string, { cle: string; x: Donnees['prep'][number] }> } | null = null;
 const cacheTrains = new Map<string, { le: number; f: Donnees['trains'] }>();
 
 /** Tests à l'aveugle du 01/12/2026 : préparation commune des événements chargés.
@@ -432,15 +559,36 @@ const cacheTrains = new Map<string, { le: number; f: Donnees['trains'] }>();
 function preparer(ev: Evenement[]) {
   const nv = (v: string) => normaliser(String(v || '').replace(/\(.*\)/, ''));
   const coords = new Map<string, Map<string, { lat: number; lon: number; n: number }>>();
+  const noms = new Map<string, string>();
   for (const e of ev) {
     if (e.lat == null || e.lon == null || !e.ville) continue;
     const k = nv(e.ville); if (!k) continue;
+    if (!noms.has(k)) noms.set(k, String(e.ville).replace(/\(.*\)/, '').trim());
     const m = coords.get(k) ?? new Map(); const kk = `${Number(e.lat).toFixed(1)},${Number(e.lon).toFixed(1)}`;
     const x = m.get(kk) ?? { lat: Number(e.lat), lon: Number(e.lon), n: 0 }; x.n++; m.set(kk, x); coords.set(k, m);
   }
+  // Passe 2 (P1) : le séminaire du LARHRA « MSH Lyon Saint-Étienne, 14 avenue Berthelot, Lyon 7e » était placé à
+  // Saint-Étienne (55 min) : la ville avait été lue dans le nom de l'institution. Quand l'adresse, noms d'institutions
+  // retirés, nomme une autre ville connue de l'agenda (arrondissement ou code postal compris) et plus la ville enregistrée,
+  // l'adresse l'emporte.
+  const villeDeLieu = (lieu: string) => {
+    const seg = sansInstitutions(lieu.replace(/\([^)]*\)/g, ' ')).split(/[,;]/).map(x => normaliser(x.replace(/\b\d{5}\b/g, ' ').replace(/\b\d{1,2}\s*(?:e|er|eme|ème)\b/gi, ' '))).filter(Boolean);
+    for (let i = seg.length - 1; i >= 0; i--) if (coords.has(seg[i])) return seg[i];
+    return null;
+  };
   for (const e of ev) {
     const l = langueDuTitre(e.titre);
     if (l && l !== e.langue) e.langue = l;
+    if (e.lieu && e.ville && !e.en_ligne) {
+      const v = villeDeLieu(e.lieu), k = nv(e.ville);
+      if (v && v !== k && !normaliser(sansInstitutions(e.lieu)).includes(k)) {
+        const best = [...coords.get(v)!.values()].sort((a, b) => b.n - a.n)[0];
+        if (best.n >= 2) { e.ville = noms.get(v) ?? e.ville; e.lat = best.lat; e.lon = best.lon; }
+      }
+    }
+    // Passe 2 (P1) : les séminaires du LARHRA étaient rangés « Conférence » : le filtre « Séminaire » n'en montrait qu'un.
+    // Un titre qui commence par « Séminaire » (ou « Seminar ») est un séminaire.
+    if (e.type === 'conference' && /^\s*(?:s[ée]minaire|seminar|seminario)\b/i.test(e.titre)) e.type = 'seminaire';
     if ((e.lat == null || e.lon == null) && e.ville && !e.en_ligne) {
       const m = coords.get(nv(e.ville));
       const best = m && [...m.values()].sort((a, b) => b.n - a.n)[0];
@@ -490,8 +638,33 @@ export function avecTraductions(d: Donnees, s: Sujet): Sujet {
     const exp = [...s.affichage.entries()].filter(([k]) => k !== n).map(([, v]) => v);
     r = memoSujet(JSON.stringify(['traduit', s.mot, exp, tr, s.proches.map(x => x.brut), !!s.domaine]), () => ({ ...construireSujet(s.mot, [...exp, tr], s.proches.map(x => x.brut)), ...(s.domaine ? { domaine: true } : {}) }));
   }
+  // Tests à l'aveugle, passe 2 (P1, 01/12/2026) : le colloque « 140 ans de syndicalisme à Lyon et Paris » manquait à une
+  // historienne du « mouvement ouvrier ». Le terme proche « trade unionism » était connu, mais sa traduction d'un seul mot,
+  // « syndicalisme », ne l'était pas (un proche d'un seul mot ramène trop de bruit). Les termes proches se traduisent aussi par
+  // les paires d'étiquettes ; un tel mot ne vaut que dans le titre, et seulement si l'événement est déjà rattaché aux sujets
+  // de la personne par ses étiquettes (voir classer).
+  if (!s.domaine && s.proches.length) {
+    const pris = new Set([...r.affichage.keys(), ...r.proches.map(x => x.n)]);
+    const tr2: { n: string; brut: string }[] = [];
+    for (const x of s.proches) {
+      const y = traductionsCache.t.get(x.n);
+      if (!y || pris.has(y) || y.length < 5 || y.split(' ').length > 4) continue;
+      const ps = porteursDe(y);
+      if (!ps.length || ps.every(m => GENERIQUES.has(m) || TROP_LARGES.has(m))) continue;
+      pris.add(y); tr2.push({ n: y, brut: y });
+    }
+    if (tr2.length) {
+      const base = r;
+      r = memoSujet(JSON.stringify(['proches-traduits', s.mot, [...base.affichage.keys()], tr2.map(x => x.n)]), () => ({ ...base, prochesTraduits: tr2 }));
+    }
+  }
   enrichis.set(s, r);
   return r;
+}
+/** Terme proche traduit (voir avecTraductions) trouvé dans le titre, en expression entière. */
+function procheTraduitDansTitre(s: Sujet, ch: Champs) {
+  for (const p of s.prochesTraduits ?? []) if (expressionDans(ch.titre, p.n)) return p.brut;
+  return null;
 }
 
 /** Rubriques de site : un mot-clé posé sur la moitié au moins des annonces d'un même site (4 au moins). Mesuré le 01/12/2026 :
@@ -516,8 +689,41 @@ function marquerRubriques(prep: Donnees['prep']) {
 /** Relit les événements à venir et prépare leurs champs. Un événement inchangé garde ses champs préparés d'un rechargement
  *  à l'autre, et avec eux la mémoire des correspondances (tests à l'aveugle T8 et T9 : sinon chaque rechargement, toutes les
  *  2 minutes, recomparait tout, 2 à 4 s). */
+let modifDepuis: string | null = null;   // dernière date de modification lue (horloge de la base)
+let colonneModif: { le: number; ok: boolean } | null = null;
+async function colonneModifiee(c: pg.PoolClient) {
+  if (!colonneModif || Date.now() - colonneModif.le > 600_000) colonneModif = { le: Date.now(), ok: (await c.query(
+    `select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'modifie_le'`)).rowCount === 1 };
+  return colonneModif.ok;
+}
+/** Liste brute à jour : relecture complète au premier passage et chaque jour, sinon seuls les événements modifiés depuis
+ *  la dernière lecture (0033). Les événements inchangés sont repris de leur copie brute gardée en cache (clé JSON). */
+async function evenementsAJour(c: pg.PoolClient, inst: Instantane | null): Promise<Evenement[]> {
+  // Instantané embarqué (01/12/2026) : les événements à venir viennent du disque de la fonction, bornés au jour présent ;
+  // des copies, parce que preparer() les modifie. Neon ne sert que si l'instantané manque, est invalide ou périmé.
+  if (inst) { modifDepuis = null; return inst.evenements.filter(e => aVenir(e, aujourdhui())).map(e => structuredClone(e)); }
+  const complet = !cacheEv || cacheEv.jour !== aujourdhui() || !modifDepuis || !(await colonneModifiee(c));
+  if (complet) {
+    const debut = (await c.query(`select to_char(now() - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`)).rows[0].t as string;
+    const tout = await chargerEvenements(c);
+    if (await colonneModifiee(c)) modifDepuis = debut;
+    return tout;
+  }
+  const modifies = await chargerEvenements(c, aujourdhui(), modifDepuis);
+  if (!modifies.length) return [...cacheEv!.brut.values()].map(v => JSON.parse(v.cle) as Evenement);
+  const parId = new Map([...cacheEv!.brut.entries()].map(([id, v]) => [id, JSON.parse(v.cle) as Evenement]));
+  for (const m of modifies) {
+    const { retenu, modifie_le, ...e } = m;
+    if (retenu) parId.set(e.id, e as Evenement); else parId.delete(e.id);
+  }
+  // Une minute de recouvrement : une écriture en cours pendant la lecture est relue la fois suivante.
+  const dernier = modifies[modifies.length - 1].modifie_le;
+  modifDepuis = (await c.query(`select to_char($1::timestamptz - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`, [dernier])).rows[0].t;
+  return [...parId.values()].sort((a, b) => (a.date_debut ?? '').localeCompare(b.date_debut ?? '') || (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''));
+}
 async function rechargerEvenements(c: pg.PoolClient) {
-  const brut = await chargerEvenements(c);
+  const inst = instantane();
+  const brut = await evenementsAJour(c, inst);
   const avant = cacheEv?.brut ?? new Map<string, { cle: string; x: Donnees['prep'][number] }>();
   const apres = new Map<string, { cle: string; x: Donnees['prep'][number] }>();
   const cles = brut.map(e => JSON.stringify(e));
@@ -528,13 +734,17 @@ async function rechargerEvenements(c: pg.PoolClient) {
     apres.set(e.id, { cle: cles[i], x });
     return x;
   });
-  cacheEv = { le: Date.now(), jour: aujourdhui(), prep: marquerRubriques(prep), brut: apres };
+  await chargerEmpreintesEvenements(c, prep, inst);
+  cacheEv = { le: Date.now(), jour: aujourdhui(), source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres };
 }
 let rechargement: Promise<unknown> | null = null;
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
   const maintenant = Date.now();
   if (!cacheEv || cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
-  else if (maintenant - cacheEv.le > 120_000 && !rechargement) {
+  else if (maintenant - cacheEv.le > 600_000 && cacheEv.source && instantane()?.genere_le === cacheEv.source) {
+    // Instantané toujours valable : rien à relire (il ne change qu'avec un nouveau déploiement).
+    cacheEv.le = maintenant;
+  } else if (maintenant - cacheEv.le > 600_000 && !rechargement) {
     // Mesuré le 01/12/2026 : le rechargement des 8 300 événements bloquait une page sur quelques-unes 2 à 3 s. Les données
     // gardées servent tout de suite, la relecture se fait à côté, sur sa propre connexion.
     cacheEv.le = maintenant;
@@ -602,6 +812,9 @@ export function trajetDe(d: Donnees, p: Profil, e: Evenement, depart: { lat: num
         const v = versParis + (versParis > 5 ? 60 : 0) + depuisParis + (k > 5 ? 30 + k * 0.75 : 0) + 10;
         if (v < m) m = v;
       }
+      // Passe 2 (P3) : Athènes à 5 h 45 en avion, mais Zagreb à 13 h 30 « en train ». Au-delà de 900 km, l'avion quand il
+      // est plus court.
+      if (km > 900 && tempsAvion(km) < m) { m = tempsAvion(km); avion = true; }
       minutes = minutesMax = Math.round(m / 15) * 15;
     }
   }
@@ -657,18 +870,26 @@ export function rechercher(d: Donnees, p: Profil, q: string, opts: OptionsRecher
  *  l'aveugle du 01/12/2026 : « il y a Écartés dans la colonne mais pas Enregistrés »). Un événement déjà classé garde
  *  ses raisons et son trajet ; un autre (sorti des sujets depuis, ou masqué par un réglage) est repris tel quel. */
 export function enregistres(d: Donnees, p: Profil, classes: Trie[]): Trie[] {
+  return selonAvis(d, p, classes, a => a === 'interesse' || a === 'jyvais');
+}
+/** Passe 2 (P1 à P3) : « Masqués (n) » réaffichait tout l'agenda avec le masqué au milieu. Comme « Enregistrés » : la liste
+ *  des seuls événements masqués, à venir, où qu'ils soient. */
+export function masques(d: Donnees, p: Profil, classes: Trie[]): Trie[] {
+  return selonAvis(d, p, classes, a => a === 'pas_pour_moi');
+}
+function selonAvis(d: Donnees, p: Profil, classes: Trie[], garder: (a: string | undefined) => boolean): Trie[] {
   const parId = new Map(classes.map(e => [e.id, e]));
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   const ajd = aujourdhui();
   const res: Trie[] = [];
   for (const { e } of d.prep) {
     const a = d.avis.get(e.id);
-    if (a !== 'interesse' && a !== 'jyvais') continue;
+    if (!garder(a)) continue;
     const deja = parId.get(e.id);
     if (deja) { res.push(deja); continue; }
     const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
-    res.push({ ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: a, prochaine });
+    res.push({ ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: a ?? null, prochaine });
   }
   return res.sort((x, y) => x.prochaine.localeCompare(y.prochaine));
 }
@@ -676,6 +897,9 @@ export function enregistres(d: Donnees, p: Profil, classes: Trie[]): Trie[] {
  *  distance : chaque événement porte alors les motifs qui l'auraient masqué (agenda jamais vide, compteurs justes). */
 export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options = {}, generalConnu?: Map<string, boolean>, nombresConnus?: Map<string, number>): Trie[] {
   const sujets = sujets0.map(s => avecTraductions(d, s));
+  // Les empreintes restent sur les sujets d'origine (le sujet enrichi de ses traductions est un autre objet).
+  const vecs = sujets0.map(s => s.vec);
+  const vecDe = new Map(sujets.map((s, i) => [s, vecs[i]]));
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const eviter = p.eviter.map(normaliser);
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
@@ -690,6 +914,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
   // « Kunstgeschichte », absents des textes ou trop larges, ne retirent rien.
   const domainePrecis = (s: Sujet) => s.termes[0]?.porteurs.length >= 2 && (nombres.get(s.mot) ?? 0) >= 5 && (nombres.get(s.mot) ?? 0) <= Math.max(40, d.prep.length * 0.005);
   const contexteDomaine = domainesIci.some(domainePrecis);
+  const contexteLarge = domainesIci.some(s => (nombres.get(s.mot) ?? 0) >= 5);
   // Langues que la personne lit sans doute : français, anglais et celle de l'interface.
   const lues = new Set(['fr', 'en', p.langue]);
   // Tests à l'aveugle T8 : « histoire animale » affiché sur des séminaires de mines, par son terme proche « histoire
@@ -699,8 +924,9 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
   const famillesPerso = new Set(sujets.flatMap(s => s.familles ?? []));
   const parPontVu = new Map<string, number>();
 
-  const resultat: Trie[] = [];
-  for (const { e, champs } of d.prep) {
+  const resultat: Trie[] = [], candidatsRelais: Trie[] = [];
+  for (const x of d.prep) {
+    const { e, champs } = x;
     const { titre, resume, mots_cles: motsCles } = champs;
     const motifs: Motif[] = [];
     if (!p.types.includes(e.type)) motifs.push('type');
@@ -720,10 +946,44 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     const raisons: Raison[] = [];
     let score = 0;
     for (const nm of suiviesIci) { raisons.push({ genre: 'personne', libelle: nm }); score += 10; }
-    let faibles = 0, forts = 0, domaineVu = false, synonymeTitre = false;
+    let faibles = 0, forts = 0, domaineVu = false, synonymeTitre = false, seulMotCle = false;
     const fam = famillesPerso.size ? famillesDe(e, champs) : null;
+    // Passe 2 (P3) : « ethics of artificial intelligence » et « AI ethics », deux sujets synonymes, comptaient deux fois le même
+    // passage du titre (« éthique » + « artificielle ») : une médiation grand public à Chambéry passait « très pertinente ».
+    // Un même passage au même endroit ne compte qu'une fois.
+    const passagesVus = new Set<string>();
+    // Sans étiquettes (événement arrivé depuis le dernier passage d'étiquetage), seul le texte visible fait foi.
+    const affinite = (ds: Sujet) => champs.etiquettes.trim() ? confirme(ds, champs) : ds.termes.some(t => dans(tout, t.n));
     for (const s of sujets) {
-      const m = correspond(s, champs);
+      const sim = similarite(vecDe.get(s), x);
+      let m = correspond(s, champs);
+      if (!m && s.prochesTraduits) {
+        // Terme proche traduit dans le titre (voir avecTraductions) : seulement si les étiquettes tirées du contenu
+        // rattachent l'événement à ce sujet ou à un autre sujet de la personne (« mouvement ouvrier », « histoire sociale »).
+        const tr = procheTraduitDansTitre(s, champs);
+        if (tr && champs.etiquettes.trim() && sujets.some(x => !x.domaine && confirme(x, champs))) m = { ou: 'titre', terme: tr, partiel: false, proche: true };
+      }
+      if (!m && s.domaine && domainePrecis(s) && s.termes[0].forts.length >= 2 && champs.etiquettes.trim() && confirme(s, champs)) {
+        // Passe 2 (P2) : « Ce que la pandémie a fait au travail » (Paris) et « Violences et travail » (Rennes) manquaient à un
+        // sociologue du travail : le domaine n'est pas écrit en entier, mais les étiquettes tirées du contenu le nomment
+        // (« sociologie du travail ») et un de ses mots porteurs est dans le titre. Le domaine vaut alors comme dans un titre.
+        const mot = s.termes[0].forts.find(f => champs.r.titre.includes(racine(f)));
+        if (mot) m = { ou: 'titre', terme: mot, partiel: false };
+      }
+      // Tri par le sens. Un indice faible (résumé, mot-clé de la source, mots épars) que l'empreinte ne confirme pas ne
+      // compte plus : « épistémologie » posé en mot-clé sur un atelier de sociolinguistique, un homonyme, un mot
+      // d'une autre langue. Un sujet en entier dans le titre reste, quelle que soit la similarité.
+      // Un terme proche n'est pas jugé ainsi : l'empreinte du seul sujet le rate souvent (« relations interspécifiques »
+      // classe « Humanités et Animalités » au 583e rang), alors que le terme est choisi pour ce sujet.
+      const vec = vecDe.get(s);
+      if (m && sim != null && vec && !m.proche && !s.domaine && (m.ou !== 'titre' || m.partiel) && rangSens(d, vec, sim) > SENS.veto * d.prep.length) continue;
+      // Sans mot commun, un événement parmi les tout plus proches du sujet dans l'agenda entre, dans n'importe quelle langue
+      // (jamais pour un domaine seul, trop large : il sert de contexte, voir affinite).
+      // Mesuré : l'empreinte seule fait entrer trois faux amis pour un vrai voisin (« La réparation en nature » pour
+      // « anthropologie de la nature ») ; elle doit être confirmée par les étiquettes tirées du contenu (le sujet ou un de ses
+      // équivalents, en français ou en anglais), deux indices indépendants dont aucun ne suffit seul.
+      if (!m && !s.domaine && sim != null && vec && sim >= SENS.entree && rangSens(d, vec, sim) < SENS.entreeRang * d.prep.length
+        && confirmeExact(s, champs)) m = { ou: 'sens', terme: '', partiel: false };
       if (!m) continue;
       if (m.proche && (siens.get(normaliser(m.terme)) ?? s) !== s) continue;
       // Un sujet d'une famille trouvé seulement par ses mots épars (« human » et « animal » dans « humans, animals, and
@@ -740,6 +1000,10 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
       const precis = !!s.domaine && s.termes[0]?.porteurs.length >= 2 && (nombres.get(s.mot) ?? 0) <= Math.max(40, d.prep.length * 0.005);
       const plein = m.ou === 'titre' || (precis && m.ou === 'mots_cles' && !m.partiel && confirme(s, champs)
         && champs.themes.some(th => !champs.rubriques?.has(th) && s.termes.some(t => expressionDans(th, t.n))));
+      const passage = `${m.ou}|${normaliser(m.terme)}`;
+      if (passagesVus.has(passage)) continue;
+      passagesVus.add(passage);
+      const parSens = m.ou === 'sens';
       score += (plein ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1) * (m.partiel ? 0.75 : 1) * (m.proche ? 0.5 : 1) * (s.domaine ? 0.5 : 1);
       if (s.domaine) domaineVu = true;
       // Un sujet courant (plus de 6 événements dans l'agenda) trouvé seulement dans le résumé, les mots-clés de la source ou
@@ -748,8 +1012,13 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
       // Exception : un synonyme dans un titre de la langue de la personne (« plateformes en ligne » pour « plateformes
       // numériques » : une thèse de sémiologie du direct pour une juriste du travail, T7) reste faible ; une traduction
       // (« storia orale » dans un titre italien) reste forte.
-      else if (m.ou === 'titre' && !m.partiel && (normaliser(m.terme) === normaliser(s.mot) || (e.langue ?? 'fr') !== p.langue) || !m.partiel && (nombres.get(s.mot) ?? 0) <= 6) forts++;
-      else { faibles++; if (m.ou === 'titre') synonymeTitre = true; }
+      // Passe 2 (T7 rejoué) : « digital platforms » dans le titre anglais d'un séminaire d'économie industrielle comptait fort
+      // pour une juriste du travail. La traduction dans un titre étranger ne compte forte que si l'événement relève aussi d'un
+      // domaine précis de la personne, quand elle en a un.
+      // Une entrée par le sens est un indice faible : elle passe la règle du domaine ci-dessous comme les autres.
+      else if (parSens) faibles++;
+      else if (m.ou === 'titre' && !m.partiel && (normaliser(m.terme) === normaliser(s.mot) || ((e.langue ?? 'fr') !== p.langue && (!contexteDomaine || domainesIci.some(affinite)))) || !m.partiel && (nombres.get(s.mot) ?? 0) <= 6) forts++;
+      else { faibles++; if (m.ou === 'titre') synonymeTitre = true; if (m.ou === 'mots_cles') seulMotCle = true; }
     }
     // Tests à l'aveugle T6 et T7 (01/12/2026) : « droit comparé » envoyait une publiciste vers la procédure civile, le droit
     // international privé ou la procédure pénale internationale, et « plateformes numériques » une juriste du travail vers des
@@ -758,9 +1027,13 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     // Pour un synonyme ou des mots épars dans le titre, le grand champ du domaine suffit (« histoire » pour « Histoire contemporaine », « droit »
     // pour « Droit social ») : le séminaire « Histoire du travail » reste pour un historien du mouvement ouvrier.
     // Sans étiquettes (événement arrivé depuis le dernier passage d'étiquetage), seul le texte visible fait foi.
-    const affinite = (ds: Sujet) => champs.etiquettes.trim() ? confirme(ds, champs) : ds.termes.some(t => dans(tout, t.n));
     const champ = (ds: Sujet) => synonymeTitre && ds.termes[0]?.porteurs[0] ? ` ${champs.etiquettes} ${champs.titre} ${champs.mots_cles} `.includes(' ' + ds.termes[0].porteurs[0] + ' ') : false;
-    if (faibles === 1 && !forts && !domaineVu && !suiviesIci.length && contexteDomaine && !domainesIci.some(ds => affinite(ds) || champ(ds))) score = 0;
+    // Passe 2 (P3, philosophe des sciences) : la moitié de la liste ne tenait qu'au mot-clé « épistémologie » posé par la
+    // source (sociolinguistique à Tours, athéisme, savoirs de l'entraînement). Ses domaines (« Philosophy ») sont trop larges
+    // pour servir de contexte précis, mais l'agenda les connaît : un mot-clé de source seul ne suffit alors que si
+    // l'événement relève aussi d'un de ces domaines (dans le texte ou les étiquettes, traductions comprises).
+    const contexte = contexteDomaine || (seulMotCle && contexteLarge);
+    if (faibles === 1 && !forts && !domaineVu && !suiviesIci.length && contexte && !domainesIci.some(ds => affinite(ds) || champ(ds))) score = 0;
     // Famille d'un sujet (voir famillesDe) : une fois par famille, au nom du premier sujet de la famille qui n'a rien trouvé
     // lui-même ; rien si un sujet de la famille est déjà trouvé en toutes lettres.
     let familleForte = false;
@@ -810,7 +1083,10 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     // ou lieu inconnu) dans une langue que la personne ne lit sans doute pas reste dans « plus loin », sauf personne suivie
     // ou correspondance forte.
     const langueEtrangere = !!e.langue && !lues.has(e.langue);
-    const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || (minutesMax ?? minutes) > p.temps_exception_min);
+    // Passe 2 (P2) : le colloque en roumain de Chișinău (6 h de Rennes) restait en tête : la règle ne visait que les visios
+    // au-delà du trajet EXCEPTIONNEL (7 h). Une visio est « lointaine » dès qu'elle est au-delà du trajet habituel : c'est
+    // seulement pour sa visio qu'elle entre dans la liste.
+    const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || (minutesMax ?? minutes) > p.temps_max_min);
     if (langueEtrangere && visioLointaine && !tresPertinent && format !== 'visio') zone = 'loin';
     else if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
     else if (minutes == null) zone = 'sans_lieu';
@@ -822,16 +1098,39 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
 
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
     resultat.push({ ...e, score, raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}) });
+    // Relais (voir plus bas) : seulement un événement qui relève aussi d'un des domaines déclarés (« sociologie du droit »
+    // pour un sociologue, pas « économie industrielle » ni « sociolinguistique »).
+    if (zone === 'loin' && exceptionnel && !parPont && score >= 4 && (!domainesIci.length || domainesIci.some(affinite))) candidatsRelais.push(resultat[resultat.length - 1]);
   }
+  // Passe 2 (P2, sociologue du travail à Rennes) : rien sur place dans son trajet, seulement des visios lointaines, et le
+  // meilleur événement de la liste (« Un (im)possible salariat ? », Strasbourg, sujet en entier dans le titre) rangé au-delà.
+  // Quand le trajet habituel contient moins de 3 événements sur place, ceux du trajet exceptionnel qui ont un sujet en
+  // entier dans le titre (score de 4 au moins) entrent dans la liste, comme les « très pertinents ».
+  const surPlace = resultat.filter(r => r.zone === 'proche' && !r.en_ligne && r.minutes != null && (r.minutesMax ?? r.minutes) <= p.temps_max_min).length;
+  if (surPlace < 3) for (const r of candidatsRelais) r.zone = 'proche';
   // R17 (30/11/2026) : un doublon a le même jour, le même titre en entier ET le même endroit (ville, sinon point arrondi
   // à 10 km environ, sinon lieu). Avant, deux « Research Colloquium » du même jour dans deux universités se fondaient en un,
   // et celui de la ville de la personne pouvait disparaître. Les vrais doublons entre sources sont déjà fusionnés à l'import.
   // « Genève » et « Genève - Suisse » sont la même ville (tests à l'aveugle T6 : la même conférence deux fois).
   const ouEst = (r: Trie) => normaliser((r.ville || '').split(/\s+[-–(,]\s*|,/)[0]) || (r.lat != null && r.lon != null ? `${Number(r.lat).toFixed(1)},${Number(r.lon).toFixed(1)}` : normaliser(r.lieu || ''));
   const vus = new Set<string>();
+  // Passe 2 (P3) : « Parlement du Paysage : Illusions scientifiques » et « Parlement du Paysage à la Maison de la Culture :
+  // Illusions scientifiques » (même jour, même heure, même ville, deux sources) s'affichaient deux fois et faisaient un faux
+  // « déplacement qui vaut le coup ». Même jour, même heure de début et même endroit : les mots du titre le plus court tous
+  // dans le plus long (4 mots porteurs au moins) suffisent.
+  const parCreneau = new Map<string, Set<string>[]>();
   const sansDoublon = resultat.filter(r => {
     const k = r.date_debut + '|' + normaliser(r.titre) + '|' + ouEst(r);
-    if (vus.has(k)) return false; vus.add(k); return true;
+    if (vus.has(k)) return false; vus.add(k);
+    if (r.heure_debut) {
+      const c = r.date_debut + '|' + r.heure_debut + '|' + ouEst(r);
+      const mots = new Set(porteursDe(normaliser(r.titre)));
+      const deja = parCreneau.get(c) ?? [];
+      const inclus = (a: Set<string>, b: Set<string>) => a.size >= 4 && [...a].every(m => b.has(m));
+      if (deja.some(x => inclus(x, mots) || inclus(mots, x))) return false;
+      deja.push(mots); parCreneau.set(c, deja);
+    }
+    return true;
   });
   resultat.splice(0, resultat.length, ...sansDoublon);
   const ailleursMax = opts.relache ? Infinity : p.curiosite === 2 ? 12 : p.curiosite === 1 ? 4 : 0;
@@ -901,7 +1200,9 @@ export function domainesDe(disciplines: string | string[], dejaMots: string[]): 
 /** Les sujets enregistrés de la personne et ses domaines, tels que le tri les emploie. */
 export async function sujetsDuTri(c: pg.PoolClient, p: Profil) {
   const sujets = await sujetsDe(c, p.user_id);
-  return { sujets, domaines: domainesDe(p.discipline, sujets.map(s => s.mot)) };
+  const domaines = domainesDe(p.discipline, sujets.map(s => s.mot));
+  await chargerEmpreintesSujets(c, [...sujets, ...domaines]);
+  return { sujets, domaines };
 }
 
 /** R43 (30/11/2026) : `d` déjà chargé (recherche faite sur la même page) évite de relire une seconde fois avis et ponts. */
