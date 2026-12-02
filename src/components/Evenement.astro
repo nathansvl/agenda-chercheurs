@@ -8,7 +8,7 @@ import { langueEvenement } from '../lib/nettoyage';
 import { jourMois, dateLongue, nomDiscipline } from '../i18n';
 import { fuseauDe, lienHttp, versUtc, lieuAgenda, finParDefaut } from '../lib/agenda-ics';
 import { picto } from '../lib/pictos';
-import { villeLangue, lieuLangue } from '../lib/villes';
+import { villeLangue, lieuLangue, cleVilleEvt } from '../lib/villes';
 import type { Trouve } from '../lib/recherche';
 
 // rubriqueVoisins : fiche de la rubrique « Sujets voisins » (raison courte visible sous le titre) ; suite : au-delà des
@@ -223,7 +223,7 @@ const urgent = inscription && joursAvant >= 0 && joursAvant < 7;
 const volets = [vid('pourquoi'), vid('lieu'), vid('acces'), vid('qui'), vid('resume'), vid('liens')].join(' ');
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
-<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-zone={e.zone} data-visio={e.en_ligne || e.visio === true ? '' : undefined} data-min={e.minutesMax ?? e.minutes ?? undefined} data-date={appel && e.date_limite ? e.date_limite : e.prochaine} data-choix={e.choix ? e.choix.rang : undefined} data-suite={suite ? '' : undefined}
+<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-zone={e.zone} data-visio={e.en_ligne || e.visio === true ? '' : undefined} data-min={e.minutesMax ?? e.minutes ?? undefined} data-date={appel && e.date_limite ? e.date_limite : e.prochaine} data-choix={e.choix ? e.choix.rang : undefined} data-ville={cleVilleEvt(e) || undefined} data-suite={suite ? '' : undefined}
   data-jour={quand} data-appel={appel && e.date_limite ? '1' : undefined} data-loin={e.zone === 'loin' ? '1' : undefined}
   data-format={e.en_ligne ? 'visio' : e.visio === true ? 'les_deux' : 'sur_place'}
   data-interets={e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|')}>
@@ -235,7 +235,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     <span class="jour" aria-hidden="true">{jour}</span>
     <span class="sem" aria-hidden="true">{mois}{anneeAffichee && ` ${annee}`}</span>
     {heure && <span class="heure" aria-hidden="true">{heure}</span>}
-    {relatif && <span class:list={['relatif', { urgent }]} title={urgent ? t('lot.inscription_titre') : undefined}>{relatif}{urgent && <span class="relatif-inscription">{t('lot.inscription')}</span>}</span>}
+    {relatif && <span class:list={['relatif', { urgent }]} title={urgent ? t('lot.inscription_titre') : undefined}>{relatif}</span>}
+    {relatif && urgent && <span class="relatif relatif-inscription urgent">{t('lot.inscription')}</span>}
     {nouveau && <span class="pastille-nouveau">{t('lot.nouveau')}</span>}
   </div>
   <div class="quoi">
@@ -260,7 +261,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
           <button type="submit" name="sens" value="moins" class="outil outil-moins" aria-label={t('lot.moins_label')} data-bulle={t('lot.moins')}><Fragment set:html={picto('pas_pour_moi')} /></button>
         </form>
         <details class="ajout-evt outil-cal">
-          <summary class="outil" aria-label={appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')} data-bulle={appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}><Fragment set:html={picto('ajouter_cal')} /></summary>
+          <summary class="outil" role="button" aria-expanded="false" aria-haspopup="true" aria-label={appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')} data-bulle={appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}><Fragment set:html={picto('ajouter_cal')} /></summary>
           <ul class="ajout-evt-menu" role="list">
             {seancesCal && <li class="ajout-evt-note">{t('fiche.ajout_seances', { n: futures.length })}</li>}
             <li><a href={lienGoogle} target="_blank" rel="noopener">{t('service.google_agenda')}</a></li>

@@ -18,17 +18,22 @@
 /* Au toucher, pas de survol pour révéler : les icônes sont à l'encre d'emblée. */
 @media (hover: none) { .outil { color: var(--encre); } }
 /* Bulle du nom de l'icône (souris et clavier), au-dessus, après un court délai ; jamais au toucher. */
-.outil[data-bulle]::after, .outil .outil-etat { content: attr(data-bulle); position: absolute; inset-block-end: calc(100% + 6px); inset-inline-start: 50%; translate: -50% 0;
+.outil .outil-etat { content: attr(data-bulle); position: absolute; inset-block-end: calc(100% + 6px); inset-inline-start: 50%; translate: -50% 0;
   white-space: nowrap; padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 .75rem/1.2 var(--sans); letter-spacing: 0; text-transform: none;
   opacity: 0; pointer-events: none; z-index: 8; }
-.outil[aria-pressed="true"][data-bulle-oui]::after { content: attr(data-bulle-oui); }
-.outil:hover::after, .outil:focus-visible::after { opacity: 1; transition: opacity 160ms cubic-bezier(.3,0,.2,1) 350ms; }
-.outil.copie::after { opacity: 0 !important; transition: none; }
+/* La bulle n'existe que pendant le survol ou le focus (cachée, elle débordait de l'écran au téléphone : 400 px pour 390). */
+.outil:hover::after, .outil:focus-visible::after { content: attr(data-bulle); position: absolute; inset-block-end: calc(100% + 6px); inset-inline-start: 50%; translate: -50% 0;
+  white-space: nowrap; padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 .75rem/1.2 var(--sans); letter-spacing: 0; text-transform: none;
+  pointer-events: none; z-index: 8; animation: bulle-apparait 160ms cubic-bezier(.3,0,.2,1) 350ms both; }
+.outil[aria-pressed="true"][data-bulle-oui]:hover::after, .outil[aria-pressed="true"][data-bulle-oui]:focus-visible::after { content: attr(data-bulle-oui); }
+@keyframes bulle-apparait { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .outil:hover::after, .outil:focus-visible::after, .dispositions button:hover::after, .dispositions button:focus-visible::after { animation-duration: 1ms; } }
+.outil.copie::after { content: none !important; }
 .outil.copie .outil-etat { opacity: 1; transition: none; }
-.outil:not(.copie) .outil-etat { transition: opacity 400ms cubic-bezier(.3,0,.2,1); }
+.outil:not(.copie) .outil-etat { transition: opacity 400ms cubic-bezier(.3,0,.2,1), visibility 0s 400ms; visibility: hidden; }
 @media (hover: none) { .outil[data-bulle]::after { display: none; } }
 /* Bulle de la dernière icône ferrée à droite, pour ne jamais sortir de la liste. */
-.outils-evt > :last-child.outil[data-bulle]::after, .outils-evt > :last-child .outil-etat { inset-inline-start: auto; inset-inline-end: 0; translate: 0 0; }
+.outils-evt > :last-child.outil:hover::after, .outils-evt > :last-child.outil:focus-visible::after, .outils-evt > :last-child .outil-etat { inset-inline-start: auto; inset-inline-end: 0; translate: 0 0; }
 /* Menu du calendrier depuis l'icône : ferré à droite sous elle. */
 .outil-cal { position: relative; display: block; }
 .outil-cal > summary { list-style: none; }
@@ -52,20 +57,23 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 /* Toute la fiche se touche (D4) : main au survol, le chevron s'affirme, le titre se souligne. Le contenu déplié reste du texte. */
 .js #resultats .evt:not(.replie) { cursor: pointer; }
 .js #resultats .evt .volet, .js #resultats .evt .avis, .js #resultats .evt form.qui { cursor: auto; }
-.js #resultats .evt:not(.replie):hover .titre-texte { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+/* Seul le titre survolé se souligne : souligner le titre de chaque fiche survolée coûtait des images lentes au balayage
+   (test_survol : 33 ms par image contre 16 sans). */
+.js #resultats .evt .titre-texte:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .js #resultats .evt:hover .deplier-evt:not([aria-expanded="true"]) .chevron-evt { stroke-width: 2.5; translate: 0 2px; }
 @media (prefers-reduced-motion: no-preference) {
-  .deplier-evt .chevron-evt { transition: transform 220ms cubic-bezier(.3,0,.2,1), translate 160ms cubic-bezier(.3,0,.2,1); }
-  .deplier-evt, .outil { transition: background-color 160ms cubic-bezier(.3,0,.2,1), color 160ms cubic-bezier(.3,0,.2,1); }
+  /* Seule la rotation à l'ouverture est animée : une transition sur les changements dus au survol de la fiche repeignait
+     chaque fiche traversée par la souris (test_survol, images de 33 ms au balayage). */
+  .deplier-evt[aria-expanded] .chevron-evt { transition: transform 220ms cubic-bezier(.3,0,.2,1); }
 }
 /* Le titre n'est plus un bouton : plus de « + » encadré (span.plus retiré). */
 .evt .titre-evt .titre-texte { color: var(--encre); }
 
 /* Téléphone : « Détails » reste en haut à droite ; « Plus comme ça » et « Pas pour moi » à côté ; le calendrier garde sa
    place nommée dans la rangée des boutons, et « Copier le lien » laisse la place au partage du téléphone. */
-.evt .avis .ajout-tel { display: none; }
+.evt .avis details.ajout-evt.ajout-tel { display: none; }
 @media (max-width: 640px) {
-  .evt .avis .ajout-tel { display: flex; }
+  .evt .avis details.ajout-evt.ajout-tel { display: flex; }
   .outils-evt .outil-cal, .outils-evt .outil-lien { display: none; }
   .outil { inline-size: 36px; block-size: 40px; }
   .deplier-evt { font-size: .8125rem; padding: 0 10px; gap: 6px; min-block-size: 36px; }
@@ -74,7 +82,7 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 /* ---------- Colonne des dates : date relative, « nouveau » ---------- */
 .evt .quand .relatif { display: block; margin-block-start: 6px; font: 400 .75rem/1.25 var(--sans); color: var(--gris); }
 .evt .quand .relatif.urgent { color: var(--erreur); font-weight: 600; }
-.evt .quand .relatif-inscription { display: block; font-weight: 400; }
+.evt .quand .relatif.relatif-inscription { margin-block-start: 4px; font-weight: 400; }
 .evt .quand .pastille-nouveau { display: inline-block; margin-block-start: 6px; padding: 2px 6px; border: 1.5px solid var(--encre); color: var(--encre);
   font: 700 .625rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
 @media (max-width: 640px) {
@@ -93,6 +101,8 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
   font: 700 .6875rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
 .groupe-modifier { font: 600 .75rem/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: var(--gris); text-decoration: underline; text-underline-offset: 3px; }
 .groupe-modifier:hover { color: var(--encre); }
+/* Cible de 44 px au doigt sans changer la ligne : la marge négative rend la hauteur ajoutée. */
+.groupe-modifier { display: inline-flex; align-items: center; padding-block: 15px; margin-block: -15px; padding-inline: 4px; margin-inline: -4px; }
 .groupe-domaine .nb-sujet { white-space: nowrap; }
 /* Sujet actif : souligné (plus d'aplat noir), un second clic montre tout. */
 .panneau .sujets-agenda a[aria-current="true"] { background: transparent; color: var(--encre); }
@@ -132,10 +142,10 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 .bandeau-annuler .barre-ecarte-form .bouton { margin: 0; min-block-size: 40px; }
 
 /* ---------- Barre du haut ---------- */
-/* Au repos : plus d'air au-dessus (24 px de plus). Collée : 48 px, filet dessous ; la hauteur totale ne change pas (la marge
+/* Au repos : plus d'air au-dessus (32 px de plus). Collée : 48 px, filet dessous ; la hauteur totale ne change pas (la marge
    du bas reprend ce que le haut perd), la liste ne saute donc pas au moment où la barre colle. */
 .repere-barre { block-size: 0; }
-.barre-liste { position: sticky; inset-block-start: var(--haut-entete, 0px); z-index: 7; background: var(--papier); margin-block-start: 24px; margin-block-end: 0;
+.barre-liste { position: sticky; inset-block-start: var(--haut-entete, 0px); z-index: 7; background: var(--papier); margin-block-start: 32px; margin-block-end: 0;
   box-sizing: border-box; }
 .barre-liste.collee { padding-block: 4px; margin-block-end: 24px; margin-inline: calc(-1 * var(--cote, 24px)); padding-inline: var(--cote, 24px);
   border-block-end: 1px solid var(--filet); }
@@ -169,9 +179,8 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
 .dispositions button:hover { color: var(--encre); background: var(--filet); }
 .dispositions button[aria-pressed="true"] { background: var(--encre); color: var(--papier); border-color: var(--encre); }
 .dispositions button:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; z-index: 1; }
-.dispositions button[data-bulle]::after { content: attr(data-bulle); position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; white-space: nowrap;
-  padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 .75rem/1.2 var(--sans); opacity: 0; pointer-events: none; z-index: 9; }
-.dispositions button:hover::after, .dispositions button:focus-visible::after { opacity: 1; transition: opacity 160ms cubic-bezier(.3,0,.2,1) 350ms; }
+.dispositions button:hover::after, .dispositions button:focus-visible::after { content: attr(data-bulle); position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; white-space: nowrap;
+  padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 .75rem/1.2 var(--sans); pointer-events: none; z-index: 9; animation: bulle-apparait 160ms cubic-bezier(.3,0,.2,1) 350ms both; }
 @media (hover: none) { .dispositions button[data-bulle]::after { display: none; } }
 @media (max-width: 1099px) { .dispositions { margin-inline-start: auto; } }
 
@@ -183,6 +192,7 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
 #resultats[data-disposition="compacte"] .evt .quand .sem { font-size: .6875rem; }
 #resultats[data-disposition="compacte"] .evt .quand .heure, #resultats[data-disposition="compacte"] .evt .quand .relatif:not(.urgent) { display: none; }
 #resultats[data-disposition="compacte"] .evt .quand .relatif.urgent { flex-basis: 100%; margin: 2px 0 0; font-size: .625rem; }
+#resultats[data-disposition="compacte"] .evt .quand .relatif-inscription { display: none; }
 #resultats[data-disposition="compacte"] .evt .quand .pastille-nouveau { margin: 2px 0 0; padding: 1px 4px; font-size: .5625rem; }
 #resultats[data-disposition="compacte"] .evt .quoi { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 0; }
 #resultats[data-disposition="compacte"] .evt .tete-evt { display: contents; }
@@ -225,3 +235,67 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
   #resultats[data-disposition="grille"] .evt .avis { flex-wrap: wrap; max-inline-size: none; }
   #resultats[data-disposition="grille"] .evt .avis button { flex: 1 1 auto; }
 }
+
+/* ---------- K2 : encart des villes de la liste ---------- */
+.encart-villes { margin-block: 0 16px; border: 2px solid var(--encre); }
+.encart-villes > summary { display: flex; align-items: center; gap: 16px; min-block-size: 48px; padding: 0 16px; cursor: pointer; list-style: none; font: 700 1rem/1.2 var(--sans); }
+.encart-villes > summary::-webkit-details-marker { display: none; }
+.encart-villes > summary:hover { background: var(--filet); }
+.encart-villes > summary:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
+.encart-villes .encart-n { font-weight: 400; color: var(--gris); }
+.encart-villes .chevron-zero { margin-inline-start: auto; inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; }
+.encart-villes[open] .chevron-zero { transform: rotate(180deg); }
+.encart-corps { display: grid; gap: 12px; padding: 0 16px 16px; }
+.encart-carte { block-size: 240px; border: 1px solid var(--champ); }
+.encart-carte[hidden] { display: none; }
+.encart-carte .maplibregl-ctrl-group { border-radius: 0; }
+.encart-puces { display: flex; flex-wrap: wrap; gap: 8px; }
+.k-puce { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 0 12px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre);
+  font: 600 .875rem/1.2 var(--sans); cursor: pointer; border-radius: 0; margin: 0; }
+.k-puce:hover { background: var(--filet); }
+.k-puce[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+.k-puce[aria-pressed="true"] .k-n-texte { color: inherit; }
+.k-puce:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
+.k-n-texte { font-weight: 400; color: var(--gris); font-variant-numeric: tabular-nums; }
+.encart-sejours { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .875rem; }
+.encart-sejours li { display: flex; align-items: baseline; gap: 8px; }
+.encart-sejours .ico { inline-size: 14px; block-size: 14px; flex: none; translate: 0 2px; }
+.lien-ville { font: inherit; font-weight: 700; color: var(--encre); background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-block-size: 24px; }
+.k-ville { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre);
+  font: 700 .8125rem/1.1 var(--sans); cursor: pointer; white-space: nowrap; min-block-size: 30px; }
+.k-ville-n { display: inline-grid; place-items: center; min-inline-size: 22px; block-size: 22px; padding: 0 4px; background: var(--encre); color: var(--papier); }
+.k-ville.compacte { padding-inline-end: 3px; gap: 0; }
+.k-ville.compacte .k-ville-nom { display: none; }
+.k-ville.allumee { background: var(--surligneur); color: var(--sur-surligneur); z-index: 5 !important; }
+.k-ville.allumee.compacte .k-ville-nom { display: inline; }
+.k-ville.allumee.compacte { padding-inline-end: 8px; gap: 6px; }
+/* Filtre par ville : les fiches d'autres villes et les rubriques qui n'en gardent aucune s'effacent. */
+#resultats .evt.hors-ville { display: none; }
+#resultats.filtre-ville .mois:not(:has(.evt:not(.hors-ville):not([hidden]))) { display: none; }
+#resultats.filtre-ville h2.titre-bande[data-bande="cote"], #resultats.filtre-ville h2.titre-bande[data-bande="loin"] { display: none; }
+@media (max-width: 640px) { .encart-carte { block-size: 200px; } .encart-corps { padding: 0 12px 12px; } .encart-villes > summary { padding: 0 12px; } }
+
+/* ---------- États de survol des actions (retour de Nathan, 02/12/2026 : Enregistrer, Ajouter à mon calendrier et Masquer
+   n'avaient aucun survol) ---------- */
+/* Même langage que « Page de l'événement » : un bouton à contour se remplit d'encre, texte papier ; un élément sans contour
+   (puce, rubrique, lien de liste) prend le fond filet. Survol seulement là où il existe (pas de survol collant au toucher),
+   même rendu au focus clavier, 120 ms. Inventaire et contrastes : travail/lot/survols.py. */
+.evt .avis button, .evt .avis .ajout-evt > summary, .evt button.puce, .y-aller-carte > summary { cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .evt .avis button, .evt .avis .ajout-evt > summary, .liens-evt .bouton-page, .liens-evt .partager-evt { transition: background-color 120ms cubic-bezier(.3,0,.2,1), color 120ms cubic-bezier(.3,0,.2,1), border-color 120ms cubic-bezier(.3,0,.2,1); }
+}
+@media (hover: hover) {
+  .evt .avis button:hover, .evt .avis .ajout-evt > summary:hover { background: var(--encre); color: var(--papier); border-color: var(--encre); }
+  .evt button.puce:hover { background: color-mix(in srgb, var(--encre) 14%, var(--filet)); }
+  .y-aller-carte > summary:hover { text-decoration-thickness: 2px; background: var(--filet); }
+  .liens-evt .partager-evt:hover { background: var(--filet); }
+}
+.evt .avis button:focus-visible, .evt .avis .ajout-evt > summary:focus-visible { background: var(--encre); color: var(--papier); border-color: var(--encre); outline: 3px solid var(--encre); outline-offset: 2px; }
+.evt button.puce:focus-visible { background: color-mix(in srgb, var(--encre) 14%, var(--filet)); outline: 3px solid var(--encre); outline-offset: 2px; }
+.y-aller-carte > summary:focus-visible { background: var(--filet); outline: 3px solid var(--encre); outline-offset: 2px; }
+/* L'icône d'un bouton rempli suit le texte (le signet coché garde son plein). */
+.evt .avis button:hover .ico, .evt .avis button:focus-visible .ico { stroke: currentColor; }
+/* Croix de retrait en mode sombre : le rouge clair de la charte sombre portait une croix blanche (2,3:1) ; croix à l'encre du
+   papier sombre (contraste mesuré dans survols.py). */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .filtres-liste li.ligne-retirable:hover .btn-retirer, :root:not([data-theme="light"]) .btn-retirer:focus-visible { color: var(--papier); } }
+:root[data-theme="dark"] .filtres-liste li.ligne-retirable:hover .btn-retirer, :root[data-theme="dark"] .btn-retirer:focus-visible { color: var(--papier); }

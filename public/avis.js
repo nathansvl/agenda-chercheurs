@@ -986,7 +986,8 @@ document.addEventListener('toggle', function (ev) {
   var d = ev.target;
   if (!d || !d.matches || !d.matches('details.ajout-evt')) return;
   var s = d.querySelector('summary'); if (s) s.setAttribute('aria-expanded', String(d.open));
-  var form = d.closest('form'), inv = form && form.nextElementSibling;
+  // Lot des micro-interactions : le menu peut venir de l'icône de la tête de fiche, hors du formulaire des avis.
+  var li = d.closest('.evt'), form = d.closest('form') || (li && li.querySelector('form[data-avis]')), inv = form && form.nextElementSibling;
   if (!inv || !inv.matches('[data-invite-cal]')) return;
   if (d.open && !inv.hidden) { inv.hidden = true; inv.dataset.replie = '1'; }
   else if (!d.open && inv.dataset.replie) { delete inv.dataset.replie; inv.hidden = false; }

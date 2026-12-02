@@ -9,6 +9,7 @@
 //  6. Disposition de la liste (confortable, compacte, planning par jour, grille), retenue dans le compte.
 //  7. Colonne : survol d'un sujet qui surligne ses fiches, nombres qui changent en douceur, sujets vides gardés ouverts.
 //  8. Retour à la même place (défilement, fiches dépliées) en revenant d'une annonce.
+//  9. K2 : encart repliable des villes de la liste (carte, un bouton par ville qui filtre, ligne « séjour »).
 (() => {
   if (window.__aaInteractions) return;
   window.__aaInteractions = true;
@@ -239,10 +240,19 @@
     ev.preventDefault();
     const b = ev.submitter; if (!b) return;
     const z = zone(); if (z) z.dataset.disposition = b.value;
-    f.querySelectorAll('button[name=disposition]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    f.querySelectorAll('button[name=disposition]').forEach((x) => { x.setAttribute('aria-pressed', String(x === b)); x.tabIndex = x === b ? 0 : -1; });
     planning();
     const fd = new FormData(f); fd.set('disposition', b.value);
     try { await fetch(f.action, { method: 'POST', body: fd, headers: { accept: 'application/json' }, credentials: 'same-origin' }); } catch (e) { /* le choix reste affiché ; il sera repris au prochain envoi */ }
+  });
+
+  // Un seul arrêt de tabulation pour les quatre dispositions (groupe de bascules) ; les flèches passent de l'une à l'autre.
+  document.addEventListener('keydown', (ev) => {
+    const b = ev.target.closest && ev.target.closest('form[data-dispositions] button');
+    if (!b || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+    const l = [...b.form.querySelectorAll('button[name=disposition]')], i = l.indexOf(b);
+    const j = ev.key === 'Home' ? 0 : ev.key === 'End' ? l.length - 1 : (i + (ev.key === 'ArrowRight' ? 1 : -1) + l.length) % l.length;
+    ev.preventDefault(); l.forEach((x, k) => { x.tabIndex = k === j ? 0 : -1; }); l[j].focus();
   });
 
   // ---------- 7. Colonne ----------
@@ -257,7 +267,8 @@
     for (const e of z.querySelectorAll('.evt[data-interets]')) if (e.dataset.interets.split('|').includes(cle)) e.classList.add('surligne-sujet');
   };
   const cleSous = (t) => { const a = t && t.closest && t.closest('.sujets-agenda a[data-cle]'); return a ? a.dataset.cle : ''; };
-  document.addEventListener('mouseover', (ev) => { if (!matchMedia('(hover: hover)').matches) return; const c = cleSous(ev.target); if (c || surligne) allumer(c); });
+  const avecSurvol = matchMedia('(hover: hover)');
+  document.addEventListener('mouseover', (ev) => { if (!avecSurvol.matches) return; const c = cleSous(ev.target); if (c || surligne) allumer(c); }, { passive: true });
   document.addEventListener('focusin', (ev) => allumer(cleSous(ev.target)));
 
   // Nombres qui changent en douceur (sujets, domaine, personnes, nombre d'événements).
@@ -314,6 +325,106 @@
     else if (z0.dataset.disposition === 'planning' && ms.some((m) => m.type === 'attributes' && m.attributeName === 'hidden')) planning();
   }).observe(z0, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
   planning();
+
+  // ---------- 9. K2 : encart des villes de la liste ----------
+  // Carte chargée à la première ouverture (comme « Comment y aller ») ; un bouton par ville filtre la liste sur place, un
+  // second clic montre tout ; la ligne « séjour » filtre sur sa ville. L'état (ouvert, ville choisie) survit aux
+  // synchronisations de la liste.
+  let villeChoisie = '', encartOuvert = null, carteK2 = null, marquesK2 = {};
+  const chargerCarte = () => {
+    if (window.maplibregl) return Promise.resolve();
+    if (window.__aaCarteCharge) return window.__aaCarteCharge;
+    window.__aaCarteCharge = new Promise((ok, ko) => {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/vendor/maplibre-gl.css'; document.head.appendChild(l);
+      const sc = document.createElement('script'); sc.src = '/vendor/maplibre-gl.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc);
+    });
+    return window.__aaCarteCharge;
+  };
+  const sombreK2 = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  function dessinerCarte() {
+    const corps = document.querySelector('[data-encart-villes] .encart-corps'); if (!corps) return;
+    const boite = corps.querySelector('[data-encart-carte]'); if (!boite || boite.dataset.fait) return;
+    let webgl = false; try { const c = document.createElement('canvas'); webgl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) {}
+    if (!webgl) { boite.hidden = true; return; }
+    boite.dataset.fait = '1';
+    chargerCarte().then(() => {
+      if (!boite.isConnected) return;
+      const villes = JSON.parse(corps.dataset.villes || '[]');
+      const depart = corps.dataset.depart ? JSON.parse(corps.dataset.depart) : null;
+      try { carteK2 = new maplibregl.Map({ container: boite, style: 'https://tiles.openfreemap.org/styles/' + (sombreK2() ? 'dark' : 'positron'), center: depart || [2.5, 46.5], zoom: 6, attributionControl: false, localIdeographFontFamily: 'sans-serif' }); }
+      catch (e) { boite.hidden = true; return; }
+      carteK2.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+      carteK2.addControl(new maplibregl.AttributionControl({ compact: true }));
+      carteK2.on('load', () => { const a = boite.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); });
+      marquesK2 = {};
+      const bornes = new maplibregl.LngLatBounds();
+      for (const v of villes) {
+        const p = document.createElement('button');
+        p.type = 'button'; p.className = 'k-ville'; p.tabIndex = -1;
+        p.innerHTML = '<span class="k-ville-n"></span><span class="k-ville-nom"></span>';
+        p.querySelector('.k-ville-n').textContent = v.n; p.querySelector('.k-ville-nom').textContent = v.nom;
+        p.setAttribute('aria-hidden', 'true');
+        p.addEventListener('click', (ev) => { ev.stopPropagation(); filtrerVille(v.cle === villeChoisie ? '' : v.cle); });
+        marquesK2[v.cle] = new maplibregl.Marker({ element: p, anchor: 'left', offset: [-13, 0] }).setLngLat([v.lon, v.lat]).addTo(carteK2);
+        bornes.extend([v.lon, v.lat]);
+      }
+      if (depart) { const d = document.createElement('div'); d.className = 'carte-depart'; d.setAttribute('aria-hidden', 'true'); d.appendChild(document.createElement('span')); new maplibregl.Marker({ element: d }).setLngLat(depart).addTo(carteK2); bornes.extend(depart); }
+      if (!bornes.isEmpty()) {
+        const sw = bornes.getSouthWest(), ne = bornes.getNorthEast();
+        if (sw.lng === ne.lng && sw.lat === ne.lat) carteK2.jumpTo({ center: sw, zoom: 8 });
+        else carteK2.fitBounds(bornes, { padding: boite.clientWidth < 420 ? { top: 32, bottom: 32, left: 24, right: 72 } : { top: 40, bottom: 40, left: 48, right: 96 }, maxZoom: 9, duration: 0 });
+      }
+      // Étiquettes qui se recouvrent : la ville la plus fournie garde son nom, les autres leur nombre seul.
+      const ordre = villes.slice().sort((a, b) => b.n - a.n);
+      const eviter = () => {
+        const pris = [];
+        for (const v of ordre) {
+          const e = marquesK2[v.cle].getElement(); e.classList.remove('compacte');
+          const r = e.getBoundingClientRect();
+          const touche = (x) => !(r.right + 4 < x.left || r.left - 4 > x.right || r.bottom + 2 < x.top || r.top - 2 > x.bottom);
+          if (pris.some(touche)) { e.classList.add('compacte'); e.style.zIndex = '1'; pris.push(e.getBoundingClientRect()); } else { e.style.zIndex = '3'; pris.push(r); }
+        }
+      };
+      carteK2.on('moveend', eviter); carteK2.once('idle', eviter);
+      allumerVille(villeChoisie);
+    }).catch(() => { boite.hidden = true; });
+  }
+  function allumerVille(cle) { for (const k of Object.keys(marquesK2)) marquesK2[k].getElement().classList.toggle('allumee', k === cle); }
+  function filtrerVille(cle) {
+    const z = zone(); if (!z) return;
+    villeChoisie = cle;
+    let n = 0, nom = '';
+    // Seulement la liste principale (« Au cœur de tes sujets »), comme les nombres de l'encart : ni voisins, ni lointains, ni appels.
+    const principale = (e) => !e.closest('.section-voisins, .section-coeur, .section-loin, [data-section-echeances]');
+    for (const e of z.querySelectorAll('.evt[id]')) { const hors = !!cle && (e.dataset.ville !== cle || !principale(e)); e.classList.toggle('hors-ville', hors); if (!hors && !e.hidden && !e.closest('[hidden]')) n++; }
+    z.classList.toggle('filtre-ville', !!cle);
+    for (const b of document.querySelectorAll('[data-filtre-ville]')) { const oui = b.dataset.filtreVille === cle; if (b.classList.contains('k-puce')) b.setAttribute('aria-pressed', String(oui)); if (oui) nom = b.dataset.nom; }
+    allumerVille(cle);
+    const nb = document.getElementById('nb-resultats');
+    if (nb) {
+      if (cle) { if (nb.dataset.texteAvant == null) nb.dataset.texteAvant = nb.textContent; nb.textContent = remplir(nb.getAttribute(n === 1 ? 'data-ville-1' : 'data-ville-n'), { n, ville: nom }); }
+      else if (nb.dataset.texteAvant != null) { nb.textContent = nb.dataset.texteAvant; delete nb.dataset.texteAvant; }
+    }
+    if (cle && nb) dire(nb.textContent);
+  }
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('[data-filtre-ville]');
+    if (!b) return;
+    const cle = b.dataset.filtreVille;
+    filtrerVille(cle === villeChoisie ? '' : cle);
+  });
+  document.addEventListener('toggle', (ev) => { if (ev.target.matches && ev.target.matches('[data-encart-villes]')) { encartOuvert = ev.target.open; if (ev.target.open) dessinerCarte(); } }, true);
+  function encart() {
+    const d = document.querySelector('[data-encart-villes]');
+    if (!d) { villeChoisie = ''; return; }
+    if (encartOuvert != null) d.open = encartOuvert;
+    if (d.open) dessinerCarte();
+    // La ville choisie n'est plus dans l'encart (autre sujet, autre filtre) : on montre tout.
+    if (villeChoisie && !d.querySelector('.k-puce[data-filtre-ville="' + CSS.escape(villeChoisie) + '"]')) villeChoisie = '';
+    filtrerVille(villeChoisie);
+  }
+  if (z0) new MutationObserver((ms) => { if (ms.some((m) => m.type === 'childList' && m.target === z0)) encart(); }).observe(z0, { childList: true });
+  encart();
 
   // ---------- 8. Retour à la même place ----------
   // En quittant la page (annonce ouverte dans le même onglet, carte, itinéraire), on garde la fiche du haut de l'écran, son

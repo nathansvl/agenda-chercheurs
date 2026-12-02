@@ -103,3 +103,11 @@ export function lieuLangue(lieu: string, langue: string, pays = ''): string {
     return v === t ? partie : partie.replace(t, v);
   }).join(',');
 }
+
+/** K2 (02/12/2026) : clé de la ville d'un événement placé, la même côté serveur (encart des villes) et sur chaque fiche
+ *  (data-ville), pour que le filtre par ville se fasse dans le navigateur. Vide pour un événement en ligne ou sans lieu. */
+export function cleVilleEvt(e: { ville?: string | null; lieu?: string | null; lat?: number | null; lon?: number | null; en_ligne?: boolean }) {
+  if (e.en_ligne || e.lat == null || e.lon == null) return '';
+  const nom = String(e.ville || String(e.lieu || '').split(',')[0] || '').trim();
+  return nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}

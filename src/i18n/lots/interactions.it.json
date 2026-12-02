@@ -43,5 +43,15 @@
  "lot.disp.grille": "Griglia",
  "lot.raccourci": "Scorciatoia: tasto / per cercare",
  "lot.journee": "Tutto il giorno",
- "lot.retire_n": "«{nom}» rimosso."
+ "lot.retire_n": "«{nom}» rimosso.",
+ "lot.k2_titre": "Dove si svolgono i tuoi eventi",
+ "lot.k2_villes_1": "1 città",
+ "lot.k2_villes_n": "{n} città",
+ "lot.k2_carte": "Mappa delle città del tuo elenco",
+ "lot.k2_filtrer": "Filtra l'elenco per città",
+ "lot.k2_sejour": "Viaggio che vale la pena: {n} eventi {periode} a",
+ "lot.k2_du_au": "dal {du} al {au}",
+ "lot.k2_le": "il {jour}",
+ "lot.k2_nb_ville_1": "1 evento a {ville}",
+ "lot.k2_nb_ville_n": "{n} eventi a {ville}"
 }

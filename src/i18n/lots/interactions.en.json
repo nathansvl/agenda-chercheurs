@@ -43,5 +43,15 @@
  "lot.disp.grille": "Grid",
  "lot.raccourci": "Shortcut: press / to search",
  "lot.journee": "All day",
- "lot.retire_n": "“{nom}” removed."
+ "lot.retire_n": "“{nom}” removed.",
+ "lot.k2_titre": "Where your events take place",
+ "lot.k2_villes_1": "1 city",
+ "lot.k2_villes_n": "{n} cities",
+ "lot.k2_carte": "Map of the cities in your list",
+ "lot.k2_filtrer": "Filter the list by city",
+ "lot.k2_sejour": "Worth a trip: {n} events {periode} in",
+ "lot.k2_du_au": "from {du} to {au}",
+ "lot.k2_le": "on {jour}",
+ "lot.k2_nb_ville_1": "1 event in {ville}",
+ "lot.k2_nb_ville_n": "{n} events in {ville}"
 }
