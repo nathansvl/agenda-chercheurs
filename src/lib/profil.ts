@@ -218,7 +218,7 @@ export async function etiqueterNouveauxSujets(userId: string) {
     const candidats = sujets.filter(s => !repris.has(s));
     const aTraduire: string[] = [];
     await commeUtilisateur(userId, async c => {
-      // UA8 : rien ne part si le plafond mensuel commun (50 $) est atteint.
+      // UA8 : rien ne part si le plafond mensuel commun (60 $) est atteint.
       if (!(await c.query('select app.budget_site_ok() ok')).rows[0].ok) { console.error('traduction des sujets : plafond mensuel atteint'); return; }
       for (const s of candidats) {
         const ok = (await c.query('select app.autoriser($1, 40, $2::interval) ok', [`sujets:${userId}`, '1 day'])).rows[0].ok

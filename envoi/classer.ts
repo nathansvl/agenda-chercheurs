@@ -1,0 +1,142 @@
+// Classement par profil par Claude Opus 5.5 (A1 posé sur A2, 02/12/2026, choix de Nathan). Tâche automatique, sur l'API,
+// avec le rôle role_envoi (qui lit déjà les profils pour le mail de la semaine). Trois temps, à chaque passage :
+//  1. relève les lots hebdomadaires terminés (Message Batches, moitié prix) et enregistre leurs classements ;
+//  2. classe tout de suite (appel direct) les profils neufs ou modifiés depuis leur dernier classement, en attendant le site
+//     montre A2 seul ;
+//  3. une fois par semaine, envoie un lot pour tous les profils.
+// Budget : poste « classement-profil » de app.depenses_ia, plafond propre (BUDGET_CLASSEMENT_USD, 10 $ par défaut) dans le
+// plafond commun (collecte/budget.mjs). Plafond atteint : rien ne part, le site garde A2, la tâche ne sort pas en erreur.
+// Ce qui part chez Anthropic : disciplines, sujets, ville de départ et trajet, personnes suivies, langue, et les fiches
+// publiques des candidats ; jamais le nom ni l'adresse mail (le compte n'est désigné que par un numéro de demande).
+// Usage : npx tsx envoi/classer.ts [--sans-appel] [--compte <user_id>] [--max-direct N] [--forcer-semaine]
+//   --sans-appel : construit les consignes et affiche le coût estimé, sans rien envoyer ni écrire.
+//   --compte : seulement ce compte (essai), appel direct même si son classement est à jour.
+import pg from 'pg';
+import Anthropic from '@anthropic-ai/sdk';
+import { lireProfil, type Profil } from '../src/lib/profil';
+import { chargerDonnees, sujetsDuTri, aujourdhui } from '../src/lib/tri';
+import { preselectionner, consigneClassement, lireClassement, empreinteProfil, MODELE_CLASSEMENT, SYSTEME_CLASSEMENT, type ChoixOpus } from '../src/lib/classement';
+// @ts-ignore : module JavaScript de la collecte
+import { reste, noter, coutUsage } from '../collecte/budget.mjs';
+
+const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
+const sansAppel = process.argv.includes('--sans-appel');
+const compteSeul = arg('--compte');
+const MAX_DIRECT = Number(arg('--max-direct') ?? 6);
+const POSTE = 'classement-profil';
+/** Coût estimé d'un classement (50 000 jetons lus, 3 500 écrits mesurés dans l'essai A1), pour ne rien lancer au-delà du reste. */
+const ESTIME_DIRECT = 0.3, ESTIME_LOT = 0.15;
+const PARAMS = { model: MODELE_CLASSEMENT, max_tokens: 16000, thinking: { type: 'adaptive' as const }, output_config: { effort: 'medium' as const }, system: SYSTEME_CLASSEMENT };
+
+const c = new pg.Client({ connectionString: process.env.CLASSER_URL || `postgresql://role_envoi:${encodeURIComponent(process.env.ROLE_ENVOI_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
+await c.connect();
+await c.query('set search_path to app, public');
+if (!(await c.query(`select to_regclass('app.classements') t`)).rows[0].t) { console.log('table app.classements absente (migration 037) : rien à faire'); await c.end(); process.exit(0); }
+const api = sansAppel ? null : new Anthropic({ timeout: 300_000, maxRetries: 2 });
+const jour = aujourdhui();
+const sortie = (m: Anthropic.Messages.Message | Anthropic.Beta.Messages.BetaMessage) => m.content.map(b => b.type === 'text' ? b.text : '').join('');
+const cout = (u: any, lot: boolean) => { let v = 0; try { v = coutUsage(u, MODELE_CLASSEMENT); } catch {} return lot ? v / 2 : v; };
+async function enregistrer(user: string, empreinte: string, items: ChoixOpus[], vus: string[], usd: number) {
+  await c.query(`insert into app.classements (user_id, cree_le, empreinte, modele, items, vus, cout_usd) values ($1, now(), $2, $3, $4, $5, $6)
+    on conflict (user_id) do update set cree_le = now(), empreinte = excluded.empreinte, modele = excluded.modele, items = excluded.items, vus = excluded.vus, cout_usd = excluded.cout_usd`,
+    [user, empreinte, MODELE_CLASSEMENT, JSON.stringify(items), JSON.stringify(vus), usd]);
+}
+
+// ---------- 1. Lots terminés ----------
+let releves = 0;
+if (api) for (const lot of (await c.query(`select lot_id, demandes, cree_le from app.classements_lots where statut = 'en_cours' order by cree_le`)).rows) {
+  const b = await api.messages.batches.retrieve(lot.lot_id);
+  if (b.processing_status !== 'ended') { console.log(`lot ${lot.lot_id} : ${b.processing_status}`); continue; }
+  let total = 0;
+  for await (const r of await api.messages.batches.results(lot.lot_id)) {
+    const dm = lot.demandes[r.custom_id];
+    if (!dm || r.result.type !== 'succeeded') { console.log(`lot ${lot.lot_id} ${r.custom_id} : ${r.result.type}`); continue; }
+    const m = r.result.message;
+    total += cout(m.usage, true);
+    if (m.stop_reason === 'refusal') { console.log(`${r.custom_id} : refus, A2 gardé`); continue; }
+    try {
+      // Le profil a changé depuis l'envoi du lot : le classement ne vaut plus, l'appel direct s'en charge.
+      const p = await lireProfil(c as any, dm.user);
+      if (!p || empreinteProfil(p) !== dm.empreinte) continue;
+      const items = lireClassement(sortie(m), new Map(dm.codes));
+      if (items.length) { await enregistrer(dm.user, dm.empreinte, items, dm.vus, cout(m.usage, true)); releves++; }
+    } catch (e) { console.log(`${r.custom_id} : réponse illisible (${(e as Error).message})`); }
+  }
+  if (total > 0) await noter(c, POSTE, total);
+  // Une fois relevé, le lot ne garde plus rien qui désigne un compte.
+  await c.query(`update app.classements_lots set statut = 'releve', releve_le = now(), demandes = '{}'::jsonb where lot_id = $1`, [lot.lot_id]);
+  console.log(`lot ${lot.lot_id} relevé : ${releves} classements, ${total.toFixed(3)} $`);
+}
+
+// ---------- Profils à classer ----------
+// Les comptes d'essai des tests et des passes à l'aveugle (adresses @exemple.org, 46 le 02/12/2026 contre 5 vrais comptes)
+// ne consomment pas le plafond : ils restent sur A2.
+const comptes = (await c.query(`select p.user_id, p.cree_le profil_le, cl.empreinte, cl.cree_le from app.profils p join auth."user" u on u.id = p.user_id
+  left join app.classements cl on cl.user_id = p.user_id
+  where p.onboarding_fini and u.email !~* '@(exemple|example)[.](org|com|fr)$' ${compteSeul ? 'and p.user_id = $1' : ''} order by p.user_id`, compteSeul ? [compteSeul] : [])).rows;
+const enLot = new Set<string>((await c.query(`select d.value->>'user' u from app.classements_lots l, jsonb_each(l.demandes) d where l.statut = 'en_cours'`)).rows.map(r => r.u));
+type Prepa = { user: string; empreinte: string; texte: string; codes: [string, string][]; vus: string[] };
+async function preparer(user: string): Promise<Prepa | null> {
+  const p = await lireProfil(c as any, user) as Profil | null;
+  if (!p || (!p.mots.length && !p.suivies.length)) return null;
+  const d = await chargerDonnees(c as any, p);
+  const { sujets, domaines } = await sujetsDuTri(c as any, p);
+  const cand = preselectionner(d, p, [...sujets, ...domaines]);
+  if (cand.length < 5) return null;   // trop peu pour qu'un classement change quelque chose
+  const { texte, code, ids } = consigneClassement(p, cand, jour, Number.parseInt(user.replace(/\W/g, '').slice(-6), 36) || 1);
+  return { user, empreinte: empreinteProfil(p), texte, codes: [...code], vus: ids };
+}
+
+// ---------- 2. Profils neufs ou modifiés : appel direct ----------
+let directs = 0, depense = 0;
+const faitsDirect = new Set<string>();
+const aRefaire: string[] = [];
+for (const r of comptes) {
+  if (compteSeul) { aRefaire.push(r.user_id); continue; }
+  const p = await lireProfil(c as any, r.user_id);
+  // Un compte ancien jamais classé (première mise en ligne) attend le lot, moitié prix ; un compte neuf ou un profil modifié
+  // passe tout de suite.
+  const ancienJamaisClasse = !r.empreinte && Date.now() - new Date(r.profil_le).getTime() > 2 * 86400_000;
+  if (p && r.empreinte !== empreinteProfil(p) && !enLot.has(r.user_id) && !ancienJamaisClasse) aRefaire.push(r.user_id);
+}
+for (const user of aRefaire.slice(0, MAX_DIRECT)) {
+  const pr = await preparer(user);
+  if (!pr) continue;
+  if (sansAppel) { console.log(`[sans appel] ${user.slice(0, 6)}… : ${pr.vus.length} candidats, ${Math.round(pr.texte.length / 3.5)} jetons environ`); continue; }
+  if (await reste(c, 'classement') < ESTIME_DIRECT) { console.log('plafond du classement atteint : A2 seul jusqu’au mois prochain'); break; }
+  try {
+    const t0 = Date.now();
+    // Repli côté serveur si le modèle décline (fallbacks « default ») ; un refus final laisse A2.
+    const m = await api!.beta.messages.create({ ...PARAMS, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', messages: [{ role: 'user', content: pr.texte }] } as any) as Anthropic.Beta.Messages.BetaMessage;
+    const usd = cout(m.usage, false);
+    depense += usd; await noter(c, POSTE, usd);
+    if (m.stop_reason === 'refusal') { console.log(`${user.slice(0, 6)}… : refus, A2 gardé`); continue; }
+    const items = lireClassement(sortie(m), new Map(pr.codes));
+    if (!items.length) { console.log(`${user.slice(0, 6)}… : aucun choix lisible`); continue; }
+    await enregistrer(user, pr.empreinte, items, pr.vus, usd);
+    directs++; faitsDirect.add(user);
+    console.log(`${user.slice(0, 6)}… classé en ${((Date.now() - t0) / 1000).toFixed(0)} s : ${items.length} choix, ${usd.toFixed(3)} $ (entrée ${m.usage.input_tokens}, sortie ${m.usage.output_tokens})`);
+  } catch (e) { console.log(`${user.slice(0, 6)}… : appel en échec (${(e as Error).message}), A2 gardé`); }
+}
+
+// ---------- 3. Lot de la semaine ----------
+const dernierLot = (await c.query(`select max(cree_le) d from app.classements_lots`)).rows[0].d;
+const semaineDue = process.argv.includes('--forcer-semaine') || !dernierLot || Date.now() - new Date(dernierLot).getTime() > 6.5 * 86400_000;
+if (semaineDue && !compteSeul) {
+  const visés = comptes.filter(r => !enLot.has(r.user_id) && !faitsDirect.has(r.user_id) && !(r.cree_le && Date.now() - new Date(r.cree_le).getTime() < 3 * 86400_000)).map(r => r.user_id);
+  const prepas: Prepa[] = [];
+  for (const u of visés) { const pr = await preparer(u); if (pr) prepas.push(pr); }
+  const disponible = sansAppel ? Infinity : await reste(c, 'classement');
+  const n = Math.min(prepas.length, Math.floor(disponible / ESTIME_LOT));
+  if (prepas.length && n === 0) console.log('plafond du classement atteint : pas de lot cette semaine, A2 seul');
+  else if (n > 0 && sansAppel) console.log(`[sans appel] lot de ${n} profils, environ ${(n * ESTIME_LOT).toFixed(2)} $`);
+  else if (n > 0) {
+    const choisis = prepas.slice(0, n);
+    const lot = await api!.messages.batches.create({ requests: choisis.map((pr, i) => ({ custom_id: `p${i}`, params: { ...PARAMS, messages: [{ role: 'user' as const, content: pr.texte }] } })) } as any);
+    const demandes = Object.fromEntries(choisis.map((pr, i) => [`p${i}`, { user: pr.user, empreinte: pr.empreinte, codes: pr.codes, vus: pr.vus }]));
+    await c.query(`insert into app.classements_lots (lot_id, demandes) values ($1, $2)`, [lot.id, JSON.stringify(demandes)]);
+    console.log(`lot ${lot.id} envoyé : ${n} profils`);
+  }
+}
+console.log(`classement : ${releves} relevés, ${directs} directs (${depense.toFixed(3)} $)`);
+await c.end();

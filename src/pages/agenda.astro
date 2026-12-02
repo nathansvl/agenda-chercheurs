@@ -149,9 +149,11 @@ const proches = base.filter(e => e.zone === 'proche');
 // événements pertinents ; les voisins ont leur rubrique, « Sujets voisins », tout en bas, par date.
 const maintenantParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
 const [hP, mP] = maintenantParis.split(':').map(Number);
-const { semaine, suivies, principaux, coeur, echeances, ailleurs, sansLieu, voisins: voisinsL } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP);
-// Au-delà de VOISINS_VUS lignes, la rubrique des voisins se replie (bouton « Voir les N autres »).
-const VOISINS_VUS = 5;
+const { choixCoeur, semaine, suivies, principaux, coeur, echeances, ailleurs, sansLieu, choixCote, voisins: voisinsL } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP);
+// Tri A2 (02/12/2026, choix de Nathan) : deux bandes visibles, « Au cœur de tes sujets » puis « À côté de tes sujets »,
+// jamais repliées (la rubrique des voisins se repliait au-delà de 5 fiches : P6-01, les événements centraux y disparaissaient).
+// Les choix du classement par Opus ouvrent chaque bande, avec leur ligne « pourquoi pour toi ».
+const coteTous = [...choixCote, ...voisinsL];
 // P5-01 : les événements « Loin mais au cœur de tes sujets » sont déjà dans la liste : ils ne comptent plus parmi les lointains.
 const loin = evenements.filter(e => e.zone === 'loin' && !e.coeur && !appelMasque(e));
 // La case « Inclure les événements à plus de N h » reste là quel que soit le sujet ou le type choisi (T2 : elle disparaissait
@@ -611,6 +613,14 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     <>
       {/* P5-05 (passe 5) : le lien des lointains n'était qu'en bas de liste, après les appels ; il est aussi en tête. */}
       {!avecLoin && loin.length > 0 && <p class="note plus-loin-tete"><a href={lienAgenda({ loin: 'vue' }) + '#lointains'} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
+      {[...choixCoeur, ...semaine, ...suivies, ...principaux, ...coeur, ...ailleurs, ...echeances, ...sansLieu].length > 0 && (
+        <h2 class="titre-bande" data-bande="coeur">{t('agenda.bande_coeur')}</h2>
+      )}
+      {choixCoeur.length > 0 && (
+        <section class="mois section-choix" data-section-choix hidden={toutCache(choixCoeur)} aria-label={t('agenda.bande_coeur')}>
+          <ol class="frise">{choixCoeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+        </section>
+      )}
       {semaine.length > 0 && (
         <section class="mois section-semaine" data-section-semaine hidden={toutCache(semaine)}>
           <h2>{t('p5.semaine')}</h2>
@@ -629,7 +639,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <p class="message vide-sujet" role="status">{t(enRecherche.some(x => normaliser(x) === normaliser(sujetFiltre.libelle)) ? 'agenda.sujet_vide_recherche' : 'agenda.sujet_vide', { sujet: sujetFiltre.libelle })}
           {' '}<a href={lienSujet('')} data-nav-agenda>{t('agenda.sujet_vide_tous')}</a></p>
       )}
-      {!sujetFiltre && principaux.length === 0 && semaine.length === 0 && suivies.length === 0 && voisinsL.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
+      {!sujetFiltre && principaux.length === 0 && semaine.length === 0 && suivies.length === 0 && voisinsL.length === 0 && choixCoeur.length === 0 && choixCote.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
         <AgendaVide profil={profil} donnees={donnees} format={format} gratuit={gratuit} avecEcartes={avecEcartes} retour={retour} />
       )}
       {parMois(principaux).map(([k, liste]) => (
@@ -662,33 +672,27 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
-      {/* 02/12/2026 (jugement de pertinence) : les voisins après tout le corps de l'agenda, par date, avec la raison courte
-          du jugement sous le titre ; au-delà de VOISINS_VUS fiches visibles, la suite se déplie (sans JavaScript, tout est
-          montré). Le filtre instantané recompte les fiches visibles (public/avis.js, replierVoisins). */}
+      {/* 02/12/2026 (tri A2) : la bande « À côté de tes sujets » après tout le corps de l'agenda, par date, avec la raison
+          courte sous le titre, jamais repliée ; les choix d'Opus « à côté » en tête, dans leur ordre. */}
       {/* P4-11 (passe 4, 02/12/2026) : les voisins allaient jusqu'en mai puis repartaient au 2 décembre sans intertitre (deux
           suites par date collées : voisins par un sujet, puis par le seul domaine). Chaque suite a désormais son intertitre ;
           s'il n'y en a qu'une, la rubrique reste d'un seul tenant. Un intertitre dont toutes les fiches sont repliées ou filtrées
           se cache avec elles (ici au rendu, puis replierVoisins dans avis.js). */}
-      {voisinsL.length > 0 && (() => {
+      {coteTous.length > 0 && (() => {
         const parLeDomaine = (e: Trie) => !e.raisons.some(r => r.genre === 'mot' && !(r as { domaine?: unknown }).domaine);
         const groupes = [
+          { cle: 'choix', liste: choixCote },
           { cle: 'sujets', liste: voisinsL.filter(e => !parLeDomaine(e)) },
           { cle: 'domaine', liste: voisinsL.filter(parLeDomaine) },
         ].filter(g => g.liste.length > 0);
-        const ordonnes = groupes.flatMap(g => g.liste);
-        const vus = ordonnes.filter(e => !horsSujet(e));
-        const reste = Math.max(0, vus.length - VOISINS_VUS);
         return (
-          <section class="mois section-voisins" data-section-voisins data-replie data-vus={VOISINS_VUS} hidden={toutCache(voisinsL)} aria-labelledby="titre-voisins">
-            <h2 id="titre-voisins">{t('agenda.voisins')}</h2>
+          <section class="mois section-voisins" data-section-voisins hidden={toutCache(coteTous)} aria-labelledby="titre-voisins">
+            <h2 id="titre-voisins" class="titre-bande" data-bande="cote">{t('agenda.voisins')}</h2>
             <p class="intro-voisins">{t('agenda.voisins_intro')}</p>
             {groupes.map(g => (<>
-              {groupes.length > 1 && <h3 class:list={['sous-voisins', { 'tout-replie': !g.liste.some(e => vus.indexOf(e) >= 0 && vus.indexOf(e) < VOISINS_VUS) }]}
-                hidden={!g.liste.some(e => vus.indexOf(e) >= 0)}>{t('p4a.voisins_' + g.cle)}</h3>}
-              <ol class="frise" id={`liste-voisins-${g.cle}`}>{g.liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} rubriqueVoisins suite={vus.indexOf(e) >= VOISINS_VUS} />)}</ol>
+              {groupes.length > 1 && g.cle !== 'choix' && <h3 class="sous-voisins" hidden={toutCache(g.liste)}>{t('p4a.voisins_' + g.cle)}</h3>}
+              <ol class="frise" id={`liste-voisins-${g.cle}`}>{g.liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} rubriqueVoisins />)}</ol>
             </>))}
-            <button type="button" class="bouton discret voisins-plus" data-voisins-plus aria-controls={groupes.map(g => `liste-voisins-${g.cle}`).join(' ')} hidden={reste === 0}
-              data-un={t('agenda.voisins_plus_1')} data-n={t('agenda.voisins_plus_n')}>{reste === 1 ? t('agenda.voisins_plus_1') : t('agenda.voisins_plus_n', { n: reste })}</button>
           </section>
         );
       })()}
@@ -824,18 +828,20 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   </div>
 </Page>
 <style is:global>
-  /* Rubrique « Sujets voisins » (02/12/2026) : un cran sous le corps de l'agenda (titres plus petits, raison courte en gris),
-     repliée au-delà des premières fiches quand JavaScript est là. */
+  /* Bande « À côté de tes sujets » (02/12/2026) : un cran sous le corps de l'agenda (titres plus petits, raison courte en
+     gris), jamais repliée (tri A2). */
   .section-voisins { margin-block-start: 32px; }
   .intro-voisins { color: var(--gris); font-size: .875rem; margin: 0 0 8px; max-inline-size: 72ch; }
   .evt.evt-voisin .quoi h3.titre-evt { font-size: 1.3125rem; }
   .raison-voisin { color: var(--gris); font-size: .875rem; line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; }
-  .aa-js .section-voisins[data-replie] .evt[data-suite] { display: none; }
-  .voisins-plus { margin-block: 8px 24px; }
-  .voisins-plus[hidden] { display: none; }
+  /* Tri A2 (02/12/2026) : titres des deux bandes, un cran au-dessus des rubriques (semaine, mois), sans rien replier. */
+  #resultats h2.titre-bande { font: 800 1.5rem/1.2 var(--sans); margin: 8px 0 4px; padding-block-end: 6px; border-block-end: 2px solid var(--encre); }
+  .section-voisins > h2.titre-bande { margin-block-start: 0; }
+  .pourquoi-toi { font-size: .9375rem; line-height: 1.4; margin: 4px 0 0; max-inline-size: 72ch; }
+  .pourquoi-toi b { font-weight: 700; }
   /* P4-11 (passe 4, 02/12/2026) : intertitres des deux suites de voisins ; caché quand toutes ses fiches sont repliées. */
   .section-voisins h3.sous-voisins { font: 700 1rem/1.3 var(--sans); margin: 20px 0 4px; }
-  .section-voisins h3.sous-voisins[hidden], .aa-js .section-voisins[data-replie] h3.sous-voisins.tout-replie { display: none; }
+  .section-voisins h3.sous-voisins[hidden] { display: none; }
   /* P4-20 : type à 0 pour le sujet choisi, en place mais inerte. */
   a[aria-disabled="true"] { cursor: default; }
   /* P4-18 (passe 4, 02/12/2026) : sur téléphone, la rangée des sujets était coupée sans indice ; au-delà du fondu (appli.css),

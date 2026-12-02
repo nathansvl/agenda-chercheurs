@@ -45,7 +45,7 @@ jobs:
       ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
       DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
       DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
-      BUDGET_IA_USD: '50'
+      BUDGET_IA_USD: '60'
       BUDGET_THEMES_USD: '30'
       BUDGET_RESERVE_SITE_USD: '8'
     steps:
@@ -70,3 +70,37 @@ jobs:
           BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
           VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
         run: npx tsx collecte/instantane.ts --envoyer && curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null && echo "redéploiement demandé"
+  # Classement par profil par Claude Opus 5.5, posé sur le tri A2 (02/12/2026, choix de Nathan ; envoi/classer.ts). À chaque
+  # passage : relève les lots hebdomadaires terminés, classe tout de suite les profils neufs ou modifiés, et une fois par
+  # semaine envoie un lot (Message Batches, moitié prix) pour tous les profils. Rôle role_envoi (qui lit déjà les profils
+  # pour le mail de la semaine) ; rien ne part chez Anthropic que le profil sans nom ni adresse et des fiches publiques.
+  # Plafond propre de 10 $ par mois (poste « classement-profil ») dans le plafond commun de 60 $ ; au-delà, A2 seul.
+  classement:
+    needs: jugements
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    concurrency: { group: classement, cancel-in-progress: false }
+    env:
+      ROLE_ENVOI_MDP: ${{ secrets.ROLE_ENVOI_MDP }}
+      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+      BUDGET_IA_USD: '60'
+      BUDGET_THEMES_USD: '30'
+      BUDGET_RESERVE_SITE_USD: '8'
+      BUDGET_CLASSEMENT_USD: '10'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      # L'agenda est lu dans l'instantané (Blob), pas dans Neon.
+      - name: Instantané de l'agenda
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          INSTANTANE_TELECHARGER: '1'
+        run: node collecte/instantane-telecharger.mjs
+      - name: Classement (Opus 5.5, API)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npx tsx envoi/classer.ts

@@ -171,6 +171,8 @@ const rangPrincipal = rang;
             <input type="hidden" name="langue" value={langue}>
             <ChampEtiquettes id="discipline" genre="domaines" label={t('profil.discipline')} aide={t('onb2.aide_domaine')} valeurs={disciplinesDe(p?.discipline ?? '')} />
             <ChampEtiquettes id="mots" genre="sujets" label={t('profil.mots')} aide={t('onb2.aide_sujets')} valeurs={p?.mots ?? []} />
+            {/* 02/12/2026 (accord de Nathan) : le profil part chez Anthropic pour le classement par Opus ; dit dès l'inscription. */}
+            <p class="note note-ia">{t('classement.inscription')} <a href="/qui-est-derriere">{t('classement.en_savoir_plus')}</a></p>
           </>
         )}
         {etape === 'personnes' && (

@@ -1,10 +1,12 @@
 // Plafond de dépense mensuel commun à toutes les tâches qui appellent l'API Anthropic (R03, R11, R23, 30/11/2026).
-// Règle de Nathan : 50 $ par mois au total, dont 30 $ au plus pour la recherche par thèmes. Chaque appel est noté dans
+// Règle de Nathan : 60 $ par mois au total (50 $ jusqu'au 02/12/2026, relevé pour le classement par Opus), dont 30 $ au plus
+// pour la recherche par thèmes et 10 $ au plus pour le classement par profil (« classement-profil », envoi/classer.ts). Chaque appel est noté dans
 // app.depenses_ia ; une tâche regarde ce qui reste avant chaque appel et s'arrête proprement quand il ne reste rien.
 //   node collecte/budget.mjs reste <famille>                 affiche le reste ; code de sortie 2 si le plafond est atteint
 //   node collecte/budget.mjs noter <poste> <cout.json>       note le total_cost_usd d'une sortie de claude -p
 //   node collecte/budget.mjs bilan                           dépense du mois, poste par poste
-// Famille « themes » : postes qui commencent par « themes » (plafond des thèmes ET plafond total) ; toute autre famille :
+// Famille « themes » : postes qui commencent par « themes » (plafond des thèmes ET plafond total) ; famille « classement » :
+// postes « classement* » (plafond du classement ET plafond total) ; toute autre famille :
 // plafond total seul.
 // 01/12/2026 (diagnostic de couverture) : la relecture hebdomadaire a mangé 44,71 $ en un passage et bloqué la traduction
 // des sujets du site pour le reste du mois. Deux garde-fous :
@@ -16,9 +18,10 @@ import pg from 'pg';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const PLAFOND_TOTAL = Number(process.env.BUDGET_IA_USD ?? 50);
+export const PLAFOND_TOTAL = Number(process.env.BUDGET_IA_USD ?? 60);
 export const PLAFOND_THEMES = Number(process.env.BUDGET_THEMES_USD ?? 30);
 export const RESERVE_SITE = Number(process.env.BUDGET_RESERVE_SITE_USD ?? 8);
+export const PLAFOND_CLASSEMENT = Number(process.env.BUDGET_CLASSEMENT_USD ?? 10);
 export const PLAFOND_HEBDO_PASSAGE = Number(process.env.BUDGET_HEBDO_PASSAGE_USD ?? 10);
 // Postes protégés par la réserve : traduction des sujets par le site, ponts entre disciplines.
 const SITE = `(poste like 'site%' or poste like '%-ponts')`;
@@ -43,11 +46,11 @@ export function coutUsage(usage, modele) {
 /** Dépense du mois en cours : totale, thèmes, site (réserve) ; et relecture hebdomadaire des cinq derniers jours. */
 export async function depenses(c) {
   const r = (await c.query(`select coalesce(sum(cout_usd), 0) total, coalesce(sum(cout_usd) filter (where poste like 'themes%'), 0) themes,
-      coalesce(sum(cout_usd) filter (where ${SITE}), 0) site
+      coalesce(sum(cout_usd) filter (where ${SITE}), 0) site, coalesce(sum(cout_usd) filter (where poste like 'classement%'), 0) classement
     from app.depenses_ia where le >= date_trunc('month', now())`)).rows[0];
   const h = (await c.query(`select coalesce(sum(cout_usd), 0) s from app.depenses_ia
     where le >= now() - interval '5 days' and poste like 'hebdo%' and not ${SITE}`)).rows[0];
-  return { total: Number(r.total), themes: Number(r.themes), site: Number(r.site), hebdoPassage: Number(h.s) };
+  return { total: Number(r.total), themes: Number(r.themes), site: Number(r.site), classement: Number(r.classement), hebdoPassage: Number(h.s) };
 }
 
 /** Ce qui reste à dépenser ce mois pour une famille de postes (jamais négatif). */
@@ -59,6 +62,7 @@ export async function reste(c, famille) {
   let r = total - Math.max(0, RESERVE_SITE - d.site);
   if (famille === 'themes') r = Math.min(r, PLAFOND_THEMES - d.themes);
   if (famille === 'hebdo') r = Math.min(r, PLAFOND_HEBDO_PASSAGE - d.hebdoPassage);
+  if (famille === 'classement') r = Math.min(r, PLAFOND_CLASSEMENT - d.classement);
   return Math.max(0, r);
 }
 

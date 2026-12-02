@@ -10,6 +10,7 @@ import { langueEvenement } from './nettoyage';
 // Tests à l'aveugle T8 et T9 (01/12/2026) : familles de sujets écrites à la main (études animales, histoire rurale).
 import FAMILLES from '../data/familles-sujets.json';
 import { instantane, aVenir, type Instantane } from './instantane';
+import { proximiteEntre, sousChampsProfil, sousChampsEvenement, PALIERS } from './proximite';
 
 /** ou 'juge' : jugement de pertinence mis en commun (036) ; juge et juge_en portent sa raison courte, voisin le dit « voisin ». */
 export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
@@ -25,7 +26,9 @@ export type Zone = 'proche' | 'ailleurs' | 'loin' | 'sans_lieu';
 /** Pourquoi un événement qui correspond aux sujets n'est pas dans la liste (vue « relâchée » seulement). */
 export type Motif = 'type' | 'format' | 'gratuit' | 'ecarte' | 'trajet';
 /** voisin : l'événement n'entre que par des sujets jugés « voisins » (rubrique « Sujets voisins », après la liste). */
-export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; avion?: boolean; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string; motifs?: Motif[]; voisin?: boolean; coeur?: boolean };
+export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; avion?: boolean; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string; motifs?: Motif[]; voisin?: boolean; coeur?: boolean;
+  /** Choix du classement par Opus (A1, src/lib/classement.ts) : rang dans sa bande et ligne « pourquoi pour toi ». */
+  choix?: { rang: number; pourquoi: string } };
 
 export const normaliser = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 const dans = (texte: string, terme: string) => terme.length > 1 && (' ' + texte + ' ').includes(' ' + terme + ' ');
@@ -80,7 +83,7 @@ export const jourPlus = (iso: string, n: number) => { const d = new Date(iso + '
 export const estEcheance = (e: Evenement) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
 /** Ce que la LISTE montre : tout sauf la zone « loin », plus les interventions des personnes suivies où qu'elles soient
  *  (hors échéances). Seule définition, reprise par la page Agenda, les pastilles et les compteurs (F02). */
-export const dansLaListe = (e: Trie) => !appelMasque(e) && (e.zone !== 'loin' || !!e.coeur || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e)));
+export const dansLaListe = (e: Trie) => !appelMasque(e) && (e.zone !== 'loin' || !!e.coeur || !!e.choix || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e)));
 /** Passe 2 (choix de Nathan, 01/12/2026) : masqués d'office, un appel ou un financement qui ferme dans moins de 2 jours
  *  (P3 : deux appels clos le jour même en haut de page, « inutilisables »), et celui qui n'a ni lieu ni date limite. */
 export const appelMasque = (e: Evenement) => (e.type === 'appel' || e.type === 'financement')
@@ -95,7 +98,14 @@ export const dansLeCalendrier = (e: Trie) => dansLaListe(e) || e.avis === 'jyvai
  *  trouvés par les règles sans jugement, personnes suivies ; voir « voisin » dans classer, P4-01) ; les « voisins » ont leur rubrique, « Sujets voisins », après tout le
  *  reste, par date aussi. Mesuré sur 18 profils : avec les voisins mêlés au corps par date, 10 premiers 67 pertinents pour
  *  102 voisins. « Dans les 7 prochains jours » ne prend que des pertinents. */
-export function rubriquesListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number) {
+export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, maintenantMin: number) {
+  // Tri A2 et classement par Opus (02/12/2026) : deux bandes visibles, « Au cœur de tes sujets » puis « À côté de tes
+  // sujets » (voisin), jamais repliées. Les choix d'Opus ouvrent chaque bande, dans son ordre, avec leur ligne « pourquoi
+  // pour toi » ; le reste de la bande (événements arrivés depuis le classement, ou tout, sans classement) suit, par date.
+  const parRang = (a: Trie, b: Trie) => a.choix!.rang - b.choix!.rang;
+  const choixCoeur = base0.filter(e => e.choix && !e.voisin && !appelMasque(e)).sort(parRang);
+  const choixCote = base0.filter(e => e.choix && e.voisin && !appelMasque(e)).sort(parRang);
+  const base = base0.filter(e => !e.choix);
   const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
   const corps = base.filter(e => e.zone === 'proche' && !estEcheance(e) && !suivies.includes(e) && !e.voisin);
   // Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui est sur place, dans le trajet, dans les 7 jours et sûr (lieu
@@ -128,12 +138,12 @@ export function rubriquesListe(base: Trie[], tempsMax: number, ajd: string, main
   const parDomaine = (e: Trie) => !e.raisons.some(r => r.genre === 'mot' && !r.domaine);
   const voisins = base.filter(e => e.voisin && e.zone !== 'loin' && e.zone !== 'ailleurs' && !suivies.includes(e))
     .sort((a, b) => Number(parDomaine(a)) - Number(parDomaine(b)) || quand(a).localeCompare(quand(b)));
-  return { semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, voisins };
+  return { choixCoeur, semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, choixCote, voisins };
 }
 /** Ordre d'affichage de la liste, rubrique par rubrique (comme la page Agenda). */
 export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number) {
   const r = rubriquesListe(base, tempsMax, ajd, maintenantMin);
-  return [...r.semaine, ...r.suivies, ...r.principaux, ...r.coeur, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.voisins];
+  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.coeur, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.choixCote, ...r.voisins];
 }
 
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
@@ -1102,6 +1112,14 @@ export function enregistres(d: Donnees, p: Profil, classes: Trie[]): Trie[] {
 export function masques(d: Donnees, p: Profil, classes: Trie[]): Trie[] {
   return selonAvis(d, p, classes, a => a === 'pas_pour_moi');
 }
+/** Un événement tel quel, sans raison (présélection d'Opus, choix d'Opus qu'A2 n'a pas gardé). */
+export function trieBrut(d: Donnees, p: Profil, e: Evenement): Trie {
+  const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
+  const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
+  const prochaine = e.seances.find(s => s >= aujourdhui()) ?? e.date_debut;
+  const loin = !e.en_ligne && minutes != null && (minutesMax ?? minutes) > p.temps_max_min;
+  return { ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: loin ? 'loin' : minutes == null && !e.en_ligne ? 'sans_lieu' : 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine };
+}
 function selonAvis(d: Donnees, p: Profil, classes: Trie[], garder: (a: string | undefined) => boolean): Trie[] {
   const parId = new Map(classes.map(e => [e.id, e]));
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
@@ -1120,7 +1138,7 @@ function selonAvis(d: Donnees, p: Profil, classes: Trie[], garder: (a: string | 
 }
 /** Classe les événements. En mode « relâché », rien n'est retiré pour le type, le format, la gratuité, l'écart ou la
  *  distance : chaque événement porte alors les motifs qui l'auraient masqué (agenda jamais vide, compteurs justes). */
-export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options = {}, generalConnu?: Map<string, boolean>, nombresConnus?: Map<string, number>): Trie[] {
+export function classerAncien(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options = {}, generalConnu?: Map<string, boolean>, nombresConnus?: Map<string, number>): Trie[] {
   const sujets = sujets0.map(s => avecTraductions(d, s));
   // Les empreintes restent sur les sujets d'origine (le sujet enrichi de ses traductions est un autre objet).
   const vecs = sujets0.map(s => s.vec);
@@ -1448,6 +1466,11 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     // pour un sociologue, pas « économie industrielle » ni « sociolinguistique »).
     if (zone === 'loin' && exceptionnel && !avion && !parPont && score >= 4 && (!domainesIci.length || domainesIci.some(affinite))) candidatsRelais.push(resultat[resultat.length - 1]);
   }
+  return finaliser(resultat, candidatsRelais, p, opts);
+}
+
+/** Fin commune des deux tris (ancien et A2) : relais du trajet exceptionnel, doublons, « loin mais au cœur », ponts. */
+function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: Options): Trie[] {
   // Passe 2 (P2, sociologue du travail à Rennes) : rien sur place dans son trajet, seulement des visios lointaines, et le
   // meilleur événement de la liste (« Un (im)possible salariat ? », Strasbourg, sujet en entier dans le titre) rangé au-delà.
   // Quand le trajet habituel contient moins de 3 événements sur place, ceux du trajet exceptionnel qui ont un sujet en
@@ -1515,6 +1538,212 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
   const ailleurs = new Set(resultat.filter(r => r.zone === 'ailleurs').sort((a, b) => b.score - a.score).slice(0, ailleursMax).map(r => r.id));
   return resultat.filter(r => r.zone !== 'ailleurs' || ailleurs.has(r.id)).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
 }
+
+// ---------- Tri A2 : une note par événement et par profil (02/12/2026, choix de Nathan) ----------
+// Remplace la porte d'entrée par règles (classerAncien) : chaque sujet donne une force de correspondance de 0 à 1 à partir
+// de plusieurs indices (mots, jugement IA mis en commun, sens, famille), le meilleur sujet compte en entier et chaque autre
+// sujet touché ajoute un bonus (intérêts croisés), le tout multiplié par la proximité de discipline (src/lib/proximite.ts,
+// paliers sur la hiérarchie OpenAlex). La note range l'événement dans une des deux bandes visibles, « Au cœur de tes sujets »
+// ou « À côté de tes sujets » (voisin), ou l'écarte. Le jugement IA n'est plus qu'un indice : un « hors sujet » baisse la
+// force d'un sujet sans effacer un sujet écrit en entier dans le titre. Un mot seul et ambigu (« animal », « droit »,
+// « régulation ») ne compte que dans une discipline proche (même sous-champ ou même champ).
+// Réglage : profils P1 à P5 de la mesure de référence ; contrôle : P6 à P10 (ETAT-DE-L-ART.md, « Tri A2 »).
+// TRI_A2=off (variable d'environnement) remet l'ancien tri.
+export const A2 = {
+  beta: 0.3,          // part de chaque autre sujet touché
+  betaDomaine: 0.15,  // part d'un domaine déclaré trouvé dans l'événement
+  accord: 0.1,        // bonus par indice concordant (mots, jugement, sens) au-delà du meilleur
+  // Un seul sujet jugé pertinent par l'IA (0,85) ne suffit plus pour « Au cœur » : il faut le sujet écrit dans le titre, un
+  // second indice concordant ou un second intérêt touché. Mesuré sur P1 à P5 avec jugements, 10 premiers : 4,09 pertinents
+  // à 0,6, 6,28 à 0,9 (P1 : expositions et cours d'histoire coloniale jugés « pertinents » pour un seul sujet).
+  coeur: 0.9,         // note minimale de la bande « Au cœur »
+  cote: 0.35,         // note minimale de la bande « À côté »
+  tres: 1.0,          // « très pertinent » : peut venir du trajet exceptionnel
+};
+// A2_REGLAGE (JSON, mesures seulement) : essai d'autres valeurs sans toucher au code.
+if (process.env.A2_REGLAGE) Object.assign(A2, JSON.parse(process.env.A2_REGLAGE));
+export const triA2Actif = () => process.env.TRI_A2 !== 'off';
+export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: OptionsA2 = {}, generalConnu?: Map<string, boolean>, nombresConnus?: Map<string, number>): Trie[] {
+  return triA2Actif() ? classerA2(d, p, sujets0, opts, generalConnu, nombresConnus) : classerAncien(d, p, sujets0, opts, generalConnu, nombresConnus);
+}
+
+type IndiceA2 = { v: number; ou: NonNullable<Raison['ou']>; terme: string; proche?: boolean; jg?: Jugement };
+export type DetailA2 = { note: number; prox: number; sujets: { mot: string; v: number; ou: string; terme: string; juge?: string }[] };
+/** detailA2 : détail de chaque note (mesures et réglage) ; plancher : note minimale gardée (présélection d'Opus, plus large). */
+export type OptionsA2 = Options & { detailA2?: Map<string, DetailA2>; plancher?: number };
+export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: OptionsA2 = {}, generalConnu?: Map<string, boolean>, nombresConnus?: Map<string, number>): Trie[] {
+  const sujetsTous = sujets0.map(s => avecTraductions(d, s));
+  const vecDe = new Map(sujetsTous.map((s, i) => [s, sujets0[i].vec]));
+  const sujets = sujetsTous.filter(s => !s.domaine), domaines = sujetsTous.filter(s => s.domaine);
+  const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
+  const eviter = p.eviter.map(normaliser);
+  const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
+  const ajd = aujourdhui();
+  const nombres = nombresConnus ?? new Map(sujetsTous.map(s => [s.mot, nombreDe(d, s)]));
+  const general = generalConnu ?? new Map(sujetsTous.map(s => [s.mot, (nombres.get(s.mot) ?? 0) > seuilGeneral(d)]));
+  const lues = new Set(['fr', 'en', p.langue]);
+  const siens = new Map<string, Sujet>(); for (const s of sujets) for (const k of s.affichage.keys()) if (!siens.has(k)) siens.set(k, s);
+  const famillesPerso = new Set(sujets.flatMap(s => s.familles ?? []));
+  const parPontVu = new Map<string, number>();
+  const ctxJuge = contexteDisciplines(p.discipline);
+  const scProfil = sousChampsProfil(p.discipline);
+  const N = d.prep.length || 1;
+  const repli = new Map<Sujet, Map<string, Jugement>[]>();
+  const jugementDe = (s: Sujet, id: string): Jugement | undefined => {
+    if (!d.jugements) return undefined;
+    let l = repli.get(s);
+    if (!l) { l = (opts.jugementsExacts ? [cleJugement(s, ctxJuge)] : clesDeRepli(d.jugements, s, ctxJuge)).map(k => d.jugements!.get(k)).filter((x): x is Map<string, Jugement> => !!x); repli.set(s, l); }
+    for (const m of l) { const x = m.get(id); if (x) return x; }
+    return undefined;
+  };
+  const plancher = opts.plancher ?? A2.cote;
+
+  /** Force d'un sujet pour un événement, et l'indice qui la porte. */
+  const forceSujet = (s: Sujet, x: Donnees['prep'][number], prox: number): IndiceA2 | null => {
+    const { champs } = x;
+    const indices: IndiceA2[] = [];
+    // Mots.
+    let m = correspond(s, champs);
+    if (!m && s.prochesTraduits) {
+      const tr = procheTraduitDansTitre(s, champs);
+      if (tr && champs.etiquettes.trim() && sujets.some(y => confirme(y, champs))) m = { ou: 'titre', terme: tr, partiel: false, proche: true };
+    }
+    const vec = vecDe.get(s), sim = similarite(vec, x);
+    const rang = vec && sim != null ? rangSens(d, vec, sim) / N : null;
+    let enEntier = false;
+    // Un terme proche qui est un des domaines déclarés n'est pas ce sujet (« histoire environnementale », domaine de P8,
+    // faisait passer cinq séances d'histoire environnementale islamique pour de l'« histoire animale »).
+    if (m && !(m.proche && ((siens.get(normaliser(m.terme)) ?? s) !== s || domaines.some(dm => normaliser(dm.mot) === normaliser(m!.terme))))) {
+      enEntier = m.ou === 'titre' && !m.partiel && !m.proche && normaliser(m.terme) === normaliser(s.mot);
+      let v = m.ou === 'titre' ? (enEntier ? 1 : m.partiel ? 0.5 : 0.8) : m.ou === 'resume' ? 0.45 : (confirme(s, champs) ? 0.4 : 0.2);
+      if (m.proche) v *= 0.6;
+      if (general.get(s.mot)) v *= 0.5;
+      // Indice faible que le sens ne confirme pas (homonyme, mot-clé de rubrique) : très affaibli.
+      const faible = !enEntier && (m.ou !== 'titre' || m.partiel);
+      if (faible && !m.proche && rang != null && rang > SENS.veto) v *= 0.3;
+      // Mot seul ou ambigu : seulement dans une discipline proche.
+      const unMot = (s.termes[0]?.porteurs.length ?? 0) < 2;
+      // Des mots épars du sujet (« animal » sans « droit ») valent comme un mot seul (mesuré sur P10 : anthropologie
+      // multispécifique, iconographie allemande des « Tiere » pour un juriste de l'animal).
+      const ambigu = unMot || m.partiel || motAmbigu(normaliser(m.terme));
+      if (ambigu && prox < PALIERS.champ && !(enEntier && !unMot)) v = 0;
+      if (v > 0) indices.push({ v, ou: m.ou, terme: m.terme, proche: m.proche });
+    }
+    // Jugement mis en commun.
+    const jg = jugementDe(s, x.e.id);
+    if (jg && jg.v !== 'H') indices.push({ v: jg.v === 'P' ? 0.85 : 0.45, ou: 'juge', terme: '', jg });
+    // Sens : rang de l'événement parmi tout l'agenda pour ce sujet ; sans mot commun, plafonné tant que les étiquettes tirées
+    // du contenu ne nomment pas le sujet (trois faux amis pour un vrai voisin mesurés le 01/12).
+    // Mesuré sur P5 et P10 (droit) : sans confirmation, les 3 % les plus proches de « droit animal » sont simplement des
+    // séminaires de droit ; le sens seul n'y vaut qu'un appui (0,15), jamais une entrée.
+    if (rang != null && sim != null) {
+      const v = rang < 0.004 ? 0.55 : rang < SENS.entreeRang ? 0.4 : rang < 0.03 ? 0.25 : rang < 0.06 ? 0.12 : 0;
+      if (v > 0) indices.push({ v: confirmeExact(s, champs) ? v : Math.min(v, 0.15), ou: 'sens', terme: '' });
+    }
+    if (!indices.length) return null;
+    indices.sort((a, b) => b.v - a.v);
+    let v = indices[0].v + A2.accord * indices.slice(1).filter(i => i.v >= 0.3).length;
+    if (jg?.v === 'H') v *= enEntier ? 0.75 : 0.35;
+    return { ...indices[0], v: Math.min(1.2, v), jg: jg ?? indices[0].jg };
+  };
+
+  const resultat: Trie[] = [], candidatsRelais: Trie[] = [];
+  for (const x of d.prep) {
+    const { e, champs } = x;
+    const motifs: Motif[] = [];
+    if (!p.types.includes(e.type)) motifs.push('type');
+    if (horsFormat(e, format)) motifs.push('format');
+    if (opts.gratuit && e.gratuit === false) motifs.push('gratuit');
+    const valeurAvis = d.avis.get(e.id) ?? null;
+    if (valeurAvis === 'pas_pour_moi' && !opts.avecEcartes) motifs.push('ecarte');
+    if (motifs.length && !opts.relache) continue;
+    const tout = `${champs.titre} ${champs.resume} ${champs.mots_cles}`;
+    const suiviesIci = p.suivies.filter(nm => nomPresent(e.intervenants, nm));
+    if (!suiviesIci.length && eviter.some(m => dans(tout, m))) continue;
+    if (p.evitees.some(nm => nomPresent(e.intervenants, nm) || nomPresent(`${e.titre} ${e.resume}`, nm))) continue;
+
+    const prox = scProfil.length ? proximiteEntre(scProfil, sousChampsEvenement(e)) : 1;
+    const raisons: Raison[] = [];
+    for (const nm of suiviesIci) raisons.push({ genre: 'personne', libelle: nm });
+    const forces: { s: Sujet; i: IndiceA2 }[] = [];
+    for (const s of sujets) { const i = forceSujet(s, x, prox); if (i && i.v >= 0.12) forces.push({ s, i }); }
+    // Famille d'un sujet (études animales, histoire rurale) : une fois par famille, au nom du sujet le plus propre à la
+    // famille qui n'a rien trouvé lui-même.
+    if (famillesPerso.size) {
+      const fam = famillesDe(e, champs);
+      const vues = new Set(forces.flatMap(f => f.s.familles ?? []));
+      for (const s of [...sujets].sort((a, b) => (a.familles?.length ?? 9) - (b.familles?.length ?? 9))) {
+        const f = (s.familles ?? []).find(y => fam.has(y) && !vues.has(y));
+        if (!f || forces.some(y => y.s === s)) continue;
+        vues.add(f);
+        const h = fam.get(f)!;
+        const n = sujets.filter(y => y.familles?.includes(f)).length;
+        let v = h.fort && h.ou === 'titre' ? 0.55 + 0.05 * Math.min(3, n - 1) : h.fort ? 0.4 : 0.15;
+        if (prox < PALIERS.champ && !(h.fort && h.ou === 'titre')) v *= 0.5;
+        forces.push({ s, i: { v, ou: h.ou as IndiceA2['ou'], terme: h.terme, proche: true } });
+      }
+    }
+    forces.sort((a, b) => b.i.v - a.i.v);
+    // Domaines déclarés trouvés dans l'événement (titre, mots-clés confirmés, jugement) : un petit appui, jamais seul.
+    let appuiDomaine = 0;
+    for (const s of domaines) {
+      const jg = jugementDe(s, e.id), m = correspond(s, champs);
+      const v = jg ? (jg.v === 'P' ? 1 : jg.v === 'V' ? 0.5 : 0) : m ? (m.ou === 'titre' ? 1 : m.ou === 'mots_cles' && confirme(s, champs) ? 0.7 : 0.4) : 0;
+      if (v > 0) { appuiDomaine = Math.max(appuiDomaine, v); raisons.push({ genre: 'mot', libelle: s.mot, terme: m?.terme ?? '', ou: jg ? 'juge' : m!.ou, domaine: true, ...(jg ? { juge: jg.r, juge_en: jg.re } : {}) }); }
+    }
+    // La proximité tirée des étiquettes est bruitée pour un événement seul (fiable en agrégé : ETAT-DE-L-ART.md) ; un sujet
+    // que le jugement IA, qui connaît les disciplines déclarées, dit pertinent ne descend pas sous le palier « connexe ».
+    const proxDe = (f: { i: IndiceA2 }) => f.i.jg?.v === 'P' ? Math.max(prox, PALIERS.connexe) : prox;
+    for (const f of forces) f.i = { ...f.i, v: f.i.v * proxDe(f) / (prox || 1) };
+    forces.sort((a, b) => b.i.v - a.i.v);
+    const meilleur = forces[0]?.i.v ?? 0;
+    // Un sujet que seul le sens rapproche ne compte pas comme un intérêt croisé de plus : les sujets d'une même discipline
+    // sont tous proches par le sens d'un même événement (mesuré sur P5, droit privé : six sujets à 0,3 chacun faisaient
+    // entrer n'importe quel séminaire de droit dans « Au cœur »).
+    const autres = forces.slice(1).filter(f => f.i.ou !== 'sens').reduce((a, f) => a + f.i.v, 0);
+    let note = prox * (meilleur + A2.beta * autres + (meilleur > 0 ? A2.betaDomaine * appuiDomaine : 0));
+    const personne = suiviesIci.length > 0;
+    if (personne) note = Math.max(note, 1.2);
+    const raisonsSujets: Raison[] = [];
+    for (const f of forces) {
+      if (f.i.v < 0.2 && raisonsSujets.length) continue;
+      raisonsSujets.push({ genre: 'mot', libelle: f.s.mot, terme: f.i.terme, ou: f.i.ou, ...(f.i.proche ? { proche: true } : {}), ...(f.i.jg ? { juge: f.i.jg.r, juge_en: f.i.jg.re } : {}),
+        ...(f.i.v * prox < A2.coeur ? { voisin: true } : {}) });
+    }
+    // Personnes suivies, puis sujets (le plus fort en tête), puis domaines.
+    raisons.splice(suiviesIci.length, 0, ...raisonsSujets);
+    let parPont = false;
+    if (note < plancher && p.curiosite > 0) {
+      const pt = pontDans(d, champs, sujets, famillesPerso.size ? famillesDe(e, champs) : null);
+      const n = pt ? parPontVu.get(pt.equivalent) ?? 0 : 0;
+      if (pt && n < 3) { parPontVu.set(pt.equivalent, n + 1); raisons.splice(0, raisons.length, { genre: 'pont', libelle: pt.equivalent, source: pt.mot_source, discipline: pt.discipline }); note = A2.cote; parPont = true; }
+    }
+    if (note < plancher || !raisons.some(r => r.genre !== 'mot' || !r.domaine)) continue;
+    opts.detailA2?.set(e.id, { note: +note.toFixed(3), prox, sujets: forces.map(f => ({ mot: f.s.mot, v: +f.i.v.toFixed(2), ou: f.i.ou, terme: f.i.terme, ...(f.i.jg ? { juge: f.i.jg.v } : {}) })) });
+
+    const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
+    const voisin = !personne && !parPont && note < A2.coeur;
+    const tresPertinent = personne || note >= A2.tres;
+    let zone: Zone, exceptionnel = false;
+    const langueEtrangere = !!e.langue && !lues.has(e.langue);
+    const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || (minutesMax ?? minutes) > p.temps_max_min);
+    if (langueEtrangere && visioLointaine && !tresPertinent && format !== 'visio') zone = 'loin';
+    else if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
+    else if (minutes == null) zone = 'sans_lieu';
+    else if ((minutesMax ?? minutes) <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
+    else if ((minutesMax ?? minutes) <= p.temps_exception_min) { zone = tresPertinent && !avion ? 'proche' : 'loin'; exceptionnel = true; }
+    else if (!voisin) zone = 'loin';
+    else if (opts.relache || plancher < A2.cote) { zone = 'loin'; if (opts.relache) motifs.push('trajet'); }
+    else continue;
+    const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
+    const coeur = zone === 'loin' && !voisin && !parPont && !avion && note >= A2.coeur;
+    resultat.push({ ...e, score: +(note * 5).toFixed(2), raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine,
+      ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}), ...(coeur ? { coeur } : {}) });
+    if (zone === 'loin' && exceptionnel && !avion && !parPont && !voisin) candidatsRelais.push(resultat[resultat.length - 1]);
+  }
+  return finaliser(resultat, candidatsRelais, p, opts);
+}
+
 
 /** Un sujet qui correspond à plus de 12 % des événements est trop général. */
 const seuilGeneral = (d: Donnees) => Math.max(6, d.prep.length * 0.12);
@@ -1602,7 +1831,30 @@ export async function sujetsDuTri(c: pg.PoolClient, p: Profil) {
 export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?: Donnees) {
   const donnees = d ?? await chargerDonnees(c, p);
   const { sujets, domaines } = await sujetsDuTri(c, p);
-  return classer(donnees, p, [...sujets, ...domaines], opts);
+  const tous = [...sujets, ...domaines];
+  const classes = classer(donnees, p, tous, opts);
+  // Classement par Opus (037) posé sur A2 : seulement s'il a été fait sur le profil tel qu'il est aujourd'hui (sinon A2 seul,
+  // en attendant le prochain passage de la tâche). CLASSEMENT=off sur Vercel l'ignore.
+  if (!triA2Actif() || opts.relache || process.env.CLASSEMENT === 'off') return classes;
+  const cl = await lireClassement(c, p);
+  if (!cl) return classes;
+  const { appliquerClassement } = await import('./classement');
+  const parId = new Map(donnees.prep.map(x => [x.e.id, x.e]));
+  return appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1 }), cl, id => { const e = parId.get(id); return e ? trieBrut(donnees, p, e) : null; });
+}
+let tableClassements: { le: number; ok: boolean } | null = null;
+/** Classement Opus du profil (table app.classements, 037), s'il correspond au profil actuel. Jamais d'erreur : sans table
+ *  ou sans classement, null. */
+export async function lireClassement(c: pg.PoolClient, p: Profil) {
+  try {
+    if (!tableClassements || Date.now() - tableClassements.le > 600_000) tableClassements = { le: Date.now(), ok: !!(await c.query(`select to_regclass('app.classements') t`)).rows[0].t };
+    if (!tableClassements.ok) return null;
+    const r = (await c.query('select cree_le, empreinte, items, vus from app.classements where user_id = $1', [p.user_id])).rows[0];
+    if (!r) return null;
+    const { empreinteProfil } = await import('./classement');
+    if (r.empreinte !== empreinteProfil(p)) return null;
+    return { cree_le: new Date(r.cree_le).toISOString(), empreinte: r.empreinte as string, items: r.items, vus: r.vus };
+  } catch (e) { console.error('classement :', (e as Error).message); return null; }
 }
 
 // ---------- Compteurs (F02) et sujets voisins (F01) ----------

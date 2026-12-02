@@ -1,7 +1,7 @@
 // Recherche complémentaire par thème (019) : prépare un lot de termes pour l'IA, tient le budget mensuel, marque le lot fait.
 //   node collecte/themes.mjs lister <dossier>     écrit <dossier>/cibles.json (code de sortie 2 : rien à faire ou budget atteint)
 //   node collecte/themes.mjs marquer <dossier>    passe le lot en « fait », ou le remet en attente si la recherche n'a pas tourné
-// Les coûts sont notés par collecte/budget.mjs (30/11/2026, R03 et R11 : plafond commun de 50 $ par mois, dont 30 $ pour les
+// Les coûts sont notés par collecte/budget.mjs (30/11/2026, R03 et R11 : plafond commun de 60 $ par mois, dont 30 $ pour les
 // thèmes, qui compte aussi l'étiquetage, la lecture des accès et la relecture hebdomadaire).
 // Aucune donnée personnelle : la file ne contient que des mots et des communes.
 import fs from 'node:fs';

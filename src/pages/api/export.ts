@@ -19,6 +19,8 @@ export const GET: APIRoute = async (ctx) => {
       // R29 (30/11/2026) : les signalements sont rattachés au compte et relus sur /retours, ils font donc partie de l'export.
       signalements: await q('select lien, note, organisateur, contact, genre, statut, cree_le from signalements where user_id = $1 order by cree_le'),
       abonnement_agenda: (await q('select cree_le from jetons_agenda where user_id = $1'))[0] ?? null,
+      // 037 (02/12/2026) : le classement fait par Opus pour ce compte (choix, lignes « pourquoi pour toi », date).
+      classement: (await q('select cree_le, modele, items from classements where user_id = $1'))[0] ?? null,
     };
   });
   return new Response(JSON.stringify(donnees, null, 2), {

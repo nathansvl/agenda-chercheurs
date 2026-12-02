@@ -3,7 +3,7 @@
 # d'une même région part chez Sonnet 5.5 (recherche web), puis Opus 5.5 relit chaque événement contre sa page avant publication.
 # Les agendas découverts rejoignent les sources relues chaque semaine sans IA. Un thème cherché il y a moins de 30 jours n'est
 # pas recherché de nouveau.
-# Budget (30/11/2026, R03 et R11) : 30 $ par mois pour les thèmes (BUDGET_THEMES_USD), dans le plafond commun de 50 $ par mois
+# Budget (30/11/2026, R03 et R11) : 30 $ par mois pour les thèmes (BUDGET_THEMES_USD), dans le plafond commun de 60 $ par mois
 # de toutes les tâches qui appellent l'API (BUDGET_IA_USD, collecte/budget.mjs), étiquetage et accès compris ; arrêt automatique.
 # Un lot n'est marqué fait que si la recherche a vraiment tourné et que sa relecture a abouti (R10) ; sinon il repart en file.
 # 30/11/2026 (C1) : secrets de la base et clé API posés seulement sur les étapes qui en ont besoin, et chaque claude -p tourne
@@ -16,7 +16,7 @@ on:
 concurrency: { group: ia-themes, cancel-in-progress: false }
 permissions: { contents: read }
 env:
-  BUDGET_IA_USD: '50'
+  BUDGET_IA_USD: '60'
   BUDGET_THEMES_USD: '30'
   BUDGET_RESERVE_SITE_USD: '8'
   POSTE_IA: themes

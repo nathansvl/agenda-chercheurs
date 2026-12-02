@@ -24,8 +24,9 @@ grant execute on function app.autoriser(text, integer, interval) to role_app;
 -- UA8 : les appels à l'IA faits par le site (traduction des sujets) entrent dans le plafond mensuel commun et sont notés
 -- dans app.depenses_ia. role_app n'a aucun accès direct à la table : seulement ces deux fonctions, bornées.
 create or replace function app.budget_site_ok() returns boolean
+-- 02/12/2026 : plafond porté de 50 à 60 $ par mois (décision de Nathan, classement par Opus) ; 037 le repose sur la base existante.
   language sql stable security definer set search_path = app, public
-  as $$ select coalesce(sum(cout_usd), 0) < 50 from app.depenses_ia where le >= date_trunc('month', now()) $$;
+  as $$ select coalesce(sum(cout_usd), 0) < 60 from app.depenses_ia where le >= date_trunc('month', now()) $$;
 create or replace function app.noter_depense_site(cout numeric) returns void
   language sql volatile security definer set search_path = app, public
   as $$ insert into app.depenses_ia (poste, cout_usd) select 'site-sujets', least(greatest(cout, 0), 0.5) where cout > 0 $$;

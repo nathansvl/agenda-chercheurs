@@ -8,7 +8,7 @@
 #  5. Relecture par Opus 5.5 des seuls événements nouveaux, contre leur page : écartés au moindre doute.
 #  6. Étiquettes et accès, une seule fois à la fin (30/11/2026, R23 : plus lancés par chaque zone en parallèle).
 # Aucune étape ne voit de profil : elles reçoivent des mots et des noms seuls.
-# 30/11/2026 (R03) : plafond mensuel commun à toutes les tâches qui appellent l'API (collecte/budget.mjs, 50 $ dont 30 $ pour
+# 30/11/2026 (R03) : plafond mensuel commun à toutes les tâches qui appellent l'API (collecte/budget.mjs, 60 $ dont 30 $ pour
 # les thèmes, règle de Nathan) : vérifié avant chaque appel, coût de chaque appel noté dans app.depenses_ia (postes hebdo-*).
 # 30/11/2026 (C1) : les secrets de la base et la clé API ne sont plus posés pour toute la tâche, mais seulement sur les étapes
 # qui en ont besoin (pas sur npm ci ni sur l'installation de claude), et chaque claude -p tourne dans un environnement
@@ -23,7 +23,7 @@ on:
 concurrency: { group: ia-hebdo, cancel-in-progress: false }
 permissions: { contents: read }
 env:
-  BUDGET_IA_USD: '50'
+  BUDGET_IA_USD: '60'
   BUDGET_THEMES_USD: '30'
   # 01/12/2026 : 8 $ réservés chaque mois à la traduction des sujets du site et aux ponts (famille « ponts ») ;
   # relecture plafonnée à 10 $ par passage (cinq jours glissants), voir collecte/budget.mjs.
