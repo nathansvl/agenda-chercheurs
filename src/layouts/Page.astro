@@ -70,7 +70,7 @@ const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('me
   {/* Passe 3 à l'aveugle (P3-19, 01/12/2026) : au clavier, trente Tab avant le premier événement et plus de cent avant le
       pied de page. Sur l'agenda, le premier lien d'évitement mène droit à la liste ; partout, un second mène au pied de page. */}
   {(courant ?? chemin) === '/agenda'
-    ? <a class="lien-evitement" href="#resultats">{t('nav.aller_liste')}</a>
+    ? <a class="lien-evitement" href="#resultats" data-vers-evenements>{t('lot.aller_evenements')}</a>
     : <a class="lien-evitement" href="#contenu">{t('nav.aller_contenu')}</a>}
   <a class="lien-evitement" href="#pied">{t('nav.aller_pied')}</a>
   {/* P4-12 (passe 4, 02/12/2026) : 66 Tab pour atteindre les lointains ; une page peut ajouter ses propres liens d'évitement,

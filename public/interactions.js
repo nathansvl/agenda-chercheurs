@@ -57,6 +57,15 @@
     }
   }
   window.AuxDeplier = basculer;
+  // Survol de la fiche : seuls « Détails » et le groupe d'icônes changent (classe posée sur eux, pas sur la fiche).
+  let ficheSurvolee = null;
+  const affirmer = (li, oui) => { if (!li) return; const d = li.querySelector('[data-deplier]'), o = li.querySelector('.outils-evt'); if (d) d.classList.toggle('affirme', oui); if (o) o.classList.toggle('affirme', oui); };
+  document.addEventListener('pointerover', (ev) => {
+    if (ev.pointerType && ev.pointerType !== 'mouse') return;
+    const li = ev.target.closest ? ev.target.closest('#resultats .evt') : null;
+    if (li === ficheSurvolee) return;
+    affirmer(ficheSurvolee, false); ficheSurvolee = li; affirmer(li, true);
+  }, { passive: true });
   // Ce qui est déjà un geste à soi ne déplie pas la fiche : liens, boutons, champs, menus, et le contenu déplié lui-même.
   const interactif = (el, li) => {
     for (let n = el; n && n !== li; n = n.parentElement) {
@@ -151,6 +160,18 @@
   }
   bandeauxServeur();
 
+  // Lien d'évitement « Aller aux événements » (premier élément focalisable de l'agenda, visible au focus clavier) : le focus
+  // va sur le bouton « Détails » de la première fiche visible, au lieu de la liste entière (44 Tab sinon, P3-19).
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a[data-vers-evenements]');
+    if (!a) return;
+    const b = [...document.querySelectorAll('#resultats .evt [data-deplier]')].find((x) => x.getClientRects().length);
+    if (!b) return;
+    ev.preventDefault();
+    b.closest('.evt').scrollIntoView({ block: 'start', behavior: reduit() ? 'auto' : 'smooth' });
+    b.focus({ preventScroll: true });
+  });
+
   // ---------- 4. Raccourci « / » ----------
   addEventListener('keydown', (ev) => {
     if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
@@ -171,13 +192,16 @@
   const telephone = matchMedia('(max-width: 700px)');
   let collee = false, dernierY = scrollY, cumul = 0;
   const hautEnTete = () => (enTete && enTete.getClientRects().length && getComputedStyle(enTete).position === 'sticky' ? enTete.getBoundingClientRect().height : 0);
+  const derniersH = [null, null];
   function poserHauteurs() {
     const b = barre(); if (!b) return;
     const h0 = hautEnTete();
-    document.documentElement.style.setProperty('--haut-entete', h0 + 'px');
+    // Seulement quand la valeur change : une variable posée sur la racine fait recalculer les styles de toute la page
+    // (posée à chaque image du défilement, elle coûtait des images lentes).
+    if (h0 !== derniersH[0]) { derniersH[0] = h0; document.documentElement.style.setProperty('--haut-entete', h0 + 'px'); }
     // Ce qu'un élément focalisé ou visé doit laisser libre en haut de l'écran : l'en-tête, plus la barre si elle peut coller.
     const reserve = petiteHauteur.matches ? h0 : h0 + (b.classList.contains('cachee') ? 0 : 48);
-    document.documentElement.style.setProperty('--haut-collant', reserve + 'px');
+    if (reserve !== derniersH[1]) { derniersH[1] = reserve; document.documentElement.style.setProperty('--haut-collant', reserve + 'px'); }
   }
   function suivreDefilement() {
     const b = barre(); if (!b) return;
@@ -268,7 +292,8 @@
   };
   const cleSous = (t) => { const a = t && t.closest && t.closest('.sujets-agenda a[data-cle]'); return a ? a.dataset.cle : ''; };
   const avecSurvol = matchMedia('(hover: hover)');
-  document.addEventListener('mouseover', (ev) => { if (!avecSurvol.matches) return; const c = cleSous(ev.target); if (c || surligne) allumer(c); }, { passive: true });
+  const colonneS = document.getElementById('panneau');
+  if (colonneS) { colonneS.addEventListener('mouseover', (ev) => { if (!avecSurvol.matches) return; const c = cleSous(ev.target); if (c || surligne) allumer(c); }, { passive: true }); colonneS.addEventListener('mouseleave', () => { if (surligne) allumer(''); }); }
   document.addEventListener('focusin', (ev) => allumer(cleSous(ev.target)));
 
   // Nombres qui changent en douceur (sujets, domaine, personnes, nombre d'événements).

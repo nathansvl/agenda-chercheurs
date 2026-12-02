@@ -11,7 +11,7 @@
   background: transparent; border: 0; border-radius: 0; color: var(--gris); cursor: pointer; font: inherit; list-style: none; }
 .outil::-webkit-details-marker { display: none; }
 .outil .ico { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
-.evt:hover .outil, .evt:focus-within .outil, .outil[aria-pressed="true"], .outil-cal[open] > .outil { color: var(--encre); }
+.evt:focus-within .outil, .outils-evt.affirme .outil, .outil[aria-pressed="true"], .outil-cal[open] > .outil { color: var(--encre); }
 .outil:hover { background: var(--filet); }
 .outil:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
 .outil-plus[aria-pressed="true"] .ico { fill: var(--surligneur); }
@@ -60,12 +60,18 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 /* Seul le titre survolé se souligne : souligner le titre de chaque fiche survolée coûtait des images lentes au balayage
    (test_survol : 33 ms par image contre 16 sans). */
 .js #resultats .evt .titre-texte:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.js #resultats .evt:hover .deplier-evt:not([aria-expanded="true"]) .chevron-evt { stroke-width: 2.5; translate: 0 2px; }
+
 @media (prefers-reduced-motion: no-preference) {
   /* Seule la rotation à l'ouverture est animée : une transition sur les changements dus au survol de la fiche repeignait
      chaque fiche traversée par la souris (test_survol, images de 33 ms au balayage). */
   .deplier-evt[aria-expanded] .chevron-evt { transition: transform 220ms cubic-bezier(.3,0,.2,1); }
 }
+/* Le chevron s'affirme quand la souris est sur la fiche. La classe « affirme » est posée par public/interactions.js sur le
+   seul bouton et le seul groupe d'icônes, au lieu d'un « .evt:hover » qui faisait recalculer toute la fiche à chaque
+   passage de la souris (test_survol : 7 à 8 images lentes par balayage contre 2 à 4 avant le lot). */
+/* Seulement un déplacement (transform, sur son propre calque) : aucun pixel de la fiche n'est repeint. */
+.deplier-evt .chevron-evt { will-change: transform; }
+.deplier-evt.affirme:not([aria-expanded="true"]) .chevron-evt { transform: translateY(3px); }
 /* Le titre n'est plus un bouton : plus de « + » encadré (span.plus retiré). */
 .evt .titre-evt .titre-texte { color: var(--encre); }
 
@@ -90,7 +96,6 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 }
 
 /* ---------- Survol d'un sujet de la colonne : ses fiches s'allument ---------- */
-#resultats .evt { transition: background-color 160ms cubic-bezier(.3,0,.2,1); }
 #resultats .evt.surligne-sujet { background: color-mix(in srgb, var(--surligneur) 30%, var(--papier)); }
 @media (prefers-reduced-motion: reduce) { #resultats .evt { transition: none; } }
 

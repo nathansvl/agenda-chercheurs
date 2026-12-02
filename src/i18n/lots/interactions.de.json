@@ -53,5 +53,6 @@
  "lot.k2_du_au": "vom {du} bis {au}",
  "lot.k2_le": "am {jour}",
  "lot.k2_nb_ville_1": "1 Veranstaltung in {ville}",
- "lot.k2_nb_ville_n": "{n} Veranstaltungen in {ville}"
+ "lot.k2_nb_ville_n": "{n} Veranstaltungen in {ville}",
+ "lot.aller_evenements": "Zu den Veranstaltungen"
 }

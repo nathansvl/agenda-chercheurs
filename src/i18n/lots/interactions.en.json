@@ -53,5 +53,6 @@
  "lot.k2_du_au": "from {du} to {au}",
  "lot.k2_le": "on {jour}",
  "lot.k2_nb_ville_1": "1 event in {ville}",
- "lot.k2_nb_ville_n": "{n} events in {ville}"
+ "lot.k2_nb_ville_n": "{n} events in {ville}",
+ "lot.aller_evenements": "Skip to the events"
 }
