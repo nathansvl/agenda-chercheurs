@@ -11,7 +11,11 @@
   "format": "fiches",
   "nature": "recherche",
   "droits": "reserves",
-  "langue": "fr"
+  "langue": "fr",
+  "disciplines": [
+   "Droit"
+  ],
+  "note": "02/12/2026 (P7-05) : sous-titre et intervenants des fiches Ametys repris ; discipline de la source posée (CERCRID, laboratoire de droit)."
  },
  {
   "nom": "Université Jean Monnet Saint-Étienne, tous les événements",
@@ -860,15 +864,20 @@
   "nom": "Faculté de droit (UJM), agenda",
   "url": "https://fac-droit.univ-st-etienne.fr/_plugins/web/facultededroit/fr/filter/events/rss.xml",
   "listes": [
-   "https://fac-droit.univ-st-etienne.fr/fr/index.html"
+   "https://fac-droit.univ-st-etienne.fr/fr/actualites/evenements-a-venir.html"
   ],
-  "motif": "fac-droit\\.univ-st-etienne\\.fr/fr/.+\\.html",
+  "motif": "fac-droit\\.univ-st-etienne\\.fr/fr/actualites/evenements-a-venir/[^/]+\\.html",
   "ville": "Saint-Étienne",
   "pays": "FR",
   "format": "fiches",
   "nature": "mixte",
   "droits": "reserves",
-  "langue": "fr"
+  "langue": "fr",
+  "ecarter": "(?i)copil|salon de l.étudiant|remise des diplômes|bourses|rentrée|inscriptions?",
+  "disciplines": [
+   "Droit"
+  ],
+  "note": "02/12/2026 (P7-05) : la page d'accueil ne liait aucune fiche ; liste « Évènements à venir », réunions et démarches d'étudiants écartées."
  },
  {
   "nom": "Saint-Étienne School of Economics (UJM), agenda",
@@ -1348,5 +1357,40 @@
    "Sociologie"
   ],
   "ajoute": "2026-12-01 (passe 3, P3-06)"
+ },
+ {
+  "nom": "IRES, Institut de recherches économiques et sociales, événements",
+  "url": "https://ires.fr/evenements/",
+  "listes": [
+   "https://ires.fr/evenements/les-entretiens-de-lires/",
+   "https://ires.fr/evenements/seminaire-international-de-lires/",
+   "https://ires.fr/evenements/autres-evenements-ires/",
+   "https://ires.fr/evenements/participations-des-chercheurs/"
+  ],
+  "motif": "ires\\.fr/evenements/(les-entretiens-de-lires|seminaire-international-de-lires|autres-evenements-ires|participations-des-chercheurs)/[^/]+/$",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Économie",
+   "Sociologie du travail",
+   "Relations professionnelles"
+  ],
+  "ajoute": "2026-12-02 (passe 7, P7-05)"
+ },
+ {
+  "nom": "MSHB, Maison des sciences humaines et sociales en Bretagne, prochain événement",
+  "url": "https://www.mshb.fr/",
+  "motif": "mshb\\.fr/event/[^/?#]+$",
+  "ville": "Rennes",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "ajoute": "2026-12-02 (passe 7, P7-05)"
  }
 ]
