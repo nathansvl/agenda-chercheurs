@@ -1,7 +1,7 @@
 // Noms proposés pendant la saisie d'une personne à suivre (F10, élargi le 30/11/2026 ; ETAT-DE-L-ART.md « Autocomplétion
 // des personnes ») : intervenants des événements publiés d'abord, puis theses.fr (docteurs et doctorants inscrits en France,
 // directeurs, jurys) et OpenAlex (auteurs du monde entier). Seuls les caractères tapés partent vers les annuaires ;
-// aucun profil n'est lu.
+// seule la discipline de la personne est lue, pour ranger les homonymes (P5-04), et elle ne sort pas du site.
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 import { normaliser, personnesDe } from '../../lib/tri';
@@ -118,5 +118,13 @@ export const GET: APIRoute = async ({ locals, url }) => {
   [...ag.values()].filter(n => colle(n.nom)).sort((a, b) => b.avenir - a.avenir || b.total - a.total || a.nom.localeCompare(b.nom)).slice(0, 5).forEach(prendre);
   th.slice(0, 6).forEach(prendre);
   oa.sort((a, b) => b.total - a.total).slice(0, 6).forEach(prendre);
-  return json({ noms: sortie.slice(0, 10) });
+  // P5-04 (passe 5, 02/12/2026) : des homonymes d'une autre discipline venaient en tête (génie civil, Inserm pour une
+  // historienne ; « Barbara Gomes, King's College London » pour une juriste). La discipline de la personne (sa propre ligne
+  // de profil, rien d'autre et rien n'en sort) range en fin de liste les annuaires dont la précision nomme une autre
+  // discipline sans aucun mot de la sienne ; ceux de l'agenda et ceux sans précision gardent leur place.
+  const disc = await commeUtilisateur(user.id, async c => (await c.query('select discipline from profils where user_id = $1', [user.id])).rows[0]?.discipline as string | undefined).catch(() => undefined);
+  const motsDisc = new Set(normaliser(disc ?? '').split(' ').filter(m => m.length >= 4));
+  const ailleurs = (n: Nom) => motsDisc.size > 0 && n.source !== 'agenda' && !!n.precision && !normaliser(n.precision).split(' ').some(m => motsDisc.has(m));
+  const ranges = [...sortie.filter(n => !ailleurs(n)), ...sortie.filter(ailleurs)];
+  return json({ noms: ranges.slice(0, 10) });
 };

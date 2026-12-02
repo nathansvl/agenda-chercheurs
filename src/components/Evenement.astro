@@ -216,7 +216,14 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       {langueEvt && <span class="langue-evt" title={nomLangueEvt ? t('fiche.langue_evt_nom', { langue: nomLangueEvt }) : t('fiche.langue_evt')}>{langueEvt}</span>}
       <span class="marque-ecarte" hidden={!ecarte}>{t('fiche.ecarte_marque')}</span>
       {/* Passe 3 (P3-08) : un événement entré par le trajet exceptionnel le dit en tête de fiche, avec sa durée. */}
-      {e.exceptionnel && e.zone !== 'loin' && !pourVisio && !appel && e.minutes != null && <span class="marque-exception"><Fragment set:html={picto('plus_loin')} />{t('agenda.exceptionnel_marque', { duree: dureeTrajet(e.minutes, e.minutesMax, t, e.avion) })}</span>}
+      {e.exceptionnel && e.zone !== 'loin' && !pourVisio && !appel && e.minutes != null && <span class="marque-exception"><Fragment set:html={picto('plus_loin')} />{(() => {
+        // P5-13 (passe 5) : « très proche de tes sujets » sur un colloque RGPD entré par une personne suivie (P10). Le libellé
+        // est réservé aux événements qu'un sujet fait entrer ; sinon il nomme la personne suivie.
+        const parSujet = e.raisons.some(r => r.genre === 'mot' && !r.voisin && !r.domaine);
+        const pers = e.raisons.find(r => r.genre === 'personne');
+        const duree = dureeTrajet(e.minutes, e.minutesMax, t, e.avion);
+        return !parSujet && pers ? t('p5.exceptionnel_personne', { duree, nom: pers.libelle }) : t('agenda.exceptionnel_marque', { duree });
+      })()}</span>}
     </p>
     {/* F1 (30/11/2026, choix de Nathan) : toucher le titre déplie toute la fiche (un + carré devient −) ; on ne quitte plus
         l'agenda par surprise : la page de l'événement s'ouvre par son bouton, dans la fiche dépliée. */}

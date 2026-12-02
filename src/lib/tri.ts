@@ -25,7 +25,7 @@ export type Zone = 'proche' | 'ailleurs' | 'loin' | 'sans_lieu';
 /** Pourquoi un événement qui correspond aux sujets n'est pas dans la liste (vue « relâchée » seulement). */
 export type Motif = 'type' | 'format' | 'gratuit' | 'ecarte' | 'trajet';
 /** voisin : l'événement n'entre que par des sujets jugés « voisins » (rubrique « Sujets voisins », après la liste). */
-export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; avion?: boolean; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string; motifs?: Motif[]; voisin?: boolean };
+export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; avion?: boolean; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string; motifs?: Motif[]; voisin?: boolean; coeur?: boolean };
 
 export const normaliser = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 const dans = (texte: string, terme: string) => terme.length > 1 && (' ' + texte + ' ').includes(' ' + terme + ' ');
@@ -80,7 +80,7 @@ export const jourPlus = (iso: string, n: number) => { const d = new Date(iso + '
 export const estEcheance = (e: Evenement) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
 /** Ce que la LISTE montre : tout sauf la zone « loin », plus les interventions des personnes suivies où qu'elles soient
  *  (hors échéances). Seule définition, reprise par la page Agenda, les pastilles et les compteurs (F02). */
-export const dansLaListe = (e: Trie) => !appelMasque(e) && (e.zone !== 'loin' || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e)));
+export const dansLaListe = (e: Trie) => !appelMasque(e) && (e.zone !== 'loin' || !!e.coeur || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e)));
 /** Passe 2 (choix de Nathan, 01/12/2026) : masqués d'office, un appel ou un financement qui ferme dans moins de 2 jours
  *  (P3 : deux appels clos le jour même en haut de page, « inutilisables »), et celui qui n'a ni lieu ni date limite. */
 export const appelMasque = (e: Evenement) => (e.type === 'appel' || e.type === 'financement')
@@ -107,9 +107,16 @@ export function rubriquesListe(base: Trie[], tempsMax: number, ajd: string, main
   // Fin connue, sinon début plus 3 heures.
   const finiAujourdhui = (e: Trie) => { if (e.prochaine !== ajd) return false; const d = enMin(e.heure_debut), f = enMin(e.heure_fin) ?? (d != null ? d + 180 : null); return f != null && f < maintenantMin; };
   const long = (e: Trie) => (!!e.date_fin && e.date_fin > jourPlus(e.date_debut, 6)) || (e.date_debut < ajd && e.seances.length <= 1);
-  const semaine = corps.filter(e => !e.en_ligne && e.minutes != null && (e.minutesMax ?? e.minutes) <= tempsMax
-    && e.prochaine <= dans7 && e.lat != null && !!((e.lieu || '').trim() || (e.ville || '').trim()) && !finiAujourdhui(e) && !long(e));
-  const principaux = corps.filter(e => !semaine.includes(e));
+  // P5-06 (passe 5, 02/12/2026) : la rubrique ne prenait que le sur place ; « Décembre » repartait ensuite au 2 décembre avec
+  // les visios et les expositions (« on croit à un doublon ou à un mauvais tri »). Un seul fil chronologique : tout ce qui a
+  // lieu dans les 7 jours est en tête (la fiche dit sur place ou visio), les mois commencent après ; un événement du jour déjà
+  // fini sort de la liste. tempsMax et long ne servent plus ici (gardés pour la signature et l'ordre des expositions).
+  void tempsMax; void long;
+  const corpsEnCours = corps.filter(e => !finiAujourdhui(e));
+  const semaine = corpsEnCours.filter(e => e.prochaine <= dans7);
+  const principaux = corpsEnCours.filter(e => !semaine.includes(e));
+  // P5-01 (passe 5) : « Loin mais au cœur de tes sujets », au-delà du trajet, après les mois (voir coeur dans classer).
+  const coeur = base.filter(e => e.zone === 'loin' && e.coeur && !estEcheance(e) && !suivies.includes(e));
   const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin' && !e.voisin).sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
   // R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
   const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
@@ -121,12 +128,12 @@ export function rubriquesListe(base: Trie[], tempsMax: number, ajd: string, main
   const parDomaine = (e: Trie) => !e.raisons.some(r => r.genre === 'mot' && !r.domaine);
   const voisins = base.filter(e => e.voisin && e.zone !== 'loin' && e.zone !== 'ailleurs' && !suivies.includes(e))
     .sort((a, b) => Number(parDomaine(a)) - Number(parDomaine(b)) || quand(a).localeCompare(quand(b)));
-  return { semaine, suivies, principaux, ailleurs, echeances, sansLieu, voisins };
+  return { semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, voisins };
 }
 /** Ordre d'affichage de la liste, rubrique par rubrique (comme la page Agenda). */
 export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number) {
   const r = rubriquesListe(base, tempsMax, ajd, maintenantMin);
-  return [...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.voisins];
+  return [...r.semaine, ...r.suivies, ...r.principaux, ...r.coeur, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.voisins];
 }
 
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
@@ -1249,7 +1256,16 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
       // Un sujet d'une famille trouvé seulement par ses mots épars (« human » et « animal » dans « humans, animals, and
       // machines ») ne vaut que si l'événement est aussi de la famille.
       if (m.partiel && s.familles?.length && !s.familles.some(f => fam?.has(f))) continue;
-      raisons.push({ genre: 'mot', libelle: s.mot, terme: m.terme, ou: m.ou, ...(s.domaine ? { domaine: true } : {}), ...(m.proche ? { proche: true } : {}) });
+      // P5-02 (passe 5) : sans jugement pour ce sujet, les règles seules ne font entrer dans la liste principale qu'un sujet
+      // écrit en entier dans le titre (pas un équivalent, un mot épars, le résumé, les mots-clés du site ni le sens), et, pour
+      // un sujet d'un seul mot (« régulation », « évaluation », « causalité »), seulement si l'événement relève aussi d'un des
+      // domaines déclarés. Le reste va au mieux dans « Sujets voisins », en attendant le jugement (toutes les 30 min pour une
+      // combinaison neuve). Mesuré sur la passe 5 : « régulation » amenait l'épissage alternatif et la génomique bactérienne
+      // (P6), « droit animal » l'écopoétique russe et les animaux du Père-Lachaise par « animaux » ou « bêtes » (P10).
+      const enEntier = m.ou === 'titre' && !m.partiel && !m.proche && normaliser(m.terme) === normaliser(s.mot);
+      const unMot = (s.termes[0]?.porteurs.length ?? 0) < 2;
+      const sansAppui = !s.domaine && (!enEntier || (unMot && domainesIci.length > 0 && !domainesIci.some(affinite)));
+      raisons.push({ genre: 'mot', libelle: s.mot, terme: m.terme, ou: m.ou, ...(s.domaine ? { domaine: true } : {}), ...(m.proche ? { proche: true } : {}), ...(sansAppui ? { voisin: true } : {}) });
       // Un domaine (discipline) compte moitié : il suffit dans un titre, pas dans un résumé seul (P2 : le domaine ne servait à rien).
       // Test à l'aveugle T6 et T7 : posé tel quel en mot-clé par la source et confirmé par le contenu, il suffit aussi
       // (« Défis administratifs de l'État », mot-clé « droit public » ; séminaire d'Oxford, mot-clé « droit du travail »).
@@ -1347,7 +1363,10 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
         if (jgFam.length && jgFam.every(j => j.v === 'H')) { vues.add(f); continue; }
         vues.add(f);
         const h = fam.get(f)!;
-        raisons.push({ genre: 'mot', libelle: s.mot, terme: h.terme, ou: h.ou, proche: true, famille: true, ...(s.domaine ? { domaine: true } : {}) });
+        // P5-02 : un terme de la famille ne fait entrer dans la liste principale que s'il est fort, dans le titre, et que la famille
+        // est au cœur du profil (3 sujets au moins) ou que l'événement relève d'un domaine déclaré ; sinon voisin (P10, juriste :
+        // « splendeur des bêtes », Damasio, écopoétique russe entraient par « bêtes » ou « animales » dans le titre).
+        raisons.push({ genre: 'mot', libelle: s.mot, terme: h.terme, ou: h.ou, proche: true, famille: true, ...(s.domaine ? { domaine: true } : {}), ...(h.fort && h.ou === 'titre' && (sujets.filter(x => x.familles?.includes(f)).length >= 3 || !domainesIci.length || domainesIci.some(affinite)) ? {} : { voisin: true }) });
         // Un terme fort dans le titre (« relations entre espèces », « Animalités ») pour quelqu'un dont plusieurs sujets sont
         // de la famille (4 sur 6 pour l'anthropologue T9) pèse comme un sujet dans le titre (4), sans être « très pertinent »
         // à lui seul (5) : il ne fait pas venir de loin un événement voisin.
@@ -1412,8 +1431,19 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     // dans le titre. Retour à la décision des règles : un événement n'est voisin que si des sujets jugés voisins le font
     // entrer et que rien ne le rend pertinent (sujet jugé pertinent, sujet trouvé par les règles sans jugement, personne
     // suivie, pont). Le jugement, quand il existe (clé exacte ou repli), décide pour son sujet.
-    const voisin = jugesV > 0 && !jugesP && !personne && !parPont && !raisons.some(r => r.genre === 'mot' && !r.voisin && !r.domaine);
-    resultat.push({ ...e, score, raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}) });
+    // P5-02 (passe 5, 02/12/2026) : le domaine déclaré sert à juger et à ordonner, il ne fait plus entrer un événement à lui
+    // seul dans la liste principale. Seuls un sujet (trouvé par les règles ou jugé pertinent) ou une personne suivie y font
+    // entrer ; un événement que seul le domaine rattache va au mieux dans « Sujets voisins ». Mesuré sur la passe 5 : « Droit
+    // public » faisait entrer la laïcité, le contentieux électoral, Rosanvallon (P10 : 13 hors sujet sur 20), « Histoire
+    // contemporaine » les Balkans, le País Valencià, la RDA (P1).
+    const parLeSeulDomaine = !personne && !parPont && !raisons.some(r => r.genre === 'mot' && !r.domaine);
+    const voisin = parLeSeulDomaine || (!jugesP && !personne && !parPont && !raisons.some(r => r.genre === 'mot' && !r.voisin && !r.domaine));
+    // P5-01 (passe 5, 02/12/2026) : un événement au cœur des sujets (sujet jugé pertinent, ou sujet en entier dans le titre),
+    // au-delà du trajet, restait dans les lointains, tout en bas et derrière un lien (« Un (im)possible salariat ? » pour la
+    // juriste du travail, « Droit animal et éthologie », LEST-Céreq). Il a sa rubrique visible dans la liste, « Loin mais
+    // au cœur de tes sujets » (au plus COEUR_MAX, les mieux notés), sauf en avion.
+    const coeur = zone === 'loin' && !voisin && !parPont && !avion && (jugesP > 0 || regleForte) && score >= 4;
+    resultat.push({ ...e, score, raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}), ...(coeur ? { coeur } : {}) });
     // Relais (voir plus bas) : seulement un événement qui relève aussi d'un des domaines déclarés (« sociologie du droit »
     // pour un sociologue, pas « économie industrielle » ni « sociolinguistique »).
     if (zone === 'loin' && exceptionnel && !avion && !parPont && score >= 4 && (!domainesIci.length || domainesIci.some(affinite))) candidatsRelais.push(resultat[resultat.length - 1]);
@@ -1450,12 +1480,17 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     // suivante d'un même cycle au même endroit.
     // Le même jour : même endroit, ou l'un des deux en ligne (deux « Research Colloquium » dans deux villes restent, R17).
     const jour = estEcheance(r) ? [`a|${b}|${r.date_limite}`] : r.en_ligne ? [`jo|${b}|${r.date_debut}`, `jp|${b}|${r.date_debut}`] : [`j|${b}|${r.date_debut}|${ouEst(r)}`, `jo|${b}|${r.date_debut}`];
-    const cles = [...jour, ...(seance(r.titre) ? [`c|${b}|${ouEst(r)}`] : [])];
+    // P5-02 (passe 5, P8) : cinq séances du « Séminaire Histoire environnementale des mondes islamiques pré-modernes : … »
+    // dans les 20 premiers. Un séminaire ou un cycle dont seul le thème de la séance change après « : » est regroupé sous sa
+    // prochaine séance (même début de titre, 4 mots porteurs au moins, même endroit).
+    const cyc = /^(s[ée]minaire|cycle|seminar|webinaire|webinar)/i.test(r.titre) && r.titre.includes(':') ? normaliser(r.titre.split(':')[0]) : '';
+    const cles = [...jour, ...(seance(r.titre) ? [`c|${b}|${ouEst(r)}`] : []), ...(cyc && porteursDe(cyc).length >= 4 ? [`y|${cyc}|${ouEst(r)}`] : [])];
     if (cles.some(k => vusBase.has(k))) return false;
     if (estEcheance(r)) vusBase.add(jour[0]);
     else if (r.en_ligne) vusBase.add(`jo|${b}|${r.date_debut}`);
     else { vusBase.add(jour[0]); vusBase.add(`jp|${b}|${r.date_debut}`); }
     vusBase.add(`c|${b}|${ouEst(r)}`);
+    if (cyc && porteursDe(cyc).length >= 4) vusBase.add(`y|${cyc}|${ouEst(r)}`);
     return true;
   }).map(r => r.id));
   const sansDoublon = resultat.filter(r => {
@@ -1473,6 +1508,9 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     return true;
   });
   resultat.splice(0, resultat.length, ...sansDoublon);
+  const COEUR_MAX = 6;
+  const gardesCoeur = new Set(resultat.filter(r => r.coeur && !estEcheance(r)).sort((a, b) => b.score - a.score || a.prochaine.localeCompare(b.prochaine)).slice(0, COEUR_MAX).map(r => r.id));
+  for (const r of resultat) if (r.coeur && !gardesCoeur.has(r.id)) delete r.coeur;
   const ailleursMax = opts.relache ? Infinity : p.curiosite === 2 ? 12 : p.curiosite === 1 ? 4 : 0;
   const ailleurs = new Set(resultat.filter(r => r.zone === 'ailleurs').sort((a, b) => b.score - a.score).slice(0, ailleursMax).map(r => r.id));
   return resultat.filter(r => r.zone !== 'ailleurs' || ailleurs.has(r.id)).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
@@ -1700,27 +1738,39 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], domaine
 
 // R40 (30/11/2026) : les intervenants de tous les événements (passés compris) étaient relus en base à chaque frappe
 // du compteur. Données publiques, gardées 10 minutes par instance comme dans api/noms.ts, déjà normalisées et découpées.
-let cacheIntervenants: { le: number; lignes: { mots: string[]; fin: string }[] } | null = null;
+let cacheIntervenants: { le: number; lignes: { id: string; mots: string[]; fin: string }[] } | null = null;
 /** Les noms suivis : combien d'événements (à venir et passés) les citent parmi les intervenants. */
 export async function compterNoms(c: pg.PoolClient, noms: string[]) {
   if (!noms.length) return [];
   // Passe 3 (P3-04) : relu au plus une fois par heure (quota de transfert de Neon).
   if (!cacheIntervenants || Date.now() - cacheIntervenants.le > 3600_000) {
-    const rows = (await c.query(`select intervenants, to_char(coalesce(date_fin, date_debut),'YYYY-MM-DD') fin from evenements where not masque and intervenants <> ''`)).rows as { intervenants: string; fin: string }[];
-    cacheIntervenants = { le: Date.now(), lignes: rows.map(r => ({ mots: normaliser(r.intervenants).split(' '), fin: r.fin })) };
+    const rows = (await c.query(`select id, intervenants, to_char(coalesce(date_fin, date_debut),'YYYY-MM-DD') fin from evenements where not masque and intervenants <> ''`)).rows as { id: string; intervenants: string; fin: string }[];
+    cacheIntervenants = { le: Date.now(), lignes: rows.map(r => ({ id: r.id, mots: normaliser(r.intervenants).split(' '), fin: r.fin })) };
   }
   const ajd = aujourdhui();
   const lignes = cacheIntervenants.lignes;
-  return noms.map(nom => {
-    if (nomTropVague(nom)) return { nom, vague: true, avenir: 0, passes: 0 };
+  const res = noms.map(nom => {
+    if (nomTropVague(nom)) return { nom, vague: true, avenir: 0, passes: 0 } as Compte;
     const trouves = lignes.filter(r => nomDansMots(r.mots, nom));
     const avenir = trouves.filter(r => r.fin >= ajd).length;
     // Passe 3 (P3-22, P8) : « aucune intervention connue » pour Éric Baratay alors qu'un appel le cite. Les événements à
     // venir (déjà en mémoire, aucune lecture de la base) qui le nomment dans leur titre ou leur résumé sont comptés à part.
     const mentions = avenir ? 0 : (cacheEv?.prep ?? []).filter(x => nomDansMots(motsTexte(x.champs), nom)).length;
-    return { nom, vague: false, avenir, passes: trouves.length - avenir, mentions };
+    // P5-04 (passe 5) : sans intervention à venir, la dernière connue (titre et date), pour montrer que la personne est bien
+    // reconnue et cherchée (« impossible de savoir si elle n'intervient nulle part ou si ses interventions ne sont pas
+    // collectées », P10). Une seule lecture de la base, pour les titres des seules dernières interventions.
+    const passee = avenir ? undefined : trouves.filter(r => r.fin < ajd).sort((a, b) => b.fin.localeCompare(a.fin))[0];
+    return { nom, vague: false, avenir, passes: trouves.length - avenir, mentions, ...(passee ? { derniereId: passee.id, derniereFin: passee.fin } : {}) } as Compte;
   });
+  const ids = res.map(x => x.derniereId).filter((x): x is string => !!x);
+  if (ids.length) {
+    const titres = new Map((await c.query('select id, titre from evenements where id = any($1)', [ids])).rows.map(r => [r.id as string, r.titre as string]));
+    for (const x of res) { const t = x.derniereId && titres.get(x.derniereId); if (t) x.derniere = `« ${t.slice(0, 90)} » (${x.derniereFin!.split('-').reverse().join('/')})`; }
+  }
+  for (const x of res) { delete x.derniereId; delete x.derniereFin; }
+  return res;
 }
+type Compte = { nom: string; vague: boolean; avenir: number; passes: number; mentions?: number; derniereId?: string; derniereFin?: string; derniere?: string };
 const motsTexteMemo = new WeakMap<Champs, string[]>();
 const motsTexte = (ch: Champs) => { let m = motsTexteMemo.get(ch); if (!m) { m = `${ch.titre} ${ch.resume}`.split(' '); motsTexteMemo.set(ch, m); } return m; };
 

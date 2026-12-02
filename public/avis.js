@@ -691,7 +691,7 @@
   const norm = (x) => String(x || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
   const zoneProp = () => document.querySelector('[data-proposition-zone]');
   const jsonDe = (u) => fetch(u, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  function poserProposition(z, genre, libelle) {
+  function poserProposition(z, genre, libelle, aucun) {
     const d = z.dataset;
     const f = document.createElement('form');
     f.method = 'post'; f.action = '/api/ajuster'; f.className = 'proposition'; f.dataset.proposition = ''; f.dataset.genre = genre; f.dataset.libelle = libelle;
@@ -702,6 +702,8 @@
     const s = document.createElement('span');
     s.textContent = genre === 'personne' ? remplir(d.tPersonne, { nom: libelle }) : remplir(d.tSujet, { terme: libelle });
     b.appendChild(s); f.appendChild(b);
+    // P5-08 (passe 5) : à 0 résultat, le bouton dit ce qui se passera (le mot part aussi en recherche dans d'autres sources).
+    if (aucun && d.tAilleurs) { const n = document.createElement('span'); n.className = 'proposition-note'; n.textContent = d.tAilleurs; f.appendChild(n); }
     z.replaceChildren(f); z.hidden = false;
     if (M && !reduit()) M.anim(z, [{ opacity: 0 }, { opacity: 1 }], { d: 180 });
   }
@@ -713,7 +715,7 @@
     const enc = encodeURIComponent(terme);
     const [s, d] = await Promise.all([jsonDe('/api/lexique?genre=sujets&q=' + enc), jsonDe('/api/lexique?genre=domaines&q=' + enc)]);
     if (!encore()) return;
-    if ([...(s.termes || []), ...(d.termes || [])].some((x) => norm(x.t) === n)) { poserProposition(z, 'sujet', terme); return; }
+    if ([...(s.termes || []), ...(d.termes || [])].some((x) => norm(x.t) === n)) { poserProposition(z, 'sujet', terme, resultats === 0); return; }
     // Passe 3 (P3-10, P3-13) : « Dirringer » ou « Despret » ne proposaient pas de suivre, et rien n'était proposé à 0
     // résultat (P7, P10). Les annuaires sont interrogés même sans résultat : nom complet exact, ou nom de famille seul qui
     // ne désigne qu'une personne connue (en tête des annuaires). Sinon, le mot est proposé comme sujet.
@@ -728,8 +730,13 @@
       }
       if (nom) { poserProposition(z, 'personne', nom.nom); return; }
     }
-    // Sans résultat, seul un terme connu du lexique (vérifié plus haut) est proposé : jamais une suite de lettres au hasard.
-    if (resultats > 0) poserProposition(z, 'sujet', terme);
+    // P5-08 (passe 5, 02/12/2026) : le bouton manquait pour « pigeon », « livreurs », « États-Unis », « AFDA » (0 résultat,
+    // absents du lexique) et apparaissait pour « Uber » ou « EPA » : la règle tenait au lexique, que personne ne voit. Tout mot
+    // qui n'est ni un lieu ni un sujet déjà suivi (le serveur ne pose pas la vérification sinon) est proposé, avec la note « on
+    // le cherchera aussi ailleurs » à 0 résultat ; seule une suite sans lettre ou de moins de 3 caractères ne l'est pas.
+    // Un mot à voyelle (« pigeon », « États-Unis ») ou un sigle en capitales (« AFDA ») ; pas une suite de lettres au hasard.
+    const mot = terme.trim();
+    if (mot.length >= 3 && (/[aeiouàâäéèêëîïôöùûü]/i.test(mot) && !/[bcdfghjklmnpqrstvwxz]{5}/i.test(mot) || /^[A-ZÀ-Ý]{2,8}$/.test(mot))) poserProposition(z, 'sujet', mot, resultats === 0);
   }
   document.addEventListener('submit', async (ev) => {
     const f = ev.target.closest && ev.target.closest('form[data-proposition]');
@@ -963,3 +970,13 @@ document.addEventListener('click', function (ev) {
     liens[k].tabIndex = 0; liens[k].focus(); liens[k].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
 })();
+
+// P5-15 (passe 5) : le bandeau « Recherche en cours sur le web » se referme ; il ne revient que si les thèmes cherchés changent.
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-fermer-bandeau]');
+  if (!b) return;
+  var p = b.closest('[data-bandeau-recherche]');
+  if (!p) return;
+  document.cookie = 'aa_bandeau_recherche=' + encodeURIComponent(p.getAttribute('data-bandeau-recherche')) + '; path=/; max-age=2592000; samesite=lax';
+  p.remove();
+});

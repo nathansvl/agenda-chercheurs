@@ -25,7 +25,12 @@ export async function pontsProposes(c: pg.PoolClient, userId: string, mots: stri
   const loinSHS = (x: string) => LOIN_SHS.some(m => x.includes(m));
   const siensLoin = d.some(loinSHS);
   // Jamais vers sa propre discipline ni vers un de ses sujets ; ordre stable (les cases ne bougent pas après l'enregistrement).
-  return r.rows.filter(p => cles.includes(normaliser(p.mot_source)) && !d.includes(normaliser(p.discipline)) && !cles.includes(normaliser(p.equivalent))
+  // P5-21 (passe 5) : « droit animalier (droit) » proposé comme équivalent « dans une autre discipline » à un doctorant en
+  // droit public qui suit « droit animal ». Une discipline qui est la tête de la sienne (« droit » pour « droit public ») ou
+  // l'inverse compte comme la sienne, et un équivalent qui n'est qu'une variante d'un de ses sujets est écarté.
+  const memeChamp = (x: string) => d.some(y => y === x || y.startsWith(x + ' ') || x.startsWith(y + ' '));
+  const variante = (x: string) => cles.some(k => k === x || x.startsWith(k) || k.startsWith(x));
+  return r.rows.filter(p => cles.includes(normaliser(p.mot_source)) && !memeChamp(normaliser(p.discipline)) && !variante(normaliser(p.equivalent))
     && (siensLoin || !loinSHS(normaliser(p.discipline))));
 }
 

@@ -73,3 +73,20 @@ document.addEventListener('click', (ev) => {
     }, 1800);
   }, 700);
 });
+
+// P5-07 (passe 5, 02/12/2026) : l'adresse du collègue, tapée dans le pied de page, complète les trois liens (Gmail, Outlook
+// sur le web, logiciel de mail). Elle ne quitte pas la page et n'est enregistrée nulle part.
+document.addEventListener('input', (ev) => {
+  const champ = ev.target.closest && ev.target.closest('[data-recommander-a]');
+  if (!champ) return;
+  const a = champ.value.trim();
+  const boite = champ.closest('.recommander-corps');
+  if (!boite) return;
+  boite.querySelectorAll('[data-recommander-lien]').forEach((l) => {
+    const genre = l.dataset.recommanderLien;
+    if (genre === 'mailto') { l.href = 'mailto:' + encodeURIComponent(a).replace(/%40/g, '@') + l.href.slice(l.href.indexOf('?')); return; }
+    const u = new URL(l.href);
+    if (a) u.searchParams.set('to', a); else u.searchParams.delete('to');
+    l.href = u.toString();
+  });
+});

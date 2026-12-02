@@ -1,0 +1,16 @@
+{
+ "p5.semaine": "In den nächsten 7 Tagen",
+ "p5.coeur_titre": "Weit weg, aber mitten in deinen Themen",
+ "p5.coeur_intro": "Weiter als deine übliche Reisezeit ({h}), aber mitten in deinen Themen.",
+ "p5.nom_hors_trajet": "{n} geplant, außerhalb deiner Reisezeit",
+ "p5.nom_derniere": "Letzter bekannter Beitrag: {x}.",
+ "p5.mail_collegue": "Adresse deiner Kollegin oder deines Kollegen",
+ "p5.mail_exemple": "vorname.name@uni.de",
+ "p5.mail_gmail": "Mit Gmail schreiben",
+ "p5.mail_outlook": "Mit Outlook schreiben",
+ "p5.mail_logiciel": "Mein Mailprogramm",
+ "p5.proposer_ailleurs": "Noch nichts im Kalender: Wir suchen es auch in anderen Quellen.",
+ "p5.etape": "Schritt {n}",
+ "p5.exceptionnel_personne": "Ausnahmsweise Reise: {duree}, Beitrag von {nom}",
+ "p5.fermer": "Schließen"
+}

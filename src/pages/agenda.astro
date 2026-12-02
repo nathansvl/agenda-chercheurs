@@ -149,14 +149,15 @@ const proches = base.filter(e => e.zone === 'proche');
 // événements pertinents ; les voisins ont leur rubrique, « Sujets voisins », tout en bas, par date.
 const maintenantParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
 const [hP, mP] = maintenantParis.split(':').map(Number);
-const { semaine, suivies, principaux, echeances, ailleurs, sansLieu, voisins: voisinsL } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP);
+const { semaine, suivies, principaux, coeur, echeances, ailleurs, sansLieu, voisins: voisinsL } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP);
 // Au-delà de VOISINS_VUS lignes, la rubrique des voisins se replie (bouton « Voir les N autres »).
 const VOISINS_VUS = 5;
-const loin = evenements.filter(e => e.zone === 'loin' && !appelMasque(e));
+// P5-01 : les événements « Loin mais au cœur de tes sujets » sont déjà dans la liste : ils ne comptent plus parmi les lointains.
+const loin = evenements.filter(e => e.zone === 'loin' && !e.coeur && !appelMasque(e));
 // La case « Inclure les événements à plus de N h » reste là quel que soit le sujet ou le type choisi (T2 : elle disparaissait
 // avec un type actif) ; son nombre suit le sujet et le type, comme les autres compteurs.
-const loinTous = parType.filter(e => e.zone === 'loin' && !appelMasque(e) && (!sujetFiltre || touche(sujetFiltre)(e))).length;
-const loinListe = base.filter(e => e.zone === 'loin');
+const loinTous = parType.filter(e => e.zone === 'loin' && !e.coeur && !appelMasque(e) && (!sujetFiltre || touche(sujetFiltre)(e))).length;
+const loinListe = base.filter(e => e.zone === 'loin' && !e.coeur);
 
 // Recherche complémentaire (019) : un sujet qui trouve moins de 3 événements (liste et « plus loin » comptés), et le domaine
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
@@ -520,7 +521,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       synchro sans rechargement (avis.js, data-maj) la fasse apparaître ou disparaître. Le formulaire marche sans JavaScript. */}
   <div class="proposition-zone" data-maj="proposition" hidden={!propAjout} data-proposition-zone
     data-t-sujet={t('recherche.ajouter_sujet')} data-t-personne={t('recherche.suivre')} data-t-sujet-ok={t('recherche.sujet_ajoute')}
-    data-t-personne-ok={t('recherche.personne_suivie')} data-t-erreur={t('aide.erreur')} data-ico-plus={icoPlus} data-ico-personne={icoPersonne}>
+    data-t-personne-ok={t('recherche.personne_suivie')} data-t-erreur={t('aide.erreur')} data-t-ailleurs={t('p5.proposer_ailleurs')} data-ico-plus={icoPlus} data-ico-personne={icoPersonne}>
     {propAjout && (
       <form method="post" action="/api/ajuster" class="proposition" data-proposition data-genre={propAjout.genre} data-libelle={propAjout.libelle}>
         <input type="hidden" name="retour" value={retour}>
@@ -531,7 +532,14 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     {propVerifier && <span hidden data-proposition-verifier data-terme={propVerifier.terme} data-resultats={propVerifier.resultats}></span>}
   </div>
   {/* P3-23 : à l'arrivée, l'écran d'analyse vient de dire la recherche en cours ; un seul encart, celui de bienvenue. */}
-  {enRecherche.length > 0 && !bienvenue && <p class="message recherche-themes" role="status">{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}</p>}
+  {/* P5-15 (passe 5) : le bandeau restait sur toutes les pages, même pendant une recherche sans rapport. Il ne s'affiche plus
+      pendant une recherche, et se referme : refermé, il ne revient que si la liste des thèmes cherchés change (cookie). */}
+  {enRecherche.length > 0 && !bienvenue && !q && (() => {
+    const cle = [...new Set(enRecherche.map(x => normaliser(x)))].sort().join('|').slice(0, 300);
+    if (Astro.cookies.get('aa_bandeau_recherche')?.value === cle) return null;
+    return <p class="message recherche-themes" role="status" data-bandeau-recherche={cle}>{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}
+      <button type="button" class="bouton discret fermer-bandeau" data-fermer-bandeau aria-label={t('p5.fermer')}><Fragment set:html={picto('fermer')} /></button></p>;
+  })()}
   {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus data-ephemere>{t(Astro.url.searchParams.get('ajuste') === 'personne' ? 'vide.ajuste_personne' : Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
   {/* Passe 3 (P3-13, P2, P3) : la confirmation restait affichée pendant une recherche sans rapport. Elle disparaît à la
       première action suivante, et l'adresse ne la garde pas. */}
@@ -601,9 +609,11 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   )}
   {vue === 'liste' && !q && !avecEnregistres && !avecEcartes && (
     <>
+      {/* P5-05 (passe 5) : le lien des lointains n'était qu'en bas de liste, après les appels ; il est aussi en tête. */}
+      {!avecLoin && loin.length > 0 && <p class="note plus-loin-tete"><a href={lienAgenda({ loin: 'vue' }) + '#lointains'} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
       {semaine.length > 0 && (
         <section class="mois section-semaine" data-section-semaine hidden={toutCache(semaine)}>
-          <h2>{t('agenda.semaine', { h: dureeMax })}</h2>
+          <h2>{t('p5.semaine')}</h2>
           <ol class="frise">{semaine.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
@@ -628,6 +638,13 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       ))}
+      {coeur.length > 0 && (
+        <section class="mois section-coeur" data-section-coeur hidden={toutCache(coeur)} aria-labelledby="titre-coeur">
+          <h2 id="titre-coeur" class="avec-picto"><Fragment set:html={picto('plus_loin')} />{t('p5.coeur_titre')}</h2>
+          <p class="intro-voisins">{t('p5.coeur_intro', { h: dureeMax })}</p>
+          <ol class="frise">{coeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+        </section>
+      )}
       <section class="mois" hidden={toutCache(ailleurs) || (!ailleurs.length && !!sujetFiltre)}>
         <h2>{t('agenda.ailleurs')}</h2>
         {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
@@ -688,7 +705,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           })}
         </section>
       )}
-      {!avecLoin && loin.length > 0 && <p class="note plus-loin-indice" id="lointains"><a href={lienAgenda({ loin: 'vue' })} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
+      {!avecLoin && loin.length > 0 && <p class="note plus-loin-indice" id="lointains"><a href={lienAgenda({ loin: 'vue' }) + '#lointains'} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
     </>
   )}
 
@@ -768,20 +785,23 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       <input type="hidden" name="sujet" value={sujetFiltre?.libelle ?? ''} disabled={!sujetFiltre} data-maj="filtre-sujet">
       <input type="hidden" name="ecartes" value="1" disabled={!avecEcartes} data-maj="filtre-ecartes">
       <input type="hidden" name="type" value={typeFiltre} disabled={!typeFiltre} data-maj="filtre-type">
+      {/* Passe 3 à l'aveugle (P3-07) : la case était un lien qui imitait une case à cocher (Espace sans effet). C'est un vrai
+          champ du formulaire : Espace la coche, Entrée aussi (avis.js), et sans JavaScript « Appliquer » l'envoie.
+          P5-05 (passe 5) : elle était cachée dans le volet replié « Options » (P2 et P4 ne l'ont pas trouvée) ; elle est
+          désormais toujours visible dans la colonne, au-dessus des volets. */}
+      <div class="choix-panneau bascule-loin-colonne">
+      <label class="bascule-loin" data-maj="bascule-loin" data-maj-attributs hidden={vue === 'carte' || !(loinTous > 0 || avecLoin)}>
+        <input type="checkbox" name="loin" value="1" checked={loinDurable}><Fragment set:html={picto('plus_loin')} /><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">({loinTous})</span></span></label></div>
       <details class="panneau-groupe pli" id="pli-format" open={format !== profil.format || undefined}>
         <summary class="panneau-titre-groupe"><span class="avec-picto"><Fragment set:html={picto('visio')} />{t('menu.g_format')}</span><span class="pli-valeur" data-pli-valeur>{format !== profil.format ? t('agenda.format.' + format) : ''}</span></summary>
         <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_format')}</legend>
           {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label data-format-choix={f}><input type="radio" name="format" value={f} checked={format === f}><span>{t('agenda.format.' + f)}</span></label>)}
         </fieldset>
       </details>
-      <details class="panneau-groupe pli" id="pli-options" open={gratuit || loinDurable || undefined}>
+      <details class="panneau-groupe pli" id="pli-options" open={gratuit || undefined}>
         <summary class="panneau-titre-groupe"><span>{t('menu.g_options')}</span><span class="pli-valeur" data-pli-valeur></span></summary>
         <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_options')}</legend>
           <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}><span>{t('agenda.gratuit_seulement')}</span></label>
-          {/* Passe 3 à l'aveugle (P3-07) : la case était un lien qui imitait une case à cocher (Espace sans effet). C'est un vrai
-              champ du formulaire : Espace la coche, Entrée aussi (avis.js), et sans JavaScript « Appliquer » l'envoie. */}
-          <label class="bascule-loin" data-maj="bascule-loin" data-maj-attributs hidden={vue === 'carte' || !(loinTous > 0 || avecLoin)}>
-            <input type="checkbox" name="loin" value="1" checked={loinDurable}><Fragment set:html={picto('plus_loin')} /><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">({loinTous})</span></span></label>
         </fieldset>
       </details>
       <button class="bouton discret sans-js" type="submit">{t('nav.appliquer')}</button>

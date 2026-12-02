@@ -341,3 +341,6 @@ html:not(.js) .titre-deplier .plus { display: none; }
 /* P4-21 (passe 4, 02/12/2026) : le bouton « haut de page », fixé en bas à droite, recouvrait l'entrée .ics du menu « Ajouter à
    mon agenda ». Tant qu'un de ces menus est ouvert, il s'efface (il revient à la fermeture). */
 body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: none; }
+/* P5-18 (passe 5) : à 390 px, « Enregistr » et « ettre dans mon agenda » se chevauchaient dans les masqués : sous 420 px,
+   les boutons d'une fiche passent à la ligne au lieu d'être tronqués. */
+@media (max-width: 420px) { .js .evt .avis { flex-wrap: wrap; } }

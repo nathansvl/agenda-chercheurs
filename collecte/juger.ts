@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { construireSujet, sujetDansTitreOuEtiquettes, classer, chargerDonnees, similarite, cleSujet, cleJugement, contexteDisciplines, MODELE_SENS, type Evenement, type Donnees, type Sujet } from '../src/lib/tri';
+import { construireSujet, sujetDansTitreOuEtiquettes, normaliser, motTropGeneral, classer, chargerDonnees, similarite, cleSujet, cleJugement, contexteDisciplines, MODELE_SENS, type Evenement, type Donnees, type Sujet } from '../src/lib/tri';
 import { instantane } from '../src/lib/instantane';
 import { profilVide, TYPES } from '../src/lib/profil';
 
@@ -47,8 +47,20 @@ export function candidats(d: Donnees, s0: SujetAJuger, n: number, r = 150) {
   // P4-02 (passe 4, 02/12/2026) : tout événement dont le titre ou les étiquettes contiennent le sujet (ou un équivalent, ou
   // un terme proche) en entier est candidat, quels que soient son rang par le sens et la décision des règles.
   const parTexte = s.domaine ? [] : d.prep.filter(x => sujetDansTitreOuEtiquettes(s, x.champs)).map(x => x.e.id).sort((a, b) => sim.get(b)! - sim.get(a)!).slice(0, r);
-  return [...new Set([...parSens, ...parTri, ...parTexte])].sort((a, b) => sim.get(b)! - sim.get(a)!);
+  // P5-01 (passe 5, 02/12/2026) : le séminaire POENA « violences de genre et féminismes » (rang 134 par le sens pour
+  // « histoire des femmes et du genre ») et « Les États-Unis à l'épreuve du trumpisme » (rang 86 pour « droit américain »)
+  // n'étaient jamais jugés : ni dans les 50 plus proches, ni trouvés en entier par les mots. Est aussi candidat un événement
+  // parmi les PROCHES_RANG plus proches dont le titre contient un mot porteur du sujet ou d'un de ses équivalents (hors nom
+  // de discipline et mots trop généraux), au plus r.
+  const PROCHES_RANG = 200;
+  const parId = new Map(d.prep.map(x => [x.e.id, x]));
+  const mots = new Set((s.domaine ? [] : [s0.texte, ...s0.expansions]).flatMap(t => normaliser(t).split(' ')).filter(m => m.length >= 5 && !TETES.has(m) && !motTropGeneral(m)));
+  const parMot = mots.size ? parSens0(PROCHES_RANG).filter(id => { const x = parId.get(id)!; const t = ` ${x.champs.titre} `; return [...mots].some(m => t.includes(` ${m} `)); }).slice(0, r) : [];
+  return [...new Set([...parSens, ...parTri, ...parTexte, ...parMot])].sort((a, b) => sim.get(b)! - sim.get(a)!);
+  function parSens0(k: number) { return s.vec ? d.prep.map(x => x.e.id).sort((a, b) => sim.get(b)! - sim.get(a)!).slice(0, k) : []; }
 }
+// Noms de discipline : « droit des États-Unis » rapproche par « États-Unis », pas par « droit ».
+const TETES = new Set(['droit', 'droits', 'histoire', 'sociologie', 'philosophie', 'anthropologie', 'history', 'sociology', 'philosophy', 'anthropology', 'recht', 'rechts', 'derecho', 'diritto', 'storia', 'geschichte', 'historia', 'studies', 'etudes', 'sciences', 'science']);
 /** Données du tri tirées de l'instantané seul (aucune lecture dans Neon : client factice). */
 export async function donneesInstantane() {
   const vide = { query: async () => ({ rows: [], rowCount: 0 }) } as unknown as pg.PoolClient;

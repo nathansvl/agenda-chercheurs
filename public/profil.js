@@ -370,6 +370,8 @@
         var cle = (zeros.length === 1 ? 'veille_1' : 'veille_n') + (T.jour_mail ? '' : '_sans_mail');
         var p0 = el('p', 'etq-aide-texte'); p0.appendChild(el('strong', '', zeros.join(', ') + (T.deux_points || ' : ')));
         p0.appendChild(document.createTextNode(fmt(T[cle] || '', { jour: T.jour_mail || '' }))); aides.appendChild(p0);
+        // P5-04 (passe 5) : la dernière intervention connue de chaque personne à 0, quand l'agenda en a une.
+        zeros.forEach(function (v) { var c = comptes[norm(v)]; if (!c || !c.derniere || !T.nom_derniere) return; var pd = el('p', 'etq-aide-texte'); pd.appendChild(el('strong', '', v + (T.deux_points || ' : '))); pd.appendChild(document.createTextNode(fmt(T.nom_derniere, { x: c.derniere }))); aides.appendChild(pd); });
         return;
       }
       if (genre !== 'sujets') return;
@@ -408,6 +410,7 @@
         // sujets ; le total à venir ne vient qu'en précision, quand il est plus grand.
         var enTout = c.avenir > (c.liste || 0) && T.nom_avenir_tout ? ' (' + fmt(T.nom_avenir_tout, { n: c.avenir }) + ')' : '';
         span.textContent = c.vague ? T.nom_vague
+          : typeof c.liste === 'number' && !c.liste && c.avenir && T.nom_hors_trajet ? fmt(T.nom_hors_trajet, { n: c.avenir })
           : typeof c.liste === 'number' && (c.liste || c.avenir) ? (c.liste ? fmt(T.liste, { n: c.liste }) : T.zero_court) + enTout
           : c.avenir ? fmt(T.nom_avenir, { n: c.avenir }) : c.mentions && T.nom_cite ? fmt(T.nom_cite, { n: c.mentions }) : c.passes ? fmt(T.nom_passe, { n: c.passes }) : T.nom_inconnu;
         if (c.vague) { span.classList.add('zero'); li.classList.add('zero'); }
@@ -580,6 +583,12 @@
         var b = choixLieu.querySelector('button'); if (b) b.focus();
       }, true);
       depart.addEventListener('blur', function () { clearTimeout(tmL); chercher(); });
+      // P5-11 (passe 5, 02/12/2026) : en revenant sur l'écran du trajet, la nouvelle saisie s'ajoutait à l'ancienne
+      // (« LyonLyon », « ClermontClermontClermont », « Saint-Étienne (Loire)Saint-Étienne ») puis « lieu introuvable ». Un
+      // champ prérempli est sélectionné en entier quand on y entre : ce qu'on tape le remplace.
+      var selectionner = function () { if (depart.value) setTimeout(function () { if (document.activeElement === depart) depart.select(); }, 0); };
+      depart.addEventListener('focus', selectionner);
+      depart.addEventListener('mouseup', function (e) { if (depart.selectionStart === 0 && depart.selectionEnd === depart.value.length) e.preventDefault(); });
       depart.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter') return;
         e.preventDefault(); clearTimeout(tmL); chercher();
@@ -612,6 +621,7 @@
       if (champs.suivies) corps.suivies = champs.suivies.valeurs();
       if (champs.discipline) corps.disciplines = champs.discipline.valeurs();
       ['transport', 'temps_max', 'temps_exception', 'format'].forEach(function (k) { if (fd.has(k)) corps[k] = fd.get(k); });
+      if (corps.temps_max && corps.temps_exception && Number(corps.temps_exception) < Number(corps.temps_max)) corps.temps_exception = corps.temps_max;
       if (form.querySelector('[name=types_presents]')) corps.types = fd.getAll('types');
       if (coord) { corps.lat = coord.lat; corps.lon = coord.lon; }
       if (ctrl) ctrl.abort();
@@ -727,3 +737,19 @@
     form.addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(tm); envoyer(); });
   });
 })();
+
+// P5-13 (passe 5, 02/12/2026) : après le passage du trajet habituel à 3 h ou 5 h, le trajet exceptionnel restait à 2 h ou 3 h,
+// donc plus court, sans avertissement (5 testeurs). Il suit tout de suite : jamais moins que le trajet habituel.
+document.addEventListener('change', function (e) {
+  var t = e.target;
+  if (!t || t.name !== 'temps_max' || !t.form) return;
+  var ex = t.form.elements.namedItem('temps_exception');
+  if (!ex || !('value' in ex)) return;
+  if (Number(ex.value) >= Number(t.value)) return;
+  // Liste déroulante (réglages) ou boutons radio (variante de l'accueil).
+  var choix = ex.options ? Array.prototype.slice.call(ex.options) : Array.prototype.slice.call(ex);
+  var opt = choix.filter(function (o) { return Number(o.value) >= Number(t.value); }).sort(function (a, b) { return a.value - b.value; })[0];
+  if (!opt) return;
+  if (ex.options) ex.value = opt.value; else opt.checked = true;
+  (ex.options ? ex : opt).dispatchEvent(new Event('change', { bubbles: true }));
+});

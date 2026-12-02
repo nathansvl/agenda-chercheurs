@@ -297,3 +297,19 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 .barre-liste .recherche-agenda input { padding-inline-start: 40px; }
 .panneau-nav a { gap: 10px; }
 .panneau-nav .ico-vide { flex: none; inline-size: 16px; }
+
+/* P5-05 (passe 5) : case des lointains hors des volets, toujours visible ; lien des lointains aussi en tête de liste. */
+.bascule-loin-colonne { margin: 0; }
+.bascule-loin-colonne .bascule-loin { margin: 0; font-weight: 600; }
+.plus-loin-tete { margin-block: 0 16px; }
+/* P5-07 : recommander par mail, avec l'adresse du collègue. */
+.recommander-mail { margin-block: 8px 0; }
+.recommander-mail > summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
+.recommander-mail > summary::-webkit-details-marker { display: none; }
+.recommander-corps { display: flex; flex-direction: column; gap: 8px; margin-block-start: 8px; max-inline-size: 420px; }
+.recommander-champ { display: flex; flex-direction: column; gap: 4px; font: 500 .875rem/1.3 var(--sans); }
+.recommander-champ input { font: inherit; padding: 8px 10px; border: 1.5px solid var(--encre); border-radius: 0; background: var(--papier); color: var(--encre); min-inline-size: 0; }
+.recommander-liens { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.proposition-note { display: block; margin-block-start: 4px; font: 400 .8125rem/1.35 var(--sans); color: var(--gris); }
+.recherche-themes { display: flex; align-items: flex-start; gap: 8px; }
+.recherche-themes .fermer-bandeau { margin-inline-start: auto; flex: none; min-inline-size: 32px; min-block-size: 32px; padding: 4px; }

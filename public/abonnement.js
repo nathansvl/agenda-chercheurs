@@ -89,6 +89,7 @@ document.addEventListener('change', function (ev) {
   var f = ev.target.closest && ev.target.closest('[data-cal-contenu]');
   if (!f) return;
   var bloc = f.closest('.ajout-cal'); var tout = ev.target.value === 'tout';
+  try { localStorage.setItem('aa_cal_contenu', tout ? 'tout' : 'choix'); } catch (e) {}
   var intro = bloc.querySelector('.ajout-cal-intro');
   if (intro) intro.textContent = intro.getAttribute(tout ? 'data-intro-tout' : 'data-intro-choix') || intro.textContent;
   bloc.querySelectorAll('[data-choix][data-tout]').forEach(function (x) {
@@ -104,3 +105,19 @@ document.addEventListener('toggle', function (ev) {
   var p = d.querySelector('.ajout-cal-panneau');
   if (p) requestAnimationFrame(function () { p.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
 }, true);
+
+// P5-20 (passe 5) : « tout ton agenda » était oublié d'une visite à l'autre (l'adresse perdait ?tout=1). Le choix est gardé
+// sur l'appareil et réappliqué à chaque bloc d'abonnement affiché, y compris celui que la page remplit après création.
+function appliquerContenuGarde(racine) {
+  var v = null; try { v = localStorage.getItem('aa_cal_contenu'); } catch (e) {}
+  if (v !== 'tout') return;
+  (racine || document).querySelectorAll('[data-cal-contenu] input[value="tout"]').forEach(function (r) {
+    if (r.checked) return; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+function suivreContenuGarde() {
+  appliquerContenuGarde();
+  new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.querySelectorAll) appliquerContenuGarde(n); }); }); })
+    .observe(document.body, { childList: true, subtree: true });
+}
+if (document.body) suivreContenuGarde(); else document.addEventListener('DOMContentLoaded', suivreContenuGarde);

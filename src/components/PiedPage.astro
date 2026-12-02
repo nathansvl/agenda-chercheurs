@@ -107,11 +107,26 @@ const { t, langue, user } = Astro.locals;
             fenêtre de mail ne s'ouvre, une phrase le dit (partage.js).
             P4-13 (passe 4, 02/12/2026) : avant le mailto, une phrase dit que le logiciel de mail va s'ouvrir et que rien ne part
             sans la personne ; la copie du lien a un vrai repli (champ sélectionné) et jamais de « Ctrl+C » au doigt. */}
-        <a href={`mailto:?subject=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`} class="bouton discret"
-          data-partage-mail data-objet={t('partage.objet')} data-texte={t('partage.texte', { url: Astro.url.origin })} data-repli={t('p4b.mail_repli')}
-          data-repli-texte={t('p4b.mail_repli_texte')} data-avant={t('p4b.mail_avant')}><Fragment set:html={picto('partager')} />{t('partage.recommander_mail')}</a>
         <span class="partage-etat" role="status" aria-live="polite" data-partage-etat></span>
       </p>
+      {/* P5-07 (passe 5, 02/12/2026) : sept testeurs sur dix n'ont pas pu écrire à un collègue (« Par mail » ouvrait un logiciel
+          de mail absent, sans champ pour l'adresse). Un champ pour l'adresse du collègue, puis trois façons d'écrire : Gmail,
+          Outlook sur le web, ou le logiciel de mail de l'appareil ; le message est prérempli, rien ne part sans la personne et
+          l'adresse ne quitte pas la page (partage.js complète les liens). */}
+      <details class="recommander-mail">
+        <summary class="bouton discret"><Fragment set:html={picto('partager')} />{t('partage.recommander_mail')}</summary>
+        <div class="recommander-corps">
+          <label class="recommander-champ"><span>{t('p5.mail_collegue')}</span>
+            <input type="email" inputmode="email" autocomplete="off" spellcheck="false" data-recommander-a placeholder={t('p5.mail_exemple')}></label>
+          <p class="recommander-liens">
+            <a class="bouton discret" target="_blank" rel="noopener" data-recommander-lien="gmail" href={`https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`}>{t('p5.mail_gmail')}</a>
+            <a class="bouton discret" target="_blank" rel="noopener" data-recommander-lien="outlook" href={`https://outlook.live.com/mail/0/deeplink/compose?subject=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`}>{t('p5.mail_outlook')}</a>
+            <a class="bouton discret" data-recommander-lien="mailto" href={`mailto:?subject=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`}
+              data-partage-mail data-objet={t('partage.objet')} data-texte={t('partage.texte', { url: Astro.url.origin })} data-repli={t('p4b.mail_repli')}
+              data-repli-texte={t('p4b.mail_repli_texte')} data-avant={t('p4b.mail_avant')}>{t('p5.mail_logiciel')}</a>
+          </p>
+        </div>
+      </details>
     </section>
   </div>
   {!RELUES.includes(langue) && <p class="note">{t('pied.traduction_auto')} <a href="/retours">{t('pied.signaler_erreur')}</a></p>}

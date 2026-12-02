@@ -19,7 +19,7 @@ import '../styles/profil.css';
 type Section = 'bienvenue' | 'sujets' | 'trajet' | 'mail' | 'compte';
 interface Props {
   profil: Profil | null; action: string; section: Section;
-  comptes?: { sujets: Record<string, CompteSujet>; voisins: Record<string, { terme: string; liste: number; loin: number }[]>; noms: Record<string, { vague: boolean; avenir: number; passes: number; liste?: number }> };
+  comptes?: { sujets: Record<string, CompteSujet>; voisins: Record<string, { terme: string; liste: number; loin: number }[]>; noms: Record<string, { vague: boolean; avenir: number; passes: number; liste?: number; derniere?: string }> };
   enregistre?: boolean; lieuRamene?: string;
   /** MO8 : le résultat d'un enregistrement qui apparaît plus bas (les ponts) est annoncé près du bouton, avec un lien qui y mène. */
   suite?: { href: string; texte: string };
@@ -55,10 +55,13 @@ const detailNom = (n: string) => {
   // P4-05 (passe 4, 02/12/2026) : le premier nombre est celui de la liste de l'agenda (même calcul que la colonne), avec le
   // libellé des sujets ; le total à venir ne vient qu'en précision, quand il est plus grand.
   const enTout = c.avenir > (c.liste ?? 0) ? ` (${t('p4b.nom_avenir_tout', { n: c.avenir })})` : '';
-  if (typeof c.liste === 'number' && (c.liste || c.avenir)) return (c.liste ? t('compte.liste', { n: c.liste }) : t('compte.zero_court')) + enTout;
+  // P5-04 (passe 5) : « 0 pour l'instant (1 à venir en tout) » était incompréhensible : ses interventions sont au-delà du trajet.
+  if (typeof c.liste === 'number' && !c.liste && c.avenir) return t('p5.nom_hors_trajet', { n: c.avenir });
+  if (typeof c.liste === 'number' && c.liste) return t('compte.liste', { n: c.liste }) + enTout;
   if (c.avenir) return t('compte.nom_avenir', { n: c.avenir });
-  // P4-10 (passe 4, 02/12/2026) : une personne sans intervention connue dit ce qui est surveillé et comment on est prévenu.
-  return (c.passes ? t('compte.nom_passe', { n: c.passes }) : t('compte.nom_inconnu')) + '. ' + phraseVeille(t, langue, p);
+  // P4-10 (passe 4, 02/12/2026) : une personne sans intervention connue dit ce qui est surveillé et comment on est prévenu ;
+  // P5-04 : avec sa dernière intervention connue quand l'agenda en a une.
+  return (c.passes ? t('compte.nom_passe', { n: c.passes }) : t('compte.nom_inconnu')) + '. ' + (c.derniere ? t('p5.nom_derniere', { x: c.derniere }) + ' ' : '') + phraseVeille(t, langue, p);
 };
 const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.enregistrer_' + section);
 ---

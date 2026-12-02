@@ -1,0 +1,16 @@
+{
+ "p5.semaine": "Nei prossimi 7 giorni",
+ "p5.coeur_titre": "Lontano, ma al centro dei tuoi temi",
+ "p5.coeur_intro": "Oltre il tuo tragitto abituale ({h}), ma al centro dei tuoi temi.",
+ "p5.nom_hors_trajet": "{n} in arrivo, oltre il tuo tragitto",
+ "p5.nom_derniere": "Ultimo intervento noto: {x}.",
+ "p5.mail_collegue": "Indirizzo del tuo collega",
+ "p5.mail_exemple": "nome.cognome@universita.it",
+ "p5.mail_gmail": "Scrivi con Gmail",
+ "p5.mail_outlook": "Scrivi con Outlook",
+ "p5.mail_logiciel": "La mia posta",
+ "p5.proposer_ailleurs": "Ancora niente in agenda: lo cercheremo anche in altre fonti.",
+ "p5.etape": "Schermata {n}",
+ "p5.exceptionnel_personne": "Tragitto eccezionale: {duree}, intervento di {nom}",
+ "p5.fermer": "Chiudi"
+}

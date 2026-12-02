@@ -1,0 +1,16 @@
+{
+ "p5.semaine": "Dans les 7 prochains jours",
+ "p5.coeur_titre": "Loin mais au cœur de tes sujets",
+ "p5.coeur_intro": "Au-delà de ton trajet habituel ({h}), mais en plein dans tes sujets.",
+ "p5.nom_hors_trajet": "{n} à venir, au-delà de ton trajet",
+ "p5.nom_derniere": "Dernière intervention connue : {x}.",
+ "p5.mail_collegue": "Adresse de ton collègue",
+ "p5.mail_exemple": "prenom.nom@universite.fr",
+ "p5.mail_gmail": "Écrire avec Gmail",
+ "p5.mail_outlook": "Écrire avec Outlook",
+ "p5.mail_logiciel": "Ma messagerie",
+ "p5.proposer_ailleurs": "Rien pour l'instant dans l'agenda : on le cherchera aussi dans d'autres sources.",
+ "p5.etape": "Écran {n}",
+ "p5.exceptionnel_personne": "Trajet exceptionnel : {duree}, intervention de {nom}",
+ "p5.fermer": "Fermer"
+}

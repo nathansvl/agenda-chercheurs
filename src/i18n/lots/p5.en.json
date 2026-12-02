@@ -1,0 +1,16 @@
+{
+ "p5.semaine": "In the next 7 days",
+ "p5.coeur_titre": "Far away, but right on your topics",
+ "p5.coeur_intro": "Beyond your usual travel time ({h}), but right on your topics.",
+ "p5.nom_hors_trajet": "{n} upcoming, beyond your travel time",
+ "p5.nom_derniere": "Last known talk: {x}.",
+ "p5.mail_collegue": "Your colleague's address",
+ "p5.mail_exemple": "first.last@university.edu",
+ "p5.mail_gmail": "Write with Gmail",
+ "p5.mail_outlook": "Write with Outlook",
+ "p5.mail_logiciel": "My email app",
+ "p5.proposer_ailleurs": "Nothing in the agenda yet: we will also look for it in other sources.",
+ "p5.etape": "Screen {n}",
+ "p5.exceptionnel_personne": "Exceptional trip: {duree}, talk by {nom}",
+ "p5.fermer": "Close"
+}

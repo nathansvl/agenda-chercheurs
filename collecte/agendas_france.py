@@ -288,7 +288,14 @@ def liens(texte, base, motif):
     """Adresses de fiches dans une page HTML ou un flux RSS, dans l'ordre, sans doublon."""
     vus, out = set(), []
     # Flux RSS (<link>), plan du site (<loc>), page HTML (href), API WordPress (« "link": "..." »).
-    bruts = (re.findall(r'<link>\s*([^<\s]+)\s*</link>', texte) + re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', texte)
+    # P5-03 (passe 5, 02/12/2026) : le plan du site du LAS (EHESS) donne ses fiches des plus anciennes aux plus récentes ;
+    # les 40 premières ouvertes étaient toutes passées (0 gardée sur 40). Un plan du site avec <lastmod> est lu du plus
+    # récemment modifié au plus ancien.
+    locs = re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', texte)
+    if '<lastmod>' in texte:
+        paires = [(m.group(1), (re.search(r'<lastmod>\s*([^<\s]+)', bloc) or re.match('()', '')).group(1)) for bloc in re.findall(r'(?s)<url>(.*?)</url>', texte) for m in [re.search(r'<loc>\s*([^<\s]+)\s*</loc>', bloc)] if m]
+        if paires: locs = [u for u, _ in sorted(paires, key=lambda p: p[1], reverse=True)] + [u for u in locs if u not in {x for x, _ in paires}]
+    bruts = (re.findall(r'<link>\s*([^<\s]+)\s*</link>', texte) + locs
              # 01/12/2026 : liens entre apostrophes aussi (href='…', IHTP, Modern Events Calendar).
              + re.findall(r'(?i)href="([^"#]+)"', texte) + re.findall(r"(?i)href='([^'#]+)'", texte) + [x.replace('\\/', '/') for x in re.findall(r'"link"\s*:\s*"([^"]+)"', texte)])
     for u in bruts:
