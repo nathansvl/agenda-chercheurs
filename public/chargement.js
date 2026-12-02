@@ -9,10 +9,13 @@
   barre.setAttribute('aria-hidden', 'true');
   barre.appendChild(document.createElement('span'));
   var tm = null, parNavigation = false;
-  function montrer(nav) {
+  function montrer(nav, tout) {
     if (nav) parNavigation = true;
-    if (tm || barre.classList.contains('active')) return;
-    tm = setTimeout(function () { tm = null; if (!barre.isConnected) document.body.appendChild(barre); barre.classList.add('active'); }, 150);
+    if (barre.classList.contains('active')) return;
+    var poser = function () { tm = null; if (!barre.isConnected) document.body.appendChild(barre); barre.classList.add('active'); };
+    // 03/12/2026 : un onglet de vue (Liste, Calendrier) montre la barre dès le clic (avis.js), sans le délai de 150 ms.
+    if (tout) { clearTimeout(tm); poser(); return; }
+    if (!tm) tm = setTimeout(poser, 150);
   }
   function cacher(nav) {
     if (nav) parNavigation = false;
@@ -34,6 +37,7 @@
   addEventListener('pageshow', function () { cacher(true); });
   // Zones chargées sur place : la barre suit aria-busy.
   var occupe = function () { return !!document.querySelector('main [aria-busy="true"], main[aria-busy="true"]'); };
+  window.AuxChargement = { montrer: function () { montrer(false, true); } };
   new MutationObserver(function () { if (occupe()) montrer(false); else cacher(false); })
     .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
 })();

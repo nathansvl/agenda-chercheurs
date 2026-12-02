@@ -474,6 +474,8 @@ footer.pied .partage .bouton .ico { inline-size: 16px; block-size: 16px; }
 .barre-chargement { position: fixed; inset: 0 0 auto 0; block-size: 3px; z-index: 9999; pointer-events: none; opacity: 0; overflow: hidden; transition: opacity .15s linear; }
 .barre-chargement > span { display: block; inline-size: 40%; block-size: 100%; background: var(--encre); transform: translateX(-100%); }
 .barre-chargement.active { opacity: 1; }
+/* 03/12/2026 : pendant un changement de vue de l'agenda (avis.js), le curseur dit que la page arrive. */
+html.vue-en-cours, html.vue-en-cours a { cursor: progress; }
 .barre-chargement.active > span { animation: barre-chargement 1.1s cubic-bezier(.3, 0, .2, 1) infinite; }
 @keyframes barre-chargement { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { .barre-chargement.active > span { animation: none; inline-size: 100%; transform: none; } }

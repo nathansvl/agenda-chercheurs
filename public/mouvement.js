@@ -138,7 +138,9 @@
     if (barreN) return;
     clearTimeout(barreMin);
     if (barre.hidden) return;
-    const a = M.reduit() ? null : barre.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    // 03/12/2026 : le fondu part de l'opacité réelle. La règle de la barre P8-08 (da6.css) laisse celle-ci à 0 ; un fondu
+    // qui partait de 1 la faisait surgir 200 ms à la fin de chaque chargement de l'agenda.
+    const a = M.reduit() ? null : barre.animate([{ opacity: getComputedStyle(barre).opacity }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
     const fin = () => { if (!barreN) { barre.hidden = true; barre.getAnimations().forEach(x => x.cancel()); } };
     if (a) a.onfinish = fin; else fin();
   }

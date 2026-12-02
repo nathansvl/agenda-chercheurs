@@ -446,10 +446,32 @@
     const fin = () => vieux.remove();
     if (a) { a.onfinish = fin; a.oncancel = fin; } else fin();
   }
+  // 03/12/2026 (« quand je clique sur Calendrier il ne se passe rien », puis « ça mettait juste beaucoup de temps à
+  // répondre ») : changer de vue recalcule tout l'agenda (0,4 à 0,6 s de serveur à chaud, 0,7 à 1,1 Mo de page). La page de
+  // l'autre vue part dès le survol, le focus ou l'appui sur son onglet, et le clic la reprend si elle date de moins de 10 s ;
+  // tout autre clic ou envoi de formulaire l'oublie (les données ont pu changer).
+  let prech = null;
+  const lireReponse = (r) => r.text().then((texte) => ({ ok: r.ok, url: r.url, texte }));
+  function precharger(a) {
+    const url = new URL(a.getAttribute('href'), location.href).toString();
+    if (a.getAttribute('aria-current') === 'page' || (prech && prech.url === url && Date.now() - prech.t < 10000)) return;
+    const p = fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } }).then(lireReponse);
+    p.catch(() => {});
+    prech = { url, t: Date.now(), p };
+  }
+  for (const type of ['pointerenter', 'pointerdown', 'focusin']) document.addEventListener(type, (ev) => {
+    const a = ev.target && ev.target.closest && ev.target.closest('.vues a[data-nav-agenda]');
+    if (a) precharger(a);
+  }, true);
+  document.addEventListener('click', (ev) => { if (!(ev.target && ev.target.closest && ev.target.closest('.vues a[data-nav-agenda]'))) prech = null; }, true);
+  document.addEventListener('submit', () => { prech = null; }, true);
   async function charger(url, pousser, opts) {
     opts = opts || {};
     if (controleur) controleur.abort();
     controleur = new AbortController();
+    const signal = controleur.signal;
+    const pre = prech && prech.url === url && Date.now() - prech.t < 10000 ? prech.p : null;
+    prech = null;
     const zone = document.getElementById('resultats');
     const memeVue = vueDe(url) === vueDe(location.href) && !opts.mois;
     // Une autre vue s'estompe tout de suite ; un filtre ou un mois ne s'estompe que si la réponse tarde (200 ms).
@@ -466,9 +488,10 @@
     const barre = !opts.silencieux && window.AuxBarre ? window.AuxBarre : null;
     if (barre) barre.debut();
     try {
-      const r = await fetch(url, { signal: controleur.signal, credentials: 'same-origin', headers: { Accept: 'text/html' } });
+      const r = pre ? await pre : await fetch(url, { signal, credentials: 'same-origin', headers: { Accept: 'text/html' } }).then(lireReponse);
+      if (signal.aborted) return;
       if (!r.ok || new URL(r.url).pathname !== '/agenda') throw new Error('page');
-      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const doc = new DOMParser().parseFromString(r.texte, 'text/html');
       // Réponse arrivée : plus de squelette à venir pour cette recherche.
       clearTimeout(estompe);
       let resultatsChanges = false;
@@ -551,6 +574,7 @@
       if (e && e.name === 'AbortError') return;
       location.href = url;
     } finally {
+      if (!signal.aborted) document.documentElement.classList.remove('vue-en-cours');
       clearTimeout(estompe);
       zone && zone.removeAttribute('aria-busy');
       if (finYeux) finYeux();
@@ -728,6 +752,14 @@
       const actif = a.getAttribute('aria-current') === 'true';
       for (const x of document.querySelectorAll('.lien-ecartes, .lien-enregistres')) x.removeAttribute('aria-current');
       if (!actif) a.setAttribute('aria-current', 'true');
+    }
+    // 03/12/2026 : un onglet de vue répond au clic même, sans attendre la page : il passe actif, la barre du haut part tout
+    // de suite (pas après 150 ms) et le curseur dit que ça charge. La réponse du serveur remet ensuite l'état exact.
+    if (a.closest('.vues')) {
+      for (const x of document.querySelectorAll('.vues a[aria-current]')) x.removeAttribute('aria-current');
+      a.setAttribute('aria-current', 'page');
+      document.documentElement.classList.add('vue-en-cours');
+      if (window.AuxChargement) window.AuxChargement.montrer();
     }
     charger(new URL(a.getAttribute('href'), location.href).toString(), true, versLoin ? { versLoin: true, depuisLien } : undefined);
   });
