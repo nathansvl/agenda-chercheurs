@@ -1,0 +1,15 @@
+{
+ "p9.ajout_sujet": "Tema que añadir",
+ "p9.ajout_personne": "Nombre de la persona a seguir",
+ "p9.de_ton_labo": "Organizado por tu laboratorio ({labo}).",
+ "p9.labo_titre": "De tu laboratorio",
+ "p9.labo_intro": "Los próximos eventos de tu laboratorio, aunque no traten tus temas.",
+ "p9.nom_aujourdhui": "Interviene hoy (ya empezó). Nada más por ahora.",
+ "p9.nom_hors_liste": "{n} próximos, quitados de tu lista con « Ocultar » o por una palabra que evitar.",
+ "p9.depuis_mail": "Desde tu correo",
+ "p9.depuis_mail_intro": "Este evento no está en tu lista actual (más allá de tu trayecto o fuera de tus filtros): aquí está.",
+ "p9.mail_passe": "El evento de tu correo ya pasó o ya no está anunciado.",
+ "p9.demain": "mañana",
+ "p9.mail_avec": "Con {nom}, a quien sigues.",
+ "p9.mail_enregistre": "Lo guardaste."
+}

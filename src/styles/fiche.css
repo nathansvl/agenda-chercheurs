@@ -51,14 +51,14 @@ svg.externe { display: inline-block; inline-size: .55em; block-size: .55em; marg
 
 /* F10 : un nom d'intervenant se suit d'un geste */
 form.qui { margin: 0; font-weight: 600; line-height: 1.6; }
-.nom-suivre { font: inherit; color: var(--encre); background: none; border: 0; padding: 0; margin: 0 4px 0 0; cursor: pointer;
+.nom-suivre { font: inherit; color: var(--encre); background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
   text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 .nom-suivre:hover { text-decoration-style: solid; }
 .nom-suivre .nom-texte { text-decoration: inherit; }
 /* T6 et I6 (panel UX) : « Suivre » en bas de casse au corps du texte, avec le « + » de l'ajout ; « Suivi » garde la silhouette
    et prend l'aplat d'encre de tous les boutons pressés (C5 : plus le vert du séminaire). */
 .nom-suivre .pastille .ico { inline-size: 1em; block-size: 1em; margin-inline-end: 4px; }
-.nom-suivre .pastille { display: inline-flex; align-items: center; margin-inline: 6px 0; padding: 2px 8px; font: 600 var(--c-3)/1.2 var(--sans); white-space: nowrap;
+.nom-suivre .pastille { display: inline-flex; align-items: center; margin-inline: 4px 0; padding: 2px 8px; font: 600 var(--c-3)/1.2 var(--sans); white-space: nowrap;
   border: 1.5px solid var(--encre); vertical-align: 1px; text-decoration: none; }
 .nom-suivre[aria-pressed="true"] .pastille { background: var(--encre); border-color: var(--encre); color: var(--papier); }
 .nom-suivre[aria-pressed="true"] .pastille .si-non, .nom-suivre:not([aria-pressed="true"]) .pastille .si-oui { display: none; }
@@ -154,7 +154,11 @@ details.question .qui-repond { margin: 8px 0 12px; }
 
 /* Corrections du test en personas (29/11/2026) */
 .evt .quoi, .evt .acces li, .evt .resume { overflow-wrap: anywhere; }
-.nom-et-suivre { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* P9-09 (passe 9) : un bloc par personne (nom, bouton, affiliation, virgule) ; 4 px entre le nom et son bouton, 20 px entre deux
+   blocs, pour qu'un « + Suivre » ne se lise plus comme celui du nom suivant. */
+.nom-et-suivre { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-inline-end: 20px; }
+.nom-et-suivre:last-child { margin-inline-end: 0; }
+.qui-suite { font-weight: 400; }
 .qui .nom-suivre { min-block-size: 44px; display: inline-flex; align-items: center; }
 .langue-evt { display: inline-block; margin-inline-start: 6px; padding: 1px 6px; border: 1.5px solid currentColor; font-size: var(--c-4); font-weight: 700; letter-spacing: .04em; }
 .partager-evt { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; min-block-size: 44px; }
@@ -366,3 +370,6 @@ body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: n
 /* P5-18 (passe 5) : à 390 px, « Enregistr » et « ettre dans mon agenda » se chevauchaient dans les masqués : sous 420 px,
    les boutons d'une fiche passent à la ligne au lieu d'être tronqués. */
 @media (max-width: 420px) { .js .evt .avis { flex-wrap: wrap; } .js .evt .avis button { min-inline-size: max-content; } }  /* I4 : aucun bouton écrasé à 320 px */
+
+/* P9-19 : fiche visée par un lien du mail, dépliée et marquée. */
+.evt.cible-mail { box-shadow: inset 4px 0 0 var(--encre); }

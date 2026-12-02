@@ -13,7 +13,7 @@
  "p8.invite_labo": "Add your lab to see its seminars first.",
  "p8.nom_hors_liste": "{n} upcoming, outside your list (travel or filters).",
  "p8.nom_derniere": "No upcoming talk. Last known: {x}.",
- "p8.nom_aucune": "No talk known yet: the agenda looks for one at every collection.",
+ "p8.nom_aucune": "No talk known yet. The agenda looks for this name every day in all the agendas it reads (listed on the Sources page) and in theses.fr defences.",
  "p8.loin_afficher_1": "Also show the event for you more than {h} away",
  "p8.loin_afficher_n": "Also show the {n} events for you more than {h} away",
  "p8.loin_masquer": "Stop showing the {n} events more than {h} away",

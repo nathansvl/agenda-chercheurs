@@ -58,6 +58,16 @@
     var ul = li && li.parentElement;
     if (ul && ul.nextElementSibling !== f) { var liste = document.querySelector('[data-ajout-propositions]'); ul.after(f); if (liste) f.after(liste); }
     f.dataset.depuis = b.dataset.genreAjout || '';
+    // P9-09 (passe 9, 03/12/2026) : « Follow someone » ouvrait le champ « Add a topic or a person », et « Lorraine Daston »
+    // puis Entrée l'ajoutait comme SUJET. Le champ dit maintenant ce qu'il fait ; ouvert depuis les personnes, il suit le nom
+    // tapé (avis.js), ouvert depuis les sujets, il l'ajoute aux sujets.
+    var champ = f.querySelector('input[name=sujet]'), lib = f.dataset.depuis === 'personne' ? f.dataset.tPersonne : f.dataset.tSujet;
+    if (champ && lib) {
+      champ.placeholder = lib; champ.setAttribute('aria-label', lib);
+      var sr = f.querySelector('label .sr'); if (sr) sr.textContent = lib;
+      var ok = f.querySelector('button[type=submit]'); if (ok) ok.setAttribute('aria-label', lib);
+      if (champ.value) { champ.value = ''; champ.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
     var ouvrir = f.hasAttribute('data-ferme');
     if (ouvrir) f.removeAttribute('data-ferme'); else f.setAttribute('data-ferme', '');
     b.setAttribute('aria-expanded', String(ouvrir));

@@ -538,6 +538,7 @@
         .then(function (j) {
           if (!j || !j.ok) throw new Error('enregistrement');
           echecs = 0;
+          if (!encore && form.__oublierAttente) form.__oublierAttente();
           Object.keys(champs).forEach(function (k) { champs[k].enregistre(); });
           if (form.__oublierDepart && departRetenu) form.__oublierDepart();
           form.__modifie = false; modifie = false;
@@ -573,7 +574,36 @@
       if (form.hasAttribute('data-suivre-exception')) fd.set('suivre_exception', '1');
       fd.set('_seq', String(Date.now()));
       try { navigator.sendBeacon('/api/profil-auto', fd); } catch (e) {}
+      garderAttente();
     });
+    // P9-08 (passe 9, 03/12/2026) : quatre testeurs ont quitté ou rechargé la page pendant « Enregistrement… » ; leur choix
+    // partait bien (sendBeacon), mais la page suivante s'affichait avant qu'il soit écrit : jour du mail revenu à lundi,
+    // ils l'ont cru perdu et l'ont refait. Les choix en attente (listes, boutons, cases) sont gardés dans l'onglet ; la page
+    // rouverte dans la minute les remet à l'écran et les renvoie, puis les oublie une fois enregistrés.
+    var cleAttente = 'aa-attente-' + (form.getAttribute('data-profil') || '') + '-' + (form.getAttribute('data-compte') || '');
+    function controlesSimples() { return [].slice.call(form.querySelectorAll('select[name], input[type=radio][name], input[type=checkbox][name]')).filter(function (x) { return !x.closest('.etq-saisie') && !x.disabled; }); }
+    function garderAttente() {
+      try { sessionStorage.setItem(cleAttente, JSON.stringify({ t: Date.now(), v: controlesSimples().map(function (x) { return [x.name, x.type === 'select-one' ? x.value : x.value, x.type === 'select-one' ? null : x.checked]; }) })); } catch (e) {}
+    }
+    function oublierAttente() { try { sessionStorage.removeItem(cleAttente); } catch (e) {} }
+    form.__oublierAttente = oublierAttente;
+    function reprendreAttente() {
+      var a = null; try { a = JSON.parse(sessionStorage.getItem(cleAttente) || 'null'); } catch (e) {}
+      if (!a || !a.v || Date.now() - a.t > 60000) { oublierAttente(); return; }
+      var change = false, ctl = controlesSimples();
+      a.v.forEach(function (x) {
+        ctl.forEach(function (c) {
+          if (c.name !== x[0]) return;
+          // Comparé à la valeur servie par la page (defaultSelected, defaultChecked), pas à l'affichage : au rechargement, le
+          // navigateur remet lui-même le choix à l'écran alors que la base ne l'a pas encore.
+          if (c.tagName === 'SELECT') {
+            var servi = [].slice.call(c.options).find(function (o) { return o.defaultSelected; });
+            if ((servi ? servi.value : c.options[0] && c.options[0].value) !== x[1]) { c.value = x[1]; change = true; }
+          } else if (c.value === x[1] && c.defaultChecked !== x[2]) { c.checked = x[2]; change = true; }
+        });
+      });
+      if (change) { marquer(); sauverPlus(true); } else oublierAttente();
+    }
     function marquer() { form.__modifie = true; if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
     form.__preparer = function () { Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); }); };
     function changement() { marquer(); majCompteurVide(); planifier(); sauverPlus(true); }
@@ -581,6 +611,7 @@
     // Une saisie retrouvée (rechargement, retour arrière) compte comme une modification non enregistrée.
     if (Object.keys(champs).some(function (k) { return champs[k].restaure; })) setTimeout(changement, 0);
     form.addEventListener('change', function (e) { if (!e.target.closest('.etq-saisie')) changement(); });
+    if (auto) reprendreAttente();
     form.addEventListener('input', function (e) { if (!e.target.closest('.etq-saisie') && e.target.type === 'text') marquer(); });
 
     // Point de départ : la commune retenue est confirmée tout de suite (F14).

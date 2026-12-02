@@ -10,7 +10,7 @@ import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions } from '../lib/profil';
 import { compterNoms } from '../lib/tri';
-import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, horsDAtteinte, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
+import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, horsDAtteinte, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
 import { sujetsRecherche } from '../lib/classement';
 import { dureeLisible } from '../lib/lieux';
@@ -227,7 +227,7 @@ const proches = base.filter(e => e.zone === 'proche');
 // Rubriques de la liste : une seule définition (rubriquesListe), reprise par les mesures de pertinence.
 // 02/12/2026 (jugement de pertinence, 036) : le corps (7 prochains jours, personnes suivies, mois) ne prend que les
 // événements pertinents ; les voisins ont leur rubrique, « Sujets voisins », tout en bas, par date.
-const { choixCoeur, semaine, suivies, principaux, coeur, echeances, ailleurs, sansLieu, choixCote, voisins: voisinsL, autres } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP, ordre);
+const { choixCoeur, semaine, suivies, principaux, coeur, echeances, ailleurs, sansLieu, labo: laboL, choixCote, voisins: voisinsL, autres } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP, ordre);
 const avecChoix = base.some(e => e.choix);
 // K2 (02/12/2026, choix de Nathan) : encart repliable en haut de la liste. Seulement les villes de la liste principale
 // (« Au cœur de tes sujets ») dans le trajet réglé ; un bouton par ville filtre la liste (second clic : tout) ; une ligne
@@ -279,6 +279,18 @@ const loin = evenements.filter(e => e.zone === 'loin' && !auCoeurLoin(e) && !app
 // avec un type actif) ; son nombre suit le sujet et le type, comme les autres compteurs.
 const loinTous = parType.filter(e => e.zone === 'loin' && !auCoeurLoin(e) && !appelMasque(e) && (!sujetFiltre || touche(sujetFiltre)(e))).length;
 const loinListe = base.filter(e => e.zone === 'loin' && !auCoeurLoin(e));
+// P9-19 (passe 9, 03/12/2026) : un lien du mail vers un événement absent de la liste (au-delà du trajet, filtré) ouvrait le haut
+// de l'agenda sans explication (Daston à Munich, 40 000 px plus bas pour P3). Le lien porte ?e=<id> : un événement qui n'est
+// pas dans la liste affichée vient en tête, dans « Depuis ton mail » ; un événement passé le dit. focus.js le déplie.
+const cibleId = (Astro.url.searchParams.get('e') ?? '').slice(0, 200);
+const rendus = new Set([...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu, ...laboL,
+  ...(avecLoin && loinListe.length > 0 ? loinListe : coeur), ...coteTous].map(e => e.id));
+let cible: Trie | null = null, cibleAbsente = false;
+if (cibleId && vue === 'liste' && !q && !rendus.has(cibleId)) {
+  const brut = donnees?.prep.find(x => x.e.id === cibleId)?.e;
+  const trie = tousEvenements.find(e => e.id === cibleId) ?? (brut && donnees ? trieBrut(donnees, profil, brut) : null);
+  if (trie && !horsDAtteinte(trie, ajd, hP * 60 + mP) && (trie.prochaine >= ajd || (trie.date_fin ?? '') >= ajd)) cible = trie; else cibleAbsente = true;
+}
 
 // Recherche complémentaire (019) : un sujet qui trouve moins de 3 événements (liste et « plus loin » comptés), et le domaine
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
@@ -449,7 +461,7 @@ const zeroNoms = lignesPersonnes.filter(x => x.n === 0).map(x => x.libelle);
 if (zeroNoms.length) {
   try {
     for (const x of await commeUtilisateur(user.id, c => compterNoms(c, zeroNoms))) {
-      pourquoiZero.set(x.nom, x.vague ? t('profil.nom_vague') : x.avenir > 0 ? t('p8.nom_hors_liste', { n: x.avenir })
+      pourquoiZero.set(x.nom, x.vague ? t('profil.nom_vague') : x.avenir > 0 && x.avenir === (x.aujourdhui ?? 0) ? t('p9.nom_aujourdhui') : x.avenir > 0 ? t('p9.nom_hors_liste', { n: x.avenir - (x.aujourdhui ?? 0) })
         : x.derniere ? t('p8.nom_derniere', { x: x.derniere }) : t('p8.nom_aucune'));
     }
   } catch (e) { console.error('personnes à 0 :', (e as Error).message); }
@@ -854,6 +866,14 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
             <a href={lienAgenda({ ordre: 'date' })} data-nav-agenda aria-current={ordre === 'date' ? 'true' : undefined}>{t('p7.par_date')}</a></p>
         )}
       </div>
+      {cible && (
+        <section class="mois section-cible" data-section-cible aria-labelledby="titre-cible">
+          <h2 id="titre-cible">{t('p9.depuis_mail')}</h2>
+          <p class="intro-voisins">{t('p9.depuis_mail_intro')}</p>
+          <ol class="frise"><Evenement e={cible} retour={retour} /></ol>
+        </section>
+      )}
+      {cibleAbsente && <p class="message" role="status">{t('p9.mail_passe')}</p>}
       {[...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu].length > 0 && (
         <h2 class="titre-bande" data-bande="coeur">{t('agenda.bande_coeur')}</h2>
       )}
@@ -880,7 +900,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <p class="message vide-sujet" role="status">{t(enRecherche.some(x => normaliser(x) === normaliser(sujetFiltre.libelle)) ? 'agenda.sujet_vide_recherche' : 'agenda.sujet_vide', { sujet: sujetFiltre.libelle })}
           {' '}<a href={lienSujet('')} data-nav-agenda>{t('agenda.sujet_vide_tous')}</a></p>
       )}
-      {!sujetFiltre && principaux.length === 0 && semaine.length === 0 && suivies.length === 0 && voisinsL.length === 0 && choixCoeur.length === 0 && choixCote.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
+      {!sujetFiltre && principaux.length === 0 && semaine.length === 0 && suivies.length === 0 && voisinsL.length === 0 && laboL.length === 0 && choixCoeur.length === 0 && choixCote.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
         <AgendaVide profil={profil} donnees={donnees} format={format} gratuit={gratuit} avecEcartes={avecEcartes} retour={retour} />
       )}
       {parMois(principaux).map(([k, liste]) => (
@@ -904,6 +924,14 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           {/* Tests à l'aveugle du 01/12/2026 (T2) : « Lieu à préciser » au-dessus de fiches qui affichaient « Budapest ». */}
           <h2>{sansLieu.some(e => e.ville) ? t('agenda.sans_trajet') : t('agenda.sans_lieu')}</h2>
           <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+        </section>
+      )}
+      {/* P9-04 (passe 9) : les prochains événements de son laboratoire, même hors de ses sujets. */}
+      {laboL.length > 0 && (
+        <section class="mois section-labo" data-section-labo hidden={toutCache(laboL)} aria-labelledby="titre-labo">
+          <h2 id="titre-labo">{t('p9.labo_titre')}</h2>
+          <p class="intro-voisins">{t('p9.labo_intro')}</p>
+          <ol class="frise">{laboL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
       {/* P7-02 (passe 7) : « Loin mais au cœur de tes sujets » quitte la bande « Au cœur » : c'est sa propre bande, entre « Au cœur » et « À côté », titre au même niveau. */}
@@ -1027,7 +1055,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           </div>
         </div>;
       })()}
-      <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet id="form-ajout-sujet" data-ferme>
+      <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet id="form-ajout-sujet" data-ferme data-t-sujet={t('p9.ajout_sujet')} data-t-personne={t('p9.ajout_personne')}>
         <input type="hidden" name="retour" value={lienSujet('')}>
         <input type="hidden" name="filtrer" value="1">
         {/* Tests à l'aveugle du 01/12/2026 (T2) : la rubrique s'appelle « Sujets et personnes » mais le champ ne trouvait pas

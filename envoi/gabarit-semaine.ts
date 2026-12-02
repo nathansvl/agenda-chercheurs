@@ -4,12 +4,16 @@
 // désinscription discrets en pied. Fonction pure, sans base, pour que les essais rendent le mail sans rien lire.
 import { traduire, typoFr, locale, type Langue } from '../src/i18n';
 import { NOM } from '../src/lib/marque';
-import { lieuLisible } from '../src/lib/lieux';
+import { lieuLisible, dureeTrajet } from '../src/lib/lieux';
 import { urlPictoMail, type PictoMail } from './pictos-mail-liste';
 
 export type EvtMail = {
   id: string; titre: string; type: string; prochaine: string; heure_debut?: string | null;
   date_limite?: string | null; ville?: string | null; lieu?: string | null; en_ligne?: boolean | null; visio?: boolean | null;
+  // P9-17 (passe 9, 03/12/2026) : les dix testeurs voulaient sous chaque titre le type, le trajet et la ligne « pourquoi pour
+  // toi » du site ; facultatifs, pour que les essais du gabarit restent valables.
+  minutes?: number | null; minutesMax?: number | null; avion?: boolean; choix?: { pourquoi?: string } | null;
+  raisons?: { genre: string; libelle: string }[]; avis?: string | null; date_fin?: string | null;
 };
 export type MailSemaine = { objet: string; preheader: string; html: string; texte: string };
 
@@ -86,18 +90,35 @@ export function rendreMailSemaine(o: {
   ].filter(r => r.liste.length);
   if (!rubriques.length) return null;
 
+  // P9-20 : « demain » et « aujourd'hui » dits en toutes lettres (P4, P8).
+  const demain = (() => { const d = jourIso(semaine); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
+  const jourDe = (iso: string) => iso.slice(0, 10) === semaine.slice(0, 10) ? t('agenda.aujourdhui') : iso.slice(0, 10) === demain ? t('p9.demain') : jourCourt(l, iso, annee);
   const quand = (e: EvtMail) => estAppel(e)
     ? t('mail.semaine.avant', { date: jourMoisLong(l, e.date_limite!, annee) })
-    : cap(l, [jourCourt(l, e.prochaine, annee), heure(l, e.heure_debut)].filter(Boolean).join(', '));
+    : [jourDe(e.prochaine), heure(l, e.heure_debut)].filter(Boolean).join(', ');
   const ou = (e: EvtMail) => {
     // « en ligne » suit la date : minuscule initiale (« Mer. 2 déc., 16 h, en ligne »).
     if (e.en_ligne) { const x = t('agenda.en_ligne'); return x.charAt(0).toLocaleLowerCase(locale(l)) + x.slice(1); }
     const lieu = e.ville ? (lieuLisible('', e.ville) || e.ville) : (e.lieu ?? '').split(',')[0].trim();
     if (!lieu) return '';
-    return e.visio === true ? t('mail.semaine.ou_visio', { lieu }) : lieu;
+    // P9-17 : le temps de trajet suit la ville, comme sur la fiche du site.
+    const trajet = e.minutes != null ? dureeTrajet(e.minutes, e.minutesMax, t, e.avion) : '';
+    const x = trajet ? `${lieu} (${trajet})` : lieu;
+    return e.visio === true ? t('mail.semaine.ou_visio', { lieu: x }) : x;
   };
-  const lien = (e: EvtMail) => http(`${SITE}/agenda#e-${encodeURIComponent(e.id)}`);
-  const infos = (e: EvtMail) => ty([quand(e), ou(e)].filter(Boolean).join(', '));
+  // P9-19 : ?e= fait venir l'événement en tête de l'agenda s'il n'est pas dans la liste, puis le déplie (focus.js).
+  const lien = (e: EvtMail) => http(`${SITE}/agenda?e=${encodeURIComponent(e.id)}#e-${encodeURIComponent(e.id)}`);
+  const typeDe = (e: EvtMail) => { const k = 'etiq.' + e.type, x = t(k); return x && x !== k ? x : ''; };
+  const infos = (e: EvtMail) => { const ty0 = typeDe(e), q = quand(e); return ty(cap(l, [ty0, ty0 ? q.charAt(0).toLocaleLowerCase(locale(l)) + q.slice(1) : q, ou(e)].filter(Boolean).join(', '))); };
+  // Ligne « pourquoi pour toi » : celle du classement quand elle existe, sinon la personne suivie, sinon « Enregistré ».
+  const pourquoi = (e: EvtMail) => {
+    const p = (e.choix?.pourquoi ?? '').replace(/\s+/g, ' ').trim();
+    if (p) return ty(p.length > 160 ? p.slice(0, p.lastIndexOf(' ', 157)) + '…' : p);
+    const pers = e.raisons?.find(r => r.genre === 'personne');
+    if (pers) return ty(t('p9.mail_avec', { nom: pers.libelle }));
+    if (e.avis === 'interesse' || e.avis === 'jyvais') return t('p9.mail_enregistre');
+    return '';
+  };
 
   const date = jourMoisLong(l, semaine);
   const objet = ty(t('mail.semaine.objet', { nom: NOM, date }));
@@ -121,7 +142,7 @@ export function rendreMailSemaine(o: {
     return `<div style="text-wrap:balance;font-size:18px;line-height:1.25;font-weight:700">${href ? `<a href="${echapper(href)}" class="m-ink" style="color:${ENCRE};text-decoration:none;font-size:18px;line-height:1.25;font-weight:700">${txt}</a>` : `<span class="m-ink" style="color:${ENCRE}">${txt}</span>`}</div>`;
   };
   const rubrique = (r: { picto: PictoMail; titre: string; liste: EvtMail[] }) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:56px 0 0"><tr><td class="m-ink m-filet-fort" style="border-bottom:2px solid ${ENCRE};padding:0 0 8px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${ENCRE}">${ico(r.picto, 14, 'encre', 'clair')}${echapper(r.titre)}</td><td align="right" class="m-gris m-filet-fort" style="border-bottom:2px solid ${ENCRE};padding:0 0 8px;font-size:12px;line-height:16px;font-weight:700;color:${GRIS}">${r.liste.length}</td></tr>` +
-    r.liste.map((e, i) => { const x = infos(e); return `<tr><td colspan="2" class="m-filet" style="${i ? `border-top:1px solid ${FILET};` : ''}padding:16px 0">${titreLien(e)}${x ? `<div class="m-gris" style="margin:6px 0 0;font-size:15px;line-height:22px;color:${GRIS}">${echapper(x)}</div>` : ''}</td></tr>`; }).join('') + `</table>`;
+    r.liste.map((e, i) => { const x = infos(e), w = pourquoi(e); return `<tr><td colspan="2" class="m-filet" style="${i ? `border-top:1px solid ${FILET};` : ''}padding:16px 0">${titreLien(e)}${x ? `<div class="m-gris" style="margin:6px 0 0;font-size:15px;line-height:22px;color:${GRIS}">${echapper(x)}</div>` : ''}${w ? `<div class="m-ink" style="margin:4px 0 0;font-size:15px;line-height:22px;color:${ENCRE}">${echapper(w)}</div>` : ''}</td></tr>`; }).join('') + `</table>`;
 
   const html = `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${echapper(objet)}</title>
 <style>:root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0;padding:0}a{text-decoration:underline}.m-titre a{text-decoration:none}@media (max-width:480px){.m-pad{padding-left:20px!important;padding-right:20px!important}.m-h1{font-size:28px!important}}${CSS_SOMBRE}</style></head>
@@ -134,8 +155,8 @@ export function rendreMailSemaine(o: {
     rubriques.map(rubrique).join('') +
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0"><tr><td class="m-btn" bgcolor="${ENCRE}" style="background:${ENCRE};padding:14px 24px"><a href="${SITE}/agenda" style="color:#ffffff;font-family:${FONT};font-size:15px;font-weight:700;line-height:20px;text-decoration:none;display:inline-block">${echapper(bouton)}</a></td></tr></table>` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:72px 0 0"><tr><td class="m-gris m-filet" style="border-top:1px solid ${FILET};padding:16px 0 0;font-size:12px;line-height:20px;color:${GRIS}">
-${echapper(dons)} <a href="${SITE}/soutenir" style="color:${GRIS}">${echapper(don)}</a><br>
-${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${SITE}/reglages" style="color:${GRIS}">${echapper(reglages)}</a></td></tr></table>` +
+${echapper(dons)} <a href="${SITE}/soutenir" style="color:${GRIS};display:inline-block;padding:10px 0">${echapper(don)}</a><br>
+${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${SITE}/reglages#mail" style="color:${GRIS};display:inline-block;padding:10px 0">${echapper(reglages)}</a></td></tr></table>` +
     `</td></tr></table></td></tr></table></body></html>`;
 
   // Version texte : même ordre, mêmes trois informations, le lien de chaque événement sous son titre.
@@ -143,10 +164,10 @@ ${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${SITE}/reglages" style="co
   const texte = [
     NOM, '', titre, '',
     ...rubriques.flatMap(r => ['', `${r.titre.toLocaleUpperCase(locale(l))} (${r.liste.length})`, '',
-      ...r.liste.flatMap(e => [ty(titrePropre(e.titre)), infos(e), lien(e), ''].filter((x, i) => i === 3 || x))]),
+      ...r.liste.flatMap(e => [ty(titrePropre(e.titre)), infos(e), pourquoi(e), lien(e), ''].filter((x, i) => i === 4 || x))]),
     `${bouton}${dp}${SITE}/agenda`, '', '---',
     `${dons} ${don}${dp}${SITE}/soutenir`,
-    `${reglages}${dp}${SITE}/reglages`, '',
+    `${reglages}${dp}${SITE}/reglages#mail`, '',
   ].join(L);
   return { objet, preheader, html, texte };
 }

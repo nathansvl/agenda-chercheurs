@@ -1,0 +1,15 @@
+{
+ "p9.ajout_sujet": "Thema hinzufügen",
+ "p9.ajout_personne": "Name der Person, der du folgen möchtest",
+ "p9.de_ton_labo": "Von deinem Institut organisiert ({labo}).",
+ "p9.labo_titre": "Aus deinem Institut",
+ "p9.labo_intro": "Die nächsten Veranstaltungen deines Instituts, auch außerhalb deiner Themen.",
+ "p9.nom_aujourdhui": "Spricht heute (hat schon begonnen). Sonst vorerst nichts.",
+ "p9.nom_hors_liste": "{n} geplant, von dir ausgeblendet oder durch ein zu vermeidendes Wort entfernt.",
+ "p9.depuis_mail": "Aus deiner Mail",
+ "p9.depuis_mail_intro": "Diese Veranstaltung steht gerade nicht in deiner Liste (zu weit oder ausgefiltert): Hier ist sie.",
+ "p9.mail_passe": "Die Veranstaltung aus deiner Mail ist vorbei oder nicht mehr angekündigt.",
+ "p9.demain": "morgen",
+ "p9.mail_avec": "Mit {nom}, der du folgst.",
+ "p9.mail_enregistre": "Von dir gespeichert."
+}

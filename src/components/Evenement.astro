@@ -152,6 +152,20 @@ const enLignes = segmentsQui.length >= 2 && (e.type === 'soutenance' || /\b(jury
 const lignesQui = !e.intervenants ? [] : (enLignes ? segmentsQui : [e.intervenants]).map(s => decouperIntervenants(s));
 const morceaux = lignesQui.flat();
 const aDesNoms = morceaux.some(m => m.nom);
+// P9-09 (passe 9, 03/12/2026) : « + Suivre » collé au nom suivant faisait suivre la mauvaise personne (P9, P10 deux fois). Chaque
+// nom forme un bloc avec son bouton, son affiliation et la virgule qui le termine ; les blocs sont séparés par un vrai blanc.
+const SEP_QUI = /^(\s*[,;/&]\s*|\s+(?:et|and|und|y|e)\s+)$/i;
+type GroupeQui = { nom: string; texte: string; suite?: string };
+const grouperQui = (l: { texte: string; nom?: string | null }[]): GroupeQui[] => {
+  const out: GroupeQui[] = [];
+  let ouvert: GroupeQui | null = null;
+  for (const m of l) {
+    if (m.nom) { ouvert = { nom: m.nom, texte: m.texte, suite: '' }; out.push(ouvert); continue; }
+    if (ouvert) { ouvert.suite += SEP_QUI.test(m.texte) ? m.texte.trimEnd() : m.texte; if (SEP_QUI.test(m.texte)) ouvert = null; continue; }
+    out.push({ nom: '', texte: m.texte });
+  }
+  return out;
+};
 const estSuivi = (nom: string) => suivies.some(n => memeNom(n, nom));  // U7 (30/11/2026) : même règle stricte que /api/suivre
 // Fiche compacte sur téléphone (30/11/2026) : des puces résument chaque bloc et ouvrent son volet d'un toucher.
 const vid = (k: string) => `v-${k}-${e.id}`;
@@ -163,7 +177,10 @@ const nomsQui = morceaux.filter(m => m.nom).map(m => m.nom as string);
 const pQui = !e.intervenants ? '' : nomsQui.length ? (nomsQui.length > 1 ? t('fiche.puce_qui_plus', { nom: nomsQui[0], n: nomsQui.length - 1 }) : nomsQui[0]) : t('fiche.puce_qui');
 // Tests à l'aveugle du 01/12/2026 (T2) : la puce d'un pont portait le nom de la discipline (« histoire »), qu'on prenait pour
 // un de ses sujets ; elle porte désormais le terme équivalent qui a été trouvé.
-const pPourquoi = raisonsPers[0]?.libelle ?? (raisonsMot.find(r => !r.voisin) ?? raisonsMot[0])?.libelle ?? (pont ? pont.libelle : '');
+// P9-04 : un événement entré par le seul laboratoire de la personne le dit (puce et volet « pourquoi »).
+const rLabo = e.raisons.find(r => r.genre === 'labo');
+const pPourquoi = raisonsPers[0]?.libelle ?? (raisonsMot.find(r => !r.voisin) ?? raisonsMot[0])?.libelle ?? (pont ? pont.libelle : '') ?? '';
+const pPourquoiLabo = !pPourquoi && rLabo ? rLabo.libelle : '';
 // Tests à l'aveugle du 01/12/2026 (T2 : « Pour toi : syndicalisme » sur un séminaire dont le texte visible n'en parle pas) :
 // chaque raison dit où le terme a été trouvé, et cite le passage du résumé quand c'est là.
 const brutNorm = (texte: string) => {
@@ -295,6 +312,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     <div class="puces" role="group" aria-label={t('fiche.puces')}>
       {/* 02/12/2026 (Nathan : l'œil « pas logique », et il sert déjà à Masquer) : plus d'icône pour un sujet, le fond jaune suffit ; la silhouette reste pour une personne suivie. */}
       {/* 01/12/2026 (Nathan : cliquer l'étiquette n'apportait rien) : simple étiquette, le détail « Pour toi » reste dans la fiche dépliée par le titre. */}
+      {pPourquoiLabo && <span class="puce puce-pourquoi"><span>{pPourquoiLabo}</span></span>}
       {pPourquoi && <span class="puce puce-pourquoi">{raisonsPers.length > 0 && <Fragment set:html={picto('personne')} />}<span>{pPourquoi}</span></span>}
       {pLieu && <button type="button" class="puce" aria-expanded="false" aria-controls={`${vid('lieu')} ${vid('acces')}`}><Fragment set:html={picto(e.en_ligne || pourVisio ? 'visio' : 'trajet')} /><span>{pLieu}</span></button>}
     </div>
@@ -343,9 +361,9 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     {e.intervenants && (aDesNoms ? (
       <form class="qui" method="post" action="/api/suivre" data-suivre>
         <input type="hidden" name="retour" value={retour}><Fragment set:html={picto('intervenants', 'ico-qui')} />
-        {lignesQui.map(l => <span class:list={['ligne-qui', { 'en-ligne': enLignes }]}>{l.map(m => m.nom ? (
+        {lignesQui.map(l => <span class:list={['ligne-qui', { 'en-ligne': enLignes }]}>{grouperQui(l).map(m => m.nom ? (
           <span class="nom-et-suivre">{/* P7-09 (passe 7) : le nom lui-même se touche pour suivre (« le nom ne réagit pas », P10 ; « pas de bouton Suivre », P1, P4, P8) ; la pastille porte la silhouette des personnes suivies. */}<button type="submit" name="nom" value={m.nom} class="nom-suivre" aria-pressed={String(estSuivi(m.nom))}
-            aria-label={t('fiche.suivre_nom', { nom: casseNom(m.nom) })} data-nom={normaliser(m.nom)}><span class="nom-texte">{casseNom(m.texte)}</span><span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}><Fragment set:html={picto('ajouter', 'si-non') + picto('personne', 'si-oui')} /><span class="pastille-texte">{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></span></button></span>
+            aria-label={t('fiche.suivre_nom', { nom: casseNom(m.nom) })} data-nom={normaliser(m.nom)}><span class="nom-texte">{casseNom(m.texte)}</span><span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}><Fragment set:html={picto('ajouter', 'si-non') + picto('personne', 'si-oui')} /><span class="pastille-texte">{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></span></button>{m.suite && <span class="qui-suite">{casseNom(m.suite)}</span>}</span>
         ) : casseNom(m.texte))}</span>)}
       </form>
     ) : <p class="qui"><Fragment set:html={picto('intervenants', 'ico-qui')} />{enLignes ? segmentsQui.map(s => <span class="ligne-qui en-ligne">{casseNom(s)}</span>) : casseNom(e.intervenants)}</p>)}
@@ -363,6 +381,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     </div>
     <div class="volet" id={vid('pourquoi')}>
     {/* L6 (panel UX) : le sujet ou la personne de l'étiquette jaune n'est pas répété ; restent les autres et la provenance. */}
+    {rLabo && <p class="pourquoi">{t('p9.de_ton_labo', { labo: rLabo.libelle })}</p>}
     {persAutres.length > 0 && <p class="pourquoi">{t('agenda.personne')} {persAutres.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
     {motsAutres.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {motsAutres.map((l, i) => <>{i > 0 && ' ; '}<mark>{l}</mark></>)}</p>}
     {/* Passe 3 (P3-16) : une même phrase (« Proche de ce sujet par le sens… ») n'est écrite qu'une fois. */}

@@ -309,7 +309,10 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
   const pris = new Set<string>();
   for (const x of cl.items) {
     if (x.ancien) continue;
-    const e = dansBase.get(x.id) ?? parId.get(x.id) ?? (cl.perime ? undefined : construire?.(x.id));
+    // P9-03 (passe 9, 03/12/2026) : un sujet retiré gardait ses événements (P6, « bonne administration ») : périmé, le
+    // classement les retrouvait dans tousA2 (plancher 0,1, où un autre sujet les touche à peine), avec sa ligne « pourquoi »
+    // qui nommait le sujet retiré. Périmé, un choix ne compte que s'il est encore dans la liste du tri actuel.
+    const e = dansBase.get(x.id) ?? (cl.perime ? undefined : parId.get(x.id) ?? construire?.(x.id));
     // P8-06 (passe 8) : un choix d'Opus masqué depuis revenait au rechargement (grisé « Masqué », compteur +1) : il était
     // reconstruit tel quel. Un événement masqué ne revient jamais par le classement.
     if (!e || e.motifs?.length || e.avis === 'pas_pour_moi') continue;
@@ -331,7 +334,7 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
   // Choix d'un classement précédent que le nouveau n'a pas repris : la personne les a vus, ils restent dans « À côté ».
   for (const x of anciens) {
     if (pris.has(x.id) || dansBase.has(x.id)) continue;
-    const e = parId.get(x.id) ?? (cl.perime ? undefined : construire?.(x.id));
+    const e = cl.perime ? undefined : parId.get(x.id) ?? construire?.(x.id);
     if (!e || e.motifs?.length || e.avis === 'pas_pour_moi') continue;
     res.push(e.zone === 'loin' ? e : { ...e, voisin: true, nonRetenu: true });
     pris.add(x.id);

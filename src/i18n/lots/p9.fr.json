@@ -1,0 +1,15 @@
+{
+ "p9.ajout_sujet": "Sujet à ajouter",
+ "p9.ajout_personne": "Nom de la personne à suivre",
+ "p9.de_ton_labo": "Organisé par ton laboratoire ({labo}).",
+ "p9.labo_titre": "De ton laboratoire",
+ "p9.labo_intro": "Les prochains événements de ton laboratoire, même quand ils ne touchent pas tes sujets.",
+ "p9.nom_aujourdhui": "Intervient aujourd'hui (déjà commencé). Rien d'autre à venir pour l'instant.",
+ "p9.nom_hors_liste": "{n} à venir, retiré de ta liste par « Masquer » ou un mot à éviter (voir Masqués et Réglages).",
+ "p9.depuis_mail": "Depuis ton mail",
+ "p9.depuis_mail_intro": "Cet événement n'est pas dans ta liste du moment (au-delà de ton trajet ou hors de tes filtres) : le voici.",
+ "p9.mail_passe": "L'événement de ton mail est déjà passé ou n'est plus annoncé.",
+ "p9.demain": "demain",
+ "p9.mail_avec": "Avec {nom}, que tu suis.",
+ "p9.mail_enregistre": "Tu l'as enregistré."
+}

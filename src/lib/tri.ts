@@ -14,7 +14,7 @@ import { proximiteEntre, sousChampsProfil, sousChampsEvenement, PALIERS } from '
 import { rapprocheur } from './labo';
 
 /** ou 'juge' : jugement de pertinence mis en commun (036) ; juge et juge_en portent sa raison courte, voisin le dit « voisin ». */
-export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
+export type Raison = { genre: 'mot' | 'personne' | 'pont' | 'labo'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
 export type Evenement = {
   id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; date_fin: string | null;
   date_limite: string | null; lieu: string; ville: string; pays: string; lat: number | null; lon: number | null; en_ligne: boolean;
@@ -135,7 +135,13 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // chaque bande, ses choix rejoignent les rubriques par date avec leur ligne « pourquoi pour toi »).
   const parRang = (a: Trie, b: Trie) => a.choix!.rang - b.choix!.rang;
   const dans7 = jourPlus(ajd, 7);
-  const base1 = base0.filter(e => !horsDAtteinte(e, ajd, maintenantMin));
+  const base2 = base0.filter(e => !horsDAtteinte(e, ajd, maintenantMin));
+  // P9-04 (passe 9, 03/12/2026) : les dix testeurs ont déclaré leur laboratoire et ne le retrouvaient pas (LARHRA : 36
+  // événements à venir rattachés, 3 visibles, hors sujet). Un événement de son laboratoire qui ne touche aucun de ses sujets a
+  // sa rubrique, « De ton laboratoire », les 10 prochains, dans le trajet ; il ne se mêle pas aux bandes des sujets.
+  const parLabo = (e: Trie) => e.raisons.some(r => r.genre === 'labo') && !e.raisons.some(r => r.genre === 'personne' || r.genre === 'pont' || (r.genre === 'mot' && !r.domaine));
+  const labo = base2.filter(e => parLabo(e) && e.zone !== 'loin').sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, 10);
+  const base1 = base2.filter(e => !parLabo(e));
   // P7-02 : un choix au-delà du trajet n'ouvre jamais une bande (il est dans « Loin mais au cœur », voir coeur).
   const enTete = (e: Trie) => ordre === 'interet' && !!e.choix && e.zone !== 'loin' && !appelMasque(e);
   const choixCoeur = base1.filter(e => enTete(e) && !e.voisin).sort(parRang);
@@ -167,12 +173,12 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // P7-01 : les événements vus par le classement sans être retenus, en dernier dans « À côté », par date.
   const voisins = tousVoisins.filter(e => !e.nonRetenu);
   const autres = tousVoisins.filter(e => e.nonRetenu).sort((a, b) => quand(a).localeCompare(quand(b)));
-  return { choixCoeur, semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, choixCote, voisins, autres };
+  return { choixCoeur, semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, labo, choixCote, voisins, autres };
 }
 /** Ordre d'affichage de la liste, rubrique par rubrique (comme la page Agenda). */
 export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
   const r = rubriquesListe(base, tempsMax, ajd, maintenantMin, ordre);
-  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres];
+  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.labo, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres];
 }
 
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
@@ -1627,6 +1633,8 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
   const ctxJuge = contexteDisciplines(p.discipline);
   const scProfil = sousChampsProfil(p.discipline);
   const rapLabo = rapprocheur(p.labos);
+  // P9-04 : une fonction par structure, pour nommer celle qui organise (« De ton laboratoire : LARHRA »).
+  const rapParLabo = (p.labos ?? []).map(l => ({ nom: l.sigle || l.libelle, rap: rapprocheur([l]) })).filter(x => x.rap);
   const N = d.prep.length || 1;
   const repli = new Map<Sujet, Map<string, Jugement>[]>();
   const jugementDe = (s: Sujet, id: string): Jugement | undefined => {
@@ -1696,11 +1704,15 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     if (opts.gratuit && e.gratuit === false) motifs.push('gratuit');
     const valeurAvis = d.avis.get(e.id) ?? null;
     if (valeurAvis === 'pas_pour_moi' && !opts.avecEcartes) motifs.push('ecarte');
-    if (motifs.length && !opts.relache) continue;
-    const tout = `${champs.titre} ${champs.resume} ${champs.mots_cles}`;
     // P8-04 (passe 8) : une carte disait « Agnès van Zanten, que tu suis » (nommée dans le résumé) et sa pastille restait à
     // 0 : une personne suivie nommée dans le titre ou le résumé compte comme dans les intervenants, partout pareil.
     const suiviesIci = p.suivies.filter(nm => nomPresent(e.intervenants, nm) || nomPresent(`${e.titre} ${e.resume}`, nm));
+    // P9-02 (passe 9, 03/12/2026) : le site promet que les personnes suivies passent avant tout ; leur intervention n'est plus
+    // retirée par un type décoché, le format ou « sans les payants » (seul « Masquer » la retire). Hors du trajet, elle va
+    // dans « Loin mais au cœur » ou les lointains, comme avant.
+    if (suiviesIci.length) for (const m of ['type', 'format', 'gratuit'] as Motif[]) { const k = motifs.indexOf(m); if (k >= 0) motifs.splice(k, 1); }
+    if (motifs.length && !opts.relache) continue;
+    const tout = `${champs.titre} ${champs.resume} ${champs.mots_cles}`;
     if (!suiviesIci.length && eviter.some(m => dans(tout, m))) continue;
     if (p.evitees.some(nm => nomPresent(e.intervenants, nm) || nomPresent(`${e.titre} ${e.resume}`, nm))) continue;
 
@@ -1744,9 +1756,16 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     // entrer n'importe quel séminaire de droit dans « Au cœur »).
     const autres = forces.slice(1).filter(f => f.i.ou !== 'sens').reduce((a, f) => a + f.i.v, 0);
     let note = prox * (meilleur + A2.beta * autres + (meilleur > 0 ? A2.betaDomaine * appuiDomaine : 0));
-    if (rapLabo && meilleur > 0 && rapLabo(e) === 'labo') note *= A2.labo;
+    const deSonLabo = !!rapLabo && rapLabo(e) === 'labo';
+    if (deSonLabo && meilleur > 0) note *= A2.labo;
     const personne = suiviesIci.length > 0;
     if (personne) note = Math.max(note, 1.2);
+    // P9-04 : un événement de son laboratoire entre, même sans aucun de ses sujets, dans sa propre rubrique (rubriquesListe).
+    if (deSonLabo) {
+      const nomLabo = rapParLabo.find(x => x.rap!(e) === 'labo')?.nom ?? p.labos![0].libelle;
+      raisons.push({ genre: 'labo', libelle: nomLabo });
+      if (note < plancher) note = plancher;
+    }
     const raisonsSujets: Raison[] = [];
     for (const f of forces) {
       if (f.i.v < 0.2 && raisonsSujets.length) continue;
@@ -1795,13 +1814,21 @@ const nombreDe = (d: Donnees, s: Sujet) => d.prep.filter(x => correspond(s, x.ch
 /** Passe 3 (P3-09) : nombre d'événements à venir qui contiennent un terme (écran des ponts : on ne propose que des ponts
  *  qui mènent quelque part, les plus fournis d'abord). Gardé en mémoire pour la journée. */
 const nombreTermeMemo = new Map<string, { jour: string; n: number }>();
+const textesBruts = new WeakMap<object, string>();
+const texteBrut = (x: Donnees['prep'][number]) => { let t = textesBruts.get(x); if (t == null) { t = ` ${x.champs.titre} ${x.champs.resume} ${x.champs.mots_cles} `; textesBruts.set(x, t); } return t; };
 export async function nombresPourTermes(c: pg.PoolClient, termes: string[]) {
   if (!cacheEv || cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
   const jour = aujourdhui(), res = new Map<string, number>();
   for (const t of termes) {
     const k = normaliser(t), m = nombreTermeMemo.get(k);
     if (m && m.jour === jour) { res.set(t, m.n); continue; }
-    const n = nombreDe({ prep: cacheEv!.prep } as Donnees, construireSujet(t));
+    // P9-06 (passe 9, 03/12/2026) : réglages à 42 s en production sur une instance neuve, dont 23 s ici (chaque terme des
+    // ponts relisait les 10 700 événements avec la correspondance complète). Un événement qui ne contient le début de la
+    // racine d'aucun mot porteur du terme ne peut pas correspondre : il est écarté par une simple recherche de texte.
+    const s = construireSujet(t);
+    const debuts = [...new Set(s.termes.flatMap(x => x.porteurs).map(m => racine(m).slice(0, 4)).filter(m => m.length >= 3))];
+    const cand = debuts.length ? cacheEv!.prep.filter(x => { const tx = texteBrut(x); return debuts.some(b => tx.includes(' ' + b)); }) : cacheEv!.prep;
+    const n = nombreDe({ prep: cand } as Donnees, s);
     if (nombreTermeMemo.size > 5000) nombreTermeMemo.clear();
     nombreTermeMemo.set(k, { jour, n }); res.set(t, n);
   }
@@ -2072,6 +2099,9 @@ export async function compterNoms(c: pg.PoolClient, noms: string[]) {
     if (nomTropVague(nom)) return { nom, vague: true, avenir: 0, passes: 0 } as Compte;
     const trouves = lignes.filter(r => nomDansMots(r.mots, nom));
     const avenir = trouves.filter(r => r.fin >= ajd).length;
+    // P9-02 : « 1 à venir, hors de ta liste » pour une intervention du jour même déjà commencée (Raphaëlle Branche, 13 h 30,
+    // vue à 22 h 50) : celles du jour sont comptées à part, la page dit alors qu'elle a lieu aujourd'hui.
+    const aujourdhuiSeul = trouves.filter(r => r.fin === ajd).length;
     // Passe 3 (P3-22, P8) : « aucune intervention connue » pour Éric Baratay alors qu'un appel le cite. Les événements à
     // venir (déjà en mémoire, aucune lecture de la base) qui le nomment dans leur titre ou leur résumé sont comptés à part.
     const mentions = avenir ? 0 : (cacheEv?.prep ?? []).filter(x => nomDansMots(motsTexte(x.champs), nom)).length;
@@ -2079,7 +2109,7 @@ export async function compterNoms(c: pg.PoolClient, noms: string[]) {
     // reconnue et cherchée (« impossible de savoir si elle n'intervient nulle part ou si ses interventions ne sont pas
     // collectées », P10). Une seule lecture de la base, pour les titres des seules dernières interventions.
     const passee = avenir ? undefined : trouves.filter(r => r.fin < ajd).sort((a, b) => b.fin.localeCompare(a.fin))[0];
-    return { nom, vague: false, avenir, passes: trouves.length - avenir, mentions, ...(passee ? { derniereId: passee.id, derniereFin: passee.fin } : {}) } as Compte;
+    return { nom, vague: false, avenir, aujourdhui: aujourdhuiSeul, passes: trouves.length - avenir, mentions, ...(passee ? { derniereId: passee.id, derniereFin: passee.fin } : {}) } as Compte;
   });
   const ids = res.map(x => x.derniereId).filter((x): x is string => !!x);
   if (ids.length) {
@@ -2089,7 +2119,7 @@ export async function compterNoms(c: pg.PoolClient, noms: string[]) {
   for (const x of res) { delete x.derniereId; delete x.derniereFin; }
   return res;
 }
-type Compte = { nom: string; vague: boolean; avenir: number; passes: number; mentions?: number; derniereId?: string; derniereFin?: string; derniere?: string };
+type Compte = { nom: string; vague: boolean; avenir: number; aujourdhui?: number; passes: number; mentions?: number; derniereId?: string; derniereFin?: string; derniere?: string };
 const motsTexteMemo = new WeakMap<Champs, string[]>();
 const motsTexte = (ch: Champs) => { let m = motsTexteMemo.get(ch); if (!m) { m = `${ch.titre} ${ch.resume}`.split(' '); motsTexteMemo.set(ch, m); } return m; };
 

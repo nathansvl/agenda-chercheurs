@@ -940,9 +940,13 @@ document.addEventListener('click', function (ev) {
         f.dataset.nomTape = nomTape || (ressembleNom(q) && !exact) ? q : '';
         var suivre = function (x) { return (ul.dataset.tSuivre || '{nom}').split('{nom}').join(x); };
         var personnes = function () { if (noms.length || nomTape) { titre(ul, ul.dataset.tPersonnes || ''); if (nomTape) option(ul, suivre(q), f, q, true, k++); noms.forEach(function (x) { option(ul, suivre(x.nom + (x.precision ? ', ' + x.precision : '')), f, x.nom, true, k++); }); } };
-        if (ressembleNom(q) && !exact) personnes();
-        if (termes.length) { titre(ul, ul.dataset.tSujets || ''); termes.forEach(function (x) { option(ul, x.t, f, x.t, false, k++); }); }
-        if (!(ressembleNom(q) && !exact)) personnes();
+        // P9-09 : ouvert depuis « Suivre une personne », le champ ne propose que des personnes, et toujours le nom tapé.
+        if (f.dataset.depuis === 'personne') { nomTape = !noms.some(function (x) { return String(x.nom).toLowerCase() === q.toLowerCase(); }); f.dataset.nomTape = q; personnes(); }
+        else {
+          if (ressembleNom(q) && !exact) personnes();
+          if (termes.length) { titre(ul, ul.dataset.tSujets || ''); termes.forEach(function (x) { option(ul, x.t, f, x.t, false, k++); }); }
+          if (!(ressembleNom(q) && !exact)) personnes();
+        }
         ul.hidden = k === 0; i.setAttribute('aria-expanded', String(k > 0));
       });
     }, 200);
@@ -1083,5 +1087,7 @@ document.addEventListener('submit', function (ev) {
   if (!f.matches || !f.matches('[data-ajout-sujet]')) return;
   var i = f.querySelector('input[name=sujet]'), p = f.querySelector('[data-ajout-personne]');
   if (!i || !p || !p.disabled) return;
+  // P9-09 : depuis « Suivre une personne », Entrée suit toujours le nom tapé, même avant l'arrivée des propositions.
+  if (f.dataset.depuis === 'personne' && i.value.trim()) { p.value = i.value.trim(); p.disabled = false; return; }
   if (f.dataset.nomTape && f.dataset.nomTape === i.value.trim()) { p.value = i.value.trim(); p.disabled = false; }
 }, true);

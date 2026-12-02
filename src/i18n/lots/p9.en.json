@@ -1,0 +1,15 @@
+{
+ "p9.ajout_sujet": "Topic to add",
+ "p9.ajout_personne": "Name of the person to follow",
+ "p9.de_ton_labo": "Organised by your lab ({labo}).",
+ "p9.labo_titre": "From your lab",
+ "p9.labo_intro": "Your lab's upcoming events, even when they are outside your topics.",
+ "p9.nom_aujourdhui": "Speaking today (already started). Nothing else upcoming for now.",
+ "p9.nom_hors_liste": "{n} upcoming, removed from your list by « Hide » or a word to avoid (see Hidden and Settings).",
+ "p9.depuis_mail": "From your email",
+ "p9.depuis_mail_intro": "This event is not in your current list (beyond your travel time or outside your filters): here it is.",
+ "p9.mail_passe": "The event from your email has already taken place or is no longer listed.",
+ "p9.demain": "tomorrow",
+ "p9.mail_avec": "With {nom}, whom you follow.",
+ "p9.mail_enregistre": "You saved it."
+}
