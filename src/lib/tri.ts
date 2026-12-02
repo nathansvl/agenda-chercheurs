@@ -11,7 +11,8 @@ import { langueEvenement } from './nettoyage';
 import FAMILLES from '../data/familles-sujets.json';
 import { instantane, aVenir, type Instantane } from './instantane';
 
-export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens'; domaine?: boolean; proche?: boolean; famille?: boolean };
+/** ou 'juge' : jugement de pertinence mis en commun (036) ; juge et juge_en portent sa raison courte, voisin le dit « voisin ». */
+export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
 export type Evenement = {
   id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; date_fin: string | null;
   date_limite: string | null; lieu: string; ville: string; pays: string; lat: number | null; lon: number | null; en_ligne: boolean;
@@ -23,7 +24,8 @@ export const estRevue = (e: Evenement) => (e.type === 'appel') && /(revue|journa
 export type Zone = 'proche' | 'ailleurs' | 'loin' | 'sans_lieu';
 /** Pourquoi un événement qui correspond aux sujets n'est pas dans la liste (vue « relâchée » seulement). */
 export type Motif = 'type' | 'format' | 'gratuit' | 'ecarte' | 'trajet';
-export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; avion?: boolean; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string; motifs?: Motif[] };
+/** voisin : l'événement n'entre que par des sujets jugés « voisins » (rubrique « Sujets voisins », après la liste). */
+export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; avion?: boolean; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string; motifs?: Motif[]; voisin?: boolean };
 
 export const normaliser = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 const dans = (texte: string, terme: string) => terme.length > 1 && (' ' + texte + ' ').includes(' ' + terme + ' ');
@@ -564,12 +566,38 @@ export type Donnees = {
   avis: Map<string, string>;
   ponts: Pont[];
   trains: ((lat: number, lon: number) => number | undefined) | null;
+  /** Jugements de pertinence mis en commun (036) : clé du sujet (cleJugement) -> id de l'événement -> verdict et raison. */
+  jugements?: Jugements | null;
 };
+export type Jugement = { v: 'P' | 'V' | 'H'; r: string; re: string };
+export type Jugements = Map<string, Map<string, Jugement>>;
+/** Disciplines déclarées, sous une forme stable (normalisées, sans doublon, triées) : partie de la clé d'un jugement de sujet. */
+export const contexteDisciplines = (disc: string) =>
+  [...new Set(String(disc || '').split(/\s*;\s*|\n/).map(x => normaliser(x)).filter(x => x.length > 2))].sort().join(' ; ');
+/** Clé d'un jugement (même calcul que collecte/juger.ts). Un domaine se juge seul (« d: ») ; un sujet se juge avec les
+ *  disciplines déclarées avec lui (« droit comparé » n'est pas le même sujet pour un publiciste et pour un privatiste). */
+export const cleJugement = (s: { mot: string; domaine?: boolean }, contexte = '') =>
+  s.domaine ? 'd:' + cleSujet(s.mot) : cleSujet(s.mot) + (contexte ? ' @ ' + contexte : '');
+function versJugements(lignes: Iterable<[string, string, string, string, string]>): Jugements {
+  const m: Jugements = new Map();
+  for (const [k, id, v, r, re] of lignes) {
+    let x = m.get(k); if (!x) { x = new Map(); m.set(k, x); }
+    x.set(id, { v: (v === 'P' || v === 'V' ? v : 'H'), r, re });
+  }
+  return m;
+}
+/** Jugements sans instantané (repli) : lus dans Neon une fois par relecture des événements. TRI_JUGEMENTS=off les coupe. */
+async function jugementsNeon(c: pg.PoolClient): Promise<Jugements | null> {
+  if (!(await c.query(`select to_regclass('app.jugements') t`)).rows[0]?.t) return null;
+  const r = await c.query(`select sujet, evenement_id, verdict, raison, raison_en from app.jugements`);
+  const L: Record<string, string> = { pertinent: 'P', voisin: 'V', hors_sujet: 'H' };
+  return versJugements(r.rows.map(x => [x.sujet, x.evenement_id, L[x.verdict] ?? 'H', x.raison, x.raison_en] as [string, string, string, string, string]));
+}
 
 // Les événements publics changent une fois par jour (collecte) : textes préparés gardés 2 minutes ; temps de train par
 // point de départ gardés 10 minutes. Aucune donnée personnelle dans ces caches.
 // source : date de l'instantané embarqué dont viennent les événements, ou null s'ils ont été lus dans Neon.
-let cacheEv: { le: number; jour: string; source: string | null; prep: Donnees['prep']; brut: Map<string, { cle: string; x: Donnees['prep'][number] }> } | null = null;
+let cacheEv: { le: number; jour: string; source: string | null; prep: Donnees['prep']; brut: Map<string, { cle: string; x: Donnees['prep'][number] }>; jugements: Jugements | null } | null = null;
 const cacheTrains = new Map<string, { le: number; f: Donnees['trains'] }>();
 
 /** Tests à l'aveugle du 01/12/2026 : préparation commune des événements chargés.
@@ -756,7 +784,12 @@ async function rechargerEvenements(c: pg.PoolClient) {
     return x;
   });
   await chargerEmpreintesEvenements(c, prep, inst);
-  cacheEv = { le: Date.now(), jour: aujourdhui(), source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres };
+  let jugements: Jugements | null = null;
+  if (process.env.TRI_JUGEMENTS !== 'off') {
+    try { jugements = inst ? (inst.jugements ? versJugements(inst.jugements) : null) : await jugementsNeon(c); }
+    catch (e) { console.error('jugements de pertinence :', (e as Error).message); }
+  }
+  cacheEv = { le: Date.now(), jour: aujourdhui(), source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres, jugements };
 }
 let rechargement: Promise<unknown> | null = null;
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
@@ -788,7 +821,7 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
       cacheTrains.set(cle, { le: maintenant, f: trains });
     }
   }
-  return { prep: cacheEv.prep, avis, ponts, trains };
+  return { prep: cacheEv.prep, avis, ponts, trains, jugements: cacheEv.jugements };
 }
 
 export type Options = { avecEcartes?: boolean; format?: Format; gratuit?: boolean; relache?: boolean };
@@ -1009,6 +1042,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
   const siens = new Map<string, Sujet>(); for (const s of sujets) for (const k of s.affichage.keys()) if (!siens.has(k)) siens.set(k, s);
   const famillesPerso = new Set(sujets.flatMap(s => s.familles ?? []));
   const parPontVu = new Map<string, number>();
+  const ctxJuge = contexteDisciplines(p.discipline);
 
   const resultat: Trie[] = [], candidatsRelais: Trie[] = [];
   for (const x of d.prep) {
@@ -1032,7 +1066,9 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     const raisons: Raison[] = [];
     let score = 0;
     for (const nm of suiviesIci) { raisons.push({ genre: 'personne', libelle: nm }); score += 10; }
-    let faibles = 0, forts = 0, domaineVu = false, synonymeTitre = false, seulMotCle = false;
+    let faibles = 0, forts = 0, domaineVu = false, synonymeTitre = false, seulMotCle = false, jugesP = 0, jugesV = 0;
+    const domJuge = new Map<Sujet, 'P' | 'V' | 'H'>();
+    let domainesP = 0, domaineRegles = 0, voisinMots = 0;
     const fam = famillesPerso.size ? famillesDe(e, champs) : null;
     // Passe 2 (P3) : « ethics of artificial intelligence » et « AI ethics », deux sujets synonymes, comptaient deux fois le même
     // passage du titre (« éthique » + « artificielle ») : une médiation grand public à Chambéry passait « très pertinente ».
@@ -1041,6 +1077,25 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     // Sans étiquettes (événement arrivé depuis le dernier passage d'étiquetage), seul le texte visible fait foi.
     const affinite = (ds: Sujet) => champs.etiquettes.trim() ? confirme(ds, champs) : ds.termes.some(t => dans(tout, t.n));
     for (const s of sujets) {
+      // Jugement de pertinence mis en commun (036) : quand il existe, il décide seul pour ce sujet, quels que soient les mots.
+      // Pertinent : entre (comme un sujet dans le titre). Voisin : entre, marqué « sujet voisin », rangé après la liste.
+      // Hors sujet : ce sujet ne compte pas pour cet événement, même si des mots correspondent. Sans jugement (événement
+      // arrivé depuis le dernier passage), les règles ci-dessous s'appliquent. Un domaine jugé pertinent pèse comme un domaine
+      // jugé pertinent ne compte que pour 1 : il ne fait jamais entrer seul un événement (mesuré sur la passe 3 : « Droit public »
+      // jugé pertinent faisait entrer cinq séminaires de libertés publiques, tous hors sujet pour une spécialiste du droit
+      // américain), mais deux domaines qui concordent, ou un domaine et un sujet voisin, suffisent.
+      const jg = d.jugements?.get(cleJugement(s, ctxJuge))?.get(e.id);
+      if (jg) {
+        if (s.domaine) domJuge.set(s, jg.v);
+        if (jg.v === 'H' || (s.domaine && jg.v === 'V')) continue;
+        const pert = jg.v === 'P';
+        raisons.push({ genre: 'mot', libelle: s.mot, terme: '', ou: 'juge', juge: jg.r, juge_en: jg.re, ...(s.domaine ? { domaine: true } : {}), ...(pert ? {} : { voisin: true }) });
+        // Un domaine d'un seul mot (« Histoire », « Anthropologie ») est trop large pour rattacher seul un événement.
+        if (s.domaine) { score += 0.5; domaineVu = true; if ((s.termes[0]?.porteurs.length ?? 0) >= 2) domainesP++; }
+        else if (pert) { score += 4; jugesP++; }
+        else { score += 2; jugesV++; if (correspond(s, champs)?.ou === 'titre') voisinMots++; }
+        continue;
+      }
       const sim = similarite(vecDe.get(s), x);
       let m = correspond(s, champs);
       if (!m && s.prochesTraduits) {
@@ -1090,7 +1145,9 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
       if (passagesVus.has(passage)) continue;
       passagesVus.add(passage);
       const parSens = m.ou === 'sens';
-      score += (plein ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1) * (m.partiel ? 0.75 : 1) * (m.proche ? 0.5 : 1) * (s.domaine ? 0.5 : 1);
+      const apport = (plein ? 4 : 2) * (general.get(s.mot) ? 0.4 : 1) * (m.partiel ? 0.75 : 1) * (m.proche ? 0.5 : 1) * (s.domaine ? 0.5 : 1);
+      score += apport;
+      if (s.domaine) domaineRegles += apport;
       if (s.domaine) domaineVu = true;
       // Un sujet courant (plus de 6 événements dans l'agenda) trouvé seulement dans le résumé, les mots-clés de la source ou
       // par des mots épars du titre (« plateformes participatives » et le mot-clé « numérique » pour « plateformes
@@ -1119,7 +1176,34 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     // pour servir de contexte précis, mais l'agenda les connaît : un mot-clé de source seul ne suffit alors que si
     // l'événement relève aussi d'un de ces domaines (dans le texte ou les étiquettes, traductions comprises).
     const contexte = contexteDomaine || (seulMotCle && contexteLarge);
-    if (faibles === 1 && !forts && !domaineVu && !suiviesIci.length && contexte && !domainesIci.some(ds => affinite(ds) || champ(ds))) score = 0;
+    if (faibles === 1 && !forts && !domaineVu && !jugesP && !jugesV && !suiviesIci.length && contexte && !domainesIci.some(ds => affinite(ds) || champ(ds))) score = 0;
+    // Le jugement ne connaît que le texte du sujet (rien de personnel) : « droit comparé » est bien le sujet d'une étude de droit
+    // pénal comparé, que la privatiste écarte. Un seul sujet jugé pertinent, sans autre appui, sur un événement que les
+    // domaines de la personne ont tous été jugés ne pas couvrir (au moins un jugé, aucun pertinent ni voisin), ne vaut que
+    // « voisin ».
+    const domJuges = [...domJuge.values()];
+    if (jugesP === 1 && domJuges.length && domJuges.every(v => v === 'H') && !suiviesIci.length && !raisons.some(r => r.genre === 'mot' && r.ou !== 'juge')) {
+      for (const r of raisons) if (r.ou === 'juge' && !r.domaine) r.voisin = true;
+      score -= 2; jugesV++; jugesP = 0;
+    }
+    // Quand un sujet est jugé, un domaine non jugé trouvé par les mots n'ajoute rien : sinon il rendait « très pertinent » (5)
+    // un sujet jugé pertinent, et un colloque en roumain à Chișinău entrait pour sa visio (passe 2, P2).
+    if (jugesP || jugesV) score -= domaineRegles;
+    // Un événement que seul un domaine jugé pertinent rattache à la personne (aucun sujet) : « dans ta discipline, hors de tes
+    // sujets ». Il entre comme voisin (rubrique « Sujets voisins »), jamais dans la liste : mesuré sur la passe 3, « Droit
+    // public » y faisait entrer cinq séminaires de libertés publiques hors sujet pour une spécialiste du droit américain, alors
+    // que « sociologie du travail » y gardait « Ce que la pandémie a fait au travail ».
+    if (domainesP && !jugesP && !jugesV && !suiviesIci.length && !raisons.some(r => r.genre === 'mot' && !r.domaine)) {
+      for (const r of raisons) if (r.ou === 'juge' && r.domaine) r.voisin = true;
+      score = Math.max(score, 3); jugesV++;
+    }
+    // Un événement qui n'entre que par un sujet jugé « voisin » demande un second appui (un autre sujet voisin, un domaine jugé
+    // pertinent) : mesuré sur la passe 3, un voisin seul était hors sujet pour le testeur une fois sur deux.
+    // Un domaine jugé voisin, ou non jugé mais que l'événement nomme (texte ou étiquettes), vaut aussi appui (« L'Indépendance
+    // américaine » pour « droit américain » et « Droit public »).
+    // Un sujet voisin que les mots du sujet trouvent aussi dans le titre de l'événement vaut appui (« L'Indépendance américaine »).
+    else if (jugesV && !jugesP && !suiviesIci.length && score < 3 && !domainesP && !voisinMots && !raisons.some(r => r.genre === 'mot' && !r.voisin && !r.domaine)
+      && !domainesIci.some(ds => { const v = domJuge.get(ds); return v ? v !== 'H' : affinite(ds); })) score = 0;
     // Famille d'un sujet (voir famillesDe) : une fois par famille, au nom du premier sujet de la famille qui n'a rien trouvé
     // lui-même ; rien si un sujet de la famille est déjà trouvé en toutes lettres.
     let familleForte = false;
@@ -1130,6 +1214,8 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
       for (const s of [...sujets].sort((a, b) => (a.familles?.length ?? 9) - (b.familles?.length ?? 9))) {
         const f = (s.familles ?? []).find(x => fam.has(x) && !vues.has(x));
         if (!f) continue;
+        // Un sujet jugé pour cet événement (036) a déjà décidé : sa famille ne le fait pas revenir par la bande.
+        if (d.jugements?.get(cleJugement(s, ctxJuge))?.has(e.id)) continue;
         vues.add(f);
         const h = fam.get(f)!;
         raisons.push({ genre: 'mot', libelle: s.mot, terme: h.terme, ou: h.ou, proche: true, famille: true, ...(s.domaine ? { domaine: true } : {}) });
@@ -1187,7 +1273,9 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     else continue;
 
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
-    resultat.push({ ...e, score, raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}) });
+    // Seulement par des sujets jugés voisins : ni sujet jugé pertinent, ni sujet trouvé par les règles, ni personne suivie.
+    const voisin = jugesV > 0 && !jugesP && !personne && !parPont && !raisons.some(r => r.genre === 'mot' && !r.voisin && !r.domaine);
+    resultat.push({ ...e, score, raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}) });
     // Relais (voir plus bas) : seulement un événement qui relève aussi d'un des domaines déclarés (« sociologie du droit »
     // pour un sociologue, pas « économie industrielle » ni « sociolinguistique »).
     if (zone === 'loin' && exceptionnel && !avion && !parPont && score >= 4 && (!domainesIci.length || domainesIci.some(affinite))) candidatsRelais.push(resultat[resultat.length - 1]);

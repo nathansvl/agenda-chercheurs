@@ -23,9 +23,10 @@ export const PLAFOND_HEBDO_PASSAGE = Number(process.env.BUDGET_HEBDO_PASSAGE_USD
 // Postes protégés par la réserve : traduction des sujets par le site, ponts entre disciplines.
 const SITE = `(poste like 'site%' or poste like '%-ponts')`;
 
-// Prix publics par million de jetons (Console Anthropic, relevés le 30/11/2026), pour les appels faits par le SDK, qui ne
+// Prix publics par million de jetons (Console Anthropic, relevés le 30/11/2026 ; Haiku 5.5 le 01/12/2026, jugements de
+// pertinence, collecte/juger.ts), pour les appels faits par le SDK, qui ne
 // donnent que des jetons. Lecture du cache au dixième du prix d'entrée, écriture du cache à 1,25 fois.
-const PRIX = { 'claude-sonnet-5-5': { entree: 2, sortie: 10 }, 'claude-opus-5-5': { entree: 4, sortie: 20 } };
+const PRIX = { 'claude-sonnet-5-5': { entree: 2, sortie: 10 }, 'claude-opus-5-5': { entree: 4, sortie: 20 }, 'claude-haiku-5-5': { entree: 0.1, sortie: 0.5 } };
 
 export const connexion = () => new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 

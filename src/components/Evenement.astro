@@ -151,6 +151,12 @@ const extrait = (texte: string, terme: string) => {
 const ouTrouve = (r: typeof raisonsMot[number]) => {
   // Tri par le sens : aucun mot commun, l'empreinte du sujet et celle de l'événement sont proches.
   if (r.ou === 'sens') return t('agenda.trouve.sens');
+  // Jugement de pertinence mis en commun (036) : sa raison courte, à la place de « trouvé dans… » (anglais hors français).
+  if (r.ou === 'juge') {
+    const raison = (langue === 'fr' ? r.juge : r.juge_en || r.juge) ?? '';
+    if (!raison) return '';
+    return r.voisin ? t('agenda.trouve.voisin', { raison }) : raison;
+  }
   if (!r.ou || !r.terme) return '';
   if (r.ou === 'resume') { const x = extrait(e.resume, r.terme); if (x) return t('agenda.trouve_extrait', { extrait: x }); }
   return t(`agenda.trouve.${r.ou}`, { terme: r.terme });

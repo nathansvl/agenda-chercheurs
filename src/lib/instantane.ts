@@ -28,6 +28,11 @@ export type Entete = {
   dim: number;
   evenements: Evenement[];
   ids_vecteurs: string[];
+  /** Jugements de pertinence mis en commun (036, collecte/juger.ts) des événements de l'instantané :
+   *  [sujet (clé, « d: » devant un domaine), id de l'événement, verdict P, V ou H, raison, raison en anglais].
+   *  Absent d'un instantané plus ancien (le tri retombe alors sur les règles). Rien de personnel : la clé est un texte. */
+  jugements?: [string, string, string, string, string][];
+  jugements_depuis?: string;    // repère des jugements écrits (juge_le), pour le passage suivant
 };
 export type Instantane = Entete & { vecteurs: Map<string, Int8Array> };
 

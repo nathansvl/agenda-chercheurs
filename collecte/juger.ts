@@ -1,0 +1,241 @@
+// Jugement de pertinence par IA, mis en commun (01/12/2026, choix de Nathan après la passe 3 à l'aveugle ; état de l'art
+// dans ETAT-DE-L-ART.md, « Jugement de pertinence par IA, mis en commun »).
+// Pour chaque sujet (avec les disciplines déclarées avec lui) et chaque domaine saisis sur le site (textes seuls, par
+// app.sujets_a_juger : ni compte ni nombre de
+// comptes), le sens présélectionne les événements candidats : les N plus proches de l'empreinte du sujet, plus ceux que les
+// règles mot à mot trouvent (bornés). Un modèle juge chaque paire comme un spécialiste du sujet : pertinent, voisin ou hors
+// sujet, avec une raison courte. Le jugement est stocké une fois (app.jugements, 036) et sert à tous les comptes qui ont ce
+// sujet ; une paire déjà jugée ne repart jamais.
+//
+// Lectures minimales dans Neon : les événements et leurs empreintes viennent de l'instantané (fichier local, écrit par
+// collecte/instantane.ts juste avant), avec les jugements déjà faits ; Neon ne donne que les textes des sujets, leurs
+// empreintes (quelques dizaines de Ko) et les jugements écrits depuis l'instantané. Écritures groupées (un INSERT par appel).
+//
+// Deux modes :
+//  --max  : passage en session sur le forfait Max de Nathan (claude -p local, par collecte/claude-isole.sh, sans clé d'API,
+//           BUDGET_IA=off) ; sert à la première passe sur toute la base. Rien n'est noté dans app.depenses_ia.
+//  --api  : tâche automatique quotidienne (collecte.yml), Haiku sur l'API, dans le plafond mensuel commun (collecte/budget.mjs,
+//           famille « jugements », la réserve des traductions reste intacte) et un plafond par passage (--plafond, 1 $).
+// Usage : npx tsx collecte/juger.ts --max|--api [--instantane f] [--n 50] [--lot 40] [--paralleles 4] [--plafond 1]
+//         [--sujets "a;b"] [--textes "a;b" --disciplines "d1 ; d2"] [--modele m] [--simuler]
+import pg from 'pg';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { construireSujet, classer, chargerDonnees, similarite, cleSujet, cleJugement, contexteDisciplines, MODELE_SENS, type Evenement, type Donnees, type Sujet } from '../src/lib/tri';
+import { instantane } from '../src/lib/instantane';
+import { profilVide, TYPES } from '../src/lib/profil';
+
+export const MODELE_JUGE = 'claude-haiku-5-5';
+
+
+// ---------- Présélection ----------
+// Candidats d'un sujet : les n événements les plus proches de son empreinte (sens), plus ceux que le tri actuel ferait entrer
+// pour ce seul sujet (règles mot à mot, traductions, termes proches, familles, sens), au plus r, les plus proches d'abord.
+// Ainsi, presque tout ce que le tri montrerait est jugé, et le sens rattrape ce que les mots ratent. Pas de point de départ :
+// aucun événement n'est écarté pour son trajet ici (le trajet reste l'affaire du tri de chaque personne).
+export type SujetAJuger = { texte: string; domaine: boolean; disciplines?: string; expansions: string[]; proches: string[]; vec: Int8Array | null };
+export function candidats(d: Donnees, s0: SujetAJuger, n: number, r = 150) {
+  const s: Sujet = { ...construireSujet(s0.texte, s0.domaine ? [] : s0.expansions, s0.domaine ? [] : s0.proches), ...(s0.domaine ? { domaine: true } : {}) };
+  s.vec = s0.vec ? Float32Array.from(s0.vec, v => v / 127) : null;
+  const sim = new Map(d.prep.map(x => [x.e.id, similarite(s.vec, x) ?? -1]));
+  const p = { ...profilVide('juger'), types: [...TYPES], curiosite: 0, ...(s0.domaine ? { discipline: s0.texte } : { mots: [s0.texte] }) };
+  const parTri = classer(d, p, [s], { avecEcartes: true }).filter(e => e.raisons.some(x => x.genre === 'mot'))
+    .map(e => e.id).sort((a, b) => sim.get(b)! - sim.get(a)!).slice(0, r);
+  const parSens = s.vec ? d.prep.map(x => x.e.id).sort((a, b) => sim.get(b)! - sim.get(a)!).slice(0, n) : [];
+  return [...new Set([...parSens, ...parTri])].sort((a, b) => sim.get(b)! - sim.get(a)!);
+}
+/** Données du tri tirées de l'instantané seul (aucune lecture dans Neon : client factice). */
+export async function donneesInstantane() {
+  const vide = { query: async () => ({ rows: [], rowCount: 0 }) } as unknown as pg.PoolClient;
+  return chargerDonnees(vide, profilVide('juger'));
+}
+
+// ---------- Consigne ----------
+// Les exemples négatifs viennent de la passe 3 à l'aveugle (01/12/2026) : ce qu'un spécialiste avait jugé hors sujet.
+export const CONSIGNE = `Tu es un chercheur spécialiste. On te donne UN sujet de recherche (ou un DOMAINE, c'est-à-dire une discipline) et une liste d'événements scientifiques (séminaires, colloques, journées d'étude, soutenances, appels à contributions, conférences). Pour chaque événement, juge s'il intéresserait un chercheur dont c'est précisément le sujet de recherche.
+
+Verdicts :
+- "P" (pertinent) : l'événement traite directement du sujet : le sujet, une de ses questions ou un de ses cas est au cœur de l'événement (titre ou programme). Un spécialiste voudrait le savoir et pourrait y aller pour son travail. Une traduction ou un synonyme exact du sujet compte (epistemology = épistémologie).
+- "V" (voisin) : l'événement porte sur un champ immédiatement adjacent, ou traite du sujet comme une partie réelle mais secondaire, dans le même sens du mot et la même famille de disciplines. Un spécialiste pourrait y trouver de l'intérêt pour élargir, sans que ce soit son sujet.
+- "H" (hors sujet) : tout le reste, en particulier :
+  - le mot du sujet apparaît dans un autre sens, ou dans une autre discipline où il ne désigne pas la même chose ;
+  - simple mention en passant, mot-clé posé par le site, rubrique générale ;
+  - seul un thème très large est commun (« animal », « ville », « travail », « numérique », « droit », « histoire »).
+  Exemples jugés hors sujet par des spécialistes : pour « faune urbaine » (animaux en ville), un séminaire de littérature sur le loup, les rennes de Sibérie, la génétique végétale, une journée d'écologie générale ou d'écologie des rivières ; pour « épistémologie » (philosophie de la connaissance et des sciences), un atelier de didactique des langues ou de sociolinguistique qui discute « l'épistémologie de la discipline », un colloque sur l'athéisme ou sur les savoirs de l'entraînement sportif ; pour « sociologie du travail », un séminaire d'économie industrielle ; pour « droit des obligations », un colloque sur les obligations financières ; pour « didactique », un colloque de lettres sans enseignement ; pour « plateformes numériques » (travail de plateforme), des études kurdes ou du folklore numérisé ; pour « droit comparé » (droit public), la procédure civile ou la procédure pénale internationale.
+Un sujet court s'entend dans le sens où il est un champ de recherche (« épistémologie » = philosophie des sciences et de la connaissance ; « faune urbaine » = animaux sauvages ou commensaux des villes et relations avec les citadins).
+Pour un DOMAINE : "P" si l'événement est un événement de recherche de cette discipline (ses chercheurs, ses objets, ses méthodes) ; "V" s'il en touche une sous-partie à la frontière d'une autre discipline ; "H" sinon, même si le nom de la discipline apparaît.
+Sois exigeant : dans le doute entre P et V, choisis V ; dans le doute entre V et H, choisis H. Juge sur le titre d'abord, puis le résumé ; les mots-clés du site sont souvent trop larges.
+
+Pour chaque événement, une raison très courte (8 à 14 mots), concrète, qui dit ce que l'événement traite par rapport au sujet, sans répéter le verdict ; en français ("r") et en anglais ("e").
+Réponds UNIQUEMENT par un objet JSON {"j":[{"i":"<numéro>","v":"P|V|H","r":"...","e":"..."}, ...]}, un élément par événement, sans aucun autre texte.`;
+
+export function message(texte: string, domaine: boolean, evs: Evenement[], disciplines = '') {
+  const liste = evs.map((e, i) => ({
+    i: String(i + 1), titre: e.titre, type: e.type,
+    resume: String(e.resume ?? '').replace(/\s+/g, ' ').trim().slice(0, 450),
+    mots_cles: (e.themes ?? []).slice(0, 8), disciplines: (e as any).disciplines ?? undefined,
+  }));
+  const ctx = !domaine && disciplines.trim() ? `, pour un chercheur dont la discipline est : ${disciplines.trim()}. Le sujet s'entend dans le sens de cette discipline ; un événement d'une autre discipline est au mieux voisin` : '';
+  return `${domaine ? 'DOMAINE' : 'SUJET'} : « ${texte} »${ctx}\n\nÉvénements :\n${JSON.stringify(liste)}`;
+}
+export type Verdict = 'pertinent' | 'voisin' | 'hors_sujet';
+const VERDICTS: Record<string, Verdict> = { P: 'pertinent', V: 'voisin', H: 'hors_sujet', X: 'hors_sujet' };
+export function lireReponse(txt: string, evs: Evenement[]) {
+  const deb = txt.indexOf('{'), fin = txt.lastIndexOf('}');
+  const j = JSON.parse(txt.slice(deb, fin + 1));
+  const res: { id: string; verdict: Verdict; raison: string; raison_en: string }[] = [];
+  for (const x of j.j ?? []) {
+    const e = evs[Number(x.i) - 1]; const v = VERDICTS[String(x.v ?? '').trim().toUpperCase()];
+    if (!e || !v || res.some(y => y.id === e.id)) continue;
+    res.push({ id: e.id, verdict: v, raison: String(x.r ?? '').trim().slice(0, 160), raison_en: String(x.e ?? '').trim().slice(0, 160) });
+  }
+  return res;
+}
+
+// ---------- Appels ----------
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+type Sortie = { res: ReturnType<typeof lireReponse>; cout: number; jetons: { entree: number; sortie: number } };
+/** Forfait Max : claude -p local, environnement minimal (claude-isole.sh), sans clé d'API, sans outils ni serveur MCP. */
+export function appelMax(modele: string, contenu: string, evs: Evenement[]): Promise<Sortie> {
+  return new Promise((ok, ko) => {
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(process.env)) if (v != null && k !== 'ANTHROPIC_API_KEY') env[k] = v;
+    env.BUDGET_IA = 'off';
+    const p = spawn('bash', [path.join(ICI, 'claude-isole.sh'), '-p', '--model', modele, '--output-format', 'json', '--tools', '',
+      '--strict-mcp-config', '--no-session-persistence', '--setting-sources', 'project', '--system-prompt', CONSIGNE], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
+    const minuterie = setTimeout(() => p.kill(), 300_000);
+    p.on('close', () => {
+      clearTimeout(minuterie);
+      try {
+        const j = JSON.parse(out);
+        if (j.is_error) return ko(new Error(String(j.result).slice(0, 200)));
+        ok({ res: lireReponse(String(j.result), evs), cout: Number(j.total_cost_usd) || 0, jetons: { entree: 0, sortie: Number(j.usage?.output_tokens) || 0 } });
+      } catch (e) { ko(new Error(`réponse illisible : ${(e as Error).message} ${err.slice(0, 200)} ${out.slice(0, 200)}`)); }
+    });
+    p.stdin.end(contenu);
+  });
+}
+
+// ---------- Programme ----------
+const estPrincipal = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (estPrincipal) {
+  const opt = (n: string, d?: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
+  const MAX = process.argv.includes('--max'), API = process.argv.includes('--api'), SIMULER = process.argv.includes('--simuler');
+  if (MAX === API) { console.error('usage : juger.ts --max|--api [options]'); process.exit(1); }
+  const N = Number(opt('--n', '50')), R = Number(opt('--regles', '150')), LOT = Number(opt('--lot', MAX ? '40' : '30'));
+  const PARALLELES = Number(opt('--paralleles', MAX ? '4' : '2')), PLAFOND = Number(opt('--plafond', process.env.JUGER_PLAFOND_USD ?? '1'));
+  const MODELE = opt('--modele', MODELE_JUGE)!;
+  const seulement = opt('--sujets')?.split(';').map(x => x.trim()).filter(Boolean);
+
+  // L'instantané local (instantane/agenda.bin.gz, ou INSTANTANE_FICHIER) : événements à venir, empreintes, jugements déjà faits.
+  const inst = instantane();
+  if (!inst) throw new Error('instantané absent, invalide ou périmé : lancer collecte/instantane.ts avant');
+  if (inst.modele !== MODELE_SENS) throw new Error(`instantané au modèle ${inst.modele}, attendu ${MODELE_SENS}`);
+  const d = await donneesInstantane();
+  const parId = new Map(d.prep.map(x => [x.e.id, x.e]));
+
+  const url = process.env.JUGER_URL
+    || `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`;
+  const c = new pg.Client({ connectionString: url });
+  await c.connect();
+  await c.query('set search_path to app, public');
+  if (!(await c.query("select pg_try_advisory_lock(hashtext('aux-aguets:juger')) ok")).rows[0].ok) { console.log('Jugement déjà en cours ailleurs : rien à faire.'); await c.end(); process.exit(0); }
+  const octetsLus = () => ((c as any).connection?.stream?.bytesRead ?? 0) as number;
+
+  // Sujets et domaines (textes seuls), et leurs empreintes.
+  let sujets = (await c.query('select texte, domaine, disciplines, expansions, proches from sujets_a_juger()')).rows as { texte: string; domaine: boolean; disciplines: string; expansions: string[]; proches: string[] }[];
+  if (seulement) sujets = sujets.filter(s => seulement.some(x => cleSujet(x) === cleSujet(s.texte)));
+  // --textes "a;b" : sujets à juger en plus, absents de la base (mesures : profil d'un testeur dont le compte est supprimé).
+  for (const t of opt('--textes')?.split(';').map(x => x.trim()).filter(Boolean) ?? []) sujets.push({ texte: t, domaine: false, disciplines: opt('--disciplines') ?? '', expansions: [], proches: [] });
+  sujets = sujets.filter(s => cleSujet(s.texte).length >= 2 && cleSujet(s.texte).length <= 120);
+  const vecs = new Map<string, Int8Array>((await c.query(`select cle, vecteur from empreintes where genre = 'sujet' and modele = $1 and cle = any($2)`,
+    [MODELE_SENS, [...new Set(sujets.map(s => cleSujet(s.texte)))]])).rows.map(r => [r.cle, new Int8Array(r.vecteur.buffer.slice(r.vecteur.byteOffset, r.vecteur.byteOffset + r.vecteur.byteLength))]));
+  // Déjà jugés : ceux de l'instantané, plus ceux écrits depuis.
+  const deja = new Set<string>((inst.jugements ?? []).map(j => j[0] + '\u0000' + j[1]));
+  const depuis = inst.jugements_depuis;
+  const r0 = await c.query(depuis ? `select sujet, evenement_id from jugements where juge_le > $1::timestamptz` : `select sujet, evenement_id from jugements`, depuis ? [depuis] : []);
+  for (const x of r0.rows) deja.add(x.sujet + '\u0000' + x.evenement_id);
+
+  // Paires à juger, groupées par sujet ; les plus proches d'abord (un plafond coupe les moins probables).
+  type Tache = { texte: string; domaine: boolean; disciplines: string; cle: string; ids: string[] };
+  const taches: Tache[] = [];
+  let nPaires = 0, sansEmpreinte = 0;
+  // Un même texte écrit avec d'autres majuscules : un seul sujet, traductions et proches réunis.
+  const parCle = new Map<string, SujetAJuger>();
+  for (const s of sujets) {
+    const cle = cleJugement({ mot: s.texte, domaine: s.domaine }, contexteDisciplines(s.disciplines ?? '')), x = parCle.get(cle);
+    if (x) { x.expansions = [...new Set([...x.expansions, ...(s.expansions ?? [])])]; x.proches = [...new Set([...x.proches, ...(s.proches ?? [])])]; continue; }
+    parCle.set(cle, { texte: s.texte, domaine: s.domaine, disciplines: s.disciplines ?? '', expansions: s.expansions ?? [], proches: s.proches ?? [], vec: vecs.get(cleSujet(s.texte)) ?? null });
+  }
+  for (const [cle, s] of parCle) {
+    if (!s.vec) sansEmpreinte++;
+    // Un domaine est plus large qu'un sujet : plus de candidats par le sens.
+    const ids = candidats(d, s, s.domaine ? Math.round(N * 1.6) : N, R).filter(id => !deja.has(cle + '\u0000' + id));
+    for (let i = 0; i < ids.length; i += LOT) { taches.push({ texte: s.texte, domaine: s.domaine, disciplines: s.disciplines ?? '', cle, ids: ids.slice(i, i + LOT) }); nPaires += Math.min(LOT, ids.length - i); }
+  }
+  console.log(`${parCle.size} sujets et domaines (${sansEmpreinte} sans empreinte : règles seules), ${d.prep.length} événements, ${deja.size} paires déjà jugées ; `
+    + `${nPaires} paires à juger en ${taches.length} appels (${MAX ? 'forfait Max' : 'API'}, ${MODELE}) ; ${(octetsLus() / 1e3).toFixed(0)} Ko lus dans Neon.`);
+  if (SIMULER || !taches.length) { await c.end(); process.exit(0); }
+
+  let ecrits = 0, cout = 0, appels = 0, echecs = 0, arret = '';
+  const t0 = Date.now();
+  async function ecrire(cle: string, res: ReturnType<typeof lireReponse>) {
+    if (!res.length) return;
+    await c.query(`insert into jugements (sujet, evenement_id, verdict, raison, raison_en, modele)
+      select $1, x.id, x.verdict, x.raison, x.raison_en, $2 from jsonb_to_recordset($3::jsonb) as x(id text, verdict text, raison text, raison_en text)
+      on conflict (sujet, evenement_id) do update set verdict = excluded.verdict, raison = excluded.raison, raison_en = excluded.raison_en, modele = excluded.modele, juge_le = now()`,
+      [cle, MODELE, JSON.stringify(res)]);
+    ecrits += res.length;
+  }
+
+  let appelApi: ((contenu: string, evs: Evenement[]) => Promise<Sortie>) | null = null;
+  let budget: typeof import('./budget.mjs') | null = null;
+  if (API) {
+    budget = await import('./budget.mjs');
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    const ia = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 2 });
+    appelApi = async (contenu, evs) => {
+      const r = await ia.messages.create({ model: MODELE, max_tokens: 8000, output_config: { effort: 'low' }, system: CONSIGNE, messages: [{ role: 'user', content: contenu }] });
+      if (r.stop_reason === 'refusal') throw new Error('refus du modèle');
+      const txt = r.content.filter(b => b.type === 'text').map(b => (b as { text: string }).text).join('');
+      return { res: lireReponse(txt, evs), cout: budget!.coutUsage(r.usage, MODELE), jetons: { entree: r.usage.input_tokens, sortie: r.usage.output_tokens } };
+    };
+  }
+  let entree = 0, sortie = 0, juges = 0;
+  let suivant = 0;
+  async function ouvrier() {
+    while (!arret && suivant < taches.length) {
+      const t = taches[suivant++];
+      const lot = t.ids.map(id => parId.get(id)!);
+      if (API) {
+        // Plafond du passage et plafond mensuel commun (la réserve des traductions reste intacte), avant chaque appel.
+        if (cout >= PLAFOND) { arret = `plafond du passage atteint (${PLAFOND} $)`; break; }
+        if ((await budget!.reste(c, 'jugements')) <= 0.02) { arret = 'plafond mensuel atteint'; break; }
+      }
+      try {
+        const s = MAX ? await appelMax(MODELE, message(t.texte, t.domaine, lot, t.disciplines), lot) : await appelApi!(message(t.texte, t.domaine, lot, t.disciplines), lot);
+        appels++; cout += s.cout; entree += s.jetons.entree; sortie += s.jetons.sortie; juges += s.res.length;
+        if (API) await budget!.noter(c, 'jugements', s.cout);
+        await ecrire(t.cle, s.res);
+      } catch (e) {
+        echecs++;
+        const m = (e as Error).message;
+        console.log(`échec (${t.cle}, ${lot.length} événements) : ${m.slice(0, 200)}`);
+        if (/limit|quota|credit|overloaded|authentication/i.test(m) && echecs >= 3) arret = `arrêt après erreurs : ${m.slice(0, 120)}`;
+      }
+      if (appels % 20 === 0) console.log(`${appels}/${taches.length} appels, ${ecrits} jugements écrits, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+    }
+  }
+  await Promise.all(Array.from({ length: PARALLELES }, ouvrier));
+  const parPaire = juges ? cout / juges : 0;
+  console.log(`${ecrits} jugements écrits en ${appels} appels (${echecs} échecs), ${((Date.now() - t0) / 60000).toFixed(1)} min.`
+    + (API ? ` Coût réel : ${cout.toFixed(4)} $, soit ${(parPaire * 1000).toFixed(4)} $ pour 1 000 paires (jetons : ${entree} en entrée, ${sortie} en sortie).`
+      : ` Forfait Max (rien de facturé ; coût théorique annoncé par claude -p, système compris : ${cout.toFixed(2)} $) ; ${sortie} jetons en sortie.`)
+    + (arret ? ` Arrêt : ${arret}.` : ''));
+  await c.end();
+  if (arret && /erreurs/.test(arret)) process.exitCode = 1;
+}

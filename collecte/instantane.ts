@@ -73,18 +73,35 @@ if (complet) {
   nVecs = r.rows.length;
   vecteursDepuis = r.rows.length ? r.rows[r.rows.length - 1].le : p.vecteurs_depuis;
 }
+// Jugements de pertinence mis en commun (036, collecte/juger.ts) : tous à une relecture complète (ou si le précédent n'en
+// avait pas), sinon seulement ceux écrits depuis. Clé « sujet | événement » ; verdict réduit à une lettre (P, V, H).
+type Jug = [string, string, string, string, string];
+const jugements = new Map<string, Jug>();
+let jugementsDepuis: string | undefined, nJug = 0;
+if ((await c.query(`select to_regclass('app.jugements') t`)).rows[0].t) {
+  const tous = complet || !prec?.jugements_depuis;
+  if (!tous) for (const j of prec!.jugements ?? []) jugements.set(j[0] + '|' + j[1], j);
+  const r = await c.query(`select sujet, evenement_id, verdict, raison, raison_en, to_char(juge_le - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') le
+    from jugements ${tous ? '' : 'where juge_le > $1::timestamptz'} order by juge_le`, tous ? [] : [prec!.jugements_depuis]);
+  const L: Record<string, string> = { pertinent: 'P', voisin: 'V', hors_sujet: 'H' };
+  for (const x of r.rows) jugements.set(x.sujet + '|' + x.evenement_id, [x.sujet, x.evenement_id, L[x.verdict] ?? 'H', x.raison, x.raison_en]);
+  nJug = r.rows.length;
+  jugementsDepuis = r.rows.length ? r.rows[r.rows.length - 1].le : (tous ? maintenant : prec!.jugements_depuis);
+}
 const lus = octetsLus();
 await c.end();
 const ids = new Set(evenements.map(e => e.id));
 for (const k of [...vecteurs.keys()]) if (!ids.has(k)) vecteurs.delete(k);
+for (const [k, j] of jugements) if (!ids.has(j[1])) jugements.delete(k);
 
 const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : prec!.complet_le, evenements_depuis: evenementsDepuis,
-  vecteurs_depuis: vecteursDepuis, jour, modele: MODELE_SENS, evenements }, vecteurs);
+  vecteurs_depuis: vecteursDepuis, jour, modele: MODELE_SENS, evenements,
+  ...(jugementsDepuis ? { jugements: [...jugements.values()], jugements_depuis: jugementsDepuis } : {}) }, vecteurs);
 const verif = decoder(gz);   // relu avant d'être écrit
 if (verif.evenements.length !== evenements.length) throw new Error('relecture de l\'instantané incohérente');
 const duree = Math.round(performance.now() - t0);
 console.log(`${complet ? 'relecture complète' : `${nModifies} événements modifiés relus`}, ${nVecs} empreintes relues ; `
-  + `${evenements.length} événements à venir, ${vecteurs.size} empreintes ; ${(lus / 1e6).toFixed(2)} Mo lus dans Neon ; `
+  + `${nJug} jugements relus ; ${evenements.length} événements à venir, ${vecteurs.size} empreintes, ${jugements.size} jugements ; ${(lus / 1e6).toFixed(2)} Mo lus dans Neon ; `
   + `${(gz.length / 1e6).toFixed(2)} Mo compressés ; ${duree} ms`);
 
 if (prec && evenements.length < prec.evenements.length * 0.7) {

@@ -163,6 +163,18 @@ jobs:
         continue-on-error: true
         env: { HF_CACHE: hf-cache }
         run: npm ci --prefix collecte/empreintes --no-audit --no-fund && node collecte/empreintes/calculer.mjs --minutes 30
+      # 01/12/2026 : jugement de pertinence mis en commun (collecte/juger.ts, ETAT-DE-L-ART.md « Jugement de pertinence par IA,
+      # mis en commun »). Un premier instantané local (sans envoi) donne les événements, leurs empreintes et les jugements déjà
+      # faits sans relire Neon ; seules les paires nouvelles (événements arrivés, sujets saisis depuis) partent à Haiku, sur
+      # l'API, dans le plafond mensuel commun (réserve des traductions intacte) et 1 $ au plus par passage. L'étape suivante
+      # repart de cet instantané local et n'ajoute que ce qui a changé, jugements compris.
+      - name: Jugements de pertinence (Haiku, API, 1 $ au plus par passage)
+        if: always()
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: npx tsx collecte/instantane.ts && npx tsx collecte/juger.ts --api --plafond 1
       # 01/12/2026 (alerte Neon à 84 % du transfert mensuel) : instantané de l'agenda public (événements à venir et leurs
       # empreintes, rien de personnel) envoyé dans le Blob privé de Vercel, puis redéploiement par le deploy hook : le build
       # l'embarque dans la fonction et le site ne relit plus l'agenda dans Neon (choix dans ETAT-DE-L-ART.md). Ne relit dans

@@ -130,7 +130,9 @@ const horsSujet = (e: Trie) => listeComplete && ((!!sujetFiltre && !touche(sujet
 const toutCache = (l: Trie[]) => l.length > 0 && l.every(horsSujet);
 const proches = base.filter(e => e.zone === 'proche');
 const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
-const principaux0 = proches.filter(e => !estEcheance(e) && !suivies.includes(e));
+// Jugement de pertinence (036) : un événement qui n'entre que par des sujets jugés « voisins » a sa rubrique, après la liste.
+const voisinsL = proches.filter(e => e.voisin && !estEcheance(e) && !suivies.includes(e));
+const principaux0 = proches.filter(e => !estEcheance(e) && !suivies.includes(e) && !e.voisin);
 // Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui est sur place, dans le trajet, dans les 7 jours et sûr (lieu situé,
 // pas seulement une ville devinée) ; puis le reste par mois ; les appels ont leur rubrique, triée par date limite, après.
 const dans7 = jourPlus(ajd, 7);
@@ -606,7 +608,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <p class="message vide-sujet" role="status">{t(enRecherche.some(x => normaliser(x) === normaliser(sujetFiltre.libelle)) ? 'agenda.sujet_vide_recherche' : 'agenda.sujet_vide', { sujet: sujetFiltre.libelle })}
           {' '}<a href={lienSujet('')} data-nav-agenda>{t('agenda.sujet_vide_tous')}</a></p>
       )}
-      {!sujetFiltre && principaux.length === 0 && semaine.length === 0 && suivies.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
+      {!sujetFiltre && principaux.length === 0 && semaine.length === 0 && suivies.length === 0 && voisinsL.length === 0 && (profil.mots.length > 0 || profil.suivies.length > 0) && (
         <AgendaVide profil={profil} donnees={donnees} format={format} gratuit={gratuit} avecEcartes={avecEcartes} retour={retour} />
       )}
       {parMois(principaux).map(([k, liste]) => (
@@ -615,6 +617,12 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       ))}
+      {voisinsL.length > 0 && (
+        <section class="mois section-voisins" data-section-voisins hidden={toutCache(voisinsL)}>
+          <h2>{t('agenda.voisins')}</h2>
+          <ol class="frise">{voisinsL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+        </section>
+      )}
       <section class="mois" hidden={toutCache(ailleurs) || (!ailleurs.length && !!sujetFiltre)}>
         <h2>{t('agenda.ailleurs')}</h2>
         {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
