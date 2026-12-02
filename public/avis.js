@@ -691,7 +691,7 @@
   const norm = (x) => String(x || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
   const zoneProp = () => document.querySelector('[data-proposition-zone]');
   const jsonDe = (u) => fetch(u, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  function poserProposition(z, genre, libelle, aucun) {
+  function poserProposition(z, genre, libelle, aucun, ajouterAuxAutres) {
     const d = z.dataset;
     const f = document.createElement('form');
     f.method = 'post'; f.action = '/api/ajuster'; f.className = 'proposition'; f.dataset.proposition = ''; f.dataset.genre = genre; f.dataset.libelle = libelle;
@@ -704,7 +704,8 @@
     b.appendChild(s); f.appendChild(b);
     // P5-08 (passe 5) : à 0 résultat, le bouton dit ce qui se passera (le mot part aussi en recherche dans d'autres sources).
     if (aucun && d.tAilleurs) { const n = document.createElement('span'); n.className = 'proposition-note'; n.textContent = d.tAilleurs; f.appendChild(n); }
-    z.replaceChildren(f); z.hidden = false;
+    if (ajouterAuxAutres) z.appendChild(f); else z.replaceChildren(f);
+    z.hidden = false;
     if (M && !reduit()) M.anim(z, [{ opacity: 0 }, { opacity: 1 }], { d: 180 });
   }
   async function verifierProposition() {
@@ -726,7 +727,12 @@
       let nom = noms.find((x) => norm(x.nom) === n);
       if (!nom && n.split(' ').length === 1) {
         const memeFamille = noms.filter((x) => norm(x.nom).split(' ').pop() === n);
-        if (memeFamille.length >= 1 && new Set(memeFamille.map((x) => norm(x.nom))).size === 1) nom = memeFamille[0];
+        const distincts = [...new Map(memeFamille.map((x) => [norm(x.nom), x])).values()];
+        if (distincts.length === 1) nom = distincts[0];
+        // P6-08 (passe 6) : « Lahire » proposait « Ajouter à mes sujets » (P4) : plusieurs personnes portent ce nom dans les
+        // annuaires. Les trois premières de ce nom (agenda d'abord, puis annuaires rangés selon la discipline du profil) sont
+        // proposées à suivre, chacune avec son bouton.
+        else if (distincts.length >= 2) { distincts.slice(0, 3).forEach((x, i) => poserProposition(z, 'personne', x.nom, false, i > 0)); return; }
       }
       if (nom) { poserProposition(z, 'personne', nom.nom); return; }
     }
@@ -743,24 +749,47 @@
     if (!f) return;
     ev.preventDefault();
     const z = zoneProp(), b = f.querySelector('button');
-    if (b) { if (b.disabled) return; b.disabled = true; }
+    if (b) {
+      if (b.disabled) return; b.disabled = true; b.setAttribute('aria-busy', 'true');
+      // Le bouton répond au premier clic : « Un instant… » tant que l'ajout n'est pas enregistré.
+      const s0 = b.querySelector('span'); if (s0 && z && z.dataset.tEnCours) { b.dataset.texte = s0.textContent; s0.textContent = z.dataset.tEnCours; }
+    }
     const genre = f.dataset.genre, libelle = f.dataset.libelle;
-    try {
-      const r = await fetch(f.action, { method: 'POST', body: new FormData(f), credentials: 'same-origin', redirect: 'manual' });
-      if (!(r.type === 'opaqueredirect' || r.ok)) throw new Error('ajout');
-      // La colonne (pastilles) et la rangée du téléphone se mettent à jour sans recharger ; la proposition disparaît.
-      await charger(location.href, false, { silencieux: true });
-      if (!z) return;
+    // P6-08 (passe 6, 02/12/2026) : « Ajouter « droit américain » à mes sujets » ne réagissait pas au premier clic et
+    // disparaissait au second sans confirmation (P6) ; « Suivre Jean-François Cesaro » restait affiché (P7). La confirmation
+    // attendait le rechargement de toute la liste (plusieurs secondes sur un serveur chargé), et un rechargement interrompu
+    // passait pour un échec, dit seulement au lecteur d'écran. La confirmation vient désormais dès que l'ajout est
+    // enregistré, la liste se met à jour derrière, et un échec se lit à l'écran.
+    const confirmer = () => {
+      if (!z) return null;
       const p = document.createElement('p');
       p.className = 'proposition-ok'; p.setAttribute('role', 'status'); p.tabIndex = -1;
       p.textContent = genre === 'personne' ? remplir(z.dataset.tPersonneOk, { nom: libelle }) : remplir(z.dataset.tSujetOk, { terme: libelle });
       z.replaceChildren(p); z.hidden = false;
+      return p;
+    };
+    let r;
+    try {
+      r = await fetch(f.action, { method: 'POST', body: new FormData(f), credentials: 'same-origin', redirect: 'manual' });
+      if (!(r.type === 'opaqueredirect' || r.ok)) throw new Error('ajout');
+    } catch (e) {
+      if (b) { b.disabled = false; b.removeAttribute('aria-busy'); const s0 = b.querySelector('span'); if (s0 && b.dataset.texte) s0.textContent = b.dataset.texte; }
+      if (z && z.dataset.tErreur) {
+        dire(z.dataset.tErreur);
+        let x = z.querySelector('.proposition-erreur');
+        if (!x) { x = document.createElement('p'); x.className = 'proposition-erreur'; x.setAttribute('role', 'alert'); z.appendChild(x); }
+        x.textContent = z.dataset.tErreur;
+      }
+      return;
+    }
+    const p = confirmer();
+    if (p) {
       if (M && !reduit()) M.anim(p, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { d: 220 });
       focaliser(p);
-    } catch (e) {
-      if (b) b.disabled = false;
-      if (z && z.dataset.tErreur) dire(z.dataset.tErreur);
     }
+    // La colonne (pastilles) et la rangée du téléphone se mettent à jour sans recharger ; la confirmation reste affichée.
+    try { await charger(location.href, false, { silencieux: true }); } catch (e) {}
+    if (p && z && !z.contains(p)) { z.replaceChildren(p); z.hidden = false; }
   });
   verifierProposition();
 

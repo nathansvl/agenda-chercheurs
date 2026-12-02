@@ -151,9 +151,10 @@ const rangPrincipal = rang;
     {etape === 'ponts' ? (
       <form method="post" action="/api/ponts" class="form-profil">
         <input type="hidden" name="retour" value={suivante ? lienEtape(suivante, passes) : lienFinir(passes)}>
-        {Object.entries(Object.groupBy(ponts, x => x.mot_source)).map(([source, liste]) => (
+        {/* P6-18 (passe 6) : « animal studies » et « Animal studies » en deux rubriques (P9) : regroupées sans tenir compte de la casse. */}
+        {Object.entries(Object.groupBy(ponts, x => x.mot_source.toLocaleLowerCase('fr'))).map(([, liste]) => (
           <fieldset class="onb-ponts">
-            <legend>{source}</legend>
+            <legend>{liste![0].mot_source}</legend>
             <div class="choix-liste">
               {liste!.map(x => <label><input type="checkbox" name="pont" value={x.id} checked={x.garde}><span><span lang="fr">{x.equivalent}</span> <span class="note">({nomDiscipline(t, x.discipline)}, {t('ponts.nombre', { n: x.n })})</span></span></label>)}
             </div>

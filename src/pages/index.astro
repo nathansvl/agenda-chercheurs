@@ -170,7 +170,20 @@ if (!envoye) {
     champ.maxLength = 6;
     champ.addEventListener('paste', e => { const x = e.clipboardData?.getData('text'); if (x) { e.preventDefault(); garder(x); envoyer(); } });
     champ.addEventListener('input', () => { garder(champ.value); envoyer(); });
-    form.addEventListener('submit', () => { parti = true; });
+    // P6-15 (passe 6, 02/12/2026) : deux testeurs sur dix voyaient leur premier code refusé « déjà servi ». Le code tapé partait
+    // seul au 6e chiffre, puis Entrée ou « Me connecter » le renvoyait aussitôt : la seconde soumission annulait la première
+    // dans le navigateur, alors que le serveur avait déjà consommé le code, et elle trouvait le code effacé. Une seule
+    // soumission par affichage : les suivantes sont ignorées, le bouton dit « Connexion… » et ne répond plus.
+    let soumis = false;
+    form.addEventListener('submit', e => {
+      if (soumis) { e.preventDefault(); return; }
+      soumis = true; parti = true;
+      const b = form.querySelector<HTMLButtonElement>('button[type=submit]');
+      if (b) { b.setAttribute('aria-disabled', 'true'); b.style.pointerEvents = 'none'; }
+      champ.readOnly = true;
+    });
+    // Retour arrière sur cet écran (page restaurée du cache) : il redevient utilisable.
+    addEventListener('pageshow', e => { if (e.persisted) { soumis = false; parti = false; champ.readOnly = false; const b = form.querySelector<HTMLButtonElement>('button[type=submit]'); if (b) { b.removeAttribute('aria-disabled'); b.style.pointerEvents = ''; } } });
   }
 </script>
 <style>

@@ -167,6 +167,9 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
             <div class="choix-pastilles">
               {DUREES_EXC.map(m => <label><input type="radio" name="temps_exception" value={m} checked={proche(DUREES_EXC, p?.temps_exception_min ?? p?.temps_max_min ?? 120) === m}><span>{dureeLisible(m, t)}</span></label>)}
             </div>
+            {/* P6-12 (passe 6) : le trajet exceptionnel suivait le trajet habituel sans un mot (P1, P3, P7, P9). La phrase le dit, à
+                une place réservée (rien ne bouge sous le doigt). */}
+            <p class="aide exception-suit" aria-live="polite" data-exception-suit data-modele={t('p6.exception_suit')}></p>
           </fieldset>
           <fieldset>
             <legend class="avec-picto"><Fragment set:html={picto('visio')} />{t('profil.format')}</legend>

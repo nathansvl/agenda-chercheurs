@@ -78,3 +78,9 @@
 .section-reglages .form-profil.auto .envoi-profil .bouton { display: none; }
 .section-reglages .form-profil.auto .envoi-profil { margin-block-start: 12px; min-block-size: 1.5em; }
 .form-profil [data-etat-depart].erreur { color: var(--erreur); font-weight: 600; }
+
+/* P6-06 (passe 6) : texte tapé pas encore devenu une pastille, dit sous le champ. */
+.etq-pas-ajoute { margin: 6px 0 0; font-size: .875rem; color: var(--encre); }
+
+/* P6-12 (passe 6) : place réservée à la phrase « le trajet exceptionnel suit », pour que rien ne bouge quand elle paraît. */
+.exception-suit { min-block-size: 1.45em; margin-block: 8px 0; }

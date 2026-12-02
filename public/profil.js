@@ -148,6 +148,7 @@
       if (!ajoutes.length) return false;
       saisi = true;
       rendre(ajoutes[ajoutes.length - 1]);
+      majNote();
       dire(fmt(T.ajoute, { x: ajoutes.join(', ') }));
       // Choisi dans la liste : les autres propositions restent là, pour un second domaine ou sujet (test T3).
       if (garderListe) {
@@ -210,6 +211,11 @@
     input.addEventListener('input', function () {
       // Le texte change : la proposition « tel quel » de l'ancien texte disparaît aussitôt (jamais un ajout tronqué).
       [].slice.call(suggestions.querySelectorAll('.etq-libre, .etq-libre-note')).forEach(function (x) { x.remove(); });
+      // P6-06 (passe 6, 02/12/2026) : en tapant vite, les propositions du mot précédent restaient affichées sous le nouveau
+      // (« emploi agricole » touché au lieu de « chômage », P2 ; « urbain » sous « multisp », P9). À chaque frappe, seules
+      // restent les propositions qui correspondent encore au texte tapé ; les autres disparaissent sans attendre la réponse.
+      retirerPerimees();
+      majNote();
       if (!suggestions.querySelector('button')) suggestions.hidden = true;
       if (/[,;\n]/.test(input.value)) valider(input.value, true);
       else if (genre === 'noms') chercherNoms();
@@ -255,6 +261,33 @@
     // Les propositions ne changent jamais sous le doigt : un rendu demandé pendant un appui attend qu'il soit fini.
     function rendreSuggestions(f) { if (pointeur) enAttente = f; else f(); }
     function propositions() { return [].slice.call(suggestions.querySelectorAll('button:not(.etq-libre)')); }
+    // Une proposition correspond au texte tapé si chaque mot tapé commence un de ses mots (« multisp » : « relations
+    // multispécifiques » oui, « faune urbaine » non).
+    function correspond(terme, q) {
+      var mt = norm(terme).split(' '), mq = norm(q).split(' ').filter(Boolean);
+      return mq.every(function (w) { return mt.some(function (x) { return x.indexOf(w) === 0; }); });
+    }
+    function retirerPerimees() {
+      var q = input.value.trim();
+      propositions().forEach(function (b) { if (b.dataset.terme && (q.length < 2 || !correspond(b.dataset.terme, q))) b.remove(); });
+      // Un titre de groupe (« Dans l'agenda », « Annuaires ») sans proposition sous lui part aussi.
+      [].slice.call(suggestions.querySelectorAll('.etq-connus')).forEach(function (h) {
+        var n = h.nextElementSibling; if (!n || n.tagName !== 'BUTTON' || n.classList.contains('etq-libre')) h.remove();
+      });
+      if (!propositions().length) { [].slice.call(suggestions.querySelectorAll('.etq-cherche')).forEach(function (x) { x.remove(); }); }
+    }
+    // P6-06 (passe 6) : « droit de la chasse » perdu sans un mot (P10), « syndicalisme » et « Raphaëlle Branche » jamais
+    // ajoutés (P1) : le texte restait dans le champ, et la frappe suivante l'écrasait. Tant qu'un texte tapé n'est pas
+    // devenu une pastille et que le champ n'a plus le focus, une ligne le dit, sous le champ.
+    var note = el('p', 'etq-pas-ajoute'); note.hidden = true; note.setAttribute('aria-live', 'polite');
+    saisie.after(note);
+    function majNote() {
+      var v = input.value.trim();
+      if (v.length >= 2 && document.activeElement !== input && T.pas_ajoute) { note.textContent = fmt(T.pas_ajoute, { x: v }); note.hidden = false; }
+      else { note.hidden = true; note.textContent = ''; }
+    }
+    input.addEventListener('blur', function () { setTimeout(majNote, 150); });
+    input.addEventListener('focus', majNote);
     // Entrée sur un mot inachevé (« sociologie du trav ») complète par la première proposition qui le prolonge.
     function completion(q) {
       var mq = norm(q).split(' ');
@@ -276,6 +309,23 @@
       input.value = ''; ajouter(v, false);
     });
 
+    // P6-06 (passe 6) : « syndicalisme » et « Raphaëlle Branche » : aucune proposition, pas même « tel quel » (P1). Sur un
+    // serveur chargé, la réponse tardait de plusieurs secondes et rien ne s'affichait entre-temps. Dès que la recherche part,
+    // une ligne le dit ; si la réponse tarde plus de 1,2 s, le texte tapé est proposé tel quel (ou à suivre, pour un nom).
+    var tmAttente;
+    function attendre(q) {
+      clearTimeout(tmAttente);
+      if (propositions().length || !T.cherche) return;
+      suggestions.textContent = ''; suggestions.appendChild(el('span', 'etq-libre-note etq-cherche', T.cherche)); suggestions.hidden = false;
+      tmAttente = setTimeout(function () {
+        if (input.value.trim() !== q || propositions().length || !suggestions.querySelector('.etq-cherche')) return;
+        if (genre === 'noms' && !estNomPersonne(q)) return;
+        var b0 = el('button', 'etq-libre', '+ ' + (genre === 'noms' ? fmt(T.suivre_libre || '{x}', { x: q }) : (T.tel_quel ? fmt(T.tel_quel, { x: q }) : q))); b0.type = 'button';
+        b0.addEventListener('click', function () { input.value = ''; ajouter(q, true, true); if (genre === 'noms') fermerNoms(); else { suggestions.hidden = true; dernierLex = ''; } });
+        suggestions.appendChild(b0);
+      }, 1200);
+    }
+
     // Noms connus (F10) : intervenants des événements publiés.
     var tmNoms, dernier = '';
     // Passe 3 (P3-22) : un nom choisi, les homonymes et l'en-tête des propositions disparaissent (ils restaient affichés).
@@ -286,8 +336,10 @@
         var q = input.value.trim();
         if (q.length < 2) { suggestions.hidden = true; return; }
         if (q === dernier) return; dernier = q;
+        attendre(q);
         fetch('/api/noms?q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : { noms: [] }; }).then(function (j) { rendreSuggestions(function () {
           if (input.value.trim() !== q) return;
+          clearTimeout(tmAttente);
           suggestions.textContent = '';
           var dejaLa = valeurs.map(norm);
           var noms = (j.noms || []).filter(function (n) { return dejaLa.indexOf(norm(n.nom)) < 0; });
@@ -333,15 +385,19 @@
         var q = input.value.trim();
         if (q.length < 2) { suggestions.hidden = true; dernierLex = ''; return; }
         if (q === dernierLex) return; dernierLex = q;
+        attendre(q);
         fetch('/api/lexique?genre=' + genre + '&q=' + encodeURIComponent(q)).then(function (r) { return r.ok ? r.json() : { termes: [] }; }).then(function (j) { rendreSuggestions(function () {
           if (input.value.trim() !== q) return;
+          clearTimeout(tmAttente);
           suggestions.textContent = '';
           var dejaLa = valeurs.map(norm);
           var termes = (j.termes || []).filter(function (x) { return dejaLa.indexOf(norm(x.t)) < 0; });
           termes.forEach(function (x) {
             var b = el('button', x.n ? 'etq-dans' : '', '+ ' + x.t); b.type = 'button'; b.dataset.terme = x.t;
             if (x.n) b.appendChild(el('span', 'etq-n', T.dans_agenda));
-            b.addEventListener('click', function () { input.value = ''; ajouter(x.t, true, true, true); });
+            // P6-06 (passe 6) : la liste restait ouverte après un choix, et l'on ajoutait sept « sociologies » une à une (P2,
+            // P4). Un choix referme et vide la liste ; un second domaine se tape à nouveau.
+            b.addEventListener('click', function () { input.value = ''; ajouter(x.t, true, true, false); dernierLex = ''; });
             suggestions.appendChild(b);
           });
           // Le texte tapé tel quel vient toujours en dernier, marqué « tel quel » (tests à l'aveugle du 01/12/2026, T2 et T4 :
@@ -482,7 +538,8 @@
           Object.keys(champs).forEach(function (k) { champs[k].enregistre(); });
           if (form.__oublierDepart && departRetenu) form.__oublierDepart();
           form.__modifie = false; modifie = false;
-          if (etatAuto) { etatAuto.textContent = T.auto_ok || ''; anim(etatAuto, [{ opacity: .3 }, { opacity: 1 }], { d: 260 }); }
+          // P6-05 : « Enregistré » seulement quand plus rien n'attend ; sinon il annonçait l'enregistrement d'un choix ancien.
+          if (etatAuto && !encore) { etatAuto.textContent = T.auto_ok || ''; anim(etatAuto, [{ opacity: .3 }, { opacity: 1 }], { d: 260 }); }
           // P4-23 (passe 4, 02/12/2026) : la langue s'enregistre seule comme le reste ; la page se recharge dans la langue
           // choisie une fois toutes les sauvegardes en file terminées (le serveur a posé le cookie de langue).
           var choixLangue = form.querySelector('select[name=langue]');
@@ -515,42 +572,56 @@
     var depart = form.querySelector('[data-depart]');
     var etatDepart = form.querySelector('[data-etat-depart]');
     if (depart && etatDepart) {
-      var dernierLieu = depart.value.trim(), tmL, ctrlLieu = null, choixLieu = null;
+      var dernierLieu = depart.value.trim(), tmL, ctrlLieu = null, choixLieu = null, envoyerApres = false, enRecherche = false;
       var viderChoix = function () { if (choixLieu) { choixLieu.remove(); choixLieu = null; } };
+      // Nom de la commune sans son département (« Lyon (Rhône) » → « Lyon »), comparé sans accents ni majuscules.
+      var memeNom = function (tape, libelle) { return norm(tape) === norm(String(libelle).replace(/\s*\([^)]*\)\s*$/, '')) || norm(tape) === norm(libelle); };
+      // La commune retenue en dernier (texte du champ à ce moment) : la première lettre tapée ensuite la remplace (P6-04).
+      var nomRetenu = depart.value.trim() && depart.value === (depart.defaultValue || '') && etatDepart.textContent.trim() ? depart.value : '';
+      // Communes à toucher sous le champ ; rien n'est retenu sans un choix.
+      var proposerLieux = function (liste) {
+        etatDepart.textContent = T.lieu_choix || '';
+        choixLieu = el('div', 'etq-voisins choix-lieu'); choixLieu.setAttribute('role', 'group'); choixLieu.setAttribute('aria-label', T.lieu_choix || '');
+        liste.forEach(function (x) {
+          var b = el('button', '', x.libelle); b.type = 'button';
+          // Le doigt qui touche une commune ne fait pas perdre le focus du champ (sinon la perte du focus relance une recherche).
+          b.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+          b.addEventListener('click', function () {
+            depart.value = x.libelle; dernierLieu = x.libelle; nomRetenu = x.libelle; coord = { lat: x.lat, lon: x.lon, libelle: x.libelle }; ecrireStock(cleDepart, { base: baseDepart, v: x.libelle }); departRetenu = true; sauverPlus();
+            viderChoix(); etatDepart.classList.remove('erreur'); etatDepart.textContent = fmt(T.lieu_retenu, { lieu: x.libelle }); planifier(); marquer();
+            anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
+          });
+          choixLieu.appendChild(b);
+        });
+        etatDepart.after(choixLieu);
+      };
       var chercher = function () {
         var q = depart.value.trim();
         if (q.length < 2 || q === dernierLieu) return;
-        dernierLieu = q;
+        dernierLieu = q; enRecherche = true;
         etatDepart.textContent = T.lieu_cherche;
         // R39 : la recherche précédente est abandonnée quand une nouvelle part.
         if (ctrlLieu) ctrlLieu.abort();
         ctrlLieu = 'AbortController' in window ? new AbortController() : null;
         fetch('/api/lieu?q=' + encodeURIComponent(q), ctrlLieu ? { signal: ctrlLieu.signal } : {}).then(function (r) { return r.json(); }).then(function (j) {
+          enRecherche = false;
           if (depart.value.trim() !== q) return;
           viderChoix();
           // Plusieurs communes possibles (« Clermont ») : la personne choisit, rien n'est retenu à sa place (test T4).
-          if (j.choix && j.choix.length) {
-            etatDepart.textContent = T.lieu_choix || '';
-            choixLieu = el('div', 'etq-voisins choix-lieu'); choixLieu.setAttribute('role', 'group'); choixLieu.setAttribute('aria-label', T.lieu_choix || '');
-            j.choix.forEach(function (x) {
-              var b = el('button', '', x.libelle); b.type = 'button';
-              b.addEventListener('click', function () {
-                depart.value = x.libelle; dernierLieu = x.libelle; coord = { lat: x.lat, lon: x.lon, libelle: x.libelle }; ecrireStock(cleDepart, { base: baseDepart, v: x.libelle }); departRetenu = true; sauverPlus();
-                viderChoix(); etatDepart.textContent = fmt(T.lieu_retenu, { lieu: x.libelle }); planifier(); marquer();
-                anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
-              });
-              choixLieu.appendChild(b);
-            });
-            etatDepart.after(choixLieu);
-            return;
-          }
-          if (j.trouve) {
-            coord = j.trouve; etatDepart.textContent = fmt(T.lieu_retenu, { lieu: j.trouve.libelle }); planifier(); departRetenu = true; sauverPlus();
+          if (j.choix && j.choix.length) { proposerLieux(j.choix); return; }
+          // P6-04 (passe 6, 02/12/2026) : un texte abîmé (« Clermont-FerrandClerm… », « lermont-Ferrand ») était ramené tout
+          // seul à la commune la plus proche et retenu sans choix. La commune n'est retenue d'office que si le texte tapé est
+          // exactement son nom (accents et majuscules mis à part) ; sinon elle est proposée, à toucher.
+          if (j.trouve && memeNom(q, j.trouve.libelle)) {
+            coord = j.trouve; etatDepart.textContent = fmt(T.lieu_retenu, { lieu: j.trouve.libelle }); planifier(); departRetenu = true; nomRetenu = q; sauverPlus();
+            // « Continuer » touché avant la fin de la recherche : l'envoi repart une fois la commune retenue.
+            if (envoyerApres) { envoyerApres = false; setTimeout(function () { if (form.requestSubmit) form.requestSubmit(); else form.submit(); }, 0); }
             // MO3 : la commune retenue monte de 8 px et apparaît, sous le champ, sans rien pousser.
             anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
           }
-          else etatDepart.textContent = T.lieu_introuvable;
-        }).catch(function (e) { if (!e || e.name !== 'AbortError') etatDepart.textContent = ''; });
+          else if (j.trouve) { envoyerApres = false; proposerLieux([j.trouve]); }
+          else { envoyerApres = false; etatDepart.textContent = T.lieu_introuvable; }
+        }).catch(function (e) { enRecherche = false; envoyerApres = false; if (!e || e.name !== 'AbortError') etatDepart.textContent = ''; });
       };
       // Tests à l'aveugle du 01/12/2026 (T2, T3) : un rechargement effaçait la commune tapée (les pastilles, elles, étaient
       // gardées). Même brouillon d'onglet que les pastilles, abandonné si la valeur enregistrée a changé entre-temps.
@@ -573,8 +644,10 @@
         depart.focus();
       }, true);
       depart.addEventListener('input', function () { etatDepart.classList.remove('erreur'); depart.removeAttribute('aria-invalid'); });
-      depart.addEventListener('input', function () { clearTimeout(tmL); coord = null; tmL = setTimeout(chercher, 900);
-        departRetenu = false; ecrireStock(cleDepart, { base: baseDepart, v: depart.value }); });
+      depart.addEventListener('input', function () { clearTimeout(tmL); coord = null; tmL = setTimeout(chercher, 500);
+        // Le texte change : la commune annoncée « Retenu : … » et les communes proposées ne valent plus pour lui.
+        if (departRetenu || choixLieu) { viderChoix(); etatDepart.textContent = ''; }
+        departRetenu = false; nomRetenu = ''; ecrireStock(cleDepart, { base: baseDepart, v: depart.value }); });
       // Envoi pendant qu'un choix de commune attend : on ne retient rien à la place de la personne.
       form.addEventListener('submit', function (e) {
         if (!choixLieu) return;
@@ -583,12 +656,31 @@
         var b = choixLieu.querySelector('button'); if (b) b.focus();
       }, true);
       depart.addEventListener('blur', function () { clearTimeout(tmL); chercher(); });
-      // P5-11 (passe 5, 02/12/2026) : en revenant sur l'écran du trajet, la nouvelle saisie s'ajoutait à l'ancienne
-      // (« LyonLyon », « ClermontClermontClermont », « Saint-Étienne (Loire)Saint-Étienne ») puis « lieu introuvable ». Un
-      // champ prérempli est sélectionné en entier quand on y entre : ce qu'on tape le remplace.
-      var selectionner = function () { if (depart.value) setTimeout(function () { if (document.activeElement === depart) depart.select(); }, 0); };
-      depart.addEventListener('focus', selectionner);
-      depart.addEventListener('mouseup', function (e) { if (depart.selectionStart === 0 && depart.selectionEnd === depart.value.length) e.preventDefault(); });
+      // P6-04 (passe 6) : « Continuer » touché pendant la frappe envoyait le texte tel quel, et le serveur le ramenait à la
+      // commune la plus proche (« ermont-Ferrand » devenait Ermont, Val-d'Oise). Un texte qui n'est pas une commune retenue
+      // part d'abord en recherche : retenu d'office s'il est exactement un nom de commune (l'envoi suit), proposé sinon.
+      form.addEventListener('submit', function (e) {
+        var v = depart.value.trim();
+        if (!v || departRetenu || choixLieu || v === String(baseDepart).trim()) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        clearTimeout(tmL);
+        envoyerApres = true;
+        if (v !== dernierLieu) { chercher(); return; }
+        // Déjà cherché : réponse encore en route (l'envoi suivra), ou commune introuvable.
+        if (!enRecherche) { envoyerApres = false; etatDepart.textContent = T.lieu_introuvable; depart.focus(); }
+      }, true);
+      // P5-11 (passe 5) : en revenant sur l'écran du trajet, la nouvelle saisie s'ajoutait à l'ancienne (« LyonLyon »). La
+      // parade de la passe 5 sélectionnait tout le champ au focus, un instant APRÈS (setTimeout) : au téléphone, la première
+      // lettre tapée arrivait avant la sélection, qui l'avalait (« lermont-Ferrand », P6-04) ; et toucher un champ déjà actif
+      // ne sélectionnait rien (« Clermont-FerrandClermont-Ferrand », puis « lieu introuvable »). P6-04 (passe 6) : plus de
+      // sélection à retardement. Tant que le champ contient la commune retenue, la première lettre tapée la remplace, au
+      // moment même de la frappe (beforeinput), quel que soit l'endroit du curseur ; effacer ou corriger reste normal.
+      depart.addEventListener('beforeinput', function (e) {
+        if (!nomRetenu || depart.value !== nomRetenu) return;
+        if (!/^insert(Text|ReplacementText|FromPaste|FromDrop|CompositionText)$/.test(e.inputType || '')) return;
+        if (depart.selectionStart !== depart.selectionEnd) return;   // une sélection est déjà remplacée par le navigateur
+        depart.setSelectionRange(0, depart.value.length);
+      });
       depart.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter') return;
         e.preventDefault(); clearTimeout(tmL); chercher();
@@ -676,9 +768,26 @@
         });
         return;
       }
+      // P6-05 (passe 6, 02/12/2026) : 3 h et « Voiture » choisis à l'accueil, puis 2 h et Train dans l'agenda (P2, P5). Un
+      // enregistrement automatique parti AVANT le choix (commune retenue : il emportait encore 2 h) était toujours en route
+      // quand « Continuer » partait ; le serveur, chargé, finissait le plus ancien en dernier et réécrivait 2 h par-dessus 3 h.
+      // « Continuer » attend désormais la fin de l'enregistrement en cours (8 s au plus) ; l'envoi du formulaire, qui porte
+      // tous les choix affichés, passe donc toujours en dernier. Une sauvegarde encore en attente n'a plus à partir.
+      if (auto && enCours && !e.defaultPrevented) {
+        e.preventDefault();
+        clearTimeout(tmS); encore = false; envoi = true;
+        var b1 = form.querySelector('button[type=submit]');
+        if (b1) { b1.style.minInlineSize = b1.offsetWidth + 'px'; b1.setAttribute('aria-busy', 'true'); b1.textContent = T.enregistrement; }
+        Promise.race([enCours.catch(function () {}), new Promise(function (r) { setTimeout(r, 8000); })]).then(function () {
+          form.__modifie = false;
+          Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); });
+          HTMLFormElement.prototype.submit.call(form);
+        });
+        return;
+      }
       form.__modifie = false;
       Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); });
-      clearTimeout(tmC); if (ctrl) ctrl.abort();
+      clearTimeout(tmC); clearTimeout(tmS); if (ctrl) ctrl.abort();
       envoi = true;
       var b = form.querySelector('button[type=submit]');
       if (b) { b.style.minInlineSize = b.offsetWidth + 'px'; b.setAttribute('aria-busy', 'true'); b.textContent = T.enregistrement; }
@@ -752,4 +861,10 @@ document.addEventListener('change', function (e) {
   if (!opt) return;
   if (ex.options) ex.value = opt.value; else opt.checked = true;
   (ex.options ? ex : opt).dispatchEvent(new Event('change', { bubbles: true }));
+  // P6-12 (passe 6, 02/12/2026) : le seuil exceptionnel bougeait en silence (P1, P3, P7, P9) : une phrase le dit.
+  var dit = t.form.querySelector('[data-exception-suit]');
+  if (dit) {
+    var lib = ex.options ? opt.textContent : ((opt.closest('label') || opt.parentNode).textContent || '');
+    dit.textContent = String(dit.getAttribute('data-modele') || '').replace('{duree}', lib.trim());
+  }
 });
