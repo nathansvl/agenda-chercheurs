@@ -18,7 +18,10 @@ export const TYPES = ['colloque', 'seminaire', 'appel', 'soutenance', 'conferenc
 export const TYPES_DEFAUT: string[] = [...TYPES];
 export const TEMPS = [30, 60, 90, 120, 180, 240, 300, 420];
 /** Accueil (A5) : un seul temps demandé ; l'exceptionnel en est le double, arrondi au palier supérieur. */
-export const exceptionPour = (max: number) => TEMPS.find(m => m >= max * 2) ?? TEMPS[TEMPS.length - 1];
+// P4-04 (passe 4, 02/12/2026) : le trajet exceptionnel était posé au double du trajet habituel sans être demandé (7 h pour
+// 3 h) : Metz et Nancy à plus de 5 h en tête de liste d'une doctorante de Saint-Étienne. Par défaut, plus de trajet
+// exceptionnel implicite : il vaut le trajet habituel, et seul un choix explicite dans les réglages l'étend.
+export const exceptionPour = (max: number) => max;
 
 export type Profil = {
   user_id: string; langue: string; discipline: string; depart_libelle: string;
@@ -54,7 +57,7 @@ export const lignes = (v: FormDataEntryValue | null, max = 60) => {
 /** Profil par défaut, avant toute saisie (page de bienvenue). */
 export const profilVide = (userId: string, langue = 'fr'): Profil => ({
   user_id: userId, langue, discipline: '', depart_libelle: '', depart_lat: null, depart_lon: null, transport: 'train',
-  temps_max_min: 120, temps_exception_min: 300, curiosite: 1, types: [...TYPES_DEFAUT], onboarding_fini: false, recevoir_mail: true,
+  temps_max_min: 120, temps_exception_min: 120, curiosite: 1, types: [...TYPES_DEFAUT], onboarding_fini: false, recevoir_mail: true,
   jour_mail: 1, format: 'les_deux', mots: [], eviter: [], suivies: [], evitees: [],
 });
 

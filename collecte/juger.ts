@@ -16,7 +16,7 @@
 //           BUDGET_IA=off) ; sert à la première passe sur toute la base. Rien n'est noté dans app.depenses_ia.
 //  --api  : tâche automatique quotidienne (collecte.yml), Haiku sur l'API, dans le plafond mensuel commun (collecte/budget.mjs,
 //           famille « jugements », la réserve des traductions reste intacte) et un plafond par passage (--plafond, 1 $).
-// Usage : npx tsx collecte/juger.ts --max|--api [--instantane f] [--n 50] [--lot 40] [--paralleles 4] [--plafond 1]
+// Usage : npx tsx collecte/juger.ts --max|--api [--nouveaux] [--instantane f] [--n 50] [--lot 40] [--paralleles 4] [--plafond 1]
 //         [--sujets "a;b"] [--textes "a;b" --disciplines "d1 ; d2"] [--modele m] [--simuler]
 import pg from 'pg';
 import fs from 'node:fs';
@@ -41,7 +41,7 @@ export function candidats(d: Donnees, s0: SujetAJuger, n: number, r = 150) {
   s.vec = s0.vec ? Float32Array.from(s0.vec, v => v / 127) : null;
   const sim = new Map(d.prep.map(x => [x.e.id, similarite(s.vec, x) ?? -1]));
   const p = { ...profilVide('juger'), types: [...TYPES], curiosite: 0, ...(s0.domaine ? { discipline: s0.texte } : { mots: [s0.texte] }) };
-  const parTri = classer(d, p, [s], { avecEcartes: true }).filter(e => e.raisons.some(x => x.genre === 'mot'))
+  const parTri = classer(d, p, [s], { avecEcartes: true, jugementsExacts: true }).filter(e => e.raisons.some(x => x.genre === 'mot'))
     .map(e => e.id).sort((a, b) => sim.get(b)! - sim.get(a)!).slice(0, r);
   const parSens = s.vec ? d.prep.map(x => x.e.id).sort((a, b) => sim.get(b)! - sim.get(a)!).slice(0, n) : [];
   return [...new Set([...parSens, ...parTri])].sort((a, b) => sim.get(b)! - sim.get(a)!);
@@ -171,7 +171,12 @@ if (estPrincipal) {
     if (x) { x.expansions = [...new Set([...x.expansions, ...(s.expansions ?? [])])]; x.proches = [...new Set([...x.proches, ...(s.proches ?? [])])]; continue; }
     parCle.set(cle, { texte: s.texte, domaine: s.domaine, disciplines: s.disciplines ?? '', expansions: s.expansions ?? [], proches: s.proches ?? [], vec: vecs.get(cleSujet(s.texte)) ?? null });
   }
+  // --nouveaux (tâche des 30 minutes, P4-01) : seulement les combinaisons qui n'ont encore aucun jugement (compte neuf, sujet
+  // saisi depuis le dernier passage) ; les événements arrivés depuis restent à la tâche quotidienne.
+  const nouveaux = process.argv.includes('--nouveaux');
+  const clesJugees = nouveaux ? new Set([...deja].map(x => x.split('\u0000')[0])) : null;
   for (const [cle, s] of parCle) {
+    if (clesJugees?.has(cle)) continue;
     if (!s.vec) sansEmpreinte++;
     // Un domaine est plus large qu'un sujet : plus de candidats par le sens.
     const ids = candidats(d, s, s.domaine ? Math.round(N * 1.6) : N, R).filter(id => !deja.has(cle + '\u0000' + id));
@@ -179,7 +184,9 @@ if (estPrincipal) {
   }
   console.log(`${parCle.size} sujets et domaines (${sansEmpreinte} sans empreinte : règles seules), ${d.prep.length} événements, ${deja.size} paires déjà jugées ; `
     + `${nPaires} paires à juger en ${taches.length} appels (${MAX ? 'forfait Max' : 'API'}, ${MODELE}) ; ${(octetsLus() / 1e3).toFixed(0)} Ko lus dans Neon.`);
-  if (SIMULER || !taches.length) { await c.end(); process.exit(0); }
+  // Nombre de jugements écrits, pour la tâche des 30 minutes (empreintes.yml) : elle ne republie l'instantané que s'il y en a.
+  const sortieGithub = (n: number) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `ecrits=${n}\n`); };
+  if (SIMULER || !taches.length) { sortieGithub(0); await c.end(); process.exit(0); }
 
   let ecrits = 0, cout = 0, appels = 0, echecs = 0, arret = '';
   const t0 = Date.now();
@@ -236,6 +243,7 @@ if (estPrincipal) {
     + (API ? ` Coût réel : ${cout.toFixed(4)} $, soit ${(parPaire * 1000).toFixed(4)} $ pour 1 000 paires (jetons : ${entree} en entrée, ${sortie} en sortie).`
       : ` Forfait Max (rien de facturé ; coût théorique annoncé par claude -p, système compris : ${cout.toFixed(2)} $) ; ${sortie} jetons en sortie.`)
     + (arret ? ` Arrêt : ${arret}.` : ''));
+  sortieGithub(ecrits);
   await c.end();
   if (arret && /erreurs/.test(arret)) process.exitCode = 1;
 }

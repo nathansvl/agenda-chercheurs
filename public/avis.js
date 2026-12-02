@@ -622,11 +622,8 @@
     // du serveur remet ensuite l'état exact.
     let versLoin = false, depuisLien = false;
     if (a.getAttribute('role') === 'checkbox') { versLoin = a.getAttribute('aria-checked') !== 'true'; a.setAttribute('aria-checked', versLoin ? 'true' : 'false'); }
-    // P3-14 : le lien du bas de liste coche aussitôt la case des lointains, puis la page descend jusqu'à eux.
-    else if (a.hasAttribute('data-vers-loin')) {
-      versLoin = depuisLien = true;
-      const c = filtres && filtres.elements.namedItem('loin'); if (c) c.checked = true;
-    }
+    // P3-14 : le lien du bas de liste descend jusqu'aux lointains. P4-06 : il ne coche plus la case (vue ponctuelle, loin=vue).
+    else if (a.hasAttribute('data-vers-loin')) versLoin = depuisLien = true;
     else if (a.matches('.lien-ecartes, .lien-enregistres')) {
       const actif = a.getAttribute('aria-current') === 'true';
       for (const x of document.querySelectorAll('.lien-ecartes, .lien-enregistres')) x.removeAttribute('aria-current');

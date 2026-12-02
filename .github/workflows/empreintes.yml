@@ -30,3 +30,43 @@ jobs:
         with: { path: hf-cache, key: hf-e5-small-v1 }
       - if: steps.compte.outputs.n != '0'
         run: npm ci --prefix collecte/empreintes --no-audit --no-fund && node collecte/empreintes/calculer.mjs --sujets
+  # P4-01 (passe 4 à l'aveugle, 02/12/2026) : un compte neuf n'avait aucun jugement de pertinence pour sa combinaison sujet et
+  # disciplines avant la tâche quotidienne (collecte.yml) ; en attendant, le tri reprend le jugement du même sujet sous une
+  # autre combinaison (tri.ts, clesDeRepli). Ici, toutes les 30 minutes, juste après les empreintes : seules les combinaisons
+  # qui n'ont encore AUCUN jugement partent à Haiku (juger.ts --nouveaux), dans le plafond mensuel commun et 0,30 $ au plus par
+  # passage, puis l'instantané est republié et le site redéployé. Sort aussitôt s'il n'y a rien de neuf (une lecture courte).
+  jugements:
+    needs: sujets
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: { group: jugements-nouveaux, cancel-in-progress: false }
+    env:
+      ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+      BUDGET_IA_USD: '50'
+      BUDGET_THEMES_USD: '30'
+      BUDGET_RESERVE_SITE_USD: '8'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: compte
+        run: echo "n=$(npx tsx collecte/juger-manquants.ts)" >> "$GITHUB_OUTPUT"
+      - name: Jugements des combinaisons nouvelles (Haiku, API, 0,30 $ au plus)
+        id: juger
+        if: steps.compte.outputs.n != '0'
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: npx tsx collecte/instantane.ts && npx tsx collecte/juger.ts --api --nouveaux --plafond 0.3
+      # Seulement si des jugements ont été écrits (sinon une combinaison sans candidat redéploierait le site toutes les 30 min).
+      - name: Instantané de l'agenda, puis redéploiement du site
+        if: always() && steps.juger.outputs.ecrits != '' && steps.juger.outputs.ecrits != '0'
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: npx tsx collecte/instantane.ts --envoyer && curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null && echo "redéploiement demandé"

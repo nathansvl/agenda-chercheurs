@@ -33,7 +33,8 @@ const avec = (s: Section) => bienvenue || section === s;
 // durées en pastilles, sur la même échelle.
 const auto = !bienvenue && section !== 'compte';
 const DUREES = [30, 60, 120, 180, 300];
-const DUREES_EXC = [60, 120, 180, 240, 300, 420];
+// P4-04 : la durée du trajet habituel figure toujours dans la liste (« Mets la même durée que ton trajet habituel »).
+const DUREES_EXC = [...new Set([60, 120, 180, 240, 300, 420, p?.temps_max_min ?? 120])].sort((a, b) => a - b);
 const proche = (liste: number[], v: number) => liste.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
 const idForm = `profil-${section}`;
 const textes = textesProfil(t, bienvenue || section === 'sujets');
@@ -97,7 +98,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
       <ChampEtiquettes id="suivies" genre="noms" picto="personne" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []} />
       <label class="champ" for="temps_exception">{t('profil.temps_exception')}</label>
       <select id="temps_exception" name="temps_exception">
-        {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m, t)}</option>)}
+        {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? p?.temps_max_min ?? 120) === m}>{dureeLisible(m, t)}</option>)}
       </select>
       <fieldset>
         <legend class="avec-picto"><Fragment set:html={picto('visio')} />{t('profil.format')}</legend>
@@ -151,7 +152,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
             <legend class="avec-picto"><Fragment set:html={picto('plus_loin')} />{t('profil.temps_exception')}</legend>
             <p class="aide" id="aide-exception">{t('profil.temps_exception_aide')}</p>
             <div class="choix-pastilles">
-              {DUREES_EXC.map(m => <label><input type="radio" name="temps_exception" value={m} checked={proche(DUREES_EXC, p?.temps_exception_min ?? 300) === m}><span>{dureeLisible(m, t)}</span></label>)}
+              {DUREES_EXC.map(m => <label><input type="radio" name="temps_exception" value={m} checked={proche(DUREES_EXC, p?.temps_exception_min ?? p?.temps_max_min ?? 120) === m}><span>{dureeLisible(m, t)}</span></label>)}
             </div>
           </fieldset>
           <fieldset>

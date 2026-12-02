@@ -92,7 +92,7 @@ export const dansLeCalendrier = (e: Trie) => dansLaListe(e) || e.avis === 'jyvai
 /** Rubriques de la LISTE, dans l'ordre de la page Agenda (seule définition, reprise par la page et par les mesures de
  *  pertinence, travail/jugement/mesure.ts). base : événements déjà triés par date, appels masqués retirés.
  *  02/12/2026 (jugement de pertinence, 036) : le corps de l'agenda ne prend que les événements pertinents (jugés pertinents,
- *  très pertinents par les règles, personnes suivies) ; les « voisins » ont leur rubrique, « Sujets voisins », après tout le
+ *  trouvés par les règles sans jugement, personnes suivies ; voir « voisin » dans classer, P4-01) ; les « voisins » ont leur rubrique, « Sujets voisins », après tout le
  *  reste, par date aussi. Mesuré sur 18 profils : avec les voisins mêlés au corps par date, 10 premiers 67 pertinents pour
  *  102 voisins. « Dans les 7 prochains jours » ne prend que des pertinents. */
 export function rubriquesListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number) {
@@ -618,6 +618,28 @@ export const contexteDisciplines = (disc: string) =>
  *  disciplines déclarées avec lui (« droit comparé » n'est pas le même sujet pour un publiciste et pour un privatiste). */
 export const cleJugement = (s: { mot: string; domaine?: boolean }, contexte = '') =>
   s.domaine ? 'd:' + cleSujet(s.mot) : cleSujet(s.mot) + (contexte ? ' @ ' + contexte : '');
+/** Jugement d'une paire (sujet, événement), avec repli (P4-01, 02/12/2026). La clé exacte (sujet et disciplines déclarées)
+ *  n'existe pas pour un compte neuf tant que la tâche des jugements n'est pas passée : tout son agenda tombait alors dans
+ *  « Sujets voisins ». À défaut, on reprend le jugement du même sujet pris seul, puis sous une autre combinaison de
+ *  disciplines (celle qui en partage le plus d'abord). Un domaine (« d: ») n'a pas de contexte : clé exacte seule.
+ *  exact : clé exacte seulement (présélection des candidats de collecte/juger.ts, pour que chaque combinaison soit jugée). */
+const replisMemo = new WeakMap<Jugements, Map<string, string[]>>();
+export function clesDeRepli(j: Jugements, s: { mot: string; domaine?: boolean }, contexte = ''): string[] {
+  const exacte = cleJugement(s, contexte);
+  if (s.domaine) return [exacte];
+  let parBase = replisMemo.get(j);
+  if (!parBase) {
+    parBase = new Map();
+    for (const k of j.keys()) { if (k.startsWith('d:')) continue; const b = k.split(' @ ')[0]; const l = parBase.get(b); if (l) l.push(k); else parBase.set(b, [k]); }
+    replisMemo.set(j, parBase);
+  }
+  const base = cleSujet(s.mot);
+  const miens = new Set(contexte ? contexte.split(' ; ') : []);
+  const communs = (k: string) => { const c = k.split(' @ ')[1]; return c ? c.split(' ; ').filter(x => miens.has(x)).length : 0; };
+  const autres = (parBase.get(base) ?? []).filter(k => k !== exacte && k !== base)
+    .sort((a, b) => communs(b) - communs(a) || (j.get(b)?.size ?? 0) - (j.get(a)?.size ?? 0) || a.localeCompare(b));
+  return [exacte, ...(exacte !== base && j.has(base) ? [base] : []), ...autres];
+}
 function versJugements(lignes: Iterable<[string, string, string, string, string]>): Jugements {
   const m: Jugements = new Map();
   for (const [k, id, v, r, re] of lignes) {
@@ -864,7 +886,7 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
   return { prep: cacheEv.prep, avis, ponts, trains, jugements: cacheEv.jugements };
 }
 
-export type Options = { avecEcartes?: boolean; format?: Format; gratuit?: boolean; relache?: boolean };
+export type Options = { avecEcartes?: boolean; format?: Format; gratuit?: boolean; relache?: boolean; jugementsExacts?: boolean };
 /** Temps de trajet d'un événement depuis le point de départ (vrais horaires SNCF quand ils existent, sinon une estimation et sa fourchette). */
 // Tests à l'aveugle T8 et T9 (01/12/2026) : hors du réseau SNCF, l'estimation à vol d'oiseau mettait Oxford à 6 h 15 de
 // Paris (4 h en vrai, par l'Eurostar) et Hambourg à 10 h 15 (8 h). Grandes gares étrangères reliées à Paris par un train
@@ -1083,6 +1105,19 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
   const famillesPerso = new Set(sujets.flatMap(s => s.familles ?? []));
   const parPontVu = new Map<string, number>();
   const ctxJuge = contexteDisciplines(p.discipline);
+  // Jugement de chaque sujet pour un événement : clé exacte, sinon repli (voir clesDeRepli).
+  const repli = new Map<Sujet, Map<string, Jugement>[]>();
+  const jugementDe = (s: Sujet, id: string): Jugement | undefined => {
+    if (!d.jugements) return undefined;
+    let l = repli.get(s);
+    if (!l) {
+      const cles = opts.jugementsExacts ? [cleJugement(s, ctxJuge)] : clesDeRepli(d.jugements, s, ctxJuge);
+      l = cles.map(k => d.jugements!.get(k)).filter((x): x is Map<string, Jugement> => !!x);
+      repli.set(s, l);
+    }
+    for (const m of l) { const x = m.get(id); if (x) return x; }
+    return undefined;
+  };
 
   const resultat: Trie[] = [], candidatsRelais: Trie[] = [];
   for (const x of d.prep) {
@@ -1108,7 +1143,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     for (const nm of suiviesIci) { raisons.push({ genre: 'personne', libelle: nm }); score += 10; }
     let faibles = 0, forts = 0, domaineVu = false, synonymeTitre = false, seulMotCle = false, jugesP = 0, jugesV = 0;
     const domJuge = new Map<Sujet, 'P' | 'V' | 'H'>();
-    let domainesP = 0, domaineRegles = 0, voisinMots = 0, scoreJuge = 0;
+    let domainesP = 0, domaineRegles = 0, voisinMots = 0;
     const fam = famillesPerso.size ? famillesDe(e, champs) : null;
     // Passe 2 (P3) : « ethics of artificial intelligence » et « AI ethics », deux sujets synonymes, comptaient deux fois le même
     // passage du titre (« éthique » + « artificielle ») : une médiation grand public à Chambéry passait « très pertinente ».
@@ -1124,16 +1159,16 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
       // jugé pertinent ne compte que pour 1 : il ne fait jamais entrer seul un événement (mesuré sur la passe 3 : « Droit public »
       // jugé pertinent faisait entrer cinq séminaires de libertés publiques, tous hors sujet pour une spécialiste du droit
       // américain), mais deux domaines qui concordent, ou un domaine et un sujet voisin, suffisent.
-      const jg = d.jugements?.get(cleJugement(s, ctxJuge))?.get(e.id);
+      const jg = jugementDe(s, e.id);
       if (jg) {
         if (s.domaine) domJuge.set(s, jg.v);
         if (jg.v === 'H' || (s.domaine && jg.v === 'V')) continue;
         const pert = jg.v === 'P';
         raisons.push({ genre: 'mot', libelle: s.mot, terme: '', ou: 'juge', juge: jg.r, juge_en: jg.re, ...(s.domaine ? { domaine: true } : {}), ...(pert ? {} : { voisin: true }) });
         // Un domaine d'un seul mot (« Histoire », « Anthropologie ») est trop large pour rattacher seul un événement.
-        if (s.domaine) { score += 0.5; scoreJuge += 0.5; domaineVu = true; if ((s.termes[0]?.porteurs.length ?? 0) >= 2) domainesP++; }
-        else if (pert) { score += 4; scoreJuge += 4; jugesP++; }
-        else { score += 2; scoreJuge += 2; jugesV++; if (correspond(s, champs)?.ou === 'titre') voisinMots++; }
+        if (s.domaine) { score += 0.5; domaineVu = true; if ((s.termes[0]?.porteurs.length ?? 0) >= 2) domainesP++; }
+        else if (pert) { score += 4; jugesP++; }
+        else { score += 2; jugesV++; if (correspond(s, champs)?.ou === 'titre') voisinMots++; }
         continue;
       }
       const sim = similarite(vecDe.get(s), x);
@@ -1224,7 +1259,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     const domJuges = [...domJuge.values()];
     if (jugesP === 1 && domJuges.length && domJuges.every(v => v === 'H') && !suiviesIci.length && !raisons.some(r => r.genre === 'mot' && r.ou !== 'juge')) {
       for (const r of raisons) if (r.ou === 'juge' && !r.domaine) r.voisin = true;
-      score -= 2; scoreJuge -= 2; jugesV++; jugesP = 0;
+      score -= 2; jugesV++; jugesP = 0;
     }
     // Quand un sujet est jugé, un domaine non jugé trouvé par les mots n'ajoute rien : sinon il rendait « très pertinent » (5)
     // un sujet jugé pertinent, et un colloque en roumain à Chișinău entrait pour sa visio (passe 2, P2).
@@ -1255,7 +1290,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
         const f = (s.familles ?? []).find(x => fam.has(x) && !vues.has(x));
         if (!f) continue;
         // Un sujet jugé pour cet événement (036) a déjà décidé : sa famille ne le fait pas revenir par la bande.
-        if (d.jugements?.get(cleJugement(s, ctxJuge))?.has(e.id)) continue;
+        if (jugementDe(s, e.id)) continue;
         vues.add(f);
         const h = fam.get(f)!;
         raisons.push({ genre: 'mot', libelle: s.mot, terme: h.terme, ou: h.ou, proche: true, famille: true, ...(s.domaine ? { domaine: true } : {}) });
@@ -1313,13 +1348,13 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     else continue;
 
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
-    // Corps de l'agenda ou rubrique « Sujets voisins » (02/12/2026, voir rubriquesListe). Le corps ne prend que ce qui est
-    // pertinent : un sujet jugé pertinent, une personne suivie, ou, sans jugement, un événement très pertinent par les règles
-    // (5 points des règles seules : sujet en entier dans le titre et domaine, deux sujets…). Tout le reste est voisin : les
-    // sujets jugés voisins, et ce que les règles seules font entrer d'un indice moyen (« animal turn » dans le titre d'un
-    // séminaire de philosophie antique, « enseignement » dans un webinaire de bibliothèques d'hôpital). Mesuré sur 18 profils
-    // (travail/jugement/mesure.ts) : voir ETAT-DE-L-ART.md, « Jugement de pertinence par IA ».
-    const voisin = !jugesP && !personne && !parPont && score - scoreJuge < 5;
+    // Corps de l'agenda ou rubrique « Sujets voisins » (voir rubriquesListe). P4-01 (passe 4, 02/12/2026) : exiger 5 points
+    // des règles pour entrer dans le corps sans jugement vidait la liste de tout compte neuf (aucun jugement encore pour sa
+    // combinaison sujet et disciplines) : 0 ou 1 événement dans le corps chez les 10 testeurs, même un sujet mot pour mot
+    // dans le titre. Retour à la décision des règles : un événement n'est voisin que si des sujets jugés voisins le font
+    // entrer et que rien ne le rend pertinent (sujet jugé pertinent, sujet trouvé par les règles sans jugement, personne
+    // suivie, pont). Le jugement, quand il existe (clé exacte ou repli), décide pour son sujet.
+    const voisin = jugesV > 0 && !jugesP && !personne && !parPont && !raisons.some(r => r.genre === 'mot' && !r.voisin && !r.domaine);
     resultat.push({ ...e, score, raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}) });
     // Relais (voir plus bas) : seulement un événement qui relève aussi d'un des domaines déclarés (« sociologie du droit »
     // pour un sociologue, pas « économie industrielle » ni « sociolinguistique »).

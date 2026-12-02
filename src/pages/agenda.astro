@@ -35,8 +35,12 @@ const gratuit = filtresEnvoyes ? Astro.url.searchParams.has('gratuit') : (Astro.
 // Passe 3 à l'aveugle (P3-07, P3-14) : la case des lointains est un vrai champ du formulaire des filtres (loin=1), et le
 // choix est gardé avec les autres filtres : il reste au retour sur l'agenda. loin=0 l'ôte explicitement.
 const loinParam = Astro.url.searchParams.get('loin');
-const avecLoin = loinParam === '1' || vueParam === 'loin' || (filtresEnvoyes ? false : loinParam == null && memo.loin === true);
-if (filtresEnvoyes || loinParam != null) Astro.cookies.set('filtres_agenda', JSON.stringify(filtresEnvoyes ? { format: formatParam ?? undefined, gratuit, loin: avecLoin } : { ...memo, loin: avecLoin }), { path: '/agenda', maxAge: 60 * 60 * 24 * 90, sameSite: 'lax', httpOnly: true });
+// P4-06 (passe 4) : le lien « N autres événements à plus de N h » cochait la case pour de bon (la liste passait de 23 à 38
+// aux visites suivantes, le menu portait un « 1 »). Il ouvre désormais une vue ponctuelle (loin=vue) : les lointains
+// s'affichent sous la liste, sans toucher au choix gardé ni à la case, qui reste le seul réglage durable.
+const loinDurable = loinParam === '1' || vueParam === 'loin' || (filtresEnvoyes ? false : loinParam == null && memo.loin === true);
+const avecLoin = loinDurable || loinParam === 'vue';
+if (filtresEnvoyes || loinParam === '0' || loinParam === '1') Astro.cookies.set('filtres_agenda', JSON.stringify(filtresEnvoyes ? { format: formatParam ?? undefined, gratuit, loin: loinDurable } : { ...memo, loin: loinDurable }), { path: '/agenda', maxAge: 60 * 60 * 24 * 90, sameSite: 'lax', httpOnly: true });
 
 let nbPonts = 0, nbEcartes = 0, nbLus = 0;
 const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
@@ -271,7 +275,7 @@ const ecartesAilleurs = 0;
 const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')], ['carte', t('agenda.vue.carte')]];
 // Mise en page L2, L5 à L7 (30/11/2026) : les filtres rangés dans le panneau et actifs sont comptés sur le bouton « Menu ».
 // T5 (01/12/2026) : « 1 filtre actif » alors que sujet et type l'étaient ; le sujet compte aussi.
-(Astro.locals as any).filtresPanneau = [format !== profil.format, gratuit, !!typeFiltre, !!sujetFiltre, avecLoin].filter(Boolean).length;
+(Astro.locals as any).filtresPanneau = [format !== profil.format, gratuit, !!typeFiltre, !!sujetFiltre, loinDurable].filter(Boolean).length;
 // Les sujets et personnes suivies : liste dans le panneau, et sur téléphone et tablette rangée au-dessus de la liste.
 const pastilles = [
   { cle: '', libelle: t('sujets_agenda.tous'), lien: lienSujet(''), personne: false, n: null as number | null, actif: !sujetFiltre },
@@ -488,7 +492,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       maintenant tous les filtres, avec les mots de la colonne, et « Tout afficher » les retire tous, sans recharger. */}
   <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre || sujetFiltre)}>
     {t('agenda2.filtres_actifs', { liste: [sujetFiltre ? sujetFiltre.libelle : '', typeFiltre ? t('etiq.' + typeFiltre) : '', format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean).join(', ') })}
-    {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null, sujet: null, q: null, loin: avecLoin ? '1' : null })} data-nav-agenda>{t('agenda2.retirer_filtres')}</a>
+    {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null, sujet: null, q: null, loin: loinDurable ? '1' : null })} data-nav-agenda>{t('agenda2.retirer_filtres')}</a>
   </p>
   {/* Proposition d'ajout du mot cherché (sujet ou personne). Toujours rendue, cachée si rien à proposer, pour que la
       synchro sans rechargement (avis.js, data-maj) la fasse apparaître ou disparaître. Le formulaire marche sans JavaScript. */}
@@ -648,7 +652,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           })}
         </section>
       )}
-      {!avecLoin && loin.length > 0 && <p class="note plus-loin-indice"><a href={lienAgenda({ loin: '1' })} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
+      {!avecLoin && loin.length > 0 && <p class="note plus-loin-indice"><a href={lienAgenda({ loin: 'vue' })} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
     </>
   )}
 
@@ -731,14 +735,14 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label data-format-choix={f}><input type="radio" name="format" value={f} checked={format === f}><span>{t('agenda.format.' + f)}</span></label>)}
         </fieldset>
       </details>
-      <details class="panneau-groupe pli" id="pli-options" open={gratuit || avecLoin || undefined}>
+      <details class="panneau-groupe pli" id="pli-options" open={gratuit || loinDurable || undefined}>
         <summary class="panneau-titre-groupe"><span>{t('menu.g_options')}</span><span class="pli-valeur" data-pli-valeur></span></summary>
         <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_options')}</legend>
           <label><input type="checkbox" name="gratuit" value="1" checked={gratuit}><span>{t('agenda.gratuit_seulement')}</span></label>
           {/* Passe 3 à l'aveugle (P3-07) : la case était un lien qui imitait une case à cocher (Espace sans effet). C'est un vrai
               champ du formulaire : Espace la coche, Entrée aussi (avis.js), et sans JavaScript « Appliquer » l'envoie. */}
           <label class="bascule-loin" data-maj="bascule-loin" data-maj-attributs hidden={vue === 'carte' || !(loinTous > 0 || avecLoin)}>
-            <input type="checkbox" name="loin" value="1" checked={avecLoin}><Fragment set:html={picto('plus_loin')} /><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">({loinTous})</span></span></label>
+            <input type="checkbox" name="loin" value="1" checked={loinDurable}><Fragment set:html={picto('plus_loin')} /><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">({loinTous})</span></span></label>
         </fieldset>
       </details>
       <button class="bouton discret sans-js" type="submit">{t('nav.appliquer')}</button>
