@@ -5,6 +5,7 @@
 import { traduire, typoFr, locale, type Langue } from '../src/i18n';
 import { NOM } from '../src/lib/marque';
 import { lieuLisible } from '../src/lib/lieux';
+import { urlPictoMail, type PictoMail } from './pictos-mail-liste';
 
 export type EvtMail = {
   id: string; titre: string; type: string; prochaine: string; heure_debut?: string | null;
@@ -19,7 +20,7 @@ const http = (u: string) => (/^https?:\/\//i.test(u) ? u : '');
 const FONT = `'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
 const ENCRE = '#151515', GRIS = '#5f5f5c', FILET = '#e2e2df';
 // Mode sombre : Apple Mail et Outlook pour Mac lisent la requête ; Gmail garde le clair.
-const CSS_SOMBRE = `@media (prefers-color-scheme:dark){.m-bg{background:#121212!important}.m-ink,.m-ink a{color:#f0f0ec!important}.m-gris,.m-gris a{color:#a9a9a4!important}.m-filet{border-color:#333331!important}.m-filet-fort{border-color:#f0f0ec!important}.m-btn{background:#f0f0ec!important}.m-btn a{color:#121212!important}.m-px{background:#f0f0ec!important}.m-pxw{background:#121212!important}}`;
+const CSS_SOMBRE = `@media (prefers-color-scheme:dark){.m-bg{background:#121212!important}.m-ink,.m-ink a{color:#f0f0ec!important}.m-gris,.m-gris a{color:#a9a9a4!important}.m-filet{border-color:#333331!important}.m-filet-fort{border-color:#f0f0ec!important}.m-btn{background:#f0f0ec!important}.m-btn a{color:#121212!important}.m-px{background:#f0f0ec!important}.m-pxw{background:#121212!important}.m-ico-j{display:none!important}.m-ico-n{display:inline-block!important}}`;
 
 // Logo « visage calme » du site (Logo.astro, cadrage/logo-calme.json), rangées 3 à 12 comme la viewBox du site,
 // en cellules de tableau pleines (aucune image à charger).
@@ -79,9 +80,9 @@ export function rendreMailSemaine(o: {
   const annee = semaine.slice(0, 4);
   const SITE = http(site) ? site.replace(/\/$/, '') : 'https://auxaguets.org';
   const rubriques = [
-    { titre: t('mail.semaine.rdv'), liste: [...o.rendezVous].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
-    { titre: t('mail.semaine.nouveaux'), liste: [...o.nouveaux].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
-    { titre: t('mail.semaine.a_preparer'), liste: o.aPreparer },
+    { picto: 'enregistrer' as PictoMail, titre: t('mail.semaine.rdv'), liste: [...o.rendezVous].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
+    { picto: 'sujet' as PictoMail, titre: t('mail.semaine.nouveaux'), liste: [...o.nouveaux].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
+    { picto: 'date_limite' as PictoMail, titre: t('mail.semaine.a_preparer'), liste: o.aPreparer },
   ].filter(r => r.liste.length);
   if (!rubriques.length) return null;
 
@@ -109,11 +110,17 @@ export function rendreMailSemaine(o: {
   const don = t('mail.lundi.don');
   const reglages = t('mail.semaine.reglages');
 
+  // 02/12/2026 : pictos J1 en PNG 2x (Gmail ne lit pas le SVG) ; décoratifs (alt vide), le texte voisin dit tout.
+  const ico = (nom: PictoMail, px: number, jour: 'encre' | 'gris', nuit: 'clair' | 'gris-clair') => {
+    const st = `width:${px}px;height:${px}px;border:0;outline:none;vertical-align:-2px;margin:0 8px 0 0`;
+    return `<img src="${echapper(urlPictoMail(SITE, nom, jour))}" width="${px}" height="${px}" alt="" class="m-ico-j" style="display:inline-block;${st}">`
+      + `<!--[if !mso]><!--><img src="${echapper(urlPictoMail(SITE, nom, nuit))}" width="${px}" height="${px}" alt="" class="m-ico-n" style="display:none;${st}"><!--<![endif]-->`;
+  };
   const titreLien = (e: EvtMail) => {
     const href = lien(e), txt = echapper(ty(titrePropre(e.titre)));
     return `<div style="text-wrap:balance;font-size:18px;line-height:1.25;font-weight:700">${href ? `<a href="${echapper(href)}" class="m-ink" style="color:${ENCRE};text-decoration:none;font-size:18px;line-height:1.25;font-weight:700">${txt}</a>` : `<span class="m-ink" style="color:${ENCRE}">${txt}</span>`}</div>`;
   };
-  const rubrique = (r: { titre: string; liste: EvtMail[] }) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:56px 0 0"><tr><td class="m-ink m-filet-fort" style="border-bottom:2px solid ${ENCRE};padding:0 0 8px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${ENCRE}">${echapper(r.titre)}</td><td align="right" class="m-gris m-filet-fort" style="border-bottom:2px solid ${ENCRE};padding:0 0 8px;font-size:12px;line-height:16px;font-weight:700;color:${GRIS}">${r.liste.length}</td></tr>` +
+  const rubrique = (r: { picto: PictoMail; titre: string; liste: EvtMail[] }) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:56px 0 0"><tr><td class="m-ink m-filet-fort" style="border-bottom:2px solid ${ENCRE};padding:0 0 8px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${ENCRE}">${ico(r.picto, 14, 'encre', 'clair')}${echapper(r.titre)}</td><td align="right" class="m-gris m-filet-fort" style="border-bottom:2px solid ${ENCRE};padding:0 0 8px;font-size:12px;line-height:16px;font-weight:700;color:${GRIS}">${r.liste.length}</td></tr>` +
     r.liste.map((e, i) => { const x = infos(e); return `<tr><td colspan="2" class="m-filet" style="${i ? `border-top:1px solid ${FILET};` : ''}padding:16px 0">${titreLien(e)}${x ? `<div class="m-gris" style="margin:6px 0 0;font-size:15px;line-height:22px;color:${GRIS}">${echapper(x)}</div>` : ''}</td></tr>`; }).join('') + `</table>`;
 
   const html = `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${echapper(objet)}</title>
@@ -128,7 +135,7 @@ export function rendreMailSemaine(o: {
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0"><tr><td class="m-btn" bgcolor="${ENCRE}" style="background:${ENCRE};padding:14px 24px"><a href="${SITE}/agenda" style="color:#ffffff;font-family:${FONT};font-size:15px;font-weight:700;line-height:20px;text-decoration:none;display:inline-block">${echapper(bouton)}</a></td></tr></table>` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:72px 0 0"><tr><td class="m-gris m-filet" style="border-top:1px solid ${FILET};padding:16px 0 0;font-size:12px;line-height:20px;color:${GRIS}">
 ${echapper(dons)} <a href="${SITE}/soutenir" style="color:${GRIS}">${echapper(don)}</a><br>
-<a href="${SITE}/reglages" style="color:${GRIS}">${echapper(reglages)}</a></td></tr></table>` +
+${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${SITE}/reglages" style="color:${GRIS}">${echapper(reglages)}</a></td></tr></table>` +
     `</td></tr></table></td></tr></table></body></html>`;
 
   // Version texte : même ordre, mêmes trois informations, le lien de chaque événement sous son titre.

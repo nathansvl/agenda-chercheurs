@@ -7,6 +7,7 @@ import { CODE_MINUTES } from '../lib/code-connexion';
 import { langueDuTitre, aujourdhui, jourPlus } from '../lib/tri';
 import { langueDuTexte } from '../lib/nettoyage';
 import { instantane } from '../lib/instantane';
+import { picto } from '../lib/pictos';
 const { t, user, langue } = Astro.locals;
 if (user) return Astro.redirect('/agenda');
 const envoye = Astro.url.searchParams.get('envoye');
@@ -111,7 +112,7 @@ if (!envoye) {
       <p class="chapeau">{t('accueil2.chapeau')}</p>
       <ol class="etapes-accueil" role="list" aria-label={t('accueil2.etapes_titre')}>
         {[1, 2, 3].map(n => (
-          <li><span class="etape-n" aria-hidden="true">{n}</span><span><strong>{t(`accueil2.etape${n}`)}</strong> {t(`accueil2.etape${n}_detail`)}</span></li>
+          <li><span class="etape-n" aria-hidden="true">{n}</span><Fragment set:html={picto((['sujet', 'trajet', 'abonner_cal'] as const)[n - 1], 'etape-picto')} /><span><strong>{t(`accueil2.etape${n}`)}</strong> {t(`accueil2.etape${n}_detail`)}</span></li>
         ))}
       </ol>
       {erreur && <p class="message erreur" role="alert">{t('accueil.erreur')}</p>}
@@ -174,8 +175,9 @@ if (!envoye) {
 </script>
 <style>
   .etapes-accueil { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 12px; max-inline-size: 620px; }
-  .etapes-accueil li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: center; }
-  .etape-n { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border: 2px solid var(--encre); border-radius: 50%; font-weight: 800; }
+  .etapes-accueil li { display: grid; grid-template-columns: 32px 20px 1fr; gap: 12px; align-items: center; }
+  .etapes-accueil .etape-picto { inline-size: 20px; block-size: 20px; }
+  .etape-n { display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border: 2px solid var(--encre); border-radius: 0; font-weight: 800; }  /* 02/12/2026 : aucun angle arrondi */
   .form-accueil { margin-block-start: 28px; max-inline-size: 620px; }
   .ligne-accueil { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
   .form-accueil .ligne-accueil #email { margin: 0; }

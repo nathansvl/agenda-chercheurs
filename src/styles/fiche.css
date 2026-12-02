@@ -173,9 +173,9 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .puce-details .ico { transition: transform 200ms cubic-bezier(.3,0,.2,1); }
 .puce-details[aria-expanded="true"] .ico { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .puce-details .ico { transition: none; } }
-svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
 .evt .avis button { gap: 6px; }
-.evt .avis button .ico { inline-size: 14px; block-size: 14px; stroke-width: 2; }
+.evt .avis button .ico { inline-size: 16px; block-size: 16px; }
 /* Le picto remplace la coche ajoutée au bouton pressé : un seul signe, qui se remplit. */
 .evt .avis button:has(.ico)::before { content: none !important; }
 .evt .avis button.interesse[aria-pressed="true"] .ico { fill: currentColor; }
@@ -251,7 +251,7 @@ svg.ico { flex: none; inline-size: 15px; block-size: 15px; fill: none; stroke: c
 .evt .avis .ajout-evt > summary { list-style: none; cursor: pointer; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   white-space: nowrap; min-height: 44px; padding: 4px 10px; border: 2px solid var(--encre); font: 600 .875rem/1.15 var(--sans); color: var(--encre); background: var(--papier); }
 .evt .avis .ajout-evt > summary::-webkit-details-marker { display: none; }
-.evt .avis .ajout-evt > summary .ico { inline-size: 14px; block-size: 14px; stroke-width: 2; }
+.evt .avis .ajout-evt > summary .ico { inline-size: 16px; block-size: 16px; }
 .evt .avis .ajout-evt[open] > summary { box-shadow: inset 0 -3px 0 var(--encre); }
 .evt .avis .ajout-evt .court { display: none; }
 .ajout-evt-menu { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-start: 0; min-inline-size: 100%; margin: 0; padding: 4px 0;
@@ -314,4 +314,14 @@ html:not(.js) .titre-deplier .plus { display: none; }
    l'étiquette du sujet ou de la personne est une étiquette, pas un bouton : plus basse, plus petite, sans curseur de lien,
    jamais de trait ni de changement au survol ou au clic (avis.js ne cible plus que button.puce). */
 .js .evt .puce.puce-pourquoi { min-block-size: 0; padding: 4px 8px; font-size: .75rem; align-self: center; cursor: default; box-shadow: none; user-select: text; }
-.js .evt .puce.puce-pourquoi .ico { inline-size: 13px; block-size: 13px; }
+.js .evt .puce.puce-pourquoi .ico { inline-size: 14px; block-size: 14px; }
+/* 02/12/2026 : pictos J1 dans la fiche (src/lib/pictos.ts). */
+.evt .quand .sem-limite { display: inline-flex; align-items: center; gap: 8px; }
+.evt .quand .sem-limite .ico { inline-size: 14px; block-size: 14px; }
+.marque-exception { display: inline-flex; align-items: center; gap: 6px; }
+.marque-exception .ico { inline-size: 14px; block-size: 14px; }
+.evt .qui .ico-qui, .evt .pourquoi .ico-texte { display: inline-block; vertical-align: -3px; margin-inline-end: 8px; }
+.meta.acces li { display: flex; align-items: center; gap: 6px; }
+.meta.acces li > svg { margin: 0; }
+.js .evt .liens-evt .partager-evt { gap: 8px; }
+.liens-evt .bouton-page svg.externe { inline-size: 14px; block-size: 14px; margin: 0; vertical-align: -2px; }

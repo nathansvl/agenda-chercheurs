@@ -15,6 +15,7 @@ import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
 import { disciplinesDe } from '../lib/ponts';
 import { proposer } from '../lib/proposition';
+import { picto } from '../lib/pictos';
 
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
@@ -256,11 +257,11 @@ const lignePlus = [
 const echapper = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const gras = (v: string | number) => `<b>${echapper(String(v))}</b>`;
 const etapesLigne = bienvenue ? [
-  t('analyse.lus', { n: gras((nbLus || evenements.length).toLocaleString(langue)) }),
-  aDepart ? t(profil.transport === 'voiture' ? 'analyse.trajets_voiture' : profil.transport === 'les_deux' ? 'analyse.trajets_les_deux' : 'analyse.trajets', { lieu: gras(departNom) }) : '',
-  profil.mots.length === 1 ? t('analyse.sujets_1') : profil.mots.length > 1 ? t('analyse.sujets', { n: gras(profil.mots.length) }) : '',
-  profil.suivies.length === 1 ? t('analyse.personnes_1') : profil.suivies.length > 1 ? t('analyse.personnes', { n: gras(profil.suivies.length) }) : '',
-  enRecherche.length > 0 ? t('analyse.recherche') : '',
+  picto('chercher') + t('analyse.lus', { n: gras((nbLus || evenements.length).toLocaleString(langue)) }),
+  aDepart ? picto('trajet') + t(profil.transport === 'voiture' ? 'analyse.trajets_voiture' : profil.transport === 'les_deux' ? 'analyse.trajets_les_deux' : 'analyse.trajets', { lieu: gras(departNom) }) : '',
+  profil.mots.length === 1 ? picto('sujet') + t('analyse.sujets_1') : profil.mots.length > 1 ? picto('sujet') + t('analyse.sujets', { n: gras(profil.mots.length) }) : '',
+  profil.suivies.length === 1 ? picto('personne') + t('analyse.personnes_1') : profil.suivies.length > 1 ? picto('personne') + t('analyse.personnes', { n: gras(profil.suivies.length) }) : '',
+  enRecherche.length > 0 ? picto('chercher') + t('analyse.recherche') : '',
 ].filter(Boolean) : [];
 const finLigne = visibles.length === 0 ? (enRecherche.length ? t('analyse.resultat_0') : t('analyse.resultat_vide')) : visibles.length === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length });
 // Carte : suivies, ici, ailleurs, plus loin et échéances, placés sur la carte ; seul ce qui est dessiné (jusqu'au trajet
@@ -290,13 +291,13 @@ const pastilles = [
   ...interets.map(i => ({ cle: `${i.genre}:${normaliser(i.libelle)}`, libelle: i.libelle, lien: lienSujet(i.libelle), personne: i.genre === 'personne',
     n: nbInteret(i) as number | null, actif: !!sujetFiltre && normaliser(sujetFiltre.libelle) === normaliser(i.libelle) })),
 ];
-const icoPersonne = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>';
+const icoPersonne = picto('personne');
 // Proposition d'ajout depuis la recherche (01/12/2026, demande de Nathan) : le mot cherché, s'il n'est ni un sujet ni une
 // personne suivie, est proposé au-dessus des résultats ; « verifier » laisse le navigateur demander au lexique ou aux annuaires.
 const proposition = vue === 'liste' && q ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
 const propAjout = proposition && proposition.genre !== 'verifier' ? proposition : null;
 const propVerifier = proposition && proposition.genre === 'verifier' ? proposition : null;
-const icoPlus = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+const icoPlus = picto('sujet');  // « Ajouter à mes sujets » porte l'icône Sujet (J1, F01)
 const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1') : t('menu.voir_n', { n: nbVue });
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
@@ -450,7 +451,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   <h1 class="sr">{t('agenda.titre')}</h1>
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
     {passesOnb.length > 0 && <> {t(passesOnb.length === 1 ? 'onb.passes_1' : 'onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
-    {passesOnb.length > 0 && <>{' '}<a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`}>{t('onb.ouvrir_reglages')}</a></>}</p>}
+    {passesOnb.length > 0 && <>{' '}<a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`} class="lien-picto"><Fragment set:html={picto('reglages')} />{t('onb.ouvrir_reglages')}</a></>}</p>}
   {!bienvenue && (
     /* Invitation à installer l'application (30/11/2026) : public/installer.js choisit le mode (bouton, iPhone et iPad, menu
        du navigateur) et ne montre rien si l'appli est installée ou a été refusée.
@@ -458,14 +459,14 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
        (revenue à chaque page) et « Recherche en cours ». Un seul encart à la fois : l'invitation ne vient plus sur l'écran
        d'arrivée, déjà chargé, mais à la visite suivante de l'agenda, une seule fois, et seulement si aucun message n'est affiché. */
     <aside class="installer" data-installer hidden aria-labelledby="installer-titre">
-      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1.5" width="8" height="13"/><path d="M7 12.5h2"/></svg>
+      <Fragment set:html={picto('telephone')} />
       <div>
         <p><strong id="installer-titre">{t('installer.titre')}</strong> <span class="installer-texte">{t('installer.texte')}</span></p>
         <p class="installer-action" data-mode="bouton" hidden><button type="button" class="bouton" data-installer-ok>{t('installer.bouton')}</button></p>
-        <p class="installer-action" data-mode="ios" hidden>{t('installer.ios').split('{partager}').map((morceau, i) => <>{i > 0 && <svg class="ico ico-partager" viewBox="0 0 16 16" role="img" aria-label={t('installer.partager')}><path d="M5.5 6H3.5v8.5h9V6h-2M8 10V1.5M5.5 4 8 1.5 10.5 4"/></svg>}{morceau}</>)}</p>
+        <p class="installer-action" data-mode="ios" hidden>{t('installer.ios').split('{partager}').map((morceau, i) => <>{i > 0 && <span class="ico-partager" role="img" aria-label={t('installer.partager')}><Fragment set:html={picto('partager')} /></span>}{morceau}</>)}</p>
         <p class="installer-action" data-mode="menu" hidden>{t('installer.menu')}</p>
       </div>
-      <button type="button" class="installer-fermer" data-installer-fermer aria-label={t('installer.fermer')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+      <button type="button" class="installer-fermer" data-installer-fermer aria-label={t('installer.fermer')}><Fragment set:html={picto('fermer')} /></button>
     </aside>
   )}
   <script is:inline src="/installer.js" defer data-hors-ligne-titre={t('hors_ligne.titre')} data-hors-ligne-texte={t('hors_ligne.texte')} data-hors-ligne-bouton={t('hors_ligne.bouton')}></script>
@@ -483,7 +484,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     </ul>
   </div>
   <div class="barre-liste">
-    <label class="recherche-agenda"><span class="sr">{t('agenda2.chercher')}</span>
+    <label class="recherche-agenda"><span class="sr">{t('agenda2.chercher')}</span><Fragment set:html={picto('chercher', 'ico-champ')} />
       <input type="search" name="q" form="filtres-agenda" value={q} placeholder={t('agenda2.chercher_exemple')} maxlength="80" enterkeyhint="search">
     </label>
     <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
@@ -566,21 +567,21 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
 
   {vue === 'liste' && q && (
     <section class="mois resultats-recherche">
-      <h2>{t('agenda2.resultats', { q })}</h2>
+      <h2 class="avec-picto"><Fragment set:html={picto('chercher')} />{t('agenda2.resultats', { q })}</h2>
       <p class="note">{trouves.length === 0 ? t('agenda2.resultats_0') : trouves.length === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouves.length })} <a href={lienAgenda({ q: null })}>{t('agenda2.effacer_recherche')}</a></p>
       {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>}
     </section>
   )}
   {vue === 'liste' && !q && avecEnregistres && (
     <section class="mois section-enregistres" data-section-enregistres>
-      <h2>{t('fiche.enregistres_titre')}</h2>
+      <h2 class="avec-picto"><Fragment set:html={picto('enregistrer')} />{t('fiche.enregistres_titre')}</h2>
       {mesEnregistres.length ? <ol class="frise">{mesEnregistres.map(e => <Evenement e={e} retour={retour} />)}</ol>
         : <p class="vide">{t('fiche.enregistres_vide')}</p>}
     </section>
   )}
   {vue === 'liste' && !q && avecEcartes && (
     <section class="mois section-enregistres section-masques" data-section-masques>
-      <h2>{t('fiche.masques_titre')}</h2>
+      <h2 class="avec-picto"><Fragment set:html={picto('masquer')} />{t('fiche.masques_titre')}</h2>
       {mesMasques.length ? <ol class="frise">{mesMasques.map(e => <Evenement e={e} retour={retour} />)}</ol>
         : <p class="vide">{t('fiche.masques_vide')}</p>}
     </section>
@@ -595,7 +596,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       )}
       {profil.suivies.length > 0 && (
         <section class="mois" data-section-suivies hidden={toutCache(suivies) || (!suivies.length && !!sujetFiltre)}>
-          <h2>{t('agenda.suivies')}</h2>
+          <h2 class="avec-picto"><Fragment set:html={picto('personne')} />{t('agenda.suivies')}</h2>
           {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
         </section>
       )}
@@ -620,7 +621,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       </section>
       {echeances.length > 0 && (
         <section class="mois" data-section-echeances hidden={toutCache(echeances)}>
-          <h2>{t('agenda.a_preparer')}</h2>
+          <h2 class="avec-picto"><Fragment set:html={picto('date_limite')} />{t('agenda.a_preparer')}</h2>
           <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
@@ -634,7 +635,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       {/* 30/11/2026 (Nathan : plus de « loin » que d'événements dans son agenda, déroutant) : l'onglet n'a plus de nombre, la liste finit par cette ligne. */}
       {avecLoin && loinListe.length > 0 && (
         <section class="mois section-loin" hidden={toutCache(loinListe)} data-annonce={t('agenda.loin_ajoutes', { h: dureeMax })}>
-          <h2>{t('agenda.loin_titre', { h: dureeMax })}</h2>
+          <h2 class="avec-picto"><Fragment set:html={picto('plus_loin')} />{t('agenda.loin_titre', { h: dureeMax })}</h2>
           {cercles.map(cl => {
             const liste = loinListe.filter(e => e.cercle === cl).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
             return liste.length > 0 && (<>
@@ -667,14 +668,14 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       <ul class="panneau-liens mes-listes" role="list">
         <li><a href={lienAgenda({ enregistres: avecEnregistres ? null : '1', ecartes: null })} class="lien-enregistres" data-nav-agenda data-fermer-tiroir data-maj="lien-enregistres"
           aria-current={avecEnregistres ? 'true' : undefined} data-n={mesEnregistres.length} data-gabarit={t('fiche.enregistres_n')}>
-          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h8v12l-4-3-4 3z"/></svg><span>{t('fiche.enregistres_n', { n: mesEnregistres.length })}</span></a></li>
+          <Fragment set:html={picto('enregistrer')} /><span>{t('fiche.enregistres_n', { n: mesEnregistres.length })}</span></a></li>
         <li><a href={lienAgenda({ ecartes: avecEcartes ? null : '1', enregistres: null })} class="lien-ecartes" data-nav-agenda data-fermer-tiroir data-maj="lien-ecartes"
           aria-current={avecEcartes ? 'true' : undefined} data-n={nbEcartes} data-gabarit={t('fiche.ecartes_n')}>
-          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="2"/><path d="M2 14 14 2"/></svg><span>{t('fiche.ecartes_n', { n: nbEcartes })}</span></a></li>
+          <Fragment set:html={picto('masquer')} /><span>{t('fiche.ecartes_n', { n: nbEcartes })}</span></a></li>
       </ul>
     </section>
     <section class="panneau-groupe" aria-labelledby="g-sujets">
-      <h2 class="panneau-titre-groupe" id="g-sujets">{t('menu.g_sujets')}</h2>
+      <h2 class="panneau-titre-groupe avec-picto" id="g-sujets"><Fragment set:html={picto('sujet')} />{t('menu.g_sujets')}</h2>
       <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-agenda">
         {pastilles.map(x => <li><a href={x.lien} data-nav-agenda data-cle={x.cle} class={x.n === 0 ? 'sans-resultat' : undefined} aria-current={x.actif ? 'true' : undefined}>
           <span class="lib">{x.personne && <Fragment set:html={icoPersonne} />}<span>{x.libelle}</span></span>{x.n !== null && <> <span class="nb-sujet">{x.n}</span></>}</a></li>)}
@@ -689,7 +690,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <label><span class="sr">{t('sujets_agenda.ajouter_label')}</span>
           <input type="text" name="sujet" required maxlength="80" autocomplete="off" placeholder={t('sujets_agenda.ajouter_label')} enterkeyhint="done"
             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ajout-propositions"></label>
-        <button type="submit" aria-label={t('sujets_agenda.ajouter_label')}><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+        <button type="submit" aria-label={t('sujets_agenda.ajouter_label')}><Fragment set:html={picto('ajouter')} /></button>
       </form>
       <ul class="ajout-propositions" id="ajout-propositions" role="listbox" aria-label={t('sujets_agenda.ajouter_label')} hidden data-ajout-propositions
         data-t-sujets={t('sujets_agenda.g_sujets')} data-t-personnes={t('sujets_agenda.g_personnes')} data-t-suivre={t('sujets_agenda.suivre')}></ul>
@@ -700,7 +701,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         n'est pas recopié par la synchro (avis.js ne recopie que le contenu et quelques attributs), il reste celui choisi. */}
     {(
       <details class="panneau-groupe pli" id="pli-types" open data-maj="groupe-types" hidden={typesListe.length < 2 && !typeFiltre}>
-        <summary class="panneau-titre-groupe" id="g-types"><span>{t('menu.g_types')}</span><span class="pli-valeur" data-pli-valeur>{typeFiltre ? t('etiq.' + typeFiltre) : ''}</span></summary>
+        <summary class="panneau-titre-groupe" id="g-types"><span class="avec-picto"><Fragment set:html={picto('type')} />{t('menu.g_types')}</span><span class="pli-valeur" data-pli-valeur>{typeFiltre ? t('etiq.' + typeFiltre) : ''}</span></summary>
         <ul class="filtres-liste types-agenda" role="list" data-maj="types-agenda">
           <li><a href={lienType('')} data-nav-agenda data-type-cle="" aria-current={!typeFiltre ? 'true' : undefined}><span class="lib"><span>{t('agenda2.tous_types')}</span></span></a></li>
           {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}><span class="lib"><span>{t('etiq.' + x)}</span></span> <span class="nb-sujet">{n}</span></a></li>)}
@@ -722,7 +723,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       <input type="hidden" name="ecartes" value="1" disabled={!avecEcartes} data-maj="filtre-ecartes">
       <input type="hidden" name="type" value={typeFiltre} disabled={!typeFiltre} data-maj="filtre-type">
       <details class="panneau-groupe pli" id="pli-format" open={format !== profil.format || undefined}>
-        <summary class="panneau-titre-groupe"><span>{t('menu.g_format')}</span><span class="pli-valeur" data-pli-valeur>{format !== profil.format ? t('agenda.format.' + format) : ''}</span></summary>
+        <summary class="panneau-titre-groupe"><span class="avec-picto"><Fragment set:html={picto('visio')} />{t('menu.g_format')}</span><span class="pli-valeur" data-pli-valeur>{format !== profil.format ? t('agenda.format.' + format) : ''}</span></summary>
         <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_format')}</legend>
           {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label data-format-choix={f}><input type="radio" name="format" value={f} checked={format === f}><span>{t('agenda.format.' + f)}</span></label>)}
         </fieldset>
@@ -734,7 +735,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           {/* Passe 3 à l'aveugle (P3-07) : la case était un lien qui imitait une case à cocher (Espace sans effet). C'est un vrai
               champ du formulaire : Espace la coche, Entrée aussi (avis.js), et sans JavaScript « Appliquer » l'envoie. */}
           <label class="bascule-loin" data-maj="bascule-loin" data-maj-attributs hidden={vue === 'carte' || !(loinTous > 0 || avecLoin)}>
-            <input type="checkbox" name="loin" value="1" checked={avecLoin}><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">({loinTous})</span></span></label>
+            <input type="checkbox" name="loin" value="1" checked={avecLoin}><Fragment set:html={picto('plus_loin')} /><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">({loinTous})</span></span></label>
         </fieldset>
       </details>
       <button class="bouton discret sans-js" type="submit">{t('nav.appliquer')}</button>
@@ -742,11 +743,11 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     <section class="panneau-groupe" aria-label={t('menu.g_plus')}>
       <ul class="panneau-liens" role="list">
         <li><details class="ajout-cal-pli" id="ajout-calendrier">
-          <summary>{t('fiche.cal_bouton')}</summary>
+          <summary><Fragment set:html={picto('abonner_cal')} /><span>{t('fiche.cal_bouton')}</span></summary>
           <div class="ajout-cal-panneau"><AjoutCalendrier retour={retour + '#ajout-calendrier'} /></div>
         </details></li>
         <li><p class="panneau-mail" data-mail-semaine>
-          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10"/><path d="M1.5 3.5 8 9l6.5-5.5"/></svg>
+          <Fragment set:html={picto('mail')} />
           <span>{profil.recevoir_mail ? t('menu.mail', { jour: jourMail }) : t('menu.mail_off')}</span>
           <a href="/reglages#mail">{profil.recevoir_mail ? t('mail_semaine.regler') : t('mail_semaine.activer')}</a></p></li>
       </ul>

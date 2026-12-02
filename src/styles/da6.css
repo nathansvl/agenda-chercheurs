@@ -459,4 +459,4 @@ select:not([multiple]) { appearance: none; -webkit-appearance: none; border-radi
 /* Pied de page, recommander (30/11/2026) : une ligne d'intention puis deux boutons de même forme, avec icône. */
 footer.pied .partage-intro { margin: 16px 0 6px; font-weight: 600; }
 footer.pied .partage .bouton { display: inline-flex; align-items: center; gap: 6px; margin: 0; text-decoration: none; }
-footer.pied .partage .bouton .ico { inline-size: 15px; block-size: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+footer.pied .partage .bouton .ico { inline-size: 16px; block-size: 16px; }

@@ -4,6 +4,7 @@
 import Page from '../layouts/Page.astro';
 import FormProfil from '../components/FormProfil.astro';
 import AjoutCalendrier from '../components/AjoutCalendrier.astro';
+import { picto } from '../lib/pictos';
 import { profilDe, enregistrerProfil, type Profil } from '../lib/profil';
 import { commeUtilisateur } from '../lib/db';
 import { pontsEcran } from '../lib/ponts';
@@ -45,13 +46,13 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
   </nav>
 
   <section class="section-reglages" aria-labelledby="sujets">
-    <h2 id="sujets">{t('reglages.sujets')}</h2>
+    <h2 id="sujets" class="avec-picto"><Fragment set:html={picto('sujet')} />{t('reglages.sujets')}</h2>
     <FormProfil profil={profil} action="/reglages#sujets" section="sujets" comptes={comptes} enregistre={ok === 'sujets'}
       suite={ponts.length ? { href: '#ponts', texte: ponts.length === 1 ? t('mouvement.ponts_plus_bas_1') : t('mouvement.ponts_plus_bas', { n: ponts.length }) } : undefined} />
   </section>
 
   <section class="section-reglages" aria-labelledby="ponts">
-    <h2 id="ponts">{t('profil.ponts_titre')}</h2>
+    <h2 id="ponts" class="avec-picto"><Fragment set:html={picto('pont')} />{t('profil.ponts_titre')}</h2>
     <p class="aide">{t('profil.ponts_aide')}</p>
     {ponts.length ? (
       <form method="post" action="/api/ponts">
@@ -76,20 +77,20 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
   </section>
 
   <section class="section-reglages" aria-labelledby="trajet">
-    <h2 id="trajet">{t('reglages.trajet')}</h2>
+    <h2 id="trajet" class="avec-picto"><Fragment set:html={picto('trajet')} />{t('reglages.trajet')}</h2>
     {erreur && <p class="message erreur" role="alert" tabindex="-1" data-focus>{erreur}</p>}
     <FormProfil profil={profil} action="/reglages#trajet" section="trajet" enregistre={ok === 'trajet'}
       lieuRamene={ok === 'trajet' && Astro.url.searchParams.has('ramene') ? enBase?.depart_libelle : undefined} />
   </section>
 
   <section class="section-reglages" aria-labelledby="mail">
-    <h2 id="mail">{t('reglages.mail')}</h2>
+    <h2 id="mail" class="avec-picto"><Fragment set:html={picto('mail')} />{t('reglages.mail')}</h2>
     <p class="aide">{t('reglages.mail_aide')}</p>
     <FormProfil profil={profil} action="/reglages#mail" section="mail" enregistre={ok === 'mail'} />
   </section>
 
   <section class="section-reglages" aria-labelledby="abonnement">
-    <h2 id="abonnement">{t('fiche.cal_titre')}</h2>
+    <h2 id="abonnement" class="avec-picto"><Fragment set:html={picto('abonner_cal')} />{t('fiche.cal_titre')}</h2>
     <AjoutCalendrier retour="/reglages#abonnement" />
   </section>
 

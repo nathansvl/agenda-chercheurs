@@ -1,16 +1,17 @@
 ---
 // Langue et thème : dans l'en-tête des pages publiques, en bas de la colonne d'application des pages connectées (30/11/2026).
 import { LANGUES, NOMS_LANGUES } from '../i18n';
+import { picto } from '../lib/pictos';
 const { t, langue } = Astro.locals;
 const versLangue = (l: string) => { const u = new URL(Astro.url); u.searchParams.set('lang', l); return u.pathname + u.search; };
 ---
 <details class="langues">
-  <summary aria-label={t('nav.langue_actuelle', { langue: NOMS_LANGUES[langue] })}><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c2 2 2.8 4 2.8 6.5S10 12.5 8 14.5M8 1.5C6 3.5 5.2 5.5 5.2 8S6 12.5 8 14.5"/></svg><span aria-hidden="true">{langue.toUpperCase()}</span></summary>
+  <summary aria-label={t('nav.langue_actuelle', { langue: NOMS_LANGUES[langue] })}><Fragment set:html={picto('langue')} /><span aria-hidden="true">{langue.toUpperCase()}</span></summary>
   <ul role="list">
     {LANGUES.map(l => <li><a href={versLangue(l)} hreflang={l} lang={l} aria-current={l === langue ? 'true' : undefined}>{NOMS_LANGUES[l]}</a></li>)}
   </ul>
 </details>
 <button type="button" class="bouton-theme" hidden data-theme-bouton data-vers-sombre={t('theme.vers_sombre')} data-vers-clair={t('theme.vers_clair')} aria-label={t('theme.vers_sombre')}>
-  <svg class="lune" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z"/></svg>
-  <svg class="soleil" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3"/></svg>
+  <Fragment set:html={picto('lune', 'lune')} />
+  <Fragment set:html={picto('soleil', 'soleil')} />
 </button>

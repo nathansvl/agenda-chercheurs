@@ -102,7 +102,7 @@ ol.frise { list-style: none; margin: 0; padding: 0; }
 .quoi h4 a { color: var(--encre); text-decoration: none; }
 .quoi h4 a:hover { text-decoration: underline; }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--gris); margin: 0; }
-.meta svg { inline-size: 15px; block-size: 15px; vertical-align: -2px; margin-inline-end: 6px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.meta svg { inline-size: 16px; block-size: 16px; vertical-align: -3px; margin-inline-end: 6px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
 .qui { margin: 0; font-weight: 500; }
 .resume { margin: 0; max-width: 62ch; }
 .pourquoi { margin: 0; font-size: .875rem; }
@@ -135,7 +135,7 @@ table.cal a.point { display: block; font-size: .8125rem; line-height: 1.25; marg
 details.question { margin-block-start: 8px; font-size: .875rem; }
 details.question > summary { cursor: pointer; color: var(--tampon); list-style: none; display: inline-flex; align-items: center; gap: 6px; }
 details.question > summary::-webkit-details-marker { display: none; }
-details.question > summary::before { content: "?"; display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px; border: 1px solid currentColor; border-radius: 50%; font-weight: 600; font-size: .75rem; }
+details.question > summary::before { content: "?"; display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px; border: 1px solid currentColor; border-radius: 0; font-weight: 600; font-size: .75rem; }
 details.question form { margin-block-start: 8px; }
 details.question textarea { min-height: 72px; }
 
@@ -189,3 +189,17 @@ footer.pied .partage .bouton { margin: 0; min-height: 40px; }
 /* Dons : petit cœur rouge en pixels (même famille que le logo) */
 .pied .dons { display: flex; gap: 8px; align-items: baseline; }
 .pied .dons .coeur { flex: none; shape-rendering: crispEdges; transform: translateY(2px); }
+
+/* Pictogrammes J1 « le trait » (02/12/2026, choix de Nathan ; dessins dans src/lib/pictos.ts, seule source) : 16 px, trait de
+   1,5, bouts et angles carrés, couleur du texte voisin. Le trait est imposé ici pour qu'aucune règle locale ne le change. */
+svg.ico { flex: none; inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; }
+svg.ico, svg.ico * { stroke-width: 1.5 !important; stroke-linecap: square !important; stroke-linejoin: miter !important; }
+svg.ico .p { fill: currentColor; stroke: none; }
+svg.ico .ps { fill: currentColor; }
+/* Icône posée devant un titre (accueil, réglages, colonne) : alignée sur la hauteur de capitale. */
+.avec-picto { display: flex; align-items: center; gap: 10px; }
+.avec-picto > svg.ico { inline-size: .85em; block-size: .85em; min-inline-size: 16px; min-block-size: 16px; }
+.l-etape svg.ico { display: inline-block; vertical-align: -3px; margin-inline-end: 8px; }
+.lien-picto { display: inline-flex; align-items: center; gap: 6px; }
+label.champ.avec-picto, legend.avec-picto, p.note.avec-picto { display: flex; align-items: center; gap: 8px; }
+label.champ.avec-picto > svg.ico, legend.avec-picto > svg.ico { inline-size: 16px; block-size: 16px; }

@@ -11,6 +11,7 @@ import OutilsTete from '../components/OutilsTete.astro';
 import PiedPage from '../components/PiedPage.astro';
 import { NOM } from '../lib/marque';
 import { commeUtilisateur } from '../lib/db';
+import { picto } from '../lib/pictos';
 
 interface Props { titre?: string; courant?: string; }
 const { titre, courant } = Astro.props;
@@ -39,7 +40,7 @@ const badgeMenu = Number((Astro.locals as any).filtresPanneau ?? 0);
 const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('menu.actifs_1') : t('menu.actifs_n', { n: badgeMenu });
 ---
 <!doctype html>
-<html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')} data-enregistre={t('profil.enregistre')} data-page={chemin} data-connecte={user ? '1' : undefined} data-haut={t('mouvement.haut')} data-chargement={t('mouvement.chargement')}>
+<html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')} data-enregistre={t('profil.enregistre')} data-page={chemin} data-connecte={user ? '1' : undefined} data-haut={t('mouvement.haut')} data-ico-haut={picto('haut')} data-chargement={t('mouvement.chargement')}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -76,19 +77,19 @@ const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('me
     <div class="appli">
       <header class="bandeau-appli">
         <button type="button" class="bouton-menu" hidden data-menu aria-expanded="false" aria-controls="panneau" aria-haspopup="dialog" aria-label={libelleMenu} data-libelle-0={t('menu.bouton')} data-libelle-1={t('menu.actifs_1')} data-libelle-n={t('menu.actifs_n')}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span aria-hidden="true">{t('menu.bouton')}</span><span class="badge-menu" aria-hidden="true" data-maj="badge-menu" hidden={badgeMenu === 0}>{badgeMenu}</span>
+          <Fragment set:html={picto('menu')} /><span aria-hidden="true">{t('menu.bouton')}</span><span class="badge-menu" aria-hidden="true" data-maj="badge-menu" hidden={badgeMenu === 0}>{badgeMenu}</span>
         </button>
         <a class="marque-site" href="/agenda"><MarqueSite /></a>
       </header>
       <aside id="panneau" class="panneau" aria-label={t('menu.panneau')}>
         <div class="panneau-tete">
           <p class="panneau-titre" tabindex="-1">{t('menu.titre')}</p>
-          <button type="button" class="panneau-fermer" data-fermer-menu aria-label={t('menu.fermer')}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+          <button type="button" class="panneau-fermer" data-fermer-menu aria-label={t('menu.fermer')}><Fragment set:html={picto('fermer')} /></button>
         </div>
         <div class="panneau-defile">
           <a class="marque-site marque-panneau" href="/agenda"><MarqueSite /></a>
           <nav class="panneau-nav" aria-label={t('nav.principale')}>
-            {nav.map(([href, label]) => <a href={href} aria-current={(courant ?? chemin) === href ? 'page' : undefined}>{label}</a>)}
+            {nav.map(([href, label]) => <a href={href} aria-current={(courant ?? chemin) === href ? 'page' : undefined}>{href === '/reglages' ? <Fragment set:html={picto('reglages')} /> : <span class="ico-vide" aria-hidden="true"></span>}<span>{label}</span></a>)}
           </nav>
           <slot name="panneau" />
           <p class="panneau-retours"><a href="/retours" class="lien-retours" aria-current={(courant ?? chemin) === '/retours' ? 'page' : undefined}>{t('nav.retours')}{reponseNonLue && <><span class="pastille-nouveau" aria-hidden="true"></span><span class="sr">{t('nav.retours_nouveau')}</span></>}</a></p>

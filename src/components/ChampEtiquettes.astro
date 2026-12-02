@@ -2,17 +2,19 @@
 // F03 : une liste (sujets, personnes) saisie en étiquettes. Sans JavaScript, la zone de texte (une ligne par élément)
 // reste le vrai champ du formulaire ; avec JavaScript (public/profil.js), elle est cachée et tenue à jour à chaque
 // étiquette ajoutée ou retirée, dans l'ordre de saisie.
+import { picto, type NomPicto } from '../lib/pictos';
 interface Props {
   id: string; label: string; aide: string; valeurs: string[];
   genre?: 'sujets' | 'noms' | 'domaines' | 'simple';
   details?: { texte: string; detail: string; classe?: string }[];
   placeholder?: string;
+  picto?: NomPicto;  // 02/12/2026 : icône J1 de la fonction (sujet, personne), devant le libellé
 }
-const { id, label, aide, valeurs, genre = 'simple', details = [], placeholder = '' } = Astro.props;
+const { id, label, aide, valeurs, genre = 'simple', details = [], placeholder = '', picto: nomPicto } = Astro.props;
 const { t } = Astro.locals;
 ---
 <div class="champ-etiquettes" data-etiquettes={genre} data-champ={id}>
-  <label class="champ" for={id}>{label}</label>
+  <label class:list={['champ', { 'avec-picto': nomPicto }]} for={id}>{nomPicto && <Fragment set:html={picto(nomPicto)} />}{label}</label>
   <p class="aide" id={`aide-${id}`}>{aide}</p>
   <textarea id={id} name={id} aria-describedby={`aide-${id}`} rows={Math.max(3, valeurs.length + 2)} data-placeholder={placeholder}>{valeurs.join('\n')}</textarea>
   {details.length > 0 && (

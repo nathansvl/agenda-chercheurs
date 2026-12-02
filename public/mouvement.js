@@ -209,7 +209,7 @@
   const haut = document.createElement('button');
   haut.type = 'button'; haut.className = 'haut-de-page'; haut.hidden = true;
   haut.setAttribute('aria-label', racine.dataset.haut || ''); haut.title = racine.dataset.haut || '';
-  haut.innerHTML = '<svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M8 13V3M3 8l5-5 5 5"/></svg>';
+  haut.innerHTML = racine.dataset.icoHaut || '';  // picto « haut » de src/lib/pictos.ts, posé par layouts/Page.astro
   document.body.append(haut);
   let visible = false, dernierY = scrollY;
   const large = () => (innerWidth - 880) / 2 >= 72;

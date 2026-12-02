@@ -11,6 +11,7 @@ import Question from './Question.astro';
 import QuestionsExternes from './QuestionsExternes.astro';
 import { disciplinesDe } from '../lib/ponts';
 import ChampEtiquettes from './ChampEtiquettes.astro';
+import { picto } from '../lib/pictos';
 import { textesProfil } from '../lib/textes-profil';
 import '../styles/profil.css';
 
@@ -57,7 +58,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
     <>
       <ChampEtiquettes id="discipline" genre="domaines" label={t('profil.discipline')} aide={t('profil.discipline_aide')} valeurs={disciplinesDe(p?.discipline ?? '')} />
 
-      <ChampEtiquettes id="mots" genre="sujets" label={t('profil.mots')} aide={t('profil.mots_aide_etiquettes')} valeurs={p?.mots ?? []}
+      <ChampEtiquettes id="mots" genre="sujets" picto="sujet" label={t('profil.mots')} aide={t('profil.mots_aide_etiquettes')} valeurs={p?.mots ?? []}
         details={comptes ? (p?.mots ?? []).map(m => ({ texte: m, detail: detailSujet(m) })) : []} />
     </>
   )}
@@ -72,7 +73,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
       </p>
 
       <fieldset>
-        <legend>{t('profil.transport')}</legend>
+        <legend class="avec-picto"><Fragment set:html={picto('trajet')} />{t('profil.transport')}</legend>
         <div class="choix-pastilles">
           {(['train', 'voiture', 'les_deux'] as const).map(x => (
             <label><input type="radio" name="transport" value={x} checked={(p?.transport ?? 'train') === x}><span>{t('profil.transport.' + x)}</span></label>
@@ -93,19 +94,19 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
     <details class="affiner">
       <summary>{t('profil.affiner')}</summary>
       <p class="aide">{t('profil.affiner_aide')}</p>
-      <ChampEtiquettes id="suivies" genre="noms" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []} />
+      <ChampEtiquettes id="suivies" genre="noms" picto="personne" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []} />
       <label class="champ" for="temps_exception">{t('profil.temps_exception')}</label>
       <select id="temps_exception" name="temps_exception">
         {TEMPS.slice(2).map(m => <option value={m} selected={(p?.temps_exception_min ?? 300) === m}>{dureeLisible(m, t)}</option>)}
       </select>
       <fieldset>
-        <legend>{t('profil.format')}</legend>
+        <legend class="avec-picto"><Fragment set:html={picto('visio')} />{t('profil.format')}</legend>
         <div class="choix-ligne">
           {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={(p?.format ?? 'les_deux') === f}>{t('profil.format.' + f)}</label>)}
         </div>
       </fieldset>
       <fieldset>
-        <legend>{t('profil.types')}</legend>
+        <legend class="avec-picto"><Fragment set:html={picto('type')} />{t('profil.types')}</legend>
         <input type="hidden" name="types_presents" value="1">
         <div class="choix-liste">
           {TYPES.map(x => <label><input type="checkbox" name="types" value={x} checked={types.includes(x)}>{t('type.' + x)}</label>)}
@@ -122,10 +123,10 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
     <>
       {section === 'sujets' && (
         <>
-          <ChampEtiquettes id="suivies" genre="noms" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []}
+          <ChampEtiquettes id="suivies" genre="noms" picto="personne" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []}
             details={comptes ? (p?.suivies ?? []).map(n => ({ texte: n, detail: detailNom(n), classe: comptes.noms[n]?.vague ? 'vague' : undefined })) : []} />
           <fieldset>
-            <legend>{t('profil.types')}</legend>
+            <legend class="avec-picto"><Fragment set:html={picto('type')} />{t('profil.types')}</legend>
             <input type="hidden" name="types_presents" value="1">
             <div class="choix-liste">
               {TYPES.map(x => <label><input type="checkbox" name="types" value={x} checked={types.includes(x)}>{t('type.' + x)}</label>)}
@@ -138,7 +139,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
             </div>
           </fieldset>
           <details class="affiner" open={(p?.eviter.length ?? 0) + (p?.evitees.length ?? 0) > 0}>
-            <summary>{t('profil.eviter_titre')}</summary>
+            <summary><span class="avec-picto"><Fragment set:html={picto('eviter')} />{t('profil.eviter_titre')}</span></summary>
             <ChampEtiquettes id="eviter" label={t('profil.eviter')} aide={t('profil.eviter_aide_etiquettes')} valeurs={p?.eviter ?? []} />
             <ChampEtiquettes id="evitees" label={t('profil.personnes_eviter')} aide={t('profil.personnes_eviter_aide_etiquettes')} valeurs={p?.evitees ?? []} />
           </details>
@@ -147,14 +148,14 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
       {section === 'trajet' && (
         <>
           <fieldset aria-describedby="aide-exception">
-            <legend>{t('profil.temps_exception')}</legend>
+            <legend class="avec-picto"><Fragment set:html={picto('plus_loin')} />{t('profil.temps_exception')}</legend>
             <p class="aide" id="aide-exception">{t('profil.temps_exception_aide')}</p>
             <div class="choix-pastilles">
               {DUREES_EXC.map(m => <label><input type="radio" name="temps_exception" value={m} checked={proche(DUREES_EXC, p?.temps_exception_min ?? 300) === m}><span>{dureeLisible(m, t)}</span></label>)}
             </div>
           </fieldset>
           <fieldset>
-            <legend>{t('profil.format')}</legend>
+            <legend class="avec-picto"><Fragment set:html={picto('visio')} />{t('profil.format')}</legend>
             <div class="choix-pastilles">
               {(['les_deux', 'sur_place', 'visio'] as const).map(f => <label><input type="radio" name="format" value={f} checked={(p?.format ?? 'les_deux') === f}><span>{t('profil.format.' + f)}</span></label>)}
             </div>
@@ -164,7 +165,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
       {section === 'mail' && (
         <>
           <fieldset>
-            <legend>{t('profil.recevoir')}</legend>
+            <legend class="avec-picto"><Fragment set:html={picto('mail')} />{t('profil.recevoir')}</legend>
             <div class="choix-ligne">
               <label><input type="radio" name="recevoir_mail" value="oui" checked={p?.recevoir_mail !== false}>{t('commun.oui')}</label>
               <label><input type="radio" name="recevoir_mail" value="non" checked={p?.recevoir_mail === false}>{t('commun.non')}</label>

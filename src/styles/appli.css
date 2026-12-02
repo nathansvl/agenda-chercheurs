@@ -44,7 +44,7 @@
 .filtres-liste a[aria-current="true"] { background: var(--encre); color: var(--papier); }
 .filtres-liste .lib { display: inline-flex; align-items: center; gap: 8px; min-inline-size: 0; }
 .filtres-liste .lib > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.filtres-liste .ico { inline-size: 14px; block-size: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.filtres-liste .ico { inline-size: 16px; block-size: 16px; }
 .filtres-liste .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--gris); }
 .filtres-liste a[aria-current="true"] .nb-sujet { color: inherit; }
 .filtres-liste a.sans-resultat:not([aria-current]) .lib { color: var(--gris); }
@@ -56,7 +56,7 @@
   border: 1px solid var(--champ); border-inline-end: 0; border-radius: 0; background: var(--papier); color: var(--encre); font: 400 .875rem/1 var(--sans); }
 .panneau .ajout-sujet button { flex: none; inline-size: 34px; block-size: 34px; display: grid; place-items: center; margin: 0; padding: 0;
   border: 1px solid var(--champ); border-radius: 0; background: transparent; color: var(--encre); cursor: pointer; }
-.panneau .ajout-sujet button .ico { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.panneau .ajout-sujet button .ico { inline-size: 16px; block-size: 16px; }
 
 /* Propositions du champ « Ajouter » (sujets puis personnes), sous le champ, vidées avec lui. */
 .panneau .ajout-propositions { list-style: none; margin: 0; padding: 4px 0; border: 1px solid var(--champ); border-block-start: 0; background: var(--papier); max-block-size: 320px; overflow-y: auto; }
@@ -97,7 +97,7 @@
 .panneau .cal-boutons { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .panneau .adresse-agenda input { flex: 1 1 100%; inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
 .panneau-mail { cursor: default; font-weight: 500; }
-.panneau-mail .ico { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.panneau-mail .ico { inline-size: 16px; block-size: 16px; }
 .panneau-mail a { margin-inline-start: auto; font-weight: 600; color: var(--encre); }
 
 /* 02/12/2026 : « Mes questions et retours » en lien discret au-dessus de la langue et du thème ; pastille si réponse non vue. */
@@ -180,7 +180,7 @@ html:not(.aa-js) .bouton-menu { display: none; }
   .sujets-rangee a[aria-current="true"], .types-rangee a[aria-current="true"] { background: var(--encre); color: var(--papier); }
   .sujets-rangee a.sans-resultat:not([aria-current]), .types-rangee a.sans-resultat:not([aria-current]) { background: transparent; box-shadow: inset 0 0 0 1px var(--filet); }
   .sujets-rangee .nb-sujet, .types-rangee .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; opacity: .75; }
-  .sujets-rangee .ico, .types-rangee .ico { inline-size: 14px; block-size: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .sujets-rangee .ico, .types-rangee .ico { inline-size: 16px; block-size: 16px; }
   .barre-liste { flex-wrap: wrap; gap: 8px 12px; padding-block: 12px 8px; }
   .barre-liste .recherche-agenda { flex: 1 1 100%; }
   .appli .barre-liste .vues-nav { flex: 1 1 auto; }
@@ -277,7 +277,7 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .evt.repere { animation: none; } }
 
 /* Mes listes (tests à l'aveugle du 01/12/2026) : Enregistrés et Masqués en tête du panneau, la liste ouverte en plein. */
-.mes-listes .ico { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.mes-listes .ico { inline-size: 16px; block-size: 16px; flex: none; }
 .mes-listes a[aria-current="true"] { background: var(--encre); color: var(--papier); }
 .mes-listes a[aria-current="true"]:hover { background: var(--encre); }
 /* Types sur la page aussi, sous les sujets (tests à l'aveugle du 01/12/2026, T4 : « aucune trace sur la page, il a fallu
@@ -288,3 +288,12 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
   .types-rangee a[aria-current="true"] { box-shadow: none; }
   .types-rangee[hidden] { display: none; }
 }
+/* 02/12/2026 : pictos J1 (src/lib/pictos.ts) dans la colonne, le tiroir et la barre de la liste. */
+.panneau-titre-groupe.avec-picto, .panneau-titre-groupe .avec-picto { display: flex; align-items: center; gap: 8px; }
+.panneau-titre-groupe svg.ico { inline-size: 14px; block-size: 14px; min-inline-size: 0; min-block-size: 0; }
+.choix-panneau label > svg.ico { margin-inline-start: -2px; }
+.barre-liste .recherche-agenda { position: relative; }
+.barre-liste .recherche-agenda .ico-champ { position: absolute; inset-inline-start: 14px; inset-block-start: 50%; transform: translateY(-50%); color: var(--gris); pointer-events: none; }
+.barre-liste .recherche-agenda input { padding-inline-start: 40px; }
+.panneau-nav a { gap: 10px; }
+.panneau-nav .ico-vide { flex: none; inline-size: 16px; }
