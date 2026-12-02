@@ -7,7 +7,7 @@
 // l'adresse mail (page de confidentialité et accueil, dans les 5 langues).
 import crypto from 'node:crypto';
 import type { Profil } from './profil';
-import { classerA2, A2, similarite, rechercher, trieBrut, aujourdhui, type Donnees, type Sujet, type Trie } from './tri';
+import { classerA2, A2, similarite, rechercherPreselection, trieBrut, aujourdhui, type Donnees, type Sujet, type Trie } from './tri';
 
 export const MODELE_CLASSEMENT = 'claude-opus-5-5';
 export const PRESELECTION_MAX = 300;
@@ -44,7 +44,7 @@ export function preselectionner(d: Donnees, p: Profil, sujets: Sujet[], max = PR
   const requetes = new Set<string>();
   for (const s of sujets) if (!s.domaine) { requetes.add(s.mot); [...s.affichage.values()].slice(0, 6).forEach(x => requetes.add(x)); }
   p.suivies.forEach(x => requetes.add(x));
-  for (const q of requetes) { const r = rechercher(d, p, q, {}, 40); r.forEach(e => { if (!parId.has(e.id)) parId.set(e.id, e); }); listes.push(r.map(e => e.id)); }
+  for (const q of requetes) { const r = rechercherPreselection(d, p, q, {}, 40); r.forEach(e => { if (!parId.has(e.id)) parId.set(e.id, e); }); listes.push(r.map(e => e.id)); }
   const score = new Map<string, number>();
   for (const l of listes) l.forEach((id, i) => score.set(id, (score.get(id) ?? 0) + 1 / (60 + i + 1)));
   const jour = aujourdhui();

@@ -9,12 +9,16 @@ import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions } from '../lib/profil';
-import { trier, toucheInteret, rechercher, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, type Trie, type Donnees, type Format } from '../lib/tri';
+import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, type Trie, type Donnees, type Format } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
 import { disciplinesDe } from '../lib/ponts';
 import { proposer } from '../lib/proposition';
+// P7-06 (02/12/2026) : recherche par mots entiers, racines et traductions (l'ancienne reste pour la présélection d'Opus).
+import { rechercher, suggererRecherche, prechaufferRecherche, type TrieRecherche } from '../lib/recherche';
+import { waitUntil } from '@vercel/functions';
+import { estNomPersonne } from '../lib/nom-personne';
 import { picto } from '../lib/pictos';
 
 const { t, user, langue } = Astro.locals;
@@ -87,7 +91,12 @@ const typeParam = Astro.url.searchParams.get('type') ?? '';
 const typesPresents = [...new Set(tousEvenements.map(e => e.type))];
 const typeFiltre = typesPresents.includes(typeParam) ? typeParam : '';
 // R33 (30/11/2026) : la recherche libre respecte les filtres affichés comme actifs (format, sans les payants, type, écartés).
-const trouves: Trie[] = q ? rechercher(donnees, profil, q, { format: formatTri, gratuit, type: typeFiltre || undefined, avecEcartes }) : [];
+const optsRecherche = { format: formatTri, gratuit, type: typeFiltre || undefined, avecEcartes };
+const trouves: TrieRecherche[] = q ? rechercher(donnees, profil, q, optsRecherche) : [];
+// P7-06 : à 0 résultat, le mot connu le plus proche par l'orthographe, s'il donne des résultats.
+const suggestion = q && trouves.length === 0 ? suggererRecherche(donnees, profil, q, optsRecherche) : null;
+// Sans recherche, l'index de la recherche se prépare après l'envoi de la page s'il manque (agenda rechargé).
+if (!q) { const p = prechaufferRecherche(donnees); if (p) { try { waitUntil(p); } catch { /* hors Vercel */ } } }
 if (abandonnee()) return new Response(null, { status: 499 });
 const parType = typeFiltre ? tousEvenements.filter(e => e.type === typeFiltre) : tousEvenements;
 // Tri par sujet ou personne suivie (30/11/2026, demande de Nathan : « comme c'était le cas avant pour Agathe ») : une rangée
@@ -308,7 +317,14 @@ const pastilles = [
 const icoPersonne = picto('personne');
 // Proposition d'ajout depuis la recherche (01/12/2026, demande de Nathan) : le mot cherché, s'il n'est ni un sujet ni une
 // personne suivie, est proposé au-dessus des résultats ; « verifier » laisse le navigateur demander au lexique ou aux annuaires.
-const proposition = vue === 'liste' && q ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
+const proposition0 = vue === 'liste' && q ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
+// P7-06 (passe 7, P2 et P3) : à 0 résultat, rien n'apparaissait tant que le navigateur n'avait pas interrogé le lexique. Un mot
+// qui n'est pas un nom de personne plausible est proposé tout de suite par le serveur (même règle que avis.js : une voyelle
+// et pas cinq consonnes de suite, ou un sigle) ; un nom passe encore par les annuaires.
+const motPropose = q.trim().replace(/\s+/g, ' ');
+const proposition = proposition0?.genre === 'verifier' && proposition0.resultats === 0 && !estNomPersonne(motPropose) && motPropose.length >= 3
+  && ((/[aeiouyàâäéèêëîïôöùûü]/i.test(motPropose) && !/[bcdfghjklmnpqrstvwxz]{5}/i.test(motPropose)) || /^[A-ZÀ-Ý]{2,8}$/.test(motPropose))
+  ? { genre: 'sujet' as const, libelle: motPropose } : proposition0;
 const propAjout = proposition && proposition.genre !== 'verifier' ? proposition : null;
 const propVerifier = proposition && proposition.genre === 'verifier' ? proposition : null;
 const icoPlus = picto('sujet');  // « Ajouter à mes sujets » porte l'icône Sujet (J1, F01)
@@ -603,7 +619,14 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     <section class="mois resultats-recherche">
       <h2 class="avec-picto"><Fragment set:html={picto('chercher')} />{t('agenda2.resultats', { q })}</h2>
       <p class="note">{trouves.length === 0 ? t('agenda2.resultats_0') : trouves.length === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouves.length })} <a href={lienAgenda({ q: null })}>{t('agenda2.effacer_recherche')}</a></p>
-      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>}
+      {/* P7-06 : à 0 résultat, une piste (le mot connu le plus proche) et l'ajout aux sujets, en une phrase. */}
+      {trouves.length === 0 && (suggestion || propAjout?.genre === 'sujet') && (
+        <p class="piste-zero">
+          {suggestion && <>{t('p7r.essaie')} <a href={lienAgenda({ q: suggestion })} data-nav-agenda>{suggestion}</a>{propAjout?.genre === 'sujet' ? ' ' : ''}</>}
+          {propAjout?.genre === 'sujet' && t('p7r.ajouter_zero')}
+        </p>
+      )}
+      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} trouve={e.trouve} />)}</ol>}
     </section>
   )}
   {vue === 'liste' && !q && avecEnregistres && (
@@ -845,6 +868,10 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   .intro-voisins { color: var(--gris); font-size: .875rem; margin: 0 0 8px; max-inline-size: 72ch; }
   .evt.evt-voisin .quoi h3.titre-evt { font-size: 1.3125rem; }
   .raison-voisin { color: var(--gris); font-size: .875rem; line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; }
+  /* P7-06 : où le mot cherché a été trouvé, quand ce n'est pas dans le titre ; piste à 0 résultat. */
+  .trouve-dans { color: var(--gris); font-size: .875rem; line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; overflow-wrap: anywhere; }
+  .trouve-dans mark { background: none; color: var(--encre); font-weight: 700; }
+  .piste-zero { margin: 8px 0 0; max-inline-size: 72ch; }
   /* Tri A2 (02/12/2026) : titres des deux bandes, un cran au-dessus des rubriques (semaine, mois), sans rien replier. */
   #resultats h2.titre-bande, .js #resultats .mois > h2.titre-bande:not(.titre-mois) { font: 800 2.25rem/1.1 var(--sans); letter-spacing: -.01em; margin: 8px 0 12px; padding-block-end: 8px; border-block-end: 4px solid var(--encre); }
   @media (max-width: 700px) { #resultats h2.titre-bande, .js #resultats .mois > h2.titre-bande:not(.titre-mois) { font-size: 1.75rem; } }

@@ -817,6 +817,11 @@ export function avecTraductions(d: Donnees, s: Sujet): Sujet {
   enrichis.set(s, r);
   return r;
 }
+/** Traductions tirées des étiquettes (traductionsDe), pour la recherche libre (src/lib/recherche.ts, P7-06 du 02/12/2026). */
+export function traductionsConnues(d: Donnees): Map<string, string> {
+  if (!traductionsCache || traductionsCache.prep !== d.prep) traductionsCache = { prep: d.prep, t: traductionsDe(d.prep) };
+  return traductionsCache.t;
+}
 /** Terme proche traduit (voir avecTraductions) trouvé dans le titre, en expression entière. */
 function procheTraduitDansTitre(s: Sujet, ch: Champs) {
   for (const p of s.prochesTraduits ?? []) if (expressionDans(ch.titre, p.n)) return p.brut;
@@ -1051,7 +1056,10 @@ function niveauMot(liste: string[], m: string, brutTape: string, brut: Set<strin
   return liste.some(w => w.startsWith(m) && (m.length >= 6 || w.length - m.length <= 3)) ? 1 : 0;
 }
 const hasNorm = (liste: string[], m: string) => liste.some(w => w === m || w === m + 's' || w === m + 'x');
-export function rechercher(d: Donnees, p: Profil, q: string, opts: OptionsRecherche = {}, max = 80): Trie[] {
+/** P7-06 (02/12/2026) : la page Agenda cherche désormais avec src/lib/recherche.ts (mots entiers, racines, traductions).
+ *  Cette version (début de mot, sans racines) reste telle quelle pour la présélection du classement par Opus
+ *  (preselectionner, classement.ts), dont le résultat ne doit pas changer. */
+export function rechercherPreselection(d: Donnees, p: Profil, q: string, opts: OptionsRecherche = {}, max = 80): Trie[] {
   const mots = normaliser(q).split(' ').filter(m => m.length > 1);
   if (!mots.length) return [];
   // Les mêmes mots, avec leurs accents, pour les mots courts.
