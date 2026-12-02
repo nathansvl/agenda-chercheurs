@@ -8,6 +8,32 @@
   };
   var fmt = function (s, v) { return String(s || '').replace(/\{(\w+)\}/g, function (m, k) { return k in v ? v[k] : m; }); };
   var el = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  // P4-07 (passe 4, 02/12/2026) : « + Suivre « pigeons » » était proposé pour tout texte tapé dans les personnes suivies.
+  // Même règle que src/lib/nom-personne.ts (estNomPersonne) : 2 à 4 mots (particules en plus), sans virgule ni chiffre,
+  // sans mot d'institution ou de publication, sans sigle final.
+  var NON_PERSONNE = ('recension recensions review reviews rezension resena recensione compte rendu comptes rendus laboratoire laboratoires ' +
+    'laboratory lab labo societe society gesellschaft sociedad societa association associations asociacion associazione verein universite ' +
+    'university universidad universita universitat institut institute instituto istituto centre center centro zentrum agence agences agency ' +
+    'agencies agencia agenzia umr cnrs ehess inserm inrae ecole school escuela scuola fondation foundation fundacion fondazione stiftung groupe ' +
+    'group equipe team departement department faculte faculty facultad maison musee museum museo bibliotheque library revue journal editions ' +
+    'press presses comite committee conseil council ministere ministry commission reseau network programme program projet project seminaire ' +
+    'seminar colloque conference protection environmental environnement legislation comparee comparative avec with pour for sur dans and the ' +
+    'of et les aux au une un comptrasec larhra cresppa irhis ihrim cercrid triangle afs').split(' ');
+  var PARTICULES = 'de du des d la le van von der den da di del della dos das ben bin ibn al el ter ten y zu'.split(' ');
+  function estNomPersonne(texte) {
+    var brut = String(texte || '').trim().replace(/\s+/g, ' ');
+    if (!brut || brut.length > 60 || /[,;:()\[\]\/@&+|"«»“”0-9]/.test(brut) || !/^[\p{L}\s.'’-]+$/u.test(brut)) return false;
+    var mots = brut.split(' ');
+    var porteurs = mots.filter(function (m) { return PARTICULES.indexOf(norm(m)) < 0; });
+    if (porteurs.length < 2 || porteurs.length > 4) return false;
+    if (mots.some(function (m) { return NON_PERSONNE.indexOf(norm(m)) >= 0; })) return false;
+    var dernier = porteurs[porteurs.length - 1];
+    if (/^\p{L}\.?$/u.test(dernier)) return false;
+    var sigle = function (m) { return m.length >= 3 && m === m.toLocaleUpperCase('fr') && /\p{Lu}/u.test(m); };
+    if (porteurs.length >= 3 && sigle(dernier)) return false;
+    if (porteurs.some(function (m) { return sigle(m) && !/[AEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜ]/u.test(m); })) return false;
+    return true;
+  }
   // Mouvement MO3 (noyau dans Page.astro) : transform et opacity seulement, rien en mouvement réduit.
   var anim = function (e, kf, o) { return window.AuxMouvement ? window.AuxMouvement.anim(e, kf, o) : null; };
   // Passe 3 (P3-03, 01/12/2026) : la saisie en cours est gardée dans le navigateur (localStorage, propre à chaque compte,
@@ -19,7 +45,7 @@
   var ecrireStock = function (k, v) { try { v.le = Date.now(); stock.setItem(k, JSON.stringify(v)); } catch (e) {} };
   var oublierStock = function (k) { try { stock.removeItem(k); } catch (e) {} };
 
-  function etiquettes(div, T, quandChange) {
+  function etiquettes(div, T, quandChange, champsDe) {
     var ta = div.querySelector('textarea');
     var genre = div.getAttribute('data-etiquettes');
     var label = div.querySelector('label.champ');
@@ -66,6 +92,7 @@
     label.htmlFor = input.id;
     // Garder le focus dans le champ quand on clique un bouton voisin (Safari ne donne pas le focus aux boutons).
     [bouton, suggestions].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
+    aides.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) e.preventDefault(); });
     ta.tabIndex = -1; ta.setAttribute('aria-hidden', 'true');
     div.classList.add('actif');
 
@@ -145,14 +172,38 @@
       input.focus();
       quandChange();
     }
-    function vider() { var v = input.value; input.value = ''; return ajouter(v, false); }
+    function vider() { var v = input.value; if (genre === 'noms' && v.trim() && !estNomPersonne(v)) return false; input.value = ''; return ajouter(v, false); }
+    // P4-07 (passe 4, 02/12/2026) : un texte qui n'a pas la forme d'un nom n'est jamais suivi comme une personne ; on propose
+    // de l'ajouter aux sujets (champ des sujets du même formulaire s'il existe, sinon /api/ajuster, comme l'agenda).
+    function proposerSujet(q) {
+      clearTimeout(tmNoms); suggestions.textContent = '';
+      suggestions.appendChild(el('span', 'etq-libre-note', fmt(T.pas_un_nom || '', { x: q })));
+      var b = el('button', 'etq-libre', '+ ' + fmt(T.vers_sujets || '{x}', { x: q })); b.type = 'button';
+      b.addEventListener('click', function () {
+        var mots = champsDe && champsDe().mots;
+        var fini = function () { input.value = ''; fermerNoms(); dire(fmt(T.sujet_ajoute || '', { x: q })); input.focus(); };
+        if (mots) { mots.ajouterDepuis(q); fini(); return; }
+        var fd = new FormData(); fd.set('sujet', q); fd.set('retour', '/reglages');
+        fetch('/api/ajuster', { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'manual' }).then(fini, function () {});
+      });
+      suggestions.appendChild(b);
+      suggestions.hidden = false;
+    }
+    // Entrée, virgule, « + Ajouter » et perte du focus passent tous par ici.
+    function valider(v, garderFocus) {
+      if (!String(v).trim()) return false;
+      if (genre === 'noms' && !estNomPersonne(v)) { proposerSujet(String(v).trim()); return false; }
+      input.value = '';
+      return ajouter(v, garderFocus);
+    }
 
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && input.value.trim() && !suggestions.hidden) {
         var c = completion(input.value);
         if (c) { e.preventDefault(); input.value = ''; ajouter(c, true, true); return; }
       }
-      if (e.key === 'Enter' || e.key === ',' || e.key === ';') { e.preventDefault(); if (input.value.trim()) { var v = input.value; input.value = ''; ajouter(v, true); } }
+      // P4-17 (passe 4, 02/12/2026) : Entrée valide toujours le texte tapé en pastille, sans passer par une proposition.
+      if (e.key === 'Enter' || e.key === ',' || e.key === ';') { e.preventDefault(); if (input.value.trim()) valider(input.value, true); }
       else if (e.key === 'Backspace' && !input.value && valeurs.length) { /* rien : on ne retire jamais sans le vouloir */ }
     });
     // Claviers de téléphone : la virgule n'envoie pas toujours de touche, on la lit dans le texte.
@@ -160,7 +211,7 @@
       // Le texte change : la proposition « tel quel » de l'ancien texte disparaît aussitôt (jamais un ajout tronqué).
       [].slice.call(suggestions.querySelectorAll('.etq-libre, .etq-libre-note')).forEach(function (x) { x.remove(); });
       if (!suggestions.querySelector('button')) suggestions.hidden = true;
-      if (/[,;\n]/.test(input.value)) { var v = input.value; input.value = ''; ajouter(v, true); }
+      if (/[,;\n]/.test(input.value)) valider(input.value, true);
       else if (genre === 'noms') chercherNoms();
       else if (genre === 'sujets' || genre === 'domaines') chercherLexique();
     });
@@ -178,10 +229,29 @@
     // Tests à l'aveugle du 01/12/2026 (T2, T4) : un clic à côté, ou sur une proposition remplacée pendant la frappe, ajoutait
     // le texte tronqué (« sociologie du trav »). Le texte en cours reste désormais dans le champ, sans rien perdre : il
     // devient une étiquette par Entrée, « + Ajouter », ou à l'envoi du formulaire.
-    var pointeur = false, enAttente = null;
-    suggestions.addEventListener('pointerdown', function () { pointeur = true; });
-    document.addEventListener('pointerup', function () { if (!pointeur) return; setTimeout(function () { pointeur = false; if (enAttente) { var f = enAttente; enAttente = null; f(); } }, 0); }, true);
-    document.addEventListener('pointercancel', function () { pointeur = false; }, true);
+    var pointeur = false, enAttente = null, appui = null, ignorerJusqua = 0;
+    // P4-17 (passe 4, 02/12/2026) : le premier clic sur une proposition restait parfois sans effet (P2, P8) : la liste était
+    // redessinée (réponse arrivée pendant l'appui) entre le relâchement et le « click », qui tombait sur un bouton disparu.
+    // La proposition est désormais choisie au relâchement, si le doigt ou la souris n'a pas bougé et reste sur le même
+    // bouton ; le « click » natif qui suit est ignoré (le clavier, lui, passe toujours par « click »).
+    suggestions.addEventListener('pointerdown', function (e) {
+      pointeur = true;
+      var b = e.target.closest && e.target.closest('button');
+      appui = b && e.button === 0 ? { b: b, x: e.clientX, y: e.clientY } : null;
+    });
+    document.addEventListener('pointerup', function (e) {
+      if (!pointeur) return;
+      var a = appui; appui = null;
+      if (a && a.b.isConnected && Math.abs(e.clientX - a.x) < 12 && Math.abs(e.clientY - a.y) < 12) {
+        var sous = document.elementFromPoint(e.clientX, e.clientY);
+        if (sous && a.b.contains(sous)) { ignorerJusqua = Date.now() + 600; a.b.click(); }
+      }
+      setTimeout(function () { pointeur = false; if (enAttente) { var f = enAttente; enAttente = null; f(); } }, 0);
+    }, true);
+    document.addEventListener('pointercancel', function () { pointeur = false; appui = null; }, true);
+    suggestions.addEventListener('click', function (e) {
+      if (e.isTrusted && e.detail > 0 && Date.now() < ignorerJusqua) { e.stopPropagation(); e.preventDefault(); ignorerJusqua = 0; }
+    }, true);
     // Les propositions ne changent jamais sous le doigt : un rendu demandé pendant un appui attend qu'il soit fini.
     function rendreSuggestions(f) { if (pointeur) enAttente = f; else f(); }
     function propositions() { return [].slice.call(suggestions.querySelectorAll('button:not(.etq-libre)')); }
@@ -196,7 +266,15 @@
       var d = mq[mq.length - 1], w = mt[mq.length - 1];
       return d && w !== d && w.indexOf(d) === 0 ? b.dataset.terme : null;
     }
-    bouton.addEventListener('click', function () { var v = input.value; input.value = ''; ajouter(v, true); });
+    bouton.addEventListener('click', function () { valider(input.value, true); });
+    // P4-17 (passe 4, 02/12/2026) : un texte tapé sans choisir de proposition se perdait au rechargement (P2). Entrée le
+    // valide ; avant de quitter la page, il est gardé tel quel. La perte du focus ne valide rien : un clic à côté pendant
+    // la frappe ajoutait une pastille tronquée (« histoire soc », test_accueil_bonus).
+    window.addEventListener('pagehide', function () {
+      var v = input.value.trim();
+      if (v.length < 2 || (genre === 'noms' && !estNomPersonne(v))) return;
+      input.value = ''; ajouter(v, false);
+    });
 
     // Noms connus (F10) : intervenants des événements publiés.
     var tmNoms, dernier = '';
@@ -217,9 +295,16 @@
           // tronqué (« Michelle Zanca »), venait en premier et se touchait par erreur ; il vient désormais en dernier.
           var libre = el('button', 'etq-libre', '+ ' + fmt(T.suivre_libre || '{x}', { x: q })); libre.type = 'button';
           libre.addEventListener('click', function () { input.value = ''; ajouter(q, true); fermerNoms(); });
+          // P4-07 (passe 4, 02/12/2026) : « + Suivre « pigeons » ». Le texte tapé ne se propose à suivre que s'il a la forme
+          // d'un nom de personne ; sinon, une phrase le dit et propose de l'ajouter aux sujets.
+          var plausible = estNomPersonne(q);
           if (!noms.length) {
             // Aucun nom connu : la proposition du texte tapé n'apparaît qu'une fois la frappe arrêtée.
-            setTimeout(function () { if (input.value.trim() !== q) return; suggestions.textContent = ''; suggestions.appendChild(libre); if (T.nom_libre) suggestions.appendChild(el('span', 'etq-libre-note', T.nom_libre)); suggestions.hidden = false; }, 600);
+            setTimeout(function () {
+              if (input.value.trim() !== q) return;
+              if (!plausible) { proposerSujet(q); return; }
+              suggestions.textContent = ''; suggestions.appendChild(libre); if (T.nom_libre) suggestions.appendChild(el('span', 'etq-libre-note', T.nom_libre)); suggestions.hidden = false;
+            }, 600);
             return;
           }
           // Agenda d'abord (interventions), puis les annuaires de la recherche (theses.fr, OpenAlex), chacun sous son titre.
@@ -234,7 +319,7 @@
             b.addEventListener('click', function () { input.value = ''; ajouter(n.nom, true, false, true); fermerNoms(); });
             suggestions.appendChild(b);
           });
-          if (!noms.some(function (n) { return norm(n.nom) === norm(q); })) suggestions.appendChild(libre);
+          if (plausible && !noms.some(function (n) { return norm(n.nom) === norm(q); })) suggestions.appendChild(libre);
           suggestions.hidden = false;
         }); }).catch(function () {});
       }, 250);
@@ -277,6 +362,16 @@
 
     function majAides() {
       aides.textContent = '';
+      if (genre === 'noms') {
+        // P4-10 (passe 4, 02/12/2026) : une personne suivie à 0 (Albane Geslin, Meredith Root-Bernstein) ne disait pas ce qui
+        // est surveillé ni comment on est prévenu. Une phrase sous les personnes sans intervention connue, avec le jour du mail.
+        var zeros = valeurs.filter(function (v) { var c = comptes[norm(v)]; return c && !c.vague && !c.liste && !c.avenir; });
+        if (!zeros.length) return;
+        var cle = (zeros.length === 1 ? 'veille_1' : 'veille_n') + (T.jour_mail ? '' : '_sans_mail');
+        var p0 = el('p', 'etq-aide-texte'); p0.appendChild(el('strong', '', zeros.join(', ') + (T.deux_points || ' : ')));
+        p0.appendChild(document.createTextNode(fmt(T[cle] || '', { jour: T.jour_mail || '' }))); aides.appendChild(p0);
+        return;
+      }
       if (genre !== 'sujets') return;
       // Un paragraphe par sujet qui a des voisins à proposer ; une seule phrase pour tous ceux qui n'ont encore rien.
       var seuls = [], brouillon = false;
@@ -308,7 +403,13 @@
       if (!span) return;
       span.classList.remove('zero'); li.classList.remove('zero');
       if (genre === 'noms') {
-        span.textContent = c.vague ? T.nom_vague : c.avenir ? fmt(T.nom_avenir, { n: c.avenir }) : c.mentions && T.nom_cite ? fmt(T.nom_cite, { n: c.mentions }) : c.passes ? fmt(T.nom_passe, { n: c.passes }) : T.nom_inconnu;
+        // P4-05 (passe 4, 02/12/2026) : « 1 à venir » ici, 0 dans la colonne de l'agenda (Raphaëlle Branche). Le premier nombre
+        // est celui de la liste de l'agenda (champ « liste » de /api/compter, même calcul que la colonne), avec le libellé des
+        // sujets ; le total à venir ne vient qu'en précision, quand il est plus grand.
+        var enTout = c.avenir > (c.liste || 0) && T.nom_avenir_tout ? ' (' + fmt(T.nom_avenir_tout, { n: c.avenir }) + ')' : '';
+        span.textContent = c.vague ? T.nom_vague
+          : typeof c.liste === 'number' && (c.liste || c.avenir) ? (c.liste ? fmt(T.liste, { n: c.liste }) : T.zero_court) + enTout
+          : c.avenir ? fmt(T.nom_avenir, { n: c.avenir }) : c.mentions && T.nom_cite ? fmt(T.nom_cite, { n: c.mentions }) : c.passes ? fmt(T.nom_passe, { n: c.passes }) : T.nom_inconnu;
         if (c.vague) { span.classList.add('zero'); li.classList.add('zero'); }
         return;
       }
@@ -330,6 +431,8 @@
       // Enregistré dans la base : la valeur du serveur est désormais celle-ci, le brouillon n'a plus lieu d'être.
       enregistre: function () { valeurServeur = valeurs.join(String.fromCharCode(10)); oublierStock(cleBrouillon); saisi = false; },
       valeurs: function () { return valeurs.slice(); },
+      // P4-07 : un texte refusé comme personne, ajouté aux sujets depuis le champ des personnes.
+      ajouterDepuis: function (q) { return ajouter(q, false, true); },
       vider: vider,
       attente: function () { ul.querySelectorAll('.etq-compte').forEach(function (s) { if (!s.textContent) s.textContent = T.calcul; }); },
       // Passe 3 (P3-15, P9) : jamais de « calcul… » qui reste affiché ; sans réponse, la pastille redevient muette.
@@ -377,19 +480,29 @@
           if (form.__oublierDepart && departRetenu) form.__oublierDepart();
           form.__modifie = false; modifie = false;
           if (etatAuto) { etatAuto.textContent = T.auto_ok || ''; anim(etatAuto, [{ opacity: .3 }, { opacity: 1 }], { d: 260 }); }
+          // P4-23 (passe 4, 02/12/2026) : la langue s'enregistre seule comme le reste ; la page se recharge dans la langue
+          // choisie une fois toutes les sauvegardes en file terminées (le serveur a posé le cookie de langue).
+          var choixLangue = form.querySelector('select[name=langue]');
+          if (choixLangue && choixLangue.value !== (document.documentElement.lang || '').slice(0, 2)) {
+            if (etatAuto && T.langue_rechargement) etatAuto.textContent = T.langue_rechargement;
+            (window.__auxFileAuto || Promise.resolve()).catch(function () {}).then(function () { setTimeout(function () { location.reload(); }, 400); });
+          }
         })
         .catch(function () {
           echecs++;
-          if (etatAuto) etatAuto.textContent = T.auto_echec || '';
-          if (echecs <= 2) setTimeout(sauverPlus, 3000 * echecs);
+          // P4-17 (passe 4, 02/12/2026) : « Pas encore enregistré, nouvel essai dans un instant » inquiétait dès un seul raté
+          // (P4). Le premier échec se retente sans rien dire (« Enregistrement… » reste affiché) ; le message, plus calme,
+          // ne vient qu'au deuxième échec de suite, et les essais continuent tant que la page est ouverte.
+          if (etatAuto && echecs >= 2) etatAuto.textContent = T.auto_echec || '';
+          if (echecs <= 6) setTimeout(sauverPlus, Math.min(3000 * echecs, 30000));
         })
         .then(function () { enCours = null; if (encore) { encore = false; sauverPlus(); } });
     }
 
     function marquer() { form.__modifie = true; if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
     form.__preparer = function () { Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); }); };
-    function changement() { marquer(); planifier(); sauverPlus(); }
-    form.querySelectorAll('.champ-etiquettes').forEach(function (div) { champs[div.getAttribute('data-champ')] = etiquettes(div, T, changement); });
+    function changement() { marquer(); majCompteurVide(); planifier(); sauverPlus(); }
+    form.querySelectorAll('.champ-etiquettes').forEach(function (div) { champs[div.getAttribute('data-champ')] = etiquettes(div, T, changement, function () { return champs; }); });
     // Une saisie retrouvée (rechargement, retour arrière) compte comme une modification non enregistrée.
     if (Object.keys(champs).some(function (k) { return champs[k].restaure; })) setTimeout(changement, 0);
     form.addEventListener('change', function (e) { if (!e.target.closest('.etq-saisie')) changement(); });
@@ -478,6 +591,18 @@
     // Compteurs en direct : même tri que la liste (F02).
     // A7 (accueil) : « 34 événements pour toi », recalculé à chaque sujet, personne ou trajet changé.
     var compteurEl = form.querySelector('[data-compteur]');
+    // P4-17 (passe 4, 02/12/2026) : « Aucun pour l'instant : ajoute un domaine ou un sujet » restait affiché après l'ajout
+    // d'un domaine (P8, P9) : le domaine ne comptait pas comme saisi, et le message attendait la réponse du serveur. Il est
+    // recalculé tout de suite à chaque ajout ou retrait, le nombre suit à la réponse.
+    function rempliDe() {
+      return !!((champs.mots && champs.mots.valeurs().length) || (champs.suivies && champs.suivies.valeurs().length)
+        || (champs.discipline && champs.discipline.valeurs().length) || (!champs.mots && !champs.suivies && !champs.discipline));
+    }
+    function majCompteurVide() {
+      if (!compteurEl || !compteurEl.classList.contains('zero')) return;
+      var d = compteurEl.dataset;
+      compteurEl.textContent = rempliDe() && d.zeroAvec ? d.zeroAvec : d.zero;
+    }
     function planifier() { if (!champs.mots && !champs.suivies && !compteurEl) return; clearTimeout(tmC); tmC = setTimeout(compter, 350); }
     function compter() {
       var fd = new FormData(form);
@@ -503,7 +628,7 @@
           if (compteurEl && typeof j.pour_toi === 'number') {
             var n = j.pour_toi, d = compteurEl.dataset;
             var avant = compteurEl.textContent;
-            var rempli = (champs.mots && champs.mots.valeurs().length) || (champs.suivies && champs.suivies.valeurs().length) || (!champs.mots && !champs.suivies);
+            var rempli = rempliDe();
             var partout = j.avec_trajet === false && d.nPartout;
             compteurEl.textContent = n === 0 ? (rempli && d.zeroAvec ? d.zeroAvec : d.zero) : n === 1 ? (partout ? d.unPartout : d.un) : fmt(partout ? d.nPartout : d.n, { n: n });
             compteurEl.classList.toggle('zero', n === 0);
@@ -559,5 +684,46 @@
     }
     // Retour arrière du navigateur (page restaurée depuis le cache) : le bouton redevient utilisable.
     window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+  });
+
+  // P4-23 (passe 4, 02/12/2026) : « Enregistrer mes ponts » au milieu de réglages enregistrés seuls (P4, P6, P7, P8). Chaque
+  // case cochée ou décochée part 500 ms plus tard (/api/ponts répond en JSON), avec « Enregistré » à côté, et le nombre de
+  // ponts cochés du groupe se met à jour. Sans JavaScript, le bouton reste.
+  document.querySelectorAll('form[data-ponts-auto]').forEach(function (form) {
+    form.classList.add('auto');
+    var d = form.dataset, etat = form.querySelector('[data-etat-envoi]'), tm = null, enCours = false, encore = false, echecs = 0;
+    function compter() {
+      form.querySelectorAll('details.pont-groupe').forEach(function (g) {
+        var n = g.querySelector('[data-ponts-compte]');
+        if (!n || !n.dataset.modele) return;
+        var cases = g.querySelectorAll('input[name=pont]');
+        var coches = [].filter.call(cases, function (c) { return c.checked; }).length;
+        n.textContent = fmt(n.dataset.modele, { n: coches, total: cases.length });
+      });
+    }
+    function envoyer() {
+      if (enCours) { encore = true; return; }
+      enCours = true;
+      if (etat) etat.textContent = d.enCours || '';
+      fetch(form.getAttribute('action'), { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j || !j.ok) throw new Error('ponts');
+          echecs = 0;
+          if (etat) { etat.textContent = d.ok || ''; anim(etat, [{ opacity: .3 }, { opacity: 1 }], { d: 260 }); }
+        })
+        .catch(function () {
+          echecs++;
+          if (etat && echecs >= 2) etat.textContent = d.echec || '';
+          if (echecs <= 6) setTimeout(envoyer, Math.min(3000 * echecs, 30000));
+        })
+        .then(function () { enCours = false; if (encore) { encore = false; envoyer(); } });
+    }
+    form.addEventListener('change', function (e) {
+      if (!e.target.matches || !e.target.matches('input[name=pont]')) return;
+      compter();
+      clearTimeout(tm); tm = setTimeout(envoyer, 500);
+    });
+    form.addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(tm); envoyer(); });
   });
 })();

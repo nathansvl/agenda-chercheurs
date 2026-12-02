@@ -159,6 +159,30 @@ export function versUtc(date: string, heure: string, tz: string): Date {
 }
 const icsUtc = (d: Date) => d.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
 
+/** P4-21 (passe 4, 02/12/2026) : fin d'un événement à l'heure connue. Google créait 09:30 - 09:30 faute d'heure de fin :
+ *  sans fin, ou avec une fin qui ne vient pas après le début, la fin vaut le début plus une heure (le lendemain si minuit passe). */
+export function finParDefaut(dateFin: string, heureDebut: string, heureFin: string, dateDebut = dateFin): { date: string; heure: string } {
+  const ok = (h: string) => /^\d{2}:\d{2}$/.test(h);
+  if (ok(heureFin) && (dateFin > dateDebut || heureFin > heureDebut)) return { date: dateFin, heure: heureFin };
+  const [h, m] = heureDebut.split(':').map(Number);
+  const total = h * 60 + m + 60;
+  let date = dateDebut;
+  if (total >= 24 * 60) { const x = new Date(dateDebut + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); date = x.toISOString().slice(0, 10); }
+  const r = total % (24 * 60);
+  return { date, heure: `${String(Math.floor(r / 60)).padStart(2, '0')}:${String(r % 60).padStart(2, '0')}` };
+}
+
+/** P4-21 : lieu écrit dans un agenda. La ville n'est jamais ajoutée par défaut : seulement si le lieu n'en donne aucune
+ *  (pas de code postal, ville absente du texte). Le .ics d'un séminaire de la MSH à Lyon 7e finissait par « Saint-Étienne ». */
+export function lieuAgenda(lieu: string | null | undefined, ville: string | null | undefined): string {
+  const l = String(lieu ?? '').trim(), v = String(ville ?? '').trim();
+  if (!l) return v;
+  if (!v) return l;
+  const n = (s: string) => sansAccent(s).replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte').replace(/[^a-z0-9]+/g, ' ').trim();
+  if (/\b\d{4,5}\b/.test(l) || ` ${n(l)} `.includes(` ${n(v)} `)) return l;
+  return `${l}, ${v}`;
+}
+
 // R14 (30/11/2026) : seul un lien http(s) est rendu cliquable ou écrit dans un agenda ; un « javascript: » collecté n'en sort jamais.
 export function lienHttp(lien: string | null | undefined): string {
   try { const u = new URL(String(lien ?? '').trim()); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
@@ -256,13 +280,17 @@ function vevent(e: any, uid: string, maintenant: string, lien: string): string[]
       const quand = (date: string, heure: string) => tz === 'Europe/Paris'
         ? `;TZID=Europe/Paris:${date.replace(/-/g, '')}T${heure.replace(':', '')}00` : `:${icsUtc(versUtc(date, heure, tz))}`;
       lignes.push(`DTSTART${quand(String(e.date_debut), e.heure_debut)}`);
-      // Aucune heure de fin inventée : sans fin connue, l'événement n'a qu'un début.
-      if (/^\d{2}:\d{2}$/.test(e.heure_fin)) lignes.push(`DTEND${quand(String(e.date_fin ?? e.date_debut), e.heure_fin)}`);
+      // P4-21 (passe 4, 02/12/2026) : sans fin connue (ou une fin qui ne suit pas le début), l'agenda affichait un événement de
+      // durée nulle ; il dure alors une heure (DURATION, juste dans tous les fuseaux).
+      const dFin = String(e.date_fin ?? e.date_debut), dDeb = String(e.date_debut);
+      if (/^\d{2}:\d{2}$/.test(e.heure_fin) && (dFin > dDeb || e.heure_fin > e.heure_debut)) lignes.push(`DTEND${quand(dFin, e.heure_fin)}`);
+      else lignes.push('DURATION:PT1H');
     } else {
       const fin = new Date((e.date_fin ?? e.date_debut) + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() + 1);
       lignes.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${fin.toISOString().slice(0, 10).replace(/-/g, '')}`);
     }
-    lignes.push(`SUMMARY:${echapper(e.titre)}`, `LOCATION:${echapper([e.lieu, e.ville].filter(Boolean).join(', '))}`,
+    // P4-21 : la ville n'est ajoutée au lieu que s'il n'en donne aucune (lieuAgenda).
+    lignes.push(`SUMMARY:${echapper(e.titre)}`, `LOCATION:${echapper(lieuAgenda(e.lieu, e.ville))}`,
       `DESCRIPTION:${echapper([e.intervenants, e.resume, lien].filter(Boolean).join('\n\n'))}`);
     if (lien) lignes.push(`URL:${lien}`);
     lignes.push(`STATUS:${e.valeur === 'jyvais' ? 'CONFIRMED' : 'TENTATIVE'}`, 'END:VEVENT');

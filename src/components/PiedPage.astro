@@ -73,7 +73,11 @@ const { t, langue, user } = Astro.locals;
     liste.shift(); base = Math.min(120 + mots.length * 55 + 80, 260);
   }
   // Arrivée sur une page (MO8, fondu et montée) : six blocs en cascade de 50 ms, le reste avec le sixième.
-  liste.forEach((el, i) => anim(el, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
+  // P4-17 (passe 4, 02/12/2026) : un bloc qui occupe tout l'écran (accueil pas à pas, data-sans-fondu) paraissait « à moitié
+  // transparent un instant » pendant le fondu ; il ne fait que monter, sans changer d'opacité.
+  liste.forEach((el, i) => anim(el, el.hasAttribute('data-sans-fondu')
+    ? [{ transform: 'translateY(16px)' }, { transform: 'none' }]
+    : [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
     { d: 420, delai: base + Math.min(i, 5) * (premiere ? 60 : 50) }));
 })();
 </script>
@@ -98,11 +102,14 @@ const { t, langue, user } = Astro.locals;
       <p class="dons"><svg class="coeur" viewBox="0 0 7 6" width="16" height="14" aria-hidden="true"><path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z" fill="#d62b2b"/></svg><span>{t('pied.dons')} <a href="/soutenir">{t('pied.soutenir_lien')}</a>.</span></p>
       <p class="partage-intro">{t('partage.intro')}</p>
       <p class="partage">
-        <button type="button" class="bouton discret" data-partage data-titre={NOM} data-texte={t('partage.texte', { url: Astro.url.origin })} data-url={Astro.url.origin} data-copie={t('partage.copie')} data-copier-manuel={t('partage.copier_manuel')}><Fragment set:html={picto('partager')} /><span data-libelle>{t('partage.recommander')}</span></button>
+        <button type="button" class="bouton discret" data-partage data-titre={NOM} data-texte={t('partage.texte', { url: Astro.url.origin })} data-url={Astro.url.origin} data-copie={t('partage.copie')} data-copier-manuel={t('partage.copier_manuel')} data-copier-tactile={t('p4b.copier_tactile')}><Fragment set:html={picto('partager')} /><span data-libelle>{t('partage.recommander')}</span></button>
         {/* Passe 3 (P3-26) : « Par mail » ne faisait rien sans logiciel de mail ; le message est aussi copié, et si aucune
-            fenêtre de mail ne s'ouvre, une phrase le dit (partage.js). */}
+            fenêtre de mail ne s'ouvre, une phrase le dit (partage.js).
+            P4-13 (passe 4, 02/12/2026) : avant le mailto, une phrase dit que le logiciel de mail va s'ouvrir et que rien ne part
+            sans la personne ; la copie du lien a un vrai repli (champ sélectionné) et jamais de « Ctrl+C » au doigt. */}
         <a href={`mailto:?subject=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`} class="bouton discret"
-          data-partage-mail data-objet={t('partage.objet')} data-texte={t('partage.texte', { url: Astro.url.origin })} data-repli={t('partage.mail_repli')}><Fragment set:html={picto('partager')} />{t('partage.recommander_mail')}</a>
+          data-partage-mail data-objet={t('partage.objet')} data-texte={t('partage.texte', { url: Astro.url.origin })} data-repli={t('p4b.mail_repli')}
+          data-repli-texte={t('p4b.mail_repli_texte')} data-avant={t('p4b.mail_avant')}><Fragment set:html={picto('partager')} />{t('partage.recommander_mail')}</a>
         <span class="partage-etat" role="status" aria-live="polite" data-partage-etat></span>
       </p>
     </section>

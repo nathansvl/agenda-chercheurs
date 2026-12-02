@@ -1,0 +1,17 @@
+{
+  "p4b.mail_avant": "Il tuo programma di posta si aprirà con un messaggio pronto; non viene inviato nulla senza di te.",
+  "p4b.mail_repli": "Non si è aperto nessun programma di posta. Il messaggio è copiato: incollalo in una mail alla persona che vuoi.",
+  "p4b.mail_repli_texte": "Non si è aperto nessun programma di posta. Copia questo messaggio in una mail alla persona che vuoi:",
+  "p4b.copier_tactile": "Tieni premuto il link per copiarlo:",
+  "p4b.copie_echec_tactile": "Indirizzo selezionato: tienilo premuto e scegli «Copia».",
+  "p4b.auto_echec": "Il salvataggio riprenderà tra un attimo. Quello che hai scritto resta su questo dispositivo.",
+  "p4b.pas_un_nom": "«{x}» non sembra il nome di una persona (nome e cognome).",
+  "p4b.vers_sujets": "Aggiungi «{x}» ai miei temi",
+  "p4b.sujet_ajoute": "«{x}» è stato aggiunto ai tuoi temi.",
+  "p4b.veille_1": "La cerchiamo in ogni nuova fonte; appena compare un intervento, arriva nella tua agenda e nella tua mail del {jour}.",
+  "p4b.veille_n": "Le cerchiamo in ogni nuova fonte; appena compare un intervento, arriva nella tua agenda e nella tua mail del {jour}.",
+  "p4b.veille_1_sans_mail": "La cerchiamo in ogni nuova fonte; appena compare un intervento, arriva nella tua agenda.",
+  "p4b.veille_n_sans_mail": "Le cerchiamo in ogni nuova fonte; appena compare un intervento, arriva nella tua agenda.",
+  "p4b.langue_rechargement": "Lingua salvata. La pagina si ricarica in questa lingua.",
+  "p4b.nom_avenir_tout": "{n} in arrivo in tutto"
+}

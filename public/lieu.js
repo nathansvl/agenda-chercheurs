@@ -52,4 +52,7 @@
     var det = e.target;
     if (det && det.matches && det.matches('details[data-lieu-carte]') && det.open) dessiner(det);
   }, true);
+  // P4-16 (passe 4, 02/12/2026) : « Comment y aller » est désormais un bloc ouvert (titre et liens visibles) ; seule la carte
+  // reste à la demande, dans son propre dépli « Voir la carte » (details[data-lieu-carte]), pour ne charger la bibliothèque
+  // qu'à la demande.
 })();

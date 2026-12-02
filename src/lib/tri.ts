@@ -239,6 +239,16 @@ const GENERIQUES = new Set(['etude', 'etudes', 'study', 'studies', 'recherche', 
 // Pluriel et féminin (tests à l'aveugle T6, 01/12/2026 : « droit américain » ne trouvait pas « L'Indépendance américaine »,
 // « américaine » n'ayant pas la racine d'« américain »). « droite » (la droite politique) n'est pas « droit ».
 const racine = (m: string) => m.length > 4 && m !== 'droite' && m !== 'droites' ? m.replace(/(aux|eaux|s|x)$/, '').replace(/e+$/, '') : m;
+// P4-03 (passe 4, 02/12/2026) : mots à plusieurs sens ou trop courants qui, seuls, faisaient entrer des faux amis (« travail »
+// dans « Travail exploratoire dans un projet Art et Science » pour un sociologue du travail, « Obligations » d'un traité
+// d'investissement pour un civiliste, « animaux » ou « Tiere » d'une exposition pour un juriste du droit animalier). Seul,
+// un de ces mots n'est jamais un indice suffisant : il en faut un second (un autre mot porteur du sujet, le sens, un jugement).
+const AMBIGUS = new Set(['travail', 'travaux', 'work', 'labour', 'labor', 'obligation', 'obligations', 'plateforme', 'plateformes', 'platform',
+  'platforms', 'independant', 'independants', 'independante', 'independantes', 'animal', 'animaux', 'animale', 'animales', 'animals',
+  'interspecifique', 'interspecifiques', 'education', 'educatif', 'educative', 'educatifs', 'educatives', 'policy', 'numerique', 'numeriques',
+  'digital', 'ville', 'villes', 'bete', 'betes', 'tier', 'tiere', 'bird', 'birds', 'oiseau', 'oiseaux', 'espece', 'especes', 'faune', 'wildlife',
+  'droit', 'droits', 'law', 'sante', 'protection', 'agence', 'agency', 'environnement', 'environment', 'pouvoir', 'executif']);
+export const motAmbigu = (m: string) => AMBIGUS.has(m) || AMBIGUS.has(racine(m));
 /** Un mot vide ou trop général pour faire un sujet à lui seul (proposition d'ajout depuis la recherche, 01/12/2026). */
 export const motTropGeneral = (m: string) => VIDES.has(m) || GENERIQUES.has(m);
 const QUALIFIANTS = new Set(['coloniale', 'coloniales', 'colonial', 'saint', 'saints', 'sainte', 'saintes', 'froide', 'civile', 'mondiale', 'numerique', 'virtuel', 'virtuelle']);
@@ -422,6 +432,17 @@ function confirmeExact(s: Sujet, ch: Champs) {
   return s.termes.some(t => (t.porteurs.length >= 2 || (t.porteurs.length === 1 && t.n.length >= 6 && !GENERIQUES.has(t.n) && !TROP_LARGES.has(t.n)))
     && (ch.etiquettes.includes(' ' + t.n + ' ') || ch.etiquettes.includes(' ' + t.n + ' |') || ch.etiquettes.includes('| ' + t.n + ' ')));
 }
+/** P4-02 (passe 4, 02/12/2026) : le sujet, un de ses équivalents ou un de ses termes proches figure en entier dans le titre
+ *  ou dans les étiquettes tirées du contenu. Sert à la présélection des paires à juger (collecte/juger.ts) : le séminaire
+ *  PhilBio (étiquette « philosophie de la biologie ») ou « Les territoires du syndicalisme » (étiquette « histoire du
+ *  syndicalisme ») n'étaient ni parmi les 50 plus proches par le sens ni trouvés par les règles, donc jamais jugés. */
+export function sujetDansTitreOuEtiquettes(s: Sujet, ch: Champs) {
+  const etiq = (n: string) => ch.etiquettes.includes(' ' + n + ' ') || ch.etiquettes.includes(' ' + n + ' |') || ch.etiquettes.includes('| ' + n + ' ');
+  // Un terme d'un seul mot court ou général (« travail », « animal ») n'est pas un indice : seulement une expression ou un mot précis.
+  const precis = (t: Terme) => t.porteurs.length >= 2 || (t.n.length >= 6 && !GENERIQUES.has(t.n) && !TROP_LARGES.has(t.n) && !AMBIGUS.has(t.n));
+  return s.termes.some(t => precis(t) && (expressionDans(ch.titre, t.n) || etiq(t.n)))
+    || (s.proches ?? []).some(p => expressionDans(ch.titre, p.n) || etiq(p.n));
+}
 /** Pour une correspondance partielle, on montre les mots réellement trouvés, jamais l'expression entière qui n'y est pas. */
 function motsTrouves(s: Sujet, t: Terme) {
   const brut = s.affichage.get(t.n) ?? t.n;
@@ -449,10 +470,11 @@ function correspondre(s: Sujet, ch: Champs): Trouve {
         // Passe 2 (P3) : « épistémologie » dans le titre d'une soutenance (« … : épistémologie, éthique, IA de confiance ») ne
         // comptait pas, faute d'un mot du même sens dans le texte. Un mot long, peu ambigu, dans le titre, que les étiquettes
         // tirées du contenu reprennent, suffit (avant le mot-clé de la source : le titre dit mieux où il a été trouvé).
-        if (ou === 'titre' && !s.domaine && t.n.length >= 8 && !GENERIQUES.has(u) && !TROP_LARGES.has(u) && expressionDans(ch.titre, t.n) && ch.etiquettes.trim() && confirme(s, ch)) return { ou, terme, partiel: false };
+        if (ou === 'titre' && !s.domaine && t.n.length >= 8 && !GENERIQUES.has(u) && !TROP_LARGES.has(u) && !motAmbigu(u) && expressionDans(ch.titre, t.n) && ch.etiquettes.trim() && confirme(s, ch)) return { ou, terme, partiel: false };
         // Un mot-clé de source seul (« patrimoine », « IA » posés en nuage sur toute une rubrique) ne suffit que si le
         // contenu le confirme : les étiquettes tirées du titre et du résumé contiennent le sujet ou un équivalent (test du 29/11/2026).
-        if (ch.themes.includes(t.n) && confirme(s, ch)) return { ou: 'mots_cles' as const, terme, partiel: false };
+        // P4-03 : un mot ambigu posé seul en mot-clé ne suffit qu'avec un mot du même sens dans le texte (contexte).
+        if (ch.themes.includes(t.n) && confirme(s, ch) && (!motAmbigu(u) || ctx)) return { ou: 'mots_cles' as const, terme, partiel: false };
         if (ou === 'mots_cles') continue;
         if (!expressionDans(ch[ou], t.n)) continue;
         if (ctx || (ou === 'resume' && ch.propres.has(racine(u)))) return { ou, terme, partiel: false };
@@ -461,19 +483,20 @@ function correspondre(s: Sujet, ch: Champs): Trouve {
       if (ou === 'mots_cles') {
         for (const th of ch.themes) {
           if (expressionDans(th, t.n)) return { ou, terme, partiel: false };
-          if (t.forts.length >= 2 && rapproches(ch.r.themes[ch.themes.indexOf(th)], t.forts)) return { ou, terme: motsTrouves(s, t), partiel: true };
+          if (t.forts.length >= 2 && t.forts.some(f => !motAmbigu(f)) && rapproches(ch.r.themes[ch.themes.indexOf(th)], t.forts)) return { ou, terme: motsTrouves(s, t), partiel: true };
         }
         continue;
       }
       if (expressionDans(ch[ou], t.n)) return { ou, terme, partiel: false };
-      if (t.forts.length >= 2 && rapproches(ch.r[ou], t.forts)) return { ou, terme: motsTrouves(s, t), partiel: true };
+      // P4-03 : des mots épars tous ambigus (« plateformes » et « numériques », « education » et « policy ») ne suffisent pas.
+      if (t.forts.length >= 2 && t.forts.some(f => !motAmbigu(f)) && rapproches(ch.r[ou], t.forts)) return { ou, terme: motsTrouves(s, t), partiel: true };
     }
   }
   // Test à l'aveugle T6 : « droit américain » et le colloque « L'Indépendance américaine » (mots-clés de la source : « droit
   // constitutionnel », « États-Unis »). Les mots porteurs répartis entre le titre et les mots-clés de la source, deux champs
   // courts et choisis, valent une correspondance partielle, rangée au titre si l'un d'eux y est. Jamais le résumé.
   for (const t of s.termes) {
-    if (t.forts.length < 2) continue;
+    if (t.forts.length < 2 || t.forts.every(f => motAmbigu(f))) continue;
     const dansTitre = t.forts.map(f => ch.r.titre.includes(racine(f)));
     if (!dansTitre.some(Boolean)) continue;
     if (t.forts.every((f, i) => dansTitre[i] || ch.r.themes.some(th => th.includes(racine(f))))) return { ou: 'titre', terme: motsTrouves(s, t), partiel: true };
@@ -699,7 +722,12 @@ function preparer(ev: Evenement[]) {
     }
     // Passe 2 (P1) : les séminaires du LARHRA étaient rangés « Conférence » : le filtre « Séminaire » n'en montrait qu'un.
     // Un titre qui commence par « Séminaire » (ou « Seminar ») est un séminaire.
-    if (e.type === 'conference' && /^\s*(?:s[ée]minaire|seminar|seminario)\b/i.test(e.titre)) e.type = 'seminaire';
+    // P4-20 (passe 4, 02/12/2026) : « [IHRIM] Séminaire spécifique … » (le mot n'est pas en tête) restait « Conférence » et
+    // disparaissait du filtre Séminaire ; un appel à contributions était rangé « Conférence ». Le titre l'emporte sur la source.
+    if (e.type === 'conference' && /^\s*(?:\[[^\]]*\]\s*)?(?:s[ée]minaire|seminar|seminario)\b/i.test(e.titre)) e.type = 'seminaire';
+    if (e.type !== 'appel' && e.type !== 'financement' && e.date_limite
+      && /^\s*(?:\[[^\]]*\]\s*)?(?:appel\b|call for|cfp\b|convocatoria|chamada)|appel (?:à|a) (?:contributions?|communications?|articles?|propositions?|textes)|call for (?:papers|proposals|abstracts|contributions)/i.test(e.titre)) e.type = 'appel';
+    if (e.type !== 'soutenance' && /^\s*(?:\[[^\]]*\]\s*)?soutenance\b/i.test(e.titre)) e.type = 'soutenance';
     if ((e.lat == null || e.lon == null) && e.ville && !e.en_ligne) {
       const m = coords.get(nv(e.ville));
       const best = m && [...m.values()].sort((a, b) => b.n - a.n)[0];
@@ -1012,11 +1040,14 @@ export function rechercher(d: Donnees, p: Profil, q: string, opts: OptionsRecher
   // Les mêmes mots, avec leurs accents, pour les mots courts.
   const brutsTapes = motsBruts(q).filter(m => normaliser(m).length > 1);
   const brutDe = (m: string) => brutsTapes.find(b => normaliser(b) === m) ?? m;
-  const expression = mots.length > 1 ? ' ' + mots.join(' ') + ' ' : '';
+  // P4-19 (passe 4) : l'expression se prend telle que tapée, petits mots compris (« Conseil d'État » ne s'écrit pas
+  // « conseil etat », « Rennes 2 » pas « rennes »).
+  const qn = normaliser(q);
+  const expression = qn.includes(' ') ? ' ' + qn + ' ' : '';
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   const ajd = aujourdhui();
-  const res: (Trie & { pertinence: number })[] = [];
+  const res: (Trie & { pertinence: number; niveau: number })[] = [];
   const vus = new Set<string>();
   for (const { e, champs } of d.prep) {
     if (opts.type && e.type !== opts.type) continue;
@@ -1036,16 +1067,22 @@ export function rechercher(d: Donnees, p: Profil, q: string, opts: OptionsRecher
     if (!ok) continue;
     // L'expression exacte (« front populaire ») vaut bien plus que ses mots épars.
     if (expression) { if (t.titreN.includes(expression)) pertinence += 40; else if (t.fondN.includes(expression)) pertinence += 15; }
+    // P4-19 : niveaux, puis la date dans chaque niveau (« juin 2027 avant décembre » à cause de quelques points d'écart).
+    const niveau = expression ? (t.titreN.includes(expression) ? 3 : t.fondN.includes(expression) ? 2 : mots.every(m => niveauMot(t.titre, m, brutDe(m), t.brut)) ? 1 : 0)
+      : (niveauMot(t.titre, mots[0], brutDe(mots[0]), t.brut) ? 1 : 0);
     // Doublons entre sources : même titre et même jour, une seule fois.
     const cle = normaliser(e.titre) + '|' + e.date_debut;
     if (vus.has(cle)) continue;
     vus.add(cle);
     const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
-    res.push({ ...e, score: 0, pertinence, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine });
+    res.push({ ...e, score: 0, pertinence, niveau, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine });
   }
-  // Triés par pertinence, puis par date.
-  return res.sort((a, b) => b.pertinence - a.pertinence || a.prochaine.localeCompare(b.prochaine)).slice(0, max).map(({ pertinence, ...x }) => x as Trie);
+  // P4-19 : quand l'expression exacte est trouvée dans au moins 3 événements, les mots épars sont du bruit (« Rennes 2 »
+  // renvoyait 60 résultats où « Rennes » et « 2 » étaient séparés). Puis niveau, date, et pertinence à date égale.
+  const avecExpr = expression ? res.filter(r => r.niveau >= 2) : [];
+  const garde = avecExpr.length >= 3 ? avecExpr : res;
+  return garde.sort((a, b) => b.niveau - a.niveau || a.prochaine.localeCompare(b.prochaine) || b.pertinence - a.pertinence).slice(0, max).map(({ pertinence, niveau, ...x }) => x as Trie);
 }
 /** Événements enregistrés (signet), tous à venir, quels que soient le trajet, les filtres et les réglages (tests à
  *  l'aveugle du 01/12/2026 : « il y a Écartés dans la colonne mais pas Enregistrés »). Un événement déjà classé garde
@@ -1122,6 +1159,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
   const resultat: Trie[] = [], candidatsRelais: Trie[] = [];
   for (const x of d.prep) {
     const { e, champs } = x;
+    const x0 = x;
     const { titre, resume, mots_cles: motsCles } = champs;
     const motifs: Motif[] = [];
     if (!p.types.includes(e.type)) motifs.push('type');
@@ -1143,7 +1181,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     for (const nm of suiviesIci) { raisons.push({ genre: 'personne', libelle: nm }); score += 10; }
     let faibles = 0, forts = 0, domaineVu = false, synonymeTitre = false, seulMotCle = false, jugesP = 0, jugesV = 0;
     const domJuge = new Map<Sujet, 'P' | 'V' | 'H'>();
-    let domainesP = 0, domaineRegles = 0, voisinMots = 0;
+    let domainesP = 0, domaineRegles = 0, voisinMots = 0, jugesH = 0, regleForte = false;
     const fam = famillesPerso.size ? famillesDe(e, champs) : null;
     // Passe 2 (P3) : « ethics of artificial intelligence » et « AI ethics », deux sujets synonymes, comptaient deux fois le même
     // passage du titre (« éthique » + « artificielle ») : une médiation grand public à Chambéry passait « très pertinente ».
@@ -1162,6 +1200,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
       const jg = jugementDe(s, e.id);
       if (jg) {
         if (s.domaine) domJuge.set(s, jg.v);
+        if (jg.v === 'H' && !s.domaine) jugesH++;
         if (jg.v === 'H' || (s.domaine && jg.v === 'V')) continue;
         const pert = jg.v === 'P';
         raisons.push({ genre: 'mot', libelle: s.mot, terme: '', ou: 'juge', juge: jg.r, juge_en: jg.re, ...(s.domaine ? { domaine: true } : {}), ...(pert ? {} : { voisin: true }) });
@@ -1183,7 +1222,12 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
         // Passe 2 (P2) : « Ce que la pandémie a fait au travail » (Paris) et « Violences et travail » (Rennes) manquaient à un
         // sociologue du travail : le domaine n'est pas écrit en entier, mais les étiquettes tirées du contenu le nomment
         // (« sociologie du travail ») et un de ses mots porteurs est dans le titre. Le domaine vaut alors comme dans un titre.
-        const mot = s.termes[0].forts.find(f => champs.r.titre.includes(racine(f)));
+        // P4-03 : un mot ambigu (« travail » pour « sociologie du travail ») ne suffit pas seul dans le titre.
+        // Un mot ambigu ne vaut que si le sens confirme (événement parmi les 5 % les plus proches du domaine) : « Violences et
+        // travail » (séminaire de sociologie à Rennes) reste, « Travail exploratoire dans un projet Art et Science » non.
+        const vd = vecDe.get(s), sd = similarite(vd, x);
+        const sensOk = !!vd && sd != null && rangSens(d, vd, sd) < 0.05 * d.prep.length;
+        const mot = s.termes[0].forts.find(f => (!motAmbigu(f) || sensOk) && champs.r.titre.includes(racine(f)));
         if (mot) m = { ou: 'titre', terme: mot, partiel: false };
       }
       // Tri par le sens. Un indice faible (résumé, mot-clé de la source, mots épars) que l'empreinte ne confirme pas ne
@@ -1216,6 +1260,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
       const precis = !!s.domaine && s.termes[0]?.porteurs.length >= 2 && (nombres.get(s.mot) ?? 0) <= Math.max(40, d.prep.length * 0.005);
       const plein = m.ou === 'titre' || (precis && m.ou === 'mots_cles' && !m.partiel && confirme(s, champs)
         && champs.themes.some(th => !champs.rubriques?.has(th) && s.termes.some(t => expressionDans(th, t.n))));
+      if (!s.domaine && m.ou === 'titre' && !m.partiel && !m.proche) regleForte = true;
       const passage = `${m.ou}|${normaliser(m.terme)}`;
       if (passagesVus.has(passage)) continue;
       passagesVus.add(passage);
@@ -1261,6 +1306,10 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
       for (const r of raisons) if (r.ou === 'juge' && !r.domaine) r.voisin = true;
       score -= 2; jugesV++; jugesP = 0;
     }
+    // P4-03 (passe 4, 02/12/2026) : quand le jugement existe, il prime. Un événement jugé hors sujet pour au moins un des sujets
+    // de la personne, et pertinent ou voisin pour aucun, n'entre plus par un indice faible des règles (mots épars, résumé,
+    // mot-clé de la source, terme proche, famille) d'un autre sujet non jugé ; seul un sujet en entier dans le titre le garde.
+    if (jugesH && !jugesP && !jugesV && !regleForte && !suiviesIci.length) score = 0;
     // Quand un sujet est jugé, un domaine non jugé trouvé par les mots n'ajoute rien : sinon il rendait « très pertinent » (5)
     // un sujet jugé pertinent, et un colloque en roumain à Chișinău entrait pour sa visio (passe 2, P2).
     if (jugesP || jugesV) score -= domaineRegles;
@@ -1291,6 +1340,11 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
         if (!f) continue;
         // Un sujet jugé pour cet événement (036) a déjà décidé : sa famille ne le fait pas revenir par la bande.
         if (jugementDe(s, e.id)) continue;
+        // P4-03 (passe 4) : quand un autre sujet de la même famille a été jugé hors sujet pour cet événement et qu'aucun ne l'a
+        // été pertinent ou voisin, le jugement prime : la famille ne le fait pas entrer (« Animal culte », exposition, jugée
+        // hors sujet pour « bien-être animal », revenait par la famille « animal » au nom de « droit animalier »).
+        const jgFam = sujets.filter(x => x.familles?.includes(f)).map(x => jugementDe(x, e.id)).filter(Boolean) as Jugement[];
+        if (jgFam.length && jgFam.every(j => j.v === 'H')) { vues.add(f); continue; }
         vues.add(f);
         const h = fam.get(f)!;
         raisons.push({ genre: 'mot', libelle: s.mot, terme: h.terme, ou: h.ou, proche: true, famille: true, ...(s.domaine ? { domaine: true } : {}) });
@@ -1298,7 +1352,11 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
         // de la famille (4 sur 6 pour l'anthropologue T9) pèse comme un sujet dans le titre (4), sans être « très pertinent »
         // à lui seul (5) : il ne fait pas venir de loin un événement voisin.
         const n = sujets.filter(x => x.familles?.includes(f)).length;
-        score += h.fort && h.ou === 'titre' ? 2 + Math.min(2, n - 1) : 2;
+        // P4-03 (passe 4) : un terme faible de la famille (« animaux », « Tiere », « Birds », « bêtes ») ne suffit plus seul :
+        // il faut un second indice, ici le sens (l'événement parmi les 3 % les plus proches d'un sujet de la famille).
+        // Mesuré sur P10 (droit animalier) : 12 hors sujet sur 20, presque tous entrés ainsi (expositions, archéologie).
+        const procheParSens = () => sujets.some(x => x.familles?.includes(f) && vecDe.get(x) && (() => { const sm = similarite(vecDe.get(x), x0); return sm != null && rangSens(d, vecDe.get(x)!, sm) < 0.03 * d.prep.length; })());
+        score += h.fort && h.ou === 'titre' ? 2 + Math.min(2, n - 1) : h.fort || procheParSens() ? 2 : 1;
         // … mais il a sa place parmi les lointains (Sophie Chao à Stockholm, l'atelier d'Aarhus sur les interfaces humain-animal).
         if (h.fort && n >= 3) familleForte = true;
       }
@@ -1377,7 +1435,31 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
   // « déplacement qui vaut le coup ». Même jour, même heure de début et même endroit : les mots du titre le plus court tous
   // dans le plus long (4 mots porteurs au moins) suffisent.
   const parCreneau = new Map<string, Set<string>[]>();
+  // P4-11 (passe 4, 02/12/2026) : doublons et séances d'un même cycle. L'appel « Tote Tiere und (gestörte) Ordnung » deux
+  // fois (l'un suivi de « (online, 12 Mar 27) »), le webinaire du GRRIS deux fois (en ligne et à Saint-Étienne), quatre
+  // séances du séminaire d'histoire du travail (« séance de février », « de mars »…) dans les 20 premiers. Un titre se
+  // compare sans sa précision finale entre parenthèses ni sa mention de séance ; on garde la séance la plus proche.
+  const titreBase = (t: string) => normaliser(t.replace(/\s*[,:–-]\s*(s[ée]ance|session|sitzung|sesi[óo]n).*$/i, '').replace(/\s*\([^()]*\)\s*$/, ''));
+  const seance = (t: string) => /[,:–-]\s*(s[ée]ance|session|sitzung|sesi[óo]n)/i.test(t);
+  const vusBase = new Set<string>();
+  const parDate = [...resultat].sort((a, b) => a.prochaine.localeCompare(b.prochaine));
+  const gardes = new Set(parDate.filter(r => {
+    const b = titreBase(r.titre);
+    if (b.split(' ').length < 2) return true;
+    // Même appel (même titre de base, même date limite), même événement le même jour (en ligne ou sur place), ou séance
+    // suivante d'un même cycle au même endroit.
+    // Le même jour : même endroit, ou l'un des deux en ligne (deux « Research Colloquium » dans deux villes restent, R17).
+    const jour = estEcheance(r) ? [`a|${b}|${r.date_limite}`] : r.en_ligne ? [`jo|${b}|${r.date_debut}`, `jp|${b}|${r.date_debut}`] : [`j|${b}|${r.date_debut}|${ouEst(r)}`, `jo|${b}|${r.date_debut}`];
+    const cles = [...jour, ...(seance(r.titre) ? [`c|${b}|${ouEst(r)}`] : [])];
+    if (cles.some(k => vusBase.has(k))) return false;
+    if (estEcheance(r)) vusBase.add(jour[0]);
+    else if (r.en_ligne) vusBase.add(`jo|${b}|${r.date_debut}`);
+    else { vusBase.add(jour[0]); vusBase.add(`jp|${b}|${r.date_debut}`); }
+    vusBase.add(`c|${b}|${ouEst(r)}`);
+    return true;
+  }).map(r => r.id));
   const sansDoublon = resultat.filter(r => {
+    if (!gardes.has(r.id)) return false;
     const k = r.date_debut + '|' + normaliser(r.titre) + '|' + ouEst(r);
     if (vus.has(k)) return false; vus.add(k);
     if (r.heure_debut) {
@@ -1503,7 +1585,7 @@ export function compterDetail(d: Donnees, p: Profil, sujets: Sujet[], domaines: 
   const relache = classer(d, p, tous, { relache: true }, generalConnu);
   const comptes: CompteSujet[] = sujets.map(s => {
     const a = { mot: s.mot, liste: 0, loin: 0, masques: 0, motifs: {} as Partial<Record<Motif, number>> };
-    const avec = (e: Trie) => e.raisons.some(r => r.genre === 'mot' && r.libelle === s.mot);
+    const avec = toucheInteret({ genre: 'mot', libelle: s.mot });
     // Même répartition que la page Agenda (dansLaListe).
     for (const e of base) if (avec(e)) dansLaListe(e) ? a.liste++ : a.loin++;
     for (const e of relache) if (!visibles.has(e.id) && avec(e)) {
@@ -1514,6 +1596,15 @@ export function compterDetail(d: Donnees, p: Profil, sujets: Sujet[], domaines: 
   });
   return { comptes, base };
 }
+/** P4-05 (passe 4, 02/12/2026) : un seul calcul des nombres affichés. « animaux en ville » valait 40 à l'accueil, 21 à 32
+ *  dans la colonne et 19 dans les réglages ; Raphaëlle Branche « 1 à venir » dans les réglages et 0 dans la colonne. Le
+ *  nombre d'un sujet, d'un domaine ou d'une personne suivie est partout celui des événements de la LISTE (dansLaListe) qui
+ *  le portent en raison, calculé sur le même classement que la page Agenda ; le total « pour toi » est la longueur de cette
+ *  liste. Les nombres « à venir en tout » d'une personne (compterNoms) ne sont plus qu'une précision entre parenthèses. */
+export const toucheInteret = (i: { genre: string; libelle: string }) => (e: Trie) =>
+  e.raisons.some(r => r.genre === i.genre && normaliser(r.libelle) === normaliser(i.libelle));
+export const nombreInteret = (base: Trie[], i: { genre: string; libelle: string }) => base.filter(e => dansLaListe(e) && toucheInteret(i)(e)).length;
+export const nombrePourToi = (base: Trie[]) => base.filter(e => e.raisons.length > 0 && dansLaListe(e)).length;
 
 /** Termes voisins d'un sujet qui ne trouve rien, pris dans les DONNÉES RÉELLES (mots-clés des sources et mots du sujet
  *  lui-même), jamais inventés par un modèle. Chacun est compté par la même correspondance que la liste. */
@@ -1535,8 +1626,14 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], domaine
   const cles = [...new Set(s.termes.flatMap(t => t.forts.length ? t.forts : t.porteurs))].filter(m => m.length > 3);
   if (!cles.length) return [];
   const exclus = new Set([...deja, s.mot].map(normaliser));
-  const candidats = new Map<string, { brut: string; proximite: number; freq: number }>();
-  const ajouter = (brut: string, proximite: number) => {
+  const candidats = new Map<string, { brut: string; proximite: number; freq: number; unMot?: boolean }>();
+  // P4-08 (passe 4, 02/12/2026) : « sûreté nucléaire » pour « droit des sûretés », « protection », « agency », « agence » ou
+  // « soft power » pour « Agence de protection de l'environnement » et « pouvoir exécutif », « associations de cultures »
+  // (agronomie) pour « relations interspécifiques ». Un voisin tiré d'un seul mot commun doit relever d'un domaine de la
+  // personne (vérifié plus bas sur ses événements) ; un mot ambigu ou trop large ne rapproche jamais ; un sujet de plusieurs
+  // mots ne se découpe pas en mots isolés.
+  const plusieursMots = cles.filter(k => !GENERIQUES.has(k) && !QUALIFIEURS_VOISINS.has(k)).length >= 2;
+  const ajouter = (brut: string, proximite: number, unMot = false) => {
     const n = normaliser(brut);
     if (n.length < 4 || exclus.has(n) || n.split(' ').length > 4) return;
     if (/^[a-z0-9]+(-[a-z0-9]+)+$/.test(String(brut).trim())) return;   // identifiant de rubrique, pas un mot (P1, P2)
@@ -1544,11 +1641,11 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], domaine
     const porteurs = porteursDe(n);
     if (!porteurs.length || porteurs.every(m => GENERIQUES.has(m))) return;
     const x = candidats.get(n);
-    if (x) { x.freq++; x.proximite = Math.max(x.proximite, proximite); } else candidats.set(n, { brut, proximite, freq: 1 });
+    if (x) { x.freq++; x.proximite = Math.max(x.proximite, proximite); if (!unMot) x.unMot = false; } else candidats.set(n, { brut, proximite, freq: 1, unMot });
   };
   // Les mots du sujet lui-même, tels que la personne les a écrits (« montagne » pour « géographie de la montagne »).
   const motsBruts = s.mot.split(/[\s'’\-]+/).filter(w => w.length > 3);
-  for (const w of motsBruts) if (cles.some(k => memeFamille(normaliser(w), k)) && !GENERIQUES.has(normaliser(w)) && !QUALIFIEURS_VOISINS.has(normaliser(w))) ajouter(w.toLocaleLowerCase('fr'), 2);
+  for (const w of motsBruts) if (!plusieursMots && cles.some(k => memeFamille(normaliser(w), k)) && !GENERIQUES.has(normaliser(w)) && !QUALIFIEURS_VOISINS.has(normaliser(w)) && !motAmbigu(normaliser(w)) && !TROP_LARGES.has(normaliser(w))) ajouter(w.toLocaleLowerCase('fr'), 2, true);
   // Les mots-clés des sources qui partagent un mot avec le sujet ou ses équivalents.
   // Tests à l'aveugle T8 et T9 (01/12/2026) : « relations internationales » et « droits de l'homme » proposés pour
   // « relations interspécifiques » ou « anthropologie de la nature », « travail domestique » pour « domestication »,
@@ -1560,16 +1657,27 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], domaine
   for (const { e } of d.prep) for (const th of e.themes) {
     const n = normaliser(th);
     if (familles.length && !deLaFamille(n)) continue;
-    const commun = porteursDe(n).filter(m => !QUALIFIEURS_VOISINS.has(m) && cles.some(k => memeFamille(m, k))).length;
+    const communs = porteursDe(n).filter(m => !QUALIFIEURS_VOISINS.has(m) && cles.some(k => memeFamille(m, k)));
+    const commun = communs.length;
     // Un terme fort de la famille vaut voisin même sans mot commun (« relations entre espèces » pour « relations interspécifiques »).
     const fort = familles.some(f => f.forts.some(x => dans(n, x)));
-    if (commun || fort) ajouter(th, commun + (fort ? 1 : 0));
+    // P4-08 : un seul mot commun ambigu ou trop large (« protection », « pouvoir », « agency ») ne rapproche pas ; un mot isolé
+    // ne remplace pas un sujet de plusieurs mots.
+    if (!fort && commun === 1 && (motAmbigu(communs[0]) || TROP_LARGES.has(communs[0]) || (plusieursMots && porteursDe(n).length < 2))) continue;
+    if (commun || fort) ajouter(th, commun + (fort ? 1 : 0), !fort && commun === 1);
   }
   // Tri grossier d'abord (correspondance seule, sans réglages), puis compte exact pour les meilleurs.
   // Le même objet Sujet sert aux deux étapes, pour que la mémoire de correspond() évite de tout recomparer.
+  // P4-08 : mots porteurs des domaines déclarés (« droit », « prive » pour « Droit privé »), pour vérifier qu'un voisin tiré
+  // d'un seul mot relève de la discipline de la personne : au moins la moitié de ses événements la nomment (titre, mots-clés
+  // de la source, étiquettes). Sans domaine déclaré, un tel voisin n'est pas proposé.
+  // Le domaine en entier (« droit social », pas « droit » : « L'Indépendance américaine » porte « droit constitutionnel »).
+  const motsDomaine = domaines;
+  const dansDomaine = (ch: Champs) => domaines.some(dm => correspond(dm, ch) || confirmeExact(dm, ch));
   const tries = [...candidats.values()].sort((a, b) => b.proximite - a.proximite || b.freq - a.freq).slice(0, 30)
-    .map(c => ({ brut: c.brut, sj: construireSujet(c.brut) }))
-    .filter(c => d.prep.some(x => correspond(c.sj, x.champs))).slice(0, 8);
+    .map(c => ({ brut: c.brut, unMot: !!c.unMot, sj: construireSujet(c.brut) }))
+    .filter(c => { const l = d.prep.filter(x => correspond(c.sj, x.champs)); return l.length > 0 && (!c.unMot || (motsDomaine.length > 0 && l.filter(x => dansDomaine(x.champs)).length * 2 >= l.length)); })
+    .slice(0, 8);
   if (!tries.length) return [];
   // R20 (30/11/2026) : le compteur en direct refaisait, pour chaque candidat, deux classements complets de l'agenda
   // (environ 80 par requête pour 5 sujets rares). Même résultat, bien moins de travail : un événement n'entre dans la
@@ -1620,9 +1728,12 @@ const motsTexte = (ch: Champs) => { let m = motsTexteMemo.get(ch); if (!m) { m =
 export async function compteurs(c: pg.PoolClient, p: Profil) {
   const d = await chargerDonnees(c, p);
   const { sujets, domaines } = await sujetsDuTri(c, p);
-  const comptes = compterSujets(d, p, sujets, domaines);
+  const { comptes, base } = compterDetail(d, p, sujets, domaines);
   return {
     sujets: Object.fromEntries(comptes.map(x => [x.mot, x])),
+    // P4-05 : même nombre que la colonne de l'agenda pour une personne suivie (événements de la liste qui la citent).
+    noms_liste: Object.fromEntries(p.suivies.map(nm => [nm, nombreInteret(base, { genre: 'personne', libelle: nm })])),
+    pour_toi: nombrePourToi(base),
     voisins: Object.fromEntries(sujets.filter((s, i) => comptes[i].liste + comptes[i].loin === 0).map(s => [s.mot, voisins(d, p, s, p.mots, domaines)])),
     noms: Object.fromEntries((await compterNoms(c, p.suivies)).map(x => [x.nom, x])),
     total: d.prep.length,

@@ -1,0 +1,17 @@
+{
+  "p4b.mail_avant": "Tu programa de correo se abrirá con un mensaje listo; no se envía nada sin ti.",
+  "p4b.mail_repli": "No se ha abierto ningún programa de correo. El mensaje está copiado: pégalo en un correo a la persona que quieras.",
+  "p4b.mail_repli_texte": "No se ha abierto ningún programa de correo. Copia este mensaje en un correo a la persona que quieras:",
+  "p4b.copier_tactile": "Mantén pulsado el enlace para copiarlo:",
+  "p4b.copie_echec_tactile": "Dirección seleccionada: mantenla pulsada y elige «Copiar».",
+  "p4b.auto_echec": "El guardado se reanudará en un momento. Lo que has escrito se conserva en este dispositivo.",
+  "p4b.pas_un_nom": "«{x}» no parece el nombre de una persona (nombre y apellido).",
+  "p4b.vers_sujets": "Añadir «{x}» a mis temas",
+  "p4b.sujet_ajoute": "«{x}» se ha añadido a tus temas.",
+  "p4b.veille_1": "La buscamos en cada fuente nueva; en cuanto aparezca una intervención, llegará a tu agenda y a tu correo del {jour}.",
+  "p4b.veille_n": "Las buscamos en cada fuente nueva; en cuanto aparezca una intervención, llegará a tu agenda y a tu correo del {jour}.",
+  "p4b.veille_1_sans_mail": "La buscamos en cada fuente nueva; en cuanto aparezca una intervención, llegará a tu agenda.",
+  "p4b.veille_n_sans_mail": "Las buscamos en cada fuente nueva; en cuanto aparezca una intervención, llegará a tu agenda.",
+  "p4b.langue_rechargement": "Idioma guardado. La página se recarga en este idioma.",
+  "p4b.nom_avenir_tout": "{n} próximos en total"
+}

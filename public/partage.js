@@ -3,6 +3,24 @@
 // Tests à l'aveugle du 01/12/2026 (T4, T5) : sur un téléphone où le menu de partage ne s'ouvre pas, ou quand la copie est
 // refusée, rien ne se voyait. Le lien est désormais toujours copié d'abord (« Lien copié »), puis le menu de partage
 // s'ouvre s'il existe ; si la copie est impossible, l'adresse s'affiche avec la consigne de la copier.
+// P4-13 (passe 4, 02/12/2026) : « Partager le lien » affichait « Copie ce lien » sans rien copier (P5) : l'API presse-papiers
+// était refusée (page sans focus, permission, navigateur ancien) et aucun repli n'était tenté. Repli par un champ sélectionné
+// et execCommand('copy') ; le menu de partage natif ne s'ouvre que sur un écran tactile (sur ordinateur, Windows ouvrait une
+// fenêtre de partage système inattendue) ; jamais de consigne « Ctrl+C » sur un écran tactile.
+const tactile = () => matchMedia('(pointer: coarse)').matches;
+async function copierTexte(texte) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texte); return true; } } catch (e) {}
+  const champ = document.createElement('textarea');
+  champ.value = texte; champ.setAttribute('readonly', ''); champ.style.cssText = 'position:fixed;inset-block-start:0;inset-inline-start:0;opacity:0;pointer-events:none;';
+  const avant = document.activeElement;
+  document.body.appendChild(champ); champ.select(); champ.setSelectionRange(0, texte.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  champ.remove();
+  if (avant && avant.focus) avant.focus({ preventScroll: true });
+  return ok;
+}
+window.AuxCopier = copierTexte;
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-partage]');
   if (!b) return;
@@ -11,38 +29,47 @@ document.addEventListener('click', async (ev) => {
   let copie = false;
   // Passe 3 (P3-26) : « Lien copié » s'affiche aussi sur le bouton lui-même, là où l'on regarde, pendant 3 s.
   const libelle = b.querySelector('[data-libelle]');
-  try {
-    await navigator.clipboard.writeText(b.dataset.url); copie = true; dire(b.dataset.copie);
+  copie = await copierTexte(b.dataset.url);
+  if (copie) {
+    dire(b.dataset.copie);
     if (libelle) {
       if (!libelle.dataset.texte) { libelle.dataset.texte = libelle.textContent; b.style.minInlineSize = b.offsetWidth + 'px'; }
       libelle.textContent = b.dataset.copie;
       clearTimeout(libelle.minuteur);
       libelle.minuteur = setTimeout(() => { libelle.textContent = libelle.dataset.texte; }, 3000);
     }
-  } catch (e) {}
-  if (navigator.share) {
+  }
+  if (navigator.share && tactile()) {
     try { await navigator.share({ title: b.dataset.titre, text: b.dataset.texte, url: b.dataset.url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
-  if (!copie) dire((b.dataset.copierManuel || '') + ' ' + b.dataset.url, true);
+  if (!copie) dire(((tactile() ? b.dataset.copierTactile : b.dataset.copierManuel) || b.dataset.copierManuel || '') + ' ' + b.dataset.url, true);
 });
 
 // Passe 3 (P3-26) : « Par mail » ne produisait rien de visible sans logiciel de mail. Le lien mailto part comme avant ; le
 // message (objet et texte) est aussi copié, et si la page n'a pas perdu la main dans la seconde et demie (aucune fenêtre de
 // mail ouverte), une phrase dit qu'il est copié et qu'on peut le coller dans un mail.
+// P4-13 (passe 4, 02/12/2026) : sur téléphone ou sans messagerie, seul un texte apparaissait (« je ne sais pas si un mail est
+// parti ni à qui », P4, P10). Avant d'ouvrir le logiciel de mail, une phrase dit ce qui va se passer (« rien n'est envoyé
+// sans toi ») ; le lien mailto part 0,7 s plus tard, et le repli (message copié, ou à copier) le dit clairement.
 document.addEventListener('click', (ev) => {
   const a = ev.target.closest && ev.target.closest('[data-partage-mail]');
-  if (!a || ev.button !== 0) return;
+  if (!a || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  ev.preventDefault();
   const etat = document.querySelector('[data-partage-etat]');
   const texte = (a.dataset.objet ? a.dataset.objet + String.fromCharCode(10, 10) : '') + (a.dataset.texte || '');
-  let parti = false;
-  const vu = () => { parti = true; };
-  addEventListener('blur', vu, { once: true });
-  document.addEventListener('visibilitychange', vu, { once: true });
-  addEventListener('pagehide', vu, { once: true });
-  const copie = navigator.clipboard ? navigator.clipboard.writeText(texte).then(() => true, () => false) : Promise.resolve(false);
-  setTimeout(async () => {
-    removeEventListener('blur', vu); document.removeEventListener('visibilitychange', vu); removeEventListener('pagehide', vu);
-    if (parti || !etat) return;
-    etat.textContent = (await copie) ? (a.dataset.repli || '') : (a.dataset.texte || '');
-  }, 1500);
+  if (etat) { etat.textContent = ''; setTimeout(() => { etat.textContent = a.dataset.avant || ''; }, 30); }
+  const copie = copierTexte(texte);
+  setTimeout(() => {
+    let parti = false;
+    const vu = () => { parti = true; };
+    addEventListener('blur', vu, { once: true });
+    document.addEventListener('visibilitychange', vu, { once: true });
+    addEventListener('pagehide', vu, { once: true });
+    location.href = a.href;
+    setTimeout(async () => {
+      removeEventListener('blur', vu); document.removeEventListener('visibilitychange', vu); removeEventListener('pagehide', vu);
+      if (parti || !etat) return;
+      etat.textContent = (await copie) ? (a.dataset.repli || '') : (a.dataset.repliTexte || '') + ' ' + (a.dataset.texte || '');
+    }, 1800);
+  }, 700);
 });

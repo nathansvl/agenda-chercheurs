@@ -4,6 +4,8 @@ import { normaliser, nombresPourTermes } from './tri';
 /** Le domaine peut en compter plusieurs (pastilles), rangés en une ligne séparée par « ; ». */
 export const disciplinesDe = (s: string) => String(s || '').split(/\s*;\s*|\n/).map(x => x.trim()).filter(Boolean);
 
+const LOIN_SHS = ['agronom', 'chimie', 'physique', 'mathemat', 'informatique', 'medecine', 'pharmac', 'genetique', 'ingenieur', 'biologie vegetale',
+  'phytotechn', 'zootechn', 'agricult', 'sciences du sol', 'pedologie', 'materiaux', 'electronique', 'mecanique'];
 export type PontPropose = { id: number; mot_source: string; discipline: string; equivalent: string; garde: boolean };
 
 /** Ponts connus pour les sujets de la personne, avec ce qu'elle a déjà coché. */
@@ -17,8 +19,14 @@ export async function pontsProposes(c: pg.PoolClient, userId: string, mots: stri
     where app.cle_sujet(p.mot_source) = any($2::text[])
     order by p.mot_source, p.discipline, p.equivalent`, [userId, [...new Set(cles)]]);
   const d = disciplinesDe(discipline).map(normaliser);
+  // P4-08 (passe 4, 02/12/2026) : « associations de cultures » (agronomie) proposé à un historien des relations
+  // interspécifiques. Un pont vers une science de la nature, de l'ingénieur ou de la santé n'est proposé qu'à qui déclare
+  // lui-même une discipline de ce côté (sinon le mot ne désigne pas la même chose).
+  const loinSHS = (x: string) => LOIN_SHS.some(m => x.includes(m));
+  const siensLoin = d.some(loinSHS);
   // Jamais vers sa propre discipline ni vers un de ses sujets ; ordre stable (les cases ne bougent pas après l'enregistrement).
-  return r.rows.filter(p => cles.includes(normaliser(p.mot_source)) && !d.includes(normaliser(p.discipline)) && !cles.includes(normaliser(p.equivalent)));
+  return r.rows.filter(p => cles.includes(normaliser(p.mot_source)) && !d.includes(normaliser(p.discipline)) && !cles.includes(normaliser(p.equivalent))
+    && (siensLoin || !loinSHS(normaliser(p.discipline))));
 }
 
 export type PontEcran = PontPropose & { n: number };

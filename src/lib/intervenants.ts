@@ -35,7 +35,9 @@ export function decouperIntervenants(texte: string): Morceau[] {
     let brut = texte.slice(debut, fin);
     if (!brut) return;
     // Rôle ou intitulé en tête (« Organisé par », « modération », « Jury : ») : gardé tel quel, en texte simple.
-    const tete = brut.match(/^(\s*(?:[^():]{0,60}:\s*|(?:organisée?s? par|ouverture par|clôture par|animée? par|présidée? par|introduction par|série de|avec|modérations?|modérat(?:eur|rice)|animation|animat(?:eur|rice)|discutante?s?|présidence|direction|dir\.)\s+))/i);
+    // P4-18 (passe 4, 02/12/2026) : « Thèse de FLORIAN-ALEXIS BONGIRAUD » était pris tout entier pour un nom ; le rôle du
+    // candidat d'une soutenance compte comme un intitulé.
+    const tete = brut.match(/^(\s*(?:[^():]{0,60}:\s*|(?:th[èe]se de|soutenance de|candidat(?:e)?|doctorant(?:e)?|organisée?s? par|ouverture par|clôture par|animée? par|présidée? par|introduction par|série de|avec|modérations?|modérat(?:eur|rice)|animation|animat(?:eur|rice)|discutante?s?|présidence|direction|dir\.)\s+))/i);
     if (tete && tete[1].trim()) { out.push({ texte: tete[1] }); brut = brut.slice(tete[1].length); if (!brut) return; }
     // Le nom est la partie avant une éventuelle parenthèse ou un tiret d'affiliation.
     const m = brut.match(/^(\s*)(.*?)(\s*(?:\(.*|\s[–-]\s.*|:.*)?)$/s);

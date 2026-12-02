@@ -73,6 +73,9 @@ const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('me
     ? <a class="lien-evitement" href="#resultats">{t('nav.aller_liste')}</a>
     : <a class="lien-evitement" href="#contenu">{t('nav.aller_contenu')}</a>}
   <a class="lien-evitement" href="#pied">{t('nav.aller_pied')}</a>
+  {/* P4-12 (passe 4, 02/12/2026) : 66 Tab pour atteindre les lointains ; une page peut ajouter ses propres liens d'évitement,
+      après les deux liens communs (liste, pied de page). */}
+  <slot name="evitement" />
   {appli ? (
     <div class="appli">
       <header class="bandeau-appli">

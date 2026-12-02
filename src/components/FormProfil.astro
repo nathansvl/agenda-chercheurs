@@ -13,12 +13,13 @@ import { disciplinesDe } from '../lib/ponts';
 import ChampEtiquettes from './ChampEtiquettes.astro';
 import { picto } from '../lib/pictos';
 import { textesProfil } from '../lib/textes-profil';
+import { textesP4b, phraseVeille } from '../lib/textes-p4b';
 import '../styles/profil.css';
 
 type Section = 'bienvenue' | 'sujets' | 'trajet' | 'mail' | 'compte';
 interface Props {
   profil: Profil | null; action: string; section: Section;
-  comptes?: { sujets: Record<string, CompteSujet>; voisins: Record<string, { terme: string; liste: number; loin: number }[]>; noms: Record<string, { vague: boolean; avenir: number; passes: number }> };
+  comptes?: { sujets: Record<string, CompteSujet>; voisins: Record<string, { terme: string; liste: number; loin: number }[]>; noms: Record<string, { vague: boolean; avenir: number; passes: number; liste?: number }> };
   enregistre?: boolean; lieuRamene?: string;
   /** MO8 : le résultat d'un enregistrement qui apparaît plus bas (les ponts) est annoncé près du bouton, avec un lien qui y mène. */
   suite?: { href: string; texte: string };
@@ -31,13 +32,15 @@ const avec = (s: Section) => bienvenue || section === s;
 // Passe 3 (P3-18) : dans les réglages, chaque rubrique s'enregistre seule à chaque changement (public/profil.js, « Enregistré »
 // à côté) ; le bouton ne reste que sans JavaScript, et pour la langue (qui recharge la page). Mêmes contrôles qu'à l'accueil :
 // durées en pastilles, sur la même échelle.
-const auto = !bienvenue && section !== 'compte';
+// P4-23 (passe 4, 02/12/2026) : la langue aussi s'enregistre seule (public/profil.js recharge la page dans la langue
+// choisie) : plus de bouton « Enregistrer la langue » au milieu de réglages enregistrés automatiquement.
+const auto = !bienvenue;
 const DUREES = [30, 60, 120, 180, 300];
 // P4-04 : la durée du trajet habituel figure toujours dans la liste (« Mets la même durée que ton trajet habituel »).
 const DUREES_EXC = [...new Set([60, 120, 180, 240, 300, 420, p?.temps_max_min ?? 120])].sort((a, b) => a - b);
 const proche = (liste: number[], v: number) => liste.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
 const idForm = `profil-${section}`;
-const textes = textesProfil(t, bienvenue || section === 'sujets');
+const textes = { ...textesProfil(t, bienvenue || section === 'sujets'), ...textesP4b(t, langue, p) };
 const detailSujet = (m: string) => {
   const c = comptes?.sujets[m];
   if (!c) return t('compte.zero');
@@ -48,7 +51,14 @@ const detailSujet = (m: string) => {
 const detailNom = (n: string) => {
   const c = comptes?.noms[n];
   if (!c) return '';
-  return c.vague ? t('profil.nom_vague') : c.avenir ? t('compte.nom_avenir', { n: c.avenir }) : c.passes ? t('compte.nom_passe', { n: c.passes }) : t('compte.nom_inconnu');
+  if (c.vague) return t('profil.nom_vague');
+  // P4-05 (passe 4, 02/12/2026) : le premier nombre est celui de la liste de l'agenda (même calcul que la colonne), avec le
+  // libellé des sujets ; le total à venir ne vient qu'en précision, quand il est plus grand.
+  const enTout = c.avenir > (c.liste ?? 0) ? ` (${t('p4b.nom_avenir_tout', { n: c.avenir })})` : '';
+  if (typeof c.liste === 'number' && (c.liste || c.avenir)) return (c.liste ? t('compte.liste', { n: c.liste }) : t('compte.zero_court')) + enTout;
+  if (c.avenir) return t('compte.nom_avenir', { n: c.avenir });
+  // P4-10 (passe 4, 02/12/2026) : une personne sans intervention connue dit ce qui est surveillé et comment on est prévenu.
+  return (c.passes ? t('compte.nom_passe', { n: c.passes }) : t('compte.nom_inconnu')) + '. ' + phraseVeille(t, langue, p);
 };
 const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.enregistrer_' + section);
 ---

@@ -5,6 +5,7 @@
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 import { normaliser, personnesDe } from '../../lib/tri';
+import { estNomPersonne } from '../../lib/nom-personne';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const env = (k: string) => ((import.meta as any).env?.[k] ?? process.env[k]) as string | undefined;
@@ -109,7 +110,11 @@ export const GET: APIRoute = async ({ locals, url }) => {
     if (recent) n.precision = [n.discipline, recent].filter(Boolean).join(', ');
   }
   const vus = new Set<string>(); const sortie: Nom[] = [];
-  const prendre = (n: Nom) => { const k = normaliser(n.nom); if (!n.nom || vus.has(k) || !colle(n.nom)) return; vus.add(k); sortie.push({ nom: n.nom, precision: n.precision, avenir: n.avenir, total: n.total, source: n.source }); };
+  // P4-07 (passe 4, 02/12/2026) : les annuaires proposaient comme personnes des recensions (« Recensión de Dominique MÉDA,
+  // Université Paris Dauphine-PSL »), des listes d'auteurs et des laboratoires (« Philippe Martin Comptrasec ») : seuls les
+  // noms de personne plausibles passent (lib/nom-personne), avec majuscules exigées pour les annuaires.
+  const prendre = (n: Nom) => { const k = normaliser(n.nom); if (!n.nom || vus.has(k) || !colle(n.nom)) return;
+    if (!estNomPersonne(n.nom, { strict: n.source !== 'agenda' })) return; vus.add(k); sortie.push({ nom: n.nom, precision: n.precision, avenir: n.avenir, total: n.total, source: n.source }); };
   [...ag.values()].filter(n => colle(n.nom)).sort((a, b) => b.avenir - a.avenir || b.total - a.total || a.nom.localeCompare(b.nom)).slice(0, 5).forEach(prendre);
   th.slice(0, 6).forEach(prendre);
   oa.sort((a, b) => b.total - a.total).slice(0, 6).forEach(prendre);

@@ -10,6 +10,7 @@ import { commeUtilisateur } from '../lib/db';
 import { pontsEcran, disciplinesDe } from '../lib/ponts';
 import { dureeLisible } from '../lib/lieux';
 import { textesProfil } from '../lib/textes-profil';
+import { textesP4b } from '../lib/textes-p4b';
 import { nomDiscipline } from '../i18n';
 import '../styles/profil.css';
 import { picto, type NomPicto } from '../lib/pictos';
@@ -104,7 +105,7 @@ const precedente = etapes[rang - 1];
 // Dernier écran : « Passer » finit l'accueil (lien « finir »), il ne mène plus à un agenda qui renverrait ici.
 const lienFinir = (liste: Etape[]) => `/bienvenue?etape=${etape}&finir=1` + (liste.length ? '&passe=' + [...new Set(liste)].join(',') : '');
 const lienPasser = suivante ? lienEtape(suivante, [...passes, etape]) : lienFinir([...passes, etape]);
-const textes = JSON.stringify(textesProfil(t, etape === 'sujets'));
+const textes = JSON.stringify({ ...textesProfil(t, etape === 'sujets'), ...textesP4b(t, langue, p) });
 const action = `/bienvenue?etape=${etape}` + (passes.length ? '&passe=' + passes.join(',') : '');
 const dernier = !suivante;
 const boutonSuite = dernier ? t('onb.terminer') : t('onb.continuer');
@@ -118,17 +119,20 @@ const jour = (j: number) => new Intl.DateTimeFormat(langue, { weekday: 'long' })
 // trajet, le compte est fait à toutes distances : il le dit, et l'écran du trajet donne le même chiffre que l'agenda.
 const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t(etape === 'personnes' ? 'onb2.compteur_0_personnes' : 'onb2.compteur_0'), zeroAvec: t('onb2.compteur_0_avec'),
   nPartout: t('onb2.compteur_n_partout'), unPartout: t('onb2.compteur_1_partout') };
-const principales = ORDRE.filter(e => e !== 'ponts');
-// Sur l'écran bonus des ponts, la barre montre les sujets faits et les personnes en cours.
-const rangPrincipal = etape === 'ponts' ? principales.length : principales.indexOf(etape);
+// P4-17 (passe 4, 02/12/2026) : l'écran bonus des ponts arrivait après « Écran 3 sur 3 » (P2). Quand il existe, il est
+// compté (« Écran 4 sur 4 ») et la barre de progression a une case de plus.
+const principales = etapes;
+const rangPrincipal = rang;
 ---
 <Page titre={`${titre} | ${t('profil.titre_bienvenue')}`}>
-  <div class="onb">
+  {/* P4-17 (passe 4, 02/12/2026) : l'écran 2 paraissait « à moitié transparent un instant » (P7) : tout l'écran est un seul
+      bloc pour l'arrivée (MO8, fondu de 420 ms). Il ne fait plus que monter de 16 px, sans fondu (data-sans-fondu, PiedPage). */}
+  <div class="onb" data-sans-fondu>
     <div class="onb-haut">
       {precedente
         ? <a class="onb-retour" href={lienEtape(precedente, passes.filter(x => x !== precedente))} aria-label={t('onb.precedent')}><span aria-hidden="true">←</span></a>
         : <span></span>}
-      <p class="onb-etape">{etape === 'ponts' ? t('onb2.etape_bonus') : t('onb.etape', { n: principales.indexOf(etape) + 1, total: principales.length })}</p>
+      <p class="onb-etape">{t('onb.etape', { n: rang + 1, total: etapes.length })}</p>
       {!dernier ? (
         <form method="post" action={action} class="onb-tout">
           <input type="hidden" name="action" value="tout_passer">

@@ -12,6 +12,13 @@
   const M = window.AuxMouvement;
   // MO13 : un focus posé par le script montre aussi son anneau.
   const focaliser = (el) => { if (!el) return; try { el.focus({ preventScroll: true, focusVisible: true }); } catch (e) { el.focus({ preventScroll: true }); } };
+  // P4-20 (passe 4, 02/12/2026) : un type à 0 pour le sujet choisi reste à sa place, grisé et désactivé (aria-disabled) ;
+  // un clic ou Entrée dessus ne fait rien. Enregistré avant les autres écouteurs de clic (phase de capture).
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a[aria-disabled="true"]');
+    if (!a) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+  }, true);
 
   // Les éléments sous un changement glissent jusqu'à leur nouvelle place (technique FLIP) : la page ne saute pas.
   // Glissement à sa place 420 ms (MO14), 600 ms au-delà d'un tiers d'écran ; « Pas pour moi » replie en continu en 280 ms.
@@ -50,9 +57,12 @@
   function majBoutons(form, valeur) {
     for (const b of form.querySelectorAll('button[name="valeur"]')) {
       const presse = b.value === valeur;
-      b.setAttribute('aria-pressed', String(presse));
+      // P4-15 (passe 4, 02/12/2026) : « Masquer » / « Remettre dans mon agenda » se dit par son libellé, sans état « enfoncé »
+      // (data-masque choisit l'icône) ; seul « Enregistrer » reste un bouton à bascule.
+      if (b.classList.contains('pas_pour_moi')) { b.removeAttribute('aria-pressed'); b.toggleAttribute('data-masque', presse); }
+      else b.setAttribute('aria-pressed', String(presse));
       if (b.dataset.oui) (b.querySelector('.libelle-avis') || b).textContent = presse ? b.dataset.oui : b.dataset.non;
-      if (b.dataset.titreOui) b.title = presse ? b.dataset.titreOui : b.dataset.titreNon;
+      if ('titreOui' in b.dataset) { const ti = presse ? b.dataset.titreOui : b.dataset.titreNon; if (ti) b.title = ti; else b.removeAttribute('title'); }
     }
     const li = form.closest('.evt');
     const marque = li && li.querySelector('.marque-ecarte');
@@ -245,8 +255,13 @@
       if (!r.ok) return;
       const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
       const neuf = doc.querySelector('[data-section-suivies]'), ancien = document.querySelector('[data-section-suivies]');
+      // P4-12 (passe 4, 02/12/2026) : la rubrique insérée au-dessus poussait hors de l'écran le bouton « Suivre » qui avait le
+      // focus. La position à l'écran de l'élément focalisé est relevée avant, et le défilement compense l'insertion.
+      const ancre = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+      const y0 = ancre ? ancre.getBoundingClientRect().top : 0;
       if (neuf && ancien && !ancien.contains(document.activeElement)) ancien.replaceWith(neuf);
       else if (neuf && !ancien) { const liste = document.querySelector('main .mois:not([data-section-semaine])'); if (liste) liste.before(neuf); }
+      if (ancre && ancre.isConnected) { const dy = ancre.getBoundingClientRect().top - y0; if (Math.abs(dy) > 1) scrollBy({ top: dy, behavior: 'instant' }); }
       // Tests à l'aveugle du 01/12/2026 (T3) : la personne suivie depuis une fiche n'apparaissait dans la colonne qu'après
       // un rechargement ; les pastilles des sujets et personnes suivent tout de suite.
       for (const cle of ['sujets-agenda', 'sujets-rangee']) {
@@ -417,7 +432,13 @@
         // P3-07 : un bloc qui contient un vrai champ (la case des lointains) ne garde que ses attributs : remplacer son contenu
         // ferait perdre le focus clavier ; ses morceaux variables ont leur propre data-maj.
         else if (neuf.hasAttribute('data-maj-attributs')) { /* attributs seulement, ci-dessous */ }
-        else if (ancien.innerHTML !== neuf.innerHTML) { ancien.innerHTML = neuf.innerHTML; if (ancien === zone) resultatsChanges = true; }
+        else if (ancien.innerHTML !== neuf.innerHTML) {
+          // P4-12 (passe 4, 02/12/2026) : après le choix d'une pastille au clavier, la synchro remplaçait la rangée et le focus
+          // partait sur l'onglet « Liste ». L'élément focalisé est retrouvé dans le contenu neuf (même pastille, même id).
+          const f = document.activeElement, sel = f && f !== ancien && ancien.contains(f) ? selecteurFocus(f) : '';
+          ancien.innerHTML = neuf.innerHTML; if (ancien === zone) resultatsChanges = true;
+          if (sel) { const x = ancien.querySelector(sel); if (x) focaliser(x); }
+        }
         // B2 (30/11/2026) : data-nb-0 recopié aussi, sinon le texte « aucun événement » reste celui de la vue précédente.
         for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'data-nb-0', 'data-nb-1', 'data-nb-n', 'hidden']) {
           if (neuf.hasAttribute(a)) ancien.setAttribute(a, neuf.getAttribute(a)); else ancien.removeAttribute(a);
@@ -486,20 +507,35 @@
       if (barre) barre.fin();
     }
   }
+  // P4-12 : de quoi retrouver un élément focalisé après le remplacement de son bloc.
+  function selecteurFocus(el) {
+    const esc = (v) => (window.CSS && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));
+    if (el.hasAttribute('data-cle')) return `[data-cle="${esc(el.getAttribute('data-cle'))}"]`;
+    if (el.hasAttribute('data-type-cle')) return `[data-type-cle="${esc(el.getAttribute('data-type-cle'))}"]`;
+    if (el.id) return '#' + esc(el.id);
+    return '';
+  }
   function montrerSquelette(zone) {
     const g = document.getElementById('gabarit-squelette');
     if (!g || !zone.isConnected) return;
     zone.replaceChildren(g.content.cloneNode(true));
     zone.classList.add('en-squelette');
+    // P4-19 (passe 4, 02/12/2026) : « Aucun événement » (réponse d'une frappe précédente) restait au-dessus des fiches grises ;
+    // pendant le chargement, le nombre dit « Recherche en cours », et seule la réponse peut annoncer un état vide.
+    const nb = document.getElementById('nb-resultats');
+    if (nb && nb.dataset.enCours) nb.textContent = nb.dataset.enCours;
     const p = document.querySelector('[data-proposition-zone]'); if (p) p.hidden = true;
   }
   function hautDeListe(zone) {
     const cible = document.querySelector('.barre-liste') || zone;
     if (cible.getBoundingClientRect().top < 0) cible.scrollIntoView({ block: 'start', behavior: reduit() ? 'auto' : 'smooth' });
   }
-  const urlFiltres = () => {
+  // P4-14 (passe 4, 02/12/2026) : la vue Masqués est exclusive ; une recherche lancée depuis elle en sort (sinon le bandeau
+  // « Tu vois seulement tes événements masqués » restait au-dessus de résultats non masqués).
+  const urlFiltres = (recherche) => {
     const u = new URL('/agenda', location.href);
-    for (const [k, v] of new FormData(filtres)) u.searchParams.append(k, String(v));
+    for (const [k, v] of new FormData(filtres)) if (!(recherche && k === 'ecartes')) u.searchParams.append(k, String(v));
+    if (recherche) { const ec = filtres.elements.namedItem('ecartes'); if (ec) ec.disabled = true; }
     return u.toString();
   };
   if (filtres) {
@@ -514,18 +550,19 @@
       clearTimeout(minuterieQ);
       const v = ev.target.value.trim();
       if (v === qAffiche() || (v.length > 0 && v.length < 3)) return;
-      minuterieQ = setTimeout(() => charger(urlFiltres(), false, { recherche: true }), 300);
+      minuterieQ = setTimeout(() => charger(urlFiltres(true), false, { recherche: true }), 300);
     });
     document.addEventListener('change', (ev) => {
       if (!ev.target || ev.target.form !== filtres) return;
-      if (estRecherche(ev.target)) { clearTimeout(minuterieQ); if (ev.target.value.trim() === qAffiche()) return; charger(urlFiltres(), false, { recherche: true }); return; }
+      if (estRecherche(ev.target)) { clearTimeout(minuterieQ); if (ev.target.value.trim() === qAffiche()) return; charger(urlFiltres(true), false, { recherche: true }); return; }
       // P3-07 : la case des lointains est un vrai champ du formulaire ; cochée, on descend jusqu'aux événements ajoutés.
       charger(urlFiltres(), false, ev.target.name === 'loin' && ev.target.checked ? { versLoin: true } : undefined);
     });
     filtres.addEventListener('submit', (ev) => {
       ev.preventDefault(); clearTimeout(minuterieQ);
       const i = filtres.elements.namedItem('q');
-      charger(urlFiltres(), false, i && i.value.trim() !== qAffiche() ? { recherche: true } : undefined);
+      const rech = !!(i && i.value.trim() !== qAffiche());
+      charger(urlFiltres(rech), false, rech ? { recherche: true } : undefined);
     });
   }
   // MO7 : « Mois précédent » et « Mois suivant » changent la grille sans recharger ni faire bouger la page.
@@ -544,6 +581,13 @@
       const max = Number(s.dataset.vus || 5);
       const vis = [...s.querySelectorAll('.evt[data-interets]')].filter(f => !f.hidden);
       vis.forEach((f, i) => f.toggleAttribute('data-suite', i >= max));
+      // P4-11 (passe 4, 02/12/2026) : l'intertitre d'une suite de voisins (par tes sujets, par ton domaine) se cache quand
+      // aucune de ses fiches n'est montrée (filtrée, ou repliée derrière « Voir les autres »).
+      for (const h of s.querySelectorAll('h3.sous-voisins')) {
+        const fs = h.nextElementSibling ? [...h.nextElementSibling.querySelectorAll('.evt[data-interets]')].filter(f => !f.hidden) : [];
+        h.hidden = fs.length === 0;
+        h.classList.toggle('tout-replie', fs.every(f => f.hasAttribute('data-suite')));
+      }
       const b = s.querySelector('[data-voisins-plus]'); if (!b) continue;
       const reste = Math.max(0, vis.length - max);
       b.hidden = !s.hasAttribute('data-replie') || reste === 0;
@@ -877,6 +921,8 @@ document.addEventListener('click', function (ev) {
     var ul = r.querySelector('ul'); if (!ul) return;
     var maj = function () { r.classList.toggle('deborde', ul.scrollWidth > ul.clientWidth + 1 && ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2); };
     ul.addEventListener('scroll', maj, { passive: true }); addEventListener('resize', maj);
+    // P4-18 (passe 4, 02/12/2026) : mesuré aussi une fois la police chargée (la rangée s'allonge alors), sinon l'indice manquait.
+    addEventListener('load', maj); if (document.fonts && document.fonts.ready) document.fonts.ready.then(maj);
     new MutationObserver(maj).observe(ul, { childList: true, subtree: true }); maj();
   });
 })();
@@ -888,9 +934,13 @@ document.addEventListener('click', function (ev) {
 (function () {
   var GROUPES = '.sujets-rangee ul, .types-rangee ul, #panneau .filtres-liste, [data-mini-mois]';
   var cibles = function (g) { return [].slice.call(g.querySelectorAll(g.matches('[data-mini-mois]') ? 'td > button' : 'a')); };
+  // P4-12 (passe 4, 02/12/2026) : rien n'annonçait que ces rangées se parcourent aux flèches ; chaque pastille est décrite par
+  // la consigne (#consigne-fleches, posée par la page de l'agenda).
+  var consigne = document.getElementById('consigne-fleches');
   function poser(ul) {
     var liens = cibles(ul);
     if (!liens.length) return;
+    if (consigne) liens.forEach(function (a) { if (a.getAttribute('aria-describedby') !== 'consigne-fleches') a.setAttribute('aria-describedby', 'consigne-fleches'); });
     var actif = liens.filter(function (a) { return a.getAttribute('aria-current') === 'true' || a.getAttribute('aria-current') === 'date'; })[0] || liens[0];
     if (liens.indexOf(document.activeElement) >= 0) actif = document.activeElement;
     liens.forEach(function (a) { var v = a === actif ? 0 : -1; if (a.tabIndex !== v) a.tabIndex = v; });

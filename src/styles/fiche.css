@@ -127,6 +127,12 @@ details.question .qui-repond { margin: 8px 0 12px; }
 /* K5 : Comment y aller (28/11/2026) */
 .y-aller { margin-block: 4px 8px; }
 .y-aller > summary { cursor: pointer; font-weight: 600; min-block-size: 44px; display: inline-flex; align-items: center; gap: 6px; }
+/* P4-16 (passe 4, 02/12/2026) : titre suivi de ses liens, toujours visibles ; la carte seule se déplie. */
+.y-aller-titre { margin: 8px 0 0; font-weight: 600; }
+.y-aller-carte > summary { cursor: pointer; min-block-size: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
+/* P4-18 : jury d'une soutenance, une ligne par rôle. */
+.qui .ligne-qui.en-ligne { display: block; }
+.qui .ligne-qui.en-ligne:first-of-type { display: inline; }
 .mini-carte { block-size: 180px; max-inline-size: 520px; border: 2px solid var(--encre); margin-block: 4px 8px; }
 .y-aller-liens { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
 .y-aller-liens a { min-block-size: 44px; display: inline-flex; align-items: center; }
@@ -181,7 +187,8 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .evt .avis button.interesse[aria-pressed="true"] .ico { fill: currentColor; }
 /* 02/12/2026 : bascule de « Masquer », comme l'œil d'un mot de passe. Visible : œil barré, « Masquer » ; masqué : œil ouvert,
    « Afficher ». Les deux pictos sont dans le bouton, aria-pressed choisit lequel se voit (aucun saut, aucun chargement). */
-.evt .avis button.pas_pour_moi[aria-pressed="true"] .ico-masquer, .evt .avis button.pas_pour_moi:not([aria-pressed="true"]) .ico-afficher { display: none; }
+/* P4-15 (passe 4, 02/12/2026) : l'état ne passe plus par aria-pressed (annoncé « enfoncé », trompeur) mais par data-masque. */
+.evt .avis button.pas_pour_moi[data-masque] .ico-masquer, .evt .avis button.pas_pour_moi:not([data-masque]) .ico-afficher { display: none; }
 
 /* Haut de l'agenda (« afficher l'essentiel ») : recherche visible, le reste derrière « Filtres » ; sections vides masquées. */
 .js .barre-agenda { gap: 8px; margin-block: 12px 4px; }
@@ -325,3 +332,12 @@ html:not(.js) .titre-deplier .plus { display: none; }
 .meta.acces li > svg { margin: 0; }
 .js .evt .liens-evt .partager-evt { gap: 8px; }
 .liens-evt .bouton-page svg.externe { inline-size: 14px; block-size: 14px; margin: 0; vertical-align: -2px; }
+/* P4-18 (passe 4, 02/12/2026) : à 390 px, « DATE LIMITE D'ENVOI » (icône et texte sur une ligne dans une colonne de 50 px)
+   débordait sur le « + » du titre (« D'ENVO »). L'icône passe au-dessus et le libellé a sa propre ligne, coupé aux mots. */
+@media (max-width: 640px) {
+  .js .evt .quand .sem-limite { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; max-inline-size: 100%; overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
+  .js .evt .quand { min-inline-size: 0; }
+}
+/* P4-21 (passe 4, 02/12/2026) : le bouton « haut de page », fixé en bas à droite, recouvrait l'entrée .ics du menu « Ajouter à
+   mon agenda ». Tant qu'un de ces menus est ouvert, il s'efface (il revient à la fermeture). */
+body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: none; }

@@ -1,0 +1,17 @@
+{
+  "p4b.mail_avant": "Ton logiciel de mail va s'ouvrir avec un message prêt ; rien n'est envoyé sans toi.",
+  "p4b.mail_repli": "Aucun logiciel de mail ne s'est ouvert. Le message est copié : colle-le dans un mail à la personne de ton choix.",
+  "p4b.mail_repli_texte": "Aucun logiciel de mail ne s'est ouvert. Copie ce message dans un mail à la personne de ton choix :",
+  "p4b.copier_tactile": "Appuie longuement sur le lien pour le copier :",
+  "p4b.copie_echec_tactile": "Adresse sélectionnée : appuie longuement dessus puis choisis « Copier ».",
+  "p4b.auto_echec": "L'enregistrement reprend dans un instant. Ta saisie reste gardée sur cet appareil.",
+  "p4b.pas_un_nom": "« {x} » ne ressemble pas à un nom de personne (prénom et nom).",
+  "p4b.vers_sujets": "Ajouter « {x} » à mes sujets",
+  "p4b.sujet_ajoute": "« {x} » est ajouté à tes sujets.",
+  "p4b.veille_1": "On la cherche dans chaque nouvelle source ; dès qu'une intervention paraît, elle arrive dans ton agenda et dans ton mail du {jour}.",
+  "p4b.veille_n": "On les cherche dans chaque nouvelle source ; dès qu'une intervention paraît, elle arrive dans ton agenda et dans ton mail du {jour}.",
+  "p4b.veille_1_sans_mail": "On la cherche dans chaque nouvelle source ; dès qu'une intervention paraît, elle arrive dans ton agenda.",
+  "p4b.veille_n_sans_mail": "On les cherche dans chaque nouvelle source ; dès qu'une intervention paraît, elle arrive dans ton agenda.",
+  "p4b.langue_rechargement": "Langue enregistrée. La page se recharge dans cette langue.",
+  "p4b.nom_avenir_tout": "{n} à venir en tout"
+}

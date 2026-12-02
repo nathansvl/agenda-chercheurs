@@ -9,7 +9,7 @@ import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions } from '../lib/profil';
-import { trier, rechercher, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, type Trie, type Donnees, type Format } from '../lib/tri';
+import { trier, toucheInteret, rechercher, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, type Trie, type Donnees, type Format } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
@@ -23,7 +23,9 @@ if (!user) return Astro.redirect('/');
 // événements au-delà du trajet à la liste et au calendrier ; l'ancienne adresse vue=loin y mène encore.
 const vueParam = Astro.url.searchParams.get('vue') ?? '';
 const vue = ['liste', 'calendrier', 'carte'].includes(vueParam) ? vueParam : 'liste';
-const avecEcartes = Astro.url.searchParams.has('ecartes');
+// P4-14 (passe 4, 02/12/2026) : la vue Masqués est exclusive. Combinée à une recherche, elle affichait « Tu vois seulement tes
+// événements masqués » au-dessus d'un résultat non masqué : une recherche en sort (le lien Masqués efface la recherche).
+const avecEcartes = Astro.url.searchParams.has('ecartes') && !(Astro.url.searchParams.get('q') ?? '').trim();
 // Tests à l'aveugle du 01/12/2026 (T1 à T4) : la liste des événements enregistrés, à côté de celle des masqués.
 const avecEnregistres = !avecEcartes && Astro.url.searchParams.has('enregistres');
 // F08 : les filtres choisis (f=1) sont mémorisés dans un cookie et repris au retour sur l'agenda.
@@ -87,9 +89,12 @@ const interets = [
   ...domainesDe(profil.discipline, profil.mots).map(d => ({ genre: 'mot' as const, libelle: d.mot })),
   ...profil.mots.map(m => ({ genre: 'mot' as const, libelle: m })),
   ...profil.suivies.map(p => ({ genre: 'personne' as const, libelle: p })),
+  // P4-23 (passe 4) : les ponts cochés sont visibles dans la colonne des sujets (« ponts cochés absents », P9).
+  ...[...new Map((donnees?.ponts ?? []).map(p => [normaliser(p.equivalent), p.equivalent])).values()].map(libelle => ({ genre: 'pont' as const, libelle })),
 ];
 const sujetFiltre = interets.find(i => normaliser(i.libelle) === sujetParam) ?? null;
-const touche = (i: { genre: string; libelle: string }) => (e: Trie) => e.raisons.some(r => r.genre === i.genre && normaliser(r.libelle) === normaliser(i.libelle));
+// P4-05 : même test que les réglages et l'accueil (toucheInteret, src/lib/tri.ts).
+const touche = toucheInteret;
 const evenements = sujetFiltre ? parType.filter(touche(sujetFiltre)) : parType;
 // Le nombre d'une pastille est celui qu'on verra dans la vue affichée (R35, 30/11/2026 : en vue « plus loin », il
 // comptait encore la liste) ; même fonction que le nombre annoncé au-dessus des résultats (dansLaVue, plus bas).
@@ -108,8 +113,14 @@ const lienSujet = (s: string) => lienAgenda({ sujet: s || null, q: null });
 const lienType = (x: string) => lienAgenda({ type: x || null, q: null });
 // Types présents dans la liste (pour le sujet choisi), du plus fréquent au moins fréquent.
 const parSujet = sujetFiltre ? tousEvenements.filter(touche(sujetFiltre)) : tousEvenements;
-const typesListe = Object.entries(parSujet.filter(e => dansLaListe(e) || (avecLoin && e.zone === 'loin')).reduce((m: Record<string, number>, e) => (m[e.type] = (m[e.type] ?? 0) + 1, m), {}))
-  .sort((a, b) => b[1] - a[1]) as [string, number][];
+// P4-20 (passe 4, 02/12/2026) : choisir un sujet retirait sans le dire les types absents, et la rangée se recomposait sous le
+// curseur (on cliquait à côté). La liste des types est celle de tout l'agenda, dans un ordre fixe (fréquence sur tout
+// l'agenda) ; le nombre suit le sujet, et un type à 0 reste à sa place, grisé et désactivé.
+const dansLesTypes = (e: Trie) => dansLaListe(e) || (avecLoin && e.zone === 'loin');
+const compterTypes = (l: Trie[]) => l.filter(dansLesTypes).reduce((m: Record<string, number>, e) => (m[e.type] = (m[e.type] ?? 0) + 1, m), {});
+const typesTous = compterTypes(tousEvenements), typesSujet = compterTypes(parSujet);
+const typesListe = Object.entries(typesTous).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .map(([x]) => [x, typesSujet[x] ?? 0]) as [string, number][];
 // R32 et R35 (30/11/2026) : changer de vue garde le sujet, le type et la recherche (seul le mois du calendrier tombe).
 const lienVue = (v: string) => lienAgenda({ vue: v, mois: null });
 (Astro.locals as any).tempsMax = profil.temps_max_min;
@@ -337,6 +348,9 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     var a=document.querySelector('main [data-analyse]'); if(!a) return;
     // La liste peut être rechargée sans quitter la page (filtres, avis.js) : ce script repasse alors, sans rejouer l'analyse.
     if(window.__analyseFaite){ a.remove(); return; } window.__analyseFaite=1;
+    // P4-17 (passe 4, 02/12/2026) : l'analyse se rejouait au rechargement tant que l'adresse gardait ?bienvenue (P7, P8) ;
+    // l'adresse est nettoyée dès que l'analyse part (ou qu'elle est sautée).
+    try{ var ub=new URL(location.href); ub.searchParams.delete('bienvenue'); ub.searchParams.delete('passe'); history.replaceState(history.state,'',ub.pathname+ub.search+ub.hash); }catch(e){}
     try{ if(sessionStorage.getItem('analyse-vue')) { a.remove(); return; } sessionStorage.setItem('analyse-vue','1'); }catch(e){}
     document.body.appendChild(a);
     var reduit=matchMedia('(prefers-reduced-motion: reduce)').matches, E='cubic-bezier(.3,0,.2,1)';
@@ -439,7 +453,13 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     }
     a.addEventListener('click',finir); addEventListener('keydown',function(){ finir(); },{once:true});
   })();`}></script>}
+  {/* P4-12 : lien d'évitement vers les lointains (section ajoutée ou lien du bas de liste, id « lointains »). */}
+  <Fragment slot="evitement">{vue === 'liste' && !q && !avecEnregistres && !avecEcartes && ((avecLoin && loinListe.length > 0) || (!avecLoin && loin.length > 0))
+    && <a class="lien-evitement" href="#lointains">{t('p4a.aller_loin')}</a>}</Fragment>
   <h1 class="sr">{t('agenda.titre')}</h1>
+  {/* P4-12 (passe 4, 02/12/2026) : les rangées de sujets et de types se parcourent aux flèches sans que rien ne le dise ;
+      chaque pastille est décrite par cette consigne (aria-describedby, posé par avis.js). */}
+  <p class="sr" id="consigne-fleches">{t('p4a.consigne_fleches')}</p>
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
     {passesOnb.length > 0 && <> {t(passesOnb.length === 1 ? 'onb.passes_1' : 'onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
     {passesOnb.length > 0 && <>{' '}<a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`} class="lien-picto"><Fragment set:html={picto('reglages')} />{t('onb.ouvrir_reglages')}</a></>}</p>}
@@ -471,7 +491,8 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   <div class="types-rangee" role="group" aria-label={t('menu.g_types')} data-maj="types-rangee-groupe" hidden={typesListe.length < 2 && !typeFiltre}>
     <ul role="list" class="types-agenda" data-maj="types-rangee">
       <li><a href={lienType('')} data-nav-agenda data-type-cle="" aria-current={!typeFiltre ? 'true' : undefined}><span>{t('agenda2.tous_types')}</span></a></li>
-      {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}><span>{t('etiq.' + x)}</span> <span class="nb-sujet">{n}</span></a></li>)}
+      {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}
+        class={n === 0 && typeFiltre !== x ? 'sans-resultat' : undefined} aria-disabled={n === 0 && typeFiltre !== x ? 'true' : undefined}><span>{t('etiq.' + x)}</span> <span class="nb-sujet">{n}</span></a></li>)}
     </ul>
   </div>
   <div class="barre-liste">
@@ -485,7 +506,8 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         ))}
       </ul>
     </nav>
-    <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNb + '_1')} data-nb-n={t(cleNb + '_n')}>{texteNb}</p>
+    {/* P4-19 : data-en-cours remplace le nombre pendant qu'une recherche charge (avis.js) ; l'état vide attend la réponse. */}
+    <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNb + '_1')} data-nb-n={t(cleNb + '_n')} data-en-cours={t('recherche.en_cours')}>{texteNb}</p>
   </div>
   {/* Tests à l'aveugle du 01/12/2026 (T1 à T5) : le rappel ne citait pas le sujet choisi, employait un autre mot que la
       colonne (« Séminaires de recherche » pour « Séminaire »), et « Tout afficher » laissait le sujet actif. Il cite
@@ -626,22 +648,36 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       {/* 02/12/2026 (jugement de pertinence) : les voisins après tout le corps de l'agenda, par date, avec la raison courte
           du jugement sous le titre ; au-delà de VOISINS_VUS fiches visibles, la suite se déplie (sans JavaScript, tout est
           montré). Le filtre instantané recompte les fiches visibles (public/avis.js, replierVoisins). */}
+      {/* P4-11 (passe 4, 02/12/2026) : les voisins allaient jusqu'en mai puis repartaient au 2 décembre sans intertitre (deux
+          suites par date collées : voisins par un sujet, puis par le seul domaine). Chaque suite a désormais son intertitre ;
+          s'il n'y en a qu'une, la rubrique reste d'un seul tenant. Un intertitre dont toutes les fiches sont repliées ou filtrées
+          se cache avec elles (ici au rendu, puis replierVoisins dans avis.js). */}
       {voisinsL.length > 0 && (() => {
-        const vus = voisinsL.filter(e => !horsSujet(e));
+        const parLeDomaine = (e: Trie) => !e.raisons.some(r => r.genre === 'mot' && !(r as { domaine?: unknown }).domaine);
+        const groupes = [
+          { cle: 'sujets', liste: voisinsL.filter(e => !parLeDomaine(e)) },
+          { cle: 'domaine', liste: voisinsL.filter(parLeDomaine) },
+        ].filter(g => g.liste.length > 0);
+        const ordonnes = groupes.flatMap(g => g.liste);
+        const vus = ordonnes.filter(e => !horsSujet(e));
         const reste = Math.max(0, vus.length - VOISINS_VUS);
         return (
           <section class="mois section-voisins" data-section-voisins data-replie data-vus={VOISINS_VUS} hidden={toutCache(voisinsL)} aria-labelledby="titre-voisins">
             <h2 id="titre-voisins">{t('agenda.voisins')}</h2>
             <p class="intro-voisins">{t('agenda.voisins_intro')}</p>
-            <ol class="frise" id="liste-voisins">{voisinsL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} rubriqueVoisins suite={vus.indexOf(e) >= VOISINS_VUS} />)}</ol>
-            <button type="button" class="bouton discret voisins-plus" data-voisins-plus aria-controls="liste-voisins" hidden={reste === 0}
+            {groupes.map(g => (<>
+              {groupes.length > 1 && <h3 class:list={['sous-voisins', { 'tout-replie': !g.liste.some(e => vus.indexOf(e) >= 0 && vus.indexOf(e) < VOISINS_VUS) }]}
+                hidden={!g.liste.some(e => vus.indexOf(e) >= 0)}>{t('p4a.voisins_' + g.cle)}</h3>}
+              <ol class="frise" id={`liste-voisins-${g.cle}`}>{g.liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} rubriqueVoisins suite={vus.indexOf(e) >= VOISINS_VUS} />)}</ol>
+            </>))}
+            <button type="button" class="bouton discret voisins-plus" data-voisins-plus aria-controls={groupes.map(g => `liste-voisins-${g.cle}`).join(' ')} hidden={reste === 0}
               data-un={t('agenda.voisins_plus_1')} data-n={t('agenda.voisins_plus_n')}>{reste === 1 ? t('agenda.voisins_plus_1') : t('agenda.voisins_plus_n', { n: reste })}</button>
           </section>
         );
       })()}
       {/* 30/11/2026 (Nathan : plus de « loin » que d'événements dans son agenda, déroutant) : l'onglet n'a plus de nombre, la liste finit par cette ligne. */}
       {avecLoin && loinListe.length > 0 && (
-        <section class="mois section-loin" hidden={toutCache(loinListe)} data-annonce={t('agenda.loin_ajoutes', { h: dureeMax })}>
+        <section class="mois section-loin" id="lointains" hidden={toutCache(loinListe)} data-annonce={t('agenda.loin_ajoutes', { h: dureeMax })}>
           <h2 class="avec-picto"><Fragment set:html={picto('plus_loin')} />{t('agenda.loin_titre', { h: dureeMax })}</h2>
           {cercles.map(cl => {
             const liste = loinListe.filter(e => e.cercle === cl).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
@@ -652,7 +688,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           })}
         </section>
       )}
-      {!avecLoin && loin.length > 0 && <p class="note plus-loin-indice"><a href={lienAgenda({ loin: 'vue' })} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
+      {!avecLoin && loin.length > 0 && <p class="note plus-loin-indice" id="lointains"><a href={lienAgenda({ loin: 'vue' })} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
     </>
   )}
 
@@ -673,10 +709,11 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         Les deux listes personnelles viennent en tête du panneau, avec le même mot que le bouton de la fiche. */}
     <section class="panneau-groupe" aria-label={t('menu.g_mes')}>
       <ul class="panneau-liens mes-listes" role="list">
-        <li><a href={lienAgenda({ enregistres: avecEnregistres ? null : '1', ecartes: null })} class="lien-enregistres" data-nav-agenda data-fermer-tiroir data-maj="lien-enregistres"
+        {/* P4-14 : Enregistrés et Masqués sont des vues exclusives ; y entrer efface la recherche. */}
+        <li><a href={lienAgenda({ enregistres: avecEnregistres ? null : '1', ecartes: null, q: null })} class="lien-enregistres" data-nav-agenda data-fermer-tiroir data-maj="lien-enregistres"
           aria-current={avecEnregistres ? 'true' : undefined} data-n={mesEnregistres.length} data-gabarit={t('fiche.enregistres_n')}>
           <Fragment set:html={picto('enregistrer')} /><span>{t('fiche.enregistres_n', { n: mesEnregistres.length })}</span></a></li>
-        <li><a href={lienAgenda({ ecartes: avecEcartes ? null : '1', enregistres: null })} class="lien-ecartes" data-nav-agenda data-fermer-tiroir data-maj="lien-ecartes"
+        <li><a href={lienAgenda({ ecartes: avecEcartes ? null : '1', enregistres: null, q: null })} class="lien-ecartes" data-nav-agenda data-fermer-tiroir data-maj="lien-ecartes"
           aria-current={avecEcartes ? 'true' : undefined} data-n={nbEcartes} data-gabarit={t('fiche.ecartes_n')}>
           <Fragment set:html={picto('masquer')} /><span>{t('fiche.ecartes_n', { n: nbEcartes })}</span></a></li>
       </ul>
@@ -711,7 +748,9 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <summary class="panneau-titre-groupe" id="g-types"><span class="avec-picto"><Fragment set:html={picto('type')} />{t('menu.g_types')}</span><span class="pli-valeur" data-pli-valeur>{typeFiltre ? t('etiq.' + typeFiltre) : ''}</span></summary>
         <ul class="filtres-liste types-agenda" role="list" data-maj="types-agenda">
           <li><a href={lienType('')} data-nav-agenda data-type-cle="" aria-current={!typeFiltre ? 'true' : undefined}><span class="lib"><span>{t('agenda2.tous_types')}</span></span></a></li>
-          {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}><span class="lib"><span>{t('etiq.' + x)}</span></span> <span class="nb-sujet">{n}</span></a></li>)}
+          {/* P4-20 : un type à 0 pour le sujet choisi reste en place, grisé et désactivé (le clic est ignoré par avis.js). */}
+          {typesListe.map(([x, n]) => <li><a href={lienType(x)} data-nav-agenda data-type-cle={x} aria-current={typeFiltre === x ? 'true' : undefined}
+            class={n === 0 && typeFiltre !== x ? 'sans-resultat' : undefined} aria-disabled={n === 0 && typeFiltre !== x ? 'true' : undefined}><span class="lib"><span>{t('etiq.' + x)}</span></span> <span class="nb-sujet">{n}</span></a></li>)}
         </ul>
       </details>
     )}
@@ -774,6 +813,17 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   .aa-js .section-voisins[data-replie] .evt[data-suite] { display: none; }
   .voisins-plus { margin-block: 8px 24px; }
   .voisins-plus[hidden] { display: none; }
+  /* P4-11 (passe 4, 02/12/2026) : intertitres des deux suites de voisins ; caché quand toutes ses fiches sont repliées. */
+  .section-voisins h3.sous-voisins { font: 700 1rem/1.3 var(--sans); margin: 20px 0 4px; }
+  .section-voisins h3.sous-voisins[hidden], .aa-js .section-voisins[data-replie] h3.sous-voisins.tout-replie { display: none; }
+  /* P4-20 : type à 0 pour le sujet choisi, en place mais inerte. */
+  a[aria-disabled="true"] { cursor: default; }
+  /* P4-18 (passe 4, 02/12/2026) : sur téléphone, la rangée des sujets était coupée sans indice ; au-delà du fondu (appli.css),
+     une flèche sur fond dégradé au bord droit dit qu'elle défile, tant qu'il reste à voir (classe deborde, avis.js). */
+  .sujets-rangee, .types-rangee { position: relative; }
+  .sujets-rangee.deborde::after, .types-rangee.deborde::after { content: "›"; content: "›" / ""; position: absolute; inset-inline-end: 0; inset-block-end: 0;
+    block-size: 44px; inline-size: 48px; display: flex; align-items: center; justify-content: flex-end; padding-inline-end: 8px; box-sizing: border-box;
+    font: 700 1.5rem/1 var(--sans); color: var(--encre); background: linear-gradient(to right, transparent, var(--papier) 65%); pointer-events: none; }
   /* Invitation à installer (30/11/2026) : même encart discret que le mail de la semaine, coins carrés. */
   .installer { display: grid; grid-template-columns: 18px minmax(0, 1fr) 40px; gap: 10px; align-items: start; margin-block: 12px; padding: 12px 8px 12px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
   .installer[hidden], .installer [hidden] { display: none; }

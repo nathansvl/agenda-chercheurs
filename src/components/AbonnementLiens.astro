@@ -30,7 +30,8 @@ const { t } = Astro.locals;
 <div class="adresse-agenda">
   <label class="sr" for={id}>{t('fiche.cal_adresse')}</label>
   <input id={id} type="text" readonly value={liens.adresse} data-adresse data-choix={liens.adresse} data-tout={liens.tout.adresse}>
-  <button class="bouton discret" type="button" style="margin:0" data-copier={id} data-ok={t('profil.copie')} data-echec={t('fiche.cal_copie_echec')}>{t('profil.copier')}</button>
+  <button class="bouton discret" type="button" style="margin:0" data-copier={id} data-ok={t('profil.copie')} data-echec={t('fiche.cal_copie_echec')} data-echec-tactile={t('p4b.copie_echec_tactile')}>{t('profil.copier')}</button>
+  {/* P4-13 (passe 4, 02/12/2026) : au doigt, jamais de consigne « Ctrl+C » (abonnement.js choisit le texte selon l'écran). */}
 </div>
 <p class="etat-copie" role="status" aria-live="polite" data-copie-etat></p>
 <p class="note">{t('fiche.cal_secret')}</p>

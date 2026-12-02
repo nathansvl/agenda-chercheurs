@@ -1,0 +1,17 @@
+{
+  "p4b.mail_avant": "Dein E-Mail-Programm öffnet sich mit einer fertigen Nachricht; ohne dich wird nichts gesendet.",
+  "p4b.mail_repli": "Es hat sich kein E-Mail-Programm geöffnet. Die Nachricht ist kopiert: Füge sie in eine E-Mail an die Person deiner Wahl ein.",
+  "p4b.mail_repli_texte": "Es hat sich kein E-Mail-Programm geöffnet. Kopiere diese Nachricht in eine E-Mail an die Person deiner Wahl:",
+  "p4b.copier_tactile": "Halte den Link gedrückt, um ihn zu kopieren:",
+  "p4b.copie_echec_tactile": "Adresse markiert: Halte sie gedrückt und wähle „Kopieren“.",
+  "p4b.auto_echec": "Das Speichern wird gleich fortgesetzt. Deine Eingabe bleibt auf diesem Gerät erhalten.",
+  "p4b.pas_un_nom": "„{x}“ sieht nicht nach einem Personennamen aus (Vor- und Nachname).",
+  "p4b.vers_sujets": "„{x}“ zu meinen Themen hinzufügen",
+  "p4b.sujet_ajoute": "„{x}“ wurde zu deinen Themen hinzugefügt.",
+  "p4b.veille_1": "Wir suchen die Person in jeder neuen Quelle; sobald ein Beitrag erscheint, kommt er in deinen Kalender und in deine E-Mail am {jour}.",
+  "p4b.veille_n": "Wir suchen diese Personen in jeder neuen Quelle; sobald ein Beitrag erscheint, kommt er in deinen Kalender und in deine E-Mail am {jour}.",
+  "p4b.veille_1_sans_mail": "Wir suchen die Person in jeder neuen Quelle; sobald ein Beitrag erscheint, kommt er in deinen Kalender.",
+  "p4b.veille_n_sans_mail": "Wir suchen diese Personen in jeder neuen Quelle; sobald ein Beitrag erscheint, kommt er in deinen Kalender.",
+  "p4b.langue_rechargement": "Sprache gespeichert. Die Seite wird in dieser Sprache neu geladen.",
+  "p4b.nom_avenir_tout": "{n} anstehend insgesamt"
+}

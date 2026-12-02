@@ -16,12 +16,24 @@
     const zone = b.closest('[data-abonnement]');
     const champ = document.getElementById(b.dataset.copier);
     const etat = zone && zone.querySelector('[data-copie-etat]');
-    try {
-      await navigator.clipboard.writeText(champ.value);
+    // P4-13 (passe 4, 02/12/2026) : sur téléphone, « Copier l'adresse » disait de faire Ctrl+C (P4) : l'API presse-papiers
+    // échouait sans autre essai. Repli par le champ lui-même sélectionné et execCommand('copy') ; si tout échoue, la consigne
+    // suit l'écran (appui long au doigt, Ctrl+C au clavier). « Adresse copiée » s'affiche aussi sur le bouton 3 s.
+    let ok = false;
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(champ.value); ok = true; } } catch {}
+    if (!ok) {
+      try { champ.focus({ preventScroll: true }); champ.select(); champ.setSelectionRange(0, champ.value.length); ok = document.execCommand('copy'); } catch {}
+    }
+    if (ok) {
       if (etat) { etat.textContent = ''; setTimeout(() => { etat.textContent = b.dataset.ok; }, 60); }
-    } catch {
+      if (!b.dataset.texte) { b.dataset.texte = b.textContent; b.style.minInlineSize = b.offsetWidth + 'px'; }
+      b.textContent = b.dataset.ok;
+      clearTimeout(b.minuteurCopie);
+      b.minuteurCopie = setTimeout(() => { b.textContent = b.dataset.texte; }, 3000);
+    } else {
       champ.focus(); champ.select();
-      if (etat) etat.textContent = b.dataset.echec;
+      const auDoigt = matchMedia('(pointer: coarse)').matches;
+      if (etat) etat.textContent = (auDoigt ? b.dataset.echecTactile : b.dataset.echec) || b.dataset.echec;
     }
   });
 

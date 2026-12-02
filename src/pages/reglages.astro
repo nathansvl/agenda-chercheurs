@@ -55,10 +55,12 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
     <h2 id="ponts" class="avec-picto"><Fragment set:html={picto('pont')} />{t('profil.ponts_titre')}</h2>
     <p class="aide">{t('profil.ponts_aide')}</p>
     {ponts.length ? (
-      <form method="post" action="/api/ponts">
+      <form method="post" action="/api/ponts" class="form-ponts" data-ponts-auto data-ok={t('profil.auto_ok')} data-en-cours={t('profil.auto_en_cours')} data-echec={t('p4b.auto_echec')}>
+        {/* P4-23 (passe 4, 02/12/2026) : les ponts s'enregistrent à chaque case, comme le reste de la page (public/profil.js) ;
+            le bouton ne reste que sans JavaScript. */}
         {Object.entries(Object.groupBy(ponts, p => p.mot_source)).map(([source, liste]) => (
           <details class="pont-groupe">
-            <summary>{source} <span class="note">({t('reglages.ponts_coches', { n: liste!.filter(p => p.garde).length, total: liste!.length })})</span></summary>
+            <summary>{source} <span class="note">(<span data-ponts-compte data-modele={t('reglages.ponts_coches', { n: '{n}', total: '{total}' })}>{t('reglages.ponts_coches', { n: liste!.filter(p => p.garde).length, total: liste!.length })}</span>)</span></summary>
             <fieldset>
               <legend class="sr">{source}</legend>
               <div class="choix-liste">
@@ -118,6 +120,9 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
   .section-reglages { border-block-start: 2px solid var(--encre); margin-block-start: 48px; scroll-margin-block-start: 16px; }
   .section-reglages > h2 { margin-block-start: 20px; scroll-margin-block-start: 16px; }
   .pont-groupe { border-block-end: 1px solid var(--filet); }
+  /* P4-23 : enregistrement automatique des ponts, le bouton disparaît (comme dans les autres rubriques). */
+  .form-ponts.auto .envoi-profil .bouton { display: none; }
+  .form-ponts.auto .envoi-profil { margin-block-start: 12px; min-block-size: 1.5em; }
   .pont-groupe > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 8px; }
   .pont-groupe fieldset { margin-block: 0 16px; }
   /* A09 : le libellé et sa discipline forment un seul bloc qui passe à la ligne, jamais une colonne à part qui déborde. */

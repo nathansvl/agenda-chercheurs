@@ -1,0 +1,17 @@
+{
+  "p4b.mail_avant": "Your email app will open with a ready-made message; nothing is sent without you.",
+  "p4b.mail_repli": "No email app opened. The message has been copied: paste it into an email to whoever you like.",
+  "p4b.mail_repli_texte": "No email app opened. Copy this message into an email to whoever you like:",
+  "p4b.copier_tactile": "Press and hold the link to copy it:",
+  "p4b.copie_echec_tactile": "Address selected: press and hold it, then choose \"Copy\".",
+  "p4b.auto_echec": "Saving will resume in a moment. What you entered is kept on this device.",
+  "p4b.pas_un_nom": "\"{x}\" does not look like a person's name (first name and surname).",
+  "p4b.vers_sujets": "Add \"{x}\" to my topics",
+  "p4b.sujet_ajoute": "\"{x}\" has been added to your topics.",
+  "p4b.veille_1": "We look for this person in every new source; as soon as a talk appears, it goes into your agenda and your {jour} email.",
+  "p4b.veille_n": "We look for these people in every new source; as soon as a talk appears, it goes into your agenda and your {jour} email.",
+  "p4b.veille_1_sans_mail": "We look for this person in every new source; as soon as a talk appears, it goes into your agenda.",
+  "p4b.veille_n_sans_mail": "We look for these people in every new source; as soon as a talk appears, it goes into your agenda.",
+  "p4b.langue_rechargement": "Language saved. The page is reloading in this language.",
+  "p4b.nom_avenir_tout": "{n} upcoming in all"
+}

@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { construireSujet, classer, chargerDonnees, similarite, cleSujet, cleJugement, contexteDisciplines, MODELE_SENS, type Evenement, type Donnees, type Sujet } from '../src/lib/tri';
+import { construireSujet, sujetDansTitreOuEtiquettes, classer, chargerDonnees, similarite, cleSujet, cleJugement, contexteDisciplines, MODELE_SENS, type Evenement, type Donnees, type Sujet } from '../src/lib/tri';
 import { instantane } from '../src/lib/instantane';
 import { profilVide, TYPES } from '../src/lib/profil';
 
@@ -44,7 +44,10 @@ export function candidats(d: Donnees, s0: SujetAJuger, n: number, r = 150) {
   const parTri = classer(d, p, [s], { avecEcartes: true, jugementsExacts: true }).filter(e => e.raisons.some(x => x.genre === 'mot'))
     .map(e => e.id).sort((a, b) => sim.get(b)! - sim.get(a)!).slice(0, r);
   const parSens = s.vec ? d.prep.map(x => x.e.id).sort((a, b) => sim.get(b)! - sim.get(a)!).slice(0, n) : [];
-  return [...new Set([...parSens, ...parTri])].sort((a, b) => sim.get(b)! - sim.get(a)!);
+  // P4-02 (passe 4, 02/12/2026) : tout événement dont le titre ou les étiquettes contiennent le sujet (ou un équivalent, ou
+  // un terme proche) en entier est candidat, quels que soient son rang par le sens et la décision des règles.
+  const parTexte = s.domaine ? [] : d.prep.filter(x => sujetDansTitreOuEtiquettes(s, x.champs)).map(x => x.e.id).sort((a, b) => sim.get(b)! - sim.get(a)!).slice(0, r);
+  return [...new Set([...parSens, ...parTri, ...parTexte])].sort((a, b) => sim.get(b)! - sim.get(a)!);
 }
 /** Données du tri tirées de l'instantané seul (aucune lecture dans Neon : client factice). */
 export async function donneesInstantane() {

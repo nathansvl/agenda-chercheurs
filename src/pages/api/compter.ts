@@ -5,7 +5,7 @@ import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 import { lireProfil, profilVide, TEMPS, TYPES, lignes, exceptionPour } from '../../lib/profil';
 import { disciplinesDe } from '../../lib/ponts';
-import { chargerDonnees, compterDetail, compterNoms, construireSujet, voisins, normaliser, domainesDe, dansLaListe, chargerEmpreintesSujets } from '../../lib/tri';
+import { chargerDonnees, compterDetail, compterNoms, construireSujet, voisins, normaliser, domainesDe, chargerEmpreintesSujets, nombreInteret, nombrePourToi } from '../../lib/tri';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
@@ -57,14 +57,15 @@ export const POST: APIRoute = async ({ locals, request }) => {
     await chargerEmpreintesSujets(c, [...sujets, ...domaines]);
     // R20 (30/11/2026) : le classement de la liste sert aussi à « pour toi » (A7), au lieu d'un troisième classement.
     const { comptes, base } = compterDetail(d, p, sujets, domaines);
-    const pourToi = base.filter(e => e.raisons.length > 0 && dansLaListe(e)).length;
+    // P4-05 : même calcul que la page Agenda et les réglages (nombrePourToi, nombreInteret).
+    const pourToi = nombrePourToi(base);
     return {
       total: d.prep.length,
       // Sans point de départ, le compte est fait à toutes distances (l'écran le dit).
       avec_trajet: p.depart_lat != null && p.depart_lon != null,
       pour_toi: pourToi,
       sujets: comptes.map((x, i) => ({ ...x, enregistre: connus.has(normaliser(x.mot)) && !manquants.includes(x.mot), voisins: x.liste + x.loin === 0 ? voisins(d, p, sujets[i], sujetsDemandes, domaines) : [] })),
-      noms: await compterNoms(c, nomsDemandes),
+      noms: (await compterNoms(c, nomsDemandes)).map(x => ({ ...x, liste: nombreInteret(base, { genre: 'personne', libelle: x.nom }) })),
     };
   });
   if (!r) return json({ erreur: 'limite' }, 429);

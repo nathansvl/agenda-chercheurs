@@ -6,7 +6,9 @@ const { t, langue } = Astro.locals;
 const versLangue = (l: string) => { const u = new URL(Astro.url); u.searchParams.set('lang', l); return u.pathname + u.search; };
 ---
 <details class="langues">
-  <summary aria-label={t('nav.langue_actuelle', { langue: NOMS_LANGUES[langue] })}><Fragment set:html={picto('langue')} /><span aria-hidden="true">{langue.toUpperCase()}</span></summary>
+  {/* P4-12 (passe 4, 02/12/2026) : au clavier, « FR » était annoncé sans nom (l'aria-label d'un summary n'est pas lu partout) ;
+      le nom passe par un texte masqué dans le bouton lui-même. */}
+  <summary aria-label={t('nav.langue_actuelle', { langue: NOMS_LANGUES[langue] })} title={t('nav.langue_actuelle', { langue: NOMS_LANGUES[langue] })}><Fragment set:html={picto('langue')} /><span aria-hidden="true">{langue.toUpperCase()}</span><span class="sr">{t('nav.langue_actuelle', { langue: NOMS_LANGUES[langue] })}</span></summary>
   <ul role="list">
     {LANGUES.map(l => <li><a href={versLangue(l)} hreflang={l} lang={l} aria-current={l === langue ? 'true' : undefined}>{NOMS_LANGUES[l]}</a></li>)}
   </ul>

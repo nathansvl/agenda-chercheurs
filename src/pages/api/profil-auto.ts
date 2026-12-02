@@ -11,7 +11,7 @@ const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { sta
 const CHAMPS = new Set(['discipline', 'mots', 'suivies', 'eviter', 'evitees', 'depart', 'transport', 'temps_max', 'temps_exception', 'format',
   'types', 'types_presents', 'curiosite', 'recevoir_mail', 'jour_mail', 'langue']);
 
-export const POST: APIRoute = async ({ locals, request }) => {
+export const POST: APIRoute = async ({ locals, request, cookies }) => {
   const user = locals.user;
   if (!user) return json({ ok: false, erreur: 'connexion' }, 401);
   let f0: FormData;
@@ -34,5 +34,9 @@ export const POST: APIRoute = async ({ locals, request }) => {
   // L'accueil reste « en cours » ; les réglages d'un accueil fini le restent.
   const r = await enregistrerProfil(user.id, f, { fini: actuel?.onboarding_fini ?? false });
   if (!r.ok) return json({ ok: false, erreur: 'lieu' }, 200);
+  // P4-23 (passe 4, 02/12/2026) : la langue des réglages s'enregistre seule ; le cookie de langue suit, comme pour l'envoi du
+  // formulaire de /reglages, pour que la page rechargée s'affiche dans la langue choisie.
+  const langue = String(f.get('langue') ?? '');
+  if (['fr', 'en', 'de', 'es', 'it'].includes(langue)) cookies.set('langue', langue, { path: '/', maxAge: 31536000, sameSite: 'lax' });
   return json({ ok: true, lieu: r.lieu ?? null });
 };
