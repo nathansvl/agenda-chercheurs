@@ -75,7 +75,7 @@
     const n = Math.max(0, Number(lien.dataset.n || 0) + delta);
     lien.dataset.n = String(n);
     const vueEcartes = new URLSearchParams(location.search).has('ecartes');
-    (lien.querySelector('span') || lien).textContent = remplir(lien.dataset.gabarit, { n });
+    (lien.querySelector('span') || lien).textContent = n === 0 && lien.dataset.gabarit0 ? lien.dataset.gabarit0 : remplir(lien.dataset.gabarit, { n });  // L2 : pas de « (0) »
     // A33 : le nombre d'événements de la vue suit (« 6 événements » devient « 5 événements » après un écart).
     const nb = document.getElementById('nb-resultats');
     if (nb && !vueEcartes && nb.dataset.nbN) {
@@ -94,7 +94,7 @@
     if (!lien || !delta) return;
     const n = Math.max(0, Number(lien.dataset.n || 0) + delta);
     lien.dataset.n = String(n);
-    (lien.querySelector('span') || lien).textContent = remplir(lien.dataset.gabarit, { n });
+    (lien.querySelector('span') || lien).textContent = n === 0 && lien.dataset.gabarit0 ? lien.dataset.gabarit0 : remplir(lien.dataset.gabarit, { n });  // L2 : pas de « (0) »
   }
 
   // A15 : on retient si la dernière action venait du clavier (lecteur d'écran compris) : le focus posé sur « Annuler »
@@ -490,7 +490,7 @@
           if (sel) { const x = ancien.querySelector(sel); if (x) focaliser(x); }
         }
         // B2 (30/11/2026) : data-nb-0 recopié aussi, sinon le texte « aucun événement » reste celui de la vue précédente.
-        for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'data-nb-0', 'data-nb-1', 'data-nb-n', 'hidden']) {
+        for (const a of ['href', 'aria-current', 'value', 'disabled', 'data-n', 'data-nb-0', 'data-nb-1', 'data-nb-n', 'data-gabarit-0', 'hidden']) {
           if (neuf.hasAttribute(a)) ancien.setAttribute(a, neuf.getAttribute(a)); else ancien.removeAttribute(a);
         }
       }
@@ -682,7 +682,11 @@
     const vus = new Set(); for (const f of fiches) if (!f.hidden) vus.add(f.id);
     const n = vus.size;
     const nb = document.getElementById('nb-resultats');
-    if (nb && nb.dataset.nbN) { nb.dataset.n = String(n); nb.textContent = n === 0 ? nb.getAttribute('data-nb-0') : n === 1 ? nb.getAttribute('data-nb-1') : remplir(nb.dataset.nbN, { n }); }
+    // L3 (panel UX) : « N avec ce filtre » dès qu'un sujet ou un type est choisi, « N dans ton agenda » sinon.
+    if (nb && nb.dataset.nbN) {
+      const f = cle || type, un = nb.getAttribute(f ? 'data-nbf-1' : 'data-nba-1'), plusieurs = nb.getAttribute(f ? 'data-nbf-n' : 'data-nba-n');
+      nb.dataset.n = String(n); nb.textContent = n === 0 ? nb.getAttribute('data-nb-0') : n === 1 ? (un || nb.getAttribute('data-nb-1')) : remplir(plusieurs || nb.dataset.nbN, { n });
+    }
     // Le type est rangé dans le panneau : la pastille du bouton « Menu » (filtres actifs du panneau) suit tout de suite.
     const badge = document.querySelector('.badge-menu');
     if (estType && badge) {

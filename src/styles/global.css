@@ -78,7 +78,8 @@ input[type=checkbox], input[type=radio] { inline-size: 20px; block-size: 20px; m
 label.champ { margin-block-end: 8px; }
 .note + textarea, .aide + textarea, .qui-repond + form textarea { margin-block-start: 8px; }
 .bouton.danger { background: transparent; color: var(--erreur); border-color: var(--erreur); }
-.message { margin: 24px 0; padding: 12px 16px; background: var(--carte); border-inline-start: 4px solid var(--encre); max-width: 64ch; }
+/* C9 (panel UX) : même bandeau en clair et en sombre, délimité par son seul filet. */
+.message { margin: 24px 0; padding: 12px 16px; background: transparent; border-inline-start: 4px solid var(--encre); max-width: 64ch; }
 .message.erreur { border-color: var(--erreur); }
 .message.ok { border-color: var(--surligneur); }
 
@@ -109,11 +110,15 @@ ol.frise { list-style: none; margin: 0; padding: 0; }
 .pourquoi mark { background: var(--surligneur); color: var(--sur-surligneur); padding: 0 4px; }
 .etiquette { font: 600 .75rem/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 5px 7px; border: 1px solid var(--encre); justify-self: start; }
 .avis { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 4px; }
-.avis button { font: 500 .875rem/1 var(--sans); color: var(--encre); background: transparent; border: 1px solid var(--filet); padding: 0 12px; min-height: 36px; cursor: pointer; }
+.avis button { font: 500 var(--c-3)/1 var(--sans); color: var(--encre); background: transparent; border: 1px solid var(--filet); padding: 0 12px; min-height: 36px; cursor: pointer; }
 .avis button[aria-pressed="true"] { background: var(--encre); color: var(--papier); border-color: var(--encre); }
 .avis button.jyvais[aria-pressed="true"] { background: var(--surligneur); color: var(--sur-surligneur); border-color: var(--surligneur); }
-.evt.ecarte .quoi > :not(.avis) { opacity: .5; }
-.liens-evt { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: .875rem; color: var(--gris); }
+/* C1 (panel UX) : une fiche masquée recule par la couleur, jamais par l'opacité (3,45:1 en clair, sous AA) : encre grise
+   (6,41:1 en clair, 7,94:1 en sombre), étiquette de type grise ; « Masqué » reste à l'encre. */
+.evt.ecarte .titre-evt, .evt.ecarte .titre-evt .titre-texte, .evt.ecarte .pourquoi-toi, .evt.ecarte .pourquoi-toi b, .evt.ecarte .raison-voisin,
+.evt.ecarte .puce:not(.puce-pourquoi), .evt.ecarte .outil, .evt.ecarte .quand, .evt.ecarte .quand * { color: var(--gris); }
+.evt.ecarte .tete-evt .type-evt { background: var(--gris); color: var(--papier); }
+.liens-evt { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--c-3); color: var(--gris); }
 @media (max-width: 600px) { .evt { grid-template-columns: 56px 1fr; gap: 16px; } .quand .heure { display: none; } }
 .vide { color: var(--gris); padding-block: 16px; }
 
@@ -132,7 +137,7 @@ table.cal a.point { display: block; font-size: .8125rem; line-height: 1.25; marg
 @media (max-width: 600px) { #carte { block-size: 420px; } }
 
 /* Aide « ? » */
-details.question { margin-block-start: 8px; font-size: .875rem; }
+details.question { margin-block-start: 8px; font-size: var(--c-3); }
 details.question > summary { cursor: pointer; color: var(--tampon); list-style: none; display: inline-flex; align-items: center; gap: 6px; }
 details.question > summary::-webkit-details-marker { display: none; }
 details.question > summary::before { content: "?"; display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px; border: 1px solid currentColor; border-radius: 0; font-weight: 600; font-size: .75rem; }
@@ -140,7 +145,7 @@ details.question form { margin-block-start: 8px; }
 details.question textarea { min-height: 72px; }
 
 /* Pied */
-footer.pied { margin-block-start: 64px; padding-block-start: 24px; border-block-start: 3px solid var(--encre); color: var(--gris); font-size: .875rem; display: grid; gap: 12px; }
+footer.pied { margin-block-start: 64px; padding-block-start: 24px; border-block-start: 3px solid var(--encre); color: var(--gris); font-size: var(--c-3); display: grid; gap: 12px; }
 footer.pied p { margin: 0; }
 footer.pied nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 form.langue { display: inline-flex; gap: 8px; align-items: center; }

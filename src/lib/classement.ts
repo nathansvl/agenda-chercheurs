@@ -232,7 +232,7 @@ export function consigneClassement(p: Profil, candidats: Trie[], jour: string, g
     ...(p.postes?.length ? [`- Poste : ${p.postes.map(x => libellePoste(x)).join(' ; ')}`] : []),
   ];
   const consignesProfil = [
-    ...(p.labos?.length ? ["Un événement organisé par son laboratoire ou son établissement, ou qui se tient dans sa ville, compte nettement plus qu'un autre d'intérêt comparable, et la ligne \"pourquoi pour toi\" le dit ; mais il n'entre pas s'il est sans rapport avec ses sujets."] : []),
+    ...(p.labos?.length ? ["Un événement organisé par son laboratoire ou son établissement, ou qui se tient dans sa ville, compte nettement plus qu'un autre d'intérêt comparable, et la ligne \"pourquoi pour toi\" peut nommer ce laboratoire ou cet établissement ; mais il n'entre pas s'il est sans rapport avec ses sujets."] : []),
     ...prefs.map(x => x.charAt(0).toUpperCase() + x.slice(1) + ', sans changer ses sujets.'),
   ];
   const code = new Map(ordre.map((e, i) => [e.id, 'c' + String(i + 1).padStart(3, '0')]));
@@ -264,7 +264,7 @@ TA TÂCHE
 1. Lis le profil en entier, puis tous les candidats.
 2. Retiens les 20 meilleurs pour cette personne et classe-les du plus au moins utile. Privilégie ce qui croise plusieurs de ses intérêts, dans sa discipline ou une discipline proche. Un événement d'une discipline lointaine n'entre que s'il touche vraiment plusieurs de ses sujets. Un mot commun pris dans un autre sens (homonymie) ne suffit pas. Écarte aussi un candidat qui ne partage avec le profil qu'un mot large ou un repère géographique : un pays (« États-Unis »), un cadre comme « droit comparé », une « didactique » d'une autre matière que celle de la personne, une étiquette comme « droit animal » posée sur un événement qui n'est pas juridique ; il faut que son objet même rejoigne un de ses sujets. Un événement au-delà du trajet accepté n'entre que s'il est au cœur de ses sujets ou s'il se suit en ligne.${consignesProfil.length ? ' ' + consignesProfil.join(' ') : ''}
 3. Sépare-les en deux bandes : "coeur" (au cœur de ses sujets) et "cote" (à côté de ses sujets, voisin mais utile).
-4. Pour chacun, écris une ligne "pourquoi pour toi" (25 mots au plus, ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[1]}), fondée UNIQUEMENT sur ce que disent le titre, les intervenants et la description du candidat : n'invente aucun fait (intervenant, thème, lieu, date) qui n'y figure pas.
+4. Pour chacun, écris une ligne "pourquoi pour toi" (20 mots au plus, ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[1]}) qui dit seulement le lien avec son profil : quel sujet ou quelle personne suivie il rejoint, sous quel angle de sa discipline. La fiche montre déjà le titre, la date, la ville, le lieu et le temps de trajet : ne les reprends jamais. Nomme un intervenant seulement s'il fait partie des personnes suivies. Fonde-toi UNIQUEMENT sur ce que disent le titre, les intervenants et la description du candidat : n'invente aucun fait (intervenant, thème, lieu, date) qui n'y figure pas.
 5. Utilise seulement les codes de la liste (c001...).
 
 Réponds par un seul objet JSON, sans texte autour ni balises :

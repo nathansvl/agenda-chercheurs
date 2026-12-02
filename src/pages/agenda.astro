@@ -10,8 +10,9 @@ import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions } from '../lib/profil';
 import { compterNoms } from '../lib/tri';
-import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, horsDAtteinte, type Trie, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
+import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, horsDAtteinte, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
+import { sujetsRecherche } from '../lib/classement';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
@@ -99,7 +100,27 @@ const maintenantParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Par
 const [hP, mP] = maintenantParis.split(':').map(Number);
 // P7-04 (passe 7) : un événement du jour déjà fini ou hors d'atteinte (on arriverait plus d'une heure après son début) sort
 // de la page entière, compteurs compris.
-const tousEvenements = tousEvenements0.filter(e => !horsDAtteinte(e, ajd, hP * 60 + mP));
+const tousEvenements1 = tousEvenements0.filter(e => !horsDAtteinte(e, ajd, hP * 60 + mP));
+// 02/12/2026 (après P8-01) : un événement retenu par le classement parce que la recherche libre d'un sujet l'a trouvé
+// (« histoire de la domestication » par « domestication ») n'avait aucune raison pour ce sujet : sa pastille restait à 0
+// alors qu'il était dans la liste. Il reçoit la raison du sujet qui le trouve, avec la même recherche (sujetsRecherche) :
+// la pastille, le filtre par sujet et l'étiquette jaune disent alors la même chose que la liste. Copie, jamais l'objet trié.
+const ajoutsRecherche = new Map<string, Raison[]>();
+if (donnees && profil.mots.length) {
+  const sansRaison = new Map(tousEvenements1.filter(e => e.raisons.length === 0 && (e.choix || e.nonRetenu)).map(e => [e.id, e]));
+  if (sansRaison.size) for (const mot of profil.mots) {
+    const total = rechercher(donnees, profil, mot, {}, 200);
+    for (const req of sujetsRecherche(mot, profil.discipline, total.length)) {
+      for (const x of req === mot ? total : rechercher(donnees, profil, req, {}, 200)) {
+        const e = sansRaison.get(x.id);
+        if (!e || (ajoutsRecherche.get(e.id) ?? []).some(r => r.libelle === mot)) continue;
+        const dansTitre = (' ' + normaliser(e.titre) + ' ').includes(' ' + normaliser(req) + ' ');
+        ajoutsRecherche.set(e.id, [...(ajoutsRecherche.get(e.id) ?? []), { genre: 'mot', libelle: mot, terme: req, ou: dansTitre ? 'titre' : 'resume' }]);
+      }
+    }
+  }
+}
+const tousEvenements = ajoutsRecherche.size ? tousEvenements1.map(e => ajoutsRecherche.has(e.id) ? { ...e, raisons: [...e.raisons, ...ajoutsRecherche.get(e.id)!] } : e) : tousEvenements1;
 // P7-01 (passe 7, 02/12/2026) : le classement par profil part tout de suite (fin de l'accueil, profil modifié) au lieu
 // d'attendre la tâche ; pendant qu'il se prépare, la liste garde l'ancien classement (ou A2 au premier) et le dit.
 const etatCl = infoTri.classement;
@@ -180,8 +201,14 @@ const retour = Astro.url.pathname + (sansEcarte.size ? '?' + sansEcarte : '');
 (Astro.locals as any).suivies = profil.suivies;
 (Astro.locals as any).gouts = gouts;
 (Astro.locals as any).nouveaux = nouveaux;
-// Disposition de la liste (040), retenue dans le compte : confortable (défaut), compacte, planning par jour, grille.
-const DISPOSITIONS = ['confortable', 'compacte', 'planning', 'grille'] as const;
+// Disposition de la liste (040), retenue dans le compte : confortable (défaut), compacte, planning par jour.
+// 02/12/2026 (décision de Nathan, panel UX) : la grille est retirée ; un compte qui l'avait retombe sur « confortable », au
+// rendu et dans la base (une fois, à sa visite suivante ; la contrainte de 040 accepte encore la valeur, aucune migration).
+const DISPOSITIONS = ['confortable', 'compacte', 'planning'] as const;
+if ((profil as any).disposition === 'grille') {
+  try { await commeUtilisateur(user.id, c => c.query("update profils set disposition = 'confortable' where user_id = $1 and disposition = 'grille'", [user.id])); }
+  catch (e) { console.error('disposition grille :', (e as Error).message); }
+}
 const disposition = (DISPOSITIONS as readonly string[]).includes((profil as any).disposition) ? (profil as any).disposition as string : 'confortable';
 (Astro.locals as any).depart = profil.depart_lat != null && profil.depart_lon != null ? [profil.depart_lon, profil.depart_lat] : null;
 (Astro.locals as any).departLibelle = profil.depart_libelle;
@@ -377,7 +404,9 @@ const trouvesVus = trouves.filter(e => !horsSujet(e)).length;
 const nbVue = q && vue === 'liste' ? trouvesVus : avecEnregistres && vue === 'liste' ? mesEnregistres.length : avecEcartes && vue === 'liste' ? mesMasques.length : compteVue(evenements);
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
-const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNb + '_1') : t(cleNb + '_n', { n: nbVue });
+// L3 (panel UX) : « 38 dans ton agenda », « 12 avec ce filtre », « 5 résultats » : le nombre dit son périmètre (la carte garde le sien).
+const cleNbVue = vue === 'carte' ? cleNb : q && vue === 'liste' ? 'ux.nb_recherche' : (sujetFiltre || typeFiltre) && vue === 'liste' ? 'ux.nb_filtre' : avecEnregistres || avecEcartes ? cleNb : 'ux.nb_agenda';
+const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNbVue + '_1') : t(cleNbVue + '_n', { n: nbVue });
 // A33 : en montrant les écartés, ceux d'une autre vue étaient signalés avec un lien vers elle. Depuis la passe 2, la vue liste
 // des masqués les montre tous, lointains compris : plus rien n'est ailleurs.
 const ecartesAilleurs = 0;
@@ -655,7 +684,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       </ul>
     </nav>
     {/* P4-19 : data-en-cours remplace le nombre pendant qu'une recherche charge (avis.js) ; l'état vide attend la réponse. */}
-    <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNb + '_1')} data-nb-n={t(cleNb + '_n')} data-ville-1={t('lot.k2_nb_ville_1')} data-ville-n={t('lot.k2_nb_ville_n')} data-en-cours={t('recherche.en_cours')}>{texteNb}</p>
+    <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNbVue + '_1')} data-nb-n={t(cleNbVue + '_n')} data-nbf-1={t('ux.nb_filtre_1')} data-nbf-n={t('ux.nb_filtre_n')} data-nba-1={t('ux.nb_agenda_1')} data-nba-n={t('ux.nb_agenda_n')} data-ville-1={t('lot.k2_nb_ville_1')} data-ville-n={t('lot.k2_nb_ville_n')} data-en-cours={t('recherche.en_cours')}>{texteNb}</p>
     {/* Disposition de la liste, en haut à droite comme dans Google Agenda ; retenue dans le compte (040). */}
     <form class="dispositions" method="post" action="/api/disposition" data-dispositions data-maj="dispositions" data-maj-attributs hidden={vue !== 'liste'} role="group" aria-label={t('lot.disp_label')}>
       <input type="hidden" name="retour" value={retour}>
@@ -689,7 +718,9 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   {enRecherche.length > 0 && !bienvenue && !q && (() => {
     const cle = [...new Set(enRecherche.map(x => normaliser(x)))].sort().join('|').slice(0, 300);
     if (Astro.cookies.get('aa_bandeau_recherche')?.value === cle) return null;
-    return <p class="message recherche-themes" role="status" data-bandeau-recherche={cle}>{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}
+    // L10 (panel UX) : une ligne, sans la liste des sujets (déjà dans la colonne) ; la liste reste dans la bulle.
+    const sujetsCherches = [...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()];
+    return <p class="message recherche-themes" role="status" data-bandeau-recherche={cle} title={new Intl.ListFormat(langue, { type: 'conjunction' }).format(sujetsCherches)}><span>{t(sujetsCherches.length === 1 ? 'ux.recherche_1' : 'ux.recherche_n', { n: sujetsCherches.length })}</span>
       <button type="button" class="bouton discret fermer-bandeau" data-fermer-bandeau aria-label={t('p5.fermer')}><Fragment set:html={picto('fermer')} /></button></p>;
   })()}
   {/* Lot des micro-interactions : après un retrait, « Annuler » pendant 6 s (public/interactions.js) ; sans JavaScript, le
@@ -794,7 +825,9 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       {/* K2 : encart repliable des villes de la liste (public/interactions.js, carte chargée à la première ouverture). */}
       {villesK2.length > 0 && (
         <details class="encart-villes" data-encart-villes open={encartOuvert || undefined}>
-          <summary><span class="encart-titre">{t('lot.k2_titre')}</span> <span class="encart-n" data-maj="encart-n">{villesK2.length === 1 ? t('lot.k2_villes_1') : t('lot.k2_villes_n', { n: villesK2.length })}</span><Fragment set:html={picto('deplier', 'chevron-zero')} /></summary>
+          <summary><span class="encart-titre">{t('lot.k2_titre')}</span> <span class="encart-n" data-maj="encart-n">{/* L4 (panel UX) : les trois villes les plus fournies, au lieu de leur nombre (deux au téléphone). */}
+            {villesK2.slice(0, 3).map((x, i) => <span class={`encart-v encart-v${i + 1}`}>{i > 0 && ', '}{x.nom} {x.evts.length}</span>)}
+            {villesK2.length > 3 && <span class="encart-v-plus">{' '}{t(villesK2.length - 3 === 1 ? 'ux.villes_autres_1' : 'ux.villes_autres_n', { n: villesK2.length - 3 })}</span>}</span><Fragment set:html={picto('deplier', 'chevron-zero')} /></summary>
           <div class="encart-corps" data-maj="encart-villes" data-villes={JSON.stringify(villesK2.map(x => ({ cle: x.cle, nom: x.nom, lat: x.lat, lon: x.lon, n: x.evts.length })))}
             data-depart={profil.depart_lon != null && profil.depart_lat != null ? JSON.stringify([profil.depart_lon, profil.depart_lat]) : ''}>
             <div class="encart-carte" data-encart-carte role="region" aria-label={t('lot.k2_carte')}></div>
@@ -947,11 +980,11 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       <ul class="panneau-liens mes-listes" role="list">
         {/* P4-14 : Enregistrés et Masqués sont des vues exclusives ; y entrer efface la recherche. */}
         <li><a href={lienAgenda({ enregistres: avecEnregistres ? null : '1', ecartes: null, q: null })} class="lien-enregistres" data-nav-agenda data-fermer-tiroir data-maj="lien-enregistres"
-          aria-current={avecEnregistres ? 'true' : undefined} data-n={mesEnregistres.length} data-gabarit={t('fiche.enregistres_n')}>
-          <Fragment set:html={picto('enregistrer')} /><span>{t('fiche.enregistres_n', { n: mesEnregistres.length })}</span></a></li>
+          aria-current={avecEnregistres ? 'true' : undefined} data-n={mesEnregistres.length} data-gabarit={t('fiche.enregistres_n')} data-gabarit-0={t('ux.enregistres_0')}>
+          <Fragment set:html={picto('enregistrer')} /><span>{mesEnregistres.length ? t('fiche.enregistres_n', { n: mesEnregistres.length }) : t('ux.enregistres_0')}</span></a></li>
         <li><a href={lienAgenda({ ecartes: avecEcartes ? null : '1', enregistres: null, q: null })} class="lien-ecartes" data-nav-agenda data-fermer-tiroir data-maj="lien-ecartes"
-          aria-current={avecEcartes ? 'true' : undefined} data-n={nbEcartes} data-gabarit={t('fiche.ecartes_n')}>
-          <Fragment set:html={picto('masquer')} /><span>{t('fiche.ecartes_n', { n: nbEcartes })}</span></a></li>
+          aria-current={avecEcartes ? 'true' : undefined} data-n={nbEcartes} data-gabarit={t('fiche.ecartes_n')} data-gabarit-0={t('ux.ecartes_0')}>
+          <Fragment set:html={picto('masquer')} /><span>{nbEcartes ? t('fiche.ecartes_n', { n: nbEcartes }) : t('ux.ecartes_0')}</span></a></li>
       </ul>
     </section>
     <section class="panneau-groupe" aria-labelledby="g-sujets">
@@ -966,7 +999,8 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           <button type="submit" class="btn-retirer" aria-label={t('p7.retirer_label', { nom: x.libelle })} title={t('p7.retirer_label', { nom: x.libelle })}><Fragment set:html={picto('fermer')} /></button>
         </form>;
         const ligne = (x: Ligne, nb?: string) => <li class="ligne-retirable"><a href={x.lien} data-nav-agenda data-cle={x.cle} class={x.n === 0 ? 'sans-resultat' : undefined} aria-current={x.actif ? 'true' : undefined} title={x.actif ? t('lot.filtre_retirer') : undefined}>
-          <span class="lib">{x.personne && <Fragment set:html={icoPersonne} />}{x.retrait === 'pont' && <Fragment set:html={picto('pont')} />}<span>{x.libelle}</span></span> <span class="nb-sujet" data-n={x.n}>{nb ?? x.n}</span></a>{croix(x)}</li>;
+          <span class="lib">{x.personne && <Fragment set:html={icoPersonne} />}{x.retrait === 'pont' && <Fragment set:html={picto('pont')} />}<span>{x.libelle}</span></span> {/* L2 (panel UX) : une personne suivie à 0 n'affiche pas de « 0 » : son nom passe en gris et la raison suit dessous. */}
+          {!(x.personne && x.n === 0 && nb == null) && <span class="nb-sujet" data-n={x.n} title={nb == null ? t(x.n === 1 ? 'ux.nb_titre_1' : 'ux.nb_titre_n', { n: x.n }) : undefined}>{nb ?? x.n}</span>}</a>{croix(x)}</li>;
         const plus = (genre: string, libelle: string) => <li class="ligne-ajouter"><button type="button" class="ouvrir-ajout" data-ouvrir-ajout data-genre-ajout={genre} aria-expanded="false" aria-controls="form-ajout-sujet"><Fragment set:html={picto('ajouter')} /><span>{libelle}</span></button></li>;
         return <div class="groupes-interets">
           {/* Chaque liste a sa propre synchro (data-maj) ; les « + » et le champ d'ajout restent en place (focus gardé). */}
@@ -975,7 +1009,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
             <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-domaine">{lignesDomaine.map(x => ligne(x, x.n === 0 ? t('lot.domaine_0') : x.n === 1 ? t('lot.domaine_1') : t('lot.domaine_n', { n: x.n })))}</ul>
           </div>
           <div class="groupe-interets groupe-sujets" role="group" aria-labelledby="g-sujets-t">
-            <p class="groupe-titre"><span id="g-sujets-t">{t('lot.g_sujets')}</span></p>
+            <p class="groupe-titre"><span id="g-sujets-t">{t('lot.g_sujets')}</span><span class="groupe-unite" aria-hidden="true">{t('ux.a_venir')}</span></p>
             <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-agenda">
               {sujetsPleins.map(x => ligne(x))}
               {sujetsVides.length > 0 && <li class="ligne-zero"><details class="sujets-zero" data-sujets-zero>
@@ -987,7 +1021,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
             <ul class="filtres-liste" role="list">{plus('sujet', t('lot.ajouter_sujet'))}</ul>
           </div>
           <div class="groupe-interets groupe-personnes" role="group" aria-labelledby="g-personnes-t">
-            <p class="groupe-titre"><span id="g-personnes-t">{t('lot.g_personnes')}</span></p>
+            <p class="groupe-titre"><span id="g-personnes-t">{t('lot.g_personnes')}</span><span class="groupe-unite" aria-hidden="true">{t('ux.a_venir')}</span></p>
             <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-personnes">{lignesPersonnes.map(x => <>{ligne(x)}{x.n === 0 && pourquoiZero.get(x.libelle) && <li class="nom-zero-note">{pourquoiZero.get(x.libelle)}</li>}</>)}</ul>
             <ul class="filtres-liste" role="list">{plus('personne', t('lot.ajouter_personne'))}</ul>
           </div>
@@ -1050,7 +1084,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           désormais toujours visible dans la colonne, au-dessus des volets. */}
       <div class="choix-panneau bascule-loin-colonne">
       <label class="bascule-loin" data-maj="bascule-loin" data-maj-attributs hidden={vue === 'carte'}>
-        <input type="checkbox" name="loin" value="1" checked={loinDurable}><Fragment set:html={picto('plus_loin')} /><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">({loinTous})</span></span></label></div>
+        <input type="checkbox" name="loin" value="1" checked={loinDurable}><Fragment set:html={picto('plus_loin')} /><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">{loinTous > 0 ? `(${loinTous})` : ''}</span></span></label></div>
       <details class="panneau-groupe pli" id="pli-format" open={format !== profil.format || undefined}>
         <summary class="panneau-titre-groupe"><span class="avec-picto"><Fragment set:html={picto('visio')} />{t('menu.g_format')}</span><span class="pli-valeur" data-pli-valeur>{format !== profil.format ? t('agenda.format.' + format) : ''}</span></summary>
         <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_format')}</legend>
@@ -1086,22 +1120,25 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   /* Bande « À côté de tes sujets » (02/12/2026) : un cran sous le corps de l'agenda (titres plus petits, raison courte en
      gris), jamais repliée (tri A2). */
   .section-voisins { margin-block-start: 32px; }
-  .intro-voisins { color: var(--gris); font-size: .875rem; margin: 0 0 8px; max-inline-size: 72ch; }
-  .evt.evt-voisin .quoi h3.titre-evt { font-size: 1.3125rem; }
-  .raison-voisin { color: var(--gris); font-size: .875rem; line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; }
+  /* T3 (panel UX) : un seul corps sous le titre (16 px) ; T9 : le titre des fiches « À côté » n'a plus sa taille à part. */
+  .intro-voisins { color: var(--gris); font-size: var(--c-3); margin: var(--e-3) 0 var(--e-2); max-inline-size: 72ch; }
+  .raison-voisin { color: var(--gris); font-size: var(--c-3); line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; }
   /* P7-06 : où le mot cherché a été trouvé, quand ce n'est pas dans le titre ; piste à 0 résultat. */
-  .trouve-dans { color: var(--gris); font-size: .875rem; line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; overflow-wrap: anywhere; }
+  .trouve-dans { color: var(--gris); font-size: var(--c-3); line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; overflow-wrap: anywhere; }
   .trouve-dans mark { background: none; color: var(--encre); font-weight: 700; }
   .piste-zero { margin: 8px 0 0; max-inline-size: 72ch; }
   /* Tri A2 (02/12/2026) : titres des deux bandes, un cran au-dessus des rubriques (semaine, mois), sans rien replier. */
-  #resultats h2.titre-bande, .js #resultats .mois > h2.titre-bande:not(.titre-mois) { font: 800 2.25rem/1.1 var(--sans); letter-spacing: -.01em; margin: 8px 0 12px; padding-block-end: 8px; border-block-end: 4px solid var(--encre); }
-  @media (max-width: 700px) { #resultats h2.titre-bande, .js #resultats .mois > h2.titre-bande:not(.titre-mois) { font-size: 1.75rem; } }
-  #resultats .section-voisins { margin-block-start: 48px; }
+  /* T7 (panel UX) : graisse 700, la seule chargée au-delà de 600 (800 donnait un gras synthétique). E1 : le titre de bande
+     appartient à ses fiches, plus d'air au-dessus qu'en dessous. E2 : trois bandes nettement séparées. */
+  #resultats h2.titre-bande, .js #resultats .mois > h2.titre-bande:not(.titre-mois) { font: 700 var(--c-1)/1.1 var(--sans); letter-spacing: -.01em; margin: var(--e-5) 0 0; padding-block-end: 8px; border-block-end: 4px solid var(--encre); text-transform: none; color: var(--encre); }
+  #resultats .section-coeur { margin-block-start: var(--e-4); }
+  #resultats .section-voisins { margin-block-start: var(--e-8); }
   .section-voisins > h2.titre-bande { margin-block-start: 0; }
-  .pourquoi-toi { font-size: .9375rem; line-height: 1.4; margin: 4px 0 0; max-inline-size: 72ch; }
-  .pourquoi-toi b { font-weight: 700; }
+  /* C6 (panel UX) : le libellé à l'encre, la phrase en gris, pour que le titre reste au-dessus. */
+  .pourquoi-toi { font-size: var(--c-3); line-height: 1.4; margin: 4px 0 0; max-inline-size: 72ch; color: var(--gris); }
+  .pourquoi-toi b { font-weight: 700; color: var(--encre); }
   /* P4-11 (passe 4, 02/12/2026) : intertitres des deux suites de voisins ; caché quand toutes ses fiches sont repliées. */
-  .section-voisins h3.sous-voisins { font: 700 1rem/1.3 var(--sans); margin: 20px 0 4px; }
+  .section-voisins h3.sous-voisins { font: 700 var(--c-3)/1.3 var(--sans); margin: 20px 0 4px; }
   .section-voisins h3.sous-voisins[hidden] { display: none; }
   /* P4-20 : type à 0 pour le sujet choisi, en place mais inerte. */
   a[aria-disabled="true"] { cursor: default; }

@@ -27,25 +27,29 @@
 /* ---------- Le panneau (colonne de gauche ou tiroir) ---------- */
 .panneau { display: flex; flex-direction: column; min-inline-size: 0; }
 .panneau-defile { display: flex; flex-direction: column; gap: 16px; }
-.panneau .marque-panneau { display: inline-flex; align-items: center; gap: 10px; padding-inline: 8px; font: 700 1.375rem/1 var(--sans); letter-spacing: -.02em; color: var(--encre); text-decoration: none; }
+.panneau .marque-panneau { display: inline-flex; align-items: center; gap: 10px; padding-inline: 8px; font: 700 var(--c-2)/1 var(--sans); letter-spacing: -.02em; color: var(--encre); text-decoration: none; }
 .panneau-groupe { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-.panneau-titre-groupe { display: block; margin: 0 0 4px; padding: 0 8px; font: 700 .6875rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
+.panneau-titre-groupe { display: block; margin: 0 0 4px; padding: 0 8px; font: 700 var(--c-4)/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
 .panneau-nav { display: flex; flex-direction: column; gap: 0; }
-.panneau-nav a { display: flex; align-items: center; min-block-size: 32px; padding: 4px 8px; box-sizing: border-box; font: 700 1rem/1.2 var(--sans); color: var(--encre); text-decoration: none; }
+.panneau-nav a { display: flex; align-items: center; min-block-size: 32px; padding: 4px 8px; box-sizing: border-box; font: 700 var(--c-3)/1.2 var(--sans); color: var(--encre); text-decoration: none; }
 .panneau-nav a:hover { background: var(--filet); }
 .panneau-nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
 
 /* Sujets, personnes et types : liste verticale, nom à gauche, nombre ferré à droite, choix actif en noir plein. */
 .filtres-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
 .filtres-liste a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 28px; padding: 4px 8px; box-sizing: border-box;
-  font: 600 .875rem/1.25 var(--sans); color: var(--encre); text-decoration: none; }
+  font: 600 var(--c-3)/1.25 var(--sans); color: var(--encre); text-decoration: none; }
 .filtres-liste a:hover { background: var(--filet); }
 .filtres-liste a:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
-.filtres-liste a[aria-current="true"] { background: var(--encre); color: var(--papier); }
+/* C3 (panel UX) : l'aplat d'encre est réservé à l'onglet Liste / Calendrier ; un choix de la colonne (« Tous les types »,
+   un type, Enregistrés, Masqués) se dit comme un sujet actif : gras et souligné. */
+.filtres-liste a[aria-current="true"], .mes-listes a[aria-current="true"] { background: transparent; color: var(--encre); font-weight: 700; }
+.filtres-liste a[aria-current="true"] .lib > span, .mes-listes a[aria-current="true"] > span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.filtres-liste a[aria-current="true"]:hover, .mes-listes a[aria-current="true"]:hover { background: var(--filet); }
 .filtres-liste .lib { display: inline-flex; align-items: center; gap: 8px; min-inline-size: 0; }
 .filtres-liste .lib > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filtres-liste .ico { inline-size: 16px; block-size: 16px; }
-.filtres-liste .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--gris); }
+.filtres-liste .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--gris); font-size: var(--c-4); }
 .filtres-liste a[aria-current="true"] .nb-sujet { color: inherit; }
 .filtres-liste a.sans-resultat:not([aria-current]) .lib { color: var(--gris); }
 
@@ -57,7 +61,7 @@
 .filtres-liste li.ligne-retirable > a { flex: 1 1 auto; min-inline-size: 0; }
 .retirer-sujet { flex: none; display: flex; margin: 0; }
 .btn-retirer { inline-size: 28px; min-block-size: 28px; block-size: 100%; display: grid; place-items: center; margin: 0; padding: 0; border: 0; border-radius: 0;
-  background: transparent; color: var(--passe); cursor: pointer; }
+  background: transparent; color: var(--champ); cursor: pointer; }  /* C7 : discrète au repos (3,47:1), rouge au survol de la ligne */
 .btn-retirer .ico { inline-size: 14px; block-size: 14px; }
 @media (hover: hover) {
   .filtres-liste li.ligne-retirable:hover .btn-retirer { background: var(--erreur); color: #fff; }
@@ -66,7 +70,7 @@
 @media (hover: none), (pointer: coarse) { .btn-retirer { inline-size: 32px; min-block-size: 32px; } }
 /* « + Ajouter » : la dernière ligne de la liste ; le champ s'ouvre sur place. */
 .filtres-liste .ligne-ajouter button { display: flex; align-items: center; gap: 8px; inline-size: 100%; min-block-size: 28px; margin: 0; padding: 4px 8px; border: 0; border-radius: 0;
-  background: transparent; color: var(--encre); font: 600 .875rem/1.25 var(--sans); text-align: start; cursor: pointer; }
+  background: transparent; color: var(--encre); font: 600 var(--c-3)/1.25 var(--sans); text-align: start; cursor: pointer; }
 .filtres-liste .ligne-ajouter button:hover { background: var(--filet); }
 .filtres-liste .ligne-ajouter button:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
 .filtres-liste .ligne-ajouter .ico { inline-size: 16px; block-size: 16px; }
@@ -77,7 +81,7 @@
 dialog.dlg-retirer { border: 1px solid var(--encre); border-radius: 0; background: var(--carte); color: var(--encre); padding: 20px; max-inline-size: min(420px, calc(100vw - 32px)); box-sizing: border-box; }
 dialog.dlg-retirer::backdrop { background: rgb(0 0 0 / .45); }
 dialog.dlg-retirer p { margin: 0 0 16px; font: 600 1rem/1.4 var(--sans); }
-dialog.dlg-retirer .dlg-erreur { color: var(--erreur); font-weight: 500; font-size: .875rem; }
+dialog.dlg-retirer .dlg-erreur { color: var(--erreur); font-weight: 500; font-size: var(--c-4); }
 dialog.dlg-retirer .dlg-actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 dialog.dlg-retirer .dlg-actions .bouton { margin: 0; }
 dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: var(--erreur); color: #fff; }
@@ -86,7 +90,7 @@ dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: va
 .panneau .ajout-sujet { display: flex; margin: 6px 0 0; }
 .panneau .ajout-sujet label { flex: 1 1 auto; min-inline-size: 0; display: flex; }
 .panneau .ajout-sujet input[type=text] { inline-size: 100%; min-inline-size: 0; block-size: 34px; min-block-size: 0; margin: 0; padding: 0 8px; box-sizing: border-box;
-  border: 1px solid var(--champ); border-inline-end: 0; border-radius: 0; background: var(--papier); color: var(--encre); font: 400 .875rem/1 var(--sans); }
+  border: 1px solid var(--champ); border-inline-end: 0; border-radius: 0; background: var(--papier); color: var(--encre); font: 400 var(--c-3)/1 var(--sans); }
 .panneau .ajout-sujet button { flex: none; inline-size: 34px; block-size: 34px; display: grid; place-items: center; margin: 0; padding: 0;
   border: 1px solid var(--champ); border-radius: 0; background: transparent; color: var(--encre); cursor: pointer; }
 .panneau .ajout-sujet button .ico { inline-size: 16px; block-size: 16px; }
@@ -94,14 +98,14 @@ dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: va
 /* Propositions du champ « Ajouter » (sujets puis personnes), sous le champ, vidées avec lui. */
 .panneau .ajout-propositions { list-style: none; margin: 0; padding: 4px 0; border: 1px solid var(--champ); border-block-start: 0; background: var(--papier); max-block-size: 320px; overflow-y: auto; }
 .panneau .ajout-propositions[hidden] { display: none; }
-.ajout-propositions [role=option] { padding: 8px 10px; min-block-size: 40px; box-sizing: border-box; display: flex; align-items: center; cursor: pointer; font: 400 .9375rem/1.3 var(--sans); overflow-wrap: anywhere; }
+.ajout-propositions [role=option] { padding: 8px 10px; min-block-size: 40px; box-sizing: border-box; display: flex; align-items: center; cursor: pointer; font: 400 var(--c-3)/1.3 var(--sans); overflow-wrap: anywhere; }
 .ajout-propositions [role=option]:hover, .ajout-propositions [role=option][aria-selected=true] { background: var(--encre); color: var(--papier); }
-.ajout-propositions .ajout-groupe { padding: 8px 10px 2px; font: 700 .6875rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
+.ajout-propositions .ajout-groupe { padding: 8px 10px 2px; font: 700 var(--c-4)/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
 
 /* Format et options : cases carrées. */
 .panneau-filtres { display: flex; flex-direction: column; gap: 16px; margin: 0; }
 .choix-panneau { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-.choix-panneau label { display: flex; align-items: center; gap: 10px; min-block-size: 28px; margin: 0; padding: 4px 8px; box-sizing: border-box; font: 500 .875rem/1.25 var(--sans); cursor: pointer; }
+.choix-panneau label { display: flex; align-items: center; gap: 10px; min-block-size: 28px; margin: 0; padding: 4px 8px; box-sizing: border-box; font: 500 var(--c-3)/1.25 var(--sans); cursor: pointer; }
 .choix-panneau label:hover, .choix-panneau .bascule-loin a:hover { background: var(--filet); }
 .choix-panneau input { appearance: none; -webkit-appearance: none; inline-size: 16px; block-size: 16px; margin: 0; flex: none; border: 1.5px solid var(--encre);
   border-radius: 0; background: var(--papier); display: grid; place-items: center; cursor: pointer; }
@@ -110,7 +114,7 @@ dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: va
 .choix-panneau input[type=radio]:checked { box-shadow: inset 0 0 0 3px var(--papier); }
 .choix-panneau input:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
 .choix-panneau .bascule-loin { margin: 0; }
-.choix-panneau .bascule-loin a { display: flex; align-items: center; gap: 10px; min-block-size: 28px; padding: 4px 8px; box-sizing: border-box; font: 500 .875rem/1.25 var(--sans); }
+.choix-panneau .bascule-loin a { display: flex; align-items: center; gap: 10px; min-block-size: 28px; padding: 4px 8px; box-sizing: border-box; font: 500 var(--c-3)/1.25 var(--sans); }
 .choix-panneau .bascule-loin .case { inline-size: 16px; block-size: 16px; border-width: 1.5px; }
 .choix-panneau .bascule-loin a[aria-checked="true"] .case::after { inset-inline-start: 4px; inset-block-start: 0; inline-size: 4px; block-size: 9px; }
 .choix-panneau .nb-sujet { font-weight: 500; color: var(--gris); font-variant-numeric: tabular-nums; }
@@ -119,7 +123,7 @@ dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: va
 /* Écartés, calendrier, mail : une ligne chacun. */
 .panneau-liens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .panneau-liens > li > a, .panneau-liens details.ajout-cal-pli > summary, .panneau-mail { display: flex; align-items: center; gap: 10px; min-block-size: 28px;
-  margin: 0; padding: 4px 8px; box-sizing: border-box; font: 600 .875rem/1.25 var(--sans); color: var(--encre); text-decoration: none; cursor: pointer; }
+  margin: 0; padding: 4px 8px; box-sizing: border-box; font: 600 var(--c-3)/1.25 var(--sans); color: var(--encre); text-decoration: none; cursor: pointer; }
 .panneau-liens > li > a:hover, .panneau-liens details.ajout-cal-pli > summary:hover { background: var(--filet); }
 .panneau-liens details.ajout-cal-pli > summary { min-height: 30px; border: 0; background: transparent; }
 .panneau-liens details.ajout-cal-pli[open] > summary { text-decoration: underline; text-underline-offset: 4px; }
@@ -135,7 +139,7 @@ dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: va
 
 /* 02/12/2026 : « Mes questions et retours » en lien discret au-dessus de la langue et du thème ; pastille si réponse non vue. */
 .panneau-retours { margin: 16px 0 8px; }
-.panneau-retours .lien-retours { display: inline-flex; align-items: center; gap: 8px; min-block-size: 32px; padding: 4px 8px; font: 400 .875rem/1.2 var(--sans); color: var(--encre); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--filet); }
+.panneau-retours .lien-retours { display: inline-flex; align-items: center; gap: 8px; min-block-size: 32px; padding: 4px 8px; font: 400 var(--c-3)/1.2 var(--sans); color: var(--encre); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--filet); }
 .panneau-retours .lien-retours:hover { text-decoration-color: currentColor; }
 .panneau-retours .lien-retours[aria-current="page"] { font-weight: 700; text-decoration-color: currentColor; }
 .panneau-retours .pastille-nouveau { inline-size: 8px; block-size: 8px; background: var(--t-seminaire, #d62b2b); flex: none; }
@@ -164,9 +168,9 @@ dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: va
 .appli .barre-liste .vues-nav .vues { display: flex; flex: none; gap: 0; margin: 0; padding: 0; }
 .appli .barre-liste .vues li { flex: none; }
 .appli .barre-liste .vues a { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; padding: 0 14px; margin: 0;
-  border: 1px solid var(--encre); border-radius: 0; font: 600 .9375rem/1 var(--sans); }
+  border: 1px solid var(--encre); border-radius: 0; font: 600 var(--c-3)/1 var(--sans); }
 .appli .barre-liste .vues li + li a { border-inline-start: 0; }
-.appli .barre-liste .nb-resultats { flex: none; margin: 0; font: 600 .9375rem/1 var(--sans); color: var(--gris); white-space: nowrap; }
+.appli .barre-liste .nb-resultats { flex: none; margin: 0; font: 600 var(--c-3)/1 var(--sans); color: var(--gris); white-space: nowrap; }
 .corps-appli .filtres-actifs { margin-block: 0 8px; }
 /* Le premier titre de la liste (« À préparer », un mois) colle à la barre : la liste commence en haut de l'écran. */
 /* (une section vide est masquée par fiche.css : « h2 + p.vide ») */
@@ -198,7 +202,7 @@ html:not(.aa-js) .bouton-menu { display: none; }
   .appli { max-inline-size: 720px; margin-inline: auto; padding-inline: 24px; }
   .bandeau-appli { display: flex; align-items: center; gap: 12px; position: sticky; inset-block-start: 0; z-index: 5; margin-inline: -24px; padding: 12px 24px;
     background: var(--papier); border-block-end: 1px solid var(--filet); }
-  .bandeau-appli .marque-site { font-size: 1.375rem; text-decoration: none; }
+  .bandeau-appli .marque-site { font-size: var(--c-2); text-decoration: none; }
   .aa-js .appli > .panneau { display: none; }
   html:not(.aa-js) .appli > .panneau { padding-block: 16px; border-block-end: 1px solid var(--filet); }
   html:not(.aa-js) .marque-panneau, html:not(.aa-js) .sujets-rangee, html:not(.aa-js) .types-rangee { display: none; }   /* déjà dans l'en-tête et dans le panneau */
@@ -207,12 +211,14 @@ html:not(.aa-js) .bouton-menu { display: none; }
   .sujets-rangee ul::-webkit-scrollbar, .types-rangee ul::-webkit-scrollbar { display: none; }
   .sujets-rangee.deborde ul, .types-rangee.deborde ul { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
   .sujets-rangee li, .types-rangee li { flex: none; }
-  .sujets-rangee a, .types-rangee a { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding: 0 12px; background: var(--filet); color: var(--encre);
-    font: 600 .9375rem/1 var(--sans); white-space: nowrap; text-decoration: none; }
+  .sujets-rangee a, .types-rangee a { display: inline-flex; align-items: center; gap: 18px; min-block-size: 44px; padding: 0 12px; background: var(--filet); color: var(--encre);
+    font: 600 var(--c-3)/1 var(--sans); white-space: nowrap; text-decoration: none; }
   .sujets-rangee a > span:first-of-type, .types-rangee a > span:first-of-type { overflow: hidden; text-overflow: ellipsis; max-inline-size: 26ch; }
-  .sujets-rangee a[aria-current="true"], .types-rangee a[aria-current="true"] { background: var(--encre); color: var(--papier); }
+  /* C3 (panel UX) : au téléphone non plus, plus d'aplat d'encre pour un filtre : fond papier, contour de 2 px, gras. */
+  .sujets-rangee a[aria-current="true"], .types-rangee a[aria-current="true"] { background: var(--papier); color: var(--encre); box-shadow: inset 0 0 0 2px var(--encre); font-weight: 700; }
   .sujets-rangee a.sans-resultat:not([aria-current]), .types-rangee a.sans-resultat:not([aria-current]) { background: transparent; box-shadow: inset 0 0 0 1px var(--filet); }
-  .sujets-rangee .nb-sujet, .types-rangee .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; opacity: .75; }
+  .sujets-rangee .nb-sujet, .types-rangee .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--gris); }  /* C2 : couleur, pas d'opacité */
+  .sujets-rangee a[aria-current="true"] .nb-sujet, .types-rangee a[aria-current="true"] .nb-sujet { color: inherit; }
   .sujets-rangee .ico, .types-rangee .ico { inline-size: 16px; block-size: 16px; }
   .barre-liste { flex-wrap: wrap; gap: 8px 12px; padding-block: 12px 8px; }
   .barre-liste .recherche-agenda { flex: 1 1 100%; }
@@ -226,15 +232,15 @@ html:not(.aa-js) .bouton-menu { display: none; }
   .bandeau-appli { margin-inline: -16px; padding-inline: 16px; }
   .sujets-rangee, .types-rangee { margin-inline: -16px; padding-block-start: 12px; }
   .sujets-rangee ul, .types-rangee ul { padding-inline: 16px; }
-  .appli .barre-liste .vues a { padding: 0 8px; font-size: .875rem; }
+  .appli .barre-liste .vues a { padding: 0 8px; font-size: var(--c-3); }
 }
 
 /* Bouton « Menu » : icône et mot, 44 px, nombre de filtres actifs. */
 .bouton-menu { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; margin: 0; padding: 0 12px 0 8px; flex: none;
-  background: transparent; color: var(--encre); border: 1px solid var(--champ); border-radius: 0; font: 600 1rem/1 var(--sans); cursor: pointer; }
+  background: transparent; color: var(--encre); border: 1px solid var(--champ); border-radius: 0; font: 600 var(--c-3)/1 var(--sans); cursor: pointer; }
 .bouton-menu[hidden] { display: none; }
 .bouton-menu svg { inline-size: 20px; block-size: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
-.badge-menu { display: inline-grid; place-items: center; min-inline-size: 20px; block-size: 20px; padding: 0 4px; box-sizing: border-box; background: var(--encre); color: var(--papier); font: 700 .75rem/1 var(--sans); }
+.badge-menu { display: inline-grid; place-items: center; min-inline-size: 20px; block-size: 20px; padding: 0 4px; box-sizing: border-box; background: var(--encre); color: var(--papier); font: 700 var(--c-4)/1 var(--sans); }
 .badge-menu[hidden] { display: none; }
 
 /* ---------- Le tiroir : un <dialog> modal qui reçoit le même panneau ---------- */
@@ -247,7 +253,7 @@ dialog.tiroir.ouvert::backdrop { opacity: 1; }
 html:has(dialog.tiroir[open]) { overflow: hidden; }
 .tiroir .panneau { display: flex; block-size: 100%; }
 .tiroir .panneau-tete { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 8px 8px 8px 20px; border-block-end: 1px solid var(--filet); }
-.tiroir .panneau-titre { margin: 0; font: 700 1.125rem/1 var(--sans); }
+.tiroir .panneau-titre { margin: 0; font: 700 var(--c-2)/1 var(--sans); }
 .tiroir .panneau-titre:focus { outline: none; }
 .tiroir .panneau-fermer { inline-size: 44px; block-size: 44px; display: grid; place-items: center; margin: 0; padding: 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
 .tiroir .panneau-fermer svg { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
@@ -269,16 +275,16 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 
 /* ---------- Le mois, en petit dans la colonne (01/12/2026, ancienne colonne de droite) ---------- */
 .mini-mois-groupe[hidden] { display: none; }
-.mini-mois-tete { display: flex; align-items: center; justify-content: space-between; padding-inline-start: 8px; font: 700 .6875rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
+.mini-mois-tete { display: flex; align-items: center; justify-content: space-between; padding-inline-start: 8px; font: 700 var(--c-4)/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
 .mini-mois-tete button { color: var(--encre); }
 .mini-mois-tete > span:last-child { display: flex; }
 .mini-mois-groupe > h2.panneau-titre-groupe { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; padding: 0; }
 .mini-mois-tete button { inline-size: 26px; block-size: 26px; display: grid; place-items: center; margin: 0; padding: 0; border: 0; border-radius: 0;
-  background: transparent; color: var(--encre); font-size: 1rem; cursor: pointer; }
+  background: transparent; color: var(--encre); font-size: var(--c-3); cursor: pointer; }
 .mini-mois-tete button:hover { background: var(--filet); }
 .mini-mois-tete button:disabled { color: var(--filet); cursor: default; background: none; }
-.mini-mois table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font: 500 .75rem/1 var(--sans); }
-.mini-mois th { font: 700 .625rem/1 var(--sans); color: var(--gris); padding-block: 4px; text-transform: uppercase; }
+.mini-mois table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font: 500 var(--c-4)/1 var(--sans); }
+.mini-mois th { font: 700 var(--c-4)/1 var(--sans); color: var(--gris); padding-block: 4px; text-transform: uppercase; }
 .mini-mois td { padding: 0; text-align: center; }
 .mini-mois td > span, .mini-mois td > button { box-sizing: border-box; inline-size: 100%; block-size: 26px; display: grid; place-items: center; position: relative;
   margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--gris); font: inherit; font-variant-numeric: tabular-nums; }
@@ -302,7 +308,7 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 /* Dans la colonne : la couleur du surligneur des raisons (« pour toi »), sans transition, pour que le lien soit immédiat. */
 .panneau .lie { background: var(--surligneur); color: var(--sur-surligneur); }
 .panneau .lie .nb-sujet { color: inherit; }
-.panneau .filtres-liste a[aria-current="true"].lie, .panneau .mes-listes a[aria-current="true"].lie { background: var(--encre); color: var(--papier); box-shadow: inset 4px 0 0 var(--surligneur); }
+.panneau .filtres-liste a[aria-current="true"].lie, .panneau .mes-listes a[aria-current="true"].lie { background: var(--surligneur); color: var(--sur-surligneur); }
 .panneau .filtres-liste a.lie:hover, .panneau .choix-panneau label.lie:hover { background: var(--surligneur); }
 
 .evt.repere { animation: evt-repere 1.2s cubic-bezier(.3,0,.2,1); }
@@ -311,14 +317,12 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 
 /* Mes listes (tests à l'aveugle du 01/12/2026) : Enregistrés et Masqués en tête du panneau, la liste ouverte en plein. */
 .mes-listes .ico { inline-size: 16px; block-size: 16px; flex: none; }
-.mes-listes a[aria-current="true"] { background: var(--encre); color: var(--papier); }
-.mes-listes a[aria-current="true"]:hover { background: var(--encre); }
+
 /* Types sur la page aussi, sous les sujets (tests à l'aveugle du 01/12/2026, T4 : « aucune trace sur la page, il a fallu
    ouvrir Menu ») ; en contour, pour ne pas se confondre avec les sujets. */
 @media (max-width: 1099px) {
   .appli .types-rangee { padding-block-start: 6px; }
-  .types-rangee a { background: transparent; box-shadow: inset 0 0 0 1px var(--champ); min-block-size: 40px; font-size: .875rem; }
-  .types-rangee a[aria-current="true"] { box-shadow: none; }
+  .types-rangee a { background: transparent; box-shadow: inset 0 0 0 1px var(--champ); min-block-size: 40px; font-size: var(--c-3); }
   .types-rangee[hidden] { display: none; }
 }
 /* 02/12/2026 : pictos J1 (src/lib/pictos.ts) dans la colonne, le tiroir et la barre de la liste. */
@@ -335,10 +339,12 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 .bascule-loin-colonne { margin: 0; }
 .bascule-loin-colonne .bascule-loin { margin: 0; font-weight: 600; }
 .plus-loin-tete { margin-block: 0 16px; }
+.tete-liste p.plus-loin-tete, #resultats p.plus-loin-indice { font-size: var(--c-3); }
+.maj-classement, .avis-aide { font-size: var(--c-4); }
 /* P7-03, P7-04 (passe 7) : en tête de liste, l'accès aux lointains (toujours là) et l'ordre de la liste, sur une rangée. */
 .tete-liste { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 24px; row-gap: 4px; margin-block: 0 16px; }
 .tete-liste .plus-loin-tete { margin: 0; }
-.ordre-liste { margin: 0; display: flex; gap: 12px; align-items: baseline; font-size: .875rem; color: var(--gris); }
+.ordre-liste { margin: 0; display: flex; gap: 12px; align-items: baseline; font-size: var(--c-3); color: var(--gris); }
 .ordre-liste a { color: inherit; }
 .ordre-liste a[aria-current="true"] { color: var(--encre); font-weight: 700; text-decoration: none; }
 /* P7-01 : mention discrète pendant qu'un classement se prépare. */
@@ -349,9 +355,9 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 .recommander-mail > summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
 .recommander-mail > summary::-webkit-details-marker { display: none; }
 .recommander-corps { display: flex; flex-direction: column; gap: 8px; margin-block-start: 8px; max-inline-size: 420px; }
-.recommander-champ { display: flex; flex-direction: column; gap: 4px; font: 500 .875rem/1.3 var(--sans); }
+.recommander-champ { display: flex; flex-direction: column; gap: 4px; font: 500 var(--c-3)/1.3 var(--sans); }
 .recommander-champ input { font: inherit; padding: 8px 10px; border: 1.5px solid var(--encre); border-radius: 0; background: var(--papier); color: var(--encre); min-inline-size: 0; }
 .recommander-liens { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
-.proposition-note { display: block; margin-block-start: 4px; font: 400 .8125rem/1.35 var(--sans); color: var(--gris); }
+.proposition-note { display: block; margin-block-start: 4px; font: 400 var(--c-4)/1.35 var(--sans); color: var(--gris); }
 .recherche-themes { display: flex; align-items: flex-start; gap: 8px; }
-.recherche-themes .fermer-bandeau { margin-inline-start: auto; flex: none; min-inline-size: 32px; min-block-size: 32px; padding: 4px; }
+.recherche-themes .fermer-bandeau { margin-inline-start: auto; margin-block-start: 0; flex: none; min-inline-size: 32px; min-block-size: 32px; padding: 4px; }  /* E4 */

@@ -19,11 +19,11 @@
 @media (hover: none) { .outil { color: var(--encre); } }
 /* Bulle du nom de l'icône (souris et clavier), au-dessus, après un court délai ; jamais au toucher. */
 .outil .outil-etat { content: attr(data-bulle); position: absolute; inset-block-end: calc(100% + 6px); inset-inline-start: 50%; translate: -50% 0;
-  white-space: nowrap; padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 .75rem/1.2 var(--sans); letter-spacing: 0; text-transform: none;
+  white-space: nowrap; padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 var(--c-4)/1.2 var(--sans); letter-spacing: 0; text-transform: none;
   opacity: 0; pointer-events: none; z-index: 8; }
 /* La bulle n'existe que pendant le survol ou le focus (cachée, elle débordait de l'écran au téléphone : 400 px pour 390). */
 .outil:hover::after, .outil:focus-visible::after { content: attr(data-bulle); position: absolute; inset-block-end: calc(100% + 6px); inset-inline-start: 50%; translate: -50% 0;
-  white-space: nowrap; padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 .75rem/1.2 var(--sans); letter-spacing: 0; text-transform: none;
+  white-space: nowrap; padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 var(--c-4)/1.2 var(--sans); letter-spacing: 0; text-transform: none;
   pointer-events: none; z-index: 8; animation: bulle-apparait 160ms cubic-bezier(.3,0,.2,1) 350ms both; }
 .outil[aria-pressed="true"][data-bulle-oui]:hover::after, .outil[aria-pressed="true"][data-bulle-oui]:focus-visible::after { content: attr(data-bulle-oui); }
 @keyframes bulle-apparait { from { opacity: 0; } to { opacity: 1; } }
@@ -42,7 +42,7 @@
 
 /* « Détails » / « Replier » (D2) : un vrai bouton, à largeur constante (les deux libellés occupent la même case). */
 .deplier-evt { flex: none; display: inline-flex; align-items: center; gap: 8px; min-block-size: 40px; padding: 0 12px; margin: 0; box-sizing: border-box;
-  background: var(--papier); color: var(--encre); border: 2px solid var(--encre); border-radius: 0; font: 600 .875rem/1.2 var(--sans); white-space: nowrap; cursor: pointer; position: relative; }
+  background: var(--papier); color: var(--encre); border: 2px solid var(--encre); border-radius: 0; font: 600 var(--c-3)/1.2 var(--sans); white-space: nowrap; cursor: pointer; position: relative; }
 .deplier-evt:hover, .deplier-evt[aria-expanded="true"] { background: var(--encre); color: var(--papier); }
 .deplier-evt:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
 .deplier-libelles { display: inline-grid; }
@@ -84,33 +84,44 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 @media (max-width: 640px) {
   .outils-evt .outil-lien { display: none; }
   .outil { inline-size: 36px; block-size: 40px; }
-  .deplier-evt { font-size: .8125rem; padding: 0 10px; gap: 6px; min-block-size: 36px; }
+  .deplier-evt { font-size: var(--c-4); padding: 0 10px; gap: 6px; min-block-size: 36px; }
 }
 
 /* ---------- Colonne des dates : date relative, « nouveau » ---------- */
-.evt .quand .relatif { display: block; margin-block-start: 6px; font: 400 .75rem/1.25 var(--sans); color: var(--gris); }
+.evt .quand .relatif { display: block; margin-block-start: 2px; font: 400 var(--c-4)/1.25 var(--sans); color: var(--gris); }  /* E7 : collée à l'heure */
+/* L9 (panel UX) : heure d'un autre fuseau que Paris. */
+.evt .quand .fuseau-evt { display: block; font: 400 var(--c-4)/1.25 var(--sans); color: var(--gris); }
 .evt .quand .relatif.urgent { color: var(--erreur); font-weight: 600; }
 .evt .quand .relatif.relatif-inscription { margin-block-start: 4px; font-weight: 400; }
 .evt .quand .pastille-nouveau { display: inline-block; margin-block-start: 6px; padding: 2px 6px; border: 1.5px solid var(--encre); color: var(--encre);
-  font: 700 .625rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+  font: 700 var(--c-4)/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
 @media (max-width: 640px) {
-  .js .evt .quand .relatif, .js .evt .quand .pastille-nouveau { font-size: .625rem; margin-block-start: 4px; }
+  .js .evt .quand .relatif, .js .evt .quand .pastille-nouveau { font-size: var(--c-4); margin-block-start: 4px; }
 }
 
 /* ---------- Survol d'un sujet de la colonne : ses fiches s'allument ---------- */
 #resultats .evt.surligne-sujet { background: color-mix(in srgb, var(--surligneur) 30%, var(--papier)); }
+/* C8 (panel UX) : le surligneur sombre, plus discret, se mêle à 55 % pour rester visible au survol d'un sujet. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #resultats .evt.surligne-sujet { background: color-mix(in srgb, var(--surligneur) 55%, var(--papier)); } }
+:root[data-theme="dark"] #resultats .evt.surligne-sujet { background: color-mix(in srgb, var(--surligneur) 55%, var(--papier)); }
 @media (prefers-reduced-motion: reduce) { #resultats .evt { transition: none; } }
 
 /* ---------- Colonne : trois groupes ---------- */
 .groupes-interets { display: flex; flex-direction: column; gap: 16px; }
 .groupe-interets[hidden] { display: none; }
 .groupe-titre { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 4px; padding: 0 8px;
-  font: 700 .6875rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
-.groupe-modifier { font: 600 .75rem/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: var(--gris); text-decoration: underline; text-underline-offset: 3px; }
+  font: 700 var(--c-4)/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
+/* L1 (panel UX) : la colonne des nombres dit une fois ce qu'elle compte. */
+.groupe-titre .groupe-unite { font-weight: 600; }
+.groupe-modifier { font: 600 var(--c-4)/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: var(--gris); text-decoration: underline; text-underline-offset: 3px; }
 .groupe-modifier:hover { color: var(--encre); }
 /* Cible de 44 px au doigt sans changer la ligne : la marge négative rend la hauteur ajoutée. */
 .groupe-modifier { display: inline-flex; align-items: center; padding-block: 15px; margin-block: -15px; padding-inline: 4px; margin-inline: -4px; }
 .groupe-domaine .nb-sujet { white-space: nowrap; }
+/* Panel UX : le nom du domaine était coupé à une lettre (« h… ») par la mention « aucun dans ton domaine » ; la mention passe
+   sous le nom quand les deux ne tiennent pas sur la ligne. */
+.groupe-domaine .filtres-liste a { flex-wrap: wrap; row-gap: 0; }
+.groupe-domaine .filtres-liste .lib { flex: 1 1 auto; }
 /* Sujet actif : souligné (plus d'aplat noir), un second clic montre tout. */
 .panneau .sujets-agenda a[aria-current="true"] { background: transparent; color: var(--encre); }
 .panneau .sujets-agenda a[aria-current="true"] .lib > span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -120,15 +131,15 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 /* Sujets sans événement : une seule ligne repliable ; dépliée, en petit et en gris, croix au survol. */
 .ligne-zero { display: block; }
 .sujets-zero > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 32px; padding: 4px 8px; box-sizing: border-box;
-  list-style: none; cursor: pointer; font: 600 .8125rem/1.25 var(--sans); color: var(--gris); }
+  list-style: none; cursor: pointer; font: 600 var(--c-4)/1.25 var(--sans); color: var(--gris); }
 .sujets-zero > summary::-webkit-details-marker { display: none; }
 .sujets-zero > summary:hover { background: var(--filet); color: var(--encre); }
 .sujets-zero > summary:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
 .sujets-zero .chevron-zero { inline-size: 14px; block-size: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; }
 .sujets-zero[open] .chevron-zero { transform: rotate(180deg); }
-.bulle-zero { margin: 4px 8px 8px; padding: 8px 10px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); font: 400 .75rem/1.4 var(--sans); color: var(--encre); max-inline-size: 36ch; }
+.bulle-zero { margin: 4px 8px 8px; padding: 8px 10px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); font: 400 var(--c-4)/1.4 var(--sans); color: var(--encre); max-inline-size: 36ch; }
 .bulle-zero a { font-weight: 600; }
-.liste-zero a { min-block-size: 26px; font-size: .8125rem; font-weight: 500; }
+.liste-zero a { min-block-size: 26px; font-size: var(--c-3); font-weight: 500; }
 .liste-zero a .lib, .liste-zero a .nb-sujet { color: var(--gris); }
 @media (hover: hover) {
   .liste-zero .btn-retirer { opacity: 0; }
@@ -144,7 +155,7 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 /* ---------- « Annuler » ---------- */
 .bandeau-annuler-flottant { position: fixed; z-index: 45; inset-block-end: max(16px, env(safe-area-inset-bottom)); inset-inline-start: 50%; translate: -50% 0;
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-inline-size: min(560px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 14px;
-  background: var(--carte); color: var(--encre); border: 2px solid var(--encre); border-inline-start-width: 6px; font: 600 .9375rem/1.3 var(--sans); }
+  background: var(--carte); color: var(--encre); border: 2px solid var(--encre); border-inline-start-width: 6px; font: 600 var(--c-3)/1.3 var(--sans); }
 .bandeau-annuler-flottant .bouton { margin: 0; min-block-size: 40px; }
 .bandeau-annuler .barre-ecarte-form .bouton { margin: 0; min-block-size: 40px; }
 
@@ -172,7 +183,7 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
 @media (max-width: 600px) { .barre-liste.collee { margin-inline: -16px; padding-inline: 16px; } }
 /* Raccourci « / » rappelé dans le champ, discret, seulement sur ordinateur. */
 .recherche-agenda .touche-raccourci { position: absolute; inset-inline-end: 10px; inset-block-start: 50%; translate: 0 -50%; display: grid; place-items: center;
-  inline-size: 22px; block-size: 22px; border: 1px solid var(--champ); color: var(--gris); font: 600 .75rem/1 var(--sans); pointer-events: none; }
+  inline-size: 22px; block-size: 22px; border: 1px solid var(--champ); color: var(--gris); font: 600 var(--c-4)/1 var(--sans); pointer-events: none; }
 .recherche-agenda input:focus ~ .touche-raccourci, .recherche-agenda input:not(:placeholder-shown) ~ .touche-raccourci { display: none; }
 @media (hover: none), (max-width: 1099px) { .recherche-agenda .touche-raccourci { display: none; } }
 
@@ -184,10 +195,10 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
 .dispositions button + button { border-inline-start: 0; }
 .dispositions button .ico { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
 .dispositions button:hover { color: var(--encre); background: var(--filet); }
-.dispositions button[aria-pressed="true"] { background: var(--encre); color: var(--papier); border-color: var(--encre); }
+.dispositions button[aria-pressed="true"] { background: var(--filet); color: var(--encre); border-color: var(--encre); }  /* C3 : l'aplat reste à l'onglet */
 .dispositions button:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; z-index: 1; }
 .dispositions button:hover::after, .dispositions button:focus-visible::after { content: attr(data-bulle); position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; white-space: nowrap;
-  padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 .75rem/1.2 var(--sans); pointer-events: none; z-index: 9; animation: bulle-apparait 160ms cubic-bezier(.3,0,.2,1) 350ms both; }
+  padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 var(--c-4)/1.2 var(--sans); pointer-events: none; z-index: 9; animation: bulle-apparait 160ms cubic-bezier(.3,0,.2,1) 350ms both; }
 @media (hover: none) { .dispositions button[data-bulle]::after { display: none; } }
 @media (max-width: 1099px) { .dispositions { margin-inline-start: auto; } }
 
@@ -195,16 +206,20 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
 /* Compacte : une ligne par fiche (date, type, titre, icônes, « Détails ») ; le reste s'ouvre avec la fiche. */
 #resultats[data-disposition="compacte"] .frise > .evt { grid-template-columns: 76px minmax(0, 1fr); column-gap: 16px; padding-block: 8px; align-items: center; }
 #resultats[data-disposition="compacte"] .evt .quand { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
-#resultats[data-disposition="compacte"] .evt .quand .jour { font-size: 1.25rem; line-height: 1; }
-#resultats[data-disposition="compacte"] .evt .quand .sem { font-size: .6875rem; }
+#resultats[data-disposition="compacte"] .evt .quand .jour { font-size: var(--c-2); line-height: 1; }
+#resultats[data-disposition="compacte"] .evt .quand .sem { font-size: var(--c-4); }
+/* E5 (panel UX) : en compacte, « DATE LIMITE D'ENVOI » ne s'empile plus : le sablier et le mot sur une ligne,
+   coupée au besoin ; la date entière reste lue par le texte caché de la fiche. */
+#resultats[data-disposition="compacte"] .evt .quand .sem-limite { flex-basis: 100%; max-inline-size: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; }
+#resultats[data-disposition="compacte"] .evt .quand .sem-limite .ico { vertical-align: -2px; margin-inline-end: 4px; }
 #resultats[data-disposition="compacte"] .evt .quand .heure, #resultats[data-disposition="compacte"] .evt .quand .relatif:not(.urgent) { display: none; }
-#resultats[data-disposition="compacte"] .evt .quand .relatif.urgent { flex-basis: 100%; margin: 2px 0 0; font-size: .625rem; }
+#resultats[data-disposition="compacte"] .evt .quand .relatif.urgent { flex-basis: 100%; margin: 2px 0 0; font-size: var(--c-4); }
 #resultats[data-disposition="compacte"] .evt .quand .relatif-inscription { display: none; }
-#resultats[data-disposition="compacte"] .evt .quand .pastille-nouveau { margin: 2px 0 0; padding: 1px 4px; font-size: .5625rem; }
+#resultats[data-disposition="compacte"] .evt .quand .pastille-nouveau { margin: 2px 0 0; padding: 1px 4px; font-size: var(--c-4); }
 #resultats[data-disposition="compacte"] .evt .quoi { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 0; }
 #resultats[data-disposition="compacte"] .evt .tete-evt { display: contents; }
 #resultats[data-disposition="compacte"] .evt .tete-evt > * { order: 1; }
-#resultats[data-disposition="compacte"] .evt .titre-evt { order: 2; flex: 1 1 0; min-inline-size: 0; font-size: 1rem; line-height: 1.3; }
+#resultats[data-disposition="compacte"] .evt .titre-evt { order: 2; flex: 1 1 0; min-inline-size: 0; font-size: var(--c-3); line-height: 1.3; }
 #resultats[data-disposition="compacte"] .evt .titre-texte { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #resultats[data-disposition="compacte"] .evt .outils-evt { order: 3; margin: 0; }
 #resultats[data-disposition="compacte"] .evt .deplier-evt { order: 4; }
@@ -218,38 +233,28 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
   #resultats[data-disposition="compacte"] .frise > .evt { grid-template-columns: 52px minmax(0, 1fr); column-gap: 10px; }
   #resultats[data-disposition="compacte"] .evt .type-evt, #resultats[data-disposition="compacte"] .evt:not(.deplie) .outils-evt { display: none; }
   #resultats[data-disposition="compacte"] .evt .titre-texte { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-  #resultats[data-disposition="compacte"] .evt .quand .jour { font-size: 1.125rem; }
+  #resultats[data-disposition="compacte"] .evt .quand .jour { font-size: var(--c-2); }
 }
 
 /* Planning par jour : un titre par jour, l'heure à gauche (public/interactions.js range chaque liste dans l'ordre du temps). */
 #resultats .frise > li.titre-jour { list-style: none; margin: 16px 0 0; padding: 8px 0 6px; border-block-end: 2px solid var(--encre);
-  font: 700 .875rem/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--encre); }
+  font: 700 var(--c-4)/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--encre); }
 #resultats[data-disposition="planning"] .frise > li.titre-jour + .evt { border-block-start: 0; }
 #resultats[data-disposition="planning"] .evt .quand .jour, #resultats[data-disposition="planning"] .evt .quand .sem:not(.sem-limite):not(.en-cours) { display: none; }
-#resultats[data-disposition="planning"] .evt .quand .heure { display: block; font: 700 1.125rem/1.15 var(--sans); white-space: normal; }
-#resultats[data-disposition="planning"] .evt .quand:not(:has(.heure))::before { content: var(--journee, "Journée"); display: block; font: 700 1rem/1.2 var(--sans); color: var(--gris); }
+#resultats[data-disposition="planning"] .evt .quand .heure { display: block; font: 700 var(--c-2)/1.15 var(--sans); white-space: normal; }
+#resultats[data-disposition="planning"] .evt .quand:not(:has(.heure))::before { content: var(--journee, "Journée"); display: block; font: 700 var(--c-3)/1.2 var(--sans); color: var(--gris); }
 #resultats[data-disposition="planning"] .evt .quand .relatif { display: none; }
-@media (max-width: 640px) { #resultats[data-disposition="planning"] .evt .quand .heure { font-size: .875rem; } }
+@media (max-width: 640px) { #resultats[data-disposition="planning"] .evt .quand .heure { font-size: var(--c-3); } }
 
-/* Grille : deux colonnes de fiches (une au téléphone). */
-@media (min-width: 701px) {
-  #resultats[data-disposition="grille"] .frise { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
-  #resultats[data-disposition="grille"] .frise > .evt { grid-template-columns: 64px minmax(0, 1fr); column-gap: 16px; }
-  #resultats[data-disposition="grille"] .evt .quand .jour { font-size: 2rem; }
-  #resultats[data-disposition="grille"] .evt .quoi h3.titre-evt { font-size: 1.125rem; }
-  #resultats[data-disposition="grille"] .evt .quoi { grid-template-columns: minmax(0, 1fr); }
-  #resultats[data-disposition="grille"] .evt .quoi > * { grid-column: 1 / -1; grid-row: auto; }
-  #resultats[data-disposition="grille"] .evt .avis { flex-wrap: wrap; max-inline-size: none; }
-  #resultats[data-disposition="grille"] .evt .avis button { flex: 1 1 auto; }
-}
 
 /* ---------- K2 : encart des villes de la liste ---------- */
 .encart-villes { margin-block: 0 16px; border: 2px solid var(--encre); }
-.encart-villes > summary { display: flex; align-items: center; gap: 16px; min-block-size: 48px; padding: 0 16px; cursor: pointer; list-style: none; font: 700 1rem/1.2 var(--sans); }
+.encart-villes > summary { display: flex; align-items: center; gap: 16px; min-block-size: 48px; padding: 0 16px; cursor: pointer; list-style: none; font: 700 var(--c-3)/1.2 var(--sans); }
 .encart-villes > summary::-webkit-details-marker { display: none; }
 .encart-villes > summary:hover { background: var(--filet); }
 .encart-villes > summary:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
 .encart-villes .encart-n { font-weight: 400; color: var(--gris); }
+@media (max-width: 640px) { .encart-villes .encart-v3, .encart-villes .encart-v-plus { display: none; } }
 .encart-villes .chevron-zero { margin-inline-start: auto; inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; }
 .encart-villes[open] .chevron-zero { transform: rotate(180deg); }
 .encart-corps { display: grid; gap: 12px; padding: 0 16px 16px; }
@@ -258,18 +263,18 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
 .encart-carte .maplibregl-ctrl-group { border-radius: 0; }
 .encart-puces { display: flex; flex-wrap: wrap; gap: 8px; }
 .k-puce { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 0 12px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre);
-  font: 600 .875rem/1.2 var(--sans); cursor: pointer; border-radius: 0; margin: 0; }
+  font: 600 var(--c-3)/1.2 var(--sans); cursor: pointer; border-radius: 0; margin: 0; }
 .k-puce:hover { background: var(--filet); }
 .k-puce[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
 .k-puce[aria-pressed="true"] .k-n-texte { color: inherit; }
 .k-puce:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
 .k-n-texte { font-weight: 400; color: var(--gris); font-variant-numeric: tabular-nums; }
-.encart-sejours { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .875rem; }
+.encart-sejours { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--c-3); }
 .encart-sejours li { display: flex; align-items: baseline; gap: 8px; }
 .encart-sejours .ico { inline-size: 14px; block-size: 14px; flex: none; translate: 0 2px; }
 .lien-ville { font: inherit; font-weight: 700; color: var(--encre); background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-block-size: 24px; }
 .k-ville { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre);
-  font: 700 .8125rem/1.1 var(--sans); cursor: pointer; white-space: nowrap; min-block-size: 30px; }
+  font: 700 var(--c-4)/1.1 var(--sans); cursor: pointer; white-space: nowrap; min-block-size: 30px; }
 .k-ville-n { display: inline-grid; place-items: center; min-inline-size: 22px; block-size: 22px; padding: 0 4px; background: var(--encre); color: var(--papier); }
 .k-ville.compacte { padding-inline-end: 3px; gap: 0; }
 .k-ville.compacte .k-ville-nom { display: none; }
@@ -309,4 +314,4 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
 
 /* P8-04 (passe 8, 02/12/2026) : sous une personne suivie à 0, la raison en petit (aucune intervention à venir, la dernière
    connue, ou hors de la liste). */
-.sujets-agenda .nom-zero-note { font-size: .8125rem; line-height: 1.35; color: var(--gris); padding: 0 .5rem .375rem 1.75rem; list-style: none; }
+.sujets-agenda .nom-zero-note { font-size: var(--c-4); line-height: 1.35; color: var(--gris); padding: 0 .5rem .375rem 1.75rem; list-style: none; }

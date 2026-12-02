@@ -6,7 +6,7 @@
 //  3. « Annuler » 6 s : bandeau commun (window.AuxAnnuler), et message du retrait d'un sujet.
 //  4. Raccourci « / » pour la recherche, sauf quand on écrit déjà dans un champ.
 //  5. Barre du haut collante, compacte une fois collée, cachée en descendant au téléphone, jamais collante sous 500 px.
-//  6. Disposition de la liste (confortable, compacte, planning par jour, grille), retenue dans le compte.
+//  6. Disposition de la liste (confortable, compacte, planning par jour), retenue dans le compte.
 //  7. Colonne : survol d'un sujet qui surligne ses fiches, nombres qui changent en douceur, sujets vides gardés ouverts.
 //  8. Retour à la même place (défilement, fiches dépliées) en revenant d'une annonce.
 //  9. K2 : encart repliable des villes de la liste (carte, un bouton par ville qui filtre, ligne « séjour »).

@@ -28,6 +28,8 @@ const enCours = !appel && !!e.date_fin && e.date_debut < ajd && e.date_fin >= aj
 // Pour un appel, la date mise en avant est la date limite d'envoi (la date du colloque n'est pas toujours connue).
 const quand = appel && e.date_limite ? e.date_limite : enCours ? e.date_fin! : e.prochaine;
 const { jour, mois } = jourMois(langue, quand);
+// L8 (panel UX, 02/12/2026) : le jour de la semaine avant le mois (« JEU. DÉC »), pour décider sans compter les jours.
+const jourSem = (() => { try { return new Intl.DateTimeFormat(langue, { weekday: 'short', timeZone: 'UTC' }).format(new Date(quand + 'T12:00:00Z')); } catch { return ''; } })();
 const annee = quand.slice(0, 4);
 const anneeAffichee = annee !== ajd.slice(0, 4);
 // Recommandation du test d'affichage : une fin égale au début (« 12:15 - 12:15 ») n'affiche que le début.
@@ -67,6 +69,10 @@ const finCal = appel && e.date_limite ? e.date_limite : seancesCal ? futures[0] 
 // Fuseau introuvable (États-Unis sans ville reconnue) : l'événement s'ajoute sur la journée, sans heure fausse.
 const fuseau = fuseauDe(e);
 const horaire = !appel && !!fuseau && hh(e.heure_debut);
+// L9 (panel UX, 02/12/2026) : l'heure collectée est celle du lieu. Hors du décalage de Paris, elle le dit (« heure de
+// Montréal ») ; fuseau inconnu, rien, pour ne jamais affirmer une heure fausse.
+const decalage = (tz: string) => { try { return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date(quand + 'T12:00:00Z')).find(x => x.type === 'timeZoneName')?.value ?? ''; } catch { return ''; } };
+const horsParis = !!fuseau && fuseau !== 'Europe/Paris' && decalage(fuseau) !== decalage('Europe/Paris');
 // P4-21 (passe 4, 02/12/2026) : le lieu d'un séminaire de la MSH (Lyon 7e) finissait par « Saint-Étienne » : la ville n'est
 // ajoutée que si le lieu n'en donne aucune (ni code postal, ni la ville elle-même), jamais par défaut.
 const lieuCal = e.en_ligne ? '' : lieuAgenda(e.lieu, e.ville);
@@ -114,7 +120,11 @@ const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge 
 const journee = e.type === 'colloque' && /journ[ée]e?s?\s+d[’']\s?[ée]tudes?/i.test(e.titre);
 const etiquette = revue ? t('etiq.revue') : journee ? t('fiche.etiq_journee') : t('etiq.' + e.type);
 // F19 : résumé long replié (fiche moins haute), coupé sur une fin de mot.
-const resume = e.resume;
+// L6 (panel UX, 02/12/2026) : un résumé court (moins de 25 mots) dont chaque mot est déjà dans le titre ou les intervenants
+// ne s'affiche pas (« Séminaire SYMETT avec Guillaume Genoud et Thomas Collombat » sous le même titre).
+const motsDe = (x: string) => normaliser(x).split(' ').filter(Boolean);
+const redit = (() => { const m = motsDe(e.resume ?? ''); if (!m.length || m.length >= 25) return false; const deja = new Set([...motsDe(e.titre), ...motsDe(e.intervenants ?? '')]); return m.every(x => deja.has(x) || x.length <= 3); })();
+const resume = redit ? '' : e.resume;
 const COURT = 220;
 let resumeDebut = resume, resumeSuite = '';
 if (resume.length > COURT + 80) {
@@ -203,6 +213,8 @@ const raisonVoisin = rubriqueVoisins ? (() => {
 // quand elle existe) ; dessous, seulement les sujets qui portent l'événement (les voisins seulement s'il n'y a qu'eux), sans
 // les raisons du jugement quand le classement a déjà dit pourquoi, et deux lignes au plus.
 const motsAffiches = (() => { const forts = raisonsMot.filter(r => !r.voisin); return forts.length ? forts : raisonsMot; })();
+const persAutres = raisonsPers.filter(r => r.libelle !== pPourquoi);
+const motsAutres = [...new Set(motsAffiches.map(r => r.libelle))].filter(l => l !== pPourquoi);
 const lignesTrouve = [...new Set(motsAffiches.filter(r => !(e.choix?.pourquoi && r.ou === 'juge')).map(r => ouTrouve(r)).filter(Boolean))].slice(0, 2);
 // Lot des micro-interactions (02/12/2026, choix de Nathan) ----------------------------------------------------------------
 // Retour « Plus comme ça » / « Pas pour moi » déjà donné, et événement arrivé depuis la visite d'avant : posés par la page.
@@ -233,8 +245,9 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     {appel && <span class="sem sem-limite" aria-hidden="true"><Fragment set:html={picto('date_limite')} />{t('agenda.appel_limite')}</span>}
     {enCours && <span class="sem en-cours" aria-hidden="true">{t('fiche.en_cours_jusqua')}</span>}
     <span class="jour" aria-hidden="true">{jour}</span>
-    <span class="sem" aria-hidden="true">{mois}{anneeAffichee && ` ${annee}`}</span>
+    <span class="sem" aria-hidden="true">{jourSem && <span class="sem-jour">{jourSem} </span>}{mois}{anneeAffichee && ` ${annee}`}</span>
     {heure && <span class="heure" aria-hidden="true">{heure}</span>}
+    {heure && horsParis && <span class="fuseau-evt">{e.ville ? t('ux.heure_de', { ville: villeLangue(e.ville.split(',')[0].trim(), langue, e.pays) }) : t('ux.heure_locale')}</span>}
     {relatif && <span class:list={['relatif', { urgent }]} title={urgent ? t('lot.inscription_titre') : undefined}>{relatif}</span>}
     {relatif && urgent && <span class="relatif relatif-inscription urgent">{t('lot.inscription')}</span>}
     {nouveau && <span class="pastille-nouveau">{t('lot.nouveau')}</span>}
@@ -242,7 +255,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
   <div class="quoi">
     <div class="tete-evt">
       <span class={`type-evt t-${revue ? 'appel' : e.type}`}>{etiquette}</span>
-      {langueEvt && <span class="langue-evt" title={nomLangueEvt ? t('fiche.langue_evt_nom', { langue: nomLangueEvt }) : t('fiche.langue_evt')}>{langueEvt}</span>}
+      {/* I7 (panel UX) : « EN » était lu « en » ; le code est caché aux lecteurs d'écran, qui lisent la langue en toutes lettres. */}
+      {langueEvt && <span class="langue-evt" title={nomLangueEvt ? t('fiche.langue_evt_nom', { langue: nomLangueEvt }) : t('fiche.langue_evt')}><span aria-hidden="true">{langueEvt}</span><span class="sr">{nomLangueEvt ? t('fiche.langue_evt_nom', { langue: nomLangueEvt }) : t('fiche.langue_evt')}</span></span>}
       <span class="marque-ecarte" hidden={!ecarte}>{t('fiche.ecarte_marque')}</span>
       {/* Passe 3 (P3-08) : un événement entré par le trajet exceptionnel le dit en tête de fiche, avec sa durée. */}
       {e.exceptionnel && e.zone !== 'loin' && !pourVisio && !appel && e.minutes != null && <span class="marque-exception"><Fragment set:html={picto('plus_loin')} />{(() => {
@@ -269,7 +283,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
             <li><a href={lienIcs} type="text/calendar">{t('fiche.ajouter_ics')}</a></li>
           </ul>
         </details>
-        {lien && <button type="button" class="outil outil-lien" data-copier-lien={lien} aria-label={t('lot.copier_label')} data-bulle={t('lot.copier')} data-copie={t('lot.copie')}><Fragment set:html={picto('lien')} /></button>}
+        {lien && <button type="button" class="outil outil-lien" tabindex="-1" data-copier-lien={lien} aria-label={t('lot.copier_label')} data-bulle={t('lot.copier')} data-copie={t('lot.copie')}><Fragment set:html={picto('lien')} /></button>}
       </div>
       <button type="button" class="deplier-evt" data-deplier aria-expanded="false" aria-controls={volets} aria-describedby={idTitre}>
         <span class="deplier-libelles"><span class="d-ferme">{t('lot.details')}</span><span class="d-ouvert">{t('lot.replier')}</span></span><Fragment set:html={picto('deplier', 'chevron-evt')} /></button>
@@ -292,7 +306,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       {heure && <li class="heure-m">{heure}</li>}
       {/* P4-16 (passe 4, 02/12/2026) : « En ligne » portait l'icône de lieu ; il prend celle de la visio. */}
       {lieu && !revue && <li><Fragment set:html={picto(e.en_ligne ? 'visio' : 'trajet')} />{lieu}</li>}
-      {trajet && <li><Fragment set:html={picto(e.zone === 'loin' || e.exceptionnel ? 'plus_loin' : 'trajet')} />{trajet}{e.exceptionnel && !pourVisio && `, ${t('agenda.exceptionnel')}`}</li>}
+      {/* L6 et I5 (panel UX) : le temps de trajet est déjà dans la puce ; il ne revient ici que sans puce. */}
+      {trajet && !pLieu && <li><Fragment set:html={picto(e.zone === 'loin' || e.exceptionnel ? 'plus_loin' : 'trajet')} />{trajet}{e.exceptionnel && !pourVisio && `, ${t('agenda.exceptionnel')}`}</li>}
       {futures.length > 1 && <li>{t('agenda.prochaine', { date: dateLongue(langue, futures[0]) })}, {t('agenda.seances', { n: futures.length, date: dateLongue(langue, futures[futures.length - 1]) })}</li>}
       {enCours && <li>{t('fiche.en_cours', { date: dateLongue(langue, e.date_fin!) })}</li>}
       {!enCours && futures.length <= 1 && e.date_fin && e.date_fin !== e.date_debut && !appel && <li>{t('agenda.jusqua', { date: dateLongue(langue, e.date_fin) })}</li>}
@@ -330,7 +345,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         <input type="hidden" name="retour" value={retour}><Fragment set:html={picto('intervenants', 'ico-qui')} />
         {lignesQui.map(l => <span class:list={['ligne-qui', { 'en-ligne': enLignes }]}>{l.map(m => m.nom ? (
           <span class="nom-et-suivre">{/* P7-09 (passe 7) : le nom lui-même se touche pour suivre (« le nom ne réagit pas », P10 ; « pas de bouton Suivre », P1, P4, P8) ; la pastille porte la silhouette des personnes suivies. */}<button type="submit" name="nom" value={m.nom} class="nom-suivre" aria-pressed={String(estSuivi(m.nom))}
-            aria-label={t('fiche.suivre_nom', { nom: casseNom(m.nom) })} data-nom={normaliser(m.nom)}><span class="nom-texte">{casseNom(m.texte)}</span><span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}><Fragment set:html={picto('personne')} /><span class="pastille-texte">{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></span></button></span>
+            aria-label={t('fiche.suivre_nom', { nom: casseNom(m.nom) })} data-nom={normaliser(m.nom)}><span class="nom-texte">{casseNom(m.texte)}</span><span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}><Fragment set:html={picto('ajouter', 'si-non') + picto('personne', 'si-oui')} /><span class="pastille-texte">{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></span></button></span>
         ) : casseNom(m.texte))}</span>)}
       </form>
     ) : <p class="qui"><Fragment set:html={picto('intervenants', 'ico-qui')} />{enLignes ? segmentsQui.map(s => <span class="ligne-qui en-ligne">{casseNom(s)}</span>) : casseNom(e.intervenants)}</p>)}
@@ -347,8 +362,9 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     ) : <p class="resume">{resume}</p>)}
     </div>
     <div class="volet" id={vid('pourquoi')}>
-    {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
-    {motsAffiches.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {[...new Set(motsAffiches.map(r => r.libelle))].map((l, i) => <>{i > 0 && ' ; '}<mark>{l}</mark></>)}</p>}
+    {/* L6 (panel UX) : le sujet ou la personne de l'étiquette jaune n'est pas répété ; restent les autres et la provenance. */}
+    {persAutres.length > 0 && <p class="pourquoi">{t('agenda.personne')} {persAutres.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
+    {motsAutres.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {motsAutres.map((l, i) => <>{i > 0 && ' ; '}<mark>{l}</mark></>)}</p>}
     {/* Passe 3 (P3-16) : une même phrase (« Proche de ce sujet par le sens… ») n'est écrite qu'une fois. */}
     {lignesTrouve.map(x => <p class="pourquoi trouve">{x}</p>)}
     {pont && <p class="pourquoi"><Fragment set:html={picto('pont', 'ico-texte')} />{t('agenda.pont', { discipline: nomDiscipline(t, pont.discipline!) })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
@@ -359,7 +375,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <button type="submit" name="valeur" value="interesse" class="interesse" aria-pressed={String(enregistre)} data-non={t('fiche.enregistrer')} data-oui={t('fiche.enregistre')}><Fragment set:html={picto('enregistrer')} /><span class="libelle-avis">{enregistre ? t('fiche.enregistre') : t('fiche.enregistrer')}</span></button>
       {/* Au téléphone, le calendrier garde sa place nommée dans la rangée (l'icône de la tête de fiche y est cachée). */}
       <details class="ajout-evt ajout-tel">
-        <summary class="bouton-avis" role="button" aria-expanded="false" aria-haspopup="true"><Fragment set:html={picto('ajouter_cal')} /><span class="libelle-avis"><span class="long">{appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}</span><span class="court">{t('fiche.ajouter_court')}</span></span></summary>
+        <summary class="bouton-avis" role="button" aria-expanded="false" aria-haspopup="true"><Fragment set:html={picto('ajouter_cal')} /><span class="libelle-avis"><span class="long">{appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}</span><span class="court" aria-hidden="true">{t('fiche.ajouter_court')}</span></span></summary>
         <ul class="ajout-evt-menu" role="list">
           {seancesCal && <li class="ajout-evt-note">{t('fiche.ajout_seances', { n: futures.length })}</li>}
           <li><a href={lienGoogle} target="_blank" rel="noopener">{t('service.google_agenda')}</a></li>

@@ -1,0 +1,21 @@
+{
+ "fiche.ajouter_court": "Add",
+ "fiche.suivre_court": "Follow",
+ "ux.heure_de": "{ville} local time",
+ "ux.heure_locale": "local time",
+ "ux.villes_autres_1": "and 1 more",
+ "ux.villes_autres_n": "and {n} more",
+ "ux.recherche_1": "Searching for 1 of your topics: results within 24 h.",
+ "ux.recherche_n": "Searching for {n} of your topics: results within 24 h.",
+ "ux.enregistres_0": "Saved",
+ "ux.ecartes_0": "Hidden",
+ "ux.nb_titre_1": "1 upcoming event in your list",
+ "ux.nb_titre_n": "{n} upcoming events in your list",
+ "ux.a_venir": "upcoming",
+ "ux.nb_agenda_1": "1 in your agenda",
+ "ux.nb_agenda_n": "{n} in your agenda",
+ "ux.nb_filtre_1": "1 with this filter",
+ "ux.nb_filtre_n": "{n} with this filter",
+ "ux.nb_recherche_1": "1 result",
+ "ux.nb_recherche_n": "{n} results"
+}

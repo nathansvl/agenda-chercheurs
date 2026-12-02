@@ -2,8 +2,8 @@ import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 
 // Disposition de la liste de l'agenda (lot des micro-interactions, 02/12/2026, migration 040) : confortable (défaut),
-// compacte, planning par jour, grille. Retenue dans le compte, pour la retrouver sur un autre appareil.
-const DISPOSITIONS = ['confortable', 'compacte', 'planning', 'grille'];
+// compacte, planning par jour (la grille est retirée le 02/12/2026). Retenue dans le compte, pour la retrouver sur un autre appareil.
+const DISPOSITIONS = ['confortable', 'compacte', 'planning'];
 export const POST: APIRoute = async (ctx) => {
   const user = ctx.locals.user;
   if (!user) return new Response(null, { status: 401 });

@@ -2,7 +2,9 @@
    Motion : transform et opacity seulement, cubic-bezier(.3,0,.2,1), rien quand l'appareil demande moins de mouvement. */
 
 /* F20 : titres rétablis (h1, h2 pour les mois, h3 pour les fiches), avec l'allure d'avant */
-.mois > h2.titre-mois { font: 700 .875rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--encre);
+/* T1 (panel UX) : les rubriques (« Dans les 7 prochains jours »…) prennent le style des mois : un repère en petites
+   capitales, plus un troisième niveau de titre. */
+.mois > h2.titre-mois, .mois > h2:not(.titre-bande) { font: 700 var(--c-4)/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--encre);
   margin: 0 0 8px; padding-block-end: 8px; border-block-end: 2px solid var(--encre); }
 .evt .quoi h3.titre-evt { font: 700 1.625rem/1.12 var(--sans); letter-spacing: -.015em; margin: 0; text-wrap: balance; max-inline-size: 40em; }  /* 02/12/2026 : longueur de lecture gardée dans la liste élargie */
 .evt.fort .quoi h3.titre-evt { font-size: 2rem; }
@@ -20,11 +22,11 @@ svg.externe { display: inline-block; inline-size: .55em; block-size: .55em; marg
 /* Tête de fiche : type et marque « Écarté » */
 .evt .tete-evt { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0; }
 .evt .tete-evt .type-evt { margin: 0; }
-.marque-ecarte { font: 700 .75rem/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; padding: 3px 7px;
+.marque-ecarte { font: 700 var(--c-4)/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; padding: 3px 7px;
   border: 2px solid var(--encre); color: var(--encre); }
 .evt.ecarte .quoi > .tete-evt { opacity: 1; }
-.marque-exception { font: 600 .8125rem/1.2 var(--sans); padding: 3px 7px; border: 2px dashed var(--encre); color: var(--encre); }
-.quand .en-cours { color: var(--t-seminaire); }
+.marque-exception { font: 600 var(--c-4)/1.2 var(--sans); padding: 6px 8px; border: 2px dashed var(--encre); color: var(--encre); }
+.quand .en-cours { color: var(--encre); font-weight: 600; }  /* C5 : le vert ne dit que « séminaire » */
 
 /* F19 et A03 : boutons d'avis de même largeur, jamais coupés ni sur deux lignes. Chacun garde au moins la largeur
    de son libellé (min-inline-size: max-content) : quand les trois ne tiennent pas, le dernier passe dessous en entier,
@@ -35,7 +37,7 @@ svg.externe { display: inline-block; inline-size: .55em; block-size: .55em; marg
 .evt .avis button:not(.pas_pour_moi)[aria-pressed="true"]::before { flex: none; }
 @media (max-width: 600px) {
   .evt .avis { gap: 6px; }
-  .evt .avis button { font-size: .8125rem; padding: 4px 8px; }
+  .evt .avis button { font-size: var(--c-4); padding: 4px 8px; }
   .evt .avis button:not(.pas_pour_moi)[aria-pressed="true"]::before { margin-inline-end: 5px; }
 }
 /* A03 : sur téléphone étroit, la date passe au-dessus du titre (sur une ligne) et la fiche prend toute la largeur. */
@@ -53,14 +55,17 @@ form.qui { margin: 0; font-weight: 600; line-height: 1.6; }
   text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 .nom-suivre:hover { text-decoration-style: solid; }
 .nom-suivre .nom-texte { text-decoration: inherit; }
-.nom-suivre .pastille .ico { inline-size: 12px; block-size: 12px; vertical-align: -1px; margin-inline-end: 4px; }
-.nom-suivre .pastille { display: inline-flex; align-items: center; margin-inline: 6px 0; padding: 2px 6px; font: 700 .75rem/1.2 var(--sans); white-space: nowrap;
-  letter-spacing: .06em; text-transform: uppercase; border: 1.5px solid var(--encre); vertical-align: 1px; text-decoration: none; }
-.nom-suivre[aria-pressed="true"] .pastille { background: var(--t-seminaire); border-color: var(--t-seminaire); color: var(--papier); }
+/* T6 et I6 (panel UX) : « Suivre » en bas de casse au corps du texte, avec le « + » de l'ajout ; « Suivi » garde la silhouette
+   et prend l'aplat d'encre de tous les boutons pressés (C5 : plus le vert du séminaire). */
+.nom-suivre .pastille .ico { inline-size: 1em; block-size: 1em; margin-inline-end: 4px; }
+.nom-suivre .pastille { display: inline-flex; align-items: center; margin-inline: 6px 0; padding: 2px 8px; font: 600 var(--c-3)/1.2 var(--sans); white-space: nowrap;
+  border: 1.5px solid var(--encre); vertical-align: 1px; text-decoration: none; }
+.nom-suivre[aria-pressed="true"] .pastille { background: var(--encre); border-color: var(--encre); color: var(--papier); }
+.nom-suivre[aria-pressed="true"] .pastille .si-non, .nom-suivre:not([aria-pressed="true"]) .pastille .si-oui { display: none; }
 
 /* F19 : résumé replié au-delà de quelques lignes */
 .resume-pli { display: grid; gap: 4px; }
-.resume-pli details > summary { cursor: pointer; font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; inline-size: max-content; }
+.resume-pli details > summary { cursor: pointer; font-size: var(--c-3); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; inline-size: max-content; }
 .resume-pli details[open] > summary { margin-block-end: 4px; }
 
 
@@ -151,7 +156,7 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .evt .quoi, .evt .acces li, .evt .resume { overflow-wrap: anywhere; }
 .nom-et-suivre { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .qui .nom-suivre { min-block-size: 44px; display: inline-flex; align-items: center; }
-.langue-evt { display: inline-block; margin-inline-start: 6px; padding: 1px 6px; border: 1.5px solid currentColor; font-size: .75rem; font-weight: 700; letter-spacing: .04em; }
+.langue-evt { display: inline-block; margin-inline-start: 6px; padding: 1px 6px; border: 1.5px solid currentColor; font-size: var(--c-4); font-weight: 700; letter-spacing: .04em; }
 .partager-evt { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; min-block-size: 44px; }
 
 /* Fiche compacte (30/11/2026, demandes de Nathan ; ETAT-DE-L-ART.md « Fiches compactes ») : date, titre, trois puces
@@ -171,7 +176,7 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .js .evt .volet.ouvert > :last-child { margin-block-end: 0; }
 .js .evt .avis { margin-block-start: 8px; flex-wrap: nowrap; }
 .js .evt .avis button { min-inline-size: 0; }
-.puce { display: inline-flex; align-items: center; gap: 6px; font: 600 .8125rem/1.2 var(--sans); min-block-size: 40px; padding: 6px 10px; margin: 0;
+.puce { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--c-3)/1.2 var(--sans); min-block-size: 40px; padding: 6px 10px; margin: 0;
   border: 0; border-radius: 0; background: var(--filet); color: var(--encre); cursor: pointer; max-inline-size: 100%; box-shadow: inset 0 -3px 0 transparent; }
 .puce > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .puce-pourquoi { background: var(--surligneur); color: var(--sur-surligneur); cursor: default; }
@@ -203,15 +208,20 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .js .barre-agenda.filtres-ouverts .choix-ligne, .js .barre-agenda.filtres-ouverts .filtre-type { order: 3; flex: 1 1 100%; }
 .js .avis-aide { display: none; }
 .js .mois[data-section-suivies]:has(> .vide), .js .mois:has(> h2 + p.vide) { display: none; }
-.js .message.recherche-themes { font-size: .875rem; padding: 8px 12px; }
-.js .nb-resultats { margin-block: 4px; font-size: .875rem; }
+/* E4 et L10 (panel UX) : le bandeau de recherche tient sur une ligne, sa croix sur l'axe droit de la liste. */
+.js .message.recherche-themes { font-size: var(--c-3); padding: 8px 12px; max-inline-size: none; max-width: none; margin-block: var(--e-4); display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
+.js .nb-resultats { margin-block: 4px; font-size: var(--c-3); }
 
 /* Ordinateur : même fiche, plus d'air. */
 @media (min-width: 641px) {
-  .js .frise > .evt { grid-template-columns: 96px minmax(0, 1fr); column-gap: 24px; padding-block: 20px; }
-  .js .evt .quand .jour { font-size: 2.75rem; }
-  .js .evt .quoi h3.titre-evt, .js .evt.fort .quoi h3.titre-evt { font-size: 1.375rem; }
-  .js .evt .puce { font-size: .875rem; }
+  /* E3 (panel UX) : les boutons d'une fiche sont plus près de leur texte que de la fiche suivante. */
+  .js .frise > .evt { grid-template-columns: 96px minmax(0, 1fr); column-gap: 24px; padding-block: 20px 28px; }
+  /* T2 : gros jour à 36 px, sous le double du titre. E6 : son haut sur celui de l'étiquette de type. */
+  .js .evt .quand .jour { font-size: var(--c-1); margin-block-end: 4px; }
+  .js .evt .quand { padding-block-start: 6px; }
+  .js #resultats[data-disposition="compacte"] .evt .quand, .js #resultats[data-disposition="planning"] .evt .quand { padding-block-start: 0; }
+  .js .evt .quoi h3.titre-evt, .js .evt.fort .quoi h3.titre-evt { font-size: var(--c-2); }
+  .js .evt .puce { font-size: var(--c-3); }
   .js .evt .volet.ouvert { max-inline-size: 72ch; }
   .js .evt .avis { max-inline-size: 520px; }
   .js .evt .avis button { flex: 1 1 0; }
@@ -226,7 +236,10 @@ details.question .qui-repond { margin: 8px 0 12px; }
    actions remontent sur la rangée des puces, ferrées à droite : les infos à gauche, les gestes à droite, une rangée de
    boutons de moins par fiche, et la largeur gagnée sert au lieu de laisser un vide à droite. Les volets dépliés passent
    dessous, sur toute la largeur (placement automatique après les trois premières rangées). */
-@media (min-width: 1400px) {
+/* Panel UX (T3, variante 16 px) : boutons à 16 px, la rangée des puces ne les reçoit qu'au-delà de 1500 px (à 1440, l'étiquette
+   du sujet était coupée). */
+@media (min-width: 1500px) {
+  .js .frise > .evt { padding-block-end: 20px; }
   .js .evt .quoi { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: center; }
   .js .evt .quoi > * { grid-column: 1 / -1; }
   .js .evt .quoi > .tete-evt { grid-row: 1; }
@@ -237,28 +250,33 @@ details.question .qui-repond { margin: 8px 0 12px; }
 }
 /* Téléphone : tout se resserre ; « Pas pour moi » se réduit à sa croix (le nom reste lu par les lecteurs d'écran). */
 @media (max-width: 640px) {
-  .js .frise > .evt { grid-template-columns: 50px minmax(0, 1fr); column-gap: 12px; row-gap: 0; padding-block: 14px; }
+  .js .frise > .evt { grid-template-columns: 50px minmax(0, 1fr); column-gap: 18px; row-gap: 0; padding-block: 16px 24px; }
+  /* Panel UX : au téléphone, les puces passent à la ligne plutôt que de couper l'étiquette du sujet ; la colonne des dates
+     coupe ses mentions aux mots (« dans 6 semaines »). */
+  .js .evt .puces { flex-wrap: wrap; }
+  .js .evt .quand .relatif, .js .evt .quand .fuseau-evt { white-space: normal; overflow-wrap: anywhere; }
+  .js .evt .quand .jour { margin-block-end: 4px; }
+  .js .evt .avis { margin-block-start: 4px; }
   .js .evt .quand { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-  .js .evt .quand .jour { font-size: 1.75rem; }
-  .js .evt .quand .sem, .js .evt .quand .heure { font-size: .6875rem; white-space: normal; }
+  .js .evt .quand .jour { font-size: var(--c-1); }
+  .js .evt .quand .sem, .js .evt .quand .heure { font-size: var(--c-4); white-space: normal; }
   .js .evt .quand .heure { display: block; font-weight: 700; margin-block-start: 4px; }   /* l'heure reste à l'œil, sous la date */
-  .js .evt .quoi h3.titre-evt, .js .evt.fort .quoi h3.titre-evt { font-size: 1.0625rem; line-height: 1.2; }
-  .js .evt .tete-evt .type-evt { font-size: .625rem; padding: 2px 5px; }
-  .js .evt .avis button { min-height: 40px; font-size: .75rem; padding: 3px 6px; }
+  .js .evt .quoi h3.titre-evt, .js .evt.fort .quoi h3.titre-evt { font-size: var(--c-2); line-height: 1.2; }
+  .js .evt .tete-evt .type-evt { font-size: var(--c-4); padding: 3px 6px; }
+  .js .evt .avis button { min-height: 40px; font-size: var(--c-4); padding: 3px 8px; }
   /* Tests à l'aveugle du 01/12/2026 (T4) : l'œil fermé seul se touchait « au hasard » ; il garde son mot, « Masquer ». */
   .js .evt .avis button.pas_pour_moi { flex: 0 1 auto; padding: 3px 8px; }
   .js main h1 { font-size: 1.75rem; margin-block-end: 12px; }
   .js .vues-nav .vues { display: flex; gap: 4px; }
   .js .vues-nav .vues li { flex: 1 1 auto; }
-  .js .vues-nav .vues a { inline-size: 100%; justify-content: center; font-size: .8125rem; padding: 8px 6px; min-block-size: 40px; }
-  .js #resultats .mois > h2:not(.titre-mois) { font-size: 1.375rem; }
+  .js .vues-nav .vues a { inline-size: 100%; justify-content: center; font-size: var(--c-3); padding: 8px 6px; min-block-size: 40px; }
 }
 
 
 /* Actions d'une fiche (30/11/2026) : signet, ajout à son agenda (menu Google, Outlook, .ics), œil fermé pour masquer. */
 .evt .avis .ajout-evt { position: relative; flex: 1 1 0; min-inline-size: max-content; display: flex; }
 .evt .avis .ajout-evt > summary { list-style: none; cursor: pointer; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  white-space: nowrap; min-height: 44px; padding: 4px 10px; border: 2px solid var(--encre); font: 600 .875rem/1.15 var(--sans); color: var(--encre); background: var(--papier); }
+  white-space: nowrap; min-height: 44px; padding: 4px 10px; border: 2px solid var(--encre); font: 600 var(--c-3)/1.15 var(--sans); color: var(--encre); background: var(--papier); }
 .evt .avis .ajout-evt > summary::-webkit-details-marker { display: none; }
 .evt .avis .ajout-evt > summary .ico { inline-size: 16px; block-size: 16px; }
 .evt .avis .ajout-evt[open] > summary { box-shadow: inset 0 -3px 0 var(--encre); }
@@ -268,9 +286,11 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .ajout-evt-menu a { display: block; padding: 10px 14px; min-block-size: 44px; box-sizing: border-box; color: var(--encre); text-decoration: none; font-weight: 600; white-space: nowrap; }
 .ajout-evt-menu a:hover, .ajout-evt-menu a:focus-visible { background: var(--filet); }
 @media (max-width: 640px) {
-  .js .evt .avis .ajout-evt { min-inline-size: 0; }
-  .js .evt .avis .ajout-evt > summary { min-height: 40px; font-size: .75rem; padding: 3px 6px; }
-  .js .evt .avis .ajout-evt .long { display: none; }
+  /* I4 (panel UX) : le bouton garde la largeur de son libellé, il ne touche plus « Masquer ». I2 : le libellé long reste
+     lu par les lecteurs d'écran, « Ajouter » se voit. */
+  .js .evt .avis .ajout-evt { min-inline-size: max-content; }
+  .js .evt .avis .ajout-evt > summary { min-height: 40px; font-size: var(--c-4); padding: 3px 8px; }
+  .js .evt .avis .ajout-evt .long { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .js .evt .avis .ajout-evt .court { display: inline; }
   .ajout-evt-menu { inset-inline-start: auto; inset-inline-end: 0; }
 }
@@ -309,20 +329,20 @@ html:not(.js) .titre-deplier .plus { display: none; }
 .bascule-loin a[aria-checked="true"] .case::after { content: ""; position: absolute; inset-inline-start: 5px; inset-block-start: 1px; inline-size: 5px; block-size: 10px;
   border: solid var(--papier); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .bascule-loin a:hover span:not(.case):not(.nb-sujet) { text-decoration: underline; text-underline-offset: 4px; }
-.section-loin .sous-cercle { font: 700 1rem/1.3 var(--sans); margin: 16px 0 4px; text-transform: none; }
+.section-loin .sous-cercle { font: 700 var(--c-3)/1.3 var(--sans); margin: 16px 0 4px; text-transform: none; }
 
 /* Tests à l'aveugle du 01/12/2026 : où le sujet a été trouvé (passage du résumé ou mots-clés de l'annonce). */
 .pourquoi.trouve { color: var(--gris); margin-block-start: 4px; }
 
 /* Séminaire en plusieurs séances : ce que reçoit chaque calendrier (tests à l'aveugle du 01/12/2026, T1). */
-.ajout-evt-menu .ajout-evt-note { padding: 8px 14px 6px; min-inline-size: 240px; max-inline-size: 300px; font: 400 .8125rem/1.35 var(--sans); color: var(--gris); white-space: normal; }
+.ajout-evt-menu .ajout-evt-note { padding: 8px 14px 6px; min-inline-size: 240px; max-inline-size: 300px; font: 400 var(--c-4)/1.35 var(--sans); color: var(--gris); white-space: normal; }
 /* T4 : le bouton « Haut de page » ne recouvre plus les boutons de la dernière fiche. */
 @media (max-width: 640px) { #resultats { padding-block-end: 72px; } }
 
 /* 02/12/2026 (Nathan : « le libellé jaune… ressemble à un bouton et quand on clique une ligne blanche s'affiche dessous ») :
    l'étiquette du sujet ou de la personne est une étiquette, pas un bouton : plus basse, plus petite, sans curseur de lien,
    jamais de trait ni de changement au survol ou au clic (avis.js ne cible plus que button.puce). */
-.js .evt .puce.puce-pourquoi { min-block-size: 0; padding: 4px 8px; font-size: .75rem; align-self: center; cursor: default; box-shadow: none; user-select: text; }
+.js .evt .puce.puce-pourquoi { min-block-size: 0; padding: 4px 8px; font-size: var(--c-4); align-self: center; cursor: default; box-shadow: none; user-select: text; }
 .js .evt .puce.puce-pourquoi .ico { inline-size: 14px; block-size: 14px; }
 /* 02/12/2026 : pictos J1 dans la fiche (src/lib/pictos.ts). */
 .evt .quand .sem-limite { display: inline-flex; align-items: center; gap: 8px; }
@@ -337,7 +357,7 @@ html:not(.js) .titre-deplier .plus { display: none; }
 /* P4-18 (passe 4, 02/12/2026) : à 390 px, « DATE LIMITE D'ENVOI » (icône et texte sur une ligne dans une colonne de 50 px)
    débordait sur le « + » du titre (« D'ENVO »). L'icône passe au-dessus et le libellé a sa propre ligne, coupé aux mots. */
 @media (max-width: 640px) {
-  .js .evt .quand .sem-limite { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; max-inline-size: 100%; overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
+  .js .evt .quand .sem-limite { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-block-end: 4px; max-inline-size: 100%; overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
   .js .evt .quand { min-inline-size: 0; }
 }
 /* P4-21 (passe 4, 02/12/2026) : le bouton « haut de page », fixé en bas à droite, recouvrait l'entrée .ics du menu « Ajouter à
@@ -345,4 +365,4 @@ html:not(.js) .titre-deplier .plus { display: none; }
 body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: none; }
 /* P5-18 (passe 5) : à 390 px, « Enregistr » et « ettre dans mon agenda » se chevauchaient dans les masqués : sous 420 px,
    les boutons d'une fiche passent à la ligne au lieu d'être tronqués. */
-@media (max-width: 420px) { .js .evt .avis { flex-wrap: wrap; } }
+@media (max-width: 420px) { .js .evt .avis { flex-wrap: wrap; } .js .evt .avis button { min-inline-size: max-content; } }  /* I4 : aucun bouton écrasé à 320 px */
