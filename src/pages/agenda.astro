@@ -846,7 +846,9 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   .evt.evt-voisin .quoi h3.titre-evt { font-size: 1.3125rem; }
   .raison-voisin { color: var(--gris); font-size: .875rem; line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; }
   /* Tri A2 (02/12/2026) : titres des deux bandes, un cran au-dessus des rubriques (semaine, mois), sans rien replier. */
-  #resultats h2.titre-bande { font: 800 1.5rem/1.2 var(--sans); margin: 8px 0 4px; padding-block-end: 6px; border-block-end: 2px solid var(--encre); }
+  #resultats h2.titre-bande, .js #resultats .mois > h2.titre-bande:not(.titre-mois) { font: 800 2.25rem/1.1 var(--sans); letter-spacing: -.01em; margin: 8px 0 12px; padding-block-end: 8px; border-block-end: 4px solid var(--encre); }
+  @media (max-width: 700px) { #resultats h2.titre-bande, .js #resultats .mois > h2.titre-bande:not(.titre-mois) { font-size: 1.75rem; } }
+  #resultats .section-voisins { margin-block-start: 48px; }
   .section-voisins > h2.titre-bande { margin-block-start: 0; }
   .pourquoi-toi { font-size: .9375rem; line-height: 1.4; margin: 4px 0 0; max-inline-size: 72ch; }
   .pourquoi-toi b { font-weight: 700; }
