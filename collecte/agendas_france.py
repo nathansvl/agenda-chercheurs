@@ -151,6 +151,36 @@ def _ville(lieu):
     return ''
 
 
+INTERV_TITRE = re.compile(r'(?i)^\s*(intervenant|intervenante|intervenant\W?e?s?|intervenants?|intervenantes?|intervenant·e·s|orat(eur|rice)s?|conférencier|conférencière|conférenciers?|invité\W?e?s?)\s*:?\s*$')
+
+
+def ametys_complements(h):
+    """Fiche Ametys (UJM et autres universités) : sous-titre (« content-subtitle »), intervenants du bloc « Intervenant »
+    (noms en gras et rattachement) et titre de l'exposé quand il est cité entre guillemets dans ce bloc. Des faits seulement.
+    Renvoie (sous_titre, intervenants, expose), chaînes vides si absents."""
+    net = lambda x: re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', x))).strip(' ,;:-')
+    st = re.search(r'(?is)class="content-subtitle"[^>]*>(.*?)</span>', h)
+    sous = net(st.group(1)) if st else ''
+    if not (3 < len(sous) < 200): sous = ''
+    interv, expose = '', ''
+    for m in re.finditer(r'(?is)<h[2-5][^>]*>(.*?)</h[2-5]>', h):
+        if not INTERV_TITRE.match(net(m.group(1))): continue
+        suite = h[m.end():]
+        fin = re.search(r'(?is)<h[1-5][\s>]|class="content-richtext-end"|class="contact"', suite)
+        bloc = suite[:fin.start() if fin else 3000][:4000]
+        # Un intervenant par paragraphe qui commence en gras : « Nom, rattachement », jusqu'au premier saut de ligne.
+        noms = []
+        for p in re.findall(r'(?is)<p[^>]*>\s*(<strong>.*?)</p>', bloc):
+            x = net(re.split(r'(?i)<br\s*/?>', p)[0])
+            if re.search(r'(?i)connexion|lien |mot de passe|réunion|inscription|programme|résumé|entrée libre', x): break
+            if 3 < len(x) < 250: noms.append(x)
+        interv = ' ; '.join(noms)[:300]
+        cite = re.search(r'(?is)(?:intitulée?s?|sur le thème|portant sur|titre)\s*:?\s*(?:"|«|“)\s*(.{12,220}?)\s*(?:"|»|”)', html.unescape(bloc))
+        if cite: expose = net(cite.group(1))
+        break
+    return sous, interv, expose
+
+
 def lire_fiche(h, url, fuseau):
     """Un événement lu dans une fiche (dict au format du connecteur), ou None si la page n'a pas de date reconnaissable."""
     # Plusieurs <h1> possibles (SPIP en cache un tronqué « (…) » pour la synthèse vocale) : le premier entier, sinon le premier.
@@ -198,6 +228,9 @@ def lire_fiche(h, url, fuseau):
                 'hybride': 'MixedEventAttendanceMode' in mode}
     # 2. hCalendar (Ametys et autres)
     m = re.search(r'(?is)class="dtstart"[^>]*>\s*<span[^>]*title="([^"]+)"', h) or re.search(r'(?is)class="dtstart"[^>]*(?:title|datetime)="([^"]+)"', h)
+    # 02/12/2026 (P7-05) : une page qui porte plusieurs dates hCalendar est une liste d'événements (« Actualités 2026-2027 »
+    # du CERCRID), pas une fiche ; elle donnait un double du premier événement sous l'adresse de la liste.
+    if m and len(re.findall(r'class="dtstart"', h)) > 2: return None
     if m:
         d1, _ = _iso(m.group(1), fuseau)
         m2 = re.search(r'(?is)class="dtend"[^>]*>\s*<span[^>]*title="([^"]+)"', h) or re.search(r'(?is)class="dtend"[^>]*(?:title|datetime)="([^"]+)"', h)
@@ -214,8 +247,14 @@ def lire_fiche(h, url, fuseau):
             lieu = _texte(place.group(1)).strip(' |').replace(' | ', ', ')[:200] if place else ''
             summ = re.search(r'(?is)class="[^"]*\bsummary\b[^"]*"[^>]*>(.*?)</', h)
             titre = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', summ.group(1)))).strip() if summ else (titre_h1 or titre_og)
-            return {'uid': url, 'titre': titre, 'debut': debut, 'fin': fin, 'journee': journee, 'url': url,
-                    'lieu': lieu, 'ville_lieu': _ville(lieu), 'description': '', 'texte': bloc_t}
+            # 02/12/2026 (passe 7, P7-05) : le sous-titre d'Ametys (« content-subtitle ») et le bloc « Intervenant » sont des faits
+            # que la fiche ne reprenait pas : « Digital Tuesdays » (CERCRID) arrivait sans rien qui dise son sujet, alors que
+            # la page dit « Rencontre avec les jeunes chercheurs en droit du numérique » et nomme l'intervenant et sa thèse.
+            sous, interv, expose = ametys_complements(h)
+            if sous and sous.lower() not in titre.lower(): titre = f'{titre} : {sous[0].lower() + sous[1:] if sous[:2].istitle() else sous}'
+            if expose and expose.lower() not in titre.lower(): titre = f'{titre}. « {expose} »'
+            return {'uid': url, 'titre': titre[:300], 'debut': debut, 'fin': fin, 'journee': journee, 'url': url,
+                    'lieu': lieu, 'ville_lieu': _ville(lieu), 'description': '', 'texte': bloc_t, 'intervenants': interv}
     # 3. date écrite en français près du titre
     corps = h[h.find('<body'):] if '<body' in h else h
     texte = _texte(corps)
