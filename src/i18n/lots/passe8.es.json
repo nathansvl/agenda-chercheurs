@@ -1,0 +1,21 @@
+{
+ "p8.labos": "Tu laboratorio o tu institución",
+ "p8.labos_aide": "Opcional. Sus seminarios pasan delante, a igual interés. Hasta 3.",
+ "p8.postes": "Tu puesto",
+ "p8.postes_aide": "Opcional. Orienta los tipos de eventos propuestos (jornadas doctorales, congresos…). Hasta 3.",
+ "p8.ajouter_ligne": "+ Añadir",
+ "p8.retirer": "Quitar {x}",
+ "p8.libre": "Guardar «{x}» tal cual",
+ "p8.cherche": "Buscando…",
+ "p8.aucun": "Sin resultados: lo que escribas se guardará tal cual.",
+ "p8.placeholder_labo": "Sigla o nombre (CERCRID, Université Jean Monnet…)",
+ "p8.placeholder_poste": "Doctoranda, profesor, posdoc…",
+ "p8.invite_labo": "Añade tu laboratorio para ver primero sus seminarios.",
+ "p8.nom_hors_liste": "{n} próximos, fuera de tu lista (trayecto o filtros).",
+ "p8.nom_derniere": "Ninguna intervención próxima. Última conocida: {x}.",
+ "p8.nom_aucune": "Ninguna intervención conocida por ahora: la agenda la busca en cada recogida.",
+ "p8.loin_afficher_1": "Mostrar también el evento para ti a más de {h} de trayecto",
+ "p8.loin_afficher_n": "Mostrar también los {n} eventos para ti a más de {h} de trayecto",
+ "p8.loin_masquer": "Dejar de mostrar los {n} eventos a más de {h} de trayecto",
+ "p8.masquer_enregistre": "Este evento está en tus guardados. Ocultarlo también lo quita de tus guardados. ¿Ocultarlo de todos modos?"
+}

@@ -1,0 +1,21 @@
+{
+ "p8.labos": "Your lab or institution",
+ "p8.labos_aide": "Optional. Its seminars come first, at equal interest. Up to 3.",
+ "p8.postes": "Your position",
+ "p8.postes_aide": "Optional. It steers the kinds of events suggested (doctoral days, conferences…). Up to 3.",
+ "p8.ajouter_ligne": "+ Add",
+ "p8.retirer": "Remove {x}",
+ "p8.libre": "Keep “{x}” as typed",
+ "p8.cherche": "Searching…",
+ "p8.aucun": "Nothing found: what you type will be kept as is.",
+ "p8.placeholder_labo": "Acronym or name (CERCRID, Université Jean Monnet…)",
+ "p8.placeholder_poste": "PhD student, lecturer, postdoc…",
+ "p8.invite_labo": "Add your lab to see its seminars first.",
+ "p8.nom_hors_liste": "{n} upcoming, outside your list (travel or filters).",
+ "p8.nom_derniere": "No upcoming talk. Last known: {x}.",
+ "p8.nom_aucune": "No talk known yet: the agenda looks for one at every collection.",
+ "p8.loin_afficher_1": "Also show the event for you more than {h} away",
+ "p8.loin_afficher_n": "Also show the {n} events for you more than {h} away",
+ "p8.loin_masquer": "Stop showing the {n} events more than {h} away",
+ "p8.masquer_enregistre": "This event is in your saved events. Hiding it also removes it from your saved events. Hide it anyway?"
+}

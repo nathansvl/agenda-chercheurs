@@ -1,5 +1,5 @@
 {
-  "classement.inscription": "Cosa va ad Anthropic, l'azienda dell'IA Claude: per ordinare la tua agenda, il tuo profilo (discipline, temi, città di partenza, tempo di viaggio, persone che segui, lingua), mai il tuo nome né il tuo indirizzo email; i tuoi temi da soli, per trovarne sinonimi e traduzioni; e le pagine pubbliche degli eventi. I dati inviati all'API di Anthropic non vengono usati per addestrare i suoi modelli.",
+  "classement.inscription": "Cosa va ad Anthropic, l'azienda dell'IA Claude: per ordinare la tua agenda, il tuo profilo (discipline, temi, città di partenza, tempo di viaggio, persone che segui, lingua, e il tuo laboratorio e il tuo ruolo se li indichi), mai il tuo nome né il tuo indirizzo email; i tuoi temi da soli, per trovarne sinonimi e traduzioni; e le pagine pubbliche degli eventi. I dati inviati all'API di Anthropic non vengono usati per addestrare i suoi modelli.",
   "classement.en_savoir_plus": "Per saperne di più",
   "agenda.bande_coeur": "Al centro dei tuoi temi",
   "fiche.pourquoi_toi": "Perché per te:"

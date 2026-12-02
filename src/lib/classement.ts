@@ -8,7 +8,10 @@
 import crypto from 'node:crypto';
 import type { Profil } from './profil';
 import { distanceKm } from './lieux';
-import { classerA2, A2, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, type Donnees, type Sujet, type Trie } from './tri';
+import { classerA2, A2, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, normaliser, type Donnees, type Sujet, type Trie } from './tri';
+import { rechercher } from './recherche';
+import { rapprocheur } from './labo';
+import { libellePoste, preferencesPostes } from './poste';
 
 export const MODELE_CLASSEMENT = 'claude-opus-5-5';
 export const PRESELECTION_MAX = 300;
@@ -26,7 +29,10 @@ export type Classement = { cree_le: string; empreinte: string; items: ChoixOpus[
  *  filtré quitte la liste, un type rajouté revient par A2 sous les choix), et les changer faisait refondre toute la liste
  *  jusqu'au classement suivant. Un classement fait avec l'ancienne empreinte (empreinteProfilV1) reste à jour. */
 export function empreinteProfil(p: Profil) {
-  const t = JSON.stringify(['v2', p.discipline, [...p.mots].sort(), p.depart_libelle, p.transport, p.temps_max_min, p.temps_exception_min, [...p.suivies].sort(), p.langue]);
+  // P8-03 : laboratoire et poste comptent seulement quand ils sont remplis (un profil sans eux garde son empreinte, donc
+  // son classement : rien n'est reclassé ni payé pour les comptes qui ne les renseignent pas).
+  const lp = (p.labos?.length || p.postes?.length) ? [(p.labos ?? []).map(l => l.id ?? l.libelle).sort(), [...(p.postes ?? [])].sort()] : [];
+  const t = JSON.stringify(['v2', p.discipline, [...p.mots].sort(), p.depart_libelle, p.transport, p.temps_max_min, p.temps_exception_min, [...p.suivies].sort(), p.langue, ...lp]);
   return crypto.createHash('sha1').update(t).digest('hex').slice(0, 16);
 }
 export function empreinteProfilV1(p: Profil) {
@@ -86,8 +92,83 @@ export function preselectionner(d: Donnees, p: Profil, sujets: Sujet[], max = PR
     }
     locaux = proches.sort((a, b) => b[1] - a[1]).slice(0, 50).map(x => x[0]);
   }
-  const dejaLocal = new Set(locaux);
-  return [...garde, ...locaux, ...reste.filter(id => !dejaLocal.has(id))].slice(0, max).map(id => parId.get(id) ?? trieBrut(d, p, evs.get(id)!));
+  // P8-01 (passe 8, 02/12/2026) : des événements qui disent le sujet mot pour mot n'arrivaient pas jusqu'à Opus (« histoire
+  // de la domestication » à 0 alors que la recherche « domestication » en trouve ; le séminaire de Strasbourg sur le
+  // salariat des plateformes pour une doctorante qui en fait sa thèse). Chaque sujet passe aussi par la recherche libre de
+  // la page (racines, sans accents : src/lib/recherche.ts), et ce qu'elle trouve dans le trajet est réservé comme les
+  // événements sur place. Voir sujetsRecherche et reserveRecherche.
+  const reserve = reserveRecherche(d, p, sujets, valable, new Set([...garde, ...locaux]));
+  // P8-03 : les événements de son laboratoire ou de son établissement (rapprochés par le site, le sigle ou le nom ; voir
+  // src/lib/labo.ts) ont jusqu'à 30 places, dans le trajet ou non, rangés par la proximité de sens avec ses sujets. Opus
+  // juge : un séminaire de son laboratoire sans rapport avec ses sujets n'a pas à passer en tête.
+  const rap = rapprocheur(p.labos);
+  let labo: string[] = [];
+  if (rap) {
+    const pris = new Set([...garde, ...reserve, ...locaux]);
+    const l: [string, number][] = [];
+    for (const x of d.prep) {
+      const e = x.e;
+      if (pris.has(e.id) || !valable(e.id) || !rap(e)) continue;
+      if (p.types?.length && !p.types.includes(e.type)) continue;
+      let mieux = -1;
+      for (const s of sujets) { const sim = similarite(s.vec, x); if (sim != null && sim > mieux) mieux = sim; }
+      l.push([e.id, mieux + (rap(e) === 'labo' ? 1 : 0)]);
+    }
+    labo = l.sort((a, b) => b[1] - a[1]).slice(0, 30).map(x => x[0]);
+  }
+  const dejaReserve = new Set([...locaux, ...reserve, ...labo]);
+  return [...garde, ...labo, ...reserve.filter(id => !labo.includes(id)), ...locaux.filter(id => !reserve.includes(id) && !labo.includes(id)), ...reste.filter(id => !dejaReserve.has(id))].slice(0, max).map(id => parId.get(id) ?? trieBrut(d, p, evs.get(id)!));
+}
+
+/** Petits mots d'un sujet qui ne disent rien seuls. */
+const VIDES_SUJET = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et', 'en', 'a', 'au', 'aux', 'un', 'une', 'sur', 'pour', 'the', 'of', 'and', 'in']);
+/** Recherches lancées pour un sujet : le sujet tel quel ; s'il est fait de plusieurs mots dont certains ne font que
+ *  redire la discipline déclarée (« histoire de la domestication » pour une historienne, « droit de la chasse » pour un
+ *  juriste), le sujet sans ces mots aussi, mais seulement quand le sujet entier trouve peu (moins de 5 événements). */
+export function sujetsRecherche(mot: string, discipline: string, trouves: number): string[] {
+  const res = [mot];
+  if (trouves >= 5) return res;
+  const disc = new Set(normaliser(discipline).split(' ').filter(m => m.length > 2).map(m => m.replace(/s$/, '')));
+  const mots = normaliser(mot).split(' ').filter(m => m && !VIDES_SUJET.has(m));
+  const reste = mots.filter(m => !disc.has(m.replace(/s$/, '')));
+  if (reste.length && reste.length < mots.length) res.push(reste.join(' '));
+  return res;
+}
+/** Plafond de la réserve de la recherche par sujet, et par sujet (un sujet très large, « travail », ne prend pas tout). */
+export const RESERVE_RECHERCHE_MAX = 90, RESERVE_PAR_SUJET = 25;
+/** P8-01 : événements trouvés par la recherche libre de chaque sujet (pas les domaines), dans le trajet accepté
+ *  (trajet exceptionnel compris, ou en ligne, ou visio) ; au-delà, seulement si le sujet est écrit en entier dans le titre
+ *  (la consigne laisse Opus prendre un lointain au cœur des sujets). Sujet par sujet, à tour de rôle, dans l'ordre de la
+ *  recherche (expression dans le titre d'abord, disciplines du profil, puis date). */
+export function reserveRecherche(d: Donnees, p: Profil, sujets: Sujet[], valable: (id: string) => boolean, exclus: Set<string>): string[] {
+  const listes: string[][] = [];
+  for (const s of sujets) {
+    if (s.domaine) continue;
+    const l: string[] = [];
+    const total = rechercher(d, p, s.mot, {}, 200);
+    const requetes = sujetsRecherche(s.mot, p.discipline, total.length);
+    const vus = new Set<string>();
+    for (const q of requetes) {
+      const r = q === s.mot ? total : rechercher(d, p, q, {}, 200);
+      const qn = ' ' + normaliser(q) + ' ';
+      for (const e of r) {
+        if (vus.has(e.id) || exclus.has(e.id) || !valable(e.id)) continue;
+        vus.add(e.id);
+        if (p.types?.length && !p.types.includes(e.type)) continue;
+        const accessible = e.en_ligne || (p.format !== 'sur_place' && e.visio === true) || (e.minutes != null && (e.minutesMax ?? e.minutes) <= p.temps_exception_min);
+        const auCoeur = (' ' + normaliser(e.titre) + ' ').includes(qn);
+        if (!accessible && !auCoeur) continue;
+        l.push(e.id);
+        if (l.length >= RESERVE_PAR_SUJET) break;
+      }
+      if (l.length >= RESERVE_PAR_SUJET) break;
+    }
+    listes.push(l);
+  }
+  const res: string[] = [], pris = new Set<string>();
+  for (let i = 0; res.length < RESERVE_RECHERCHE_MAX && listes.some(l => i < l.length); i++)
+    for (const l of listes) { const id = l[i]; if (id && !pris.has(id) && res.length < RESERVE_RECHERCHE_MAX) { pris.add(id); res.push(id); } }
+  return res;
 }
 const h = (m: number | null | undefined) => m == null ? null : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
 const propre = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -142,6 +223,18 @@ export function blocGouts(gouts: Gout[]) {
  *  gouts : retours « Plus comme ça » et « Pas pour moi » (040), ajoutés au profil quand il y en a. */
 export function consigneClassement(p: Profil, candidats: Trie[], jour: string, graine = 1, gouts: Gout[] = []) {
   const ordre = melanger(candidats, graine);
+  // P8-03 : laboratoire et poste n'ajoutent rien à la consigne quand ils sont vides (elle reste mot pour mot la même).
+  const rap = rapprocheur(p.labos);
+  const prefs = preferencesPostes(p.postes ?? []);
+  const NL = String.fromCharCode(10);
+  const lignesProfil = [
+    ...(p.labos?.length ? [`- Laboratoire ou établissement : ${p.labos.map(l => l.libelle).join(' ; ')}`] : []),
+    ...(p.postes?.length ? [`- Poste : ${p.postes.map(x => libellePoste(x)).join(' ; ')}`] : []),
+  ];
+  const consignesProfil = [
+    ...(p.labos?.length ? ["Un événement organisé par son laboratoire ou son établissement, ou qui se tient dans sa ville, compte nettement plus qu'un autre d'intérêt comparable, et la ligne \"pourquoi pour toi\" le dit ; mais il n'entre pas s'il est sans rapport avec ses sujets."] : []),
+    ...prefs.map(x => x.charAt(0).toUpperCase() + x.slice(1) + ', sans changer ses sujets.'),
+  ];
   const code = new Map(ordre.map((e, i) => [e.id, 'c' + String(i + 1).padStart(3, '0')]));
   const fiche = (e: Trie) => {
     const quand = e.type === 'appel' || e.type === 'financement' ? `date limite ${e.date_limite ?? e.date_debut}`
@@ -150,6 +243,7 @@ export function consigneClassement(p: Profil, candidats: Trie[], jour: string, g
     const trajet = e.en_ligne ? 'à distance' : e.minutes != null ? `${h(e.minutes)} de trajet${e.avion ? ' (avion)' : ''}` : 'trajet inconnu';
     return [`[${code.get(e.id)}] ${propre(e.titre)}`, `type : ${e.type} ; ${quand} ; ${ou} ; ${trajet}${e.visio ? ' ; visio possible' : ''}`,
       e.intervenants ? `intervenants : ${propre(e.intervenants).slice(0, 160)}` : '', `source : ${propre(e.source).slice(0, 60)}`,
+      rap ? (rap(e) === 'labo' ? 'lien avec la personne : organisé par son laboratoire ou son établissement, ou dans leurs murs' : rap(e) === 'etab' ? "lien avec la personne : dans l'établissement de son laboratoire" : '') : '',
       e.resume ? `description : ${propre(e.resume).slice(0, 420)}` : 'description : (aucune)'].filter(Boolean).join('\n');
   };
   const texte = `Tu aides une chercheuse ou un chercheur à choisir les événements scientifiques (séminaires, colloques, journées d'étude, soutenances, appels) qui valent la peine pour elle ou lui. Nous sommes le ${dateLongue(jour)}.
@@ -160,7 +254,7 @@ PROFIL
 - Ville de départ : ${p.depart_libelle} ; transport : ${TRANSPORT[p.transport] ?? p.transport}
 - Trajet accepté : ${h(p.temps_max_min)} d'habitude, jusqu'à ${h(p.temps_exception_min)} pour un événement exceptionnel ; les événements en ligne conviennent
 - Personnes suivies : ${p.suivies.length ? p.suivies.join(' ; ') : 'aucune'}
-- Langue de l'interface : ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[0]}${blocGouts(gouts)}
+- Langue de l'interface : ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[0]}${lignesProfil.length ? NL + lignesProfil.join(NL) : ''}${blocGouts(gouts)}
 
 CANDIDATS (${ordre.length}, dans un ordre quelconque qui ne veut rien dire)
 
@@ -168,7 +262,7 @@ ${ordre.map(fiche).join('\n\n')}
 
 TA TÂCHE
 1. Lis le profil en entier, puis tous les candidats.
-2. Retiens les 20 meilleurs pour cette personne et classe-les du plus au moins utile. Privilégie ce qui croise plusieurs de ses intérêts, dans sa discipline ou une discipline proche. Un événement d'une discipline lointaine n'entre que s'il touche vraiment plusieurs de ses sujets. Un mot commun pris dans un autre sens (homonymie) ne suffit pas. Un événement au-delà du trajet accepté n'entre que s'il est au cœur de ses sujets ou s'il se suit en ligne.
+2. Retiens les 20 meilleurs pour cette personne et classe-les du plus au moins utile. Privilégie ce qui croise plusieurs de ses intérêts, dans sa discipline ou une discipline proche. Un événement d'une discipline lointaine n'entre que s'il touche vraiment plusieurs de ses sujets. Un mot commun pris dans un autre sens (homonymie) ne suffit pas. Écarte aussi un candidat qui ne partage avec le profil qu'un mot large ou un repère géographique : un pays (« États-Unis »), un cadre comme « droit comparé », une « didactique » d'une autre matière que celle de la personne, une étiquette comme « droit animal » posée sur un événement qui n'est pas juridique ; il faut que son objet même rejoigne un de ses sujets. Un événement au-delà du trajet accepté n'entre que s'il est au cœur de ses sujets ou s'il se suit en ligne.${consignesProfil.length ? ' ' + consignesProfil.join(' ') : ''}
 3. Sépare-les en deux bandes : "coeur" (au cœur de ses sujets) et "cote" (à côté de ses sujets, voisin mais utile).
 4. Pour chacun, écris une ligne "pourquoi pour toi" (25 mots au plus, ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[1]}), fondée UNIQUEMENT sur ce que disent le titre, les intervenants et la description du candidat : n'invente aucun fait (intervenant, thème, lieu, date) qui n'y figure pas.
 5. Utilise seulement les codes de la liste (c001...).
@@ -216,7 +310,9 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
   for (const x of cl.items) {
     if (x.ancien) continue;
     const e = dansBase.get(x.id) ?? parId.get(x.id) ?? (cl.perime ? undefined : construire?.(x.id));
-    if (!e || e.motifs?.length) continue;
+    // P8-06 (passe 8) : un choix d'Opus masqué depuis revenait au rechargement (grisé « Masqué », compteur +1) : il était
+    // reconstruit tel quel. Un événement masqué ne revient jamais par le classement.
+    if (!e || e.motifs?.length || e.avis === 'pas_pour_moi') continue;
     const auDela = e.zone === 'loin';
     res.push({ ...e, voisin: !auDela && x.bande === 'cote' ? true : undefined, coeur: auDela ? true : e.coeur, nonRetenu: undefined, choix: { rang: x.rang, pourquoi: x.pourquoi } });
     pris.add(e.id);
@@ -236,7 +332,7 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
   for (const x of anciens) {
     if (pris.has(x.id) || dansBase.has(x.id)) continue;
     const e = parId.get(x.id) ?? (cl.perime ? undefined : construire?.(x.id));
-    if (!e || e.motifs?.length) continue;
+    if (!e || e.motifs?.length || e.avis === 'pas_pour_moi') continue;
     res.push(e.zone === 'loin' ? e : { ...e, voisin: true, nonRetenu: true });
     pris.add(x.id);
   }

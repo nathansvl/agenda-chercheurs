@@ -462,3 +462,12 @@ select:not([multiple]) { appearance: none; -webkit-appearance: none; border-radi
 footer.pied .partage-intro { margin: 16px 0 6px; font-weight: 600; }
 footer.pied .partage .bouton { display: inline-flex; align-items: center; gap: 6px; margin: 0; text-decoration: none; }
 footer.pied .partage .bouton .ico { inline-size: 16px; block-size: 16px; }
+
+/* P8-08 (passe 8, 02/12/2026) : barre de chargement (public/chargement.js), en haut de l'écran, au-dessus de tout.
+   Seuls transform et opacity bougent (fluidité, règle du mouvement du site). */
+.barre-chargement { position: fixed; inset: 0 0 auto 0; block-size: 3px; z-index: 9999; pointer-events: none; opacity: 0; overflow: hidden; transition: opacity .15s linear; }
+.barre-chargement > span { display: block; inline-size: 40%; block-size: 100%; background: var(--encre); transform: translateX(-100%); }
+.barre-chargement.active { opacity: 1; }
+.barre-chargement.active > span { animation: barre-chargement 1.1s cubic-bezier(.3, 0, .2, 1) infinite; }
+@keyframes barre-chargement { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .barre-chargement.active > span { animation: none; inline-size: 100%; transform: none; } }

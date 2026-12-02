@@ -518,7 +518,9 @@
     if (auto) form.classList.add('auto');
     var departRetenu = false, tmS = null, enCours = null, encore = false, echecs = 0;
     var etatAuto = form.querySelector('[data-etat-auto]') || etat;
-    function sauverPlus() { if (!auto || envoi) return; clearTimeout(tmS); tmS = setTimeout(function () { tmS = null; sauverAuto(); }, 700); }
+    // P8-09 (passe 8, 02/12/2026) : trajet et jour du mail perdus en quittant la page dans les 5 à 8 s de l'enregistrement
+    // (P7, P10). Un choix (case, bouton, liste, pastille) part tout de suite ; seule une frappe continue attend 700 ms.
+    function sauverPlus(vite) { if (!auto || envoi) return; clearTimeout(tmS); tmS = setTimeout(function () { tmS = null; sauverAuto(); }, vite ? 0 : 700); }
     function sauverAuto() {
       if (envoi) return;
       if (enCours) { encore = true; return; }
@@ -557,7 +559,7 @@
           if (etatAuto && echecs >= 2) etatAuto.textContent = T.auto_echec || '';
           if (echecs <= 6) setTimeout(sauverPlus, Math.min(3000 * echecs, 30000));
         })
-        .then(function () { enCours = null; if (encore) { encore = false; sauverPlus(); } });
+        .then(function () { enCours = null; if (encore) { encore = false; sauverPlus(true); } });
     }
 
     // P7-10 (passe 7, 02/12/2026) : le jour du mail changé juste après le trajet revenait à lundi après rechargement :
@@ -574,7 +576,7 @@
     });
     function marquer() { form.__modifie = true; if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
     form.__preparer = function () { Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); }); };
-    function changement() { marquer(); majCompteurVide(); planifier(); sauverPlus(); }
+    function changement() { marquer(); majCompteurVide(); planifier(); sauverPlus(true); }
     form.querySelectorAll('.champ-etiquettes').forEach(function (div) { champs[div.getAttribute('data-champ')] = etiquettes(div, T, changement, function () { return champs; }); });
     // Une saisie retrouvée (rechargement, retour arrière) compte comme une modification non enregistrée.
     if (Object.keys(champs).some(function (k) { return champs[k].restaure; })) setTimeout(changement, 0);
@@ -809,6 +811,9 @@
       if (b) { b.style.minInlineSize = b.offsetWidth + 'px'; b.setAttribute('aria-busy', 'true'); b.textContent = T.enregistrement; }
       if (etat) etat.textContent = T.enregistrement;
     });
+    // P8-09 : un enregistrement en route quand on quitte la page part quand même (envoi de sortie, plus récent que lui grâce à
+    // _seq) ; seul un enregistrement qui vient d'échouer fait demander confirmation avant de quitter.
+    if (auto) window.addEventListener('beforeunload', function (e) { if (envoi) return; if (echecs > 0) { e.preventDefault(); e.returnValue = ''; } });
     // Quitter les réglages avec une rubrique modifiée et pas enregistrée : le navigateur demande confirmation.
     if (document.documentElement.dataset.page === '/reglages' && !window.__gardeReglages) {
       window.__gardeReglages = true;

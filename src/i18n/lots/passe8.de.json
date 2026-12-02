@@ -1,0 +1,21 @@
+{
+ "p8.labos": "Dein Labor oder deine Einrichtung",
+ "p8.labos_aide": "Freiwillig. Seine Seminare kommen bei gleichem Interesse zuerst. Bis zu 3.",
+ "p8.postes": "Deine Stelle",
+ "p8.postes_aide": "Freiwillig. Sie lenkt die Art der vorgeschlagenen Veranstaltungen (Doktorandentage, Tagungen…). Bis zu 3.",
+ "p8.ajouter_ligne": "+ Hinzufügen",
+ "p8.retirer": "{x} entfernen",
+ "p8.libre": "„{x}“ so behalten",
+ "p8.cherche": "Suche…",
+ "p8.aucun": "Nichts gefunden: deine Eingabe wird so übernommen.",
+ "p8.placeholder_labo": "Kürzel oder Name (CERCRID, Université Jean Monnet…)",
+ "p8.placeholder_poste": "Doktorandin, Dozent, Postdoc…",
+ "p8.invite_labo": "Füge dein Labor hinzu, um seine Seminare zuerst zu sehen.",
+ "p8.nom_hors_liste": "{n} geplant, außerhalb deiner Liste (Reisezeit oder Filter).",
+ "p8.nom_derniere": "Kein Auftritt geplant. Zuletzt bekannt: {x}.",
+ "p8.nom_aucune": "Noch kein Auftritt bekannt: der Kalender sucht bei jeder Erfassung danach.",
+ "p8.loin_afficher_1": "Auch die Veranstaltung für dich in mehr als {h} Entfernung zeigen",
+ "p8.loin_afficher_n": "Auch die {n} Veranstaltungen für dich in mehr als {h} Entfernung zeigen",
+ "p8.loin_masquer": "Die {n} Veranstaltungen in mehr als {h} Entfernung nicht mehr zeigen",
+ "p8.masquer_enregistre": "Diese Veranstaltung ist gespeichert. Wenn du sie ausblendest, wird sie auch aus deinen gespeicherten entfernt. Trotzdem ausblenden?"
+}

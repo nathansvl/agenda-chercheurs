@@ -11,6 +11,7 @@ import Question from './Question.astro';
 import QuestionsExternes from './QuestionsExternes.astro';
 import { disciplinesDe } from '../lib/ponts';
 import ChampEtiquettes from './ChampEtiquettes.astro';
+import ChampMulti from './ChampMulti.astro';
 import { picto } from '../lib/pictos';
 import { textesProfil } from '../lib/textes-profil';
 import { textesP4b, phraseVeille } from '../lib/textes-p4b';
@@ -74,6 +75,9 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
 
       <ChampEtiquettes id="mots" genre="sujets" picto="sujet" label={t('profil.mots')} aide={t('profil.mots_aide_etiquettes')} valeurs={p?.mots ?? []}
         details={comptes ? (p?.mots ?? []).map(m => ({ texte: m, detail: detailSujet(m) })) : []} />
+      {/* P8-03 (passe 8) : laboratoire ou établissement, poste ; facultatifs. */}
+      <ChampMulti genre="labos" labos={p?.labos ?? []} />
+      <ChampMulti genre="postes" postes={p?.postes ?? []} />
     </>
   )}
 

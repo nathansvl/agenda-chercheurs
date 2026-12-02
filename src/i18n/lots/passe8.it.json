@@ -1,0 +1,21 @@
+{
+ "p8.labos": "Il tuo laboratorio o la tua istituzione",
+ "p8.labos_aide": "Facoltativo. I suoi seminari passano davanti, a parità di interesse. Fino a 3.",
+ "p8.postes": "Il tuo ruolo",
+ "p8.postes_aide": "Facoltativo. Orienta i tipi di eventi proposti (giornate dottorali, convegni…). Fino a 3.",
+ "p8.ajouter_ligne": "+ Aggiungi",
+ "p8.retirer": "Rimuovi {x}",
+ "p8.libre": "Tieni «{x}» così com'è",
+ "p8.cherche": "Ricerca…",
+ "p8.aucun": "Nessun risultato: ciò che scrivi sarà tenuto così com'è.",
+ "p8.placeholder_labo": "Sigla o nome (CERCRID, Université Jean Monnet…)",
+ "p8.placeholder_poste": "Dottoranda, docente, postdoc…",
+ "p8.invite_labo": "Aggiungi il tuo laboratorio per vedere prima i suoi seminari.",
+ "p8.nom_hors_liste": "{n} in arrivo, fuori dalla tua lista (viaggio o filtri).",
+ "p8.nom_derniere": "Nessun intervento in arrivo. Ultimo noto: {x}.",
+ "p8.nom_aucune": "Nessun intervento noto per ora: l'agenda lo cerca a ogni raccolta.",
+ "p8.loin_afficher_1": "Mostra anche l'evento per te a più di {h} di viaggio",
+ "p8.loin_afficher_n": "Mostra anche i {n} eventi per te a più di {h} di viaggio",
+ "p8.loin_masquer": "Non mostrare più i {n} eventi a più di {h} di viaggio",
+ "p8.masquer_enregistre": "Questo evento è tra i tuoi salvati. Nasconderlo lo toglie anche dai salvati. Nasconderlo comunque?"
+}

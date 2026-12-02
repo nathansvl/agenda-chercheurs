@@ -1,0 +1,111 @@
+// P8-03 (passe 8, 02/12/2026) : champs à plusieurs lignes du profil (laboratoire ou établissement, poste ; 3 au plus).
+// Laboratoires : propositions de /api/structures (RNSR, établissements, organismes) ; postes : référentiel embarqué dans
+// la page. Un texte sans proposition choisie est gardé tel quel. Chaque choix, retrait ou texte validé déclenche un
+// « change » sur le formulaire : l'enregistrement automatique des réglages et de l'accueil (public/profil.js) le prend.
+(function () {
+  var norm = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(); };
+  var fmt = function (s, o) { return String(s || '').replace(/\{(\w+)\}/g, function (m, k) { return o[k] != null ? o[k] : m; }); };
+  document.querySelectorAll('fieldset[data-multi]').forEach(function (fs) {
+    var genre = fs.getAttribute('data-multi');
+    var max = Number(fs.getAttribute('data-max')) || 3;
+    var T = {}; try { T = JSON.parse(fs.getAttribute('data-textes') || '{}'); } catch (e) {}
+    var ref = null; try { ref = JSON.parse(fs.getAttribute('data-referentiel') || 'null'); } catch (e) {}
+    if (ref) ref.forEach(function (x) { x.n = ' ' + norm(x.k + ' | ' + x.l) + ' '; });
+    var ul = fs.querySelector('.multi-lignes'), plus = fs.querySelector('.multi-plus'), sug = fs.querySelector('.multi-suggestions');
+    var modele = ul.querySelector('.multi-ligne').cloneNode(true);
+    var actif = null, tm = null, ctrl = null, choix = [];
+    function signaler(li) { var h = li.querySelector('input[type=hidden]'); h.dispatchEvent(new Event('change', { bubbles: true })); }
+    function majPlus() { plus.hidden = ul.children.length >= max; }
+    function fermer() { sug.hidden = true; sug.textContent = ''; choix = []; }
+    // La valeur cachée d'une ligne pour un texte tapé sans proposition choisie.
+    function libre(li) {
+      var t = li.querySelector('.multi-texte').value.trim(), h = li.querySelector('input[type=hidden]');
+      var v = !t ? '' : genre === 'labos' ? JSON.stringify({ libelle: t }) : t;
+      // Un choix déjà fait dont le texte n'a pas changé reste tel quel.
+      if (h.value && h.dataset.texte === t) return false;
+      if (h.value === v) return false;
+      h.value = v; h.dataset.texte = t; return true;
+    }
+    function choisir(li, x) {
+      var inp = li.querySelector('.multi-texte'), h = li.querySelector('input[type=hidden]');
+      inp.value = x.libelle; h.value = x.valeur; h.dataset.texte = x.libelle;
+      fermer(); signaler(li);
+    }
+    function rendre(li, liste, q) {
+      sug.textContent = ''; choix = liste;
+      liste.forEach(function (x) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = '+ ' + x.libelle;
+        b.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+        b.addEventListener('click', function () { choisir(li, x); li.querySelector('.multi-texte').focus(); });
+        sug.appendChild(b);
+      });
+      if (q) {
+        var b0 = document.createElement('button'); b0.type = 'button'; b0.className = 'etq-libre'; b0.textContent = '+ ' + fmt(T.libre, { x: q });
+        b0.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+        b0.addEventListener('click', function () { fermer(); if (libre(li)) signaler(li); });
+        sug.appendChild(b0);
+      }
+      if (!liste.length && T.aucun) { var p = document.createElement('span'); p.className = 'etq-libre-note'; p.textContent = T.aucun; sug.appendChild(p); }
+      // Les propositions viennent sous la ligne où l'on tape.
+      li.after(sug); sug.hidden = false;
+    }
+    function chercher(li) {
+      var q = li.querySelector('.multi-texte').value.trim();
+      clearTimeout(tm);
+      if (q.length < 2) { fermer(); return; }
+      if (ref) {
+        var n = norm(q).split(' ');
+        var l = ref.filter(function (x) { return n.every(function (m) { return x.n.indexOf(' ' + m) >= 0; }); }).slice(0, 8)
+          .map(function (x) { return { libelle: x.l, valeur: x.c }; });
+        rendre(li, l, q); return;
+      }
+      tm = setTimeout(function () {
+        if (ctrl) ctrl.abort();
+        ctrl = 'AbortController' in window ? new AbortController() : null;
+        if (!sug.childElementCount) { sug.textContent = T.cherche || ''; li.after(sug); sug.hidden = false; }
+        fetch('/api/structures?q=' + encodeURIComponent(q), { credentials: 'same-origin', signal: ctrl ? ctrl.signal : undefined })
+          .then(function (r) { return r.ok ? r.json() : { structures: [] }; })
+          .then(function (j) {
+            if (li.querySelector('.multi-texte').value.trim() !== q) return;
+            rendre(li, (j.structures || []).map(function (s) {
+              return { libelle: s.libelle, valeur: JSON.stringify({ libelle: s.libelle, id: s.id, genre: s.genre, sigle: s.sigle, nom: s.nom, ville: s.ville, site: s.site, tutelles: s.tutelles }) };
+            }), q);
+          }).catch(function () {});
+      }, 220);
+    }
+    function brancher(li) {
+      var inp = li.querySelector('.multi-texte'), h = li.querySelector('input[type=hidden]'), x = li.querySelector('.multi-retirer');
+      h.dataset.texte = inp.value.trim();
+      inp.addEventListener('input', function () { actif = li; chercher(li); });
+      inp.addEventListener('focus', function () { actif = li; });
+      // Le texte validé (sortie du champ) met la valeur à jour AVANT que le formulaire ne voie le « change ».
+      inp.addEventListener('change', function () { libre(li); });
+      inp.addEventListener('blur', function () { setTimeout(function () { if (actif === li && document.activeElement !== inp) fermer(); }, 150); });
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { fermer(); return; }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (!sug.hidden && choix.length) choisir(li, choix[0]);
+          else { fermer(); if (libre(li)) signaler(li); }
+        }
+        if (e.key === 'ArrowDown' && !sug.hidden) { var b = sug.querySelector('button'); if (b) { e.preventDefault(); b.focus(); } }
+      });
+      x.addEventListener('click', function () {
+        fermer();
+        if (ul.children.length > 1) { var suivant = li.nextElementSibling || li.previousElementSibling; li.remove(); var hh = ul.querySelector('input[type=hidden]'); if (hh) hh.dispatchEvent(new Event('change', { bubbles: true })); if (suivant) suivant.querySelector('.multi-texte').focus(); }
+        else { inp.value = ''; h.value = ''; h.dataset.texte = ''; signaler(li); inp.focus(); }
+        majPlus();
+      });
+    }
+    [].forEach.call(ul.children, brancher);
+    plus.addEventListener('click', function () {
+      if (ul.children.length >= max) return;
+      var li = modele.cloneNode(true);
+      li.querySelector('.multi-texte').value = ''; li.querySelector('.multi-texte').removeAttribute('placeholder');
+      li.querySelector('input[type=hidden]').value = '';
+      ul.appendChild(li); brancher(li); majPlus();
+      li.querySelector('.multi-texte').focus();
+    });
+    majPlus();
+  });
+})();

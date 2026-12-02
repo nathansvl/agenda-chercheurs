@@ -10,7 +10,13 @@ import { enregistrerProfil, profilDe } from '../../lib/profil';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const CHAMPS = new Set(['discipline', 'mots', 'suivies', 'eviter', 'evitees', 'depart', 'transport', 'temps_max', 'temps_exception', 'format',
-  'types', 'types_presents', 'curiosite', 'recevoir_mail', 'jour_mail', 'langue']);
+  'types', 'types_presents', 'curiosite', 'recevoir_mail', 'jour_mail', 'langue',
+  // P8-03 (passe 8) : laboratoire ou établissement, poste.
+  'labos_json', 'labos_presents', 'postes', 'postes_presents',
+  // P8-09 (passe 8, 02/12/2026) : l'heure de saisie (_seq, 039) était retirée ici, si bien qu'un enregistrement lent parti
+  // avant un autre (ou avant l'envoi de sortie de page) le réécrivait en finissant après lui : trajet, jour du mail, poste
+  // perdus. Elle passe désormais, et enregistrerProfil n'écrit que l'envoi le plus récent de chaque formulaire.
+  '_seq']);
 
 export const POST: APIRoute = async ({ locals, request, cookies }) => {
   const user = locals.user;

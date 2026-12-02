@@ -1,5 +1,5 @@
 {
-  "classement.inscription": "Ce qui part chez Anthropic, l'entreprise de l'IA Claude : pour trier ton agenda, ton profil (disciplines, sujets, ville de départ, temps de trajet, personnes suivies, langue), jamais ton nom ni ton adresse mail ; tes sujets seuls, pour en trouver les synonymes et les traductions ; et les pages publiques des événements. Les données envoyées à l'API d'Anthropic ne servent pas à entraîner ses modèles.",
+  "classement.inscription": "Ce qui part chez Anthropic, l'entreprise de l'IA Claude : pour trier ton agenda, ton profil (disciplines, sujets, ville de départ, temps de trajet, personnes suivies, langue, et ton laboratoire et ton poste si tu les indiques), jamais ton nom ni ton adresse mail ; tes sujets seuls, pour en trouver les synonymes et les traductions ; et les pages publiques des événements. Les données envoyées à l'API d'Anthropic ne servent pas à entraîner ses modèles.",
   "classement.en_savoir_plus": "En savoir plus",
   "agenda.bande_coeur": "Au cœur de tes sujets",
   "fiche.pourquoi_toi": "Pourquoi pour toi :"

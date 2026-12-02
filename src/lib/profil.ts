@@ -6,6 +6,8 @@ import { normaliser, memeNom, nomTropVague } from './tri';
 import { disciplinesDe } from './ponts';
 import { LANGUES } from '../i18n';
 import { waitUntil } from '@vercel/functions';
+import { labosDe, type Labo } from './labo';
+import { postesDe } from './poste';
 
 /** Traductions et ponts des nouveaux sujets : en tâche de fond, la page répond tout de suite (test en personas : 8 à 30 s
  *  d'attente à chaque enregistrement). Sur Vercel, waitUntil garde la fonction en vie jusqu'à la fin ; en local, la tâche suit son cours. */
@@ -28,6 +30,8 @@ export type Profil = {
   depart_lat: number | null; depart_lon: number | null; transport: 'train' | 'voiture' | 'les_deux';
   temps_max_min: number; temps_exception_min: number; curiosite: number; types: string[]; onboarding_fini: boolean; recevoir_mail: boolean; jour_mail: number; format: 'les_deux' | 'sur_place' | 'visio';
   mots: string[]; eviter: string[]; suivies: string[]; evitees: string[];
+  /** P8-03 (041) : laboratoire ou établissement, poste ; facultatifs, 3 au plus chacun. */
+  labos: Labo[]; postes: string[];
 };
 
 export async function lireProfil(c: pg.PoolClient, userId: string): Promise<Profil | null> {
@@ -38,6 +42,7 @@ export async function lireProfil(c: pg.PoolClient, userId: string): Promise<Prof
   const n = await c.query('select nom, sens from personnes where user_id = $1 order by id', [userId]);
   return {
     ...p.rows[0],
+    labos: labosDe(p.rows[0].labos), postes: postesDe(p.rows[0].postes),
     mots: m.rows.filter(r => r.liste === 'privilegier').map(r => r.mot),
     eviter: m.rows.filter(r => r.liste === 'eviter').map(r => r.mot),
     suivies: n.rows.filter(r => r.sens === 'suivre').map(r => r.nom),
@@ -65,7 +70,7 @@ export const lignes = (v: FormDataEntryValue | null, max = 60) => {
 export const profilVide = (userId: string, langue = 'fr'): Profil => ({
   user_id: userId, langue, discipline: '', depart_libelle: '', depart_lat: null, depart_lon: null, transport: 'train',
   temps_max_min: 120, temps_exception_min: 120, curiosite: 1, types: [...TYPES_DEFAUT], onboarding_fini: false, recevoir_mail: true,
-  jour_mail: 1, format: 'les_deux', mots: [], eviter: [], suivies: [], evitees: [],
+  jour_mail: 1, format: 'les_deux', mots: [], eviter: [], suivies: [], evitees: [], labos: [], postes: [],
 });
 
 /** Les valeurs envoyées, complétées par le profil actuel pour tout champ absent du formulaire (enregistrement section
@@ -93,6 +98,9 @@ export function fusionner(userId: string, f: FormData, actuel: Profil | null): P
     eviter: has('eviter') ? lignes(f.get('eviter')) : a.eviter,
     suivies: has('suivies') ? lignes(f.get('suivies'), 40) : a.suivies,
     evitees: has('evitees') ? lignes(f.get('evitees'), 40) : a.evitees,
+    // P8-03 : une ligne par structure (JSON du référentiel, ou libellé seul pour une saisie libre), une par poste.
+    labos: has('labos_presents') ? labosDe(f.getAll('labos_json').map(x => { try { return JSON.parse(String(x)); } catch { return null; } })) : (a.labos ?? []),
+    postes: has('postes_presents') ? postesDe(f.getAll('postes')) : (a.postes ?? []),
   };
 }
 
@@ -134,6 +142,9 @@ export async function enregistrerProfil(userId: string, f: FormData, opts: { fin
         temps_max_min=$8, temps_exception_min=$9, curiosite=$10, types=$11, recevoir_mail=$12, jour_mail=$13, format=$14, onboarding_fini=$15, maj_le=now()`,
       [userId, v.langue, v.discipline, lieu.libelle, lieu.lat, lieu.lon, v.transport, v.temps_max_min, v.temps_exception_min, v.curiosite,
         v.types, v.recevoir_mail, v.jour_mail, v.format, opts.fini ?? true ? true : (actuel?.onboarding_fini ?? false)]);
+    // P8-03 (041) : seulement quand le formulaire les porte (une version de la page sans ces champs ne les efface pas).
+    if (f.has('labos_presents') || f.has('postes_presents'))
+      await c.query('update profils set labos = $2::jsonb, postes = $3 where user_id = $1', [userId, JSON.stringify(v.labos), v.postes]);
 
     const remplacer = async (table: string, colonne: string, filtre: string, valeur: string, liste: string[]) => {
       await c.query(`delete from ${table} where user_id = $1 and ${filtre} = $2`, [userId, valeur]);

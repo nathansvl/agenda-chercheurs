@@ -1,0 +1,21 @@
+{
+ "p8.labos": "Ton laboratoire ou ton établissement",
+ "p8.labos_aide": "Facultatif. Ses séminaires passent devant, à intérêt égal. Jusqu'à 3.",
+ "p8.postes": "Ton poste",
+ "p8.postes_aide": "Facultatif. Il oriente les types d'événements proposés (journées doctorales, colloques…). Jusqu'à 3.",
+ "p8.ajouter_ligne": "+ Ajouter",
+ "p8.retirer": "Retirer {x}",
+ "p8.libre": "Garder « {x} » tel quel",
+ "p8.cherche": "Recherche…",
+ "p8.aucun": "Rien de trouvé : ce que tu tapes sera gardé tel quel.",
+ "p8.placeholder_labo": "Sigle ou nom (CERCRID, Université Jean Monnet…)",
+ "p8.placeholder_poste": "Doctorante, MCF, postdoc…",
+ "p8.invite_labo": "Ajoute ton laboratoire pour voir ses séminaires en tête.",
+ "p8.nom_hors_liste": "{n} à venir, hors de ta liste (trajet ou filtres).",
+ "p8.nom_derniere": "Aucune intervention à venir. Dernière connue : {x}.",
+ "p8.nom_aucune": "Aucune intervention connue pour l'instant : l'agenda la cherche à chaque collecte.",
+ "p8.loin_afficher_1": "Afficher aussi l'événement pour toi à plus de {h} de trajet",
+ "p8.loin_afficher_n": "Afficher aussi les {n} événements pour toi à plus de {h} de trajet",
+ "p8.loin_masquer": "Ne plus afficher les {n} événements à plus de {h} de trajet",
+ "p8.masquer_enregistre": "Cet événement est dans tes enregistrés. Le masquer le retire aussi de tes enregistrés. Masquer quand même ?"
+}

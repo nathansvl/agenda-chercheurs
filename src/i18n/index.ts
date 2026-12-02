@@ -28,7 +28,8 @@ const lots = lireLots();
 const dicos: Record<Langue, Record<string, string>> = { fr: { ...fr }, en: { ...en }, de: { ...de }, es: { ...es }, it: { ...it } } as any;
 // Les corrections d'affichage (lots/affichage.*.json) passent en dernier : elles l'emportent sur les autres lots.
 // Puis les corrections des tests à l'aveugle (lots/aveugles.*.json, 01/12/2026), qui l'emportent sur tout.
-const rang = (x: string) => x.includes('/aveugles.') ? 2 : x.includes('/affichage.') ? 1 : 0;
+// Passe 8 (02/12/2026, lots/passe8.*.json) en tout dernier.
+const rang = (x: string) => x.includes('/passe8.') ? 3 : x.includes('/aveugles.') ? 2 : x.includes('/affichage.') ? 1 : 0;
 const ordre = Object.entries(lots).sort(([a], [b]) => rang(a) - rang(b));
 for (const [chemin, cles] of ordre) {
   const l = chemin.match(/\.(fr|en|de|es|it)\.json$/)?.[1] as Langue | undefined;

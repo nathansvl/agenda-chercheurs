@@ -9,6 +9,7 @@ import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions } from '../lib/profil';
+import { compterNoms } from '../lib/tri';
 import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, horsDAtteinte, type Trie, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
 import { dureeLisible } from '../lib/lieux';
@@ -370,7 +371,10 @@ const avecLesLoin = (f: (e: Trie) => boolean) => avecLoin ? (e: Trie) => f(e) ||
 const dansLaVue: (e: Trie) => boolean = vue === 'carte' ? surCarte
   : vue === 'calendrier' ? avecLesLoin(dansLeCalendrier) : avecLesLoin(dansLaListe);
 const compteVue = (liste: Trie[]) => liste.filter(dansLaVue).length;
-const nbVue = q && vue === 'liste' ? trouves.length : avecEnregistres && vue === 'liste' ? mesEnregistres.length : avecEcartes && vue === 'liste' ? mesMasques.length : compteVue(evenements);
+// P8-10 (passe 8) : « 16 » en tête et « 10 » résultats visibles (P4) : un sujet ou un type choisi cache des résultats ; le
+// nombre est celui des résultats montrés, partout sur la page.
+const trouvesVus = trouves.filter(e => !horsSujet(e)).length;
+const nbVue = q && vue === 'liste' ? trouvesVus : avecEnregistres && vue === 'liste' ? mesEnregistres.length : avecEcartes && vue === 'liste' ? mesMasques.length : compteVue(evenements);
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
 const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNb + '_1') : t(cleNb + '_n', { n: nbVue });
@@ -408,7 +412,20 @@ const lignesSujets = [
 ];
 const sujetsPleins = lignesSujets.filter(l => l.n > 0 || l.actif), sujetsVides = lignesSujets.filter(l => l.n === 0 && !l.actif);
 const lignesPersonnes = profil.suivies.map(n => ligneDe('personne', n, 'personne')).sort(parNombre);
-const lienLointains = lienAgenda({ loin: 'vue', sujet: null }) + '#lointains';
+// P8-04 (passe 8, 02/12/2026) : cinq personnes suivies restaient à 0 sans un mot (« impossible de savoir si le suivi est
+// actif »). Une personne à 0 dit pourquoi : des interventions hors de la liste (trajet, filtres), la dernière connue avec sa
+// date, ou aucune connue. Lu seulement pour les personnes à 0 (compterNoms, intervenants gardés une heure en mémoire).
+const pourquoiZero = new Map<string, string>();
+const zeroNoms = lignesPersonnes.filter(x => x.n === 0).map(x => x.libelle);
+if (zeroNoms.length) {
+  try {
+    for (const x of await commeUtilisateur(user.id, c => compterNoms(c, zeroNoms))) {
+      pourquoiZero.set(x.nom, x.vague ? t('profil.nom_vague') : x.avenir > 0 ? t('p8.nom_hors_liste', { n: x.avenir })
+        : x.derniere ? t('p8.nom_derniere', { x: x.derniere }) : t('p8.nom_aucune'));
+    }
+  } catch (e) { console.error('personnes à 0 :', (e as Error).message); }
+}
+const lienLointains = lienAgenda({ loin: '1', sujet: null }) + '#lointains';
 // Proposition d'ajout depuis la recherche (01/12/2026, demande de Nathan) : le mot cherché, s'il n'est ni un sujet ni une
 // personne suivie, est proposé au-dessus des résultats ; « verifier » laisse le navigateur demander au lexique ou aux annuaires.
 const proposition0 = vue === 'liste' && q ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
@@ -736,7 +753,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   {vue === 'liste' && q && (
     <section class="mois resultats-recherche">
       <h2 class="avec-picto"><Fragment set:html={picto('chercher')} />{t('agenda2.resultats', { q })}</h2>
-      <p class="note">{trouves.length === 0 ? t('agenda2.resultats_0') : trouves.length === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouves.length })} <a href={lienAgenda({ q: null })}>{t('agenda2.effacer_recherche')}</a></p>
+      <p class="note">{trouvesVus === 0 ? t('agenda2.resultats_0') : trouvesVus === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouvesVus })} <a href={lienAgenda({ q: null })}>{t('agenda2.effacer_recherche')}</a></p>
       {/* P7-06 : à 0 résultat, une piste (le mot connu le plus proche) et l'ajout aux sujets, en une phrase. */}
       {trouves.length === 0 && (suggestion || propAjout?.genre === 'sujet') && (
         <p class="piste-zero">
@@ -789,11 +806,15 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         </details>
       )}
       <div class="tete-liste">
+        {/* P8-05 (passe 8, 02/12/2026) : trois façons de voir les lointains (section, case, lien « vue » ponctuel) qui se
+            contredisaient (décocher la case ne changeait rien après le lien ; « aucun au-delà de 3 h » au-dessus d'une section à
+            5 h ; « 13 de plus » pour 7 montrés). Un seul état, celui de la case (loin=1) : le lien du haut et celui du bas le
+            basculent, avec le même nombre que la case, et une seule section reçoit tous les lointains. */}
         <p class="note plus-loin-tete">{avecLoin
-          ? <a href={lienAgenda({ loin: loinDurable ? '0' : null }) } data-nav-agenda>{t('p7.loin_masquer', { h: dureeMax })}</a>
-          : loin.length > 0
-            ? <a href={lienAgenda({ loin: 'vue' }) + '#lointains'} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a>
-            : <span>{t('p7.loin_aucun', { h: dureeMax })}</span>}</p>
+          ? <a href={lienAgenda({ loin: '0' })} data-nav-agenda>{t('p8.loin_masquer', { n: loinTous, h: dureeMax })}</a>
+          : loinTous > 0
+            ? <a href={lienAgenda({ loin: '1' }) + '#lointains'} data-nav-agenda data-vers-loin>{loinTous === 1 ? t('p8.loin_afficher_1', { h: dureeMax }) : t('p8.loin_afficher_n', { n: loinTous, h: dureeMax })}</a>
+            : coeur.length ? null : <span>{t('p7.loin_aucun', { h: dureeMax })}</span>}</p>
         {avecChoix && (
           <p class="ordre-liste" role="group" aria-label={t('p7.ordre')}><span>{t('p7.ordre')}</span>
             <a href={lienAgenda({ ordre: 'interet' })} data-nav-agenda aria-current={ordre === 'interet' ? 'true' : undefined}>{t('p7.par_interet')}</a>
@@ -853,7 +874,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         </section>
       )}
       {/* P7-02 (passe 7) : « Loin mais au cœur de tes sujets » quitte la bande « Au cœur » : c'est sa propre bande, entre « Au cœur » et « À côté », titre au même niveau. */}
-      {coeur.length > 0 && (
+      {coeur.length > 0 && !(avecLoin && loinListe.length > 0) && (
         <section class="mois section-coeur" data-section-coeur hidden={toutCache(coeur)} aria-labelledby="titre-coeur">
           <h2 id="titre-coeur" class="titre-bande avec-picto" data-bande="loin"><Fragment set:html={picto('plus_loin')} />{t('p5.coeur_titre')}</h2>
           <p class="intro-voisins">{t('p5.coeur_intro', { h: dureeMax })}</p>
@@ -890,6 +911,9 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       {avecLoin && loinListe.length > 0 && (
         <section class="mois section-loin" id="lointains" hidden={toutCache(loinListe)} data-annonce={t('agenda.loin_ajoutes', { h: dureeMax })}>
           <h2 class="avec-picto"><Fragment set:html={picto('plus_loin')} />{t('agenda.loin_titre', { h: dureeMax })}</h2>
+          {/* P8-05 : avec la case cochée, « Loin mais au cœur de tes sujets » tient en tête de cette seule section. */}
+          {coeur.length > 0 && <><h3 class="sous-cercle" id="titre-coeur" hidden={toutCache(coeur)}>{t('p5.coeur_titre')}</h3>
+            <ol class="frise">{coeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol></>}
           {cercles.map(cl => {
             const liste = loinListe.filter(e => e.cercle === cl).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
             return liste.length > 0 && (<>
@@ -899,7 +923,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           })}
         </section>
       )}
-      {!avecLoin && loin.length > 0 && <p class="note plus-loin-indice" id="lointains"><a href={lienAgenda({ loin: 'vue' }) + '#lointains'} data-nav-agenda data-vers-loin>{loin.length === 1 ? t('fiche.plus_loin_1', { h: dureeMax }) : t('fiche.plus_loin_n', { n: loin.length, h: dureeMax })}</a></p>}
+      {!avecLoin && loinTous > 0 && <p class="note plus-loin-indice" id="lointains"><a href={lienAgenda({ loin: '1' }) + '#lointains'} data-nav-agenda data-vers-loin>{loinTous === 1 ? t('p8.loin_afficher_1', { h: dureeMax }) : t('p8.loin_afficher_n', { n: loinTous, h: dureeMax })}</a></p>}
     </>
   )}
 
@@ -964,7 +988,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           </div>
           <div class="groupe-interets groupe-personnes" role="group" aria-labelledby="g-personnes-t">
             <p class="groupe-titre"><span id="g-personnes-t">{t('lot.g_personnes')}</span></p>
-            <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-personnes">{lignesPersonnes.map(x => ligne(x))}</ul>
+            <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-personnes">{lignesPersonnes.map(x => <>{ligne(x)}{x.n === 0 && pourquoiZero.get(x.libelle) && <li class="nom-zero-note">{pourquoiZero.get(x.libelle)}</li>}</>)}</ul>
             <ul class="filtres-liste" role="list">{plus('personne', t('lot.ajouter_personne'))}</ul>
           </div>
         </div>;

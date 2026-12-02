@@ -77,10 +77,12 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 
 /* Téléphone : « Détails » reste en haut à droite ; « Plus comme ça » et « Pas pour moi » à côté ; le calendrier garde sa
    place nommée dans la rangée des boutons, et « Copier le lien » laisse la place au partage du téléphone. */
-.evt .avis details.ajout-evt.ajout-tel { display: none; }
+/* P8-07 (passe 8, 02/12/2026) : l'ajout au calendrier n'était qu'une icône entre les pouces et le lien sur ordinateur (P2 et P9
+   l'ont cherché longtemps). Le bouton nommé « Ajouter à mon calendrier », à côté d'Enregistrer, vaut pour tous les écrans. */
+.evt .avis details.ajout-evt.ajout-tel { display: flex; }
+.outils-evt .outil-cal { display: none; }
 @media (max-width: 640px) {
-  .evt .avis details.ajout-evt.ajout-tel { display: flex; }
-  .outils-evt .outil-cal, .outils-evt .outil-lien { display: none; }
+  .outils-evt .outil-lien { display: none; }
   .outil { inline-size: 36px; block-size: 40px; }
   .deplier-evt { font-size: .8125rem; padding: 0 10px; gap: 6px; min-block-size: 36px; }
 }
@@ -304,3 +306,7 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
    papier sombre (contraste mesuré dans survols.py). */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .filtres-liste li.ligne-retirable:hover .btn-retirer, :root:not([data-theme="light"]) .btn-retirer:focus-visible { color: var(--papier); } }
 :root[data-theme="dark"] .filtres-liste li.ligne-retirable:hover .btn-retirer, :root[data-theme="dark"] .btn-retirer:focus-visible { color: var(--papier); }
+
+/* P8-04 (passe 8, 02/12/2026) : sous une personne suivie à 0, la raison en petit (aucune intervention à venir, la dernière
+   connue, ou hors de la liste). */
+.sujets-agenda .nom-zero-note { font-size: .8125rem; line-height: 1.35; color: var(--gris); padding: 0 .5rem .375rem 1.75rem; list-style: none; }

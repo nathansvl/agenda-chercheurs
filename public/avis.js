@@ -198,6 +198,8 @@
     // B6 (30/11/2026) : un second appui pendant la requête est ignoré (sinon un double « Pas pour moi » repliait une fiche que le serveur venait de remettre).
     if (occupe(form)) return;
     const avant = form.dataset.avisAvant || '';
+    // P8-06 (passe 8, 02/12/2026) : masquer un événement enregistré le retirait des enregistrés sans prévenir (P1, P4).
+    if (bouton.value === 'pas_pour_moi' && (avant === 'interesse' || avant === 'jyvais') && bouton.dataset.confirmer && !window.confirm(bouton.dataset.confirmer)) return;
     const fd = new FormData(form); fd.set('valeur', bouton.value);
     let valeur;
     marquer(form, true);

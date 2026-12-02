@@ -372,7 +372,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       {/* P4-15 (passe 4, 02/12/2026) : dans les masqués, le bandeau dit « Remettre dans mon agenda » et le bouton disait
           « Afficher », annoncé « enfoncé » au clavier. Le bouton porte le même mot que le bandeau, et son libellé suffit :
           plus d'aria-pressed (l'icône suit data-masque). */}
-      <button type="submit" name="valeur" value="pas_pour_moi" class="pas_pour_moi" data-masque={ecarte ? '1' : undefined} data-non={t('fiche.masquer')} data-oui={t('fiche.remettre')} data-titre-non={t('fiche.masquer_titre')} data-titre-oui="" title={ecarte ? undefined : t('fiche.masquer_titre')}><Fragment set:html={picto('masquer') + picto('afficher')} /><span class="libelle-avis">{ecarte ? t('fiche.remettre') : t('fiche.masquer')}</span></button>
+      <button type="submit" name="valeur" value="pas_pour_moi" class="pas_pour_moi" data-masque={ecarte ? '1' : undefined} data-confirmer={t('p8.masquer_enregistre')} data-non={t('fiche.masquer')} data-oui={t('fiche.remettre')} data-titre-non={t('fiche.masquer_titre')} data-titre-oui="" title={ecarte ? undefined : t('fiche.masquer_titre')}><Fragment set:html={picto('masquer') + picto('afficher')} /><span class="libelle-avis">{ecarte ? t('fiche.remettre') : t('fiche.masquer')}</span></button>
     </form>
     <div class="volet" id={vid('liens')}>
     <p class="liens-evt">

@@ -1,0 +1,47 @@
+---
+// P8-03 (passe 8, 02/12/2026, accord de Nathan) : laboratoire ou établissement, et poste ; facultatifs, 3 de chaque au plus.
+// Une ligne par valeur ; « + Ajouter » ajoute une ligne, la croix la retire (même langage que la colonne). Les propositions
+// viennent du référentiel des structures (/api/structures) ou des postes (embarqués, src/data/postes.json) ; un texte
+// qui ne correspond à rien est gardé tel quel. Script : public/multi.js. Sans JavaScript, les lignes restent des champs.
+import { POSTES, libellePoste } from '../lib/poste';
+import type { Labo } from '../lib/labo';
+interface Props { genre: 'labos' | 'postes'; labos?: Labo[]; postes?: string[] }
+const { genre, labos = [], postes = [] } = Astro.props;
+const { t } = Astro.locals;
+const langue = String(Astro.locals.langue ?? 'fr');
+const MAX = 3;
+const lignes = genre === 'labos'
+  ? labos.map(l => ({ texte: l.libelle, valeur: JSON.stringify(l) }))
+  : postes.map(c => ({ texte: libellePoste(c, langue), valeur: c }));
+if (!lignes.length) lignes.push({ texte: '', valeur: '' });
+const nom = genre === 'labos' ? 'labos_json' : 'postes';
+const id = `multi-${genre}`;
+const textes = { ajouter: t('p8.ajouter_ligne'), retirer: t('p8.retirer'), libre: t('p8.libre'), cherche: t('p8.cherche'), aucun: t('p8.aucun') };
+// Postes : libellé dans la langue de l'interface et clés de recherche (sigles, équivalents), pour chercher sans réseau.
+const referentiel = genre === 'postes' ? POSTES.map(p => ({ c: p.code, l: libellePoste(p.code, langue), k: [p.code, ...p.fr, p.en, p.de, p.es, p.it, ...p.syn].join(' | ') })) : undefined;
+---
+<fieldset class="champ-multi" data-multi={genre} data-max={MAX} data-nom={nom} data-textes={JSON.stringify(textes)} data-referentiel={referentiel ? JSON.stringify(referentiel) : undefined}>
+  <legend class="champ" id={`${id}-titre`}>{t(genre === 'labos' ? 'p8.labos' : 'p8.postes')}</legend>
+  <p class="aide" id={`${id}-aide`}>{t(genre === 'labos' ? 'p8.labos_aide' : 'p8.postes_aide')}</p>
+  <input type="hidden" name={genre === 'labos' ? 'labos_presents' : 'postes_presents'} value="1">
+  <ul class="multi-lignes" role="list">
+    {lignes.map((l, i) => (
+      <li class="multi-ligne">
+        <input type="text" class="multi-texte" value={l.texte} maxlength="160" autocomplete="off"
+          aria-labelledby={`${id}-titre`} aria-describedby={`${id}-aide`} placeholder={i === 0 ? t(genre === 'labos' ? 'p8.placeholder_labo' : 'p8.placeholder_poste') : undefined}>
+        <input type="hidden" name={nom} value={l.valeur}>
+        <button type="button" class="etq-retirer multi-retirer" aria-label={t('p8.retirer', { x: l.texte || t(genre === 'labos' ? 'p8.labos' : 'p8.postes') })}>×</button>
+      </li>
+    ))}
+  </ul>
+  <div class="etq-voisins etq-suggestions multi-suggestions" hidden></div>
+  <button type="button" class="bouton discret multi-plus" hidden={lignes.length >= MAX}>{t('p8.ajouter_ligne')}</button>
+</fieldset>
+<style>
+  .champ-multi { border: 0; padding: 0; margin: 1.75rem 0 1.25rem; min-inline-size: 0; }
+  .multi-lignes { list-style: none; padding: 0; margin: 0 0 .5rem; display: grid; gap: .5rem; }
+  .multi-ligne { display: flex; gap: .5rem; align-items: center; }
+  .multi-ligne .multi-texte { flex: 1; min-inline-size: 0; }
+  .multi-suggestions { margin-block-end: .5rem; }
+  .multi-plus[hidden], .multi-suggestions[hidden] { display: none; }
+</style>

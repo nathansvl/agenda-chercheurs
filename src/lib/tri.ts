@@ -11,6 +11,7 @@ import { langueEvenement } from './nettoyage';
 import FAMILLES from '../data/familles-sujets.json';
 import { instantane, aVenir, type Instantane } from './instantane';
 import { proximiteEntre, sousChampsProfil, sousChampsEvenement, PALIERS } from './proximite';
+import { rapprocheur } from './labo';
 
 /** ou 'juge' : jugement de pertinence mis en commun (036) ; juge et juge_en portent sa raison courte, voisin le dit « voisin ». */
 export type Raison = { genre: 'mot' | 'personne' | 'pont'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
@@ -43,6 +44,7 @@ function levenshtein(a: string, b: string) {
     d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
 }
+const procheFamille = (m: string, c: string) => m === c || (c.length > 6 && levenshtein(m, c) <= 1) || (c.length > 8 && levenshtein(m, c) <= 2);
 const proche = (m: string, c: string) => m === c || (c.length > 4 && levenshtein(m, c) <= 1) || (c.length > 7 && levenshtein(m, c) <= 2);
 
 /** Un nom suivi (prénom et nom) apparaît-il parmi les intervenants ? Le nom de famille doit y être, le prénom aussi
@@ -66,9 +68,13 @@ function nomDansMots(mots: string[], nom: string) {
   if (cherche.length < 2) return false;
   const famille = cherche[cherche.length - 1], prenoms = cherche.slice(0, -1);
   for (let i = 0; i < mots.length; i++) {
-    if (!proche(mots[i], famille)) continue;
+    // P8-04 (passe 8, 02/12/2026) : des conférences sans rapport rattachées à Hasok Chang (« H. Zhang », « H. Chan ») : un
+    // nom de famille court se lit tel quel, la faute de frappe tolérée seulement au-delà de 6 lettres, et un prénom réduit
+    // à son initiale ne vaut que devant le nom de famille exact.
+    const exact = mots[i] === famille;
+    if (!exact && !procheFamille(mots[i], famille)) continue;
     const avant = mots.slice(Math.max(0, i - 3), i);
-    if (prenoms.every(p => avant.some(m => proche(m, p) || (m.length === 1 && m === p[0])))) return true;
+    if (prenoms.every(p => avant.some(m => proche(m, p) || (exact && m.length === 1 && m === p[0])))) return true;
   }
   return false;
 }
@@ -140,7 +146,9 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui a lieu dans les 7 jours ; puis le reste par mois ; les appels
   // ont leur rubrique, triée par date limite. P5-06 : un seul fil chronologique.
   void tempsMax;
-  const parDate = (a: Trie, b: Trie) => a.prochaine.localeCompare(b.prochaine);
+  // P8-03 (passe 8) : à date égale, ce qui est à 30 min ou moins passe devant (Pessac derrière Lisbonne le même jour).
+  const pres = (e: Trie) => (!e.en_ligne && e.minutes != null && (e.minutesMax ?? e.minutes) <= 30) ? 0 : 1;
+  const parDate = (a: Trie, b: Trie) => a.prochaine.localeCompare(b.prochaine) || pres(a) - pres(b);
   const semaine = corps.filter(e => e.prochaine <= dans7).sort(parDate);
   const principaux = corps.filter(e => !semaine.includes(e)).sort(parDate);
   // P5-01 (passe 5) : « Loin mais au cœur de tes sujets », au-delà du trajet ; P7-02 : choix d'Opus lointains compris.
@@ -1588,6 +1596,8 @@ export const A2 = {
   coeur: 0.9,         // note minimale de la bande « Au cœur »
   cote: 0.35,         // note minimale de la bande « À côté »
   tres: 1.0,          // « très pertinent » : peut venir du trajet exceptionnel
+  // P8-03 : un événement de son laboratoire ou de son établissement qui touche déjà un de ses sujets (jamais sans).
+  labo: 1.15,
 };
 // A2_REGLAGE (JSON, mesures seulement) : essai d'autres valeurs sans toucher au code.
 if (process.env.A2_REGLAGE) Object.assign(A2, JSON.parse(process.env.A2_REGLAGE));
@@ -1616,6 +1626,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
   const parPontVu = new Map<string, number>();
   const ctxJuge = contexteDisciplines(p.discipline);
   const scProfil = sousChampsProfil(p.discipline);
+  const rapLabo = rapprocheur(p.labos);
   const N = d.prep.length || 1;
   const repli = new Map<Sujet, Map<string, Jugement>[]>();
   const jugementDe = (s: Sujet, id: string): Jugement | undefined => {
@@ -1687,7 +1698,9 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     if (valeurAvis === 'pas_pour_moi' && !opts.avecEcartes) motifs.push('ecarte');
     if (motifs.length && !opts.relache) continue;
     const tout = `${champs.titre} ${champs.resume} ${champs.mots_cles}`;
-    const suiviesIci = p.suivies.filter(nm => nomPresent(e.intervenants, nm));
+    // P8-04 (passe 8) : une carte disait « Agnès van Zanten, que tu suis » (nommée dans le résumé) et sa pastille restait à
+    // 0 : une personne suivie nommée dans le titre ou le résumé compte comme dans les intervenants, partout pareil.
+    const suiviesIci = p.suivies.filter(nm => nomPresent(e.intervenants, nm) || nomPresent(`${e.titre} ${e.resume}`, nm));
     if (!suiviesIci.length && eviter.some(m => dans(tout, m))) continue;
     if (p.evitees.some(nm => nomPresent(e.intervenants, nm) || nomPresent(`${e.titre} ${e.resume}`, nm))) continue;
 
@@ -1731,6 +1744,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     // entrer n'importe quel séminaire de droit dans « Au cœur »).
     const autres = forces.slice(1).filter(f => f.i.ou !== 'sens').reduce((a, f) => a + f.i.v, 0);
     let note = prox * (meilleur + A2.beta * autres + (meilleur > 0 ? A2.betaDomaine * appuiDomaine : 0));
+    if (rapLabo && meilleur > 0 && rapLabo(e) === 'labo') note *= A2.labo;
     const personne = suiviesIci.length > 0;
     if (personne) note = Math.max(note, 1.2);
     const raisonsSujets: Raison[] = [];

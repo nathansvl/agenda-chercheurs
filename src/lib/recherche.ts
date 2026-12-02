@@ -388,6 +388,9 @@ export function suggererRecherche(d: Donnees, p: Profil, q: string, opts: Option
   const corriges = bruts.map(b => {
     const n = sansAccents(minuscule(b));
     if (n.length < 4 || VIDES.has(n) || /\d/.test(n) || correspondances(ix, b).size) return b;
+    // P8-10 (passe 8, 02/12/2026) : « LiRIS » devenait « Lisis », « ACTé » « Alte », « JIST » « Jwst » : un mot qui porte au
+    // moins deux capitales est un sigle ou un nom d'unité, jamais corrigé.
+    if ((b.match(/\p{Lu}/gu) ?? []).length >= 2) return b;
     const max = n.length >= 8 ? 2 : 1;
     // Mot tapé avec une capitale : un nom propre de l'agenda (« Marguenot » ne doit pas devenir « marquent »).
     const nomPropre = /^\p{Lu}/u.test(b);
