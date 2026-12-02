@@ -1886,7 +1886,12 @@ export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?:
   if (!cl) return classes;
   const { appliquerClassement } = await import('./classement');
   const parId = new Map(donnees.prep.map(x => [x.e.id, x.e]));
-  return appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1 }), cl, id => { const e = parId.get(id); return e ? trieBrut(donnees, p, e) : null; });
+  // 03/12/2026 (Nathan : « sans les payants » laissait un colloque payant choisi par Opus) : un choix d'Opus qu'A2 a écarté
+  // pour un filtre était reconstruit tel quel, sans filtre. Il passe désormais par les mêmes filtres que la liste.
+  const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
+  const filtre = (e: any) => !p.types.includes(e.type) || horsFormat(e, format) || (opts.gratuit && e.gratuit === false)
+    || (!opts.avecEcartes && donnees.avis.get(e.id) === 'pas_pour_moi');
+  return appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; });
 }
 export type DemandeClassement = { etat: string; demande_le: string } | null;
 export type EtatClassement = { perime: boolean; cree_le: string | null; empreinte: string | null; demande: DemandeClassement };
