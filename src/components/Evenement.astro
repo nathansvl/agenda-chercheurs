@@ -205,7 +205,7 @@ const motsAffiches = (() => { const forts = raisonsMot.filter(r => !r.voisin); r
 const lignesTrouve = [...new Set(motsAffiches.filter(r => !(e.choix?.pourquoi && r.ou === 'juge')).map(r => ouTrouve(r)).filter(Boolean))].slice(0, 2);
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
-<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-zone={e.zone} data-visio={e.en_ligne || e.visio === true ? '' : undefined} data-min={e.minutesMax ?? e.minutes ?? undefined} data-date={e.prochaine} data-choix={e.choix ? e.choix.rang : undefined} data-suite={suite ? '' : undefined}
+<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-zone={e.zone} data-visio={e.en_ligne || e.visio === true ? '' : undefined} data-min={e.minutesMax ?? e.minutes ?? undefined} data-date={appel && e.date_limite ? e.date_limite : e.prochaine} data-choix={e.choix ? e.choix.rang : undefined} data-suite={suite ? '' : undefined}
   data-jour={quand} data-appel={appel && e.date_limite ? '1' : undefined} data-loin={e.zone === 'loin' ? '1' : undefined}
   data-format={e.en_ligne ? 'visio' : e.visio === true ? 'les_deux' : 'sur_place'}
   data-interets={e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|')}>
@@ -335,7 +335,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     </form>
     <div class="volet" id={vid('liens')}>
     <p class="liens-evt">
-      {lien && <a class="bouton-page" href={lien} rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<Fragment set:html={picto('externe', 'externe')} /></a>}
+      {lien && <a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<Fragment set:html={picto('externe', 'externe')} /></a>}
       <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
         data-lieu={lieu} data-lien={lien} data-copie={t('fiche.partage_copie')}><Fragment set:html={picto('partager')} />{t('fiche.partager')}</button>
     </p>

@@ -44,7 +44,7 @@
   "fiche.cal_change": "Nouvelle adresse prête. L'ancienne ne marche plus : ajoute celle-ci à ton calendrier.",
   "fiche.q_qui_repond": "C'est l'équipe d'Aux aguets qui te répond (pas l'organisateur), en général sous 48 h, dans « Mes questions et retours ».",
   "fiche.q_champ": "Ta question",
-  "fiche.annonce_avis": "« {avis} » enregistré pour « {titre} ».",
+  "fiche.annonce_avis": "« {titre} » : {avis}.",
   "fiche.annonce_retire": "« {avis} » retiré pour « {titre} ».",
   "fiche.annonce_ecarte": "Événement écarté. Bouton Annuler disponible quelques secondes.",
   "fiche.annonce_remis": "Événement remis dans ton agenda.",

@@ -44,7 +44,7 @@
   "fiche.cal_change": "Nueva dirección lista. La antigua ya no funciona: añade esta a tu calendario.",
   "fiche.q_qui_repond": "Te responde el equipo de Aux aguets (no los organizadores), por lo general en 48 horas, en «Mis preguntas y comentarios».",
   "fiche.q_champ": "Tu pregunta",
-  "fiche.annonce_avis": "«{avis}» guardado para «{titre}».",
+  "fiche.annonce_avis": "«{titre}»: {avis}.",
   "fiche.annonce_retire": "«{avis}» retirado para «{titre}».",
   "fiche.annonce_ecarte": "Evento descartado. Un botón Deshacer está disponible unos segundos.",
   "fiche.annonce_remis": "Evento devuelto a tu agenda.",

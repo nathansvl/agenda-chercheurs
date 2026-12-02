@@ -44,7 +44,7 @@
   "fiche.cal_change": "New address ready. The old one no longer works: add this one to your calendar.",
   "fiche.q_qui_repond": "The Aux aguets team answers you (not the organiser), usually within 48 hours, in “My questions and feedback”.",
   "fiche.q_champ": "Your question",
-  "fiche.annonce_avis": "“{avis}” saved for “{titre}”.",
+  "fiche.annonce_avis": "“{titre}”: {avis}.",
   "fiche.annonce_retire": "“{avis}” removed for “{titre}”.",
   "fiche.annonce_ecarte": "Event dismissed. An Undo button is available for a few seconds.",
   "fiche.annonce_remis": "Event put back in your agenda.",

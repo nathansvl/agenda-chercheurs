@@ -44,7 +44,7 @@
   "fiche.cal_change": "Neue Adresse bereit. Die alte funktioniert nicht mehr: füge diese zu deinem Kalender hinzu.",
   "fiche.q_qui_repond": "Es antwortet das Team von Aux aguets (nicht die Veranstalter), meist innerhalb von 48 Stunden, unter „Meine Fragen und Rückmeldungen“.",
   "fiche.q_champ": "Deine Frage",
-  "fiche.annonce_avis": "„{avis}“ gespeichert für „{titre}“.",
+  "fiche.annonce_avis": "„{titre}“: {avis}.",
   "fiche.annonce_retire": "„{avis}“ entfernt für „{titre}“.",
   "fiche.annonce_ecarte": "Veranstaltung ausgeblendet. Ein Rückgängig-Knopf bleibt einige Sekunden verfügbar.",
   "fiche.annonce_remis": "Veranstaltung wieder in deiner Agenda.",

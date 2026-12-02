@@ -343,7 +343,8 @@ const proposition0 = vue === 'liste' && q ? proposer(q, { interets: interets.map
 // qui n'est pas un nom de personne plausible est proposé tout de suite par le serveur (même règle que avis.js : une voyelle
 // et pas cinq consonnes de suite, ou un sigle) ; un nom passe encore par les annuaires.
 const motPropose = q.trim().replace(/\s+/g, ' ');
-const proposition = proposition0?.genre === 'verifier' && proposition0.resultats === 0 && !estNomPersonne(motPropose) && motPropose.length >= 3
+// Un mot seul à capitale (« Lahire ») peut être un nom de famille : il passe encore par les annuaires (« Suivre », P6-08).
+const proposition = proposition0?.genre === 'verifier' && proposition0.resultats === 0 && !estNomPersonne(motPropose) && motPropose.length >= 3 && !/^\p{Lu}[\p{Ll}'’-]+$/u.test(motPropose)
   && ((/[aeiouyàâäéèêëîïôöùûü]/i.test(motPropose) && !/[bcdfghjklmnpqrstvwxz]{5}/i.test(motPropose)) || /^[A-ZÀ-Ý]{2,8}$/.test(motPropose))
   ? { genre: 'sujet' as const, libelle: motPropose } : proposition0;
 const propAjout = proposition && proposition.genre !== 'verifier' ? proposition : null;
@@ -832,7 +833,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           </form>}</li>)}
         <li class="ligne-ajouter"><button type="button" class="ouvrir-ajout" data-ouvrir-ajout aria-expanded="false" aria-controls="form-ajout-sujet"><Fragment set:html={picto('ajouter')} /><span>{t('p7.ajouter')}</span></button></li>
       </ul>
-      <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet id="form-ajout-sujet" data-replie>
+      <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet id="form-ajout-sujet" data-ferme>
         <input type="hidden" name="retour" value={lienSujet('')}>
         <input type="hidden" name="filtrer" value="1">
         {/* Tests à l'aveugle du 01/12/2026 (T2) : la rubrique s'appelle « Sujets et personnes » mais le champ ne trouvait pas

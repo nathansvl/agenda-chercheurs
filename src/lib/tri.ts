@@ -135,7 +135,7 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   const choixCoeur = base1.filter(e => enTete(e) && !e.voisin).sort(parRang);
   const choixCote = base1.filter(e => enTete(e) && e.voisin).sort(parRang);
   const base = base1.filter(e => !enTete(e));
-  const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e) && e.zone !== 'loin');
+  const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e) && e.zone !== 'loin').sort((a, b) => a.prochaine.localeCompare(b.prochaine));
   const corps = base.filter(e => e.zone === 'proche' && !estEcheance(e) && !suivies.includes(e) && !e.voisin);
   // Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui a lieu dans les 7 jours ; puis le reste par mois ; les appels
   // ont leur rubrique, triée par date limite. P5-06 : un seul fil chronologique.

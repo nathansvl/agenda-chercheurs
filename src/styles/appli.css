@@ -71,7 +71,8 @@
 .filtres-liste .ligne-ajouter button:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
 .filtres-liste .ligne-ajouter .ico { inline-size: 16px; block-size: 16px; }
 @media (hover: none), (pointer: coarse) { .filtres-liste .ligne-ajouter button { min-block-size: 32px; } }
-.js .ajout-sujet[data-replie] { display: none !important; }
+.js .ajout-sujet[data-ferme] { display: none !important; }
+.tiroir .filtres-liste .ligne-ajouter button { min-block-size: 44px; }
 /* Confirmation du retrait : une fenêtre du site, carrée, filet d'encre. */
 dialog.dlg-retirer { border: 1px solid var(--encre); border-radius: 0; background: var(--carte); color: var(--encre); padding: 20px; max-inline-size: min(420px, calc(100vw - 32px)); box-sizing: border-box; }
 dialog.dlg-retirer::backdrop { background: rgb(0 0 0 / .45); }
