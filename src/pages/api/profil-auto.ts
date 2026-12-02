@@ -16,6 +16,10 @@ export const POST: APIRoute = async ({ locals, request, cookies }) => {
   if (!user) return json({ ok: false, erreur: 'connexion' }, 401);
   let f0: FormData;
   try { f0 = await request.formData(); } catch { return json({ ok: false, erreur: 'format' }, 400); }
+  // P6-05 (passe 6) : en développement seulement, un test peut ralentir cet enregistrement (en-tête x-test-lenteur, en ms)
+  // pour rejouer le serveur chargé de la passe 6 (travail/test_p6_usage.py). Sans effet en production.
+  const lenteur = import.meta.env.DEV ? Math.min(10000, Number(request.headers.get('x-test-lenteur')) || 0) : 0;
+  if (lenteur) await new Promise(r => setTimeout(r, lenteur));
   const f = new FormData();
   for (const [k, v] of f0.entries()) if (CHAMPS.has(k)) f.append(k, v);
   // Comme sur l'écran du trajet de l'accueil : le temps exceptionnel n'est pas demandé, il suit le temps habituel.

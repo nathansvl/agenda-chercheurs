@@ -17,5 +17,7 @@ export const POST: APIRoute = async (ctx) => {
   if (!(await autoriserConnexion('code', email, ipDe(ctx.request, ip)))) return ctx.redirect(retour + '&code-trop');
   const v = await verifierCode(email, code, ctx.cookies.get('appareil_code')?.value);
   if ('lien' in v) return ctx.redirect(v.lien);
+  // P6-15 (passe 6) : une seconde soumission du même code arrive après la connexion (session déjà ouverte) : jamais d'erreur.
+  if (ctx.locals.user && ctx.locals.user.email?.toLowerCase() === email) return ctx.redirect('/agenda');
   return ctx.redirect(retour + (v.etat === 'faux' ? '&code-faux' : v.etat === 'autre_appareil' ? '&code-ailleurs' : '&code-perime'));
 };

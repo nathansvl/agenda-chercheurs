@@ -49,8 +49,13 @@ const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
 let evtEcarte: { id: string; titre: string } | null = null;
 // R36 (30/11/2026) : la date du jour est celle de Paris (aujourdhui), pas celle d'UTC.
 const ajd = aujourdhui();
+// P6-08 (passe 6, 02/12/2026) : recherche lente (10 à plus de 20 s) et bloquée quand on enchaîne. Chaque frappe lance une
+// requête et abandonne la précédente (public/avis.js), mais le serveur calculait quand même jusqu'au bout chaque requête
+// abandonnée (relevé : 9 requêtes abandonnées sur 10 calculées en entier, la dernière servie 2,3 s après la frappe au lieu
+// de 0,8 s). Une requête abandonnée s'arrête désormais à la prochaine étape (avant le tri, avant le rendu de la page).
+const abandonnee = () => !!Astro.request.signal?.aborted;
 const { profil, evenements: tousEvenements, donnees, formatTri } = await commeUtilisateur(user.id, async c => {
-  const profil = await lireProfil(c, user.id);
+  const profil = abandonnee() ? null : await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: 'les_deux' as Format };
   const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as Format;
   nbPonts = (await c.query('select count(*)::int n from ponts_gardes where user_id = $1 and garde', [user.id])).rows[0].n;
@@ -64,9 +69,12 @@ const { profil, evenements: tousEvenements, donnees, formatTri } = await commeUt
   const ec = Astro.url.searchParams.get('ecarte');
   if (ec) evtEcarte = (await c.query(`select e.id, e.titre from evenements e join avis a on a.evenement_id = e.id and a.user_id = $2 and a.valeur = 'pas_pour_moi' where e.id = $1`, [ec, user.id])).rows[0] ?? null;
   // R43 (30/11/2026) : avis et ponts lus une seule fois ; la recherche reprend ces mêmes données plus bas.
+  if (abandonnee()) return { profil, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: f };
   const donnees = await chargerDonnees(c, profil);
+  if (abandonnee()) return { profil, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: f };
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }, donnees), donnees, formatTri: f };
 });
+if (abandonnee()) return new Response(null, { status: 499 });
 if (!profil || !donnees) return Astro.redirect('/bienvenue');
 // U8 (30/11/2026) : accueil commencé mais pas fini, on y revient (les écrans déjà remplis gardent leurs réponses).
 if (!profil.onboarding_fini) return Astro.redirect('/bienvenue');
@@ -80,6 +88,7 @@ const typesPresents = [...new Set(tousEvenements.map(e => e.type))];
 const typeFiltre = typesPresents.includes(typeParam) ? typeParam : '';
 // R33 (30/11/2026) : la recherche libre respecte les filtres affichés comme actifs (format, sans les payants, type, écartés).
 const trouves: Trie[] = q ? rechercher(donnees, profil, q, { format: formatTri, gratuit, type: typeFiltre || undefined, avecEcartes }) : [];
+if (abandonnee()) return new Response(null, { status: 499 });
 const parType = typeFiltre ? tousEvenements.filter(e => e.type === typeFiltre) : tousEvenements;
 // Tri par sujet ou personne suivie (30/11/2026, demande de Nathan : « comme c'était le cas avant pour Agathe ») : une rangée
 // de pastilles au-dessus des vues, chacune avec son nombre ; on y ajoute aussi un sujet sans passer par les réglages.
@@ -340,6 +349,8 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         <div class="l-bas">
           <p class="l-etape" data-etapes={JSON.stringify(etapesLigne)} set:html={etapesLigne[0] ?? ''}></p>
           <p class="l-fin" data-total={visibles.length}>{finLigne}</p>
+          {/* P6-17 (passe 6) : six testeurs voulaient passer l'écran sans avoir vu qu'un toucher le passe. */}
+          <p class="l-passer">{t('p6.passer_analyse')}</p>
           {lignePlus.length > 0 && <p class="l-plus" data-n={ligneVisio.length + ligneAppels.length + lignePlusLoin.length + ligneSansLieu.length}>{t('ligne.en_plus', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format(lignePlus) })}</p>}
         </div>
       </div>
@@ -444,7 +455,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       if(stop) stop();
       if(miroir) setTimeout(function(){ miroir.disconnect(); },1600);
       var annonce=document.getElementById('annonce-avis'); if(annonce&&fin){ annonce.textContent=''; setTimeout(function(){ annonce.textContent=fin.textContent; },80); }
-      var partir=function(){ window.__ligneFin=performance.now(); a.remove(); document.documentElement.classList.remove('analyse-en-cours'); var m=document.querySelector('.message.ok[data-focus]'); if(m) m.focus({preventScroll:true}); };
+      var partir=function(){ window.__ligneFin=performance.now(); a.remove(); document.documentElement.classList.remove('analyse-en-cours'); var m=document.querySelector('.message.ok[data-focus]')||document.querySelector('main h1'); if(m){ if(!m.hasAttribute('tabindex')) m.setAttribute('tabindex','-1'); m.focus({preventScroll:true}); } };
       var x=anim(a,reduit?[{opacity:1},{opacity:0}]:[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-24px)'}],{d:reduit?200:360,fill:'forwards'});
       // L'agenda arrive en fondu et en montée pendant que l'écran s'en va (geste de navigation MO8).
       var main=document.getElementById('contenu'), M=window.AuxMouvement;
@@ -521,7 +532,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       synchro sans rechargement (avis.js, data-maj) la fasse apparaître ou disparaître. Le formulaire marche sans JavaScript. */}
   <div class="proposition-zone" data-maj="proposition" hidden={!propAjout} data-proposition-zone
     data-t-sujet={t('recherche.ajouter_sujet')} data-t-personne={t('recherche.suivre')} data-t-sujet-ok={t('recherche.sujet_ajoute')}
-    data-t-personne-ok={t('recherche.personne_suivie')} data-t-erreur={t('aide.erreur')} data-t-ailleurs={t('p5.proposer_ailleurs')} data-ico-plus={icoPlus} data-ico-personne={icoPersonne}>
+    data-t-personne-ok={t('recherche.personne_suivie')} data-t-erreur={t('aide.erreur')} data-t-en-cours={t('p6.en_cours')} data-t-ailleurs={t('p5.proposer_ailleurs')} data-ico-plus={icoPlus} data-ico-personne={icoPersonne}>
     {propAjout && (
       <form method="post" action="/api/ajuster" class="proposition" data-proposition data-genre={propAjout.genre} data-libelle={propAjout.libelle}>
         <input type="hidden" name="retour" value={retour}>
@@ -904,6 +915,9 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   .proposition { margin: 0; }
   .proposition .bouton { display: inline-flex; align-items: center; gap: 8px; margin: 0; min-block-size: 44px; border-radius: 0; text-align: start; }
   .proposition .ico { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: square; }
+  /* P6-08 (passe 6) : un ajout ou un suivi refusé se lit à l'écran, sous le bouton. */
+  .proposition-erreur { margin: 6px 0 0; font-weight: 600; color: var(--encre); }
+  .proposition-zone form.proposition + form.proposition { margin-block-start: 6px; }
   .proposition-ok { margin: 0; padding: 10px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); font-weight: 600; max-inline-size: 72ch; }
   .recherche-agenda input { inline-size: 100%; max-inline-size: 520px; min-block-size: 44px; font: inherit; padding-inline: 12px; border: 2px solid var(--champ, var(--encre)); background: var(--carte); color: var(--encre); }
   /* scrollbar-gutter : la barre de défilement garde sa place, la page ne se recompose pas quand l'écran s'en va. */
@@ -954,5 +968,6 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   .l-etape b { color: var(--encre); }
   .l-fin { margin: 8px 0 0; font: 700 1.75rem/1.1 var(--sans); letter-spacing: -.02em; }
   .l-plus { margin: 6px 0 0; font: 400 .875rem/1.35 var(--sans); color: var(--gris); }
+  .l-passer { margin: 12px 0 0; font: 400 .8125rem/1.35 var(--sans); color: var(--gris); }
   @media (min-width: 700px) { .analyse { --axe: 56px; } }
 </style>

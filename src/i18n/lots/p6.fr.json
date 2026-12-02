@@ -1,0 +1,7 @@
+{
+ "p6.pas_ajoute": "« {x} » n'est pas encore ajouté : appuie sur Entrée ou sur « + Ajouter ».",
+ "p6.cherche": "Recherche des propositions…",
+ "p6.en_cours": "Un instant…",
+ "p6.exception_suit": "Ton trajet exceptionnel passe aussi à {duree} : il n'est jamais plus court que ton trajet habituel.",
+ "p6.passer_analyse": "Touche l'écran ou appuie sur une touche pour passer"
+}
