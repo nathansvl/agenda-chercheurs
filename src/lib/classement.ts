@@ -7,7 +7,8 @@
 // l'adresse mail (page de confidentialité et accueil, dans les 5 langues).
 import crypto from 'node:crypto';
 import type { Profil } from './profil';
-import { classerA2, A2, similarite, rechercherPreselection, trieBrut, aujourdhui, type Donnees, type Sujet, type Trie } from './tri';
+import { distanceKm } from './lieux';
+import { classerA2, A2, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, type Donnees, type Sujet, type Trie } from './tri';
 
 export const MODELE_CLASSEMENT = 'claude-opus-5-5';
 export const PRESELECTION_MAX = 300;
@@ -63,7 +64,30 @@ export function preselectionner(d: Donnees, p: Profil, sujets: Sujet[], max = PR
   const garde = a2.filter(e => (pers(e) || e.score >= GARDE_PRESELECTION * 5) && valable(e.id)).sort((a, b) => Number(pers(b)) - Number(pers(a)) || b.score - a.score).map(e => e.id);
   const dejaGarde = new Set(garde);
   const reste = [...score].filter(([id]) => !dejaGarde.has(id) && valable(id)).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-  return [...garde, ...reste].slice(0, max).map(id => parId.get(id) ?? trieBrut(d, p, evs.get(id)!));
+  // P7-05 (passe 7, 02/12/2026) : « Digital Tuesdays », séminaire du CERCRID à 10 min, n'était proposé ni à P6, ni à P7,
+  // ni à P10 : la présélection ne réservait aucune place à ce qui se passe sur place (0 des 44 événements à moins de 30 min
+  // de Saint-Étienne présélectionnés pour P6 et P7). Jusqu'à 50 événements à 30 min au plus, rangés par leur meilleure
+  // proximité de sens avec un sujet ou un domaine, entrent juste après les gardés d'office ; Opus décide ensuite, en
+  // voyant le lieu (diagnostic : travail/p705/contrefactuel.ts, rangs 263 à 299 pour les trois profils).
+  const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
+  let locaux: string[] = [];
+  if (depart) {
+    const proches: [string, number][] = [];
+    for (const x of d.prep) {
+      const e = x.e;
+      if (e.en_ligne || e.lat == null || e.lon == null || dejaGarde.has(e.id) || !valable(e.id)) continue;
+      if (p.types?.length && !p.types.includes(e.type)) continue;
+      if (distanceKm(depart, { lat: e.lat, lon: e.lon }) > 40) continue;
+      const t = trajetDe(d, p, e, depart);
+      if (t.minutes == null || (t.minutesMax ?? t.minutes) > 30) continue;
+      let mieux = -1;
+      for (const s of sujets) { const sim = similarite(s.vec, x); if (sim != null && sim > mieux) mieux = sim; }
+      proches.push([e.id, mieux]);
+    }
+    locaux = proches.sort((a, b) => b[1] - a[1]).slice(0, 50).map(x => x[0]);
+  }
+  const dejaLocal = new Set(locaux);
+  return [...garde, ...locaux, ...reste.filter(id => !dejaLocal.has(id))].slice(0, max).map(id => parId.get(id) ?? trieBrut(d, p, evs.get(id)!));
 }
 const h = (m: number | null | undefined) => m == null ? null : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
 const propre = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim();

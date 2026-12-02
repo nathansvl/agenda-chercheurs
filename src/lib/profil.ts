@@ -111,11 +111,14 @@ export async function enregistrerProfil(userId: string, f: FormData, opts: { fin
   // P7-10 (passe 7, 039) : un envoi plus ancien que le dernier appliqué (heure de saisie _seq) n'écrit rien : la ligne du
   // profil est verrouillée le temps de la vérification et de l'écriture, les envois d'un même compte passent l'un après l'autre.
   const seq = Number(f.get('_seq'));
+  const avecSeq = Number.isFinite(seq) && seq > 0;
+  const cleSeq = [...new Set([...f.keys()].filter(k => !k.startsWith('_') && k !== 'retour' && k !== 'section' && k !== 'action'))].sort().join(',').slice(0, 300);
   let ignore = false;
   await commeUtilisateur(userId, async c => {
-    if (Number.isFinite(seq) && seq > 0) {
-      const r = (await c.query('select maj_seq from profils where user_id = $1 for update', [userId])).rows[0];
-      if (r && r.maj_seq != null && Number(r.maj_seq) > seq) { ignore = true; return; }
+    if (avecSeq) {
+      const r = (await c.query('select maj_seqs from profils where user_id = $1 for update', [userId])).rows[0];
+      const dernier = Number(r?.maj_seqs?.[cleSeq] ?? 0);
+      if (r && dernier > seq) { ignore = true; return; }
     }
     await c.query(`
       insert into profils (user_id, langue, discipline, depart_libelle, depart_lat, depart_lon, transport, temps_max_min, temps_exception_min, curiosite, types, recevoir_mail, jour_mail, format, onboarding_fini, maj_le)
@@ -140,7 +143,7 @@ export async function enregistrerProfil(userId: string, f: FormData, opts: { fin
     if (f.has('eviter')) await remplacer('mots_cles', 'mot', 'liste', 'eviter', v.eviter);
     if (f.has('suivies')) await remplacer('personnes', 'nom', 'sens', 'suivre', v.suivies);
     if (f.has('evitees')) await remplacer('personnes', 'nom', 'sens', 'eviter', v.evitees);
-    if (Number.isFinite(seq) && seq > 0) await c.query('update profils set maj_seq = $2 where user_id = $1', [userId, Math.round(seq)]);
+    if (avecSeq) await c.query('update profils set maj_seqs = maj_seqs || jsonb_build_object($2::text, $3::bigint) where user_id = $1', [userId, cleSeq, Math.round(seq)]);
   });
   if (ignore) return { ok: true };
   if (f.has('mots')) enFond(etiqueterNouveauxSujets(userId));

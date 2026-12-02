@@ -1,5 +1,5 @@
 {
-  "classement.inscription": "To sort your agenda, your profile (disciplines, topics, city, travel time, people you follow) is sent to Claude, Anthropic's AI, without your name or email address.",
+  "classement.inscription": "What goes to Anthropic, the company behind the Claude AI: to sort your agenda, your profile (disciplines, topics, starting town, travel time, people you follow, language), never your name or email address; your topics alone, to find their synonyms and translations; and the public pages of events. Data sent to Anthropic's API is not used to train its models.",
   "classement.en_savoir_plus": "Learn more",
   "agenda.bande_coeur": "At the heart of your topics",
   "fiche.pourquoi_toi": "Why for you:"

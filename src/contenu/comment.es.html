@@ -11,7 +11,7 @@
 <p>Una inteligencia artificial (Claude, de Anthropic) sirve para tres cosas: etiquetar cada evento según los temas que trata, en varios idiomas, para la clasificación; traducir tus temas en sinónimos y equivalentes de otras disciplinas; buscar en la web lo que las agendas han pasado por alto. Los datos que lees (título, fecha, lugar, ponentes) se copian de la fuente, nunca se reescriben. Los eventos encontrados en la web los revisa uno a uno un segundo modelo, comparándolos con su página antes de publicarlos, y se descartan ante la menor duda. Cuando falta un dato, la agenda lo indica («horario no comunicado») en lugar de adivinarlo.</p>
 
 <h2>Cómo elige la clasificación</h2>
-<p>La clasificación se hace en la base de datos en el momento en que abres la página, sin llamar a una inteligencia artificial: se apoya en las etiquetas y los equivalentes ya calculados. Compara cada evento con tu perfil:</p>
+<p>La clasificación se hace en dos pasos. Primero en la base de datos, sin inteligencia artificial, con las etiquetas y los equivalentes ya calculados: cada evento se compara con tu perfil. Después Claude Opus elige entre esos eventos los que más cuentan para ti y escribe para cada uno una línea «por qué para ti» (al registrarte, cuando cambias tu perfil y luego una vez por semana). El primer paso compara:</p>
 <ul>
   <li><strong>tus temas</strong>, con sus sinónimos y traducciones: un tema presente en el título cuenta más que en el resumen, y un tema muy general («historia») pesa menos que un tema preciso;</li>
   <li><strong>las personas que sigues</strong>: sus intervenciones pasan por delante de todo lo demás, incluso lejos;</li>
@@ -30,7 +30,7 @@
 
 <h2>Lo que la agenda no hace nunca</h2>
 <ul>
-  <li>La inteligencia artificial nunca lee tu perfil y no conoce ni tu nombre ni tu dirección: solo recibe tus temas, sueltos, para encontrar sus equivalentes.</li>
+  <li>Lo que va a Anthropic, la empresa de la IA Claude: para ordenar tu agenda, tu perfil (disciplinas, temas, ciudad de salida, tiempo de viaje, personas que sigues, idioma), nunca tu nombre ni tu correo; tus temas sueltos, para encontrar sus sinónimos y traducciones; y las páginas públicas de los eventos. Los datos enviados a la API de Anthropic no se usan para entrenar sus modelos.</li>
   <li>Ninguna publicidad, ningún rastreo, ninguna cookie aparte de la que mantiene tu sesión abierta y la que recuerda tu idioma.</li>
   <li>Ningún dato se vende ni se comparte.</li>
 </ul>

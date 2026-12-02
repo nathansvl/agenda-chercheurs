@@ -11,7 +11,7 @@
 <p>Une intelligence artificielle (Claude, d'Anthropic) sert à trois choses : étiqueter chaque événement selon les sujets qu'il traite, en plusieurs langues, pour le tri ; traduire tes sujets en synonymes et en équivalents d'autres disciplines ; chercher sur le web ce que les agendas ont raté. Les faits que tu lis (titre, date, lieu, intervenants) sont recopiés de la source, jamais réécrits. Les événements trouvés sur le web sont relus un par un contre leur page par un second modèle avant d'être publiés, et écartés au moindre doute. Quand une information manque, l'agenda l'écrit (« horaire non communiqué ») au lieu de la deviner.</p>
 
 <h2>Comment le tri choisit</h2>
-<p>Le tri se fait dans la base au moment où tu ouvres la page, sans appel à une intelligence artificielle : il s'appuie sur les étiquettes et les équivalents déjà calculés. Il compare chaque événement à ton profil :</p>
+<p>Le tri se fait en deux temps. D'abord dans la base, sans intelligence artificielle, avec les étiquettes et les équivalents déjà calculés : chaque événement est comparé à ton profil. Puis Claude Opus choisit parmi ces événements ceux qui comptent le plus pour toi, et écrit pour chacun une ligne « pourquoi pour toi » (à l'inscription, quand tu changes ton profil, puis une fois par semaine). La première étape compare :</p>
 <ul>
   <li><strong>tes sujets</strong>, avec leurs synonymes et leurs traductions : un sujet présent dans le titre compte plus que dans le résumé, et un sujet très général (« histoire ») pèse moins qu'un sujet précis ;</li>
   <li><strong>les personnes que tu suis</strong> : leurs interventions passent devant tout le reste, même loin ;</li>
@@ -30,7 +30,7 @@
 
 <h2>Ce que l'agenda ne fait jamais</h2>
 <ul>
-  <li>L'intelligence artificielle ne lit jamais ton profil et ne connaît ni ton nom ni ton adresse : elle ne reçoit que tes sujets, seuls, pour en trouver les équivalents.</li>
+  <li>Ce qui part chez Anthropic, l'entreprise de l'IA Claude : pour trier ton agenda, ton profil (disciplines, sujets, ville de départ, temps de trajet, personnes suivies, langue), jamais ton nom ni ton adresse mail ; tes sujets seuls, pour en trouver les synonymes et les traductions ; et les pages publiques des événements. Les données envoyées à l'API d'Anthropic ne servent pas à entraîner ses modèles.</li>
   <li>Aucune publicité, aucun pistage, aucun cookie autre que celui qui te garde connecté et celui qui retient ta langue.</li>
   <li>Aucune donnée n'est vendue ni partagée.</li>
 </ul>

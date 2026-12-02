@@ -6,7 +6,7 @@ const url = r => `postgresql://${r}:${encodeURIComponent(process.env[r.toUpperCa
 const a = new pg.Client({ connectionString: url('role_auth') }); const p = new pg.Client({ connectionString: url('role_app') });
 await a.connect(); await p.connect();
 await p.query('begin'); await p.query("select set_config('app.user_id',$1,true)", [id]);
-for (const t of ['avis', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'profils']) await p.query(`delete from ${t} where user_id = $1`, [id]);
+for (const t of ['avis', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) await p.query(`delete from ${t} where user_id = $1`, [id]);
 await p.query('commit');
 await a.query('delete from "user" where id = $1', [id]);
 if (!process.argv.includes('--supprimer')) {

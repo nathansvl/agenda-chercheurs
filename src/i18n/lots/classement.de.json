@@ -1,5 +1,5 @@
 {
-  "classement.inscription": "Um deinen Kalender zu sortieren, wird dein Profil (Disziplinen, Themen, Ort, Reisezeit, gefolgte Personen) ohne deinen Namen und deine E-Mail-Adresse an Claude, die KI von Anthropic, gesendet.",
+  "classement.inscription": "Was an Anthropic geht, das Unternehmen hinter der KI Claude: zum Sortieren deines Kalenders dein Profil (Disziplinen, Themen, Startort, Reisezeit, Personen, denen du folgst, Sprache), nie dein Name oder deine E-Mail-Adresse; deine Themen für sich allein, um Synonyme und Übersetzungen zu finden; und die öffentlichen Seiten der Veranstaltungen. Daten, die an die API von Anthropic gehen, werden nicht zum Training der Modelle verwendet.",
   "classement.en_savoir_plus": "Mehr erfahren",
   "agenda.bande_coeur": "Im Kern deiner Themen",
   "fiche.pourquoi_toi": "Warum für dich:"

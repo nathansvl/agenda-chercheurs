@@ -11,7 +11,7 @@
 <p>Eine künstliche Intelligenz (Claude, von Anthropic) dient drei Zwecken: jede Veranstaltung für die Sortierung mit ihren Themen zu versehen, in mehreren Sprachen; deine Themen in Synonyme und Entsprechungen aus anderen Disziplinen zu übersetzen; im Web zu suchen, was die Kalender übersehen haben. Die Fakten, die du liest (Titel, Datum, Ort, Vortragende), werden aus der Quelle übernommen und nie umgeschrieben. Im Web gefundene Veranstaltungen werden vor der Veröffentlichung von einem zweiten Modell einzeln mit ihrer Seite abgeglichen und beim geringsten Zweifel aussortiert. Wenn eine Angabe fehlt, schreibt der Kalender das hin („Uhrzeit nicht angegeben“), statt sie zu raten.</p>
 
 <h2>Wie die Sortierung auswählt</h2>
-<p>Die Sortierung erfolgt in der Datenbank, wenn du die Seite öffnest, ohne Aufruf einer künstlichen Intelligenz: Sie stützt sich auf die bereits berechneten Themen und Entsprechungen. Sie vergleicht jede Veranstaltung mit deinem Profil:</p>
+<p>Die Sortierung erfolgt in zwei Schritten. Zuerst in der Datenbank, ohne künstliche Intelligenz, mit den bereits berechneten Themen und Entsprechungen: Jede Veranstaltung wird mit deinem Profil verglichen. Dann wählt Claude Opus unter diesen Veranstaltungen die für dich wichtigsten aus und schreibt zu jeder eine Zeile „Warum für dich“ (bei der Anmeldung, wenn du dein Profil änderst, dann einmal pro Woche). Der erste Schritt vergleicht:</p>
 <ul>
   <li><strong>deine Themen</strong>, mit ihren Synonymen und Übersetzungen: Ein Thema im Titel zählt mehr als in der Zusammenfassung, und ein sehr allgemeines Thema („Geschichte“) wiegt weniger als ein genaues;</li>
   <li><strong>die Personen, denen du folgst</strong>: Ihre Beiträge kommen vor allem anderen, auch wenn sie weit weg sind;</li>
@@ -30,7 +30,7 @@
 
 <h2>Was der Kalender nie tut</h2>
 <ul>
-  <li>Die künstliche Intelligenz liest nie dein Profil und kennt weder deinen Namen noch deine Adresse: Sie erhält nur deine Themen, für sich allein, um ihre Entsprechungen zu finden.</li>
+  <li>Was an Anthropic geht, das Unternehmen hinter der KI Claude: zum Sortieren deines Kalenders dein Profil (Disziplinen, Themen, Startort, Reisezeit, Personen, denen du folgst, Sprache), nie dein Name oder deine E-Mail-Adresse; deine Themen für sich allein, um Synonyme und Übersetzungen zu finden; und die öffentlichen Seiten der Veranstaltungen. Daten, die an die API von Anthropic gehen, werden nicht zum Training der Modelle verwendet.</li>
   <li>Keine Werbung, kein Tracking, kein Cookie außer dem, der dich angemeldet hält, und dem, der sich deine Sprache merkt.</li>
   <li>Keine Daten werden verkauft oder weitergegeben.</li>
 </ul>
