@@ -5,6 +5,7 @@
 // - Réglages : un bouton par rubrique faisait perdre une rubrique modifiée quand on en enregistrait une autre (P6).
 // Reçoit les champs du formulaire (FormData) ; seuls les champs présents changent (fusionner, dans lib/profil).
 import type { APIRoute } from 'astro';
+import { programmerClassement } from '../../lib/classer-direct';
 import { enregistrerProfil, profilDe } from '../../lib/profil';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -38,6 +39,8 @@ export const POST: APIRoute = async ({ locals, request, cookies }) => {
   // L'accueil reste « en cours » ; les réglages d'un accueil fini le restent.
   const r = await enregistrerProfil(user.id, f, { fini: actuel?.onboarding_fini ?? false });
   if (!r.ok) return json({ ok: false, erreur: 'lieu' }, 200);
+  // P7-01 : un réglage d'un accueil fini relance le classement par profil, 20 s après (le temps d'une suite de réglages).
+  if (actuel?.onboarding_fini) programmerClassement(user, 20_000);
   // P4-23 (passe 4, 02/12/2026) : la langue des réglages s'enregistre seule ; le cookie de langue suit, comme pour l'envoi du
   // formulaire de /reglages, pour que la page rechargée s'affiche dans la langue choisie.
   const langue = String(f.get('langue') ?? '');

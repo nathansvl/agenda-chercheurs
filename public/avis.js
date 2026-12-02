@@ -303,7 +303,7 @@
       for (const x of document.querySelectorAll('.nom-suivre')) {
         if (x.dataset.nom !== b.dataset.nom) continue;
         x.setAttribute('aria-pressed', String(suivi));
-        const p = x.querySelector('.pastille'); if (p) p.textContent = suivi ? p.dataset.oui : p.dataset.non;
+        const p = x.querySelector('.pastille'); if (p) { const pt = p.querySelector('.pastille-texte') || p; pt.textContent = suivi ? p.dataset.oui : p.dataset.non; }
       }
       dire(remplir(suivi ? T.annonceSuivi : T.annoncePlusSuivi, { nom: b.value }));
       majSuivies();
@@ -835,6 +835,10 @@ document.addEventListener('click', function (ev) {
   var minuterie = null, demande = 0;
   var liste = function () { return document.querySelector('[data-ajout-propositions]'); };
   var champ = function (f) { return f && f.querySelector('input[name=sujet]'); };
+  // P7-09 (passe 7, 02/12/2026) : « François Jarrige » tapé ici était ajouté comme sujet, à 0. Un texte qui a la forme
+  // d'un nom de personne (deux à quatre mots qui commencent par une capitale, particules permises, sans chiffre) est
+  // proposé d'abord à suivre, même si les annuaires ne le connaissent pas, et Entrée le suit.
+  var ressembleNom = function (q) { return /^\p{Lu}[\p{Ll}'’-]+(?:\s+(?:(?:de|du|des|da|di|van|von|le|la|d['’])\s*)?\p{Lu}[\p{Ll}'’-]+){1,3}$/u.test(q.trim()); };
   function fermer(f) {
     var ul = liste(); if (ul) { ul.hidden = true; ul.textContent = ''; }
     var i = champ(f || document.querySelector('[data-ajout-sujet]')); if (i) { i.setAttribute('aria-expanded', 'false'); i.removeAttribute('aria-activedescendant'); }
@@ -875,8 +879,14 @@ document.addEventListener('click', function (ev) {
         var termes = (rep[0].termes || []).slice(0, 6), k = 0;
         // Seulement des noms de personnes (prénom et nom, sans chiffre) : pas « 75 - Paris (France). Centre de… ».
         var noms = (rep[1].noms || []).filter(function (x) { var n = String(x.nom || ''); return n.length <= 50 && !/\d/.test(n) && n.trim().split(/\s+/).length >= 2 && n.trim().split(/\s+/).length <= 5; }).slice(0, 5);
+        var exact = termes.some(function (x) { return String(x.t).toLowerCase() === q.toLowerCase(); });
+        var nomTape = ressembleNom(q) && !exact && !noms.some(function (x) { return String(x.nom).toLowerCase() === q.toLowerCase(); });
+        f.dataset.nomTape = nomTape || (ressembleNom(q) && !exact) ? q : '';
+        var suivre = function (x) { return (ul.dataset.tSuivre || '{nom}').split('{nom}').join(x); };
+        var personnes = function () { if (noms.length || nomTape) { titre(ul, ul.dataset.tPersonnes || ''); if (nomTape) option(ul, suivre(q), f, q, true, k++); noms.forEach(function (x) { option(ul, suivre(x.nom + (x.precision ? ', ' + x.precision : '')), f, x.nom, true, k++); }); } };
+        if (ressembleNom(q) && !exact) personnes();
         if (termes.length) { titre(ul, ul.dataset.tSujets || ''); termes.forEach(function (x) { option(ul, x.t, f, x.t, false, k++); }); }
-        if (noms.length) { titre(ul, ul.dataset.tPersonnes || ''); noms.forEach(function (x) { option(ul, (ul.dataset.tSuivre || '{nom}').split('{nom}').join(x.nom + (x.precision ? ', ' + x.precision : '')), f, x.nom, true, k++); }); }
+        if (!(ressembleNom(q) && !exact)) personnes();
         ul.hidden = k === 0; i.setAttribute('aria-expanded', String(k > 0));
       });
     }, 200);
@@ -1009,3 +1019,12 @@ document.addEventListener('click', function (e) {
   document.cookie = 'aa_bandeau_recherche=' + encodeURIComponent(p.getAttribute('data-bandeau-recherche')) + '; path=/; max-age=2592000; samesite=lax';
   p.remove();
 });
+
+// P7-09 : Entrée sans proposition choisie sur un texte en forme de nom : la personne est suivie (pas ajoutée comme sujet).
+document.addEventListener('submit', function (ev) {
+  var f = ev.target;
+  if (!f.matches || !f.matches('[data-ajout-sujet]')) return;
+  var i = f.querySelector('input[name=sujet]'), p = f.querySelector('[data-ajout-personne]');
+  if (!i || !p || !p.disabled) return;
+  if (f.dataset.nomTape && f.dataset.nomTape === i.value.trim()) { p.value = i.value.trim(); p.disabled = false; }
+}, true);

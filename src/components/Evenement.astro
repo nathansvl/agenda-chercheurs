@@ -150,7 +150,7 @@ const nomsQui = morceaux.filter(m => m.nom).map(m => m.nom as string);
 const pQui = !e.intervenants ? '' : nomsQui.length ? (nomsQui.length > 1 ? t('fiche.puce_qui_plus', { nom: nomsQui[0], n: nomsQui.length - 1 }) : nomsQui[0]) : t('fiche.puce_qui');
 // Tests à l'aveugle du 01/12/2026 (T2) : la puce d'un pont portait le nom de la discipline (« histoire »), qu'on prenait pour
 // un de ses sujets ; elle porte désormais le terme équivalent qui a été trouvé.
-const pPourquoi = raisonsPers[0]?.libelle ?? raisonsMot[0]?.libelle ?? (pont ? pont.libelle : '');
+const pPourquoi = raisonsPers[0]?.libelle ?? (raisonsMot.find(r => !r.voisin) ?? raisonsMot[0])?.libelle ?? (pont ? pont.libelle : '');
 // Tests à l'aveugle du 01/12/2026 (T2 : « Pour toi : syndicalisme » sur un séminaire dont le texte visible n'en parle pas) :
 // chaque raison dit où le terme a été trouvé, et cite le passage du résumé quand c'est là.
 const brutNorm = (texte: string) => {
@@ -195,9 +195,15 @@ const raisonVoisin = rubriqueVoisins ? (() => {
   for (const r of raisonsMot) { const x = ouTrouve(r); if (x) return x; }
   return '';
 })() : '';
+// P7-08 (passe 7, 02/12/2026) : « C'est exactement l'un de tes thèmes » puis trois « Sujet voisin… » sur la même fiche, ou
+// « Sujet voisin » sur un colloque retenu au cœur par le classement. Une seule explication en tête (la ligne du classement
+// quand elle existe) ; dessous, seulement les sujets qui portent l'événement (les voisins seulement s'il n'y a qu'eux), sans
+// les raisons du jugement quand le classement a déjà dit pourquoi, et deux lignes au plus.
+const motsAffiches = (() => { const forts = raisonsMot.filter(r => !r.voisin); return forts.length ? forts : raisonsMot; })();
+const lignesTrouve = [...new Set(motsAffiches.filter(r => !(e.choix?.pourquoi && r.ou === 'juge')).map(r => ouTrouve(r)).filter(Boolean))].slice(0, 2);
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
-<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-suite={suite ? '' : undefined}
+<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-zone={e.zone} data-visio={e.en_ligne || e.visio === true ? '' : undefined} data-min={e.minutesMax ?? e.minutes ?? undefined} data-date={e.prochaine} data-choix={e.choix ? e.choix.rang : undefined} data-suite={suite ? '' : undefined}
   data-jour={quand} data-appel={appel && e.date_limite ? '1' : undefined} data-loin={e.zone === 'loin' ? '1' : undefined}
   data-format={e.en_ligne ? 'visio' : e.visio === true ? 'les_deux' : 'sur_place'}
   data-interets={e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|')}>
@@ -280,8 +286,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <form class="qui" method="post" action="/api/suivre" data-suivre>
         <input type="hidden" name="retour" value={retour}><Fragment set:html={picto('intervenants', 'ico-qui')} />
         {lignesQui.map(l => <span class:list={['ligne-qui', { 'en-ligne': enLignes }]}>{l.map(m => m.nom ? (
-          <span class="nom-et-suivre">{casseNom(m.texte)}<button type="submit" name="nom" value={m.nom} class="nom-suivre" aria-pressed={String(estSuivi(m.nom))}
-            aria-label={t('fiche.suivre_nom', { nom: casseNom(m.nom) })} data-nom={normaliser(m.nom)}><span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}>{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></button></span>
+          <span class="nom-et-suivre">{/* P7-09 (passe 7) : le nom lui-même se touche pour suivre (« le nom ne réagit pas », P10 ; « pas de bouton Suivre », P1, P4, P8) ; la pastille porte la silhouette des personnes suivies. */}<button type="submit" name="nom" value={m.nom} class="nom-suivre" aria-pressed={String(estSuivi(m.nom))}
+            aria-label={t('fiche.suivre_nom', { nom: casseNom(m.nom) })} data-nom={normaliser(m.nom)}><span class="nom-texte">{casseNom(m.texte)}</span><span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}><Fragment set:html={picto('personne')} /><span class="pastille-texte">{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></span></button></span>
         ) : casseNom(m.texte))}</span>)}
       </form>
     ) : <p class="qui"><Fragment set:html={picto('intervenants', 'ico-qui')} />{enLignes ? segmentsQui.map(s => <span class="ligne-qui en-ligne">{casseNom(s)}</span>) : casseNom(e.intervenants)}</p>)}
@@ -299,9 +305,9 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     </div>
     <div class="volet" id={vid('pourquoi')}>
     {raisonsPers.length > 0 && <p class="pourquoi">{t('agenda.personne')} {raisonsPers.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
-    {raisonsMot.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {[...new Set(raisonsMot.map(r => r.libelle))].map((l, i) => <>{i > 0 && ' ; '}<mark>{l}</mark></>)}</p>}
+    {motsAffiches.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {[...new Set(motsAffiches.map(r => r.libelle))].map((l, i) => <>{i > 0 && ' ; '}<mark>{l}</mark></>)}</p>}
     {/* Passe 3 (P3-16) : une même phrase (« Proche de ce sujet par le sens… ») n'est écrite qu'une fois. */}
-    {[...new Set(raisonsMot.map(r => ouTrouve(r)).filter(Boolean))].map(x => <p class="pourquoi trouve">{x}</p>)}
+    {lignesTrouve.map(x => <p class="pourquoi trouve">{x}</p>)}
     {pont && <p class="pourquoi"><Fragment set:html={picto('pont', 'ico-texte')} />{t('agenda.pont', { discipline: nomDiscipline(t, pont.discipline!) })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
     </div>
     <form class="avis" method="post" action="/api/avis" data-avis aria-labelledby={idTitre} data-avis-avant={e.avis ?? ''}>

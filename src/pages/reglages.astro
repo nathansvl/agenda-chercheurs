@@ -1,6 +1,7 @@
 ---
 // Réglages en sections (F07) : un sommaire, un formulaire et un bouton par section, retour sur la section enregistrée
 // avec une confirmation à côté du bouton (focus posé dessus, donc annoncée).
+import { programmerClassement } from '../lib/classer-direct';
 import Page from '../layouts/Page.astro';
 import FormProfil from '../components/FormProfil.astro';
 import AjoutCalendrier from '../components/AjoutCalendrier.astro';
@@ -24,6 +25,7 @@ if (Astro.request.method === 'POST') {
   const section = (SECTIONS as readonly string[]).includes(String(f.get('section'))) ? String(f.get('section')) : 'sujets';
   const r = await enregistrerProfil(user.id, f);
   if (r.ok) {
+    programmerClassement(user, 15_000);
     if (f.get('langue')) Astro.cookies.set('langue', String(f.get('langue')), { path: '/', maxAge: 31536000, sameSite: 'lax' });
     return Astro.redirect(`/reglages?ok=${section}${r.lieu ? '&ramene=1' : ''}#enregistre`);
   }

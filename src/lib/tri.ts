@@ -28,7 +28,9 @@ export type Motif = 'type' | 'format' | 'gratuit' | 'ecarte' | 'trajet';
 /** voisin : l'événement n'entre que par des sujets jugés « voisins » (rubrique « Sujets voisins », après la liste). */
 export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; avion?: boolean; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string; motifs?: Motif[]; voisin?: boolean; coeur?: boolean;
   /** Choix du classement par Opus (A1, src/lib/classement.ts) : rang dans sa bande et ligne « pourquoi pour toi ». */
-  choix?: { rang: number; pourquoi: string } };
+  choix?: { rang: number; pourquoi: string };
+  /** P7-01 : vu par le classement sans être retenu ; gardé dans la bande « À côté » (« Autres événements de tes sujets »). */
+  nonRetenu?: boolean };
 
 export const normaliser = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 const dans = (texte: string, terme: string) => terme.length > 1 && (' ' + texte + ' ').includes(' ' + terme + ' ');
@@ -98,52 +100,71 @@ export const dansLeCalendrier = (e: Trie) => dansLaListe(e) || e.avis === 'jyvai
  *  trouvés par les règles sans jugement, personnes suivies ; voir « voisin » dans classer, P4-01) ; les « voisins » ont leur rubrique, « Sujets voisins », après tout le
  *  reste, par date aussi. Mesuré sur 18 profils : avec les voisins mêlés au corps par date, 10 premiers 67 pertinents pour
  *  102 voisins. « Dans les 7 prochains jours » ne prend que des pertinents. */
-export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, maintenantMin: number) {
+const enMinutes = (h: string) => { const m = /^(\d{1,2})[:h](\d{2})/.exec(h || ''); return m ? +m[1] * 60 + +m[2] : null; };
+/** Événement du jour déjà fini (fin connue, sinon début plus 3 heures). */
+export const finiAujourdhui = (e: Trie, ajd: string, maintenantMin: number) => {
+  if (e.prochaine !== ajd) return false;
+  const d = enMinutes(e.heure_debut), f = enMinutes(e.heure_fin) ?? (d != null ? d + 180 : null);
+  return f != null && f < maintenantMin;
+};
+/** P7-04 (passe 7, 02/12/2026) : en tête de liste, des événements du jour à 8 h 30 à Paris ou à 13 h 30 à 2 h 20 de trajet
+ *  (« quasiment impossible d'y être »). Sort de la liste un événement du jour déjà fini, ou, s'il dure un seul jour et se
+ *  tient sur place seulement, celui où l'on arriverait plus d'une heure après son début (maintenant + trajet). Un appel
+ *  garde sa date limite ; une visio reste jusqu'à sa fin. */
+export function horsDAtteinte(e: Trie, ajd: string, maintenantMin: number) {
+  if (estEcheance(e) || e.prochaine !== ajd) return false;
+  if (finiAujourdhui(e, ajd, maintenantMin)) return true;
+  if (e.en_ligne || e.visio === true || (e.date_fin && e.date_fin > ajd)) return false;
+  const d = enMinutes(e.heure_debut);
+  return d != null && maintenantMin + (e.minutes ?? 0) > d + 60;
+}
+export type OrdreListe = 'date' | 'interet';
+export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
   // Tri A2 et classement par Opus (02/12/2026) : deux bandes visibles, « Au cœur de tes sujets » puis « À côté de tes
-  // sujets » (voisin), jamais repliées. Les choix d'Opus ouvrent chaque bande, dans son ordre, avec leur ligne « pourquoi
-  // pour toi » ; le reste de la bande (événements arrivés depuis le classement, ou tout, sans classement) suit, par date.
+  // sujets » (voisin), jamais repliées.
+  // P7-04 (passe 7, 02/12/2026) : « 11 déc., 3 déc., 4 déc., 17 juin 2027, 10 déc. » : les choix d'Opus ouvraient chaque bande
+  // dans l'ordre du classement, sans que rien le dise, et six testeurs sur dix cherchaient d'abord par date. La page dit
+  // maintenant l'ordre et le fait choisir : « par intérêt » (défaut : choix d'Opus en tête de bande, dans son ordre ; mesuré,
+  // c'est l'ordre qui met le plus de pertinents dans les 10 premiers) ou « par date » (le classement choisit ce qui est dans
+  // chaque bande, ses choix rejoignent les rubriques par date avec leur ligne « pourquoi pour toi »).
   const parRang = (a: Trie, b: Trie) => a.choix!.rang - b.choix!.rang;
-  const choixCoeur = base0.filter(e => e.choix && !e.voisin && !appelMasque(e)).sort(parRang);
-  const choixCote = base0.filter(e => e.choix && e.voisin && !appelMasque(e)).sort(parRang);
-  const base = base0.filter(e => !e.choix);
-  const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
-  const corps = base.filter(e => e.zone === 'proche' && !estEcheance(e) && !suivies.includes(e) && !e.voisin);
-  // Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui est sur place, dans le trajet, dans les 7 jours et sûr (lieu
-  // situé, pas seulement une ville devinée) ; puis le reste par mois ; les appels ont leur rubrique, triée par date limite.
-  // Passe 3 (P3-12) : « Dans les 7 prochains jours » ; un événement du jour dont l'heure de fin est passée n'y est plus ; une
-  // exposition ou un atelier de plus de 7 jours, ou déjà commencé, reste dans la liste par mois. Une ville situe assez.
   const dans7 = jourPlus(ajd, 7);
-  const enMin = (h: string) => { const m = /^(\d{1,2})[:h](\d{2})/.exec(h || ''); return m ? +m[1] * 60 + +m[2] : null; };
-  // Fin connue, sinon début plus 3 heures.
-  const finiAujourdhui = (e: Trie) => { if (e.prochaine !== ajd) return false; const d = enMin(e.heure_debut), f = enMin(e.heure_fin) ?? (d != null ? d + 180 : null); return f != null && f < maintenantMin; };
-  const long = (e: Trie) => (!!e.date_fin && e.date_fin > jourPlus(e.date_debut, 6)) || (e.date_debut < ajd && e.seances.length <= 1);
-  // P5-06 (passe 5, 02/12/2026) : la rubrique ne prenait que le sur place ; « Décembre » repartait ensuite au 2 décembre avec
-  // les visios et les expositions (« on croit à un doublon ou à un mauvais tri »). Un seul fil chronologique : tout ce qui a
-  // lieu dans les 7 jours est en tête (la fiche dit sur place ou visio), les mois commencent après ; un événement du jour déjà
-  // fini sort de la liste. tempsMax et long ne servent plus ici (gardés pour la signature et l'ordre des expositions).
-  void tempsMax; void long;
-  const corpsEnCours = corps.filter(e => !finiAujourdhui(e));
-  const semaine = corpsEnCours.filter(e => e.prochaine <= dans7);
-  const principaux = corpsEnCours.filter(e => !semaine.includes(e));
-  // P5-01 (passe 5) : « Loin mais au cœur de tes sujets », au-delà du trajet, après les mois (voir coeur dans classer).
-  const coeur = base.filter(e => e.zone === 'loin' && e.coeur && !estEcheance(e) && !suivies.includes(e));
+  const base1 = base0.filter(e => !horsDAtteinte(e, ajd, maintenantMin));
+  // P7-02 : un choix au-delà du trajet n'ouvre jamais une bande (il est dans « Loin mais au cœur », voir coeur).
+  const enTete = (e: Trie) => ordre === 'interet' && !!e.choix && e.zone !== 'loin' && !appelMasque(e);
+  const choixCoeur = base1.filter(e => enTete(e) && !e.voisin).sort(parRang);
+  const choixCote = base1.filter(e => enTete(e) && e.voisin).sort(parRang);
+  const base = base1.filter(e => !enTete(e));
+  const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e) && e.zone !== 'loin');
+  const corps = base.filter(e => e.zone === 'proche' && !estEcheance(e) && !suivies.includes(e) && !e.voisin);
+  // Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui a lieu dans les 7 jours ; puis le reste par mois ; les appels
+  // ont leur rubrique, triée par date limite. P5-06 : un seul fil chronologique.
+  void tempsMax;
+  const parDate = (a: Trie, b: Trie) => a.prochaine.localeCompare(b.prochaine);
+  const semaine = corps.filter(e => e.prochaine <= dans7).sort(parDate);
+  const principaux = corps.filter(e => !semaine.includes(e)).sort(parDate);
+  // P5-01 (passe 5) : « Loin mais au cœur de tes sujets », au-delà du trajet ; P7-02 : choix d'Opus lointains compris.
+  // Une intervention lointaine d'une personne suivie y va aussi (elle était dans « Personnes suivies », au cœur de la liste).
+  const coeur = base.filter(e => e.zone === 'loin' && (e.coeur || e.raisons.some(r => r.genre === 'personne')) && !estEcheance(e)).sort(parDate);
   const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin' && !e.voisin).sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
   // R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
-  const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
-  const sansLieu = base.filter(e => e.zone === 'sans_lieu' && !estEcheance(e) && !e.voisin && !suivies.includes(e));
+  const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e)).sort(parDate);
+  const sansLieu = base.filter(e => e.zone === 'sans_lieu' && !estEcheance(e) && !e.voisin && !suivies.includes(e)).sort(parDate);
   // Voisins : sur place ou en visio dans le trajet, sans lieu, appels compris, par la date affichée (date limite d'un appel).
   const quand = (e: Trie) => estEcheance(e) ? e.date_limite! : e.prochaine;
-  // Un voisin par un de tes sujets passe avant un voisin par la seule discipline (« Droit public » : séminaires de libertés
-  // publiques pour une spécialiste du droit animalier), chacun par date.
+  // Un voisin par un de tes sujets passe avant un voisin par la seule discipline, chacun par date.
   const parDomaine = (e: Trie) => !e.raisons.some(r => r.genre === 'mot' && !r.domaine);
-  const voisins = base.filter(e => e.voisin && e.zone !== 'loin' && e.zone !== 'ailleurs' && !suivies.includes(e))
+  const tousVoisins = base.filter(e => e.voisin && e.zone !== 'loin' && e.zone !== 'ailleurs' && !suivies.includes(e))
     .sort((a, b) => Number(parDomaine(a)) - Number(parDomaine(b)) || quand(a).localeCompare(quand(b)));
-  return { choixCoeur, semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, choixCote, voisins };
+  // P7-01 : les événements vus par le classement sans être retenus, en dernier dans « À côté », par date.
+  const voisins = tousVoisins.filter(e => !e.nonRetenu);
+  const autres = tousVoisins.filter(e => e.nonRetenu).sort((a, b) => quand(a).localeCompare(quand(b)));
+  return { choixCoeur, semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, choixCote, voisins, autres };
 }
 /** Ordre d'affichage de la liste, rubrique par rubrique (comme la page Agenda). */
-export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number) {
-  const r = rubriquesListe(base, tempsMax, ajd, maintenantMin);
-  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.coeur, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.choixCote, ...r.voisins];
+export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
+  const r = rubriquesListe(base, tempsMax, ajd, maintenantMin, ordre);
+  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres];
 }
 
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
@@ -1117,7 +1138,7 @@ export function trieBrut(d: Donnees, p: Profil, e: Evenement): Trie {
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
   const prochaine = e.seances.find(s => s >= aujourdhui()) ?? e.date_debut;
-  const loin = !e.en_ligne && minutes != null && (minutesMax ?? minutes) > p.temps_max_min;
+  const loin = !e.en_ligne && !(p.format !== 'sur_place' && e.visio === true) && minutes != null && (minutesMax ?? minutes) > p.temps_max_min;
   return { ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: loin ? 'loin' : minutes == null && !e.en_ligne ? 'sans_lieu' : 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine };
 }
 function selonAvis(d: Donnees, p: Profil, classes: Trie[], garder: (a: string | undefined) => boolean): Trie[] {
@@ -1827,33 +1848,52 @@ export async function sujetsDuTri(c: pg.PoolClient, p: Profil) {
   return { sujets, domaines };
 }
 
-/** R43 (30/11/2026) : `d` déjà chargé (recherche faite sur la même page) évite de relire une seconde fois avis et ponts. */
-export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?: Donnees) {
+/** R43 (30/11/2026) : `d` déjà chargé (recherche faite sur la même page) évite de relire une seconde fois avis et ponts.
+ *  info : reçoit l'état du classement par Opus de ce profil (la page en tire la mention « mise à jour en cours »). */
+export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?: Donnees, info?: { classement?: EtatClassement }) {
   const donnees = d ?? await chargerDonnees(c, p);
   const { sujets, domaines } = await sujetsDuTri(c, p);
   const tous = [...sujets, ...domaines];
   const classes = classer(donnees, p, tous, opts);
-  // Classement par Opus (037) posé sur A2 : seulement s'il a été fait sur le profil tel qu'il est aujourd'hui (sinon A2 seul,
-  // en attendant le prochain passage de la tâche). CLASSEMENT=off sur Vercel l'ignore.
+  // Classement par Opus (037) posé sur A2. CLASSEMENT=off sur Vercel l'ignore.
+  // P7-01 (passe 7, 02/12/2026) : un classement fait sur un profil modifié depuis n'est plus jeté (la page revenait au tri
+  // A2 complet, 23 puis 53 puis 23 événements) : il reste affiché, marqué périmé, jusqu'au classement suivant.
   if (!triA2Actif() || opts.relache || process.env.CLASSEMENT === 'off') return classes;
   const cl = await lireClassement(c, p);
+  if (info) info.classement = cl ? { perime: cl.perime, cree_le: cl.cree_le, empreinte: cl.empreinte, demande: cl.demande } : { perime: false, cree_le: null, empreinte: null, demande: cl === null ? await lireDemande(c, p) : null };
   if (!cl) return classes;
   const { appliquerClassement } = await import('./classement');
   const parId = new Map(donnees.prep.map(x => [x.e.id, x.e]));
   return appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1 }), cl, id => { const e = parId.get(id); return e ? trieBrut(donnees, p, e) : null; });
 }
-let tableClassements: { le: number; ok: boolean } | null = null;
-/** Classement Opus du profil (table app.classements, 037), s'il correspond au profil actuel. Jamais d'erreur : sans table
- *  ou sans classement, null. */
+export type DemandeClassement = { etat: string; demande_le: string } | null;
+export type EtatClassement = { perime: boolean; cree_le: string | null; empreinte: string | null; demande: DemandeClassement };
+let tableClassements: { le: number; ok: boolean; demandes: boolean } | null = null;
+async function tablesClassement(c: pg.PoolClient) {
+  if (!tableClassements || Date.now() - tableClassements.le > 600_000) {
+    const r = (await c.query(`select to_regclass('app.classements') t, to_regclass('app.classements_demandes') d`)).rows[0];
+    tableClassements = { le: Date.now(), ok: !!r.t, demandes: !!r.d };
+  }
+  return tableClassements;
+}
+/** Demande de classement en cours pour ce compte (038), ou null. */
+export async function lireDemande(c: pg.PoolClient, p: Profil): Promise<DemandeClassement> {
+  try {
+    if (!(await tablesClassement(c)).demandes) return null;
+    const r = (await c.query('select etat, demande_le from app.classements_demandes where user_id = $1', [p.user_id])).rows[0];
+    return r ? { etat: r.etat, demande_le: new Date(r.demande_le).toISOString() } : null;
+  } catch (e) { console.error('classement (demande) :', (e as Error).message); return null; }
+}
+/** Classement Opus du profil (table app.classements, 037). perime : fait sur un profil qui a changé depuis. Jamais
+ *  d'erreur : sans table ou sans classement, null. */
 export async function lireClassement(c: pg.PoolClient, p: Profil) {
   try {
-    if (!tableClassements || Date.now() - tableClassements.le > 600_000) tableClassements = { le: Date.now(), ok: !!(await c.query(`select to_regclass('app.classements') t`)).rows[0].t };
-    if (!tableClassements.ok) return null;
+    if (!(await tablesClassement(c)).ok) return null;
     const r = (await c.query('select cree_le, empreinte, items, vus from app.classements where user_id = $1', [p.user_id])).rows[0];
     if (!r) return null;
-    const { empreinteProfil } = await import('./classement');
-    if (r.empreinte !== empreinteProfil(p)) return null;
-    return { cree_le: new Date(r.cree_le).toISOString(), empreinte: r.empreinte as string, items: r.items, vus: r.vus };
+    const { classementAJour } = await import('./classement');
+    const perime = !classementAJour(p, r.empreinte);
+    return { cree_le: new Date(r.cree_le).toISOString(), empreinte: r.empreinte as string, items: r.items, vus: r.vus, perime, demande: perime ? await lireDemande(c, p) : null };
   } catch (e) { console.error('classement :', (e as Error).message); return null; }
 }
 

@@ -518,7 +518,7 @@
     if (auto) form.classList.add('auto');
     var departRetenu = false, tmS = null, enCours = null, encore = false, echecs = 0;
     var etatAuto = form.querySelector('[data-etat-auto]') || etat;
-    function sauverPlus() { if (!auto || envoi) return; clearTimeout(tmS); tmS = setTimeout(sauverAuto, 700); }
+    function sauverPlus() { if (!auto || envoi) return; clearTimeout(tmS); tmS = setTimeout(function () { tmS = null; sauverAuto(); }, 700); }
     function sauverAuto() {
       if (envoi) return;
       if (enCours) { encore = true; return; }
@@ -526,6 +526,7 @@
       fd.delete('section'); fd.delete('action');
       if (form.querySelector('[data-depart]') && !departRetenu) fd.delete('depart');
       if (form.hasAttribute('data-suivre-exception')) fd.set('suivre_exception', '1');
+      fd.set('_seq', String(Date.now()));
       if (etatAuto) etatAuto.textContent = T.auto_en_cours || '';
       // Une seule sauvegarde à la fois pour toute la page : deux rubriques enregistrées en même temps se réécrivaient
       // l'une l'autre (chaque enregistrement relit le profil puis l'écrit en entier).
@@ -559,6 +560,18 @@
         .then(function () { enCours = null; if (encore) { encore = false; sauverPlus(); } });
     }
 
+    // P7-10 (passe 7, 02/12/2026) : le jour du mail changé juste après le trajet revenait à lundi après rechargement :
+    // l'enregistrement attendait encore (700 ms, ou la fin du précédent) quand la page a été quittée. Une modification qui
+    // n'est pas encore partie part à la sortie de la page, par sendBeacon (le navigateur la livre même page fermée).
+    window.addEventListener('pagehide', function () {
+      if (!auto || envoi || !(form.__modifie || encore || tmS)) return;
+      clearTimeout(tmS); tmS = null;
+      var fd = new FormData(form); fd.delete('section'); fd.delete('action');
+      if (form.querySelector('[data-depart]') && !departRetenu) fd.delete('depart');
+      if (form.hasAttribute('data-suivre-exception')) fd.set('suivre_exception', '1');
+      fd.set('_seq', String(Date.now()));
+      try { navigator.sendBeacon('/api/profil-auto', fd); } catch (e) {}
+    });
     function marquer() { form.__modifie = true; if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
     form.__preparer = function () { Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); }); };
     function changement() { marquer(); majCompteurVide(); planifier(); sauverPlus(); }
@@ -745,8 +758,11 @@
     // Une requête en cours est annulée avant de quitter la page (sinon Safari la signale comme une erreur).
     window.addEventListener('pagehide', function () { clearTimeout(tmC); if (ctrl) ctrl.abort(); });
 
+    // P7-10 : l'envoi du formulaire porte l'heure de la saisie (039), il passe devant tout enregistrement plus ancien.
+    function poserSeq() { var s = form.querySelector('input[name=_seq]'); if (!s) { s = document.createElement('input'); s.type = 'hidden'; s.name = '_seq'; form.appendChild(s); } s.value = String(Date.now()); }
     form.addEventListener('submit', function (e) {
       if (envoi) { e.preventDefault(); return; }
+      poserSeq();
       // Tests à l'aveugle du 01/12/2026 (T1 à T5) : dans les réglages, un bouton par rubrique, et une rubrique modifiée
       // mais pas enregistrée était perdue sans un mot en en enregistrant une autre. Les autres rubriques modifiées
       // partent d'abord (dans l'ordre de la page), puis celle-ci, comme avant.
@@ -778,7 +794,7 @@
         clearTimeout(tmS); encore = false; envoi = true;
         var b1 = form.querySelector('button[type=submit]');
         if (b1) { b1.style.minInlineSize = b1.offsetWidth + 'px'; b1.setAttribute('aria-busy', 'true'); b1.textContent = T.enregistrement; }
-        Promise.race([enCours.catch(function () {}), new Promise(function (r) { setTimeout(r, 8000); })]).then(function () {
+        Promise.race([enCours.catch(function () {}), new Promise(function (r) { setTimeout(r, 3000); })]).then(function () {
           form.__modifie = false;
           Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); });
           HTMLFormElement.prototype.submit.call(form);

@@ -52,7 +52,9 @@ form.qui { margin: 0; font-weight: 600; line-height: 1.6; }
 .nom-suivre { font: inherit; color: var(--encre); background: none; border: 0; padding: 0; margin: 0 4px 0 0; cursor: pointer;
   text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 .nom-suivre:hover { text-decoration-style: solid; }
-.nom-suivre .pastille { display: inline-block; margin-inline: 6px 0; padding: 2px 6px; font: 700 .75rem/1.2 var(--sans); white-space: nowrap;
+.nom-suivre .nom-texte { text-decoration: inherit; }
+.nom-suivre .pastille .ico { inline-size: 12px; block-size: 12px; vertical-align: -1px; margin-inline-end: 4px; }
+.nom-suivre .pastille { display: inline-flex; align-items: center; margin-inline: 6px 0; padding: 2px 6px; font: 700 .75rem/1.2 var(--sans); white-space: nowrap;
   letter-spacing: .06em; text-transform: uppercase; border: 1.5px solid var(--encre); vertical-align: 1px; text-decoration: none; }
 .nom-suivre[aria-pressed="true"] .pastille { background: var(--t-seminaire); border-color: var(--t-seminaire); color: var(--papier); }
 

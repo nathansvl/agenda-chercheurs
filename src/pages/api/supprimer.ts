@@ -12,7 +12,7 @@ export const POST: APIRoute = async (ctx) => {
   if (!['SUPPRIMER', 'DELETE', 'LÖSCHEN', 'ELIMINAR', 'ELIMINA'].includes(String(f.get('confirmer') ?? '').trim())) return ctx.redirect('/reglages?confirmation#donnees');
   await commeUtilisateur(user.id, async c => {
     await c.query('select app.oublier_moi()');
-    for (const t of ['avis', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'profils']) await c.query(`delete from ${t} where user_id = $1`, [user.id]);
+    for (const t of ['avis', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) await c.query(`delete from ${t} where user_id = $1`, [user.id]);
   });
   // Retours et signalements : gardés sans le lien vers la personne (ils servent à améliorer l'outil).
   const a = pool('role_auth');

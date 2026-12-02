@@ -16,14 +16,24 @@ export const PLANCHER_PRESELECTION = 0.1;
 /** Note à partir de laquelle un candidat entre d'office dans la présélection (réglée le 02/12 : plafond de rappel 87 %). */
 export const GARDE_PRESELECTION = 0.6;
 
-export type ChoixOpus = { id: string; rang: number; bande: 'coeur' | 'cote'; pourquoi: string };
+/** ancien : choix d'un classement précédent qu'Opus n'a pas repris (P7-01) ; gardé dans « À côté », sans ligne. */
+export type ChoixOpus = { id: string; rang: number; bande: 'coeur' | 'cote'; pourquoi: string; ancien?: boolean };
 export type Classement = { cree_le: string; empreinte: string; items: ChoixOpus[]; vus: string[] };
 
-/** Empreinte du profil tel qu'Opus le voit : un classement fait sur un autre profil est à refaire. */
+/** Empreinte du profil tel qu'Opus le voit : un classement fait sur un autre profil est à refaire.
+ *  P7-01 (passe 7, 02/12/2026) : le format et les types ne comptent plus. Ce sont des filtres de la page (un événement
+ *  filtré quitte la liste, un type rajouté revient par A2 sous les choix), et les changer faisait refondre toute la liste
+ *  jusqu'au classement suivant. Un classement fait avec l'ancienne empreinte (empreinteProfilV1) reste à jour. */
 export function empreinteProfil(p: Profil) {
+  const t = JSON.stringify(['v2', p.discipline, [...p.mots].sort(), p.depart_libelle, p.transport, p.temps_max_min, p.temps_exception_min, [...p.suivies].sort(), p.langue]);
+  return crypto.createHash('sha1').update(t).digest('hex').slice(0, 16);
+}
+export function empreinteProfilV1(p: Profil) {
   const t = JSON.stringify([p.discipline, [...p.mots].sort(), p.depart_libelle, p.transport, p.temps_max_min, p.temps_exception_min, [...p.suivies].sort(), p.langue, [...p.types].sort(), p.format]);
   return crypto.createHash('sha1').update(t).digest('hex').slice(0, 16);
 }
+/** Le classement enregistré sous cette empreinte vaut-il pour le profil tel qu'il est ? */
+export const classementAJour = (p: Profil, empreinte: string | null | undefined) => !!empreinte && (empreinte === empreinteProfil(p) || empreinte === empreinteProfilV1(p));
 
 /** Présélection (environ 300 candidats), sur le modèle de l'essai A1 : tout ce qu'A2 note au moins GARDE_PRESELECTION entre d'office
  *  (personnes suivies d'abord, puis par note), puis fusion par rangs réciproques (k = 60) de quatre listes : A2 avec un
@@ -61,6 +71,17 @@ const TRANSPORT: Record<string, string> = { train: 'train', voiture: 'voiture', 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const dateLongue = (iso: string) => { const [a, m, j] = iso.split('-').map(Number); return `${j === 1 ? '1er' : j} ${MOIS[m - 1]} ${a}`; };
 
+/** P7-08 (passe 7, 02/12/2026) : la ligne « pourquoi pour toi » était en français et au tutoiement dans l'interface anglaise.
+ *  La consigne dit la langue de l'interface et le registre de chaque langue (le site tutoie en français, en allemand, en
+ *  espagnol et en italien) ; le reste de la consigne est inchangé. [langue dite dans le profil, langue et registre de la ligne] */
+export const LANGUE_CONSIGNE: Record<string, [string, string]> = {
+  fr: ['français', 'en français, tutoiement'],
+  en: ['anglais (lit aussi le français)', "en anglais, en s'adressant à la personne par « you »"],
+  de: ['allemand', 'en allemand, tutoiement (« du »)'],
+  es: ['espagnol', 'en espagnol, tutoiement (« tú »)'],
+  it: ['italien', 'en italien, tutoiement (« tu »)'],
+};
+
 /** Mélange reproductible (mulberry32), comme l'essai : l'ordre des candidats ne dit rien au modèle. */
 function melanger<T>(l: T[], graine: number) {
   let a = (graine * 2654435761) >>> 0;
@@ -91,7 +112,8 @@ PROFIL
 - Ville de départ : ${p.depart_libelle} ; transport : ${TRANSPORT[p.transport] ?? p.transport}
 - Trajet accepté : ${h(p.temps_max_min)} d'habitude, jusqu'à ${h(p.temps_exception_min)} pour un événement exceptionnel ; les événements en ligne conviennent
 - Personnes suivies : ${p.suivies.length ? p.suivies.join(' ; ') : 'aucune'}
-${p.langue === 'en' ? "- Langue de l'interface : anglais (lit aussi le français)\n" : ''}
+- Langue de l'interface : ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[0]}
+
 CANDIDATS (${ordre.length}, dans un ordre quelconque qui ne veut rien dire)
 
 ${ordre.map(fiche).join('\n\n')}
@@ -100,7 +122,7 @@ TA TÂCHE
 1. Lis le profil en entier, puis tous les candidats.
 2. Retiens les 20 meilleurs pour cette personne et classe-les du plus au moins utile. Privilégie ce qui croise plusieurs de ses intérêts, dans sa discipline ou une discipline proche. Un événement d'une discipline lointaine n'entre que s'il touche vraiment plusieurs de ses sujets. Un mot commun pris dans un autre sens (homonymie) ne suffit pas. Un événement au-delà du trajet accepté n'entre que s'il est au cœur de ses sujets ou s'il se suit en ligne.
 3. Sépare-les en deux bandes : "coeur" (au cœur de ses sujets) et "cote" (à côté de ses sujets, voisin mais utile).
-4. Pour chacun, écris une ligne "pourquoi pour toi" (25 mots au plus, tutoiement), fondée UNIQUEMENT sur ce que disent le titre, les intervenants et la description du candidat : n'invente aucun fait (intervenant, thème, lieu, date) qui n'y figure pas.
+4. Pour chacun, écris une ligne "pourquoi pour toi" (25 mots au plus, ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[1]}), fondée UNIQUEMENT sur ce que disent le titre, les intervenants et la description du candidat : n'invente aucun fait (intervenant, thème, lieu, date) qui n'y figure pas.
 5. Utilise seulement les codes de la liste (c001...).
 
 Réponds par un seul objet JSON, sans texte autour ni balises :
@@ -121,32 +143,55 @@ export function lireClassement(texte: string, code: Map<string, string>): ChoixO
 }
 
 /** Pose un classement sur le tri A2 d'une page.
- *  - Les choix d'Opus encore valables (toujours à venir, ni filtrés ni masqués) passent en tête de leur bande, dans l'ordre
- *    d'Opus, avec leur ligne « pourquoi pour toi » ; un choix « coeur » sort de la bande « À côté » et inversement.
- *  - Les événements qu'Opus a vus sans les retenir quittent la liste (on les retrouve par la recherche), sauf l'intervention
- *    d'une personne suivie.
- *  - Les événements arrivés depuis (pas dans sa présélection) restent rangés par A2, sous ses choix.
+ *  - Les choix d'Opus encore valables (toujours à venir, ni filtrés ni masqués) passent en tête de leur bande, avec leur
+ *    ligne « pourquoi pour toi » ; un choix « coeur » sort de la bande « À côté » et inversement.
+ *  - P7-02 (passe 7, 02/12/2026) : un choix au-delà du trajet réglé (zone « loin ») ne va jamais dans les bandes : il passe
+ *    dans « Loin mais au cœur de tes sujets », avec sa durée, qu'Opus l'ait mis « coeur » ou « cote » (Tours à 4 h 25 et
+ *    Caen à 7 h 15 étaient au cœur de la liste d'un testeur réglé à 2 h).
+ *  - P7-01 (passe 7) : les événements qu'Opus a vus sans les retenir ne quittent plus la liste (78 puis 44 événements, la
+ *    soutenance la plus pertinente disparue sans un mot) : ils vont dans la bande « À côté », sous-rubrique « Autres
+ *    événements de tes sujets » (nonRetenu), et la liste garde le même nombre d'événements avant et après le classement.
+ *    Un lointain non retenu reste à sa place parmi les lointains.
+ *  - Les événements arrivés depuis (pas dans sa présélection) restent rangés par A2.
+ *  - perime : classement fait sur un profil qui a changé depuis (reclassement en cours). On le garde affiché, mais seuls
+ *    ses choix que le tri actuel garde encore comptent (un sujet retiré ne laisse pas ses événements).
  *  tousA2 : classement A2 avec le plancher de la présélection (pour retrouver un choix d'Opus qu'A2 seul n'aurait pas gardé). */
-export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: Classement | null, construire?: (id: string) => Trie | null): Trie[] {
+export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classement & { perime?: boolean }) | null, construire?: (id: string) => Trie | null): Trie[] {
   if (!cl || !cl.items.length) return base;
   const vus = new Set(cl.vus);
-  const choix = new Map(cl.items.map(x => [x.id, x]));
+  const anciens = cl.items.filter(x => x.ancien);
+  const choix = new Map(cl.items.filter(x => !x.ancien).map(x => [x.id, x]));
   const parId = new Map(tousA2.map(e => [e.id, e]));
+  const dansBase = new Map(base.map(e => [e.id, e]));
   const res: Trie[] = [];
   const pris = new Set<string>();
   for (const x of cl.items) {
-    const e = base.find(y => y.id === x.id) ?? parId.get(x.id) ?? construire?.(x.id);
+    if (x.ancien) continue;
+    const e = dansBase.get(x.id) ?? parId.get(x.id) ?? (cl.perime ? undefined : construire?.(x.id));
     if (!e || e.motifs?.length) continue;
-    res.push({ ...e, voisin: x.bande === 'cote' ? true : undefined, coeur: e.zone === 'loin' && x.bande === 'coeur' ? true : e.coeur, choix: { rang: x.rang, pourquoi: x.pourquoi } });
+    const auDela = e.zone === 'loin';
+    res.push({ ...e, voisin: !auDela && x.bande === 'cote' ? true : undefined, coeur: auDela ? true : e.coeur, nonRetenu: undefined, choix: { rang: x.rang, pourquoi: x.pourquoi } });
     pris.add(e.id);
   }
   for (const e of base) {
     if (pris.has(e.id)) continue;
     const pers = e.raisons.some(r => r.genre === 'personne');
-    if (vus.has(e.id) && !choix.has(e.id) && !pers) continue;
+    if (vus.has(e.id) && !choix.has(e.id) && !pers) {
+      // Un lointain non retenu reste où il était (« Loin mais au cœur » ou la case des lointains) : il ne disparaît pas.
+      if (e.zone === 'loin') res.push(e);
+      else res.push({ ...e, voisin: true, nonRetenu: true });
+      continue;
+    }
     res.push(e);
   }
-  // Un choix d'Opus au-delà du trajet reste dans la liste (« Loin mais au cœur ») : il a été retenu en le sachant.
+  // Choix d'un classement précédent que le nouveau n'a pas repris : la personne les a vus, ils restent dans « À côté ».
+  for (const x of anciens) {
+    if (pris.has(x.id) || dansBase.has(x.id)) continue;
+    const e = parId.get(x.id) ?? (cl.perime ? undefined : construire?.(x.id));
+    if (!e || e.motifs?.length) continue;
+    res.push(e.zone === 'loin' ? e : { ...e, voisin: true, nonRetenu: true });
+    pris.add(x.id);
+  }
   return res;
 }
 export { A2 };

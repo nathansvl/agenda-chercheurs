@@ -1,0 +1,19 @@
+{
+ "p7.classement_premier": "Your personal selection is being prepared (under a minute). Meanwhile, here are all the events on your topics.",
+ "p7.classement_maj": "Updating your selection after your last change.",
+ "p7.classement_pret": "Your selection is up to date.",
+ "p7.classement_afficher": "Show",
+ "p7.classement_attente": "The update is taking longer than expected; it will show on your next visit.",
+ "p7.ordre": "Order:",
+ "p7.par_date": "by date",
+ "p7.par_interet": "by relevance",
+ "p7.loin_masquer": "Hide events more than {h} away",
+ "p7.loin_aucun": "No other event for you beyond {h} of travel for now.",
+ "p7.autres_titre": "Other events on your topics ({n})",
+ "p7.retirer_label": "Remove {nom}",
+ "p7.retirer_question": "Remove “{nom}” from your topics?",
+ "p7.retirer_question_personne": "Stop following {nom}?",
+ "p7.retirer": "Remove",
+ "p7.retire_ok": "“{nom}” has been removed. Your agenda is updating.",
+ "p7.ajouter": "Add a topic or a person"
+}

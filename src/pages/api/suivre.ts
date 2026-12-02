@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 import { memeNom, nomTropVague } from '../../lib/tri';
+import { programmerClassement } from '../../lib/classer-direct';
 
 // F10 (fiche) : suivre, ou ne plus suivre, un intervenant en touchant son nom. Un second appui annule.
 // Seules les lignes de la personne connectée sont lues et écrites (règles par ligne de app.personnes).
@@ -23,6 +24,7 @@ export const POST: APIRoute = async (ctx) => {
     return true;
   });
   if (suivi === null) return new Response(null, { status: 409 });
+  programmerClassement(user, 10_000);
   if (ctx.request.headers.get('accept')?.includes('application/json')) return Response.json({ suivi, nom });
   const retour = String(f.get('retour') ?? '');
   const sur = retour.startsWith('/') && !retour.startsWith('//') && !retour.includes(String.fromCharCode(92)) ? retour : '/agenda';

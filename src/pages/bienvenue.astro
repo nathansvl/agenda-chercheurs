@@ -3,6 +3,7 @@
 // trois écrans (sujets, personnes, trajet), plus les ponts quand il y en a. Types d'événements, mots à éviter et calendrier
 // gardent leur valeur par défaut et restent dans les réglages ; le calendrier est proposé au premier « J'y vais ».
 // Chaque écran peut être passé sans rien perdre. Sans JavaScript, chaque écran est un formulaire ordinaire.
+import { programmerClassement } from '../lib/classer-direct';
 import Page from '../layouts/Page.astro';
 import ChampEtiquettes from '../components/ChampEtiquettes.astro';
 import { profilDe, enregistrerProfil, TEMPS, exceptionPour, type Profil } from '../lib/profil';
@@ -49,6 +50,8 @@ async function finir(liste: Etape[]) {
   // U8 : c'est ici, et seulement ici, que l'accueil est marqué fini.
   const f = new FormData(); if (!(await profilDe(user!.id))) f.set('langue', langue);
   await enregistrerProfil(user!.id, f, { fini: true });
+  // P7-01 (passe 7) : le classement par profil part dès la fin de l'accueil (résultat en moins d'une minute).
+  programmerClassement(user!, 0);
   return Astro.redirect(lienAgenda(liste));
 }
 // Tests à l'aveugle du 01/12/2026 (T1, T2) : après l'écran bonus des ponts, « Voir mon agenda » et « Passer cet écran »

@@ -2,6 +2,7 @@
 // un sujet voisin proposé. Formulaire classique : marche sans JavaScript.
 import type { APIRoute } from 'astro';
 import { ajusterReglage, ajouterSujet, suivrePersonne } from '../../lib/profil';
+import { programmerClassement } from '../../lib/classer-direct';
 
 export const POST: APIRoute = async (ctx) => {
   const user = ctx.locals.user;
@@ -20,6 +21,8 @@ export const POST: APIRoute = async (ctx) => {
     types: String(f.get('types') ?? '').split(',').filter(Boolean),
     format: String(f.get('format') ?? '') || undefined,
   });
+  // P7-01 : profil changé, classement relancé (10 s : la page rechargée le montre déjà « en cours »).
+  programmerClassement(user, 10_000);
   const u = new URL(vers, ctx.url);
   // Passe 2 (P1 à P3) : suivre une personne affichait « Sujet ajouté. Ses traductions et synonymes… ».
   u.searchParams.set('ajuste', personne ? 'personne' : sujet ? 'sujet' : '1');

@@ -49,6 +49,38 @@
 .filtres-liste a[aria-current="true"] .nb-sujet { color: inherit; }
 .filtres-liste a.sans-resultat:not([aria-current]) .lib { color: var(--gris); }
 
+/* 02/12/2026 (Nathan) : retirer un sujet ou une personne depuis la colonne. La croix est au bout de la ligne, après le
+   nombre ; discrète au repos (encre atténuée, fond transparent), rouge seulement quand la LIGNE est survolée à la souris
+   ou quand la croix a le focus clavier ; mêmes dimensions dans tous les états (rien ne bouge). Au toucher (pas de
+   survol), elle reste discrète, toujours visible, cible de 32 px. */
+.filtres-liste li.ligne-retirable { display: flex; align-items: stretch; }
+.filtres-liste li.ligne-retirable > a { flex: 1 1 auto; min-inline-size: 0; }
+.retirer-sujet { flex: none; display: flex; margin: 0; }
+.btn-retirer { inline-size: 28px; min-block-size: 28px; block-size: 100%; display: grid; place-items: center; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--passe); cursor: pointer; }
+.btn-retirer .ico { inline-size: 14px; block-size: 14px; }
+@media (hover: hover) {
+  .filtres-liste li.ligne-retirable:hover .btn-retirer { background: var(--erreur); color: #fff; }
+}
+.btn-retirer:focus-visible { background: var(--erreur); color: #fff; outline: 3px solid var(--encre); outline-offset: -3px; }
+@media (hover: none), (pointer: coarse) { .btn-retirer { inline-size: 32px; min-block-size: 32px; } }
+/* « + Ajouter » : la dernière ligne de la liste ; le champ s'ouvre sur place. */
+.filtres-liste .ligne-ajouter button { display: flex; align-items: center; gap: 8px; inline-size: 100%; min-block-size: 28px; margin: 0; padding: 4px 8px; border: 0; border-radius: 0;
+  background: transparent; color: var(--encre); font: 600 .875rem/1.25 var(--sans); text-align: start; cursor: pointer; }
+.filtres-liste .ligne-ajouter button:hover { background: var(--filet); }
+.filtres-liste .ligne-ajouter button:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
+.filtres-liste .ligne-ajouter .ico { inline-size: 16px; block-size: 16px; }
+@media (hover: none), (pointer: coarse) { .filtres-liste .ligne-ajouter button { min-block-size: 32px; } }
+.js .ajout-sujet[data-replie] { display: none !important; }
+/* Confirmation du retrait : une fenêtre du site, carrée, filet d'encre. */
+dialog.dlg-retirer { border: 1px solid var(--encre); border-radius: 0; background: var(--carte); color: var(--encre); padding: 20px; max-inline-size: min(420px, calc(100vw - 32px)); box-sizing: border-box; }
+dialog.dlg-retirer::backdrop { background: rgb(0 0 0 / .45); }
+dialog.dlg-retirer p { margin: 0 0 16px; font: 600 1rem/1.4 var(--sans); }
+dialog.dlg-retirer .dlg-erreur { color: var(--erreur); font-weight: 500; font-size: .875rem; }
+dialog.dlg-retirer .dlg-actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+dialog.dlg-retirer .dlg-actions .bouton { margin: 0; }
+dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: var(--erreur); color: #fff; }
+
 /* Ajouter un sujet : un champ et un bouton carré. */
 .panneau .ajout-sujet { display: flex; margin: 6px 0 0; }
 .panneau .ajout-sujet label { flex: 1 1 auto; min-inline-size: 0; display: flex; }
@@ -302,6 +334,15 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 .bascule-loin-colonne { margin: 0; }
 .bascule-loin-colonne .bascule-loin { margin: 0; font-weight: 600; }
 .plus-loin-tete { margin-block: 0 16px; }
+/* P7-03, P7-04 (passe 7) : en tête de liste, l'accès aux lointains (toujours là) et l'ordre de la liste, sur une rangée. */
+.tete-liste { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 24px; row-gap: 4px; margin-block: 0 16px; }
+.tete-liste .plus-loin-tete { margin: 0; }
+.ordre-liste { margin: 0; display: flex; gap: 12px; align-items: baseline; font-size: .875rem; color: var(--gris); }
+.ordre-liste a { color: inherit; }
+.ordre-liste a[aria-current="true"] { color: var(--encre); font-weight: 700; text-decoration: none; }
+/* P7-01 : mention discrète pendant qu'un classement se prépare. */
+.maj-classement { margin-block: 0 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.maj-classement .bouton { margin: 0; }
 /* P5-07 : recommander par mail, avec l'adresse du collègue. */
 .recommander-mail { margin-block: 8px 0; }
 .recommander-mail > summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }

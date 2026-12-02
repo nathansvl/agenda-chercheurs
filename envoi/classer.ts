@@ -15,7 +15,7 @@ import pg from 'pg';
 import Anthropic from '@anthropic-ai/sdk';
 import { lireProfil, type Profil } from '../src/lib/profil';
 import { chargerDonnees, sujetsDuTri, aujourdhui } from '../src/lib/tri';
-import { preselectionner, consigneClassement, lireClassement, empreinteProfil, MODELE_CLASSEMENT, SYSTEME_CLASSEMENT, type ChoixOpus } from '../src/lib/classement';
+import { preselectionner, consigneClassement, lireClassement, empreinteProfil, classementAJour, MODELE_CLASSEMENT, SYSTEME_CLASSEMENT, type ChoixOpus } from '../src/lib/classement';
 // @ts-ignore : module JavaScript de la collecte
 import { reste, noter, coutUsage } from '../collecte/budget.mjs';
 
@@ -74,6 +74,10 @@ if (api) for (const lot of (await c.query(`select lot_id, demandes, cree_le from
 const comptes = (await c.query(`select p.user_id, p.cree_le profil_le, cl.empreinte, cl.cree_le from app.profils p join auth."user" u on u.id = p.user_id
   left join app.classements cl on cl.user_id = p.user_id
   where p.onboarding_fini and u.email !~* '@(exemple|example)[.](org|com|fr)$' ${compteSeul ? 'and p.user_id = $1' : ''} order by p.user_id`, compteSeul ? [compteSeul] : [])).rows;
+// P7-01 (02/12/2026, migration 038) : le site classe lui-même un profil neuf ou modifié ; la tâche ne le refait pas tant
+// que sa demande est en cours (4 min au plus), elle reste le filet si le site n'a pas pu le faire.
+const enCoursSite = new Set<string>((await c.query(`select to_regclass('app.classements_demandes') t`)).rows[0].t
+  ? (await c.query(`select user_id from app.classements_demandes where etat = 'en_cours' and demande_le > now() - interval '4 minutes'`)).rows.map(r => r.user_id) : []);
 const enLot = new Set<string>((await c.query(`select d.value->>'user' u from app.classements_lots l, jsonb_each(l.demandes) d where l.statut = 'en_cours'`)).rows.map(r => r.u));
 type Prepa = { user: string; empreinte: string; texte: string; codes: [string, string][]; vus: string[] };
 async function preparer(user: string): Promise<Prepa | null> {
@@ -97,7 +101,7 @@ for (const r of comptes) {
   // Un compte ancien jamais classé (première mise en ligne) attend le lot, moitié prix ; un compte neuf ou un profil modifié
   // passe tout de suite.
   const ancienJamaisClasse = !r.empreinte && Date.now() - new Date(r.profil_le).getTime() > 2 * 86400_000;
-  if (p && r.empreinte !== empreinteProfil(p) && !enLot.has(r.user_id) && !ancienJamaisClasse) aRefaire.push(r.user_id);
+  if (p && !classementAJour(p, r.empreinte) && !enLot.has(r.user_id) && !enCoursSite.has(r.user_id) && !ancienJamaisClasse) aRefaire.push(r.user_id);
 }
 for (const user of aRefaire.slice(0, MAX_DIRECT)) {
   const pr = await preparer(user);

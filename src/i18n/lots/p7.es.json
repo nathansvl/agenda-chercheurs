@@ -1,0 +1,19 @@
+{
+ "p7.classement_premier": "Tu selección personal se está preparando (menos de un minuto). Mientras tanto, aquí tienes todos los eventos de tus temas.",
+ "p7.classement_maj": "Actualizando tu selección tras tu último cambio.",
+ "p7.classement_pret": "Tu selección está al día.",
+ "p7.classement_afficher": "Mostrar",
+ "p7.classement_attente": "La actualización tarda más de lo previsto; se mostrará en tu próxima visita.",
+ "p7.ordre": "Orden:",
+ "p7.par_date": "por fecha",
+ "p7.par_interet": "por interés",
+ "p7.loin_masquer": "Ocultar los eventos a más de {h} de viaje",
+ "p7.loin_aucun": "Por ahora no hay otro evento para ti a más de {h} de viaje.",
+ "p7.autres_titre": "Otros eventos de tus temas ({n})",
+ "p7.retirer_label": "Quitar {nom}",
+ "p7.retirer_question": "¿Quitar «{nom}» de tus temas?",
+ "p7.retirer_question_personne": "¿Dejar de seguir a {nom}?",
+ "p7.retirer": "Quitar",
+ "p7.retire_ok": "«{nom}» se ha quitado. Tu agenda se está actualizando.",
+ "p7.ajouter": "Añadir un tema o una persona"
+}

@@ -1,0 +1,19 @@
+{
+ "p7.classement_premier": "Ta sélection personnalisée se prépare (moins d'une minute). En attendant, voici tous les événements de tes sujets.",
+ "p7.classement_maj": "Mise à jour de ta sélection en cours, après ton dernier changement.",
+ "p7.classement_pret": "Ta sélection est à jour.",
+ "p7.classement_afficher": "Afficher",
+ "p7.classement_attente": "La mise à jour prend plus de temps que prévu ; elle s'affichera à ta prochaine visite.",
+ "p7.ordre": "Ordre :",
+ "p7.par_date": "par date",
+ "p7.par_interet": "par intérêt",
+ "p7.loin_masquer": "Ne plus voir les événements à plus de {h} de trajet",
+ "p7.loin_aucun": "Aucun autre événement pour toi au-delà de {h} de trajet pour l'instant.",
+ "p7.autres_titre": "Autres événements de tes sujets ({n})",
+ "p7.retirer_label": "Retirer {nom}",
+ "p7.retirer_question": "Retirer « {nom} » de tes sujets ?",
+ "p7.retirer_question_personne": "Ne plus suivre {nom} ?",
+ "p7.retirer": "Retirer",
+ "p7.retire_ok": "« {nom} » est retiré. Ton agenda se met à jour.",
+ "p7.ajouter": "Ajouter un sujet ou une personne"
+}

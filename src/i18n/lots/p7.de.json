@@ -1,0 +1,19 @@
+{
+ "p7.classement_premier": "Deine persönliche Auswahl wird vorbereitet (weniger als eine Minute). Bis dahin siehst du alle Veranstaltungen zu deinen Themen.",
+ "p7.classement_maj": "Deine Auswahl wird nach deiner letzten Änderung aktualisiert.",
+ "p7.classement_pret": "Deine Auswahl ist aktuell.",
+ "p7.classement_afficher": "Anzeigen",
+ "p7.classement_attente": "Die Aktualisierung dauert länger als erwartet; sie erscheint bei deinem nächsten Besuch.",
+ "p7.ordre": "Reihenfolge:",
+ "p7.par_date": "nach Datum",
+ "p7.par_interet": "nach Relevanz",
+ "p7.loin_masquer": "Veranstaltungen über {h} Reisezeit ausblenden",
+ "p7.loin_aucun": "Im Moment keine weitere Veranstaltung für dich über {h} Reisezeit.",
+ "p7.autres_titre": "Weitere Veranstaltungen zu deinen Themen ({n})",
+ "p7.retirer_label": "{nom} entfernen",
+ "p7.retirer_question": "„{nom}“ aus deinen Themen entfernen?",
+ "p7.retirer_question_personne": "{nom} nicht mehr folgen?",
+ "p7.retirer": "Entfernen",
+ "p7.retire_ok": "„{nom}“ wurde entfernt. Dein Kalender wird aktualisiert.",
+ "p7.ajouter": "Thema oder Person hinzufügen"
+}
