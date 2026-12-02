@@ -115,8 +115,32 @@ function melanger<T>(l: T[], graine: number) {
   return r;
 }
 
-/** Consigne de l'essai A1 (validée à l'aveugle), avec la date du jour. Renvoie aussi la table code -> identifiant. */
-export function consigneClassement(p: Profil, candidats: Trie[], jour: string, graine = 1) {
+/** Retour donné sur un événement (040, lot des micro-interactions) : « Plus comme ça » (plus) ou « Pas pour moi » (moins). */
+export type Gout = { sens: 'plus' | 'moins'; titre: string; type?: string | null };
+/** Au plus 12 exemples de chaque sens, les plus récents d'abord : assez pour dessiner un goût, sans noyer les candidats. */
+export const GOUTS_MAX = 12;
+/** Bloc ajouté à la consigne quand la personne a donné des retours (rien sinon : la consigne validée reste mot pour mot).
+ *  Ce ne sont pas des sujets : des exemples, que la consigne demande de lire comme des indices de goût.
+ *  Mesuré sur le forfait Max le 02/12/2026 (travail/lot-gouts/, P6, P7 et P10, 3 retours chacun, 2 passages) : une première
+ *  rédaction faisait sortir des 20 l'événement aimé (7 cas sur 8) et citer les retours dans « pourquoi pour toi » ; celle-ci
+ *  garde l'aimé aux rangs 1 à 4, fait monter ses semblables, sortir ceux du refusé, et la pertinence ne recule pas. */
+export function blocGouts(gouts: Gout[]) {
+  const plus = gouts.filter(g => g.sens === 'plus').slice(0, GOUTS_MAX), moins = gouts.filter(g => g.sens === 'moins').slice(0, GOUTS_MAX);
+  if (!plus.length && !moins.length) return '';
+  const NL = String.fromCharCode(10);
+  const ligne = (g: Gout) => `  - « ${propre(g.titre).slice(0, 160)} »${g.type ? ` (${g.type})` : ''}`;
+  const lignes = [
+    '', '', "RETOURS DE LA PERSONNE SUR DES ÉVÉNEMENTS (les plus récents d'abord)",
+    ...(plus.length ? ['- Elle en voudrait plus comme ceux-ci (« Plus comme ça ») :', ...plus.map(ligne)] : ["- Aucun « Plus comme ça » pour l'instant."]),
+    ...(moins.length ? ["- Ils n'étaient pas pour elle (« Pas pour moi ») :", ...moins.map(ligne)] : ["- Aucun « Pas pour moi » pour l'instant."]),
+    "Ce sont des indices sur ses goûts, pas de nouveaux sujets : favorise les candidats qui ressemblent aux premiers par le thème, l'approche ou le format, et fais passer après ceux qui ressemblent aux seconds. Un seul mot commun ne suffit ni à retenir ni à écarter un candidat, et un retour ne fait jamais entrer un candidat éloigné de ses sujets. Un événement marqué « Plus comme ça » qui figure encore parmi les candidats reste un très bon choix : garde-le dans tes 20, à la place que mérite son intérêt. Ces retours servent seulement à choisir et à ordonner : la ligne « pourquoi pour toi » n'en parle jamais (ni « que tu as aimé », ni comparaison avec un événement noté).",
+  ];
+  return lignes.join(NL);
+}
+
+/** Consigne de l'essai A1 (validée à l'aveugle), avec la date du jour. Renvoie aussi la table code -> identifiant.
+ *  gouts : retours « Plus comme ça » et « Pas pour moi » (040), ajoutés au profil quand il y en a. */
+export function consigneClassement(p: Profil, candidats: Trie[], jour: string, graine = 1, gouts: Gout[] = []) {
   const ordre = melanger(candidats, graine);
   const code = new Map(ordre.map((e, i) => [e.id, 'c' + String(i + 1).padStart(3, '0')]));
   const fiche = (e: Trie) => {
@@ -136,7 +160,7 @@ PROFIL
 - Ville de départ : ${p.depart_libelle} ; transport : ${TRANSPORT[p.transport] ?? p.transport}
 - Trajet accepté : ${h(p.temps_max_min)} d'habitude, jusqu'à ${h(p.temps_exception_min)} pour un événement exceptionnel ; les événements en ligne conviennent
 - Personnes suivies : ${p.suivies.length ? p.suivies.join(' ; ') : 'aucune'}
-- Langue de l'interface : ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[0]}
+- Langue de l'interface : ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[0]}${blocGouts(gouts)}
 
 CANDIDATS (${ordre.length}, dans un ordre quelconque qui ne veut rien dire)
 

@@ -35,8 +35,8 @@
       .then(function (ok) {
         if (!ok) { d.querySelector('.dlg-erreur').hidden = false; b.disabled = false; return; }
         var u = new URL(location.href);
-        ['sujet', 'q', 'ajuste', 'nom', 'bienvenue', 'passe', 'ecarte'].forEach(function (k) { u.searchParams.delete(k); });
-        u.searchParams.set('ajuste', 'retire'); u.searchParams.set('nom', f.querySelector('[name=libelle]').value);
+        ['sujet', 'q', 'ajuste', 'nom', 'genre', 'bienvenue', 'passe', 'ecarte'].forEach(function (k) { u.searchParams.delete(k); });
+        u.searchParams.set('ajuste', 'retire'); u.searchParams.set('nom', f.querySelector('[name=libelle]').value); u.searchParams.set('genre', f.querySelector('[name=genre]').value);
         location.assign(u.pathname + u.search);
       })
       .catch(function () { d.querySelector('.dlg-erreur').hidden = false; b.disabled = false; });
@@ -52,6 +52,12 @@
     if (!b) return;
     var f = document.getElementById(b.getAttribute('aria-controls'));
     if (!f) return;
+    // Lot des micro-interactions : un « + » par groupe (sujets, personnes) ; le champ s'ouvre sous le « + » touché.
+    var li = b.closest('li'), autre = f.dataset.depuis && f.dataset.depuis !== (b.dataset.genreAjout || '');
+    if (autre) { f.setAttribute('data-ferme', ''); document.querySelectorAll('[data-ouvrir-ajout]').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); }); }
+    var ul = li && li.parentElement;
+    if (ul && ul.nextElementSibling !== f) { var liste = document.querySelector('[data-ajout-propositions]'); ul.after(f); if (liste) f.after(liste); }
+    f.dataset.depuis = b.dataset.genreAjout || '';
     var ouvrir = f.hasAttribute('data-ferme');
     if (ouvrir) f.removeAttribute('data-ferme'); else f.setAttribute('data-ferme', '');
     b.setAttribute('aria-expanded', String(ouvrir));
@@ -64,6 +70,7 @@
     var liste = document.querySelector('[data-ajout-propositions]');
     if (i.value.trim() || (liste && !liste.hidden)) return;
     f.setAttribute('data-ferme', '');
-    var b = document.querySelector('[data-ouvrir-ajout]'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+    var b = document.querySelector('[data-ouvrir-ajout][aria-expanded="true"]') || document.querySelector('[data-ouvrir-ajout]');
+    document.querySelectorAll('[data-ouvrir-ajout]').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); }); if (b) b.focus();
   });
 })();

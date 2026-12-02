@@ -1,0 +1,227 @@
+/* Lot des micro-interactions de l'agenda (02/12/2026, choix de Nathan). Discret au repos, net au survol et au focus,
+   toujours présent au toucher. Aucun angle arrondi, aucune ombre, couleurs de la charte (da6.css) seulement.
+   Mouvement : survol 160 ms, ouvrir et fermer 220 à 280 ms, cubic-bezier(.3,0,.2,1), rien si l'appareil demande moins de
+   mouvement (public/interactions.js). */
+
+/* ---------- Fiche : tête (type, icônes, « Détails ») ---------- */
+.evt .tete-evt { min-block-size: 40px; }
+.outils-evt { display: flex; align-items: center; gap: 0; margin-inline-start: auto; }
+.outils-evt .gout { display: contents; }
+.outil { position: relative; display: grid; place-items: center; inline-size: 36px; block-size: 36px; margin: 0; padding: 0; box-sizing: border-box;
+  background: transparent; border: 0; border-radius: 0; color: var(--gris); cursor: pointer; font: inherit; list-style: none; }
+.outil::-webkit-details-marker { display: none; }
+.outil .ico { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
+.evt:hover .outil, .evt:focus-within .outil, .outil[aria-pressed="true"], .outil-cal[open] > .outil { color: var(--encre); }
+.outil:hover { background: var(--filet); }
+.outil:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
+.outil-plus[aria-pressed="true"] .ico { fill: var(--surligneur); }
+/* Au toucher, pas de survol pour révéler : les icônes sont à l'encre d'emblée. */
+@media (hover: none) { .outil { color: var(--encre); } }
+/* Bulle du nom de l'icône (souris et clavier), au-dessus, après un court délai ; jamais au toucher. */
+.outil[data-bulle]::after, .outil .outil-etat { content: attr(data-bulle); position: absolute; inset-block-end: calc(100% + 6px); inset-inline-start: 50%; translate: -50% 0;
+  white-space: nowrap; padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 .75rem/1.2 var(--sans); letter-spacing: 0; text-transform: none;
+  opacity: 0; pointer-events: none; z-index: 8; }
+.outil[aria-pressed="true"][data-bulle-oui]::after { content: attr(data-bulle-oui); }
+.outil:hover::after, .outil:focus-visible::after { opacity: 1; transition: opacity 160ms cubic-bezier(.3,0,.2,1) 350ms; }
+.outil.copie::after { opacity: 0 !important; transition: none; }
+.outil.copie .outil-etat { opacity: 1; transition: none; }
+.outil:not(.copie) .outil-etat { transition: opacity 400ms cubic-bezier(.3,0,.2,1); }
+@media (hover: none) { .outil[data-bulle]::after { display: none; } }
+/* Bulle de la dernière icône ferrée à droite, pour ne jamais sortir de la liste. */
+.outils-evt > :last-child.outil[data-bulle]::after, .outils-evt > :last-child .outil-etat { inset-inline-start: auto; inset-inline-end: 0; translate: 0 0; }
+/* Menu du calendrier depuis l'icône : ferré à droite sous elle. */
+.outil-cal { position: relative; display: block; }
+.outil-cal > summary { list-style: none; }
+.outil-cal > summary::-webkit-details-marker { display: none; }
+.outil-cal .ajout-evt-menu { inset-inline-start: auto; inset-inline-end: 0; min-inline-size: 220px; }
+
+/* « Détails » / « Replier » (D2) : un vrai bouton, à largeur constante (les deux libellés occupent la même case). */
+.deplier-evt { flex: none; display: inline-flex; align-items: center; gap: 8px; min-block-size: 40px; padding: 0 12px; margin: 0; box-sizing: border-box;
+  background: var(--papier); color: var(--encre); border: 2px solid var(--encre); border-radius: 0; font: 600 .875rem/1.2 var(--sans); white-space: nowrap; cursor: pointer; position: relative; }
+.deplier-evt:hover, .deplier-evt[aria-expanded="true"] { background: var(--encre); color: var(--papier); }
+.deplier-evt:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
+.deplier-libelles { display: inline-grid; }
+.deplier-libelles > span { grid-area: 1 / 1; }
+.deplier-evt[aria-expanded="true"] .d-ferme, .deplier-evt[aria-expanded="false"] .d-ouvert { visibility: hidden; }
+.deplier-evt .chevron-evt { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: square; }
+.deplier-evt[aria-expanded="true"] .chevron-evt { transform: rotate(180deg); }
+/* Cible d'au moins 44 px au doigt sans grossir le dessin. */
+.deplier-evt::before { content: ""; position: absolute; inset: -4px -2px; }
+html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
+
+/* Toute la fiche se touche (D4) : main au survol, le chevron s'affirme, le titre se souligne. Le contenu déplié reste du texte. */
+.js #resultats .evt:not(.replie) { cursor: pointer; }
+.js #resultats .evt .volet, .js #resultats .evt .avis, .js #resultats .evt form.qui { cursor: auto; }
+.js #resultats .evt:not(.replie):hover .titre-texte { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.js #resultats .evt:hover .deplier-evt:not([aria-expanded="true"]) .chevron-evt { stroke-width: 2.5; translate: 0 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .deplier-evt .chevron-evt { transition: transform 220ms cubic-bezier(.3,0,.2,1), translate 160ms cubic-bezier(.3,0,.2,1); }
+  .deplier-evt, .outil { transition: background-color 160ms cubic-bezier(.3,0,.2,1), color 160ms cubic-bezier(.3,0,.2,1); }
+}
+/* Le titre n'est plus un bouton : plus de « + » encadré (span.plus retiré). */
+.evt .titre-evt .titre-texte { color: var(--encre); }
+
+/* Téléphone : « Détails » reste en haut à droite ; « Plus comme ça » et « Pas pour moi » à côté ; le calendrier garde sa
+   place nommée dans la rangée des boutons, et « Copier le lien » laisse la place au partage du téléphone. */
+.evt .avis .ajout-tel { display: none; }
+@media (max-width: 640px) {
+  .evt .avis .ajout-tel { display: flex; }
+  .outils-evt .outil-cal, .outils-evt .outil-lien { display: none; }
+  .outil { inline-size: 36px; block-size: 40px; }
+  .deplier-evt { font-size: .8125rem; padding: 0 10px; gap: 6px; min-block-size: 36px; }
+}
+
+/* ---------- Colonne des dates : date relative, « nouveau » ---------- */
+.evt .quand .relatif { display: block; margin-block-start: 6px; font: 400 .75rem/1.25 var(--sans); color: var(--gris); }
+.evt .quand .relatif.urgent { color: var(--erreur); font-weight: 600; }
+.evt .quand .relatif-inscription { display: block; font-weight: 400; }
+.evt .quand .pastille-nouveau { display: inline-block; margin-block-start: 6px; padding: 2px 6px; border: 1.5px solid var(--encre); color: var(--encre);
+  font: 700 .625rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+@media (max-width: 640px) {
+  .js .evt .quand .relatif, .js .evt .quand .pastille-nouveau { font-size: .625rem; margin-block-start: 4px; }
+}
+
+/* ---------- Survol d'un sujet de la colonne : ses fiches s'allument ---------- */
+#resultats .evt { transition: background-color 160ms cubic-bezier(.3,0,.2,1); }
+#resultats .evt.surligne-sujet { background: color-mix(in srgb, var(--surligneur) 30%, var(--papier)); }
+@media (prefers-reduced-motion: reduce) { #resultats .evt { transition: none; } }
+
+/* ---------- Colonne : trois groupes ---------- */
+.groupes-interets { display: flex; flex-direction: column; gap: 16px; }
+.groupe-interets[hidden] { display: none; }
+.groupe-titre { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 4px; padding: 0 8px;
+  font: 700 .6875rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
+.groupe-modifier { font: 600 .75rem/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: var(--gris); text-decoration: underline; text-underline-offset: 3px; }
+.groupe-modifier:hover { color: var(--encre); }
+.groupe-domaine .nb-sujet { white-space: nowrap; }
+/* Sujet actif : souligné (plus d'aplat noir), un second clic montre tout. */
+.panneau .sujets-agenda a[aria-current="true"] { background: transparent; color: var(--encre); }
+.panneau .sujets-agenda a[aria-current="true"] .lib > span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.panneau .sujets-agenda a[aria-current="true"] .nb-sujet { color: var(--encre); font-weight: 700; }
+.panneau .sujets-agenda a[aria-current="true"]:hover { background: var(--filet); }
+.filtres-liste .ico-pont { inline-size: 16px; block-size: 16px; }
+/* Sujets sans événement : une seule ligne repliable ; dépliée, en petit et en gris, croix au survol. */
+.ligne-zero { display: block; }
+.sujets-zero > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 32px; padding: 4px 8px; box-sizing: border-box;
+  list-style: none; cursor: pointer; font: 600 .8125rem/1.25 var(--sans); color: var(--gris); }
+.sujets-zero > summary::-webkit-details-marker { display: none; }
+.sujets-zero > summary:hover { background: var(--filet); color: var(--encre); }
+.sujets-zero > summary:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
+.sujets-zero .chevron-zero { inline-size: 14px; block-size: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; }
+.sujets-zero[open] .chevron-zero { transform: rotate(180deg); }
+.bulle-zero { margin: 4px 8px 8px; padding: 8px 10px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); font: 400 .75rem/1.4 var(--sans); color: var(--encre); max-inline-size: 36ch; }
+.bulle-zero a { font-weight: 600; }
+.liste-zero a { min-block-size: 26px; font-size: .8125rem; font-weight: 500; }
+.liste-zero a .lib, .liste-zero a .nb-sujet { color: var(--gris); }
+@media (hover: hover) {
+  .liste-zero .btn-retirer { opacity: 0; }
+  .liste-zero li:hover .btn-retirer, .liste-zero .btn-retirer:focus-visible { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sujets-zero[open] > .bulle-zero, .sujets-zero[open] > .liste-zero { animation: zero-ouvre 220ms cubic-bezier(.3,0,.2,1); }
+  .sujets-zero .chevron-zero { transition: transform 220ms cubic-bezier(.3,0,.2,1); }
+}
+@keyframes zero-ouvre { from { opacity: 0; transform: translateY(-4px); } }
+.nb-sujet { font-variant-numeric: tabular-nums; }
+
+/* ---------- « Annuler » ---------- */
+.bandeau-annuler-flottant { position: fixed; z-index: 45; inset-block-end: max(16px, env(safe-area-inset-bottom)); inset-inline-start: 50%; translate: -50% 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-inline-size: min(560px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 14px;
+  background: var(--carte); color: var(--encre); border: 2px solid var(--encre); border-inline-start-width: 6px; font: 600 .9375rem/1.3 var(--sans); }
+.bandeau-annuler-flottant .bouton { margin: 0; min-block-size: 40px; }
+.bandeau-annuler .barre-ecarte-form .bouton { margin: 0; min-block-size: 40px; }
+
+/* ---------- Barre du haut ---------- */
+/* Au repos : plus d'air au-dessus (24 px de plus). Collée : 48 px, filet dessous ; la hauteur totale ne change pas (la marge
+   du bas reprend ce que le haut perd), la liste ne saute donc pas au moment où la barre colle. */
+.repere-barre { block-size: 0; }
+.barre-liste { position: sticky; inset-block-start: var(--haut-entete, 0px); z-index: 7; background: var(--papier); margin-block-start: 24px; margin-block-end: 0;
+  box-sizing: border-box; }
+.barre-liste.collee { padding-block: 4px; margin-block-end: 24px; margin-inline: calc(-1 * var(--cote, 24px)); padding-inline: var(--cote, 24px);
+  border-block-end: 1px solid var(--filet); }
+.barre-liste.collee .recherche-agenda input, .appli .barre-liste.collee .vues a { block-size: 40px; min-block-size: 40px; }
+.barre-liste.collee .dispositions button { block-size: 40px; }
+@media (prefers-reduced-motion: no-preference) { .barre-liste { transition: transform 240ms cubic-bezier(.3,0,.2,1); } }
+.barre-liste.cachee { transform: translateY(calc(-100% - 2px)); }
+/* Le titre du mois s'accroche sous la barre collée, jamais dessous. */
+.mois > h2.titre-mois { inset-block-start: var(--haut-collant, 0px); }
+/* Focus, ancres et « Annuler » ne passent jamais sous ce qui colle en haut (WCAG 2.4.11). */
+html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
+/* Fenêtre basse (zoom à 200 %, téléphone en paysage) : la barre ne colle plus, elle laisse la place au contenu (WCAG 1.4.10). */
+@media (max-height: 500px) {
+  .barre-liste, .barre-liste.collee { position: static; transform: none; margin-inline: 0; padding-inline: 0; border-block-end: 0; padding-block: 8px; margin-block-end: 0; }
+}
+@media (max-width: 1099px) { .barre-liste { margin-block-start: 16px; } .barre-liste.collee { margin-block-end: 16px; margin-inline: -24px; padding-inline: 24px; } }
+@media (max-width: 600px) { .barre-liste.collee { margin-inline: -16px; padding-inline: 16px; } }
+/* Raccourci « / » rappelé dans le champ, discret, seulement sur ordinateur. */
+.recherche-agenda .touche-raccourci { position: absolute; inset-inline-end: 10px; inset-block-start: 50%; translate: 0 -50%; display: grid; place-items: center;
+  inline-size: 22px; block-size: 22px; border: 1px solid var(--champ); color: var(--gris); font: 600 .75rem/1 var(--sans); pointer-events: none; }
+.recherche-agenda input:focus ~ .touche-raccourci, .recherche-agenda input:not(:placeholder-shown) ~ .touche-raccourci { display: none; }
+@media (hover: none), (max-width: 1099px) { .recherche-agenda .touche-raccourci { display: none; } }
+
+/* Sélecteur de disposition, en haut à droite de la barre. */
+.dispositions { display: flex; flex: none; margin: 0; }
+.dispositions[hidden] { display: none; }
+.dispositions button { position: relative; display: grid; place-items: center; inline-size: 40px; block-size: 44px; margin: 0; padding: 0; box-sizing: border-box;
+  background: var(--papier); color: var(--gris); border: 1px solid var(--champ); border-radius: 0; cursor: pointer; }
+.dispositions button + button { border-inline-start: 0; }
+.dispositions button .ico { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
+.dispositions button:hover { color: var(--encre); background: var(--filet); }
+.dispositions button[aria-pressed="true"] { background: var(--encre); color: var(--papier); border-color: var(--encre); }
+.dispositions button:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; z-index: 1; }
+.dispositions button[data-bulle]::after { content: attr(data-bulle); position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; white-space: nowrap;
+  padding: 4px 8px; background: var(--encre); color: var(--papier); font: 600 .75rem/1.2 var(--sans); opacity: 0; pointer-events: none; z-index: 9; }
+.dispositions button:hover::after, .dispositions button:focus-visible::after { opacity: 1; transition: opacity 160ms cubic-bezier(.3,0,.2,1) 350ms; }
+@media (hover: none) { .dispositions button[data-bulle]::after { display: none; } }
+@media (max-width: 1099px) { .dispositions { margin-inline-start: auto; } }
+
+/* ---------- Dispositions de la liste ---------- */
+/* Compacte : une ligne par fiche (date, type, titre, icônes, « Détails ») ; le reste s'ouvre avec la fiche. */
+#resultats[data-disposition="compacte"] .frise > .evt { grid-template-columns: 76px minmax(0, 1fr); column-gap: 16px; padding-block: 8px; align-items: center; }
+#resultats[data-disposition="compacte"] .evt .quand { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+#resultats[data-disposition="compacte"] .evt .quand .jour { font-size: 1.25rem; line-height: 1; }
+#resultats[data-disposition="compacte"] .evt .quand .sem { font-size: .6875rem; }
+#resultats[data-disposition="compacte"] .evt .quand .heure, #resultats[data-disposition="compacte"] .evt .quand .relatif:not(.urgent) { display: none; }
+#resultats[data-disposition="compacte"] .evt .quand .relatif.urgent { flex-basis: 100%; margin: 2px 0 0; font-size: .625rem; }
+#resultats[data-disposition="compacte"] .evt .quand .pastille-nouveau { margin: 2px 0 0; padding: 1px 4px; font-size: .5625rem; }
+#resultats[data-disposition="compacte"] .evt .quoi { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 0; }
+#resultats[data-disposition="compacte"] .evt .tete-evt { display: contents; }
+#resultats[data-disposition="compacte"] .evt .tete-evt > * { order: 1; }
+#resultats[data-disposition="compacte"] .evt .titre-evt { order: 2; flex: 1 1 0; min-inline-size: 0; font-size: 1rem; line-height: 1.3; }
+#resultats[data-disposition="compacte"] .evt .titre-texte { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#resultats[data-disposition="compacte"] .evt .outils-evt { order: 3; margin: 0; }
+#resultats[data-disposition="compacte"] .evt .deplier-evt { order: 4; }
+#resultats[data-disposition="compacte"] .evt .langue-evt, #resultats[data-disposition="compacte"] .evt .marque-exception { display: none; }
+#resultats[data-disposition="compacte"] .evt .quoi > :not(.tete-evt):not(.titre-evt) { order: 5; flex: 1 1 100%; }
+#resultats[data-disposition="compacte"] .evt:not(.deplie) .quoi > .puces, #resultats[data-disposition="compacte"] .evt:not(.deplie) .quoi > .avis,
+#resultats[data-disposition="compacte"] .evt:not(.deplie) .quoi > .pourquoi-toi, #resultats[data-disposition="compacte"] .evt:not(.deplie) .quoi > .raison-voisin,
+#resultats[data-disposition="compacte"] .evt:not(.deplie) .quoi > .trouve-dans { display: none; }
+#resultats[data-disposition="compacte"] .evt.deplie .titre-texte { white-space: normal; }
+@media (max-width: 640px) {
+  #resultats[data-disposition="compacte"] .frise > .evt { grid-template-columns: 52px minmax(0, 1fr); column-gap: 10px; }
+  #resultats[data-disposition="compacte"] .evt .type-evt, #resultats[data-disposition="compacte"] .evt:not(.deplie) .outils-evt { display: none; }
+  #resultats[data-disposition="compacte"] .evt .titre-texte { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  #resultats[data-disposition="compacte"] .evt .quand .jour { font-size: 1.125rem; }
+}
+
+/* Planning par jour : un titre par jour, l'heure à gauche (public/interactions.js range chaque liste dans l'ordre du temps). */
+#resultats .frise > li.titre-jour { list-style: none; margin: 16px 0 0; padding: 8px 0 6px; border-block-end: 2px solid var(--encre);
+  font: 700 .875rem/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--encre); }
+#resultats[data-disposition="planning"] .frise > li.titre-jour + .evt { border-block-start: 0; }
+#resultats[data-disposition="planning"] .evt .quand .jour, #resultats[data-disposition="planning"] .evt .quand .sem:not(.sem-limite):not(.en-cours) { display: none; }
+#resultats[data-disposition="planning"] .evt .quand .heure { display: block; font: 700 1.125rem/1.15 var(--sans); white-space: normal; }
+#resultats[data-disposition="planning"] .evt .quand:not(:has(.heure))::before { content: var(--journee, "Journée"); display: block; font: 700 1rem/1.2 var(--sans); color: var(--gris); }
+#resultats[data-disposition="planning"] .evt .quand .relatif { display: none; }
+@media (max-width: 640px) { #resultats[data-disposition="planning"] .evt .quand .heure { font-size: .875rem; } }
+
+/* Grille : deux colonnes de fiches (une au téléphone). */
+@media (min-width: 701px) {
+  #resultats[data-disposition="grille"] .frise { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+  #resultats[data-disposition="grille"] .frise > .evt { grid-template-columns: 64px minmax(0, 1fr); column-gap: 16px; }
+  #resultats[data-disposition="grille"] .evt .quand .jour { font-size: 2rem; }
+  #resultats[data-disposition="grille"] .evt .quoi h3.titre-evt { font-size: 1.125rem; }
+  #resultats[data-disposition="grille"] .evt .quoi { grid-template-columns: minmax(0, 1fr); }
+  #resultats[data-disposition="grille"] .evt .quoi > * { grid-column: 1 / -1; grid-row: auto; }
+  #resultats[data-disposition="grille"] .evt .avis { flex-wrap: wrap; max-inline-size: none; }
+  #resultats[data-disposition="grille"] .evt .avis button { flex: 1 1 auto; }
+}

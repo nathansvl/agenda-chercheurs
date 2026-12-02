@@ -1,5 +1,6 @@
 ---
 import Page from '../layouts/Page.astro';
+import '../styles/interactions.css';
 import Logo from '../components/Logo.astro';
 import Evenement from '../components/Evenement.astro';
 import Question from '../components/Question.astro';
@@ -60,11 +61,18 @@ const ajd = aujourdhui();
 // de 0,8 s). Une requête abandonnée s'arrête désormais à la prochaine étape (avant le tri, avant le rendu de la page).
 const abandonnee = () => !!Astro.request.signal?.aborted;
 const infoTri: { classement?: EtatClassement } = {};
+// Lot des micro-interactions (02/12/2026) : retours « Plus comme ça » / « Pas pour moi » déjà donnés, et événements arrivés
+// depuis la visite d'avant (pastille « nouveau »). Une visite commence après 30 min sans ouvrir l'agenda (040).
+let gouts = new Map<string, string>(), nouveaux = new Set<string>();
 const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeUtilisateur(user.id, async c => {
   const profil = abandonnee() ? null : await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: 'les_deux' as Format };
   const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as Format;
   nbPonts = (await c.query('select count(*)::int n from ponts_gardes where user_id = $1 and garde', [user.id])).rows[0].n;
+  gouts = new Map((await c.query('select evenement_id, sens from gouts where user_id = $1', [user.id])).rows.map(r => [r.evenement_id as string, r.sens as string]));
+  const visite = (await c.query(`update profils set vu_agenda_avant = case when vu_agenda_le is null or vu_agenda_le < now() - interval '30 minutes' then vu_agenda_le else vu_agenda_avant end,
+    vu_agenda_le = now() where user_id = $1 returning vu_agenda_avant`, [user.id])).rows[0];
+  if (visite?.vu_agenda_avant) nouveaux = new Set((await c.query('select id from evenements where ajoute_le > $1 and not masque', [visite.vu_agenda_avant])).rows.map(r => r.id as string));
   // Analyse de fin d'accueil : le vrai nombre d'événements à venir lus pour ce tri.
   if (Astro.url.searchParams.has('bienvenue')) nbLus = (await c.query(`select count(*)::int n from evenements where not masque and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows[0].n;
   // Mêmes bornes que chargerEvenements (jour de Paris, R36 ; appels clos écartés, R15).
@@ -167,6 +175,11 @@ const format = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ?
 const sansEcarte = new URLSearchParams(Astro.url.search); sansEcarte.delete('ecarte');
 const retour = Astro.url.pathname + (sansEcarte.size ? '?' + sansEcarte : '');
 (Astro.locals as any).suivies = profil.suivies;
+(Astro.locals as any).gouts = gouts;
+(Astro.locals as any).nouveaux = nouveaux;
+// Disposition de la liste (040), retenue dans le compte : confortable (défaut), compacte, planning par jour, grille.
+const DISPOSITIONS = ['confortable', 'compacte', 'planning', 'grille'] as const;
+const disposition = (DISPOSITIONS as readonly string[]).includes((profil as any).disposition) ? (profil as any).disposition as string : 'confortable';
 (Astro.locals as any).depart = profil.depart_lat != null && profil.depart_lon != null ? [profil.depart_lon, profil.depart_lat] : null;
 (Astro.locals as any).departLibelle = profil.depart_libelle;
 // Filtre par sujet instantané (30/11/2026, Nathan : « ça met un peu longtemps à charger ») : en vue liste, la page contient
@@ -336,6 +349,26 @@ const pastilles = [
     retrait: ((i as { retrait?: string }).retrait ?? i.genre) as string })),
 ];
 const icoPersonne = picto('personne');
+// Colonne en trois groupes (02/12/2026, décision de Nathan) : « Ton domaine » (une ligne courte, « N dans ton domaine »,
+// lien modifier), « Tes sujets » (du plus fourni au moins fourni, ponts cochés en fin), « Personnes suivies ». Les sujets
+// sans événement sont rangés sur une seule ligne repliable ; un sujet en sort seul dès qu'il a un événement. Un clic sur un
+// sujet filtre la liste, un second clic montre tout (le lien du sujet actif mène à « tous »).
+type Ligne = { cle: string; libelle: string; lien: string; n: number; actif: boolean; retrait: string; personne: boolean };
+const ligneDe = (genre: 'mot' | 'personne' | 'pont', libelle: string, retrait: string): Ligne => {
+  const actif = !!sujetFiltre && normaliser(sujetFiltre.libelle) === normaliser(libelle);
+  return { cle: `${genre}:${normaliser(libelle)}`, libelle, lien: actif ? lienSujet('') : lienSujet(libelle), n: nbInteret({ genre, libelle }), actif, retrait, personne: genre === 'personne' };
+};
+const nomsDomaines = disciplinesDe(profil.discipline);
+const clesDomaines = new Set(nomsDomaines.map(normaliser));
+const lignesDomaine = nomsDomaines.map(d => ligneDe('mot', d, 'domaine'));
+const parNombre = (a: Ligne, b: Ligne) => b.n - a.n || a.libelle.localeCompare(b.libelle, langue);
+const lignesSujets = [
+  ...profil.mots.filter(m => !clesDomaines.has(normaliser(m))).map(m => ligneDe('mot', m, 'mot')).sort(parNombre),
+  ...interets.filter(i => i.genre === 'pont').map(i => ligneDe('pont', i.libelle, 'pont')).sort(parNombre),
+];
+const sujetsPleins = lignesSujets.filter(l => l.n > 0 || l.actif), sujetsVides = lignesSujets.filter(l => l.n === 0 && !l.actif);
+const lignesPersonnes = profil.suivies.map(n => ligneDe('personne', n, 'personne')).sort(parNombre);
+const lienLointains = lienAgenda({ loin: 'vue', sujet: null }) + '#lointains';
 // Proposition d'ajout depuis la recherche (01/12/2026, demande de Nathan) : le mot cherché, s'il n'est ni un sujet ni une
 // personne suivie, est proposé au-dessus des résultats ; « verifier » laisse le navigateur demander au lexique ou aux annuaires.
 const proposition0 = vue === 'liste' && q ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
@@ -547,9 +580,15 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
         class={n === 0 && typeFiltre !== x ? 'sans-resultat' : undefined} aria-disabled={n === 0 && typeFiltre !== x ? 'true' : undefined}><span>{t('etiq.' + x)}</span> <span class="nb-sujet">{n}</span></a></li>)}
     </ul>
   </div>
-  <div class="barre-liste">
+  {/* Barre du haut (lot des micro-interactions, 02/12/2026) : plus d'air au-dessus au repos, collante au défilement et
+      compacte une fois collée (48 px), cachée en descendant et revenue en remontant au téléphone, jamais collante sous
+      500 px de haut (zoom 200 %, paysage). public/interactions.js pose la classe « collee » et la hauteur réservée
+      (--haut-collant, reprise par scroll-padding-top : focus, ancres et « Annuler » ne passent jamais dessous). */}
+  <div class="repere-barre" aria-hidden="true"></div>
+  <div class="barre-liste" data-barre-liste>
     <label class="recherche-agenda"><span class="sr">{t('agenda2.chercher')}</span><Fragment set:html={picto('chercher', 'ico-champ')} />
-      <input type="search" name="q" form="filtres-agenda" value={q} placeholder={t('agenda2.chercher_exemple')} maxlength="80" enterkeyhint="search">
+      <input type="search" name="q" form="filtres-agenda" value={q} placeholder={t('agenda2.chercher_exemple')} maxlength="80" enterkeyhint="search" aria-keyshortcuts="/" title={t('lot.raccourci')}>
+      <kbd class="touche-raccourci" aria-hidden="true">/</kbd>
     </label>
     <nav class="vues-nav" aria-label={t('fiche.vues_label')} data-vues>
       <ul class="vues" role="list">
@@ -560,6 +599,11 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     </nav>
     {/* P4-19 : data-en-cours remplace le nombre pendant qu'une recherche charge (avis.js) ; l'état vide attend la réponse. */}
     <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNb + '_1')} data-nb-n={t(cleNb + '_n')} data-en-cours={t('recherche.en_cours')}>{texteNb}</p>
+    {/* Disposition de la liste, en haut à droite comme dans Google Agenda ; retenue dans le compte (040). */}
+    <form class="dispositions" method="post" action="/api/disposition" data-dispositions data-maj="dispositions" data-maj-attributs hidden={vue !== 'liste'} role="group" aria-label={t('lot.disp_label')}>
+      <input type="hidden" name="retour" value={retour}>
+      {DISPOSITIONS.map(d => <button type="submit" name="disposition" value={d} aria-pressed={String(disposition === d)} aria-label={t('lot.disp.' + d)} data-bulle={t('lot.disp.' + d)}><Fragment set:html={picto(('disp_' + d) as any)} /></button>)}
+    </form>
   </div>
   {/* Tests à l'aveugle du 01/12/2026 (T1 à T5) : le rappel ne citait pas le sujet choisi, employait un autre mot que la
       colonne (« Séminaires de recherche » pour « Séminaire »), et « Tout afficher » laissait le sujet actif. Il cite
@@ -591,11 +635,23 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     return <p class="message recherche-themes" role="status" data-bandeau-recherche={cle}>{t('themes.en_recherche', { liste: new Intl.ListFormat(langue, { type: 'conjunction' }).format([...new Map(enRecherche.map(x => [x.toLocaleLowerCase(langue), x])).values()].slice(0, 4)) })}
       <button type="button" class="bouton discret fermer-bandeau" data-fermer-bandeau aria-label={t('p5.fermer')}><Fragment set:html={picto('fermer')} /></button></p>;
   })()}
-  {Astro.url.searchParams.has('ajuste') && <p class="message ok" role="status" tabindex="-1" data-focus data-ephemere>{Astro.url.searchParams.get('ajuste') === 'retire' ? t('p7.retire_ok', { nom: (Astro.url.searchParams.get('nom') ?? '').slice(0, 120) }) : t(Astro.url.searchParams.get('ajuste') === 'personne' ? 'vide.ajuste_personne' : Astro.url.searchParams.get('ajuste') === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>}
+  {/* Lot des micro-interactions : après un retrait, « Annuler » pendant 6 s (public/interactions.js) ; sans JavaScript, le
+      bouton reste. La fenêtre de confirmation du retrait reste avant. */}
+  {(() => {
+    const aj = Astro.url.searchParams.get('ajuste'); if (!aj) return null;
+    const nomAj = (Astro.url.searchParams.get('nom') ?? '').slice(0, 120), genreAj = Astro.url.searchParams.get('genre') ?? '';
+    if (aj === 'retire' && ['mot', 'domaine', 'personne', 'pont'].includes(genreAj)) return <div class="message ok bandeau-annuler" role="status" tabindex="-1" data-focus data-ephemere data-annuler-delai="6000">
+      <form method="post" action="/api/retirer" class="barre-ecarte-form" data-remettre>
+        <span>{t('p7.retire_ok', { nom: nomAj })}</span>
+        <input type="hidden" name="remettre" value="1"><input type="hidden" name="genre" value={genreAj}><input type="hidden" name="libelle" value={nomAj}><input type="hidden" name="retour" value={retour}>
+        <button type="submit" class="bouton discret">{t('lot.annuler')}</button>
+      </form></div>;
+    return <p class="message ok" role="status" tabindex="-1" data-focus data-ephemere>{aj === 'retire' ? t('p7.retire_ok', { nom: nomAj }) : aj === 'remis' ? t('lot.remis', { nom: nomAj }) : t(aj === 'personne' ? 'vide.ajuste_personne' : aj === 'sujet' ? 'vide.ajuste_sujet' : 'vide.ajuste')}</p>;
+  })()}
   {/* Passe 3 (P3-13, P2, P3) : la confirmation restait affichée pendant une recherche sans rapport. Elle disparaît à la
       première action suivante, et l'adresse ne la garde pas. */}
   {Astro.url.searchParams.has('ajuste') && <script is:inline>(function () {
-    try { var u = new URL(location.href); u.searchParams.delete('ajuste'); u.searchParams.delete('nom'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) {}
+    try { var u = new URL(location.href); u.searchParams.delete('ajuste'); u.searchParams.delete('nom'); u.searchParams.delete('genre'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) {}
     var fini = function () { var m = document.querySelector('[data-ephemere]'); if (m) m.remove(); ['input', 'submit', 'click'].forEach(function (t) { document.removeEventListener(t, plus, true); }); };
     var plus = function (e) { if (e.type === 'click' && !(e.target.closest && e.target.closest('a, button'))) return; setTimeout(fini, 0); };
     ['input', 'submit', 'click'].forEach(function (t) { document.addEventListener(t, plus, true); });
@@ -633,7 +689,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     {[0, 1, 2, 3, 4].map(i => <li class="sq-evt"><div class="quand"><span class="sq sq-jour"></span><span class="sq sq-mois"></span></div>
       <div class="quoi"><span class="sq sq-type"></span><span class="sq sq-titre"></span><span class:list={['sq sq-titre', 'court', { tres: i % 2 }]}></span><span class="sq sq-puces"></span><span class="sq sq-actions"></span></div></li>)}
   </ol></section><p class="sr" role="status">{t('recherche.en_cours')}</p></template>
-  <div id="resultats" data-maj="resultats">
+  <div id="resultats" data-maj="resultats" data-disposition={disposition}>
 
   {profil.mots.length === 0 && profil.suivies.length === 0 && <p class="message">{t('agenda.profil_vide')} <a href="/reglages">{t('nav.reglages')}</a></p>}
 
@@ -803,6 +859,8 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   <script is:inline src="/avis.js" defer></script>
   <script is:inline src="/lieu.js" defer></script>
   <script is:inline src="/colonne.js" defer></script>
+  <script is:inline src="/interactions.js" defer data-langue={langue} data-annuler={t('lot.annuler')} data-plus-suivi={t('lot.plus_suivi')} data-de-nouveau-suivi={t('lot.de_nouveau_suivi')}
+    data-moins-barre={t('lot.moins_barre')} data-annonce-plus={t('lot.annonce_plus')} data-annonce-plus-retire={t('lot.annonce_plus_retire')} data-journee={t('lot.journee')}></script>
 
   {/* Le panneau (L2 sur ordinateur, tiroir L6 sur téléphone et tablette) : tout ce qui n'est pas la liste ni le geste le plus fréquent. */}
   <Fragment slot="panneau">
@@ -820,19 +878,44 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
       </ul>
     </section>
     <section class="panneau-groupe" aria-labelledby="g-sujets">
-      <h2 class="panneau-titre-groupe avec-picto" id="g-sujets"><Fragment set:html={picto('sujet')} />{t('menu.g_sujets')}</h2>
-      <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-agenda">
-        {/* 02/12/2026 (demande de Nathan) : une croix au bout de chaque ligne retire le sujet, le domaine, la personne ou le
-            pont, après une confirmation du site (dialogue #dlg-retirer, public/colonne-sujets.js) ; sans JavaScript, le
-            formulaire retire directement. Rouge au survol de la ligne et au focus clavier, discrète au repos et au toucher. */}
-        {pastilles.map(x => <li class:list={[{ 'ligne-retirable': !!x.retrait }]}><a href={x.lien} data-nav-agenda data-cle={x.cle} class={x.n === 0 ? 'sans-resultat' : undefined} aria-current={x.actif ? 'true' : undefined}>
-          <span class="lib">{x.personne && <Fragment set:html={icoPersonne} />}<span>{x.libelle}</span></span>{x.n !== null && <> <span class="nb-sujet">{x.n}</span></>}</a>
-          {x.retrait && <form method="post" action="/api/retirer" class="retirer-sujet" data-retirer data-question={t(x.personne ? 'p7.retirer_question_personne' : 'p7.retirer_question', { nom: x.libelle })}>
-            <input type="hidden" name="genre" value={x.retrait}><input type="hidden" name="libelle" value={x.libelle}><input type="hidden" name="retour" value={retour}>
-            <button type="submit" class="btn-retirer" aria-label={t('p7.retirer_label', { nom: x.libelle })} title={t('p7.retirer_label', { nom: x.libelle })}><Fragment set:html={picto('fermer')} /></button>
-          </form>}</li>)}
-        <li class="ligne-ajouter"><button type="button" class="ouvrir-ajout" data-ouvrir-ajout aria-expanded="false" aria-controls="form-ajout-sujet"><Fragment set:html={picto('ajouter')} /><span>{t('p7.ajouter')}</span></button></li>
-      </ul>
+      <h2 class="sr" id="g-sujets">{t('menu.g_sujets')}</h2>
+      {/* 02/12/2026 (demande de Nathan) : une croix au bout de chaque ligne retire le domaine, le sujet, la personne ou le
+          pont, après une confirmation du site (dialogue #dlg-retirer, public/colonne-sujets.js) ; sans JavaScript, le
+          formulaire retire directement. Rouge au survol de la ligne et au focus clavier, discrète au repos et au toucher.
+          Lot des micro-interactions : trois groupes à intitulé discret, sujets vides repliés sur une ligne. */}
+      {(() => {
+        const croix = (x: Ligne) => <form method="post" action="/api/retirer" class="retirer-sujet" data-retirer data-genre={x.retrait} data-libelle={x.libelle} data-question={t(x.personne ? 'p7.retirer_question_personne' : 'p7.retirer_question', { nom: x.libelle })}>
+          <input type="hidden" name="genre" value={x.retrait}><input type="hidden" name="libelle" value={x.libelle}><input type="hidden" name="retour" value={retour}>
+          <button type="submit" class="btn-retirer" aria-label={t('p7.retirer_label', { nom: x.libelle })} title={t('p7.retirer_label', { nom: x.libelle })}><Fragment set:html={picto('fermer')} /></button>
+        </form>;
+        const ligne = (x: Ligne, nb?: string) => <li class="ligne-retirable"><a href={x.lien} data-nav-agenda data-cle={x.cle} class={x.n === 0 ? 'sans-resultat' : undefined} aria-current={x.actif ? 'true' : undefined} title={x.actif ? t('lot.filtre_retirer') : undefined}>
+          <span class="lib">{x.personne && <Fragment set:html={icoPersonne} />}{x.retrait === 'pont' && <Fragment set:html={picto('pont')} />}<span>{x.libelle}</span></span> <span class="nb-sujet" data-n={x.n}>{nb ?? x.n}</span></a>{croix(x)}</li>;
+        const plus = (genre: string, libelle: string) => <li class="ligne-ajouter"><button type="button" class="ouvrir-ajout" data-ouvrir-ajout data-genre-ajout={genre} aria-expanded="false" aria-controls="form-ajout-sujet"><Fragment set:html={picto('ajouter')} /><span>{libelle}</span></button></li>;
+        return <div class="groupes-interets">
+          {/* Chaque liste a sa propre synchro (data-maj) ; les « + » et le champ d'ajout restent en place (focus gardé). */}
+          <div class="groupe-interets groupe-domaine" role="group" aria-labelledby="g-domaine" data-maj="groupe-domaine" data-maj-attributs hidden={lignesDomaine.length === 0}>
+            <p class="groupe-titre"><span id="g-domaine">{t('lot.g_domaine')}</span><a href="/reglages#sujets" class="groupe-modifier" aria-label={t('lot.modifier_label')}>{t('lot.modifier')}</a></p>
+            <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-domaine">{lignesDomaine.map(x => ligne(x, x.n === 0 ? t('lot.domaine_0') : x.n === 1 ? t('lot.domaine_1') : t('lot.domaine_n', { n: x.n })))}</ul>
+          </div>
+          <div class="groupe-interets groupe-sujets" role="group" aria-labelledby="g-sujets-t">
+            <p class="groupe-titre"><span id="g-sujets-t">{t('lot.g_sujets')}</span></p>
+            <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-agenda">
+              {sujetsPleins.map(x => ligne(x))}
+              {sujetsVides.length > 0 && <li class="ligne-zero"><details class="sujets-zero" data-sujets-zero>
+                <summary><span>{sujetsVides.length === 1 ? t('lot.zero_1') : t('lot.zero_n', { n: sujetsVides.length })}</span><Fragment set:html={picto('deplier', 'chevron-zero')} /></summary>
+                <p class="bulle-zero">{t('lot.zero_bulle')} <a href={lienLointains} data-nav-agenda data-vers-loin>{t('lot.zero_loin')}</a></p>
+                <ul class="filtres-liste sujets-agenda liste-zero" role="list">{sujetsVides.map(x => ligne(x))}</ul>
+              </details></li>}
+            </ul>
+            <ul class="filtres-liste" role="list">{plus('sujet', t('lot.ajouter_sujet'))}</ul>
+          </div>
+          <div class="groupe-interets groupe-personnes" role="group" aria-labelledby="g-personnes-t">
+            <p class="groupe-titre"><span id="g-personnes-t">{t('lot.g_personnes')}</span></p>
+            <ul class="filtres-liste sujets-agenda" role="list" data-maj="sujets-personnes">{lignesPersonnes.map(x => ligne(x))}</ul>
+            <ul class="filtres-liste" role="list">{plus('personne', t('lot.ajouter_personne'))}</ul>
+          </div>
+        </div>;
+      })()}
       <form class="ajout-sujet" method="post" action="/api/ajuster" data-ajout-sujet id="form-ajout-sujet" data-ferme>
         <input type="hidden" name="retour" value={lienSujet('')}>
         <input type="hidden" name="filtrer" value="1">

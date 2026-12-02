@@ -69,7 +69,7 @@
     const go = () => {
       e.scrollIntoView({ behavior: reduit.matches ? 'auto' : 'smooth', block: 'start' });
       e.classList.remove('repere'); void e.offsetWidth; e.classList.add('repere');
-      const b = e.querySelector('.titre-deplier'); if (b) b.focus({ preventScroll: true });
+      const b = e.querySelector('[data-deplier]'); if (b) b.focus({ preventScroll: true });
     };
     // Dans le tiroir (téléphone, tablette) : on le ferme d'abord, puis on mène à la fiche.
     if (window.AuxMenu && window.AuxMenu.ouvert()) { window.AuxMenu.fermer(); setTimeout(go, reduit.matches ? 0 : 280); } else go();

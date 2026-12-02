@@ -12,7 +12,7 @@ for (const { id } of u) {
   await p.query('begin'); await p.query("select set_config('app.user_id',$1,true)", [id]);
   await p.query('select app.oublier_moi()');
   const n = {};
-  for (const t of ['avis', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) n[t] = (await p.query(`delete from ${t} where user_id = $1`, [id])).rowCount;
+  for (const t of ['avis', 'gouts', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) n[t] = (await p.query(`delete from ${t} where user_id = $1`, [id])).rowCount;
   await p.query('commit');
   await a.query('delete from "session" where "userId" = $1', [id]);
   await a.query('delete from verification where value like $1', ['%"email":' + JSON.stringify(email) + '%']);

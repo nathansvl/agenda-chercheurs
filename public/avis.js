@@ -104,13 +104,16 @@
   addEventListener('pointerdown', () => { auClavier = false; }, true);
 
   // F04 : la fiche se replie sur place en une ligne « Événement écarté. Annuler », puis s'efface sans saut.
-  function replier(li, form, avant) {
+  // Lot des micro-interactions (02/12/2026) : « Annuler » 6 s (10 s avant), et la même barre pour « Pas pour moi »
+  // (opts.texte, opts.annulerAvec : la requête qui défait l'action).
+  function replier(li, form, avant, opts) {
+    opts = opts || {};
     const contenu = [...li.children];
     const titre = titreDe(li);
     const barre = document.createElement('div');
     barre.className = 'barre-ecarte';
     const texte = document.createElement('span');
-    texte.textContent = T.ecarteBarre || '';
+    texte.textContent = opts.texte || T.ecarteBarre || '';
     const annuler = document.createElement('button');
     annuler.type = 'button'; annuler.className = 'bouton discret'; annuler.textContent = T.annuler || '';
     if (titre) annuler.setAttribute('aria-label', (T.annuler || '') + ' : ' + titre);
@@ -126,11 +129,12 @@
     dire(T.annonceEcarte || '');
     compterEcartes(1);
 
-    // A15 : 10 s pour annuler, et la minuterie s'arrête tant que la souris, le doigt ou le focus est sur la barre (WCAG 2.2.1).
-    let fini = false, minuteur = null, reste = 10000, depuis = 0;
+    // A15 : 6 s pour annuler (choix de Nathan, 02/12/2026), et la minuterie s'arrête tant que la souris, le doigt ou le
+    // focus est sur la barre (WCAG 2.2.1) ; une fois repartie, elle laisse au moins 3 s.
+    let fini = false, minuteur = null, reste = 6000, depuis = 0;
     const retenue = () => auClavier && barre.contains(document.activeElement);
     const lancer = () => { if (fini || minuteur || retenue()) return; depuis = Date.now(); minuteur = setTimeout(retirer, reste); };
-    const pause = () => { if (!minuteur) return; clearTimeout(minuteur); minuteur = null; reste = Math.max(4000, reste - (Date.now() - depuis)); };
+    const pause = () => { if (!minuteur) return; clearTimeout(minuteur); minuteur = null; reste = Math.max(3000, reste - (Date.now() - depuis)); };
     barre.addEventListener('mouseenter', pause);
     barre.addEventListener('mouseleave', lancer);
     barre.addEventListener('focusin', () => { if (auClavier) pause(); });
@@ -143,7 +147,7 @@
       const apres = tous.find(x => li.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
       const avantLi = tous.reverse().find(x => li.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING);
       const cible = apres || avantLi;
-      return (cible && cible.querySelector('.titre-evt .titre-deplier')) || document.querySelector('.lien-ecartes');
+      return (cible && cible.querySelector('[data-deplier]')) || document.querySelector('.lien-ecartes');
     }
     function retirer() {
       if (fini) return;
@@ -167,7 +171,7 @@
       // B6 (30/11/2026) : le formulaire reste occupé jusqu'à la réponse, pour qu'un appui sur la fiche remise n'en croise pas une autre.
       marquer(form, true);
       try {
-        await poster(form.action, fd);
+        if (opts.annulerAvec) await opts.annulerAvec(); else await poster(form.action, fd);
         marquer(form, false);
         form.dataset.avisAvant = avant || '';
         majBoutons(form, avant || null);
@@ -178,7 +182,7 @@
           const r = form.getBoundingClientRect();
           if (r.top < 8 || r.bottom > innerHeight - 8) scrollBy(0, r.top - Math.max(8, Math.min(yBarre, innerHeight - r.height - 16)));
         }, 280);
-        focaliser(form.querySelector('button.pas_pour_moi'));
+        focaliser(opts.focusApres ? opts.focusApres() : form.querySelector('button.pas_pour_moi'));
         dire(T.annonceRemis || '');
         compterEcartes(-1);
       } catch { marquer(form, false); fini = false; dire(T.erreur || ''); lancer(); }
@@ -212,6 +216,38 @@
     const titre = titreDe(li);
     if (bouton.value === 'pas_pour_moi') dire(valeur ? (T.ecarteBarre || '') : (T.annonceRemis || ''));
     else dire(remplir(valeur ? T.annonceAvis : T.annonceRetire, { avis: bouton.textContent.trim(), titre }));
+  });
+
+  // ---------- Lot des micro-interactions : « Plus comme ça » et « Pas pour moi » (api/gout, 040) ----------
+  // « Plus comme ça » se coche et se décoche sur place ; « Pas pour moi » masque la fiche (même barre « Annuler » 6 s que
+  // Masquer) et l'annule en rétablissant l'avis d'avant. Le classement suivant reçoit ces exemples, jamais tout de suite.
+  const I = (document.querySelector('script[src="/interactions.js"]') || {}).dataset || {};
+  document.addEventListener('submit', async (ev) => {
+    const form = ev.target.closest && ev.target.closest('form[data-gout]');
+    if (!form) return;
+    ev.preventDefault();
+    const bouton = ev.submitter;
+    if (!bouton || !bouton.value || occupe(form)) return;
+    const li = form.closest('.evt');
+    const avis = li && li.querySelector('form[data-avis]');
+    const avant = avis ? (avis.dataset.avisAvant || '') : '';
+    const fd = new FormData(form); fd.set('sens', bouton.value); fd.set('avant', avant);
+    marquer(form, true);
+    let rep;
+    try { rep = await poster(form.action, fd); } catch (e) { marquer(form, false); if (e.status === 401 || e.status === 404) return soumettre(form, 'sens', bouton.value); dire(T.erreur || ''); return; }
+    marquer(form, false);
+    const plus = form.querySelector('.outil-plus');
+    if (plus) plus.setAttribute('aria-pressed', String(rep.sens === 'plus'));
+    if (avis) { avis.dataset.avisAvant = rep.avis || ''; majBoutons(avis, rep.avis || null); }
+    if (bouton.value === 'plus') { dire(remplir(rep.sens === 'plus' ? I.annoncePlus : I.annoncePlusRetire, { titre: titreDe(li) })); return; }
+    const vueEcartes = new URLSearchParams(location.search).has('ecartes');
+    if (rep.sens === 'moins' && li && !vueEcartes) {
+      replier(li, avis || form, avant, {
+        texte: I.moinsBarre || T.ecarteBarre,
+        annulerAvec: async () => { const f2 = new FormData(form); f2.set('sens', 'moins'); f2.set('avant', avant); const r2 = await poster(form.action, f2); if (avis) avis.dataset.avisAvant = r2.avis || ''; },
+        focusApres: () => form.querySelector('.outil-moins'),
+      });
+    } else if (rep.sens === 'moins') compterEcartes(1);
   });
 
   // ---------- A6 : au premier « J'y vais » ou « Ça m'intéresse », proposer le calendrier, sous la fiche touchée ----------
@@ -264,7 +300,7 @@
       if (ancre && ancre.isConnected) { const dy = ancre.getBoundingClientRect().top - y0; if (Math.abs(dy) > 1) scrollBy({ top: dy, behavior: 'instant' }); }
       // Tests à l'aveugle du 01/12/2026 (T3) : la personne suivie depuis une fiche n'apparaissait dans la colonne qu'après
       // un rechargement ; les pastilles des sujets et personnes suivent tout de suite.
-      for (const cle of ['sujets-agenda', 'sujets-rangee']) {
+      for (const cle of ['sujets-agenda', 'sujets-personnes', 'sujets-domaine', 'sujets-rangee']) {
         const n2 = doc.querySelector(`[data-maj="${cle}"]`), a2 = document.querySelector(`[data-maj="${cle}"]`);
         if (n2 && a2 && !a2.contains(document.activeElement)) a2.innerHTML = n2.innerHTML;
       }
@@ -307,6 +343,18 @@
       }
       dire(remplir(suivi ? T.annonceSuivi : T.annoncePlusSuivi, { nom: b.value }));
       majSuivies();
+      // Lot des micro-interactions : « Annuler » 6 s après « ne plus suivre », près du nom touché.
+      if (!suivi && window.AuxAnnuler) window.AuxAnnuler(remplir(I.plusSuivi, { nom: b.value }), async () => {
+        const f2 = new FormData(form); f2.set('nom', b.value);
+        const r2 = await poster(form.action, f2);
+        for (const x of document.querySelectorAll('.nom-suivre')) {
+          if (x.dataset.nom !== b.dataset.nom) continue;
+          x.setAttribute('aria-pressed', String(r2.suivi));
+          const p = x.querySelector('.pastille'); if (p) { const pt = p.querySelector('.pastille-texte') || p; pt.textContent = r2.suivi ? p.dataset.oui : p.dataset.non; }
+        }
+        dire(remplir(I.deNouveauSuivi, { nom: b.value }));
+        majSuivies();
+      }, b);
     } catch (e) {
       if (e.status === 409) dire(T.suiviLimite || '');
       else if (e.status === 401) soumettre(form, 'nom', b.value);
@@ -601,7 +649,7 @@
     const premiere = s.querySelector('.evt[data-suite]:not([hidden])');
     glisser(() => { s.removeAttribute('data-replie'); b.hidden = true; });
     // Le focus passe sur la première fiche dépliée (son titre), pour qu'on lise la suite au clavier.
-    if (premiere) focaliser(premiere.querySelector('.titre-deplier') || premiere);
+    if (premiere) focaliser(premiere.querySelector('[data-deplier]') || premiere);
   });
   // montre les fiches sur place, tout de suite, puis la page se resynchronise sans bruit avec le serveur (compteurs exacts).
   document.addEventListener('click', (ev) => {
@@ -615,7 +663,9 @@
     ev.preventDefault();
     const estType = a.hasAttribute('data-type-cle');
     const actif = (sel, attr) => { const x = document.querySelector(sel + ' a[aria-current="true"]'); return x ? x.getAttribute(attr) || '' : ''; };
-    const cle = estType ? actif('.sujets-agenda', 'data-cle') : a.dataset.cle;
+    // Lot des micro-interactions : un second clic sur le sujet actif montre tout (son lien mène déjà à « tous »).
+    const deselection = !estType && !!a.dataset.cle && a.getAttribute('aria-current') === 'true';
+    const cle = estType ? actif('.sujets-agenda', 'data-cle') : deselection ? '' : a.dataset.cle;
     const type = estType ? a.getAttribute('data-type-cle') : actif('.types-agenda', 'data-type-cle');
     for (const f of fiches) {
       const garde = (!cle || f.dataset.interets.split('|').includes(cle)) && (!type || f.dataset.type === type);
@@ -639,12 +689,12 @@
       badge.textContent = String(n); badge.hidden = n === 0;
     }
     const memes = estType ? document.querySelectorAll('.types-agenda a[data-type-cle]') : document.querySelectorAll('.sujets-agenda a[data-cle], .sujets-rangee a[data-cle]');
-    const val0 = estType ? a.getAttribute('data-type-cle') : a.dataset.cle;
+    const val0 = estType ? a.getAttribute('data-type-cle') : cle;
     for (const x of memes) { if ((estType ? x.getAttribute('data-type-cle') : x.dataset.cle) === val0) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }
     // L'adresse part de l'état affiché (et non du lien, qui peut dater d'avant la dernière synchro) : seul le filtre touché change.
     const url = new URL(location.href);
     for (const k of ['q', 'ecarte', 'ajuste', 'bienvenue', 'passe']) url.searchParams.delete(k);
-    const dim = estType ? 'type' : 'sujet', val = new URL(a.getAttribute('href'), location.href).searchParams.get(dim);
+    const dim = estType ? 'type' : 'sujet', val = deselection ? null : new URL(a.getAttribute('href'), location.href).searchParams.get(dim);
     if (val) url.searchParams.set(dim, val); else url.searchParams.delete(dim);
     // Les onglets de vue et le formulaire des filtres gardent sujet et type tout de suite, sans attendre la synchro.
     const garder = (u) => { for (const k of ['sujet', 'type']) { const v = url.searchParams.get(k); if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); } return u; };
@@ -812,7 +862,7 @@
 
 // Fiche compacte (30/11/2026) : une puce ouvre ou ferme son volet ; la liste peut être rechargée, d'où la délégation.
 document.addEventListener('click', function (ev) {
-  var b = ev.target.closest && ev.target.closest('.evt button.puce, .evt .titre-deplier');  // 02/12/2026 : l'étiquette jaune (span) n'est pas un bouton, elle ne réagit à rien
+  var b = ev.target.closest && ev.target.closest('.evt button.puce');  // 02/12/2026 : l'étiquette jaune (span) n'est pas un bouton ; le titre et « Détails » : public/interactions.js
   if (!b) return;
   var ouvrir = b.getAttribute('aria-expanded') !== 'true';
   b.setAttribute('aria-expanded', String(ouvrir));

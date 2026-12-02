@@ -14,7 +14,7 @@
 import { waitUntil } from '@vercel/functions';
 import Anthropic from '@anthropic-ai/sdk';
 import { commeUtilisateur } from './db';
-import { lireProfil } from './profil';
+import { lireProfil, lireGouts } from './profil';
 import { chargerDonnees, sujetsDuTri, aujourdhui } from './tri';
 import { preselectionner, consigneClassement, lireClassement as lireReponse, empreinteProfil, classementAJour, MODELE_CLASSEMENT, SYSTEME_CLASSEMENT } from './classement';
 
@@ -58,7 +58,7 @@ async function classer(user: { id: string; email: string }, delaiMs: number, rel
     const { sujets, domaines } = await sujetsDuTri(c, p);
     const cand = preselectionner(d, p, [...sujets, ...domaines]);
     if (cand.length < 5) { await c.query('select app.classement_echec(0)'); return null; }
-    const { texte, code, ids } = consigneClassement(p, cand, aujourdhui(), Number.parseInt(user.id.replace(/\W/g, '').slice(-6), 36) || 1);
+    const { texte, code, ids } = consigneClassement(p, cand, aujourdhui(), Number.parseInt(user.id.replace(/\W/g, '').slice(-6), 36) || 1, await lireGouts(c, user.id));
     return { empreinte, texte, code, ids, precedents: (actuel?.items ?? []) as { id: string; ancien?: boolean }[] };
   });
   if (!prepa) return;

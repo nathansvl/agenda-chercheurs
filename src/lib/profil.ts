@@ -45,6 +45,13 @@ export async function lireProfil(c: pg.PoolClient, userId: string): Promise<Prof
   };
 }
 
+/** Retours « Plus comme ça » et « Pas pour moi » (040), les plus récents d'abord, pour la consigne du classement.
+ *  Le titre vient de l'événement s'il existe encore, sinon de celui gardé avec le retour. */
+export async function lireGouts(c: pg.PoolClient, userId: string): Promise<{ sens: 'plus' | 'moins'; titre: string; type: string | null }[]> {
+  return (await c.query(`select g.sens, coalesce(nullif(e.titre, ''), g.titre) titre, e.type from gouts g left join evenements e on e.id = g.evenement_id
+    where g.user_id = $1 order by g.le desc limit 40`, [userId])).rows;
+}
+
 export const profilDe = (userId: string) => commeUtilisateur(userId, c => lireProfil(c, userId));
 
 /** Une liste saisie (une ligne, une virgule ou un point-virgule par élément), dans l'ordre, sans doublon. */

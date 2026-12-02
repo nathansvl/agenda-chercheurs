@@ -1,5 +1,6 @@
 ---
 import '../styles/fiche.css';
+import '../styles/interactions.css';
 import { estRevue, nomPresent, normaliser, type Trie, aujourdhui, memeNom, langueDuTitre } from '../lib/tri';
 import { dureeLisible, dureeTrajet, lieuLisible, prixCourt } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
@@ -203,6 +204,23 @@ const raisonVoisin = rubriqueVoisins ? (() => {
 // les raisons du jugement quand le classement a déjà dit pourquoi, et deux lignes au plus.
 const motsAffiches = (() => { const forts = raisonsMot.filter(r => !r.voisin); return forts.length ? forts : raisonsMot; })();
 const lignesTrouve = [...new Set(motsAffiches.filter(r => !(e.choix?.pourquoi && r.ou === 'juge')).map(r => ouTrouve(r)).filter(Boolean))].slice(0, 2);
+// Lot des micro-interactions (02/12/2026, choix de Nathan) ----------------------------------------------------------------
+// Retour « Plus comme ça » / « Pas pour moi » déjà donné, et événement arrivé depuis la visite d'avant : posés par la page.
+const gout: string | undefined = (Astro.locals as any).gouts?.get?.(e.id);
+const nouveau = !!(Astro.locals as any).nouveaux?.has?.(e.id);
+// Date relative discrète (« dans 3 jours »), en rouge discret quand l'inscription est obligatoire et qu'il reste moins d'une
+// semaine. L'inscription se lit dans l'accès ou la jauge recopiés de la source (« sur inscription », « inscription
+// obligatoire »), jamais devinée ; « sans inscription » ne compte pas.
+const joursAvant = Math.round((Date.parse(quand + 'T12:00:00Z') - Date.parse(ajd + 'T12:00:00Z')) / 86_400_000);
+const rtf = (() => { try { return new Intl.RelativeTimeFormat(langue, { numeric: 'auto' }); } catch { return new Intl.RelativeTimeFormat('fr', { numeric: 'auto' }); } })();
+const relatif = enCours || joursAvant < 0 ? '' : joursAvant <= 13 ? rtf.format(joursAvant, 'day') : joursAvant <= 59 ? rtf.format(Math.round(joursAvant / 7), 'week') : rtf.format(Math.round(joursAvant / 30.4), 'month');
+const texteInscription = `${e.acces ?? ''} ${e.jauge ?? ''}`;
+const inscription = !appel && /inscri/i.test(texteInscription) && !/sans\s+inscri|pas\s+d.inscri|inscription\s+(non\s+obligatoire|facultative|libre)/i.test(texteInscription)
+  || /inscription\s+(obligatoire|requise|indispensable|n[ée]cessaire)/i.test(e.resume ?? '');
+const urgent = inscription && joursAvant >= 0 && joursAvant < 7;
+// D2 + D4 (02/12/2026, choix de Nathan) : un vrai bouton « Détails » / « Replier » en haut à droite, sur la ligne du type ;
+// le titre et toute la fiche (hors boutons et liens) se touchent aussi (public/interactions.js).
+const volets = [vid('pourquoi'), vid('lieu'), vid('acces'), vid('qui'), vid('resume'), vid('liens')].join(' ');
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
 <li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-zone={e.zone} data-visio={e.en_ligne || e.visio === true ? '' : undefined} data-min={e.minutesMax ?? e.minutes ?? undefined} data-date={appel && e.date_limite ? e.date_limite : e.prochaine} data-choix={e.choix ? e.choix.rang : undefined} data-suite={suite ? '' : undefined}
@@ -217,9 +235,11 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     <span class="jour" aria-hidden="true">{jour}</span>
     <span class="sem" aria-hidden="true">{mois}{anneeAffichee && ` ${annee}`}</span>
     {heure && <span class="heure" aria-hidden="true">{heure}</span>}
+    {relatif && <span class:list={['relatif', { urgent }]} title={urgent ? t('lot.inscription_titre') : undefined}>{relatif}{urgent && <span class="relatif-inscription">{t('lot.inscription')}</span>}</span>}
+    {nouveau && <span class="pastille-nouveau">{t('lot.nouveau')}</span>}
   </div>
   <div class="quoi">
-    <p class="tete-evt">
+    <div class="tete-evt">
       <span class={`type-evt t-${revue ? 'appel' : e.type}`}>{etiquette}</span>
       {langueEvt && <span class="langue-evt" title={nomLangueEvt ? t('fiche.langue_evt_nom', { langue: nomLangueEvt }) : t('fiche.langue_evt')}>{langueEvt}</span>}
       <span class="marque-ecarte" hidden={!ecarte}>{t('fiche.ecarte_marque')}</span>
@@ -232,11 +252,30 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         const duree = dureeTrajet(e.minutes, e.minutesMax, t, e.avion);
         return !parSujet && pers ? t('p5.exceptionnel_personne', { duree, nom: pers.libelle }) : t('agenda.exceptionnel_marque', { duree });
       })()}</span>}
-    </p>
+      {/* Icônes discrètes au repos, nettes au survol et au focus, toujours là au toucher (lot des micro-interactions). */}
+      <div class="outils-evt" role="group" aria-label={t('lot.outils', { titre: e.titre.slice(0, 80) })}>
+        <form class="gout" method="post" action="/api/gout" data-gout>
+          <input type="hidden" name="evenement" value={e.id}><input type="hidden" name="retour" value={retour}>
+          <button type="submit" name="sens" value="plus" class="outil outil-plus" aria-pressed={String(gout === 'plus')} aria-label={t('lot.plus_label')} data-bulle={t('lot.plus')} data-bulle-oui={t('lot.plus_oui')}><Fragment set:html={picto('plus_comme')} /></button>
+          <button type="submit" name="sens" value="moins" class="outil outil-moins" aria-label={t('lot.moins_label')} data-bulle={t('lot.moins')}><Fragment set:html={picto('pas_pour_moi')} /></button>
+        </form>
+        <details class="ajout-evt outil-cal">
+          <summary class="outil" aria-label={appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')} data-bulle={appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}><Fragment set:html={picto('ajouter_cal')} /></summary>
+          <ul class="ajout-evt-menu" role="list">
+            {seancesCal && <li class="ajout-evt-note">{t('fiche.ajout_seances', { n: futures.length })}</li>}
+            <li><a href={lienGoogle} target="_blank" rel="noopener">{t('service.google_agenda')}</a></li>
+            <li><a href={lienOutlook} target="_blank" rel="noopener">Outlook</a></li>
+            <li><a href={lienIcs} type="text/calendar">{t('fiche.ajouter_ics')}</a></li>
+          </ul>
+        </details>
+        {lien && <button type="button" class="outil outil-lien" data-copier-lien={lien} aria-label={t('lot.copier_label')} data-bulle={t('lot.copier')} data-copie={t('lot.copie')}><Fragment set:html={picto('lien')} /></button>}
+      </div>
+      <button type="button" class="deplier-evt" data-deplier aria-expanded="false" aria-controls={volets} aria-describedby={idTitre}>
+        <span class="deplier-libelles"><span class="d-ferme">{t('lot.details')}</span><span class="d-ouvert">{t('lot.replier')}</span></span><Fragment set:html={picto('deplier', 'chevron-evt')} /></button>
+    </div>
     {/* F1 (30/11/2026, choix de Nathan) : toucher le titre déplie toute la fiche (un + carré devient −) ; on ne quitte plus
         l'agenda par surprise : la page de l'événement s'ouvre par son bouton, dans la fiche dépliée. */}
-    <h3 class="titre-evt" id={idTitre}><button type="button" class="titre-deplier" aria-expanded="false"
-      aria-controls={[vid('pourquoi'), vid('lieu'), vid('acces'), vid('qui'), vid('resume'), vid('liens')].join(' ')}><span class="plus" aria-hidden="true"></span><span class="titre-texte">{e.titre}</span></button></h3>
+    <h3 class="titre-evt" id={idTitre}><span class="titre-texte" data-deplier-titre>{e.titre}</span></h3>
     {trouve && <p class="trouve-dans">{t('p7r.trouve.' + trouve.champ)} {trouve.avant}<mark>{trouve.mot}</mark>{trouve.apres}</p>}
     <div class="puces" role="group" aria-label={t('fiche.puces')}>
       {/* 02/12/2026 (Nathan : l'œil « pas logique », et il sert déjà à Masquer) : plus d'icône pour un sujet, le fond jaune suffit ; la silhouette reste pour une personne suivie. */}
@@ -317,7 +356,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       <input type="hidden" name="evenement" value={e.id}>
       <input type="hidden" name="retour" value={retour}>
       <button type="submit" name="valeur" value="interesse" class="interesse" aria-pressed={String(enregistre)} data-non={t('fiche.enregistrer')} data-oui={t('fiche.enregistre')}><Fragment set:html={picto('enregistrer')} /><span class="libelle-avis">{enregistre ? t('fiche.enregistre') : t('fiche.enregistrer')}</span></button>
-      <details class="ajout-evt">
+      {/* Au téléphone, le calendrier garde sa place nommée dans la rangée (l'icône de la tête de fiche y est cachée). */}
+      <details class="ajout-evt ajout-tel">
         <summary class="bouton-avis" role="button" aria-expanded="false" aria-haspopup="true"><Fragment set:html={picto('ajouter_cal')} /><span class="libelle-avis"><span class="long">{appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}</span><span class="court">{t('fiche.ajouter_court')}</span></span></summary>
         <ul class="ajout-evt-menu" role="list">
           {seancesCal && <li class="ajout-evt-note">{t('fiche.ajout_seances', { n: futures.length })}</li>}

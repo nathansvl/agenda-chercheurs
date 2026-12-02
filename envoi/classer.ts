@@ -13,7 +13,7 @@
 //   --compte : seulement ce compte (essai), appel direct même si son classement est à jour.
 import pg from 'pg';
 import Anthropic from '@anthropic-ai/sdk';
-import { lireProfil, type Profil } from '../src/lib/profil';
+import { lireProfil, lireGouts, type Profil } from '../src/lib/profil';
 import { chargerDonnees, sujetsDuTri, aujourdhui } from '../src/lib/tri';
 import { preselectionner, consigneClassement, lireClassement, empreinteProfil, classementAJour, MODELE_CLASSEMENT, SYSTEME_CLASSEMENT, type ChoixOpus } from '../src/lib/classement';
 // @ts-ignore : module JavaScript de la collecte
@@ -87,7 +87,7 @@ async function preparer(user: string): Promise<Prepa | null> {
   const { sujets, domaines } = await sujetsDuTri(c as any, p);
   const cand = preselectionner(d, p, [...sujets, ...domaines]);
   if (cand.length < 5) return null;   // trop peu pour qu'un classement change quelque chose
-  const { texte, code, ids } = consigneClassement(p, cand, jour, Number.parseInt(user.replace(/\W/g, '').slice(-6), 36) || 1);
+  const { texte, code, ids } = consigneClassement(p, cand, jour, Number.parseInt(user.replace(/\W/g, '').slice(-6), 36) || 1, await lireGouts(c as any, user));
   return { user, empreinte: empreinteProfil(p), texte, codes: [...code], vus: ids };
 }
 

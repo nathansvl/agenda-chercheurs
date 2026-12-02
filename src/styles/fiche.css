@@ -22,7 +22,7 @@ svg.externe { display: inline-block; inline-size: .55em; block-size: .55em; marg
 .evt .tete-evt .type-evt { margin: 0; }
 .marque-ecarte { font: 700 .75rem/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; padding: 3px 7px;
   border: 2px solid var(--encre); color: var(--encre); }
-.evt.ecarte .quoi > p.tete-evt { opacity: 1; }
+.evt.ecarte .quoi > .tete-evt { opacity: 1; }
 .marque-exception { font: 600 .8125rem/1.2 var(--sans); padding: 3px 7px; border: 2px dashed var(--encre); color: var(--encre); }
 .quand .en-cours { color: var(--t-seminaire); }
 
