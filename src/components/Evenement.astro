@@ -14,8 +14,10 @@ import type { Trouve } from '../lib/recherche';
 // rubriqueVoisins : fiche de la rubrique « Sujets voisins » (raison courte visible sous le titre) ; suite : au-delà des
 // premières fiches de cette rubrique, repliée tant qu'on n'a pas demandé la suite (avec JavaScript seulement).
 // trouve : résultat de la recherche libre, endroit où le mot a été trouvé s'il n'est pas dans le titre (P7-06, 02/12/2026).
-interface Props { e: Trie; retour: string; cache?: boolean; rubriqueVoisins?: boolean; suite?: boolean; trouve?: Trouve; }
-const { e, retour, cache = false, rubriqueVoisins = false, suite = false, trouve } = Astro.props;
+// tard (recherche libre, P9-01) : événement du jour déjà fini, ou qu'on n'atteindrait plus à temps ; il n'est pas dans l'agenda.
+interface Props { e: Trie; retour: string; cache?: boolean; rubriqueVoisins?: boolean; suite?: boolean; trouve?: Trouve; tard?: 'fini' | 'tard'; raisonCourte?: boolean; }
+// raisonCourte (P8-14) : fiche de la section des lointains, qui n'avait aucune raison quand le classement ne l'a pas choisie.
+const { e, retour, cache = false, rubriqueVoisins = false, suite = false, trouve, tard, raisonCourte = false } = Astro.props;
 const { t, langue } = Astro.locals;
 // Noms suivis par la personne, posés par la page de l'agenda (F10) ; absents ailleurs.
 const suivies: string[] = (Astro.locals as any).suivies ?? [];
@@ -219,7 +221,7 @@ const ouTrouve = (r: typeof raisonsMot[number]) => {
 // Rubrique « Sujets voisins » : la raison courte du jugement (« Histoire de l'élevage plutôt que des relations
 // humains-animaux »), sinon l'endroit où le sujet a été trouvé ; sans le préfixe « Sujet voisin », que le titre de la
 // rubrique dit déjà.
-const raisonVoisin = rubriqueVoisins ? (() => {
+const raisonVoisin = rubriqueVoisins || raisonCourte ? (() => {
   const j = raisonsMot.find(r => r.ou === 'juge' && (langue === 'fr' ? r.juge : r.juge_en || r.juge));
   if (j) return (langue === 'fr' ? j.juge : j.juge_en || j.juge) ?? '';
   for (const r of raisonsMot) { const x = ouTrouve(r); if (x) return x; }
@@ -308,6 +310,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     {/* F1 (30/11/2026, choix de Nathan) : toucher le titre déplie toute la fiche (un + carré devient −) ; on ne quitte plus
         l'agenda par surprise : la page de l'événement s'ouvre par son bouton, dans la fiche dépliée. */}
     <h3 class="titre-evt" id={idTitre}><span class="titre-texte" data-deplier-titre>{e.titre}</span></h3>
+    {tard && <p class="trouve-dans tard-aujourdhui">{t(tard === 'fini' ? 'reste.deja_fini' : 'reste.trop_tard')}</p>}
     {trouve && <p class="trouve-dans">{t('p7r.trouve.' + trouve.champ)} {trouve.avant}<mark>{trouve.mot}</mark>{trouve.apres}</p>}
     <div class="puces" role="group" aria-label={t('fiche.puces')}>
       {/* 02/12/2026 (Nathan : l'œil « pas logique », et il sert déjà à Masquer) : plus d'icône pour un sujet, le fond jaune suffit ; la silhouette reste pour une personne suivie. */}

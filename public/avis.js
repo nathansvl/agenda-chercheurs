@@ -166,6 +166,8 @@
     annuler.addEventListener('click', async () => {
       if (fini) return;
       clearTimeout(minuteur); minuteur = null; fini = true;
+      // P9-12 : la fiche se replie avant la réponse du serveur ; « Annuler » attend d'abord que l'action soit enregistrée.
+      if (opts.attente) { try { await opts.attente; } catch (e) { return; } }
       const fd = new FormData(form);
       fd.set('valeur', avant || 'pas_pour_moi');   // ancien avis rétabli, ou « Pas pour moi » retiré
       // B6 (30/11/2026) : le formulaire reste occupé jusqu'à la réponse, pour qu'un appui sur la fiche remise n'en croise pas une autre.
@@ -187,6 +189,13 @@
         compterEcartes(-1);
       } catch { marquer(form, false); fini = false; dire(T.erreur || ''); lancer(); }
     });
+    // P9-12 : l'action a échoué côté serveur : la fiche revient telle quelle, sans requête.
+    return function defaire() {
+      if (fini && !barre.isConnected) return;
+      fini = true; clearTimeout(minuteur); minuteur = null;
+      glisser(() => { barre.remove(); li.classList.remove('replie'); contenu.forEach(c => { c.hidden = false; }); }, 280);
+      compterEcartes(-1);
+    };
   }
 
   document.addEventListener('submit', async (ev) => {
@@ -202,13 +211,31 @@
     if (bouton.value === 'pas_pour_moi' && (avant === 'interesse' || avant === 'jyvais') && bouton.dataset.confirmer && !window.confirm(bouton.dataset.confirmer)) return;
     const fd = new FormData(form); fd.set('valeur', bouton.value);
     let valeur;
+    const li = form.closest('.evt');
+    const vueEcartes = new URLSearchParams(location.search).has('ecartes');
+    // P9-12 (passe 9, 03/12/2026) : « Masquer » ne faisait rien de visible pendant plusieurs secondes (réponse attendue), ou
+    // laissait la fiche en place : elle se replie tout de suite, avec « Annuler », et revient si l'enregistrement échoue.
+    if (bouton.value === 'pas_pour_moi' && avant !== 'pas_pour_moi' && li && !vueEcartes) {
+      marquer(form, true);
+      const envoi = poster(form.action, fd);
+      majBoutons(form, 'pas_pour_moi');
+      const defaire = replier(li, form, avant, { attente: envoi });
+      try { valeur = (await envoi).valeur; } catch (e) {
+        marquer(form, false); majBoutons(form, avant || null); defaire();
+        if (e.status === 401 || e.status === 404) return soumettre(form, 'valeur', bouton.value);
+        dire(T.erreur || ''); return;
+      }
+      marquer(form, false);
+      form.dataset.avisAvant = valeur || '';
+      compterEnregistres(avant, valeur || '');
+      if (valeur !== 'pas_pour_moi') { majBoutons(form, valeur || null); defaire(); }
+      return;
+    }
     marquer(form, true);
     try { valeur = (await poster(form.action, fd)).valeur; } catch (e) { marquer(form, false); if (e.status === 401 || e.status === 404) return soumettre(form, 'valeur', bouton.value); dire(T.erreur || ''); return; }
     marquer(form, false);
     form.dataset.avisAvant = valeur || '';
     compterEnregistres(avant, valeur || '');
-    const li = form.closest('.evt');
-    const vueEcartes = new URLSearchParams(location.search).has('ecartes');
     if (valeur === 'pas_pour_moi' && li && !vueEcartes) { majBoutons(form, valeur); replier(li, form, avant); return; }
     majBoutons(form, valeur);
     if (avant !== 'pas_pour_moi' && valeur === 'pas_pour_moi') compterEcartes(1);
@@ -259,7 +286,9 @@
     if (!invite || !(valeur === 'jyvais' || valeur === 'interesse')) return;
     try { if (localStorage.getItem(CLE_INVITE)) return; localStorage.setItem(CLE_INVITE, '1'); } catch (e) {}
     if (!invite.hidden) return;
-    form.after(invite);
+    // P9-11 (passe 9) : l'invitation s'insérait sous la fiche et décalait les boutons sous le geste (P8 a ouvert le menu
+    // voisin, P5 a enregistré une autre fiche à l'Entrée suivante). Elle s'affiche en bas de l'écran, hors du fil de la page,
+    // et ne prend pas le focus.
     invite.hidden = false;
     if (!reduit()) invite.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: COURBE });
   }
@@ -560,8 +589,19 @@
       // Tests à l'aveugle T9 : les lointains ajoutés arrivaient tout en bas, hors de vue ; on y descend.
       // P3-14 (passe 3) : le lien du bas de liste rechargeait la page en haut sans rien dire. On descend jusqu'à la section,
       // son titre prend le focus (lu par les lecteurs d'écran) et la zone polie annonce l'ajout.
+      // P9-07 (passe 9) : la commande des lointains est dans leur section ; après l'ajout ou le retrait, elle reste exactement
+      // où elle était à l'écran (les fiches ajoutées apparaissent juste dessous), au lieu de sauter.
+      const cmd = opts.versLoin && opts.cmdTop != null && document.querySelector('[data-commande-loin]');
       const loin = opts.versLoin && document.querySelector('.section-loin:not([hidden])');
-      if (loin) {
+      if (cmd) {
+        scrollBy(0, cmd.getBoundingClientRect().top - opts.cmdTop);
+        // Commande touchée tout en bas de l'écran : les fiches ajoutées seraient hors de vue ; elle remonte au quart haut.
+        const aj = document.querySelector('[data-loin-autres]');
+        if (aj && aj.getBoundingClientRect().top > innerHeight * 0.7) scrollBy({ top: cmd.getBoundingClientRect().top - innerHeight * 0.25, behavior: reduit() ? 'auto' : 'smooth' });
+        const x = cmd.querySelector('a'); if (x) focaliser(x);
+        if (loin && loin.dataset.annonce && loin.querySelector('[data-loin-autres]')) dire(loin.dataset.annonce);
+      }
+      else if (loin) {
         // De loin (la liste vient d'être remplacée, plusieurs écrans d'écart), on y va d'un coup plutôt que de faire défiler
         // toute la liste sous les yeux.
         loin.scrollIntoView({ block: 'start', behavior: reduit() || Math.abs(loin.getBoundingClientRect().top) > innerHeight * 1.5 ? 'auto' : 'smooth' });
@@ -661,6 +701,8 @@
         const fs = h.nextElementSibling ? [...h.nextElementSibling.querySelectorAll('.evt[data-interets]')].filter(f => !f.hidden) : [];
         h.hidden = fs.length === 0;
         h.classList.toggle('tout-replie', fs.every(f => f.hasAttribute('data-suite')));
+        // P9-13 : « Autres événements (23) » suit le filtre (nombre des fiches visibles de la suite).
+        if (h.dataset.tAutres) h.textContent = remplir(h.dataset.tAutres, { n: fs.length });
       }
       const b = s.querySelector('[data-voisins-plus]'); if (!b) continue;
       const reste = Math.max(0, vis.length - max);
@@ -698,11 +740,28 @@
       f.hidden = !garde;
     }
     for (const s of zone.querySelectorAll('.mois')) {
+      // P9-07 (passe 9) : la section des lointains reste (sa commande y est) ; ses blocs et intertitres suivent le filtre,
+      // et le nombre de la commande est celui des fiches « autres » visibles, comme au rendu.
+      if (s.matches('[data-section-loin]')) {
+        for (const b of s.querySelectorAll('[data-loin-coeur], [data-loin-autres]')) b.hidden = ![...b.querySelectorAll('.evt[data-interets]')].some(f => !f.hidden);
+        for (const h of s.querySelectorAll('[data-loin-autres] h3.sous-cercle:not(.sous-loin-autres)')) { const ol = h.nextElementSibling; h.hidden = !ol || ![...ol.querySelectorAll('.evt[data-interets]')].some(f => !f.hidden); }
+        const c = s.querySelector('[data-commande-loin] a[data-t-n]');
+        if (c) { const k = new Set([...s.querySelectorAll('[data-loin-autres] .evt[data-interets]')].filter(f => !f.hidden).map(f => f.id)).size; if (k > 0) c.textContent = k === 1 ? c.dataset.t1 : remplir(c.dataset.tN, { n: k }); }
+        continue;
+      }
       const ev2 = s.querySelectorAll('.evt[data-interets]');
       if (ev2.length) s.hidden = ![...ev2].some(f => !f.hidden);
       else if (s.querySelector('p.vide')) s.hidden = !!(cle || type);
     }
     replierVoisins(zone);
+    // P9-13 : bandeau « Filtres actifs » recomposé tout de suite (sujet, type, puis format et gratuit inchangés).
+    const fa = document.querySelector('.filtres-actifs[data-fa-autres]'), faL = fa && fa.querySelector('[data-fa-liste]');
+    if (fa && faL) {
+      const lib = (x) => x ? ((x.querySelector('span:not(.nb-sujet):not(.lib)') || x).textContent || '').trim() : '';
+      let autres = []; try { autres = JSON.parse(fa.dataset.faAutres || '[]'); } catch (e) {}
+      const liste = [cle ? lib(document.querySelector(`.sujets-agenda a[data-cle="${CSS.escape(cle)}"]`)) : '', type ? lib(document.querySelector(`.types-agenda a[data-type-cle="${CSS.escape(type)}"]`)) : '', ...autres].filter(Boolean);
+      faL.textContent = liste.join(', '); fa.hidden = liste.length === 0;
+    }
     const vus = new Set(); for (const f of fiches) if (!f.hidden) vus.add(f.id);
     const n = vus.size;
     const nb = document.getElementById('nb-resultats');
@@ -737,6 +796,16 @@
     hautDeListe(zone);
     charger(url.toString(), false, { silencieux: true });
   }, true);
+  // P9-07 : « Aller aux événements à plus de N h » descend à la section à chaque appui (une ancre ne marche qu'une fois).
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a[data-aller-loin]');
+    if (!a || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    const s = document.getElementById('lointains'); if (!s) return;
+    ev.preventDefault();
+    s.scrollIntoView({ block: 'start', behavior: reduit() || Math.abs(s.getBoundingClientRect().top) > innerHeight * 1.5 ? 'auto' : 'smooth' });
+    const h = s.querySelector('h2'); if (h) { h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (e) {} }
+    history.replaceState(history.state, '', location.pathname + location.search + '#lointains');
+  });
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest && ev.target.closest('a[data-nav-agenda]');
     if (!a || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
@@ -761,7 +830,8 @@
       document.documentElement.classList.add('vue-en-cours');
       if (window.AuxChargement) window.AuxChargement.montrer();
     }
-    charger(new URL(a.getAttribute('href'), location.href).toString(), true, versLoin ? { versLoin: true, depuisLien } : undefined);
+    const cmdLoin = a.closest('[data-commande-loin]');
+    charger(new URL(a.getAttribute('href'), location.href).toString(), true, versLoin ? { versLoin: true, depuisLien, cmdTop: cmdLoin ? cmdLoin.getBoundingClientRect().top : null } : undefined);
   });
   // P3-07 (passe 3) : toute case à cocher de l'agenda répond à Espace (le navigateur) ET à Entrée, qui sinon envoyait le
   // formulaire sans rien cocher.
@@ -1028,9 +1098,14 @@ document.addEventListener('toggle', function (ev) {
   var d = ev.target;
   if (!d || !d.matches || !d.matches('details.ajout-evt')) return;
   var s = d.querySelector('summary'); if (s) s.setAttribute('aria-expanded', String(d.open));
+  // P9-11 (passe 9) : le menu s'ouvrait sous le bas de l'écran (P2) ; il s'ouvre vers le haut quand la place manque dessous.
+  d.classList.remove('vers-haut');
+  var m = d.open && d.querySelector('.ajout-evt-menu');
+  if (m) { var r = m.getBoundingClientRect(); if (r.bottom > innerHeight - 8 && r.height + 12 < d.getBoundingClientRect().top) d.classList.add('vers-haut'); }
   // Lot des micro-interactions : le menu peut venir de l'icône de la tête de fiche, hors du formulaire des avis.
-  var li = d.closest('.evt'), form = d.closest('form') || (li && li.querySelector('form[data-avis]')), inv = form && form.nextElementSibling;
-  if (!inv || !inv.matches('[data-invite-cal]')) return;
+  // P9-11 : l'invitation n'est plus sous la fiche mais en bas de l'écran ; tout menu ouvert la range le temps du choix.
+  var inv = document.querySelector('[data-invite-cal]');
+  if (!inv) return;
   if (d.open && !inv.hidden) { inv.hidden = true; inv.dataset.replie = '1'; }
   else if (!d.open && inv.dataset.replie) { delete inv.dataset.replie; inv.hidden = false; }
 }, true);

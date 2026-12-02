@@ -148,6 +148,9 @@ details.question .qui-repond { margin: 8px 0 12px; }
 
 /* A6 : proposition d'ajout au calendrier, sous la fiche du premier « J'y vais » (29/11/2026) */
 .invite-cal { margin-block: 12px 4px; padding: 12px 16px; border: 2px solid var(--encre); background: var(--surligneur); color: var(--sur-surligneur); }
+/* P9-11 : hors du fil de la page, en bas à droite (au téléphone, sur toute la largeur), pour ne rien décaler sous le geste. */
+.invite-cal { position: fixed; z-index: 40; inset-block-end: 16px; inset-inline-end: 16px; max-inline-size: min(420px, calc(100vw - 32px)); margin: 0; box-shadow: 4px 4px 0 var(--encre); }
+@media (max-width: 600px) { .invite-cal { inset-inline: 16px; max-inline-size: none; } }
 .invite-cal p { margin: 0 0 8px; font-weight: 600; }
 .invite-cal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .invite-cal-actions .bouton { margin: 0; }
@@ -287,6 +290,7 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .evt .avis .ajout-evt .court { display: none; }
 .ajout-evt-menu { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-start: 0; min-inline-size: 100%; margin: 0; padding: 4px 0;
   list-style: none; background: var(--carte, var(--papier)); border: 2px solid var(--encre); box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
+.ajout-evt.vers-haut .ajout-evt-menu { inset-block-start: auto; inset-block-end: calc(100% + 4px); }
 .ajout-evt-menu a { display: block; padding: 10px 14px; min-block-size: 44px; box-sizing: border-box; color: var(--encre); text-decoration: none; font-weight: 600; white-space: nowrap; }
 .ajout-evt-menu a:hover, .ajout-evt-menu a:focus-visible { background: var(--filet); }
 @media (max-width: 640px) {
@@ -373,3 +377,8 @@ body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: n
 
 /* P9-19 : fiche visée par un lien du mail, dépliée et marquée. */
 .evt.cible-mail { box-shadow: inset 4px 0 0 var(--encre); }
+/* P9-14 (passe 9) : « dans 8 semain-es » coupé au téléphone : la date relative ne se coupe jamais au milieu d'un mot. */
+.evt .quand .relatif { hyphens: manual; overflow-wrap: normal; word-break: keep-all; }
+/* P9-16 (passe 9) : le titre déplie la fiche (D4), mais rien ne le montrait : main et soulignement au survol, comme un lien. */
+.js #resultats .evt [data-deplier-titre] { cursor: pointer; }
+@media (hover: hover) { .js #resultats .evt [data-deplier-titre]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; } }

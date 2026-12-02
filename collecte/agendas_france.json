@@ -1392,5 +1392,21 @@
   "droits": "reserves",
   "langue": "fr",
   "ajoute": "2026-12-02 (passe 7, P7-05)"
+ },
+ {
+  "nom": "CHRD Lyon (Centre d'histoire de la résistance et de la déportation), agenda",
+  "url": "https://www.chrd.lyon.fr/agenda",
+  "motif": "chrd\\.lyon\\.fr/chrd/agenda-musee/.+",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Histoire"
+  ],
+  "note": "03/12/2026 (P9-01, P1) : conférences du CHRD (Vichy, sorties de guerre, clandestins), déjà en base par la recherche par thèmes, désormais lues à la source ; faits et lien seulement.",
+  "max": 40
  }
 ]

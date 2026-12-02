@@ -172,6 +172,13 @@ export function reserveRecherche(d: Donnees, p: Profil, sujets: Sujet[], valable
 }
 const h = (m: number | null | undefined) => m == null ? null : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
 const propre = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim();
+/** P8-14 et P9-05 (passes 8 et 9) : « même thème que l'appel 28 » : une référence interne au classement (code ou numéro de
+ *  candidat) affichée sur la fiche. Retirée de la ligne « pourquoi pour toi », la phrase restant lisible. */
+export const sansReference = (s: string) => s
+  .replace(/\s*\([^()]*\b[cC]\d{2,4}\b[^()]*\)/g, '')
+  .replace(/,?\s*(?:comme|même thème que|proche de|voir|cf\.?|avec)\s+(?:l['’]|le |la )?(?:appel|événement|candidat|séminaire|colloque)?\s*(?:n°\s*)?(?:[cC]\d{2,4}|\d{1,3})\b,?/gi, '')
+  .replace(/\b[cC]\d{3}\b/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/^[,;:]\s*/, '').trim()
+  .replace(/^./, c => c.toUpperCase());
 const TRANSPORT: Record<string, string> = { train: 'train', voiture: 'voiture', les_deux: 'train ou voiture' };
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const dateLongue = (iso: string) => { const [a, m, j] = iso.split('-').map(Number); return `${j === 1 ? '1er' : j} ${MOIS[m - 1]} ${a}`; };
@@ -232,7 +239,7 @@ export function consigneClassement(p: Profil, candidats: Trie[], jour: string, g
     ...(p.postes?.length ? [`- Poste : ${p.postes.map(x => libellePoste(x)).join(' ; ')}`] : []),
   ];
   const consignesProfil = [
-    ...(p.labos?.length ? ["Un événement organisé par son laboratoire ou son établissement, ou qui se tient dans sa ville, compte nettement plus qu'un autre d'intérêt comparable, et la ligne \"pourquoi pour toi\" peut nommer ce laboratoire ou cet établissement ; mais il n'entre pas s'il est sans rapport avec ses sujets."] : []),
+    ...(p.labos?.length ? ["Un événement organisé par son laboratoire ou son établissement, ou qui se tient dans sa ville, compte nettement plus qu'un autre d'intérêt comparable, et la ligne \"pourquoi pour toi\" peut nommer ce laboratoire ou cet établissement ; mais il n'entre pas s'il est sans rapport avec ses sujets. Ne parle de « ton laboratoire » ou de « ton établissement » que pour un candidat marqué « lien avec la personne » : pour tout autre, n'en dis rien."] : []),
     ...prefs.map(x => x.charAt(0).toUpperCase() + x.slice(1) + ', sans changer ses sujets.'),
   ];
   const code = new Map(ordre.map((e, i) => [e.id, 'c' + String(i + 1).padStart(3, '0')]));
@@ -264,7 +271,7 @@ TA TÂCHE
 1. Lis le profil en entier, puis tous les candidats.
 2. Retiens les 20 meilleurs pour cette personne et classe-les du plus au moins utile. Privilégie ce qui croise plusieurs de ses intérêts, dans sa discipline ou une discipline proche. Un événement d'une discipline lointaine n'entre que s'il touche vraiment plusieurs de ses sujets. Un mot commun pris dans un autre sens (homonymie) ne suffit pas. Écarte aussi un candidat qui ne partage avec le profil qu'un mot large ou un repère géographique : un pays (« États-Unis »), un cadre comme « droit comparé », une « didactique » d'une autre matière que celle de la personne, une étiquette comme « droit animal » posée sur un événement qui n'est pas juridique ; il faut que son objet même rejoigne un de ses sujets. Un événement au-delà du trajet accepté n'entre que s'il est au cœur de ses sujets ou s'il se suit en ligne.${consignesProfil.length ? ' ' + consignesProfil.join(' ') : ''}
 3. Sépare-les en deux bandes : "coeur" (au cœur de ses sujets) et "cote" (à côté de ses sujets, voisin mais utile).
-4. Pour chacun, écris une ligne "pourquoi pour toi" (20 mots au plus, ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[1]}) qui dit seulement le lien avec son profil : quel sujet ou quelle personne suivie il rejoint, sous quel angle de sa discipline. La fiche montre déjà le titre, la date, la ville, le lieu et le temps de trajet : ne les reprends jamais. Nomme un intervenant seulement s'il fait partie des personnes suivies. Fonde-toi UNIQUEMENT sur ce que disent le titre, les intervenants et la description du candidat : n'invente aucun fait (intervenant, thème, lieu, date) qui n'y figure pas.
+4. Pour chacun, écris une ligne "pourquoi pour toi" (20 mots au plus, ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[1]}) qui dit seulement le lien avec son profil : quel sujet ou quelle personne suivie il rejoint, sous quel angle de sa discipline. La fiche montre déjà le titre, la date, la ville, le lieu et le temps de trajet : ne les reprends jamais. Nomme un intervenant seulement s'il fait partie des personnes suivies. Fonde-toi UNIQUEMENT sur ce que disent le titre, les intervenants et la description du candidat : n'invente aucun fait (intervenant, thème, lieu, date) qui n'y figure pas. Écris de façon neutre : aucun adjectif ni participe accordé au féminin ou au masculin pour parler de la personne, et ne parle de « ta thèse » que si son poste dit qu'elle en prépare une. Ne cite jamais un code ni un numéro de candidat (« c028 », « l'appel 28 ») : la personne ne les voit pas.
 5. Utilise seulement les codes de la liste (c001...).
 
 Réponds par un seul objet JSON, sans texte autour ni balises :
@@ -281,7 +288,7 @@ export function lireClassement(texte: string, code: Map<string, string>): ChoixO
   return (Array.isArray(brut?.classement) ? brut.classement : [])
     .filter((x: any) => inverse.has(x?.code) && !vus.has(x.code) && vus.add(x.code))
     .sort((a: any, b: any) => Number(a.rang) - Number(b.rang)).slice(0, 20)
-    .map((x: any, i: number) => ({ id: inverse.get(x.code)!, rang: i + 1, bande: x.bande === 'cote' ? 'cote' : 'coeur', pourquoi: propre(x.pourquoi).slice(0, 220) }));
+    .map((x: any, i: number) => ({ id: inverse.get(x.code)!, rang: i + 1, bande: x.bande === 'cote' ? 'cote' : 'coeur', pourquoi: sansReference(propre(x.pourquoi)).slice(0, 220) }));
 }
 
 /** Pose un classement sur le tri A2 d'une page.
@@ -317,7 +324,7 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
     // reconstruit tel quel. Un événement masqué ne revient jamais par le classement.
     if (!e || e.motifs?.length || e.avis === 'pas_pour_moi') continue;
     const auDela = e.zone === 'loin';
-    res.push({ ...e, voisin: !auDela && x.bande === 'cote' ? true : undefined, coeur: auDela ? true : e.coeur, nonRetenu: undefined, choix: { rang: x.rang, pourquoi: x.pourquoi } });
+    res.push({ ...e, voisin: !auDela && x.bande === 'cote' ? true : undefined, coeur: auDela ? true : e.coeur, nonRetenu: undefined, choix: { rang: x.rang, pourquoi: sansReference(x.pourquoi ?? '') } });
     pris.add(e.id);
   }
   for (const e of base) {

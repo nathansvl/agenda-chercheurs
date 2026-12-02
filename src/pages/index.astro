@@ -90,10 +90,13 @@ if (!envoye) {
         <label class="champ" for="code">{t('connexion.code.champ')}</label>
         <div class="code-ligne">
           <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 \-]{6,9}" maxlength="9"
-            autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required data-focus data-code>
+            autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required data-focus data-code aria-describedby="code-auto">
           <input type="hidden" name="email" value={envoye}>
-          <button type="submit" class="bouton" data-attente={t('aide.envoi_en_cours')}>{t('connexion.code.bouton')}</button>
+          <button type="submit" class="bouton" data-attente={t('reste.connexion_en_cours')}>{t('connexion.code.bouton')}</button>
         </div>
+        {/* P8-19 et P9-10 (passes 8 et 9) : le code partait seul au 6e chiffre sans que rien le dise ; on croyait la page plantée,
+            on redemandait un code. C'est dit avant, et pendant l'envoi la ligne dit « Connexion… ». */}
+        <p class="note code-auto" id="code-auto" role="status" data-envoi={t('reste.connexion_en_cours')}>{t('reste.code_auto')}</p>
       </form>
       <div class="code-autres">
         <p class="note">{t('connexion.code.rien')}</p>
@@ -179,7 +182,8 @@ if (!envoye) {
       if (soumis) { e.preventDefault(); return; }
       soumis = true; parti = true;
       const b = form.querySelector<HTMLButtonElement>('button[type=submit]');
-      if (b) { b.setAttribute('aria-disabled', 'true'); b.style.pointerEvents = 'none'; }
+      if (b) { b.setAttribute('aria-disabled', 'true'); b.style.pointerEvents = 'none'; if (b.dataset.attente) b.textContent = b.dataset.attente; }
+      const st = form.querySelector<HTMLElement>('#code-auto'); if (st && st.dataset.envoi) st.textContent = st.dataset.envoi;
       champ.readOnly = true;
     });
     // Retour arrière sur cet écran (page restaurée du cache) : il redevient utilisable.

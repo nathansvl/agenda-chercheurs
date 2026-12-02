@@ -100,7 +100,7 @@ const { t, langue, user } = Astro.locals;
     <section class="soutenir" aria-labelledby="pied-soutenir">
       <p class="pied-titre" id="pied-soutenir">{t('pied.soutenir')}</p>
       <p class="dons"><svg class="coeur" viewBox="0 0 7 6" width="16" height="14" aria-hidden="true"><path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z" fill="#d62b2b"/></svg><span>{t('pied.dons')} <a href="/soutenir">{t('pied.soutenir_lien')}</a>.</span></p>
-      <p class="partage-intro">{t('partage.intro')}</p>
+      <p class="partage-intro" id="recommander" tabindex="-1">{t('partage.intro')}</p>
       <p class="partage">
         <button type="button" class="bouton discret" data-partage data-titre={NOM} data-texte={t('partage.texte', { url: Astro.url.origin })} data-url={Astro.url.origin} data-copie={t('partage.copie')} data-copier-manuel={t('partage.copier_manuel')} data-copier-tactile={t('p4b.copier_tactile')}><Fragment set:html={picto('partager')} /><span data-libelle>{t('partage.recommander')}</span></button>
         {/* Passe 3 (P3-26) : « Par mail » ne faisait rien sans logiciel de mail ; le message est aussi copié, et si aucune
@@ -113,11 +113,13 @@ const { t, langue, user } = Astro.locals;
           de mail absent, sans champ pour l'adresse). Un champ pour l'adresse du collègue, puis trois façons d'écrire : Gmail,
           Outlook sur le web, ou le logiciel de mail de l'appareil ; le message est prérempli, rien ne part sans la personne et
           l'adresse ne quitte pas la page (partage.js complète les liens). */}
-      <details class="recommander-mail">
+      <details class="recommander-mail" id="recommander-mail">
         <summary class="bouton discret"><Fragment set:html={picto('partager')} />{t('partage.recommander_mail')}</summary>
         <div class="recommander-corps">
           <label class="recommander-champ"><span>{t('p5.mail_collegue')}</span>
             <input type="email" inputmode="email" autocomplete="off" spellcheck="false" data-recommander-a placeholder={t('p5.mail_exemple')}></label>
+          {/* P8-17 : trois testeurs ne savaient pas si le collègue recevait quelque chose. */}
+          <p class="note recommander-note">{t('reste.recommander_note')}</p>
           <p class="recommander-liens">
             <a class="bouton discret" target="_blank" rel="noopener" data-recommander-lien="gmail" href={`https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`}>{t('p5.mail_gmail')}</a>
             <a class="bouton discret" target="_blank" rel="noopener" data-recommander-lien="outlook" href={`https://outlook.live.com/mail/0/deeplink/compose?subject=${encodeURIComponent(t('partage.objet'))}&body=${encodeURIComponent(t('partage.texte', { url: Astro.url.origin }))}`}>{t('p5.mail_outlook')}</a>

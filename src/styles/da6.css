@@ -430,7 +430,7 @@ select:not([multiple]) { appearance: none; -webkit-appearance: none; border-radi
 /* A06 : au toucher, chaque lien ou commande isolé fait 44 px de haut au moins ; sur bureau, 24 px au moins (WCAG 2.5.8). */
 @media (pointer: coarse) {
   nav.principale a, footer.pied nav a, .liens-evt a, .lien-ecartes, details.question > summary, .resume-pli details > summary,
-  .filtres-rapides label, .choix-ligne label, .choix-liste label, footer.pied .partage a, .plus-loin-indice a {
+  .filtres-rapides label, .choix-ligne label, .choix-liste label, footer.pied .partage a, .plus-loin-indice a, .commande-loin a, .plus-loin-tete a {
     display: inline-flex; align-items: center; min-block-size: 44px; }
   .liens-evt { row-gap: 0; column-gap: 20px; }
   footer.pied nav ul { gap: 0; }

@@ -91,7 +91,12 @@ export const jourPlus = (iso: string, n: number) => { const d = new Date(iso + '
 export const estEcheance = (e: Evenement) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
 /** Ce que la LISTE montre : tout sauf la zone « loin », plus les interventions des personnes suivies où qu'elles soient
  *  (hors échéances). Seule définition, reprise par la page Agenda, les pastilles et les compteurs (F02). */
-export const dansLaListe = (e: Trie) => !appelMasque(e) && (e.zone !== 'loin' || !!e.coeur || !!e.choix || (e.raisons.some(r => r.genre === 'personne') && !estEcheance(e)));
+export const dansLaListe = (e: Trie) => !appelMasque(e) && (e.zone !== 'loin' || loinAuCoeur(e));
+/** P9-07 (passe 9, 03/12/2026) : un lointain montré d'office, dans la section « À plus de N h », sans rien cocher : au cœur
+ *  des sujets (A2 ou choix d'Opus) ou intervention d'une personne suivie, jamais un appel (il n'était montré nulle part mais
+ *  compté dans la liste : « 5 événements » annoncés pour 1 montré, P10). Seule définition, reprise par la liste, la section et
+ *  les compteurs ; tout autre lointain est l'un des « autres » qu'ajoute la commande unique. */
+export const loinAuCoeur = (e: Trie) => e.zone === 'loin' && !estEcheance(e) && (!!e.coeur || !!e.choix || e.raisons.some(r => r.genre === 'personne'));
 /** Passe 2 (choix de Nathan, 01/12/2026) : masqués d'office, un appel ou un financement qui ferme dans moins de 2 jours
  *  (P3 : deux appels clos le jour même en haut de page, « inutilisables »), et celui qui n'a ni lieu ni date limite. */
 export const appelMasque = (e: Evenement) => (e.type === 'appel' || e.type === 'financement')
@@ -159,7 +164,7 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   const principaux = corps.filter(e => !semaine.includes(e)).sort(parDate);
   // P5-01 (passe 5) : « Loin mais au cœur de tes sujets », au-delà du trajet ; P7-02 : choix d'Opus lointains compris.
   // Une intervention lointaine d'une personne suivie y va aussi (elle était dans « Personnes suivies », au cœur de la liste).
-  const coeur = base.filter(e => e.zone === 'loin' && (e.coeur || e.raisons.some(r => r.genre === 'personne')) && !estEcheance(e)).sort(parDate);
+  const coeur = base.filter(loinAuCoeur).sort(parDate);
   const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin' && !e.voisin).sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
   // R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
   const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e)).sort(parDate);
@@ -195,11 +200,12 @@ export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; 
   if (!departs.length) return null;
   const table = await tableTrains(c, departs);
   for (const d of departs) table.set(d.g.id, Math.min(table.get(d.g.id) ?? Infinity, accesGare(d.km)));
-  return (lat: number, lon: number) => {
+  // P8-18 : la liste des gares accompagne la fonction (ville sans gare : on passe par la plus proche desservie).
+  return Object.assign((lat: number, lon: number) => {
     let mieux: number | undefined;
     for (const a of proches(lat, lon)) { const t = table.get(a.g.id); if (t != null) { const total = t + accesGare(a.km); if (mieux == null || total < mieux) mieux = total; } }
     return mieux == null ? undefined : Math.round(mieux / 5) * 5;
-  };
+  }, { gares });
 }
 
 /** Trajet d'accès à une gare (marche, métro, tram) : 5 min, plus 1,5 min par km au-delà de 2 km.
@@ -680,7 +686,7 @@ export type Donnees = {
   prep: { e: Evenement; champs: Champs; vec?: Int8Array | null }[];
   avis: Map<string, string>;
   ponts: Pont[];
-  trains: ((lat: number, lon: number) => number | undefined) | null;
+  trains: (((lat: number, lon: number) => number | undefined) & { gares?: { lat: number; lon: number }[] }) | null;
   /** Jugements de pertinence mis en commun (036) : clé du sujet (cleJugement) -> id de l'événement -> verdict et raison. */
   jugements?: Jugements | null;
 };
@@ -1013,6 +1019,8 @@ export function trajetDe(d: Donnees, p: Profil, e: Evenement, depart: { lat: num
   if (e.en_ligne || !depart || e.lat == null || e.lon == null) return { minutes: null as number | null, minutesMax: null as number | null, avion: false };
   return trajetEntre(d.trains, p.transport, depart, { lat: e.lat, lon: e.lon, pays: e.pays });
 }
+/** P8-18 : temps de train vers chaque gare, gardé pour une même table (une ville sans gare cherche autour d'elle). */
+const memoGares = new WeakMap<object, Map<object, number | undefined>>();
 export function trajetEntre(trains: Donnees['trains'], transport: Profil['transport'], depart: { lat: number; lon: number }, arrivee: { lat: number; lon: number; pays?: string | null }) {
   const km = distanceKm(depart, arrivee);
   const pays = arrivee.pays ?? '';
@@ -1026,6 +1034,20 @@ export function trajetEntre(trains: Donnees['trains'], transport: Profil['transp
     if (pays === 'FR' || ((!pays || pays === '??') && arrivee.lat > 41.3 && arrivee.lat < 51.1 && arrivee.lon > -5.2 && arrivee.lon < 9.6)) {
       // Ville française sans gare dans la table (Apt, Melle) : estimation, haut borné à 1,35 fois.
       const m = tempsEstime(km, 'train');
+      // P8-18 (passe 8, 03/12/2026) : Melle « ≈ 3 h » de Saint-Étienne (5 à 6 h en vrai), ce qui la faisait entrer dans le
+      // trajet. Le train jusqu'à la gare desservie la plus proche (à 80 km au plus), plus la fin du trajet en car ou en
+      // voiture (15 min et 1,5 min par km), fait foi quand il est plus long que l'estimation à vol d'oiseau.
+      let parGare: number | undefined;
+      const memo = trains ? (memoGares.get(trains) ?? memoGares.set(trains, new Map()).get(trains)!) : null;
+      for (const g of trains?.gares ?? []) {
+        if (Math.abs(g.lat - arrivee.lat) > 0.75) continue;   // 80 km de latitude au plus : on évite le calcul complet
+        const k = distanceKm(g, arrivee);
+        if (k > 80) continue;
+        let t = memo!.get(g);
+        if (t === undefined && !memo!.has(g)) { t = trains!(g.lat, g.lon); memo!.set(g, t); }
+        if (t != null) { const v = t + 15 + k * 1.5; if (parGare == null || v < parGare) parGare = v; }
+      }
+      if (parGare != null && parGare > m) { const v = Math.round(parGare / 15) * 15; return [v, Math.round(v * 1.15 / 15) * 15]; }
       return [m, km < 150 ? m : Math.round(m * 1.35 / 15) * 15];
     }
     // Étranger hors réseau SNCF (tests T6, T7 : Zurich à 2 h 15 de Saint-Étienne, Munich à 3 h 20 ; 5 h 45 et 8 h en vrai) :
@@ -1050,6 +1072,9 @@ export function trajetEntre(trains: Donnees['trains'], transport: Profil['transp
     else { minutes = t; minutesMax = tMax; }
   }
   const haut = minutesMax ?? minutes;
+  // P8-18 (passe 8, 03/12/2026) : Aix « ≈ 4 h en avion » depuis Rennes, alors qu'un TGV direct existe : en France, avec un
+  // vrai temps de train, l'avion ne l'emporte que s'il fait gagner plus d'un tiers du temps.
+  if (pays === 'FR' && transport !== 'voiture' && minutesMax == null && minutes <= avionMin * 1.5) return { minutes, minutesMax, avion: false };
   // Passe 2 (P3) puis passe 3 : au-delà de 700 km, l'avion quand il est plus court (Oslo, Lisbonne, Naples), en train
   // comme en voiture ; et jamais un temps terrestre invraisemblable.
   if ((km > SEUIL_AVION_KM && avionMin < haut) || (km > 300 && haut > plafond(km) && avionMin < haut)) return { minutes: avionMin, minutesMax: avionMin, avion: true };
@@ -1918,8 +1943,24 @@ export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?:
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const filtre = (e: any) => !p.types.includes(e.type) || horsFormat(e, format) || (opts.gratuit && e.gratuit === false)
     || (!opts.avecEcartes && donnees.avis.get(e.id) === 'pas_pour_moi');
-  return appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; });
+  const res = appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; });
+  // P9-04 (passe 9, P4) : « événement rattaché à ton établissement » sur un colloque de l'ENS de Lyon, alors que son
+  // laboratoire est à l'UCA. Une ligne du classement qui parle de son laboratoire ou de son établissement n'est gardée que si
+  // l'événement est vraiment rattaché à l'une de ses structures ; sinon ce membre de phrase est retiré.
+  const rap = rapprocheur((p as any).labos);
+  return res.map(e => {
+    if (!e.choix?.pourquoi || !MON_ETAB.test(e.choix.pourquoi) || (rap && rap(e))) return e;
+    const x = sansMonEtab(e.choix.pourquoi);
+    return { ...e, choix: { ...e.choix, pourquoi: x } };
+  });
 }
+const MON_ETAB = /\b(?:ton|ta|tes)\s+(?:propre\s+)?(?:établissement|laboratoire|labo|université|équipe|unité|institution)s?\b/iu;
+/** Retire le membre de phrase qui prête à l'événement un lien avec la structure de la personne. */
+export const sansMonEtab = (s: string) => {
+  const morceaux = s.split(/(?<=[.;:,])\s+|\s+(?=et\s)/u).filter(m => !MON_ETAB.test(m));
+  const r = morceaux.join(' ').replace(/^(?:et\s+)/iu, '').replace(/[,;:]\s*$/u, '').trim();
+  return r.length >= 12 ? r.charAt(0).toUpperCase() + r.slice(1) + (/[.!?]$/.test(r) ? '' : '.') : '';
+};
 export type DemandeClassement = { etat: string; demande_le: string } | null;
 export type EtatClassement = { perime: boolean; cree_le: string | null; empreinte: string | null; demande: DemandeClassement };
 let tableClassements: { le: number; ok: boolean; demandes: boolean } | null = null;

@@ -5,7 +5,7 @@ import { commeUtilisateur } from '../lib/db';
 import { dateLongue } from '../i18n';
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
-const mes = await commeUtilisateur(user.id, async c => (await c.query(`select page, fonction, message, statut, reponse, version, to_char(cree_le at time zone 'Europe/Paris','YYYY-MM-DD') le from retours where user_id = $1 order by cree_le desc`, [user.id])).rows);
+const mes = await commeUtilisateur(user.id, async c => (await c.query(`select id, page, fonction, message, statut, reponse, version, to_char(cree_le at time zone 'Europe/Paris','YYYY-MM-DD') le from retours where user_id = $1 order by cree_le desc`, [user.id])).rows);
 const signales = await commeUtilisateur(user.id, async c => (await c.query(`select lien, note, statut, to_char(cree_le at time zone 'Europe/Paris','YYYY-MM-DD') le from signalements where user_id = $1 order by cree_le desc`, [user.id])).rows);
 const merci = Astro.url.searchParams.has('merci');
 // 02/12/2026 : les réponses présentes sont vues ; la pastille du lien « Mes questions et retours » s'éteint (layouts/Page.astro).
@@ -22,6 +22,7 @@ const evtDemande = demande ? evts.get(demande) ?? null : null;
   <p class="note">{t('retours.qui_repond')}</p>
   {/* Tests à l'aveugle du 01/12/2026 (T1, T4, T5) : l'accusé renvoyait vers la page où l'on est déjà, et ne disait pas
       si la réponse arrive par mail ; elle s'affiche ici, sous le message (aucun mail n'est envoyé). Date de Paris. */}
+  {Astro.url.searchParams.has('retire') && <p class="message ok" role="status">{t('reste.question_retiree')}</p>}
   {merci && <p class="message ok" role="status">{Astro.url.searchParams.get('merci') === 'mail' ? t('retours.merci_mail') : t('aide.merci_ici')}</p>}
   <form method="post" action="/api/retour">
     <input type="hidden" name="page" value="/retours">
@@ -45,6 +46,8 @@ const evtDemande = demande ? evts.get(demande) ?? null : null;
               return <p class="note">{t('fiche.retours_a_propos')} {ev ? <><a href={`/agenda?vue=liste#e-${encodeURIComponent(id)}`}>{ev.titre}</a> ({dateLongue(langue, ev.le)})</> : t('fiche.retours_evt_passe')}</p>; })()}
             <p class="resume">{r.message}</p>
             {r.reponse && <p class="message ok">{r.reponse}</p>}
+            {/* P8-15 et P9-15 : une question sans réponse se retire (doublon d'un envoi qui semblait ne pas partir). */}
+            {!r.reponse && <form method="post" action="/api/retour-retirer" class="retirer-question"><input type="hidden" name="id" value={String(r.id)}><button type="submit" class="lien-bouton">{t('reste.retirer_question')}</button></form>}
           </div>
         </li>
       ))}

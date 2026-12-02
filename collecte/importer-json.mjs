@@ -16,6 +16,9 @@ import crypto from 'node:crypto';
 // titre et le résumé, doublons entre sources reconnus par date, lieu et titre proche.
 import { coordsFrance, codePostal, OUTRE_MER } from './geocoder-fr.mjs';
 import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles } from '../src/lib/nettoyage.ts';
+// P8-20 et P9-05 (passes 8 et 9) : un colloque de l'ENS de Lyon à « 01:00 », exporté pour 1 h du matin : une date sans
+// heure lue comme minuit UTC devient 01:00 ou 02:00 à Paris. Une heure de début avant 6 h sans heure de fin n'est pas gardée.
+const heures = (h, fin) => { const x = String(h ?? ''), f = String(fin ?? ''); return /^0[0-5]:\d{2}$/.test(x) && !/^\d{2}:\d{2}$/.test(f) ? ['', ''] : [x, f]; };
 
 const fichier = process.argv[2];
 const ancien = process.argv.includes('--ancien');
@@ -149,7 +152,7 @@ for (const e of liste) {
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
       on conflict (id) do update set titre=$2, type=$3, date_debut=$4, heure_debut=$5, heure_fin=$6, date_fin=$7, date_limite=$8, lieu=$9, ville=$10, pays=$11,
         lat=$12, lon=$13, en_ligne=$14, intervenants=$15, resume=$16, langue=$17, themes=$18, disciplines=$19, acces=$20, lien=$21, source=$22, verifie_le=$23, masque=evenements.masque or excluded.masque, seances=$25`,
-      [e.id, e.titre, devinerType(e), e.date, e.heure ?? e.heure_debut ?? '', e.fin ?? e.heure_fin ?? '', e.date_fin || null, e.date_limite || null,
+      [e.id, e.titre, devinerType(e), e.date, ...heures(e.heure ?? e.heure_debut ?? '', e.fin ?? e.heure_fin ?? ''), e.date_fin || null, e.date_limite || null,
         e.lieu ?? '', enLigne ? '' : (e.ville ?? ''), e.pays ?? 'FR', lat, lon, enLigne, e.intervenants ?? '', e.resume ?? '', e.langue ?? 'fr',
         e.themes ?? [], e.disciplines ?? [], e.acces ?? '', e.lien, e.source ?? (ancien ? 'ancien-agenda' : ''), e.verifie_le ?? e.ajoute_le ?? null, masque, e.seances ?? []]);
       if (e.source_url || e.verifie_par) await c.query(`update evenements set source_url = coalesce(nullif($2,''), source_url), verifie_par = coalesce(nullif($3,''), verifie_par) where id = $1`,

@@ -188,7 +188,7 @@
   // ---------- 5. Barre du haut ----------
   const barre = () => document.querySelector('[data-barre-liste]');
   const enTete = document.querySelector('.bandeau-appli');
-  const petiteHauteur = matchMedia('(max-height: 500px)');
+  const petiteHauteur = matchMedia('(max-height: 620px)');   // P9-14 : même seuil que interactions.css
   const telephone = matchMedia('(max-width: 700px)');
   let collee = false, dernierY = scrollY, cumul = 0;
   const hautEnTete = () => (enTete && enTete.getClientRects().length && getComputedStyle(enTete).position === 'sticky' ? enTete.getBoundingClientRect().height : 0);

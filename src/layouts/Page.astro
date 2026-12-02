@@ -96,6 +96,8 @@ const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('me
           </nav>
           <slot name="panneau" />
           <p class="panneau-retours"><a href="/retours" class="lien-retours" aria-current={(courant ?? chemin) === '/retours' ? 'page' : undefined}>{t('nav.retours')}{reponseNonLue && <><span class="pastille-nouveau" aria-hidden="true"></span><span class="sr">{t('nav.retours_nouveau')}</span></>}</a></p>
+          {/* P8-17 et P9-15 (passes 8 et 9) : « Recommander » n'était qu'en bas d'une page de 25 000 px. Un lien discret ici y mène. */}
+          <p class="panneau-retours"><a href="#recommander" class="lien-retours" data-vers-recommander>{t('partage.intro')}</a></p>
           <div class="outils-tete panneau-outils"><OutilsTete /></div>
         </div>
         <slot name="panneau-pied" />

@@ -35,7 +35,8 @@ async function envoyerQuestion(form, zone) {
     if (!r.ok) throw new Error();
     const j = await r.json().catch(() => null);
     if (!j || !j.ok) throw new Error();
-    etat.textContent = etat.dataset.merci;
+    // P9-15 : « Me prévenir par mail » cochée et enregistrée : la confirmation le dit (elle disait le contraire ailleurs).
+    etat.textContent = j.prevenir && etat.dataset.merciMail ? etat.dataset.merciMail : etat.dataset.merci;
     if (texte) texte.value = '';
     form.dispatchEvent(new CustomEvent('question-envoyee', { bubbles: true }));
   } catch { etat.textContent = etat.dataset.erreur; }

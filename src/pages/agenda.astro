@@ -10,7 +10,7 @@ import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions } from '../lib/profil';
 import { compterNoms } from '../lib/tri';
-import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, horsDAtteinte, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
+import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, dansLeCalendrier, rubriquesListe, horsDAtteinte, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
 import { sujetsRecherche } from '../lib/classement';
 import { dureeLisible } from '../lib/lieux';
@@ -185,7 +185,7 @@ const parSujet = sujetFiltre ? tousEvenements.filter(touche(sujetFiltre)) : tous
 // P4-20 (passe 4, 02/12/2026) : choisir un sujet retirait sans le dire les types absents, et la rangée se recomposait sous le
 // curseur (on cliquait à côté). La liste des types est celle de tout l'agenda, dans un ordre fixe (fréquence sur tout
 // l'agenda) ; le nombre suit le sujet, et un type à 0 reste à sa place, grisé et désactivé.
-const dansLesTypes = (e: Trie) => dansLaListe(e) || (avecLoin && e.zone === 'loin');
+const dansLesTypes = (e: Trie) => dansLaListe(e) || (avecLoin && e.zone === 'loin' && !appelMasque(e));
 const compterTypes = (l: Trie[]) => l.filter(dansLesTypes).reduce((m: Record<string, number>, e) => (m[e.type] = (m[e.type] ?? 0) + 1, m), {});
 const typesTous = compterTypes(tousEvenements), typesSujet = compterTypes(parSujet);
 const typesListe = Object.entries(typesTous).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -272,19 +272,24 @@ const encartOuvert = Astro.url.searchParams.get('carte') === '1';
 // Les choix du classement par Opus ouvrent chaque bande, avec leur ligne « pourquoi pour toi ».
 const coteTous = [...choixCote, ...voisinsL, ...autres];
 // P7-02, P7-03 : ce qui est dans « Loin mais au cœur de tes sujets » n'est jamais compté une seconde fois parmi les lointains.
-const auCoeurLoin = (e: Trie) => e.zone === 'loin' && (!!e.coeur || e.raisons.some(r => r.genre === 'personne'));
+const auCoeurLoin = loinAuCoeur;
 // P5-01 : les événements « Loin mais au cœur de tes sujets » sont déjà dans la liste : ils ne comptent plus parmi les lointains.
 const loin = evenements.filter(e => e.zone === 'loin' && !auCoeurLoin(e) && !appelMasque(e));
 // La case « Inclure les événements à plus de N h » reste là quel que soit le sujet ou le type choisi (T2 : elle disparaissait
 // avec un type actif) ; son nombre suit le sujet et le type, comme les autres compteurs.
-const loinTous = parType.filter(e => e.zone === 'loin' && !auCoeurLoin(e) && !appelMasque(e) && (!sujetFiltre || touche(sujetFiltre)(e))).length;
 const loinListe = base.filter(e => e.zone === 'loin' && !auCoeurLoin(e));
+// P9-07 et P8-05 (passes 8 et 9, 03/12/2026) : « Loin mais au cœur » d'un côté, un lien « Afficher aussi les 3 » de l'autre,
+// et des nombres qui ne se recoupaient pas (94 puis 44, « 5 » pour 1 montré, « Ne plus afficher les 0 »). Un seul nombre :
+// celui des fiches que la commande ajoute (ou retire), compté sur la liste même qu'elle montre, filtres de sujet et de type
+// compris. La case de la colonne et la commande de la section le reprennent tel quel.
+const nLoin = loinListe.filter(e => !horsSujet(e)).length;
+const sectionLoin = coeur.length > 0 || nLoin > 0 || avecLoin;
 // P9-19 (passe 9, 03/12/2026) : un lien du mail vers un événement absent de la liste (au-delà du trajet, filtré) ouvrait le haut
 // de l'agenda sans explication (Daston à Munich, 40 000 px plus bas pour P3). Le lien porte ?e=<id> : un événement qui n'est
 // pas dans la liste affichée vient en tête, dans « Depuis ton mail » ; un événement passé le dit. focus.js le déplie.
 const cibleId = (Astro.url.searchParams.get('e') ?? '').slice(0, 200);
 const rendus = new Set([...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu, ...laboL,
-  ...(avecLoin && loinListe.length > 0 ? loinListe : coeur), ...coteTous].map(e => e.id));
+  ...coeur, ...(avecLoin ? loinListe : []), ...coteTous].map(e => e.id));
 let cible: Trie | null = null, cibleAbsente = false;
 if (cibleId && vue === 'liste' && !q && !rendus.has(cibleId)) {
   const brut = donnees?.prep.find(x => x.e.id === cibleId)?.e;
@@ -406,7 +411,7 @@ const dessine = (e: Trie) => { const m = e.minutesMax ?? e.minutes; return profi
 const surCarte = (e: Trie) => (e.zone !== 'sans_lieu' || estEcheance(e) || e.raisons.some(r => r.genre === 'personne'))
   && e.lat != null && e.lon != null && !e.en_ligne && dessine(e);
 /** Ce que la vue affichée montre : sert au nombre au-dessus des résultats ET aux pastilles des sujets (R34, R35). */
-const avecLesLoin = (f: (e: Trie) => boolean) => avecLoin ? (e: Trie) => f(e) || e.zone === 'loin' : f;
+const avecLesLoin = (f: (e: Trie) => boolean) => avecLoin ? (e: Trie) => f(e) || (e.zone === 'loin' && !appelMasque(e)) : f;
 const dansLaVue: (e: Trie) => boolean = vue === 'carte' ? surCarte
   : vue === 'calendrier' ? avecLesLoin(dansLeCalendrier) : avecLesLoin(dansLaListe);
 const compteVue = (liste: Trie[]) => liste.filter(dansLaVue).length;
@@ -637,7 +642,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     a.addEventListener('click',finir); addEventListener('keydown',function(){ finir(); },{once:true});
   })();`}></script>}
   {/* P4-12 : lien d'évitement vers les lointains (section ajoutée ou lien du bas de liste, id « lointains »). */}
-  <Fragment slot="evitement">{vue === 'liste' && !q && !avecEnregistres && !avecEcartes && ((avecLoin && loinListe.length > 0) || (!avecLoin && loin.length > 0))
+  <Fragment slot="evitement">{vue === 'liste' && !q && !avecEnregistres && !avecEcartes && sectionLoin
     && <a class="lien-evitement" href="#lointains">{t('p4a.aller_loin')}</a>}</Fragment>
   <h1 class="sr">{t('agenda.titre')}</h1>
   {/* P4-12 (passe 4, 02/12/2026) : les rangées de sujets et de types se parcourent aux flèches sans que rien ne le dise ;
@@ -706,8 +711,11 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   {/* Tests à l'aveugle du 01/12/2026 (T1 à T5) : le rappel ne citait pas le sujet choisi, employait un autre mot que la
       colonne (« Séminaires de recherche » pour « Séminaire »), et « Tout afficher » laissait le sujet actif. Il cite
       maintenant tous les filtres, avec les mots de la colonne, et « Tout afficher » les retire tous, sans recharger. */}
-  <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre || sujetFiltre)}>
-    {t('agenda2.filtres_actifs', { liste: [sujetFiltre ? sujetFiltre.libelle : '', typeFiltre ? t('etiq.' + typeFiltre) : '', format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean).join(', ') })}
+  {/* P9-13 et P8-13 (passes 8 et 9) : le type choisi n'apparaissait pas dans le bandeau (filtre instantané, bandeau resté à
+      l'ancien état jusqu'à la synchro). Le navigateur le recompose aussitôt (public/avis.js, data-fa-liste). */}
+  <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre || sujetFiltre)}
+    data-fa-autres={JSON.stringify([format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean))}>
+    {t('agenda2.filtres_actifs', { liste: '{liste}' }).split('{liste}').map((x, i) => <>{i > 0 && <span data-fa-liste>{[sujetFiltre ? sujetFiltre.libelle : '', typeFiltre ? t('etiq.' + typeFiltre) : '', format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean).join(', ')}</span>}{x}</>)}
     {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null, sujet: null, q: null, loin: loinDurable ? '1' : null })} data-nav-agenda>{t('agenda2.retirer_filtres')}</a>
   </p>
   {/* Proposition d'ajout du mot cherché (sujet ou personne). Toujours rendue, cachée si rien à proposer, pour que la
@@ -804,7 +812,10 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           {propAjout?.genre === 'sujet' && t('p7r.ajouter_zero')}
         </p>
       )}
-      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} trouve={e.trouve} />)}</ol>}
+      {/* P9-01 et P8-01 (passes 8 et 9, 03/12/2026) : quatre des « événements centraux absents de l'agenda » (le séminaire de
+          Strasbourg pour P7, Raphaëlle Branche pour P1, la soutenance de Besançon pour P10, celle de Pessac pour P5) avaient lieu
+          le jour même et n'étaient plus atteignables : le tri les retire (P7-04), la recherche les montrait sans le dire. */}
+      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} trouve={e.trouve} tard={horsDAtteinte(e as Trie, ajd, hP * 60 + mP) ? (finiAujourdhui(e as Trie, ajd, hP * 60 + mP) ? 'fini' : 'tard') : undefined} />)}</ol>}
     </section>
   )}
   {vue === 'liste' && !q && avecEnregistres && (
@@ -855,11 +866,9 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
             contredisaient (décocher la case ne changeait rien après le lien ; « aucun au-delà de 3 h » au-dessus d'une section à
             5 h ; « 13 de plus » pour 7 montrés). Un seul état, celui de la case (loin=1) : le lien du haut et celui du bas le
             basculent, avec le même nombre que la case, et une seule section reçoit tous les lointains. */}
-        <p class="note plus-loin-tete">{avecLoin
-          ? <a href={lienAgenda({ loin: '0' })} data-nav-agenda>{t('p8.loin_masquer', { n: loinTous, h: dureeMax })}</a>
-          : loinTous > 0
-            ? <a href={lienAgenda({ loin: '1' }) + '#lointains'} data-nav-agenda data-vers-loin>{loinTous === 1 ? t('p8.loin_afficher_1', { h: dureeMax }) : t('p8.loin_afficher_n', { n: loinTous, h: dureeMax })}</a>
-            : coeur.length ? null : <span>{t('p7.loin_aucun', { h: dureeMax })}</span>}</p>
+        {/* P9-07 (passe 9) : le haut de liste ne bascule plus rien ; il mène à la seule section des lointains, où se trouve la
+            seule commande (public/avis.js, data-aller-loin : défile à chaque appui, même quand l'adresse finit déjà par #lointains). */}
+        {sectionLoin && <p class="note plus-loin-tete"><a href="#lointains" data-aller-loin>{t('reste.loin_aller', { h: dureeMax })}</a></p>}
         {avecChoix && (
           <p class="ordre-liste" role="group" aria-label={t('p7.ordre')}><span>{t('p7.ordre')}</span>
             <a href={lienAgenda({ ordre: 'interet' })} data-nav-agenda aria-current={ordre === 'interet' ? 'true' : undefined}>{t('p7.par_interet')}</a>
@@ -934,12 +943,29 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           <ol class="frise">{laboL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
-      {/* P7-02 (passe 7) : « Loin mais au cœur de tes sujets » quitte la bande « Au cœur » : c'est sa propre bande, entre « Au cœur » et « À côté », titre au même niveau. */}
-      {coeur.length > 0 && !(avecLoin && loinListe.length > 0) && (
-        <section class="mois section-coeur" data-section-coeur hidden={toutCache(coeur)} aria-labelledby="titre-coeur">
-          <h2 id="titre-coeur" class="titre-bande avec-picto" data-bande="loin"><Fragment set:html={picto('plus_loin')} />{t('p5.coeur_titre')}</h2>
-          <p class="intro-voisins">{t('p5.coeur_intro', { h: dureeMax })}</p>
-          <ol class="frise">{coeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+      {/* P9-07 et P8-05 (passes 8 et 9, 03/12/2026) : une seule section des lointains, toujours à la même place (entre « Au
+          cœur » et « À côté »), et une seule commande, sous ses fiches au cœur. D'office elle montre les lointains au cœur des sujets (et les
+          personnes suivies) ; la commande y ajoute, sur place, les autres, avec leur nombre exact (nLoin), et les retire. */}
+      {sectionLoin && (
+        <section class="mois section-loin" id="lointains" data-section-loin aria-labelledby="titre-loin" data-annonce={t('reste.loin_ajoutes', { h: dureeMax })}>
+          <h2 id="titre-loin" class="titre-bande avec-picto" data-bande="loin"><Fragment set:html={picto('plus_loin')} />{t('reste.loin_titre', { h: dureeMax })}</h2>
+          {coeur.length > 0 && <div data-loin-coeur hidden={toutCache(coeur)}>
+            <p class="intro-voisins">{t('reste.loin_intro_coeur', { h: dureeMax })}</p>
+            <ol class="frise">{coeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} raisonCourte />)}</ol></div>}
+          <p class="note commande-loin" data-maj="commande-loin" data-commande-loin>{avecLoin
+            ? (nLoin > 0 ? <a href={lienAgenda({ loin: '0' })} data-nav-agenda data-vers-loin data-t-1={t('reste.loin_retirer_1', { h: dureeMax })} data-t-n={t('reste.loin_retirer_n', { h: dureeMax })}>{t(nLoin === 1 ? 'reste.loin_retirer_1' : 'reste.loin_retirer_n', { n: nLoin, h: dureeMax })}</a>
+              : <><span>{t('reste.loin_aucun_filtre', { h: dureeMax })}</span> <a href={lienAgenda({ loin: '0' })} data-nav-agenda data-vers-loin>{t('reste.loin_retirer_0')}</a></>)
+            : nLoin > 0 ? <a href={lienAgenda({ loin: '1' })} data-nav-agenda data-vers-loin>{t(nLoin === 1 ? 'reste.loin_ajouter_1' : 'reste.loin_ajouter_n', { n: nLoin, h: dureeMax })}</a>
+            : <span>{t('reste.loin_aucun_autre', { h: dureeMax })}</span>}</p>
+          {avecLoin && nLoin > 0 && <div data-loin-autres>
+            <h3 class="sous-cercle sous-loin-autres">{t('reste.loin_autres_titre')}</h3>
+            {cercles.map(cl => {
+              const liste = loinListe.filter(e => e.cercle === cl).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
+              return liste.length > 0 && (<>
+                <h3 class="sous-cercle" hidden={toutCache(liste)}>{t('agenda.cercle.' + cl)}</h3>
+                <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} raisonCourte />)}</ol>
+              </>);
+            })}</div>}
         </section>
       )}
       {/* 02/12/2026 (tri A2) : la bande « À côté de tes sujets » après tout le corps de l'agenda, par date, avec la raison
@@ -962,29 +988,12 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
             <h2 id="titre-voisins" class="titre-bande" data-bande="cote">{t('agenda.voisins')}</h2>
             <p class="intro-voisins">{t('agenda.voisins_intro')}</p>
             {groupes.map(g => (<>
-              {(groupes.length > 1 || g.cle === 'autres') && g.cle !== 'choix' && <h3 class="sous-voisins" hidden={toutCache(g.liste)}>{g.cle === 'autres' ? t('p7.autres_titre', { n: g.liste.length }) : t('p4a.voisins_' + g.cle)}</h3>}
+              {(groupes.length > 1 || g.cle === 'autres') && g.cle !== 'choix' && <h3 class="sous-voisins" hidden={toutCache(g.liste)} data-t-autres={g.cle === 'autres' ? t('p7.autres_titre') : undefined}>{g.cle === 'autres' ? t('p7.autres_titre', { n: g.liste.filter(e => !horsSujet(e)).length }) : t('p4a.voisins_' + g.cle)}</h3>}
               <ol class="frise" id={`liste-voisins-${g.cle}`}>{g.liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} rubriqueVoisins />)}</ol>
             </>))}
           </section>
         );
       })()}
-      {/* 30/11/2026 (Nathan : plus de « loin » que d'événements dans son agenda, déroutant) : l'onglet n'a plus de nombre, la liste finit par cette ligne. */}
-      {avecLoin && loinListe.length > 0 && (
-        <section class="mois section-loin" id="lointains" hidden={toutCache(loinListe)} data-annonce={t('agenda.loin_ajoutes', { h: dureeMax })}>
-          <h2 class="avec-picto"><Fragment set:html={picto('plus_loin')} />{t('agenda.loin_titre', { h: dureeMax })}</h2>
-          {/* P8-05 : avec la case cochée, « Loin mais au cœur de tes sujets » tient en tête de cette seule section. */}
-          {coeur.length > 0 && <><h3 class="sous-cercle" id="titre-coeur" hidden={toutCache(coeur)}>{t('p5.coeur_titre')}</h3>
-            <ol class="frise">{coeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol></>}
-          {cercles.map(cl => {
-            const liste = loinListe.filter(e => e.cercle === cl).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
-            return liste.length > 0 && (<>
-              <h3 class="sous-cercle" hidden={toutCache(liste)}>{t('agenda.cercle.' + cl)}</h3>
-              <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
-            </>);
-          })}
-        </section>
-      )}
-      {!avecLoin && loinTous > 0 && <p class="note plus-loin-indice" id="lointains"><a href={lienAgenda({ loin: '1' }) + '#lointains'} data-nav-agenda data-vers-loin>{loinTous === 1 ? t('p8.loin_afficher_1', { h: dureeMax }) : t('p8.loin_afficher_n', { n: loinTous, h: dureeMax })}</a></p>}
     </>
   )}
 
@@ -1111,8 +1120,9 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           P5-05 (passe 5) : elle était cachée dans le volet replié « Options » (P2 et P4 ne l'ont pas trouvée) ; elle est
           désormais toujours visible dans la colonne, au-dessus des volets. */}
       <div class="choix-panneau bascule-loin-colonne">
+      {/* P9-07 : même état (loin=1), même nombre (nLoin) et même mot que la commande de la section. */}
       <label class="bascule-loin" data-maj="bascule-loin" data-maj-attributs hidden={vue === 'carte'}>
-        <input type="checkbox" name="loin" value="1" checked={loinDurable}><Fragment set:html={picto('plus_loin')} /><span>{t('agenda.inclure_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">{loinTous > 0 ? `(${loinTous})` : ''}</span></span></label></div>
+        <input type="checkbox" name="loin" value="1" checked={loinDurable}><Fragment set:html={picto('plus_loin')} /><span>{t('reste.case_loin', { h: dureeMax })} <span class="nb-sujet" data-maj="nb-loin">{nLoin > 0 ? `(${nLoin})` : ''}</span></span></label></div>
       <details class="panneau-groupe pli" id="pli-format" open={format !== profil.format || undefined}>
         <summary class="panneau-titre-groupe"><span class="avec-picto"><Fragment set:html={picto('visio')} />{t('menu.g_format')}</span><span class="pli-valeur" data-pli-valeur>{format !== profil.format ? t('agenda.format.' + format) : ''}</span></summary>
         <fieldset class="choix-panneau"><legend class="sr">{t('menu.g_format')}</legend>
@@ -1159,7 +1169,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   /* T7 (panel UX) : graisse 700, la seule chargée au-delà de 600 (800 donnait un gras synthétique). E1 : le titre de bande
      appartient à ses fiches, plus d'air au-dessus qu'en dessous. E2 : trois bandes nettement séparées. */
   #resultats h2.titre-bande, .js #resultats .mois > h2.titre-bande:not(.titre-mois) { font: 700 var(--c-1)/1.1 var(--sans); letter-spacing: -.01em; margin: var(--e-5) 0 0; padding-block-end: 8px; border-block-end: 4px solid var(--encre); text-transform: none; color: var(--encre); }
-  #resultats .section-coeur { margin-block-start: var(--e-4); }
+  #resultats .section-loin { margin-block-start: var(--e-4); }
   #resultats .section-voisins { margin-block-start: var(--e-8); }
   .section-voisins > h2.titre-bande { margin-block-start: 0; }
   /* C6 (panel UX) : le libellé à l'encre, la phrase en gris, pour que le titre reste au-dessus. */

@@ -137,7 +137,9 @@ const rangPrincipal = rang;
         ? <a class="onb-retour" href={lienEtape(precedente, passes.filter(x => x !== precedente))} aria-label={t('onb.precedent')}><span aria-hidden="true">←</span></a>
         : <span></span>}
       {/* P5-14 (passe 5) : « Écran 1 sur 3 » devenait « Écran 2 sur 4 » quand l'écran des ponts s'ajoutait (9 testeurs sur 10) : plus de total. */}
-      <p class="onb-etape">{t('p5.etape', { n: rang + 1 })}</p>
+      {/* P8-19 et P9-10 (passes 8 et 9) : la page d'arrivée annonce trois étapes ; l'écran des ponts arrivait comme un « Écran 4 »
+          et une 4e case de la barre. Il s'annonce « Écran bonus, facultatif » et n'ajoute pas de case. */}
+      <p class="onb-etape">{etape === 'ponts' ? t('reste.ecran_bonus') : t('p5.etape', { n: rang + 1 })}</p>
       {!dernier ? (
         <form method="post" action={action} class="onb-tout">
           <input type="hidden" name="action" value="tout_passer">
@@ -146,7 +148,7 @@ const rangPrincipal = rang;
       ) : <span></span>}
     </div>
     <ol class="onb-barre" role="list" aria-label={t('onb.progression')}>
-      {principales.map((e, i) => <li class:list={[i < rangPrincipal && 'fait', i === rangPrincipal && 'ici', passes.includes(e) && 'passe']} aria-current={i === rangPrincipal ? 'step' : undefined}><span class="sr">{t(`onb.${e}.titre`)}</span></li>)}
+      {principales.filter(e => e !== 'ponts' || etape === 'ponts').map((e, i) => <li class:list={[i < rangPrincipal && 'fait', i === rangPrincipal && 'ici', passes.includes(e) && 'passe']} aria-current={i === rangPrincipal ? 'step' : undefined}><span class="sr">{t(`onb.${e}.titre`)}</span></li>)}
     </ol>
     <h1 data-focus tabindex="-1" class="avec-picto"><Fragment set:html={picto(PICTO_ETAPE[etape] ?? 'sujet')} />{titre}</h1>
     <p class="chapeau">{intros[etape]}</p>
@@ -180,7 +182,7 @@ const rangPrincipal = rang;
             <ChampMulti genre="labos" labos={p?.labos ?? []} />
             <ChampMulti genre="postes" postes={p?.postes ?? []} />
             {/* 02/12/2026 (accord de Nathan) : le profil part chez Anthropic pour le classement par Opus ; dit dès l'inscription. */}
-            <p class="note note-ia">{t('classement.inscription')} <a href="/qui-est-derriere">{t('classement.en_savoir_plus')}</a></p>
+            <p class="note note-ia">{t('classement.inscription')} <a href="/qui-est-derriere" target="_blank" rel="noopener">{t('classement.en_savoir_plus')}</a></p>{/* P8-16 : placé avant « Continuer », ce lien faisait quitter l'accueil : il s'ouvre à côté. */}
           </>
         )}
         {etape === 'personnes' && (

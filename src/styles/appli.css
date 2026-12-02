@@ -340,6 +340,9 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 .bascule-loin-colonne .bascule-loin { margin: 0; font-weight: 600; }
 .plus-loin-tete { margin-block: 0 16px; }
 .tete-liste p.plus-loin-tete, #resultats p.plus-loin-indice { font-size: var(--c-3); }
+/* P9-07 (passe 9) : la seule commande des lointains, dans leur section, sous les fiches au cœur. */
+#resultats p.commande-loin { font-size: var(--c-3); margin-block: 8px 24px; font-weight: 600; }
+.section-loin .sous-loin-autres { margin-block-start: 8px; }
 .maj-classement, .avis-aide { font-size: var(--c-4); }
 /* P7-03, P7-04 (passe 7) : en tête de liste, l'accès aux lointains (toujours là) et l'ordre de la liste, sur une rangée. */
 .tete-liste { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 24px; row-gap: 4px; margin-block: 0 16px; }
@@ -361,3 +364,6 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 .proposition-note { display: block; margin-block-start: 4px; font: 400 var(--c-4)/1.35 var(--sans); color: var(--gris); }
 .recherche-themes { display: flex; align-items: flex-start; gap: 8px; }
 .recherche-themes .fermer-bandeau { margin-inline-start: auto; margin-block-start: 0; flex: none; min-inline-size: 32px; min-block-size: 32px; padding: 4px; }  /* E4 */
+/* P8-15 et P9-15 (passes 8 et 9) : retirer une question sans réponse, discret, sous le message. */
+.retirer-question { margin: 8px 0 0; }
+.retirer-question button { background: none; border: 0; padding: 0; font: inherit; font-size: var(--c-4); color: var(--gris); text-decoration: underline; cursor: pointer; min-block-size: 24px; }

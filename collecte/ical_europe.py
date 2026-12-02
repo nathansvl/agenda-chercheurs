@@ -237,7 +237,8 @@ def evenements_localist(poli, url, fuseau_flux):
 def genre(t):
     t = t.lower()
     if re.search(r'soutenance|viva\b|defen[cs]e|disputation|promotionsverteidigung|verteidigung|dissertation zum thema|verdediging|doktorsavhandling|disputats|väitös|habilitation|obrona', t): return 'soutenance'
-    if re.search(r'call for papers|appel à communication|cfp\b', t): return 'appel'
+    # P9-05 (passe 9) : « Aàc ANIMALENFANT » (appel à contributions) rangé en conférence, en double de l'appel de Calenda.
+    if re.search(r'call for papers|call for (?:abstracts|contributions|proposals)|appel à (?:communications?|contributions?|propositions?|articles?)|\baà[cp]\b|cfp\b', t): return 'appel'
     if re.search(r'summer school|winter school|école d.été|sommerschule|scuola estiva|escuela de verano', t): return 'ecole'
     if re.search(r'colloqu|coloqu|symposi|congres|kongres|konferen|conference(?! room)|convegno|tagung|journée d.étude|study day|giornata di studi|jornada', t): return 'colloque'
     if re.search(r'semin|sémin|kolloq|seminer|wykład', t): return 'seminaire'   # 01/12/2026 : « Séminaire » accentué était rangé en conférence

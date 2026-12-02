@@ -90,3 +90,15 @@ document.addEventListener('input', (ev) => {
     l.href = u.toString();
   });
 });
+// P8-17 et P9-15 (passes 8 et 9, 03/12/2026) : « Recommander Aux aguets » de la colonne descend au pied de page, ouvre
+// « Par mail » et met le focus sur le titre, à chaque appui (une ancre ne marche qu'une fois).
+document.addEventListener('click', function (ev) {
+  var a = ev.target.closest && ev.target.closest('a[data-vers-recommander]');
+  if (!a || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  var cible = document.getElementById('recommander'); if (!cible) return;
+  ev.preventDefault();
+  var d = document.getElementById('recommander-mail'); if (d) d.open = true;
+  var tiroir = a.closest('dialog[open]'); if (tiroir && tiroir.close) tiroir.close();
+  cible.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  try { cible.focus({ preventScroll: true }); } catch (e) {}
+});

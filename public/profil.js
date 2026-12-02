@@ -287,6 +287,10 @@
       else { note.hidden = true; note.textContent = ''; }
     }
     input.addEventListener('blur', function () { setTimeout(majNote, 150); });
+    // P9-10 et P8-11 (passes 8 et 9) : les propositions d'un sujet restaient ouvertes sous le champ suivant (laboratoire,
+    // poste) ; en y tapant, P6 a ajouté deux sujets non voulus. Le focus parti ailleurs que dans la liste, elle se ferme.
+    input.addEventListener('blur', function () { setTimeout(function () { var a = document.activeElement; if (a !== input && !suggestions.contains(a)) suggestions.hidden = true; }, 250); });
+    suggestions.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (a !== input && !suggestions.contains(a)) suggestions.hidden = true; }, 250); });
     input.addEventListener('focus', majNote);
     // Entrée sur un mot inachevé (« sociologie du trav ») complète par la première proposition qui le prolonge.
     function completion(q) {
@@ -416,6 +420,8 @@
       }, 160);
     }
 
+    // P8-20 (passe 8) : « ton mail du lundi » restait sous les personnes suivies après le passage au jeudi.
+    document.addEventListener('aa-jour-mail', function () { majAides(); });
     function majAides() {
       aides.textContent = '';
       if (genre === 'noms') {
@@ -507,6 +513,7 @@
   document.querySelectorAll('form[data-profil]').forEach(function (form) {
     var T = {};
     try { T = JSON.parse(form.getAttribute('data-textes') || '{}'); } catch (e) {}
+    window.AuxTextesProfil = T;   // P8-20 : le jour du mail suit le menu (fin du fichier)
     var etat = form.querySelector('[data-etat-envoi]');
     var champs = {};
     var modifie = false, envoi = false;
@@ -666,7 +673,9 @@
             anim(etatDepart, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { d: 320 });
           }
           else if (j.trouve) { envoyerApres = false; proposerLieux([j.trouve]); }
-          else { envoyerApres = false; etatDepart.textContent = T.lieu_introuvable; }
+          // P9-10 (passe 9) : « Clermont-Fer » affichait « Ce lieu n'a pas été trouvé » en pleine frappe. Pendant la saisie, rien ;
+          // l'échec n'est dit qu'une fois le champ quitté ou à l'envoi.
+          else { var dire0 = envoyerApres || document.activeElement !== depart; envoyerApres = false; etatDepart.textContent = dire0 ? T.lieu_introuvable : ''; if (!dire0) dernierLieu = ''; }
         }).catch(function (e) { enRecherche = false; envoyerApres = false; if (!e || e.name !== 'AbortError') etatDepart.textContent = ''; });
       };
       // Tests à l'aveugle du 01/12/2026 (T2, T3) : un rechargement effaçait la commune tapée (les pastilles, elles, étaient
@@ -919,4 +928,12 @@ document.addEventListener('change', function (e) {
     var lib = ex.options ? opt.textContent : ((opt.closest('label') || opt.parentNode).textContent || '');
     dit.textContent = String(dit.getAttribute('data-modele') || '').replace('{duree}', lib.trim());
   }
+});
+// P8-20 (passe 8, 03/12/2026) : le jour du mail change dans la même page : les phrases qui le citent suivent aussitôt.
+document.addEventListener('change', function (ev) {
+  var c = ev.target; if (!c || (c.name !== 'jour_mail' && c.name !== 'recevoir_mail')) return;
+  var f = c.form || document; var sel = f.querySelector('select[name=jour_mail]'), non = f.querySelector('input[name=recevoir_mail][value=non]');
+  var T = window.AuxTextesProfil; if (!T || !sel) return;
+  T.jour_mail = non && non.checked ? '' : (sel.options[sel.selectedIndex] || {}).textContent || T.jour_mail;
+  document.dispatchEvent(new Event('aa-jour-mail'));
 });
