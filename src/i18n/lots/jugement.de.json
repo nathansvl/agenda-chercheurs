@@ -1,5 +1,10 @@
 {
   "agenda.voisins": "Benachbarte Themen",
   "agenda.trouve.voisin": "Benachbartes Thema: {raison}",
-  "fiche.voisin_marque": "Benachbartes Thema"
+  "fiche.voisin_marque": "Benachbartes Thema",
+  "agenda.voisins_intro": "Nah an deinen Themen, ohne ihr Kern zu sein.",
+  "agenda.voisins_plus_1": "Die weitere Veranstaltung zeigen",
+  "agenda.voisins_plus_n": "Die {n} weiteren Veranstaltungen zeigen",
+  "agenda.cal.legende_voisin": "In Grau: ein benachbartes Thema.",
+  "agenda.voisin_court": "benachbartes Thema"
 }

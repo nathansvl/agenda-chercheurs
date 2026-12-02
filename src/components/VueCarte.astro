@@ -36,7 +36,10 @@ for (const e of places) {
   if (e.minutes != null && (v.minutes == null || e.minutes < v.minutes)) { v.minutes = e.minutes; v.minutesMax = e.minutesMax; v.avion = e.avion; }
   villes.set(cle, v);
 }
-for (const v of villes.values()) { v.bande = bande(v.minutesMax ?? v.minutes); v.evts.sort((a, b) => a.prochaine.localeCompare(b.prochaine)); }
+// 02/12/2026 (jugement de pertinence) : dans chaque ville, les pertinents d'abord puis les sujets voisins, chacun par date ;
+// les voisins sont dits « sujet voisin » et ne comptent pas pour un séjour.
+const estVoisin = (e: Trie) => !!e.voisin && e.zone !== 'loin';
+for (const v of villes.values()) { v.bande = bande(v.minutesMax ?? v.minutes); v.evts.sort((a, b) => Number(estVoisin(a)) - Number(estVoisin(b)) || a.prochaine.localeCompare(b.prochaine)); }
 const toutes = [...villes.values()].sort((a, b) => (a.minutes ?? 1e9) - (b.minutes ?? 1e9));
 const surCarte = aDepart ? toutes.filter(v => v.bande !== 'loin') : toutes;
 const encart = aDepart ? toutes.filter(v => v.bande === 'loin') : [];
@@ -47,7 +50,7 @@ type Sejour = { ville: Ville; evts: Trie[]; du: string; au: string };
 const sejours: Sejour[] = [];
 for (const v of toutes) {
   if (v.minutes != null && v.minutes < 45) continue;   // sa propre ville : pas un déplacement
-  const ev = v.evts.filter(e => e.type !== 'appel' && e.type !== 'financement');
+  const ev = v.evts.filter(e => e.type !== 'appel' && e.type !== 'financement' && !estVoisin(e)).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
   let i = 0;
   while (i < ev.length) {
     let j = i;
@@ -75,7 +78,7 @@ const gares = aDepart && train && user
 const pourCarte = surCarte.map(v => ({
   nom: v.nom, lat: v.lat, lon: v.lon, bande: v.bande, n: v.evts.length, trajet: dureeTrajet(v.minutes, v.minutesMax, t, v.avion),
   jyvais: v.evts.some(e => e.avis === 'jyvais'),
-  evts: v.evts.slice(0, 12).map(e => ({ titre: e.titre, date: dateLongue(langue, e.prochaine), href: lien(e), visio: e.visio === true })),
+  evts: v.evts.slice(0, 12).map(e => ({ titre: e.titre, date: dateLongue(langue, e.prochaine), href: lien(e), visio: e.visio === true, voisin: estVoisin(e) })),
   plus: Math.max(0, v.evts.length - 12),
 }));
 const nbHabituel = surCarte.filter(v => v.bande === 'habituel').reduce((s, v) => s + v.evts.length, 0);
@@ -120,7 +123,7 @@ const resume = [
   <div id="carte" hidden role="region" aria-label={t('agenda.carte.nom')} data-villes={JSON.stringify(pourCarte)} data-gares={JSON.stringify(gares)}
     data-depart={JSON.stringify(aDepart ? [profil.depart_lon, profil.depart_lat] : null)}
     data-max={profil.temps_max_min} data-exception={profil.temps_exception_min}
-    data-toi={t('agenda.carte_toi', { lieu: profil.depart_libelle || '?' })} data-visio={t('carte2.aussi_visio')} data-plus={t('carte2.et_plus')}
+    data-toi={t('agenda.carte_toi', { lieu: profil.depart_libelle || '?' })} data-visio={t('carte2.aussi_visio')} data-voisin={t('agenda.voisin_court')} data-plus={t('carte2.et_plus')}
     data-n1={t('carte2.n_evenements_1')} data-n={t('carte2.n_evenements')}
     data-nom={t('agenda.carte.nom')} data-zoom-plus={t('agenda.carte.zoom_plus')} data-zoom-moins={t('agenda.carte.zoom_moins')}
     data-fermer={t('agenda.carte.fermer')} data-credits={t('agenda.carte.credits')}></div>
@@ -141,7 +144,7 @@ const resume = [
       <summary>{surCarte.length === 1 ? t('carte2.villes_liste_1') : t('carte2.villes_liste', { n: surCarte.length })}</summary>
       <ul role="list">
         {surCarte.map(v => <li><b>{v.nom}</b> <span class="note">{trajetDe(v)}{v.minutes != null ? ', ' : ''}{v.evts.length === 1 ? t('carte2.n_evenements_1') : t('carte2.n_evenements', { n: v.evts.length })}</span>
-          <ul role="list">{v.evts.map(e => <li><a href={lien(e)}>{e.titre}</a> <span class="note">{dateLongue(langue, e.prochaine)}</span></li>)}</ul></li>)}
+          <ul role="list">{v.evts.map(e => <li class:list={{ 'carte-voisin': estVoisin(e) }}><a href={lien(e)}>{e.titre}</a> <span class="note">{dateLongue(langue, e.prochaine)}{estVoisin(e) && `, ${t('agenda.voisin_court')}`}</span></li>)}</ul></li>)}
       </ul>
     </details>
   )}

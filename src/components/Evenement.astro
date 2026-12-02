@@ -8,8 +8,10 @@ import { jourMois, dateLongue, nomDiscipline } from '../i18n';
 import { fuseauDe, lienHttp, versUtc } from '../lib/agenda-ics';
 import { picto } from '../lib/pictos';
 
-interface Props { e: Trie; retour: string; cache?: boolean; }
-const { e, retour, cache = false } = Astro.props;
+// rubriqueVoisins : fiche de la rubrique « Sujets voisins » (raison courte visible sous le titre) ; suite : au-delà des
+// premières fiches de cette rubrique, repliée tant qu'on n'a pas demandé la suite (avec JavaScript seulement).
+interface Props { e: Trie; retour: string; cache?: boolean; rubriqueVoisins?: boolean; suite?: boolean; }
+const { e, retour, cache = false, rubriqueVoisins = false, suite = false } = Astro.props;
 const { t, langue } = Astro.locals;
 // Noms suivis par la personne, posés par la page de l'agenda (F10) ; absents ailleurs.
 const suivies: string[] = (Astro.locals as any).suivies ?? [];
@@ -161,9 +163,18 @@ const ouTrouve = (r: typeof raisonsMot[number]) => {
   if (r.ou === 'resume') { const x = extrait(e.resume, r.terme); if (x) return t('agenda.trouve_extrait', { extrait: x }); }
   return t(`agenda.trouve.${r.ou}`, { terme: r.terme });
 };
+// Rubrique « Sujets voisins » : la raison courte du jugement (« Histoire de l'élevage plutôt que des relations
+// humains-animaux »), sinon l'endroit où le sujet a été trouvé ; sans le préfixe « Sujet voisin », que le titre de la
+// rubrique dit déjà.
+const raisonVoisin = rubriqueVoisins ? (() => {
+  const j = raisonsMot.find(r => r.ou === 'juge' && (langue === 'fr' ? r.juge : r.juge_en || r.juge));
+  if (j) return (langue === 'fr' ? j.juge : j.juge_en || j.juge) ?? '';
+  for (const r of raisonsMot) { const x = ouTrouve(r); if (x) return x; }
+  return '';
+})() : '';
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
-<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 }]} id={`e-${e.id}`} hidden={cache} data-type={e.type}
+<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-suite={suite ? '' : undefined}
   data-jour={quand} data-appel={appel && e.date_limite ? '1' : undefined} data-loin={e.zone === 'loin' ? '1' : undefined}
   data-format={e.en_ligne ? 'visio' : e.visio === true ? 'les_deux' : 'sur_place'}
   data-interets={e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|')}>
@@ -194,6 +205,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       {pPourquoi && <span class="puce puce-pourquoi">{raisonsPers.length > 0 && <Fragment set:html={picto('personne')} />}<span>{pPourquoi}</span></span>}
       {pLieu && <button type="button" class="puce" aria-expanded="false" aria-controls={`${vid('lieu')} ${vid('acces')}`}><Fragment set:html={picto(e.en_ligne || pourVisio ? 'visio' : 'trajet')} /><span>{pLieu}</span></button>}
     </div>
+    {raisonVoisin && <p class="raison-voisin">{raisonVoisin}</p>}
     <div class="volet" id={vid('lieu')}>
     <ul class="meta" role="list">
       {heure && <li class="heure-m">{heure}</li>}

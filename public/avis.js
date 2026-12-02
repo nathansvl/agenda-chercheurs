@@ -537,6 +537,28 @@
     charger(u.toString(), true, { mois: a.rel === 'next' ? 1 : -1 });
   });
   // Filtre par sujet instantané (30/11/2026) : en vue liste, la page contient tout le tri ; changer de sujet masque ou
+  // Rubrique « Sujets voisins » (02/12/2026) : seules les data-vus premières fiches VISIBLES sont montrées tant que la suite
+  // n'est pas demandée ; recompté après chaque filtre instantané (le serveur fait le même calcul au rendu).
+  function replierVoisins(zone) {
+    for (const s of (zone || document).querySelectorAll('[data-section-voisins]')) {
+      const max = Number(s.dataset.vus || 5);
+      const vis = [...s.querySelectorAll('.evt[data-interets]')].filter(f => !f.hidden);
+      vis.forEach((f, i) => f.toggleAttribute('data-suite', i >= max));
+      const b = s.querySelector('[data-voisins-plus]'); if (!b) continue;
+      const reste = Math.max(0, vis.length - max);
+      b.hidden = !s.hasAttribute('data-replie') || reste === 0;
+      b.textContent = reste === 1 ? b.dataset.un : remplir(b.dataset.n, { n: reste });
+    }
+  }
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('[data-voisins-plus]');
+    if (!b) return;
+    const s = b.closest('[data-section-voisins]'); if (!s) return;
+    const premiere = s.querySelector('.evt[data-suite]:not([hidden])');
+    glisser(() => { s.removeAttribute('data-replie'); b.hidden = true; });
+    // Le focus passe sur la première fiche dépliée (son titre), pour qu'on lise la suite au clavier.
+    if (premiere) focaliser(premiere.querySelector('.titre-deplier') || premiere);
+  });
   // montre les fiches sur place, tout de suite, puis la page se resynchronise sans bruit avec le serveur (compteurs exacts).
   document.addEventListener('click', (ev) => {
     // Pastilles de sujet (data-cle) et de type (data-type-cle, 30/11/2026) : les deux filtres se combinent.
@@ -560,6 +582,7 @@
       if (ev2.length) s.hidden = ![...ev2].some(f => !f.hidden);
       else if (s.querySelector('p.vide')) s.hidden = !!(cle || type);
     }
+    replierVoisins(zone);
     const vus = new Set(); for (const f of fiches) if (!f.hidden) vus.add(f.id);
     const n = vus.size;
     const nb = document.getElementById('nb-resultats');

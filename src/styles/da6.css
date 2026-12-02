@@ -204,6 +204,7 @@ table.cal a.point {
   border-inline-start: 3px solid var(--t-colloque); background: var(--papier);
 }
 table.cal a.point.loin { border-inline-start-color: var(--passe); color: var(--gris); }
+table.cal a.point.voisin { border-inline-start-width: 1px; border-inline-start-color: var(--passe); color: var(--gris); }
 table.cal a.point.limite { border-inline-start-color: var(--erreur); font-style: italic; }
 table.cal a.point.jyvais { border-inline-start-color: var(--vert); font-weight: 600; }
 table.cal a.point.jyvais::before, .cal-coche, .cal-longs li.jyvais::before {
@@ -229,6 +230,7 @@ table.cal td:focus-within { background: var(--carte); outline: 2px solid var(--e
   table.cal a.point.jyvais::before { display: none; }
   table.cal a.point.limite { background: var(--erreur); }
   table.cal a.point.loin { background: var(--passe); }
+  table.cal a.point.voisin { background: transparent; box-shadow: inset 0 0 0 1.5px var(--passe); }
   table.cal td:focus-within a.point { display: block; -webkit-line-clamp: unset; }
 }
 

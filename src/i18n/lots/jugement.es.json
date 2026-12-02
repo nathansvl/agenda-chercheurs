@@ -1,5 +1,10 @@
 {
   "agenda.voisins": "Temas cercanos",
   "agenda.trouve.voisin": "Tema cercano: {raison}",
-  "fiche.voisin_marque": "Tema cercano"
+  "fiche.voisin_marque": "Tema cercano",
+  "agenda.voisins_intro": "Cerca de tus temas, sin ser su núcleo.",
+  "agenda.voisins_plus_1": "Ver el otro evento cercano",
+  "agenda.voisins_plus_n": "Ver los {n} otros eventos cercanos",
+  "agenda.cal.legende_voisin": "En gris: un tema cercano.",
+  "agenda.voisin_court": "tema cercano"
 }

@@ -89,6 +89,46 @@ export const appelMasque = (e: Evenement) => (e.type === 'appel' || e.type === '
  *  Le nombre annoncé au-dessus de la vue se calcule avec la même fonction que la grille. */
 export const dansLeCalendrier = (e: Trie) => dansLaListe(e) || e.avis === 'jyvais' || e.avis === 'interesse';
 
+/** Rubriques de la LISTE, dans l'ordre de la page Agenda (seule définition, reprise par la page et par les mesures de
+ *  pertinence, travail/jugement/mesure.ts). base : événements déjà triés par date, appels masqués retirés.
+ *  02/12/2026 (jugement de pertinence, 036) : le corps de l'agenda ne prend que les événements pertinents (jugés pertinents,
+ *  très pertinents par les règles, personnes suivies) ; les « voisins » ont leur rubrique, « Sujets voisins », après tout le
+ *  reste, par date aussi. Mesuré sur 18 profils : avec les voisins mêlés au corps par date, 10 premiers 67 pertinents pour
+ *  102 voisins. « Dans les 7 prochains jours » ne prend que des pertinents. */
+export function rubriquesListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number) {
+  const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
+  const corps = base.filter(e => e.zone === 'proche' && !estEcheance(e) && !suivies.includes(e) && !e.voisin);
+  // Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui est sur place, dans le trajet, dans les 7 jours et sûr (lieu
+  // situé, pas seulement une ville devinée) ; puis le reste par mois ; les appels ont leur rubrique, triée par date limite.
+  // Passe 3 (P3-12) : « Dans les 7 prochains jours » ; un événement du jour dont l'heure de fin est passée n'y est plus ; une
+  // exposition ou un atelier de plus de 7 jours, ou déjà commencé, reste dans la liste par mois. Une ville situe assez.
+  const dans7 = jourPlus(ajd, 7);
+  const enMin = (h: string) => { const m = /^(\d{1,2})[:h](\d{2})/.exec(h || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  // Fin connue, sinon début plus 3 heures.
+  const finiAujourdhui = (e: Trie) => { if (e.prochaine !== ajd) return false; const d = enMin(e.heure_debut), f = enMin(e.heure_fin) ?? (d != null ? d + 180 : null); return f != null && f < maintenantMin; };
+  const long = (e: Trie) => (!!e.date_fin && e.date_fin > jourPlus(e.date_debut, 6)) || (e.date_debut < ajd && e.seances.length <= 1);
+  const semaine = corps.filter(e => !e.en_ligne && e.minutes != null && (e.minutesMax ?? e.minutes) <= tempsMax
+    && e.prochaine <= dans7 && e.lat != null && !!((e.lieu || '').trim() || (e.ville || '').trim()) && !finiAujourdhui(e) && !long(e));
+  const principaux = corps.filter(e => !semaine.includes(e));
+  const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin' && !e.voisin).sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
+  // R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
+  const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
+  const sansLieu = base.filter(e => e.zone === 'sans_lieu' && !estEcheance(e) && !e.voisin && !suivies.includes(e));
+  // Voisins : sur place ou en visio dans le trajet, sans lieu, appels compris, par la date affichée (date limite d'un appel).
+  const quand = (e: Trie) => estEcheance(e) ? e.date_limite! : e.prochaine;
+  // Un voisin par un de tes sujets passe avant un voisin par la seule discipline (« Droit public » : séminaires de libertés
+  // publiques pour une spécialiste du droit animalier), chacun par date.
+  const parDomaine = (e: Trie) => !e.raisons.some(r => r.genre === 'mot' && !r.domaine);
+  const voisins = base.filter(e => e.voisin && e.zone !== 'loin' && e.zone !== 'ailleurs' && !suivies.includes(e))
+    .sort((a, b) => Number(parDomaine(a)) - Number(parDomaine(b)) || quand(a).localeCompare(quand(b)));
+  return { semaine, suivies, principaux, ailleurs, echeances, sansLieu, voisins };
+}
+/** Ordre d'affichage de la liste, rubrique par rubrique (comme la page Agenda). */
+export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number) {
+  const r = rubriquesListe(base, tempsMax, ajd, maintenantMin);
+  return [...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.voisins];
+}
+
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
  *  (à moins de 20 km), plus le trajet d'accès estimé (10 min + 2 min par km). Renvoie une fonction (lat, lon) -> minutes ou undefined. */
 export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; lon: number }) {
@@ -1068,7 +1108,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     for (const nm of suiviesIci) { raisons.push({ genre: 'personne', libelle: nm }); score += 10; }
     let faibles = 0, forts = 0, domaineVu = false, synonymeTitre = false, seulMotCle = false, jugesP = 0, jugesV = 0;
     const domJuge = new Map<Sujet, 'P' | 'V' | 'H'>();
-    let domainesP = 0, domaineRegles = 0, voisinMots = 0;
+    let domainesP = 0, domaineRegles = 0, voisinMots = 0, scoreJuge = 0;
     const fam = famillesPerso.size ? famillesDe(e, champs) : null;
     // Passe 2 (P3) : « ethics of artificial intelligence » et « AI ethics », deux sujets synonymes, comptaient deux fois le même
     // passage du titre (« éthique » + « artificielle ») : une médiation grand public à Chambéry passait « très pertinente ».
@@ -1091,9 +1131,9 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
         const pert = jg.v === 'P';
         raisons.push({ genre: 'mot', libelle: s.mot, terme: '', ou: 'juge', juge: jg.r, juge_en: jg.re, ...(s.domaine ? { domaine: true } : {}), ...(pert ? {} : { voisin: true }) });
         // Un domaine d'un seul mot (« Histoire », « Anthropologie ») est trop large pour rattacher seul un événement.
-        if (s.domaine) { score += 0.5; domaineVu = true; if ((s.termes[0]?.porteurs.length ?? 0) >= 2) domainesP++; }
-        else if (pert) { score += 4; jugesP++; }
-        else { score += 2; jugesV++; if (correspond(s, champs)?.ou === 'titre') voisinMots++; }
+        if (s.domaine) { score += 0.5; scoreJuge += 0.5; domaineVu = true; if ((s.termes[0]?.porteurs.length ?? 0) >= 2) domainesP++; }
+        else if (pert) { score += 4; scoreJuge += 4; jugesP++; }
+        else { score += 2; scoreJuge += 2; jugesV++; if (correspond(s, champs)?.ou === 'titre') voisinMots++; }
         continue;
       }
       const sim = similarite(vecDe.get(s), x);
@@ -1184,7 +1224,7 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     const domJuges = [...domJuge.values()];
     if (jugesP === 1 && domJuges.length && domJuges.every(v => v === 'H') && !suiviesIci.length && !raisons.some(r => r.genre === 'mot' && r.ou !== 'juge')) {
       for (const r of raisons) if (r.ou === 'juge' && !r.domaine) r.voisin = true;
-      score -= 2; jugesV++; jugesP = 0;
+      score -= 2; scoreJuge -= 2; jugesV++; jugesP = 0;
     }
     // Quand un sujet est jugé, un domaine non jugé trouvé par les mots n'ajoute rien : sinon il rendait « très pertinent » (5)
     // un sujet jugé pertinent, et un colloque en roumain à Chișinău entrait pour sa visio (passe 2, P2).
@@ -1273,8 +1313,13 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options =
     else continue;
 
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
-    // Seulement par des sujets jugés voisins : ni sujet jugé pertinent, ni sujet trouvé par les règles, ni personne suivie.
-    const voisin = jugesV > 0 && !jugesP && !personne && !parPont && !raisons.some(r => r.genre === 'mot' && !r.voisin && !r.domaine);
+    // Corps de l'agenda ou rubrique « Sujets voisins » (02/12/2026, voir rubriquesListe). Le corps ne prend que ce qui est
+    // pertinent : un sujet jugé pertinent, une personne suivie, ou, sans jugement, un événement très pertinent par les règles
+    // (5 points des règles seules : sujet en entier dans le titre et domaine, deux sujets…). Tout le reste est voisin : les
+    // sujets jugés voisins, et ce que les règles seules font entrer d'un indice moyen (« animal turn » dans le titre d'un
+    // séminaire de philosophie antique, « enseignement » dans un webinaire de bibliothèques d'hôpital). Mesuré sur 18 profils
+    // (travail/jugement/mesure.ts) : voir ETAT-DE-L-ART.md, « Jugement de pertinence par IA ».
+    const voisin = !jugesP && !personne && !parPont && score - scoreJuge < 5;
     resultat.push({ ...e, score, raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine, ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}) });
     // Relais (voir plus bas) : seulement un événement qui relève aussi d'un des domaines déclarés (« sociologie du droit »
     // pour un sociologue, pas « économie industrielle » ni « sociolinguistique »).

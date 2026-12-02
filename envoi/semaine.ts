@@ -56,11 +56,16 @@ for (const { id, email } of comptes) {
     // Ordre : ce que tu as choisi cette semaine, les personnes suivies, les nouveautés proches, les ponts, les échéances.
     const semaineEvt = prendre(tous.filter(e => (e.avis === 'jyvais' || e.avis === 'interesse') && e.prochaine >= semaine && e.prochaine < fin7), 10);
     const suivies = prendre(tous.filter(e => !deja.has(e.id) && e.raisons.some(r => r.genre === 'personne')), 10);
-    const principaux = prendre(tous.filter(e => e.zone === 'proche' && !deja.has(e.id) && !estEcheance(e) && !e.avis && e.prochaine > semaine).sort((a, b) => b.score - a.score), MAX_NOUVEAUX)
-      .sort((a, b) => a.prochaine.localeCompare(b.prochaine));
+    // 02/12/2026 (jugement de pertinence) : les sujets voisins seulement s'il reste de la place après les pertinents, et
+    // jamais seuls : un mail ne part pas pour des voisins uniquement.
+    const nouveauxDe = (l: Trie[]) => l.filter(e => e.zone === 'proche' && !deja.has(e.id) && !estEcheance(e) && !e.avis && e.prochaine > semaine).sort((a, b) => b.score - a.score);
+    const pertinents = prendre(nouveauxDe(tous.filter(e => !e.voisin)), MAX_NOUVEAUX);
+    const voisinsMail = pertinents.length ? prendre(nouveauxDe(tous.filter(e => e.voisin)), MAX_NOUVEAUX - pertinents.length) : [];
+    const parDate = (a: Trie, b: Trie) => a.prochaine.localeCompare(b.prochaine);
+    const principaux = [...pertinents.sort(parDate), ...voisinsMail.sort(parDate)];
     const ailleurs = prendre(tous.filter(e => e.zone === 'ailleurs' && !deja.has(e.id)), profil.curiosite === 2 ? 3 : profil.curiosite === 1 ? 2 : 0);
-    const echeances = prendre(tous.filter(e => estEcheance(e) && e.zone !== 'loin' && !deja.has(e.id)).sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? '')), 4);
-    if (!suivies.length && !principaux.length && !echeances.length && !ailleurs.length) {
+    const echeances = prendre(tous.filter(e => estEcheance(e) && e.zone !== 'loin' && !deja.has(e.id)).sort((a, b) => Number(!!a.voisin) - Number(!!b.voisin) || (a.date_limite ?? '').localeCompare(b.date_limite ?? '')), 4);
+    if (!suivies.length && !pertinents.length && !echeances.some(e => !e.voisin) && !ailleurs.length) {
       // Rien de neuf : pas de mail, mais le passage est noté (sans envoye_le) pour que le rattrapage ne l'écrive pas plus tard.
       if (!essai && !sansEnvoi) await c.query(`insert into envois (user_id, semaine, evenements) values ($1,$2,'{}') on conflict (user_id, semaine) do nothing`, [id, semaine]);
       continue;

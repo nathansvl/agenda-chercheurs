@@ -1,5 +1,10 @@
 {
   "agenda.voisins": "Neighbouring topics",
   "agenda.trouve.voisin": "Neighbouring topic: {raison}",
-  "fiche.voisin_marque": "Neighbouring topic"
+  "fiche.voisin_marque": "Neighbouring topic",
+  "agenda.voisins_intro": "Close to your topics, without being at their core.",
+  "agenda.voisins_plus_1": "Show the other neighbouring event",
+  "agenda.voisins_plus_n": "Show the {n} other neighbouring events",
+  "agenda.cal.legende_voisin": "In grey: a neighbouring topic.",
+  "agenda.voisin_court": "neighbouring topic"
 }

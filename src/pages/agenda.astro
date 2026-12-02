@@ -9,7 +9,7 @@ import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions } from '../lib/profil';
-import { trier, rechercher, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, jourPlus, estEcheance, dansLaListe, dansLeCalendrier, type Trie, type Donnees, type Format } from '../lib/tri';
+import { trier, rechercher, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, dansLeCalendrier, rubriquesListe, type Trie, type Donnees, type Format } from '../lib/tri';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
@@ -129,29 +129,14 @@ const base = (listeComplete ? tousEvenements : evenements).filter(e => !appelMas
 const horsSujet = (e: Trie) => listeComplete && ((!!sujetFiltre && !touche(sujetFiltre)(e)) || (!!typeFiltre && e.type !== typeFiltre));
 const toutCache = (l: Trie[]) => l.length > 0 && l.every(horsSujet);
 const proches = base.filter(e => e.zone === 'proche');
-const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e));
-// Jugement de pertinence (036) : un événement qui n'entre que par des sujets jugés « voisins » a sa rubrique, après la liste.
-const voisinsL = proches.filter(e => e.voisin && !estEcheance(e) && !suivies.includes(e));
-const principaux0 = proches.filter(e => !estEcheance(e) && !suivies.includes(e) && !e.voisin);
-// Passe 2 (choix de Nathan, 01/12/2026) : en tête, ce qui est sur place, dans le trajet, dans les 7 jours et sûr (lieu situé,
-// pas seulement une ville devinée) ; puis le reste par mois ; les appels ont leur rubrique, triée par date limite, après.
-const dans7 = jourPlus(ajd, 7);
-// Passe 3 (P3-12) : la rubrique disait « Cette semaine » et contenait le lundi suivant : elle s'appelle désormais « Dans les
-// 7 prochains jours ». Un événement du jour dont l'heure de fin est passée n'y est plus (P2 : une conférence de Lille finie) ;
-// une exposition ou un atelier de plus de 7 jours, ou déjà commencé, n'y occupe plus les premières places (P8, P9, P10) : il
-// reste dans la liste par mois. Un lieu situé par sa ville suffit (P2 : le séminaire de Rennes à 10 min manquait).
+// Rubriques de la liste : une seule définition (rubriquesListe), reprise par les mesures de pertinence.
+// 02/12/2026 (jugement de pertinence, 036) : le corps (7 prochains jours, personnes suivies, mois) ne prend que les
+// événements pertinents ; les voisins ont leur rubrique, « Sujets voisins », tout en bas, par date.
 const maintenantParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
-const enMin = (h: string) => { const m = /^(\d{1,2})[:h](\d{2})/.exec(h || ''); return m ? +m[1] * 60 + +m[2] : null; };
-// Fin connue, sinon début plus 3 heures.
-const finiAujourdhui = (e: Trie) => { if (e.prochaine !== ajd) return false; const d = enMin(e.heure_debut), f = enMin(e.heure_fin) ?? (d != null ? d + 180 : null); return f != null && f < enMin(maintenantParis)!; };
-const long = (e: Trie) => (!!e.date_fin && e.date_fin > jourPlus(e.date_debut, 6)) || (e.date_debut < ajd && e.seances.length <= 1);
-const semaine = principaux0.filter(e => !e.en_ligne && e.minutes != null && (e.minutesMax ?? e.minutes) <= profil.temps_max_min
-  && e.prochaine <= dans7 && e.lat != null && !!((e.lieu || '').trim() || (e.ville || '').trim()) && !finiAujourdhui(e) && !long(e));
-const principaux = principaux0.filter(e => !semaine.includes(e));
-const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin').sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
-// R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
-const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e));
-const sansLieu = base.filter(e => e.zone === 'sans_lieu' && !estEcheance(e));
+const [hP, mP] = maintenantParis.split(':').map(Number);
+const { semaine, suivies, principaux, echeances, ailleurs, sansLieu, voisins: voisinsL } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP);
+// Au-delà de VOISINS_VUS lignes, la rubrique des voisins se replie (bouton « Voir les N autres »).
+const VOISINS_VUS = 5;
 const loin = evenements.filter(e => e.zone === 'loin' && !appelMasque(e));
 // La case « Inclure les événements à plus de N h » reste là quel que soit le sujet ou le type choisi (T2 : elle disparaissait
 // avec un type actif) ; son nombre suit le sujet et le type, comme les autres compteurs.
@@ -617,12 +602,6 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       ))}
-      {voisinsL.length > 0 && (
-        <section class="mois section-voisins" data-section-voisins hidden={toutCache(voisinsL)}>
-          <h2>{t('agenda.voisins')}</h2>
-          <ol class="frise">{voisinsL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
-        </section>
-      )}
       <section class="mois" hidden={toutCache(ailleurs) || (!ailleurs.length && !!sujetFiltre)}>
         <h2>{t('agenda.ailleurs')}</h2>
         {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
@@ -640,6 +619,22 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
           <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
         </section>
       )}
+      {/* 02/12/2026 (jugement de pertinence) : les voisins après tout le corps de l'agenda, par date, avec la raison courte
+          du jugement sous le titre ; au-delà de VOISINS_VUS fiches visibles, la suite se déplie (sans JavaScript, tout est
+          montré). Le filtre instantané recompte les fiches visibles (public/avis.js, replierVoisins). */}
+      {voisinsL.length > 0 && (() => {
+        const vus = voisinsL.filter(e => !horsSujet(e));
+        const reste = Math.max(0, vus.length - VOISINS_VUS);
+        return (
+          <section class="mois section-voisins" data-section-voisins data-replie data-vus={VOISINS_VUS} hidden={toutCache(voisinsL)} aria-labelledby="titre-voisins">
+            <h2 id="titre-voisins">{t('agenda.voisins')}</h2>
+            <p class="intro-voisins">{t('agenda.voisins_intro')}</p>
+            <ol class="frise" id="liste-voisins">{voisinsL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} rubriqueVoisins suite={vus.indexOf(e) >= VOISINS_VUS} />)}</ol>
+            <button type="button" class="bouton discret voisins-plus" data-voisins-plus aria-controls="liste-voisins" hidden={reste === 0}
+              data-un={t('agenda.voisins_plus_1')} data-n={t('agenda.voisins_plus_n')}>{reste === 1 ? t('agenda.voisins_plus_1') : t('agenda.voisins_plus_n', { n: reste })}</button>
+          </section>
+        );
+      })()}
       {/* 30/11/2026 (Nathan : plus de « loin » que d'événements dans son agenda, déroutant) : l'onglet n'a plus de nombre, la liste finit par cette ligne. */}
       {avecLoin && loinListe.length > 0 && (
         <section class="mois section-loin" hidden={toutCache(loinListe)} data-annonce={t('agenda.loin_ajoutes', { h: dureeMax })}>
@@ -766,6 +761,15 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   </div>
 </Page>
 <style is:global>
+  /* Rubrique « Sujets voisins » (02/12/2026) : un cran sous le corps de l'agenda (titres plus petits, raison courte en gris),
+     repliée au-delà des premières fiches quand JavaScript est là. */
+  .section-voisins { margin-block-start: 32px; }
+  .intro-voisins { color: var(--gris); font-size: .875rem; margin: 0 0 8px; max-inline-size: 72ch; }
+  .evt.evt-voisin .quoi h3.titre-evt { font-size: 1.3125rem; }
+  .raison-voisin { color: var(--gris); font-size: .875rem; line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; }
+  .aa-js .section-voisins[data-replie] .evt[data-suite] { display: none; }
+  .voisins-plus { margin-block: 8px 24px; }
+  .voisins-plus[hidden] { display: none; }
   /* Invitation à installer (30/11/2026) : même encart discret que le mail de la semaine, coins carrés. */
   .installer { display: grid; grid-template-columns: 18px minmax(0, 1fr) 40px; gap: 10px; align-items: start; margin-block: 12px; padding: 12px 8px 12px 14px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
   .installer[hidden], .installer [hidden] { display: none; }

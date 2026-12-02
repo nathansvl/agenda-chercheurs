@@ -87,7 +87,7 @@
     if (v.trajet) { const t = document.createElement('span'); t.className = 'duree'; t.textContent = v.trajet; point.appendChild(t); }
     point.setAttribute('aria-label', v.nom + ', ' + nb(v.n) + (v.trajet ? ', ' + v.trajet : ''));
     const html = '<p><b>' + echapper(v.nom) + '</b>' + (v.trajet ? ' <small>(' + echapper(v.trajet) + ')</small>' : '') + '</p>'
-      + v.evts.map(e => '<p><a href="' + echapper(e.href) + '">' + echapper(e.titre) + '</a><br><small>' + echapper(e.date) + (e.visio ? ', ' + echapper(d.visio || '') : '') + '</small></p>').join('')
+      + v.evts.map(e => '<p><a href="' + echapper(e.href) + '">' + echapper(e.titre) + '</a><br><small>' + echapper(e.date) + (e.visio ? ', ' + echapper(d.visio || '') : '') + (e.voisin && d.voisin ? ', ' + echapper(d.voisin) : '') + '</small></p>').join('')
       + (v.plus ? '<p><small>' + echapper(String(d.plus || '').replace('{n}', v.plus)) + '</small></p>' : '');
     const bulle = new maplibregl.Popup({ offset: 16, maxWidth: '320px', className: 'bulle-carte' }).setHTML(html);
     const marque = new maplibregl.Marker({ element: point, anchor: 'left', offset: [-14, 0] }).setLngLat([v.lon, v.lat]).setPopup(bulle).addTo(carte);

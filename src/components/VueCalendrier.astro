@@ -66,7 +66,10 @@ const duMois = tous.map(e => {
 const longs = duMois.filter(x => estLong(x.e));
 const parJour = new Map<string, Trie[]>();
 for (const { e, j } of duMois.filter(x => !estLong(x.e))) parJour.set(j, [...(parJour.get(j) ?? []), e]);
-const evtJour = (iso: string) => tous.filter(e => !estLong(e) && aLieuLe(e, iso));
+for (const [j, l] of parJour) parJour.set(j, l.sort((a, b) => Number(!!a.voisin) - Number(!!b.voisin)));
+// 02/12/2026 (jugement de pertinence) : les voisins restent dans le calendrier, après les pertinents du jour et en gris.
+const evtJour = (iso: string) => tous.filter(e => !estLong(e) && aLieuLe(e, iso)).sort((a, b) => Number(!!a.voisin) - Number(!!b.voisin));
+const avecVoisins = duMois.some(x => x.e.voisin && x.e.zone !== 'loin');
 const prochainApres = premierUtile(plus(finMois, 1));
 // Mois vide sans rien après : on renvoie vers le prochain événement à partir d'aujourd'hui.
 const precedentAvant = prochainJour && prochainJour < debutMois ? prochainJour : undefined;
@@ -127,7 +130,7 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
                 <ul class="points" role="list">
                   {liste.map(e => (
                     <li>
-                      <a href={`#e-${e.id}`} class:list={['point', { limite: estEcheance(e), jyvais: e.avis === 'jyvais', loin: e.zone === 'loin' }]} title={e.titre} tabindex="-1">
+                      <a href={`#e-${e.id}`} class:list={['point', { limite: estEcheance(e), jyvais: e.avis === 'jyvais', loin: e.zone === 'loin', voisin: !!e.voisin && e.zone !== 'loin' }]} title={e.titre} tabindex="-1">
                         {e.avis === 'jyvais' && <span class="sr">{t('agenda.jyvais')}{t('ponct.deux_points')}</span>}
                         {estEcheance(e) ? `${t('agenda.date_limite_cal')}${t('ponct.deux_points')}` : ''}{sansPointFinal(e.titre)}
                       </a>
@@ -141,7 +144,7 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
       ))}
     </tbody>
   </table>
-  <p class="note cal-legende"><span class="cal-coche" aria-hidden="true"></span><span class="aide-survol">{t('agenda.cal.legende')}</span><span class="aide-toucher">{t('agenda.cal.legende_toucher')}</span></p>
+  <p class="note cal-legende"><span class="cal-coche" aria-hidden="true"></span><span class="aide-survol">{t('agenda.cal.legende')}</span><span class="aide-toucher">{t('agenda.cal.legende_toucher')}</span>{avecVoisins && <span class="aide-voisin">{' '}{t('agenda.cal.legende_voisin')}</span>}</p>
 
   {duMois.length > 0 && (
     <section class="cal-liste" aria-labelledby="cal-liste-titre">
@@ -155,7 +158,7 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
       {[...parJour.entries()].map(([j, liste]) => (
         <section class="mois" id={`j-${j}`} tabindex="-1">
           <h3>{dateLongue(langue, j)}</h3>
-          <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} />)}</ol>
+          <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} rubriqueVoisins={!!e.voisin && e.zone !== 'loin'} />)}</ol>
         </section>
       ))}
     </section>
