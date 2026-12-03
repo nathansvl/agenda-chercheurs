@@ -23,6 +23,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci --no-audit --no-fund
+      - name: Réveil de la base (Neon peut tarder à sortir de veille, collecte/reveil-base.mjs)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+        run: node collecte/reveil-base.mjs
       - id: compte
         run: echo "n=$(node collecte/empreintes/manquants.mjs)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
@@ -53,6 +59,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci --no-audit --no-fund
+      - name: Réveil de la base (Neon peut tarder à sortir de veille, collecte/reveil-base.mjs)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+        run: node collecte/reveil-base.mjs
       - id: compte
         run: echo "n=$(npx tsx collecte/juger-manquants.ts)" >> "$GITHUB_OUTPUT"
       - name: Jugements des combinaisons nouvelles (Haiku, API, 0,30 $ au plus)
@@ -94,6 +106,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci --no-audit --no-fund
+      - name: Réveil de la base (Neon peut tarder à sortir de veille, collecte/reveil-base.mjs)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+        run: node collecte/reveil-base.mjs
       # L'agenda est lu dans l'instantané (Blob), pas dans Neon.
       - name: Instantané de l'agenda
         env:

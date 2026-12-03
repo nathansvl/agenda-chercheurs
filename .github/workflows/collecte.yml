@@ -36,6 +36,12 @@ jobs:
           key: cache-http-${{ github.run_id }}
           restore-keys: cache-http-
       - run: npm ci
+      - name: Réveil de la base (Neon peut tarder à sortir de veille, collecte/reveil-base.mjs)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+        run: node collecte/reveil-base.mjs
       - run: pip install playwright==1.58.0 && python -m playwright install --with-deps chromium
       - run: node collecte/ids-connus.mjs ids.txt && mkdir -p cache-http && touch cache-http/doublons.txt && cat cache-http/doublons.txt >> ids.txt
       # 01/12/2026 : Calenda par son plan du site (annonces publiées ou modifiées depuis 4 jours), et plus par ses flux RSS

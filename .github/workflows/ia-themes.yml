@@ -29,6 +29,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - name: Réveil de la base (Neon peut tarder à sortir de veille, collecte/reveil-base.mjs)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+        run: node collecte/reveil-base.mjs
       - id: lot
         name: Thèmes en attente (et budget du mois)
         env:

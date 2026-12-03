@@ -22,6 +22,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: npm ci
+      - name: Réveil de la base (Neon peut tarder à sortir de veille, collecte/reveil-base.mjs)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+        run: node collecte/reveil-base.mjs
       - run: mkdir -p gtfs && curl -sL -o gtfs/gtfs.zip "https://www.data.gouv.fr/api/1/datasets/r/9ae758ec-cd7a-40cd-a890-bb3963224942"
       - run: python collecte/temps_train.py gtfs gtfs/table.json
       - run: node collecte/charger-trains.mjs gtfs/table.json
