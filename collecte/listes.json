@@ -201,7 +201,7 @@
    "expediteurs": [
     "mshpn-newsletter@groupes.renater.fr"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD018",
@@ -565,7 +565,7 @@
    "expediteurs": [
     "h-announce@networks.h-net.org"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD045",
@@ -1351,7 +1351,7 @@
    "expediteurs": [
     "h-women@networks.h-net.org"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD105",
