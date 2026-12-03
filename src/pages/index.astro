@@ -2,12 +2,13 @@
 import { lienHttp } from '../lib/agenda-ics';  // U1 (30/11/2026)
 import Page from '../layouts/Page.astro';
 import { pool } from '../lib/db';
-import { jourMois } from '../i18n';
+import { jourMois, locale } from '../i18n';
 import { CODE_MINUTES } from '../lib/code-connexion';
 import { langueDuTitre, aujourdhui, jourPlus } from '../lib/tri';
 import { langueDuTexte } from '../lib/nettoyage';
 import { instantane } from '../lib/instantane';
 import { picto } from '../lib/pictos';
+import { chiffresAccueil, plancher, type Chiffres } from '../lib/chiffres-accueil';
 const { t, user, langue } = Astro.locals;
 if (user) return Astro.redirect('/agenda');
 const envoye = Astro.url.searchParams.get('envoye');
@@ -24,7 +25,7 @@ const trop = Astro.url.searchParams.has('trop');
 // et la couverture réelle lue dans la base. Rien d'inventé : si la base ne répond pas, ces blocs ne s'affichent pas.
 type Ex = { id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; lieu: string; ville: string; intervenants: string; lien: string; gratuit: boolean | null };
 let exemples: Ex[] = [];
-let couverture: { n: number; villes: string[] } | null = null;
+let chiffres: Chiffres | null = null;
 const inst = instantane();
 // Diagnostic sans donnée personnelle : d'où vient l'agenda sur cette instance (instantané embarqué ou Neon).
 Astro.response.headers.set('X-Agenda-Source', inst ? `instantane ${inst.genere_le}` : 'neon');
@@ -67,11 +68,22 @@ if (!envoye) {
     }
     for (const e of r2) { if (choisis.length >= 2) break; if (!choisis.includes(e) && !choisis.some(c => c.type === e.type && c.ville === e.ville)) choisis.push(e); }
     exemples = choisis.slice(0, 3);
-    const n = inst ? inst.evenements.filter(e => (e.date_limite ?? e.date_fin ?? e.date_debut) >= j).length
-      : (await db.query(`select count(*)::int n from evenements where not masque and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows[0].n;
-    couverture = { n, villes: [] };
   } catch { /* la base ne répond pas : l'accueil reste utilisable sans exemple */ }
+  // L'agenda en chiffres (03/12/2026, choix C2 de Nathan) : relus au plus toutes les 6 h, repli sur l'instantané, sinon rien.
+  chiffres = await chiffresAccueil().catch(() => null);
 }
+// Nombres arrondis vers le bas (« plus de 10 000 »), au format de la langue ; horizon en mois et année de la langue.
+const fmt = new Intl.NumberFormat(locale(langue));
+// L'espace fine insécable du français (U+202F) n'est pas dessinée par la police : espace insécable ordinaire à la place.
+const nombre = (n: number) => fmt.format(n).replace(/ /g, ' ');
+const arrondi = (n: number) => { const p = plancher(n); return { n: nombre(p.n), plus: !p.exact }; };
+const quand = (chiffres ? (chiffres.horizon.mois >= 11 ? t('chiffres.fin', { annee: chiffres.horizon.annee })
+  : t('chiffres.jusqua', { mois: new Intl.DateTimeFormat(locale(langue), { month: 'long', year: 'numeric' }).format(new Date(chiffres.horizon.annee, chiffres.horizon.mois - 1, 15)) })) : '').replace(/ (\d{4})$/, ' $1');  // « fin 2027 » jamais coupé
+const blocs = chiffres ? [
+  { ...arrondi(chiffres.evenements), libelle: t('chiffres.evenements', { quand }) },
+  { ...arrondi(chiffres.pays), libelle: t('chiffres.pays') },
+  { ...arrondi(chiffres.sites), libelle: t('chiffres.sites', { listes: nombre(chiffres.listes) }) },
+] : [];
 ---
 <Page>
   {envoye ? (
@@ -113,6 +125,9 @@ if (!envoye) {
       {/* Accueil simplifié le 29/11/2026 (demande de Nathan : moins de texte, donner envie, guider vers les premiers réglages). */}
       <h1>{t('accueil.titre')}</h1>
       <p class="chapeau">{t('accueil2.chapeau')}</p>
+      {/* Téléphone (03/12/2026, H5) : sous 640 px, les étapes passent sous le formulaire pour que « Commencer » tienne
+          dans le premier écran (375 x 548). Ordinateur inchangé. */}
+      <div class="accueil-ordre">
       <ol class="etapes-accueil" role="list" aria-label={t('accueil2.etapes_titre')}>
         {[1, 2, 3].map(n => (
           <li><span class="etape-n" aria-hidden="true">{n}</span><Fragment set:html={picto((['sujet', 'trajet', 'abonner_cal'] as const)[n - 1], 'etape-picto')} /><span><strong>{t(`accueil2.etape${n}`)}</strong> {t(`accueil2.etape${n}_detail`)}</span></li>
@@ -130,6 +145,16 @@ if (!envoye) {
         </div>
         <p class="aide" id="aide-email">{t('connexion.aide')}</p>
       </form>
+
+      {blocs.length > 0 && (
+        <section class="chiffres-accueil" aria-label={t('chiffres.titre')} data-chiffres={JSON.stringify({ evenements: chiffres!.evenements, pays: chiffres!.pays, sites: chiffres!.sites, listes: chiffres!.listes, horizon: chiffres!.horizon })}>
+          <dl>
+            {blocs.map(b => <div><dt>{b.libelle}</dt><dd>{b.plus && <span class="chiffre-plus">{t('chiffres.plus_de')} </span>}{b.n}</dd></div>)}
+          </dl>
+          <p class="chiffres-lien"><a href="/sources">{t('accueil.couverture_lien')}</a></p>
+        </section>
+      )}
+      </div>
 
       {exemples.length > 0 && (
         <section class="apercu" aria-labelledby="apercu-titre">
@@ -154,9 +179,6 @@ if (!envoye) {
         </section>
       )}
 
-      {couverture && (
-        <p class="couverture">{t('accueil2.couverture', { n: couverture.n })} <a href="/sources">{t('accueil.couverture_lien')}</a></p>
-      )}
     </>
   )}
 </Page>
@@ -202,7 +224,31 @@ if (!envoye) {
   .ligne-accueil input { flex: 1 1 240px; }
   .ligne-accueil .bouton { margin: 0; }
   .apercu { margin-block-start: 48px; }
-  .couverture { margin-block-start: 24px; color: var(--gris); font-size: .9375rem; }
+  /* L'agenda en chiffres (03/12/2026, C2) : trois chiffres en gras sous le formulaire, ferrés à gauche, un filet au-dessus,
+     ni cadre ni carte ni couleur (la seule couleur vive reste celle du bouton). */
+  .chiffres-accueil { margin-block-start: 40px; padding-block-start: 20px; border-block-start: 1px solid var(--filet); max-inline-size: 620px; }
+  .chiffres-accueil dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 8px 40px; margin: 0; }
+  .chiffres-accueil dl > div { display: flex; flex-direction: column; gap: 6px; }
+  .chiffres-accueil dd { order: -1; margin: 0; font: 700 max(var(--c-1), 1.875rem)/1 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chiffres-accueil dt { color: var(--gris); font-size: var(--c-4); max-inline-size: 16em; }
+  .chiffre-plus { font: 400 var(--c-4)/1 var(--sans); letter-spacing: 0; color: var(--gris); }
+  .chiffres-lien { margin-block: 16px 0; font-size: var(--c-4); }
+  @media (max-width: 640px) {
+    .chiffres-accueil dl { grid-template-columns: 1fr 1fr; gap: 16px 24px; }
+    .chiffres-accueil dl > div:last-child { grid-column: 1 / -1; }
+    /* Les étapes sous le formulaire, puis les chiffres ; même rythme de 28 px entre les blocs. */
+    .accueil-ordre { display: flex; flex-direction: column; }
+    .accueil-ordre > * { margin-block: 0; }
+    .accueil-ordre > .form-accueil { margin-block-start: 24px; }
+    .accueil-ordre > .etapes-accueil { order: 1; margin-block-start: 28px; }
+    .accueil-ordre > .chiffres-accueil { order: 2; margin-block-start: 32px; }
+    /* Titre réduit et resserré, champ et bouton sur une seule ligne : « Commencer » à 375 x 548 dans le premier écran. */
+    h1 { font-size: clamp(1.75rem, 8.6vw, 2.25rem); margin-block: 20px 12px; }
+    .form-accueil .champ { margin-block-start: 0; }
+    .ligne-accueil { flex-wrap: nowrap; }
+    .ligne-accueil input { flex: 1 1 0; min-inline-size: 0; }
+    .ligne-accueil .bouton { flex: none; padding-inline: 16px; }
+  }
   /* Écran du code (30/11/2026) : c'est désormais l'écran principal, plus un encart sous un trait. Angles droits. */
   .code-connexion { margin-block-start: 24px; padding: 0; border: 0; max-inline-size: 520px; }
   .code-connexion .code-ligne { margin-block-start: 8px; }
