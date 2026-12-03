@@ -5,10 +5,16 @@ const email = process.argv[2]; const id = 'essai-' + Buffer.from(email).toString
 const url = r => `postgresql://${r}:${encodeURIComponent(process.env[r.toUpperCase() + '_MDP'])}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`;
 const a = new pg.Client({ connectionString: url('role_auth') }); const p = new pg.Client({ connectionString: url('role_app') });
 await a.connect(); await p.connect();
-await p.query('begin'); await p.query("select set_config('app.user_id',$1,true)", [id]);
-for (const t of ['avis', 'gouts', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) await p.query(`delete from ${t} where user_id = $1`, [id]);
-await p.query('commit');
-await a.query('delete from "user" where id = $1', [id]);
+// 03/12/2026 : un test qui se connecte avec cette adresse alors que le compte n'existe pas (suite en parallèle) crée un
+// compte au nom de l'adresse, avec un autre identifiant : l'insertion plus bas échouait alors (user_email_key) et le test
+// suivant tombait sur un compte sans profil, renvoyé à l'accueil. On efface aussi tout compte qui porte l'adresse.
+const ids = [...new Set([id, ...(await a.query('select id from "user" where lower(email) = lower($1)', [email])).rows.map(r => r.id)])];
+for (const uid of ids) {
+  await p.query('begin'); await p.query("select set_config('app.user_id',$1,true)", [uid]);
+  for (const t of ['avis', 'gouts', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) await p.query(`delete from ${t} where user_id = $1`, [uid]);
+  await p.query('commit');
+  await a.query('delete from "user" where id = $1', [uid]);
+}
 if (!process.argv.includes('--supprimer')) {
   await a.query(`insert into "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") values ($1, '', $2, true, now(), now())`, [id, email]);
   await p.query('begin'); await p.query("select set_config('app.user_id',$1,true)", [id]);

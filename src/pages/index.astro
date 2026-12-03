@@ -195,6 +195,11 @@ const blocs = chiffres ? [
     champ.maxLength = 6;
     champ.addEventListener('paste', e => { const x = e.clipboardData?.getData('text'); if (x) { e.preventDefault(); garder(x); envoyer(); } });
     champ.addEventListener('input', () => { garder(champ.value); envoyer(); });
+    // 03/12/2026 : un code tapé ou proposé par le clavier AVANT le chargement de ce script (réseau lent, page lourde) ne
+    // déclenchait aucun « input » : il restait dans le champ sans partir. On relit donc le champ dès que le script démarre.
+    // Pas après un retour arrière : le navigateur peut y remettre un ancien code déjà servi.
+    const retourArriere = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward';
+    if (champ.value && !retourArriere) { garder(champ.value); envoyer(); }
     // P6-15 (passe 6, 02/12/2026) : deux testeurs sur dix voyaient leur premier code refusé « déjà servi ». Le code tapé partait
     // seul au 6e chiffre, puis Entrée ou « Me connecter » le renvoyait aussitôt : la seconde soumission annulait la première
     // dans le navigateur, alors que le serveur avait déjà consommé le code, et elle trouvait le code effacé. Une seule
