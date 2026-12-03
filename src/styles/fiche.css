@@ -382,3 +382,8 @@ body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: n
 /* P9-16 (passe 9) : le titre déplie la fiche (D4), mais rien ne le montrait : main et soulignement au survol, comme un lien. */
 .js #resultats .evt [data-deplier-titre] { cursor: pointer; }
 @media (hover: hover) { .js #resultats .evt [data-deplier-titre]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; } }
+
+/* Détail chargé au clic (03/12/2026) : « Chargement du détail… » s'il tarde plus de 150 ms, erreur avec « Réessayer ». */
+.evt .fiche-attente { margin-block: 6px 0; font-size: var(--c-4); color: var(--gris); }
+.evt .fiche-attente.erreur { color: var(--erreur); }
+.evt .fiche-attente .lien-bouton { margin-inline-start: 4px; }

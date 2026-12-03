@@ -23,6 +23,9 @@ import { rechercher, suggererRecherche, prechaufferRecherche, type TrieRecherche
 import { waitUntil } from '@vercel/functions';
 import { estNomPersonne } from '../lib/nom-personne';
 import { cleVilleEvt } from '../lib/villes';
+import { avecRaisonsRecherche } from '../lib/raisons-recherche';
+import { createHash } from 'node:crypto';
+import { retenirFiches } from '../lib/fiche-memo';
 import { picto } from '../lib/pictos';
 
 const { t, user, langue } = Astro.locals;
@@ -105,22 +108,8 @@ const tousEvenements1 = tousEvenements0.filter(e => !horsDAtteinte(e, ajd, hP * 
 // (« histoire de la domestication » par « domestication ») n'avait aucune raison pour ce sujet : sa pastille restait à 0
 // alors qu'il était dans la liste. Il reçoit la raison du sujet qui le trouve, avec la même recherche (sujetsRecherche) :
 // la pastille, le filtre par sujet et l'étiquette jaune disent alors la même chose que la liste. Copie, jamais l'objet trié.
-const ajoutsRecherche = new Map<string, Raison[]>();
-if (donnees && profil.mots.length) {
-  const sansRaison = new Map(tousEvenements1.filter(e => e.raisons.length === 0 && (e.choix || e.nonRetenu)).map(e => [e.id, e]));
-  if (sansRaison.size) for (const mot of profil.mots) {
-    const total = rechercher(donnees, profil, mot, {}, 200);
-    for (const req of sujetsRecherche(mot, profil.discipline, total.length)) {
-      for (const x of req === mot ? total : rechercher(donnees, profil, req, {}, 200)) {
-        const e = sansRaison.get(x.id);
-        if (!e || (ajoutsRecherche.get(e.id) ?? []).some(r => r.libelle === mot)) continue;
-        const dansTitre = (' ' + normaliser(e.titre) + ' ').includes(' ' + normaliser(req) + ' ');
-        ajoutsRecherche.set(e.id, [...(ajoutsRecherche.get(e.id) ?? []), { genre: 'mot', libelle: mot, terme: req, ou: dansTitre ? 'titre' : 'resume' }]);
-      }
-    }
-  }
-}
-const tousEvenements = ajoutsRecherche.size ? tousEvenements1.map(e => ajoutsRecherche.has(e.id) ? { ...e, raisons: [...e.raisons, ...ajoutsRecherche.get(e.id)!] } : e) : tousEvenements1;
+// Sortie dans src/lib/raisons-recherche.ts (03/12/2026) : le détail chargé au clic (api/fiche) refait le même calcul.
+const tousEvenements = donnees ? avecRaisonsRecherche(donnees, profil, tousEvenements1) : tousEvenements1;
 // P7-01 (passe 7, 02/12/2026) : le classement par profil part tout de suite (fin de l'accueil, profil modifié) au lieu
 // d'attendre la tâche ; pendant qu'il se prépare, la liste garde l'ancien classement (ou A2 au premier) et le dit.
 const etatCl = infoTri.classement;
@@ -288,6 +277,14 @@ const sectionLoin = coeur.length > 0 || nLoin > 0 || avecLoin;
 // de l'agenda sans explication (Daston à Munich, 40 000 px plus bas pour P3). Le lien porte ?e=<id> : un événement qui n'est
 // pas dans la liste affichée vient en tête, dans « Depuis ton mail » ; un événement passé le dit. focus.js le déplie.
 const cibleId = (Astro.url.searchParams.get('e') ?? '').slice(0, 200);
+// Détail des fiches chargé au clic (03/12/2026, page de 1,1 Mo) : les fiches de l'agenda arrivent fermées, sans leurs volets
+// ni leurs menus de calendrier, que public/interactions.js va chercher dans /api/fiche/<id> (préchargés au survol). La fiche
+// visée par un lien du mail (?e=) arrive complète, pour s'ouvrir dépliée sans attendre.
+// FICHE_LEGERE=off (Vercel) revient aux fiches complètes ; ?fiche_complete en développement sert aux comparaisons au pixel.
+(Astro.locals as any).ficheLegere = process.env.FICHE_LEGERE !== 'off' && !(import.meta.env.DEV && Astro.url.searchParams.has('fiche_complete'));
+(Astro.locals as any).ficheComplete = cibleId;
+// Version du détail (adresse de /api/fiche, mise en cache privé) : change avec ce qui entre dans le détail d'une fiche.
+const versionFiche = createHash('sha1').update(JSON.stringify([langue, profil.suivies, profil.depart_lat, profil.depart_lon, profil.depart_libelle, profil.temps_max_min, profil.mots, profil.discipline, (profil as any).labos ?? null])).digest('hex').slice(0, 10);
 const rendus = new Set([...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu, ...laboL,
   ...coeur, ...(avecLoin ? loinListe : []), ...coteTous].map(e => e.id));
 let cible: Trie | null = null, cibleAbsente = false;
@@ -296,6 +293,11 @@ if (cibleId && vue === 'liste' && !q && !rendus.has(cibleId)) {
   const trie = tousEvenements.find(e => e.id === cibleId) ?? (brut && donnees ? trieBrut(donnees, profil, brut) : null);
   if (trie && !horsDAtteinte(trie, ajd, hP * 60 + mP) && (trie.prochaine >= ajd || (trie.date_fin ?? '') >= ajd)) cible = trie; else cibleAbsente = true;
 }
+// Les fiches de cette page, gardées en mémoire de l'instance pour /api/fiche (src/lib/fiche-memo.ts) : le détail reprend
+// l'objet exact de la liste sans relire la base. Les listes affichées d'abord (leurs copies portent les marques de rubrique).
+if ((Astro.locals as any).ficheLegere) retenirFiches(user.id, versionFiche,
+  [choixCoeur, semaine, suivies, principaux, ailleurs, echeances, sansLieu, laboL, coeur, loinListe, coteTous, trouves, mesEnregistres, mesMasques, tousEvenements] as Trie[][],
+  { suivies: profil.suivies, tempsMax: profil.temps_max_min, depart: (Astro.locals as any).depart, departLibelle: profil.depart_libelle });
 
 // Recherche complémentaire (019) : un sujet qui trouve moins de 3 événements (liste et « plus loin » comptés), et le domaine
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
@@ -797,7 +799,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     {[0, 1, 2, 3, 4].map(i => <li class="sq-evt"><div class="quand"><span class="sq sq-jour"></span><span class="sq sq-mois"></span></div>
       <div class="quoi"><span class="sq sq-type"></span><span class="sq sq-titre"></span><span class:list={['sq sq-titre', 'court', { tres: i % 2 }]}></span><span class="sq sq-puces"></span><span class="sq sq-actions"></span></div></li>)}
   </ol></section><p class="sr" role="status">{t('recherche.en_cours')}</p></template>
-  <div id="resultats" data-maj="resultats" data-disposition={disposition}>
+  <div id="resultats" data-maj="resultats" data-disposition={disposition} data-fiche-v={versionFiche}>
 
   {profil.mots.length === 0 && profil.suivies.length === 0 && <p class="message">{t('agenda.profil_vide')} <a href="/reglages">{t('nav.reglages')}</a></p>}
 
@@ -1007,7 +1009,8 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   <script is:inline src="/lieu.js" defer></script>
   <script is:inline src="/colonne.js" defer></script>
   <script is:inline src="/interactions.js" defer data-langue={langue} data-annuler={t('lot.annuler')} data-plus-suivi={t('lot.plus_suivi')} data-de-nouveau-suivi={t('lot.de_nouveau_suivi')}
-    data-moins-barre={t('lot.moins_barre')} data-annonce-plus={t('lot.annonce_plus')} data-annonce-plus-retire={t('lot.annonce_plus_retire')} data-journee={t('lot.journee')}></script>
+    data-moins-barre={t('lot.moins_barre')} data-annonce-plus={t('lot.annonce_plus')} data-annonce-plus-retire={t('lot.annonce_plus_retire')} data-journee={t('lot.journee')}
+    data-detail-chargement={t('detail.chargement')} data-detail-erreur={t('detail.erreur')} data-detail-reessayer={t('detail.reessayer')}></script>
 
   {/* Le panneau (L2 sur ordinateur, tiroir L6 sur téléphone et tablette) : tout ce qui n'est pas la liste ni le geste le plus fréquent. */}
   <Fragment slot="panneau">

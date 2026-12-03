@@ -35,13 +35,93 @@
     const fin = () => { v.style.overflow = ''; };
     return a.finished.then(fin, fin);
   }
-  function basculer(li, ouvrir, sansAnim) {
-    const b = li.querySelector('[data-deplier]');
+  // Détail chargé au clic (03/12/2026) : sur l'agenda, une fiche arrive fermée sans le contenu de ses volets ni de ses
+  // menus de calendrier (data-detail="attente"). Il vient de /api/fiche/<id>, le même composant rendu complet par le serveur,
+  // préchargé au survol, au focus ou au toucher de la fiche ; au clic, « Chargement… » s'il tarde, une erreur claire s'il échoue.
+  const enAttente = (li) => !!li && li.dataset.detail === 'attente';
+  const detailsFetch = new Map();   // adresse -> promesse du texte, le temps de la page (le navigateur garde aussi sa copie)
+  let versionSuivis = 0;            // suivre ou ne plus suivre une personne change le détail des fiches pas encore chargées
+  function adresseDetail(li) {
+    const v = (document.querySelector('[data-fiche-v]') || {}).dataset || {};
+    return '/api/fiche/' + encodeURIComponent(li.id.slice(2)) + '?l=' + encodeURIComponent(S.langue || document.documentElement.lang || '')
+      + '&v=' + encodeURIComponent(v.ficheV || '') + (versionSuivis ? '&s=' + versionSuivis : '');
+  }
+  function prechargerDetail(li) {
+    if (!enAttente(li)) return null;
+    const u = adresseDetail(li);
+    if (!detailsFetch.has(u)) {
+      const p = fetch(u, { credentials: 'same-origin', headers: { accept: 'text/html' } })
+        .then((r) => { if (!r.ok) throw new Error('statut ' + r.status); return r.text(); });
+      p.catch(() => detailsFetch.delete(u));
+      detailsFetch.set(u, p);
+    }
+    return detailsFetch.get(u);
+  }
+  function messageDetail(li, etat) {
+    let m = li.querySelector(':scope > .quoi > .fiche-attente');
+    if (!etat) { if (m) m.remove(); return; }
+    if (!m) {
+      m = document.createElement('p'); m.className = 'fiche-attente'; m.setAttribute('role', 'status');
+      const avant = li.querySelector(':scope > .quoi > .puces') || li.querySelector(':scope > .quoi > .titre-evt');
+      if (avant) avant.after(m); else li.querySelector('.quoi').appendChild(m);
+    }
+    m.textContent = etat === 'erreur' ? (S.detailErreur || '') + ' ' : (S.detailChargement || '');
+    m.classList.toggle('erreur', etat === 'erreur');
+    if (etat === 'erreur') {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'lien-bouton'; b.dataset.ficheReessayer = '';
+      b.textContent = S.detailReessayer || ''; m.appendChild(b);
+    }
+  }
+  function remplirDetail(li, html) {
+    const tpl = document.createElement('template'); tpl.innerHTML = html;
+    const src = tpl.content.querySelector('li.evt');
+    if (!src) throw new Error('fiche absente');
+    for (const v of li.querySelectorAll('.volet[id]')) { const x = src.querySelector('#' + CSS.escape(v.id)); if (x) v.innerHTML = x.innerHTML; }
+    const menus = li.querySelectorAll('.ajout-evt-menu'), venus = src.querySelectorAll('.ajout-evt-menu');
+    menus.forEach((m, i) => { if (venus[i]) m.innerHTML = venus[i].innerHTML; });
+    // Le retour des formulaires (suivre une personne) est celui de la page, comme les autres formulaires de la fiche.
+    const r = li.querySelector('form.avis input[name="retour"]');
+    if (r) li.querySelectorAll('.volet input[name="retour"]').forEach((i) => { i.value = r.value; });
+    delete li.dataset.detail;
+    messageDetail(li, null);
+  }
+  function chargerDetail(li) {
+    if (!enAttente(li)) return Promise.resolve(true);
+    if (li._detail) return li._detail;
+    const lent = setTimeout(() => messageDetail(li, 'chargement'), 150);
+    li._detail = prechargerDetail(li).then((html) => { clearTimeout(lent); remplirDetail(li, html); li._detail = null; return true; })
+      .catch(() => { clearTimeout(lent); li._detail = null; messageDetail(li, 'erreur'); return false; });
+    return li._detail;
+  }
+  window.AuxFiche = { charger: chargerDetail, precharger: prechargerDetail, enAttente };
+  // Préchargement : survol de la fiche à la souris, focus au clavier, premier contact du doigt.
+  const prechargerDepuis = (ev) => {
+    const li = ev.target && ev.target.closest ? ev.target.closest('#resultats .evt[data-detail="attente"]') : null;
+    if (li && !li.closest('.squelettes')) { const p = prechargerDetail(li); if (p) p.catch(() => {}); }
+  };
+  document.addEventListener('pointerover', prechargerDepuis, { passive: true });
+  document.addEventListener('pointerdown', prechargerDepuis, { passive: true, capture: true });
+  document.addEventListener('focusin', prechargerDepuis);
+  document.addEventListener('submit', (ev) => { if (ev.target.closest && ev.target.closest('form[data-suivre]')) { versionSuivis++; detailsFetch.clear(); } }, true);
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('[data-fiche-reessayer]');
     if (!b) return;
-    if (ouvrir === undefined) ouvrir = b.getAttribute('aria-expanded') !== 'true';
-    b.setAttribute('aria-expanded', String(ouvrir));
-    li.querySelectorAll('button.puce').forEach((p) => p.setAttribute('aria-expanded', String(ouvrir)));
-    li.classList.toggle('deplie', ouvrir);
+    const li = b.closest('.evt');
+    messageDetail(li, 'chargement');
+    basculer(li, true).then(() => { if (!enAttente(li)) { const d = li.querySelector('[data-deplier]'); if (d) d.focus({ preventScroll: true }); } });
+  });
+  // Un menu de calendrier ouvert avant le détail : « Chargement… » dans le menu, rempli dès que le détail arrive.
+  document.addEventListener('toggle', (ev) => {
+    const d = ev.target;
+    if (!d.matches || !d.matches('details.ajout-evt') || !d.open) return;
+    const li = d.closest('.evt');
+    if (!enAttente(li)) return;
+    const m = d.querySelector('.ajout-evt-menu');
+    if (m && !m.children.length) { const x = document.createElement('li'); x.className = 'ajout-evt-note'; x.setAttribute('role', 'status'); x.textContent = S.detailChargement || ''; m.appendChild(x); }
+    chargerDetail(li).then((ok) => { if (!ok && m) { m.innerHTML = ''; const x = document.createElement('li'); x.className = 'ajout-evt-note'; x.textContent = S.detailErreur || ''; m.appendChild(x); } });
+  }, true);
+
+  function appliquer(li, ouvrir, sansAnim) {
     const anim = !sansAnim && !reduit();
     for (const v of volets(li)) {
       v.getAnimations().forEach((a) => a.cancel());
@@ -55,6 +135,20 @@
         else v.classList.remove('ouvert');
       }
     }
+  }
+  function basculer(li, ouvrir, sansAnim) {
+    const b = li.querySelector('[data-deplier]');
+    if (!b) return Promise.resolve();
+    if (ouvrir === undefined) ouvrir = b.getAttribute('aria-expanded') !== 'true';
+    const poser = (oui) => { b.setAttribute('aria-expanded', String(oui)); li.querySelectorAll('button.puce').forEach((p) => p.setAttribute('aria-expanded', String(oui))); li.classList.toggle('deplie', oui); };
+    poser(ouvrir);
+    if (!ouvrir || !enAttente(li)) { appliquer(li, ouvrir, sansAnim); return Promise.resolve(); }
+    // Détail pas encore là : l'état « ouvert » est posé tout de suite (« Replier »), les volets s'ouvrent à son arrivée ;
+    // en cas d'échec la fiche se referme et le message d'erreur reste, avec « Réessayer ».
+    return chargerDetail(li).then((ok) => {
+      if (!ok) { poser(false); return; }
+      if (b.getAttribute('aria-expanded') === 'true') appliquer(li, true, sansAnim);
+    });
   }
   window.AuxDeplier = basculer;
   // Survol de la fiche : seuls « Détails » et le groupe d'icônes changent (classe posée sur eux, pas sur la fiche).
@@ -469,14 +563,16 @@
     if (!place || place.url !== location.pathname + location.search) return;
     const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
     if (nav.type !== 'back_forward') return;
-    for (const id of place.ouverts || []) { const e = document.getElementById(id); if (e) basculer(e, true, true); }
+    const attentes = [];
+    for (const id of place.ouverts || []) { const e = document.getElementById(id); if (e) attentes.push(basculer(e, true, true)); }
     const a = place.ancre && document.getElementById(place.ancre);
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    requestAnimationFrame(() => {
+    // Les fiches rouvertes reçoivent leur détail (cache du navigateur) avant que la page soit replacée.
+    Promise.all(attentes).then(() => requestAnimationFrame(() => {
       if (a) scrollTo({ top: scrollY + a.getBoundingClientRect().top - place.dy, behavior: 'instant' });
       else scrollTo({ top: place.y, behavior: 'instant' });
       suivreDefilement();
-    });
+    }));
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', revenir); else revenir();
   addEventListener('pageshow', (ev) => { if (ev.persisted) suivreDefilement(); });

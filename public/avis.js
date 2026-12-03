@@ -974,7 +974,11 @@ document.addEventListener('click', function (ev) {
   if (!b) return;
   var ouvrir = b.getAttribute('aria-expanded') !== 'true';
   b.setAttribute('aria-expanded', String(ouvrir));
-  (b.getAttribute('aria-controls') || '').split(' ').forEach(function (id) { var v = id && document.getElementById(id); if (v) v.classList.toggle('ouvert', ouvrir && v.textContent.trim() !== ''); });  // 30/11/2026 : une rubrique vide ne s'ouvre pas (plus de bande grise vide)
+  var poser = function () { (b.getAttribute('aria-controls') || '').split(' ').forEach(function (id) { var v = id && document.getElementById(id); if (v) v.classList.toggle('ouvert', b.getAttribute('aria-expanded') === 'true' && v.textContent.trim() !== ''); }); };  // 30/11/2026 : une rubrique vide ne s'ouvre pas (plus de bande grise vide)
+  // 03/12/2026 : le détail d'une fiche de l'agenda se charge au premier dépliage (public/interactions.js, window.AuxFiche).
+  var li = b.closest('.evt'), F = window.AuxFiche;
+  if (ouvrir && F && F.enAttente(li)) F.charger(li).then(function (ok) { if (!ok) b.setAttribute('aria-expanded', 'false'); poser(); });
+  else poser();
 });
 
 // Filtres repliés sur téléphone (30/11/2026).

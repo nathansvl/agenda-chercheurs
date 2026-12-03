@@ -252,11 +252,16 @@ const urgent = inscription && joursAvant >= 0 && joursAvant < 7;
 // D2 + D4 (02/12/2026, choix de Nathan) : un vrai bouton « Détails » / « Replier » en haut à droite, sur la ligne du type ;
 // le titre et toute la fiche (hors boutons et liens) se touchent aussi (public/interactions.js).
 const volets = [vid('pourquoi'), vid('lieu'), vid('acces'), vid('qui'), vid('resume'), vid('liens')].join(' ');
+// Détail chargé au clic (03/12/2026, page de l'agenda de 1,1 Mo pour 91 fiches) : sur l'agenda, la fiche fermée arrive
+// sans le contenu de ses volets ni de ses menus de calendrier (rien de cela ne se voit fiche fermée). public/interactions.js
+// les va chercher dans /api/fiche/<id>, qui rend ce même composant complet, préchargé au survol ou au focus de la fiche.
+const leger = !!(Astro.locals as any).ficheLegere && (Astro.locals as any).ficheComplete !== e.id;
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
 ---
 <li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-zone={e.zone} data-visio={e.en_ligne || e.visio === true ? '' : undefined} data-min={e.minutesMax ?? e.minutes ?? undefined} data-date={appel && e.date_limite ? e.date_limite : e.prochaine} data-choix={e.choix ? e.choix.rang : undefined} data-ville={cleVilleEvt(e) || undefined} data-suite={suite ? '' : undefined}
   data-jour={quand} data-appel={appel && e.date_limite ? '1' : undefined} data-loin={e.zone === 'loin' ? '1' : undefined}
   data-format={e.en_ligne ? 'visio' : e.visio === true ? 'les_deux' : 'sur_place'}
+  data-detail={leger ? 'attente' : undefined}
   data-interets={e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|')}>
   <div class="quand">
     {/* Recommandation du test d'affichage : la date est lue en entier, les chiffres d'affiche ne sont pas lus un à un. */}
@@ -295,12 +300,12 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         </form>
         <details class="ajout-evt outil-cal">
           <summary class="outil" role="button" aria-expanded="false" aria-haspopup="true" aria-label={appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')} data-bulle={appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}><Fragment set:html={picto('ajouter_cal')} /></summary>
-          <ul class="ajout-evt-menu" role="list">
+          <ul class="ajout-evt-menu" role="list">{!leger && <>
             {seancesCal && <li class="ajout-evt-note">{t('fiche.ajout_seances', { n: futures.length })}</li>}
             <li><a href={lienGoogle} target="_blank" rel="noopener">{t('service.google_agenda')}</a></li>
             <li><a href={lienOutlook} target="_blank" rel="noopener">Outlook</a></li>
             <li><a href={lienIcs} type="text/calendar">{t('fiche.ajouter_ics')}</a></li>
-          </ul>
+          </>}</ul>
         </details>
         {lien && <button type="button" class="outil outil-lien" tabindex="-1" data-copier-lien={lien} aria-label={t('lot.copier_label')} data-bulle={t('lot.copier')} data-copie={t('lot.copie')}><Fragment set:html={picto('lien')} /></button>}
       </div>
@@ -322,7 +327,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     {/* Classement par Opus (02/12/2026) : sa ligne « pourquoi pour toi », écrite à partir du titre, des intervenants et de
         la description seulement (contrôlé dans l'essai A1 : 26 raisons fondées sur 30). Elle remplace la raison courte. */}
     {e.choix?.pourquoi ? <p class="pourquoi-toi"><b>{t('fiche.pourquoi_toi')}</b> {e.choix.pourquoi}</p> : raisonVoisin && <p class="raison-voisin">{raisonVoisin}</p>}
-    <div class="volet" id={vid('lieu')}>
+    <div class="volet" id={vid('lieu')}>{!leger && <>
     <ul class="meta" role="list">
       {heure && <li class="heure-m">{heure}</li>}
       {/* P4-16 (passe 4, 02/12/2026) : « En ligne » portait l'icône de lieu ; il prend celle de la visio. */}
@@ -352,15 +357,15 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         </details>
       </div>
     )}
-    </div>
-    <div class="volet" id={vid('acces')}>
+    </>}</div>
+    <div class="volet" id={vid('acces')}>{!leger && <>
     {(prix || visio || jauge) && <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
       {prix && <li class:list={{ 'acces-long': prix.length > 40 }}>{prix}</li>}
       {visio && <li><Fragment set:html={picto('visio')} />{visio}</li>}
       {jauge && <li>{jauge}</li>}
     </ul>}
-    </div>
-    <div class="volet" id={vid('qui')}>
+    </>}</div>
+    <div class="volet" id={vid('qui')}>{!leger && <>
     {e.intervenants && (aDesNoms ? (
       <form class="qui" method="post" action="/api/suivre" data-suivre>
         <input type="hidden" name="retour" value={retour}><Fragment set:html={picto('intervenants', 'ico-qui')} />
@@ -370,8 +375,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         ) : casseNom(m.texte))}</span>)}
       </form>
     ) : <p class="qui"><Fragment set:html={picto('intervenants', 'ico-qui')} />{enLignes ? segmentsQui.map(s => <span class="ligne-qui en-ligne">{casseNom(s)}</span>) : casseNom(e.intervenants)}</p>)}
-    </div>
-    <div class="volet" id={vid('resume')}>
+    </>}</div>
+    <div class="volet" id={vid('resume')}>{!leger && <>
     {resume && (resumeSuite ? (
       <div class="resume-pli">
         <p class="resume">{resumeDebut}<span aria-hidden="true">…</span></p>
@@ -381,8 +386,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         </details>
       </div>
     ) : <p class="resume">{resume}</p>)}
-    </div>
-    <div class="volet" id={vid('pourquoi')}>
+    </>}</div>
+    <div class="volet" id={vid('pourquoi')}>{!leger && <>
     {/* L6 (panel UX) : le sujet ou la personne de l'étiquette jaune n'est pas répété ; restent les autres et la provenance. */}
     {rLabo && <p class="pourquoi">{t('p9.de_ton_labo', { labo: rLabo.libelle })}</p>}
     {persAutres.length > 0 && <p class="pourquoi">{t('agenda.personne')} {persAutres.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
@@ -390,7 +395,7 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
     {/* Passe 3 (P3-16) : une même phrase (« Proche de ce sujet par le sens… ») n'est écrite qu'une fois. */}
     {lignesTrouve.map(x => <p class="pourquoi trouve">{x}</p>)}
     {pont && <p class="pourquoi"><Fragment set:html={picto('pont', 'ico-texte')} />{t('agenda.pont', { discipline: nomDiscipline(t, pont.discipline!) })} {t('agenda.pont_detail').split(/(\{source\}|\{equivalent\})/).map(x => x === '{source}' ? <mark>{pont.source}</mark> : x === '{equivalent}' ? <mark>{pont.libelle}</mark> : x)}</p>}
-    </div>
+    </>}</div>
     <form class="avis" method="post" action="/api/avis" data-avis aria-labelledby={idTitre} data-avis-avant={e.avis ?? ''}>
       <input type="hidden" name="evenement" value={e.id}>
       <input type="hidden" name="retour" value={retour}>
@@ -398,26 +403,28 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
       {/* Au téléphone, le calendrier garde sa place nommée dans la rangée (l'icône de la tête de fiche y est cachée). */}
       <details class="ajout-evt ajout-tel">
         <summary class="bouton-avis" role="button" aria-expanded="false" aria-haspopup="true"><Fragment set:html={picto('ajouter_cal')} /><span class="libelle-avis"><span class="long">{appel ? t('fiche.ajouter_limite') : t('fiche.ajouter_agenda')}</span><span class="court" aria-hidden="true">{t('fiche.ajouter_court')}</span></span></summary>
-        <ul class="ajout-evt-menu" role="list">
+        <ul class="ajout-evt-menu" role="list">{!leger && <>
           {seancesCal && <li class="ajout-evt-note">{t('fiche.ajout_seances', { n: futures.length })}</li>}
           <li><a href={lienGoogle} target="_blank" rel="noopener">{t('service.google_agenda')}</a></li>
           <li><a href={lienOutlook} target="_blank" rel="noopener">Outlook</a></li>
           {/* Sans « download » : sur iPhone et iPad, le .ics servi en inline propose tout de suite « Ajouter au calendrier » ;
             Android et les ordinateurs le téléchargent puis l'ouvrent avec leur agenda (30/11/2026). */}
           <li><a href={lienIcs} type="text/calendar">{t('fiche.ajouter_ics')}</a></li>
-        </ul>
+        </>}</ul>
       </details>
       {/* P4-15 (passe 4, 02/12/2026) : dans les masqués, le bandeau dit « Remettre dans mon agenda » et le bouton disait
           « Afficher », annoncé « enfoncé » au clavier. Le bouton porte le même mot que le bandeau, et son libellé suffit :
           plus d'aria-pressed (l'icône suit data-masque). */}
       <button type="submit" name="valeur" value="pas_pour_moi" class="pas_pour_moi" data-masque={ecarte ? '1' : undefined} data-confirmer={t('p8.masquer_enregistre')} data-non={t('fiche.masquer')} data-oui={t('fiche.remettre')} data-titre-non={t('fiche.masquer_titre')} data-titre-oui="" title={ecarte ? undefined : t('fiche.masquer_titre')}><Fragment set:html={picto('masquer') + picto('afficher')} /><span class="libelle-avis">{ecarte ? t('fiche.remettre') : t('fiche.masquer')}</span></button>
     </form>
-    <div class="volet" id={vid('liens')}>
+    <div class="volet" id={vid('liens')}>{!leger && <>
     <p class="liens-evt">
       {lien && <a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<Fragment set:html={picto('externe', 'externe')} /></a>}
       <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
         data-lieu={lieu} data-lien={lien} data-copie={t('fiche.partage_copie')}><Fragment set:html={picto('partager')} />{t('fiche.partager')}</button>
     </p>
-    </div>
+    </>}</div>
+    {/* Sans JavaScript, le détail ne se charge pas : le lien vers la page de l'événement reste dans la fiche fermée. */}
+    {leger && lien && <noscript><p class="liens-evt"><a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<Fragment set:html={picto('externe', 'externe')} /></a></p></noscript>}
   </div>
 </li>

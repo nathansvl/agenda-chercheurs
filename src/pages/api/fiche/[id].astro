@@ -1,0 +1,53 @@
+---
+// Détail d'une fiche de l'agenda, chargé au clic (03/12/2026, accord de Nathan : la page de l'agenda pesait 1,1 Mo, dont la
+// moitié pour des volets qu'on ne déplie presque jamais). Rend le MÊME composant que la fiche dépliée de l'agenda, pour la
+// personne connectée (pourquoi pour toi, trajet, personnes suivies) ; public/interactions.js en reprend les volets et les
+// menus de calendrier. Préchargé au survol ou au focus de la fiche, gardé en cache privé par le navigateur : l'adresse porte
+// la version du détail (v, posée par la page) et la langue, qui changent quand le profil ou la langue changent.
+export const partial = true;
+import Evenement from '../../../components/Evenement.astro';
+import { commeUtilisateur } from '../../../lib/db';
+import { lireProfil } from '../../../lib/profil';
+import { trier, chargerDonnees, trieBrut, type Trie } from '../../../lib/tri';
+import { avecRaisonsRecherche } from '../../../lib/raisons-recherche';
+import { ficheRetenue } from '../../../lib/fiche-memo';
+
+const { user } = Astro.locals;
+const id = String(Astro.params.id ?? '');
+let e: Trie | null = null, statut = 200;
+if (!user) statut = 401;
+else if (!id || id.length > 200) statut = 404;
+// s : une personne suivie ou retirée depuis l'affichage de la page (public/interactions.js) ; la mémoire est alors périmée.
+else if (!Astro.url.searchParams.has('s') && ficheRetenue(user.id, Astro.url.searchParams.get('v') ?? '', id)) {
+  // Fiche de la dernière page rendue sur cette instance, à la même version : l'objet exact de la liste, sans relire la base.
+  const { e: x, ctx } = ficheRetenue(user.id, Astro.url.searchParams.get('v') ?? '', id)!;
+  Object.assign(Astro.locals as any, { suivies: ctx.suivies, tempsMax: ctx.tempsMax, depart: ctx.depart, departLibelle: ctx.departLibelle });
+  e = x;
+  Astro.response.headers.set('X-Fiche-Source', 'memoire');
+}
+else {
+  const r = await commeUtilisateur(user.id, async c => {
+    const profil = await lireProfil(c, user.id);
+    if (!profil) return null;
+    const donnees = await chargerDonnees(c, profil);
+    // Mêmes calculs que la page (raisons du tri, classement, raisons de la recherche des sujets). Les filtres de la liste
+    // (format, sans les payants) ne font qu'écarter des fiches : sans eux, la fiche visée garde les mêmes raisons.
+    const tous = await trier(c, profil, { avecEcartes: true }, donnees, {});
+    let x: Trie | undefined = tous.find(t => t.id === id);
+    if (!x) { const brut = donnees.prep.find(p => p.e.id === id)?.e; if (brut) x = trieBrut(donnees, profil, brut); }
+    if (!x) return null;
+    (Astro.locals as any).suivies = profil.suivies;
+    (Astro.locals as any).tempsMax = profil.temps_max_min;
+    (Astro.locals as any).depart = profil.depart_lat != null && profil.depart_lon != null ? [profil.depart_lon, profil.depart_lat] : null;
+    (Astro.locals as any).departLibelle = profil.depart_libelle;
+    return avecRaisonsRecherche(donnees, profil, [x])[0];
+  });
+  if (r) e = r; else statut = 404;
+}
+Astro.response.status = statut;
+Astro.response.headers.set('Content-Type', 'text/html; charset=utf-8');
+// Privé : le détail dépend du compte. Dix minutes suffisent à servir les ouvertures d'une même visite sans redemander.
+Astro.response.headers.set('Cache-Control', statut === 200 ? 'private, max-age=600' : 'private, no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+{e && <ol class="frise"><Evenement e={e} retour="/agenda" /></ol>}
