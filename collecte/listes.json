@@ -347,7 +347,7 @@
    "expediteurs": [
     "ases@groupes.renater.fr"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD029",
@@ -1295,7 +1295,7 @@
    "expediteurs": [
     "philibert@groupes.renater.fr"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD101",
