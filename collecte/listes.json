@@ -347,7 +347,7 @@
    "expediteurs": [
     "ases@groupes.renater.fr"
    ],
-   "abonne": true
+   "abonne": false
   },
   {
    "id": "LD029",
@@ -663,7 +663,7 @@
    "expediteurs": [
     "parislinguists@listes.services.cnrs.fr"
    ],
-   "abonne": true
+   "abonne": false
   },
   {
    "id": "LD052",
@@ -805,7 +805,7 @@
    "expediteurs": [
     "h-environment@networks.h-net.org"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD064",
@@ -1755,7 +1755,7 @@
    "expediteurs": [
     "h-german@networks.h-net.org"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD137",
