@@ -40,7 +40,7 @@ jobs:
         if: always()
         env:
           REVEIL_SECRET: ${{ secrets.REVEIL_SECRET }}
-        run: curl -sS --max-time 60 -H "Authorization: Bearer $REVEIL_SECRET" https://auxaguets.org/api/reveil || true
+        run: 'curl -sS --max-time 60 -H "Authorization: Bearer $REVEIL_SECRET" https://auxaguets.org/api/reveil || true'
       # Passe 3 (P3-21) : un mail court aux personnes dont la question a reçu une réponse (migration 035 ; sans elle, rien).
       - if: always()
         run: npx tsx envoi/reponses.ts
