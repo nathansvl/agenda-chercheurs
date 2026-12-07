@@ -16,7 +16,13 @@
 //           BUDGET_IA=off) ; sert à la première passe sur toute la base. Rien n'est noté dans app.depenses_ia.
 //  --api  : tâche automatique quotidienne (collecte.yml), Haiku sur l'API, dans le plafond mensuel commun (collecte/budget.mjs,
 //           famille « jugements », la réserve des traductions reste intacte) et un plafond par passage (--plafond, 1 $).
-// Usage : npx tsx collecte/juger.ts --max|--api [--nouveaux] [--instantane f] [--n 50] [--lot 40] [--paralleles 4] [--plafond 1]
+//  --api --lots : même chose par l'API Message Batches, à moitié prix (07/12/2026) : chaque passage relève d'abord les lots
+//           terminés (app.jugements_lots, migration 047), puis envoie en un lot les paires qui restent ; le coût estimé du lot
+//           passe le même plafond par passage et le même plafond mensuel, le coût réel est noté au relevé.
+// 07/12/2026, décision de Nathan (QCM) : 250 candidats par le sens et par sujet (400 pour un domaine) au lieu de 50 : rappel
+// de la présélection d'Opus mesuré de 83,0 à 85,4 % (89,7 % avec la présélection à 600), saturé au-delà de 250
+// (travail/rappel/, ETAT-DE-L-ART.md « Rappel de la présélection »).
+// Usage : npx tsx collecte/juger.ts --max|--api [--lots] [--nouveaux] [--instantane f] [--n 250] [--lot 40] [--paralleles 4] [--plafond 1]
 //         [--sujets "a;b"] [--textes "a;b" --disciplines "d1 ; d2"] [--modele m] [--simuler]
 import pg from 'pg';
 import fs from 'node:fs';
@@ -28,6 +34,11 @@ import { instantane } from '../src/lib/instantane';
 import { profilVide, TYPES } from '../src/lib/profil';
 
 export const MODELE_JUGE = 'claude-haiku-5-5';
+/** Candidats par le sens et par sujet (un domaine : 1,6 fois plus). 50 jusqu'au 07/12/2026. */
+export const N_CANDIDATS = 250;
+/** Coût estimé d'une paire en lot (moitié prix), pour borner un lot avant l'envoi : 106 jetons lus et 101 écrits par paire,
+ *  1 436 et 90 par appel (journaux des passages API de décembre), lots de 30, prix Haiku 5.5 divisés par deux ; arrondi à 50 µ$. */
+const ESTIME_PAIRE_LOT = 50e-6;
 
 
 // ---------- Présélection ----------
@@ -141,7 +152,7 @@ if (estPrincipal) {
   const opt = (n: string, d?: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
   const MAX = process.argv.includes('--max'), API = process.argv.includes('--api'), SIMULER = process.argv.includes('--simuler');
   if (MAX === API) { console.error('usage : juger.ts --max|--api [options]'); process.exit(1); }
-  const N = Number(opt('--n', '50')), R = Number(opt('--regles', '150')), LOT = Number(opt('--lot', MAX ? '40' : '30'));
+  const N = Number(opt('--n', String(N_CANDIDATS))), R = Number(opt('--regles', '150')), LOT = Number(opt('--lot', MAX ? '40' : '30'));
   const PARALLELES = Number(opt('--paralleles', MAX ? '4' : '2')), PLAFOND = Number(opt('--plafond', process.env.JUGER_PLAFOND_USD ?? '1'));
   const MODELE = opt('--modele', MODELE_JUGE)!;
   const seulement = opt('--sujets')?.split(';').map(x => x.trim()).filter(Boolean);
@@ -174,6 +185,54 @@ if (estPrincipal) {
   const depuis = inst.jugements_depuis;
   const r0 = await c.query(depuis ? `select sujet, evenement_id from jugements where juge_le > $1::timestamptz` : `select sujet, evenement_id from jugements`, depuis ? [depuis] : []);
   for (const x of r0.rows) deja.add(x.sujet + '\u0000' + x.evenement_id);
+  let ecrits = 0, cout = 0, appels = 0, echecs = 0, arret = '';
+  const t0 = Date.now();
+  async function ecrire(cle: string, res: ReturnType<typeof lireReponse>) {
+    if (!res.length) return;
+    await c.query(`insert into jugements (sujet, evenement_id, verdict, raison, raison_en, modele)
+      select $1, x.id, x.verdict, x.raison, x.raison_en, $2 from jsonb_to_recordset($3::jsonb) as x(id text, verdict text, raison text, raison_en text)
+      on conflict (sujet, evenement_id) do update set verdict = excluded.verdict, raison = excluded.raison, raison_en = excluded.raison_en, modele = excluded.modele, juge_le = now()`,
+      [cle, MODELE, JSON.stringify(res)]);
+    ecrits += res.length;
+  }
+
+  const LOTS = API && process.argv.includes('--lots');
+  let budget: typeof import('./budget.mjs') | null = null;
+  let ia: import('@anthropic-ai/sdk').default | null = null;
+  if (API) {
+    budget = await import('./budget.mjs');
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    ia = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 2 });
+  }
+  // --lots : relevé des lots terminés, puis les paires encore en lot ne repartent pas.
+  let releves = 0, coutReleve = 0;
+  if (LOTS && !SIMULER) for (const l of (await c.query(`select lot_id, demandes, cree_le from jugements_lots where statut = 'en_cours' order by cree_le`)).rows) {
+    const b = await ia!.messages.batches.retrieve(l.lot_id);
+    if (b.processing_status !== 'ended') {
+      // Un lot qui n'a pas fini en 3 jours est abandonné (l'API les expire à 24 h) : ses paires repartent.
+      if (Date.now() - new Date(l.cree_le).getTime() > 3 * 86400_000) await c.query(`update jugements_lots set statut = 'abandonne', demandes = '{}'::jsonb where lot_id = $1`, [l.lot_id]);
+      else { console.log(`lot ${l.lot_id} : ${b.processing_status}`); for (const dm of Object.values(l.demandes as Record<string, { cle: string; ids: string[] }>)) for (const id of dm.ids) deja.add(dm.cle + '\u0000' + id); }
+      continue;
+    }
+    let total = 0, n = 0;
+    for await (const r of await ia!.messages.batches.results(l.lot_id)) {
+      const dm = (l.demandes as Record<string, { cle: string; ids: string[] }>)[r.custom_id];
+      if (!dm || r.result.type !== 'succeeded') { console.log(`lot ${l.lot_id} ${r.custom_id} : ${r.result.type}`); continue; }
+      const m = r.result.message;
+      total += budget!.coutUsage(m.usage, MODELE) / 2;
+      if (m.stop_reason === 'refusal') continue;
+      const evs = dm.ids.map(id => parId.get(id)).filter(Boolean) as Evenement[];
+      try {
+        const res = lireReponse(m.content.filter(x => x.type === 'text').map(x => (x as { text: string }).text).join(''), evs);
+        await ecrire(dm.cle, res); n += res.length;
+        for (const x of res) deja.add(dm.cle + '\u0000' + x.id);
+      } catch (e) { console.log(`lot ${l.lot_id} ${r.custom_id} : réponse illisible (${(e as Error).message.slice(0, 100)})`); }
+    }
+    if (total > 0) await budget!.noter(c, 'jugements', total);
+    await c.query(`update jugements_lots set statut = 'releve', releve_le = now(), cout_usd = $2, demandes = '{}'::jsonb where lot_id = $1`, [l.lot_id, total]);
+    releves += n; coutReleve += total;
+    console.log(`lot ${l.lot_id} relevé : ${n} jugements, ${total.toFixed(4)} $`);
+  }
 
   // Paires à juger, groupées par sujet ; les plus proches d'abord (un plafond coupe les moins probables).
   type Tache = { texte: string; domaine: boolean; disciplines: string; cle: string; ids: string[] };
@@ -201,27 +260,33 @@ if (estPrincipal) {
     + `${nPaires} paires à juger en ${taches.length} appels (${MAX ? 'forfait Max' : 'API'}, ${MODELE}) ; ${(octetsLus() / 1e3).toFixed(0)} Ko lus dans Neon.`);
   // Nombre de jugements écrits, pour la tâche des 30 minutes (empreintes.yml) : elle ne republie l'instantané que s'il y en a.
   const sortieGithub = (n: number) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `ecrits=${n}\n`); };
-  if (SIMULER || !taches.length) { sortieGithub(0); await c.end(); process.exit(0); }
+  if (SIMULER || (!taches.length && !LOTS)) { sortieGithub(0); await c.end(); process.exit(0); }
 
-  let ecrits = 0, cout = 0, appels = 0, echecs = 0, arret = '';
-  const t0 = Date.now();
-  async function ecrire(cle: string, res: ReturnType<typeof lireReponse>) {
-    if (!res.length) return;
-    await c.query(`insert into jugements (sujet, evenement_id, verdict, raison, raison_en, modele)
-      select $1, x.id, x.verdict, x.raison, x.raison_en, $2 from jsonb_to_recordset($3::jsonb) as x(id text, verdict text, raison text, raison_en text)
-      on conflict (sujet, evenement_id) do update set verdict = excluded.verdict, raison = excluded.raison, raison_en = excluded.raison_en, modele = excluded.modele, juge_le = now()`,
-      [cle, MODELE, JSON.stringify(res)]);
-    ecrits += res.length;
+  // --lots : un seul lot pour toutes les paires qui restent, borné par le plafond du passage et le plafond mensuel (coût
+  // estimé) ; relevé au passage suivant (la collecte tourne deux fois par jour, la tâche des 30 minutes ne relève pas).
+  if (LOTS) {
+    const disponible = Math.min(PLAFOND, await budget!.reste(c, 'jugements'));
+    const choisies: Tache[] = []; let paires = 0;
+    for (const t of taches) { if ((paires + t.ids.length) * ESTIME_PAIRE_LOT > disponible || choisies.length >= 10_000) break; choisies.push(t); paires += t.ids.length; }
+    if (!taches.length) console.log('aucune paire nouvelle : aucun lot envoyé');
+    else if (!choisies.length) console.log(`plafond atteint : aucun lot envoyé (${disponible.toFixed(3)} $ disponibles)`);
+    else {
+      const lot = await ia!.messages.batches.create({ requests: choisies.map((t, i) => ({ custom_id: `j${i}`, params: { model: MODELE, max_tokens: 8000,
+        output_config: { effort: 'low' }, system: CONSIGNE, messages: [{ role: 'user' as const, content: message(t.texte, t.domaine, t.ids.map(id => parId.get(id)!), t.disciplines) }] } })) } as any);
+      await c.query(`insert into jugements_lots (lot_id, modele, demandes, paires) values ($1, $2, $3, $4)`,
+        [lot.id, MODELE, JSON.stringify(Object.fromEntries(choisies.map((t, i) => [`j${i}`, { cle: t.cle, ids: t.ids }]))), paires]);
+      console.log(`lot ${lot.id} envoyé : ${paires} paires en ${choisies.length} demandes (environ ${(paires * ESTIME_PAIRE_LOT).toFixed(3)} $)`
+        + (choisies.length < taches.length ? `, ${taches.length - choisies.length} demandes laissées au passage suivant` : ''));
+    }
+    console.log(`${releves} jugements relevés des lots (${coutReleve.toFixed(4)} $).`);
+    sortieGithub(releves);
+    await c.end();
+    process.exit(0);
   }
-
   let appelApi: ((contenu: string, evs: Evenement[]) => Promise<Sortie>) | null = null;
-  let budget: typeof import('./budget.mjs') | null = null;
   if (API) {
-    budget = await import('./budget.mjs');
-    const { default: Anthropic } = await import('@anthropic-ai/sdk');
-    const ia = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 2 });
     appelApi = async (contenu, evs) => {
-      const r = await ia.messages.create({ model: MODELE, max_tokens: 8000, output_config: { effort: 'low' }, system: CONSIGNE, messages: [{ role: 'user', content: contenu }] });
+      const r = await ia!.messages.create({ model: MODELE, max_tokens: 8000, output_config: { effort: 'low' }, system: CONSIGNE, messages: [{ role: 'user', content: contenu }] });
       if (r.stop_reason === 'refusal') throw new Error('refus du modèle');
       const txt = r.content.filter(b => b.type === 'text').map(b => (b as { text: string }).text).join('');
       return { res: lireReponse(txt, evs), cout: budget!.coutUsage(r.usage, MODELE), jetons: { entree: r.usage.input_tokens, sortie: r.usage.output_tokens } };

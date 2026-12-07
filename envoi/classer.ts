@@ -24,8 +24,9 @@ const sansAppel = process.argv.includes('--sans-appel');
 const compteSeul = arg('--compte');
 const MAX_DIRECT = Number(arg('--max-direct') ?? 6);
 const POSTE = 'classement-profil';
-/** Coût estimé d'un classement (50 000 jetons lus, 3 500 écrits mesurés dans l'essai A1), pour ne rien lancer au-delà du reste. */
-const ESTIME_DIRECT = 0.3, ESTIME_LOT = 0.15;
+/** Coût estimé d'un classement, pour ne rien lancer au-delà du reste : à 600 candidats, 98 000 jetons lus et 3 400 écrits
+ *  (mesurés le 07/12/2026, travail/rappel/opus-600), soit 0,46 $ en direct et 0,23 $ en lot ; arrondis au-dessus. */
+const ESTIME_DIRECT = 0.5, ESTIME_LOT = 0.25;
 const PARAMS = { model: MODELE_CLASSEMENT, max_tokens: 16000, thinking: { type: 'adaptive' as const }, output_config: { effort: 'medium' as const }, system: SYSTEME_CLASSEMENT };
 
 const c = new pg.Client({ connectionString: process.env.CLASSER_URL || `postgresql://role_envoi:${encodeURIComponent(process.env.ROLE_ENVOI_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });

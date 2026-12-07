@@ -14,7 +14,10 @@ import { rapprocheur } from './labo';
 import { libellePoste, preferencesPostes } from './poste';
 
 export const MODELE_CLASSEMENT = 'claude-opus-5-5';
-export const PRESELECTION_MAX = 300;
+/** Taille de la présélection envoyée à Opus. 07/12/2026, décision de Nathan (QCM) : 300 vers 600 (rappel mesuré sur la
+ *  référence du 02/12 : 83,0 % vers 88,5 %, 89,7 % avec les jugements à n = 250 ; travail/rappel/, ETAT-DE-L-ART.md
+ *  « Rappel de la présélection »). Bornes liées : vus ≤ 800 dans app.classement_enregistrer (migration 047). */
+export const PRESELECTION_MAX = 600;
 /** Note minimale d'un candidat de la présélection (A2 garde 0,30 pour la liste) : plus large, Opus fait le tri. */
 export const PLANCHER_PRESELECTION = 0.1;
 /** Note à partir de laquelle un candidat entre d'office dans la présélection (réglée le 02/12 : plafond de rappel 87 %). */
@@ -42,7 +45,7 @@ export function empreinteProfilV1(p: Profil) {
 /** Le classement enregistré sous cette empreinte vaut-il pour le profil tel qu'il est ? */
 export const classementAJour = (p: Profil, empreinte: string | null | undefined) => !!empreinte && (empreinte === empreinteProfil(p) || empreinte === empreinteProfilV1(p));
 
-/** Présélection (environ 300 candidats), sur le modèle de l'essai A1 : tout ce qu'A2 note au moins GARDE_PRESELECTION entre d'office
+/** Présélection (environ PRESELECTION_MAX candidats), sur le modèle de l'essai A1 : tout ce qu'A2 note au moins GARDE_PRESELECTION entre d'office
  *  (personnes suivies d'abord, puis par note), puis fusion par rangs réciproques (k = 60) de quatre listes : A2 avec un
  *  plancher bas (trajet exceptionnel et au-delà compris, la consigne dit quand un lointain a sa place), les 70 plus proches
  *  par le sens de chaque sujet et de chaque domaine, et la recherche plein texte de chaque sujet, de ses équivalents et de
