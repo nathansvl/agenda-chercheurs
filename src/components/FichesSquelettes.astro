@@ -1,0 +1,8 @@
+---
+// Fiches squelettes aux proportions d'une vraie fiche (styles/squelettes.css) : gabarit de la recherche qui tarde (agenda)
+// et coque de l'agenda (pages/coque-agenda). Rien n'y est lu par un lecteur d'écran.
+---
+<section class="mois squelettes" aria-hidden="true"><span class="sq sq-h2"></span><ol class="frise">
+  {[0, 1, 2, 3, 4].map(i => <li class="sq-evt"><div class="quand"><span class="sq sq-jour"></span><span class="sq sq-mois"></span></div>
+    <div class="quoi"><span class="sq sq-type"></span><span class="sq sq-titre"></span><span class:list={['sq sq-titre', 'court', { tres: i % 2 }]}></span><span class="sq sq-puces"></span><span class="sq sq-actions"></span></div></li>)}
+  </ol></section>

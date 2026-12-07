@@ -136,6 +136,9 @@ const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('me
   <script is:inline src="/mouvement.js" defer></script>
   {!suiviOff && <script is:inline src="/suivi.js" defer></script>}
   {appli && <script is:inline src="/menu.js" defer></script>}
+  {/* Coque de l'agenda (07/12/2026, pages/coque-agenda) : envoyée avant la page quand son calcul tarde ; retirée ici, une fois
+      toute la page lue, avant la mise au point du focus (un élément caché ne le prend pas). */}
+  <script is:inline>document.getElementById('coque')?.remove();</script>
   <script is:inline>document.querySelector('[data-focus]')?.focus();</script>
 </body>
 </html>

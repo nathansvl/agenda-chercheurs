@@ -25,9 +25,32 @@ const ENTETES: Record<string, string> = {
   ].join('; '),
 };
 
+// Coque de l'agenda (07/12/2026, pages/coque-agenda) : le document statique de la langue, coupé au repère #fin-coque, gardé
+// en mémoire par instance (servi par le CDN, environ 10 Ko). Un échec n'est pas gardé : le prochain appel réessaie.
+const coques = new Map<string, Promise<string | null>>();
+function coqueAgenda(origine: string, l: Langue) {
+  let p = coques.get(l);
+  if (!p) {
+    p = fetch(`${origine}/coque-agenda/${l}/`, { signal: AbortSignal.timeout(2000) })
+      .then(async r => { if (!r.ok) throw new Error('coque ' + r.status); const h = await r.text(); const i = h.indexOf('<template id="fin-coque"'); if (i < 0) throw new Error('coque sans repère'); return h.slice(0, i); })
+      .catch(e => { console.error('coque :', (e as Error).message); coques.delete(l); return null; });
+    coques.set(l, p);
+  }
+  return p;
+}
+const attendre = (ms: number) => new Promise<null>(r => setTimeout(() => r(null), ms));
+const COQUE_MS = Number(process.env.COQUE_MS ?? 300);
+
 export const onRequest = defineMiddleware(async (ctx, next) => {
   // Déclencheur Vercel Cron (01/12/2026) : ni session ni langue, aucune lecture de la base.
   if (ctx.url.pathname.startsWith('/api/cron/')) {
+    ctx.locals.user = null; ctx.locals.session = null;
+    const r = await next();
+    for (const [k, v] of Object.entries(ENTETES)) r.headers.set(k, v);
+    return r;
+  }
+  // Coque de l'agenda (07/12/2026) : page statique construite au build, sans session ni en-têtes de requête.
+  if (ctx.url.pathname.startsWith('/coque-agenda/')) {
     ctx.locals.user = null; ctx.locals.session = null;
     const r = await next();
     for (const [k, v] of Object.entries(ENTETES)) r.headers.set(k, v);
@@ -77,29 +100,84 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const chemin = ctx.url.pathname;
   const suivre = chemin !== '/api/usage' && !chemin.startsWith('/api/o/');
   const route = (ctx as any).routePattern ?? chemin;
-  let reponse: Response;
-  try { reponse = simulee === 'page' ? await panne() as never : await next(); }
-  catch (e) {
-    const ms = performance.now() - t0;
+  const noterErreur = (e: unknown) => {
     if (suivre) noter(ctx.locals.user?.id ?? null, { type: estPassagere(e) ? 'base_indisponible' : 'erreur_serveur', cible: route, page: chemin,
-      valeur: { m: ctx.request.method, message: String((e as Error)?.message ?? e).slice(0, 180) }, duree_ms: ms });
+      valeur: { m: ctx.request.method, message: String((e as Error)?.message ?? e).slice(0, 180) }, duree_ms: performance.now() - t0 });
+  };
+  const noterReponse = (r: Response, coque = false) => {
+    if (!suivre) return;
+    const ms = performance.now() - t0;
+    const doc = !api && (r.headers.get('content-type') ?? '').includes('text/html');
+    const depuisMail = ctx.url.searchParams.get('src') === 'mail';
+    if (ctx.locals.user || depuisMail || r.status >= 500 || ms > 2000) {
+      const info = (ctx.locals as any).suiviInfo;
+      noter(ctx.locals.user?.id ?? null, {
+        type: r.status >= 500 ? 'erreur_serveur' : depuisMail ? 'clic_mail' : doc ? 'page' : 'requete',
+        cible: route, page: chemin, duree_ms: ms,
+        valeur: { m: ctx.request.method, s: r.status, p: paramsSurs(ctx.url), ...(info ? { i: info } : {}), ...(coque ? { coque: 1 } : {}) },
+      });
+    }
+  };
+  // Lenteur de /agenda (07/12/2026, 13 s chez une utilisatrice sur une instance neuve) : pour une arrivée directe (lien du
+  // mail, adresse tapée, rechargement : ni le cookie aa_nav posé par chargement.js, ni une requête de script), si la page
+  // n'est pas prête en 300 ms, la coque statique part tout de suite et la page suit dans le même flux (coque-agenda).
+  // Une page prête à temps part telle quelle : jamais de squelette pour une page rapide. COQUE_MS=off la coupe.
+  const pPage: Promise<Response> = simulee === 'page' ? panne() as never : next();
+  const avecCoque = chemin === '/agenda' && ctx.request.method === 'GET' && !!ctx.locals.user && process.env.COQUE_MS !== 'off'
+    && ctx.request.headers.get('sec-fetch-dest') === 'document' && !ctx.cookies.has('aa_nav') && !ctx.url.searchParams.has('bienvenue');
+  // Effacé seulement par l'agenda lui-même : un formulaire (code de connexion, accueil) pose aa_nav, son POST renvoie vers
+  // /agenda, et ce GET doit encore le voir, sinon la coque partirait devant un simple renvoi.
+  if (chemin === '/agenda' && ctx.request.method === 'GET' && ctx.cookies.has('aa_nav')) ctx.cookies.delete('aa_nav', { path: '/' });
+  if (avecCoque) {
+    const pCoque = coqueAgenda(ctx.url.origin, l);
+    const pret = await Promise.race([pPage.then(() => true, () => true), attendre(COQUE_MS)]);
+    const coque = pret ? null : await Promise.race([pCoque, attendre(150)]);
+    if (coque) return enCoque(coque, pPage, noterReponse, noterErreur, calme);
+  }
+  let reponse: Response;
+  try { reponse = await pPage; }
+  catch (e) {
+    noterErreur(e);
     if (!estPassagere(e)) throw e;
     console.error('base indisponible :', ctx.url.pathname, (e as Error).message);
     return calme();
   }
-  if (suivre) {
-    const ms = performance.now() - t0;
-    const doc = !api && (reponse.headers.get('content-type') ?? '').includes('text/html');
-    const depuisMail = ctx.url.searchParams.get('src') === 'mail';
-    if (ctx.locals.user || depuisMail || reponse.status >= 500 || ms > 2000) {
-      const info = (ctx.locals as any).suiviInfo;
-      noter(ctx.locals.user?.id ?? null, {
-        type: reponse.status >= 500 ? 'erreur_serveur' : depuisMail ? 'clic_mail' : doc ? 'page' : 'requete',
-        cible: route, page: chemin, duree_ms: ms,
-        valeur: { m: ctx.request.method, s: reponse.status, p: paramsSurs(ctx.url), ...(info ? { i: info } : {}) },
-      });
-    }
-  }
+  noterReponse(reponse);
   for (const [k, v] of Object.entries(ENTETES)) reponse.headers.set(k, v);
   return reponse;
 });
+
+// Flux « coque puis page » (07/12/2026) : la coque jusqu'à son repère, puis le document de la page tel qu'Astro le produit.
+// Le navigateur fond les balises <html>, <head> et <body> de la page dans celles de la coque ; un renvoi (accueil inachevé)
+// devient un location.replace, une panne de la base la page calme, une autre erreur un rechargement. Les cookies posés
+// par la page elle-même (filtres, ordre) ne partent pas dans ce cas : ils ne servent qu'après une navigation interne.
+function enCoque(coque: string, pPage: Promise<Response>, noterReponse: (r: Response, coque?: boolean) => void,
+  noterErreur: (e: unknown) => void, calme: () => Response): Response {
+  const enc = new TextEncoder();
+  const script = (js: string) => enc.encode(`<script>${js.replace(/</g, '\\u003c')}</script>`);
+  const flux = new ReadableStream<Uint8Array>({
+    async start(ctrl) {
+      // Le visiteur peut partir avant la fin (lien suivi, onglet fermé) : le flux est alors fermé, plus rien n'y entre.
+      let ferme = false;
+      const c = { enqueue(x: Uint8Array) { if (!ferme) try { ctrl.enqueue(x); } catch { ferme = true; } }, close() { if (!ferme) try { ctrl.close(); } catch {} } };
+      c.enqueue(enc.encode(coque));
+      try {
+        const r = await pPage;
+        noterReponse(r, true);
+        const loc = r.headers.get('location');
+        if (r.status >= 300 && r.status < 400 && loc) c.enqueue(script(`location.replace(${JSON.stringify(loc)})`));
+        else if (r.body) { const lu = r.body.getReader(); for (;;) { const { done, value } = await lu.read(); if (done) break; c.enqueue(value); } }
+      } catch (e) {
+        noterErreur(e);
+        console.error('agenda après la coque :', (e as Error)?.message ?? e);
+        if (estPassagere(e)) c.enqueue(enc.encode(await calme().text()));
+        // Rechargement sans coque (cookie aa_nav) : la page d'erreur normale s'affiche, jamais de boucle.
+        else c.enqueue(script("document.cookie='aa_nav=1; path=/; max-age=15; samesite=lax';setTimeout(function(){location.reload()},1500)"));
+      }
+      c.close();
+    },
+  });
+  const h = new Headers({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store' });
+  for (const [k, v] of Object.entries(ENTETES)) h.set(k, v);
+  return new Response(flux, { status: 200, headers: h });
+}

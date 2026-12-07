@@ -1,0 +1,30 @@
+/* Fiches squelettes (sorties de agenda.astro le 07/12/2026) : recherche qui tarde (avis.js) et coque de l'agenda
+   (pages/coque-agenda, envoyée d'abord quand le calcul de la page tarde). */
+/* Recherche (01/12/2026) : fiches squelettes aux proportions d'une vraie fiche (DA6 : jour en très grand, étiquette de type,
+   titre sur deux lignes, puces), carrées, en pulsation lente ; immobiles si l'appareil demande moins d'animations. */
+#resultats.en-squelette[aria-busy], #resultats.en-squelette { opacity: 1; }
+.squelettes { pointer-events: none; }
+.squelettes .frise { list-style: none; margin: 0; padding: 0; }
+.sq { display: block; background: var(--filet); border-radius: 0; animation: sq-pulse 1.6s ease-in-out infinite alternate; }
+.sq-h2 { inline-size: 11rem; block-size: 1.1rem; margin-block: 8px 20px; }
+.sq-evt { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding-block: 24px; border-block-start: 2px solid var(--filet); }
+.sq-evt:first-child { border-block-start: 0; }
+.sq-evt .quand, .sq-evt .quoi { display: flex; flex-direction: column; gap: 10px; }
+.sq-jour { inline-size: 76px; block-size: 3.6rem; }
+.sq-mois { inline-size: 56px; block-size: .875rem; }
+.sq-type { inline-size: 96px; block-size: 22px; }
+.sq-titre { inline-size: 92%; block-size: 1.45rem; }
+.sq-titre.court { inline-size: 64%; }
+.sq-titre.court.tres { inline-size: 42%; }
+.sq-puces { inline-size: 210px; max-inline-size: 70%; block-size: 32px; margin-block-start: 4px; }
+.sq-actions { inline-size: 520px; max-inline-size: 100%; block-size: 44px; margin-block-start: 6px; }
+.sq-evt:nth-child(2) .sq { animation-delay: .2s; } .sq-evt:nth-child(3) .sq { animation-delay: .4s; }
+.sq-evt:nth-child(4) .sq { animation-delay: .6s; } .sq-evt:nth-child(5) .sq { animation-delay: .8s; }
+@keyframes sq-pulse { from { opacity: 1; } to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .sq { animation: none; opacity: .75; } }
+@media (max-width: 600px) {
+  .sq-evt { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
+  .sq-jour { inline-size: 46px; block-size: 2.25rem; }
+  .sq-mois { inline-size: 40px; }
+  .sq-titre { block-size: 1.2rem; }
+}
