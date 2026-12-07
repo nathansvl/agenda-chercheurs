@@ -13,9 +13,16 @@
 // son motif ; le Crawl-delay d'un site est respecté (au-delà d'une minute, la page attend la semaine suivante).
 // 30/11/2026 (C4) : on envoie au plus 15 000 signes par page, coupés à une fin de ligne, et seul ce texte envoyé est noté
 // analysé : la fin d'une longue page (jusqu'à 30 000 signes gardés) repart au passage suivant au lieu d'être perdue.
+// 07/12/2026 : agendas paginés. Les pages suivantes (?page=N, /page/N/, rel="next", « Suivant ») sont lues à la suite de la
+// première, sur la même adresse et avec les mêmes filtres, MAX_PAGES pages et MAX_SIGNES signes au plus par source
+// (collecte/pagination.mjs) ; chacune passe par robots.txt et la même pause par site. Le texte gardé couvre toutes les pages,
+// et seules ses lignes nouvelles partent à l'IA, comme avant. Le musée des Confluences n'était lu que sur 1 page sur 12.
+// 07/12/2026 : un flux RSS ou Atom (carnets Hypothèses, dont les pages sont protégées par Anubis) est lu billet par billet
+// (titre, date, adresse, contenu) au lieu d'être aplati balises comprises.
 import pg from 'pg';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { liensPagination, sansCommun, estFlux, texteFlux, MAX_PAGES, MAX_SIGNES, MARQUE } from './pagination.mjs';
 
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
@@ -129,6 +136,45 @@ function permis(r, url) {
   return !meilleur || meilleur.permis;
 }
 const derniere = new Map();   // origine -> instant de la dernière requête
+async function attendre(origine, pause) {
+  const attente = (derniere.get(origine) ?? 0) + pause - Date.now();
+  if (attente > 0) await new Promise(ok => setTimeout(ok, attente));
+  derniere.set(origine, Date.now());
+}
+const lisible = (type, corps) => estFlux(type, corps) ? texteFlux(corps, texteDe) : texteDe(corps);
+// Pages suivantes d'un agenda paginé, ajoutées à la suite du texte de la première (sans menus ni pied répétés).
+let pagesSuivantes = 0, sourcesPaginees = 0;
+async function lireSuite(s, html, texte, r, pause) {
+  const vues = new Set([s.url]), empreintes = new Set([crypto.createHash('sha256').update(texte).digest('hex')]);
+  let file = liensPagination(html, s.url, s.url, 0), total = texte, lues = 1;
+  while (file.length && lues < MAX_PAGES && total.length < MAX_SIGNES) {
+    const { url, cle } = file.shift();
+    if (vues.has(url)) continue;
+    vues.add(url);
+    if (!permis(r, url)) continue;
+    await attendre(new URL(url).origin, pause);
+    let corps;
+    try {
+      const rep = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'fr,en;q=0.8' }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+      if (!rep.ok) break;
+      corps = await rep.text();
+    } catch { break; }
+    const t = texteDe(corps);
+    if (t.length < 200 || /anubis|cloudflare|captcha/i.test(t.slice(0, 2000))) break;
+    const e = crypto.createHash('sha256').update(t).digest('hex');
+    if (empreintes.has(e)) continue;   // même contenu (première page sous un autre numéro)
+    empreintes.add(e);
+    const propre = sansCommun(texte, t);
+    if (propre.replace(/\W/g, '').length < 30) continue;
+    total += NL + MARQUE + (lues + 1) + ' : ' + url + ']' + NL + propre;
+    lues++; pagesSuivantes++;
+    // Nouveaux liens vus sur cette page (Drupal n'affiche que quelques numéros autour de la page courante).
+    for (const l of liensPagination(corps, url, s.url, cle)) if (!vues.has(l.url) && !file.some(f => f.url === l.url)) file.push(l);
+    file.sort((a, b) => a.cle - b.cle);
+  }
+  if (lues > 1) sourcesPaginees++;
+  return total.slice(0, MAX_SIGNES);
+}
 
 // 01/12/2026 : « --seul <adresses.json> » limite le passage à une liste d'adresses (passage manuel ciblé sur le forfait Max,
 // pour les agendas sans format lisible ajoutés le même jour), sans toucher aux autres sources dues.
@@ -151,18 +197,21 @@ for (const s of dues) {
   }
   const pause = Math.max(800, (r.delai || 0) * 1000);
   if (pause > 60000) { reportees++; continue; }
-  const attente = (derniere.get(origine) ?? 0) + pause - Date.now();
-  if (attente > 0) await new Promise(ok => setTimeout(ok, attente));
-  derniere.set(origine, Date.now());
+  await attendre(origine, pause);
   try {
     const entetes = { 'User-Agent': UA, 'Accept-Language': 'fr,en;q=0.8' };
-    if (s.etag) entetes['If-None-Match'] = s.etag;
-    if (s.last_modified) entetes['If-Modified-Since'] = s.last_modified;
+    // Un agenda paginé peut changer sur une page suivante sans que la première bouge : pas de requête conditionnelle.
+    const pagine = String(s.texte ?? '').includes(MARQUE);
+    if (s.etag && !pagine) entetes['If-None-Match'] = s.etag;
+    if (s.last_modified && !pagine) entetes['If-Modified-Since'] = s.last_modified;
     const rep = await fetch(s.url, { headers: entetes, redirect: 'follow', signal: AbortSignal.timeout(20000) });
     if (rep.status === 304) { inchangees++; await marquerInchangee(s); continue; }
     if (!rep.ok) throw new Error('HTTP ' + rep.status);
-    const texte = texteDe(await rep.text());
-    if (texte.length < 200 || /anubis|cloudflare|captcha/i.test(texte.slice(0, 2000))) throw new Error('page vide ou protégée');
+    const html = await rep.text();
+    const flux = estFlux(rep.headers.get('content-type'), html);
+    let texte = lisible(rep.headers.get('content-type'), html);
+    if (texte.length < 200 || (!flux && /anubis|cloudflare|captcha/i.test(texte.slice(0, 2000)))) throw new Error('page vide ou protégée');
+    if (!flux) texte = await lireSuite(s, html, texte, r, pause);
     const empreinte = crypto.createHash('sha256').update(texte).digest('hex');
     if (empreinte === s.empreinte) { inchangees++; await marquerInchangee(s, rep); continue; }
     // Page déjà analysée : seules les lignes nouvelles depuis la dernière analyse réussie partent chez l'IA (liste faite
@@ -171,7 +220,7 @@ for (const s of dues) {
     // Changement de quelques signes (date du jour, compteur) : rien à analyser, le nouveau texte compte comme déjà vu.
     if (ajouts && ajouts.join('').replace(/\W/g, '').length < 30) { inchangees++; await marquerInchangee(s, rep, empreinte, texte, true); continue; }
     await c.query(`update sources set lue_le = now(), modifiee_le = now(), empreinte = $2, etag = $3, last_modified = $4, texte = $5, inchangee_fois = 0, intervalle_jours = 7, echecs = 0 where url = $1`,
-      [s.url, empreinte, rep.headers.get('etag') ?? '', rep.headers.get('last-modified') ?? '', texte.slice(0, 30000)]);
+      [s.url, empreinte, rep.headers.get('etag') ?? '', rep.headers.get('last-modified') ?? '', texte.slice(0, MAX_SIGNES)]);
   } catch (e) {
     echecs++;
     await c.query(`update sources set lue_le = now(), echecs = echecs + 1, actif = (echecs + 1 < 5),
@@ -184,7 +233,7 @@ async function marquerInchangee(s, rep, empreinte, texte, vu = false) {
   await c.query(`update sources set lue_le = now(), inchangee_fois = $2, intervalle_jours = $3, echecs = 0, etag = coalesce(nullif($4,''), etag), last_modified = coalesce(nullif($5,''), last_modified),
       empreinte = coalesce(nullif($6,''), empreinte), texte = coalesce(nullif($7,''), texte),
       texte_analyse = case when $8::boolean and analysee_le is not null then coalesce(nullif($7,''), texte) else texte_analyse end where url = $1`,
-    [s.url, fois, fois >= 6 ? 28 : fois >= 3 ? 14 : 7, rep?.headers.get('etag') ?? '', rep?.headers.get('last-modified') ?? '', empreinte ?? '', (texte ?? '').slice(0, 30000), vu]);
+    [s.url, fois, fois >= 6 ? 28 : fois >= 3 ? 14 : 7, rep?.headers.get('etag') ?? '', rep?.headers.get('last-modified') ?? '', empreinte ?? '', (texte ?? '').slice(0, MAX_SIGNES), vu]);
 }
 // Toutes les pages dont le texte connu n'a pas encore été analysé avec succès partent chez l'IA : celles qui viennent de
 // changer, celles jamais analysées, et celles dont l'extraction ou la relecture a échoué à un passage précédent.
@@ -197,5 +246,5 @@ for (const s of (await c.query(`select url, nom, zone, texte, texte_analyse, ana
 }
 const connus = (await c.query(`select titre, to_char(date_debut,'YYYY-MM-DD') date, lien from evenements where coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows;
 fs.writeFileSync(process.argv[2], JSON.stringify({ aujourdhui: new Date().toISOString().slice(0, 10), pages: modifiees, deja: connus }, null, 1));
-console.log(`${dues.length} sources dues : ${inchangees} inchangées (aucun coût), ${echecs} en échec, ${interdites} interdites par robots.txt (désactivées), ${reportees} reportées (robots.txt illisible ou délai trop long) ; ${modifiees.length} pages à analyser (envoyées à l'IA).`);
+console.log(`${dues.length} sources dues : ${inchangees} inchangées (aucun coût), ${echecs} en échec, ${interdites} interdites par robots.txt (désactivées), ${reportees} reportées (robots.txt illisible ou délai trop long) ; ${modifiees.length} pages à analyser (envoyées à l'IA) ; ${sourcesPaginees} agendas paginés, ${pagesSuivantes} pages suivantes lues.`);
 await c.end();
