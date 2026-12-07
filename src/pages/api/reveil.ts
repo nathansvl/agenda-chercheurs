@@ -1,11 +1,12 @@
 // Réveil de l'instance (07/12/2026) : prépare l'agenda d'avance pour que les clics du mail de la semaine tombent sur une
 // instance prête (voir src/lib/reveil.ts). Protégé par REVEIL_SECRET (GitHub, fin de mail-semaine.yml) ou CRON_SECRET.
 // GET /api/reveil : prépare et répond l'état (instance, âge, durée de la préparation).
+// GET /api/reveil?profils=1 : en plus, trie d'avance l'agenda des personnes qui viennent de recevoir le mail (lecture seule).
 // GET /api/reveil?sonde=1 : répond l'état sans rien préparer (mesure de la durée de vie d'une instance).
 // Aucune lecture de données personnelles, aucune écriture.
 import type { APIRoute } from 'astro';
 import { timingSafeEqual, createHash } from 'node:crypto';
-import { rechauffer, etat } from '../../lib/reveil';
+import { rechauffer, etat, trierDavance } from '../../lib/reveil';
 import { etatInstance } from '../../lib/chaud';
 
 export const prerender = false;
@@ -20,6 +21,10 @@ export const GET: APIRoute = async ({ request, url }) => {
   if (!ok) return new Response('refusé', { status: 401, headers: { 'Cache-Control': 'no-store' } });
   if (url.searchParams.has('sonde')) return json(etat(etatInstance.agendaPret, 0));
   const r = await rechauffer();
-  console.log(`[reveil] instance ${r.instance} (${r.age_s} s) : ${r.pret_avant ? 'déjà prête' : `préparée en ${r.ms} ms`}${r.erreur ? `, erreur ${r.erreur}` : ''}`);
+  if (url.searchParams.has('profils') && !r.erreur) {
+    try { const x = await trierDavance(); r.profils = x.n; r.ms_profils = x.ms; }
+    catch (e) { console.error('[reveil] tri d’avance impossible :', (e as Error).message); r.erreur = 'profils'; }
+  }
+  console.log(`[reveil] instance ${r.instance} (${r.age_s} s) : ${r.pret_avant ? 'déjà prête' : `préparée en ${r.ms} ms`}${r.profils != null ? `, ${r.profils} profils triés en ${r.ms_profils} ms` : ''}${r.erreur ? `, erreur ${r.erreur}` : ''}`);
   return json(r, r.erreur ? 500 : 200);
 };

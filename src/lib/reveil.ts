@@ -21,12 +21,33 @@ const PROFIL_FICTIF: Profil = {
 };
 
 let enCours: Promise<Etat> | null = null;
-export type Etat = { instance: string; age_s: number; pret_avant: boolean; pret: boolean; ms: number; reveils: number; erreur?: string };
+export type Etat = { instance: string; age_s: number; pret_avant: boolean; pret: boolean; ms: number; reveils: number; profils?: number; ms_profils?: number; erreur?: string };
 
 export const etat = (pretAvant: boolean, ms: number, erreur?: string): Etat => ({
   instance: instance.id, age_s: Math.round((Date.now() - instance.nee) / 1000), pret_avant: pretAvant,
   pret: etatInstance.agendaPret, ms: Math.round(ms), reveils: instance.reveils, ...(erreur ? { erreur } : {}),
 });
+
+/** Tri d'avance des personnes qui viennent de recevoir le mail de la semaine (envoi dans les 3 dernières heures), comme le
+ *  ferait leur premier /agenda : sujets, correspondances, empreintes et classement gardés en mémoire de l'instance. Lecture
+ *  seule (liste par role_suivi, tri par role_app sous l'identité de la personne, rien d'écrit), 40 personnes au plus. */
+export async function trierDavance(): Promise<{ n: number; ms: number }> {
+  const t0 = performance.now();
+  const [{ pool, commeUtilisateur }, tri, { lireProfil }] = await Promise.all([import('./db'), import('./tri'), import('./profil')]);
+  const ids = (await pool('role_suivi').query(`select distinct e.user_id from app.envois e join auth."user" u on u.id = e.user_id
+    where e.envoye_le > now() - interval '3 hours' and u.email not ilike '%@exemple.org' limit 40`)).rows.map(r => r.user_id as string);
+  let n = 0;
+  for (const id of ids) {
+    try {
+      await commeUtilisateur(id, async c => {
+        const p = await lireProfil(c, id); if (!p) return;
+        const d = await tri.chargerDonnees(c, p);
+        await tri.trier(c, p, {}, d); n++;
+      });
+    } catch (e) { console.error('[reveil] tri d\'avance :', (e as Error).message); }
+  }
+  return { n, ms: Math.round(performance.now() - t0) };
+}
 
 /** Prépare l'agenda comme le ferait le premier /agenda : événements, empreintes, jugements, traductions, tri d'un profil et
  *  index de la recherche. Sans effet (quelques millisecondes) si l'instance est déjà prête. Jamais d'exception. */
