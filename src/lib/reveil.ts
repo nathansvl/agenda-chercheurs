@@ -30,12 +30,13 @@ export const etat = (pretAvant: boolean, ms: number, erreur?: string): Etat => (
 
 /** Tri d'avance des personnes qui viennent de recevoir le mail de la semaine (envoi dans les 3 dernières heures), comme le
  *  ferait leur premier /agenda : sujets, correspondances, empreintes et classement gardés en mémoire de l'instance. Lecture
- *  seule (liste par role_suivi, tri par role_app sous l'identité de la personne, rien d'écrit), 40 personnes au plus. */
-export async function trierDavance(): Promise<{ n: number; ms: number }> {
+ *  seule (liste par role_suivi, tri par role_app sous l'identité de la personne, rien d'écrit), 40 personnes au plus.
+ *  avecEssais : compte aussi les comptes d'essai (@exemple.org), pour vérifier le réveil en production. */
+export async function trierDavance(avecEssais = false): Promise<{ n: number; ms: number }> {
   const t0 = performance.now();
   const [{ pool, commeUtilisateur }, tri, { lireProfil }] = await Promise.all([import('./db'), import('./tri'), import('./profil')]);
   const ids = (await pool('role_suivi').query(`select distinct e.user_id from app.envois e join auth."user" u on u.id = e.user_id
-    where e.envoye_le > now() - interval '3 hours' and u.email not ilike '%@exemple.org' limit 40`)).rows.map(r => r.user_id as string);
+    where e.envoye_le > now() - interval '3 hours' and ($1 or u.email not ilike '%@exemple.org') limit 40`, [avecEssais])).rows.map(r => r.user_id as string);
   let n = 0;
   for (const id of ids) {
     try {

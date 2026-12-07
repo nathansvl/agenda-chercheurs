@@ -2,6 +2,7 @@
 // instance prête (voir src/lib/reveil.ts). Protégé par REVEIL_SECRET (GitHub, fin de mail-semaine.yml) ou CRON_SECRET.
 // GET /api/reveil : prépare et répond l'état (instance, âge, durée de la préparation).
 // GET /api/reveil?profils=1 : en plus, trie d'avance l'agenda des personnes qui viennent de recevoir le mail (lecture seule).
+// (&essais=1 : comptes d'essai @exemple.org compris, pour la vérification en production.)
 // GET /api/reveil?sonde=1 : répond l'état sans rien préparer (mesure de la durée de vie d'une instance).
 // Aucune lecture de données personnelles, aucune écriture.
 import type { APIRoute } from 'astro';
@@ -22,7 +23,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   if (url.searchParams.has('sonde')) return json(etat(etatInstance.agendaPret, 0));
   const r = await rechauffer();
   if (url.searchParams.has('profils') && !r.erreur) {
-    try { const x = await trierDavance(); r.profils = x.n; r.ms_profils = x.ms; }
+    try { const x = await trierDavance(url.searchParams.has('essais')); r.profils = x.n; r.ms_profils = x.ms; }
     catch (e) { console.error('[reveil] tri d’avance impossible :', (e as Error).message); r.erreur = 'profils'; }
   }
   console.log(`[reveil] instance ${r.instance} (${r.age_s} s) : ${r.pret_avant ? 'déjà prête' : `préparée en ${r.ms} ms`}${r.profils != null ? `, ${r.profils} profils triés en ${r.ms_profils} ms` : ''}${r.erreur ? `, erreur ${r.erreur}` : ''}`);
