@@ -69,3 +69,10 @@ for (const url of REELS) {
     assert.ok(p2.ok, 'page suivante HTTP ' + p2.status);
   });
 }
+
+test('page d\'archives : années révolues, sauf une année isolée en pied de page', async () => {
+  const { pageArchivee } = await import('../collecte/pagination.mjs');
+  assert.ok(pageArchivee('12 mars 2025\n3 avril 2025\n2024\n2025\n9 mai 2025\n© 2026', 2026));
+  assert.ok(!pageArchivee('10 décembre 2026\n21 janvier 2027\n2026\n2025\n2027', 2026));
+  assert.ok(!pageArchivee('2025 2024', 2026));   // trop peu d'années pour juger
+});

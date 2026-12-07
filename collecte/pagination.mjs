@@ -72,6 +72,14 @@ export function liensPagination(html, urlPage, urlSource, clePage = 0) {
 // autres à partir de 1. Si la page porte un lien « page=0 », le numéro 1 est donc une vraie page suivante.
 const trouvesZero = (html) => /[?&;](amp;)?page=0\b/i.test(html);
 
+// Page d'archives : une liste triée du plus récent au plus ancien (actualités WordPress, catégories) passe vite aux années
+// révolues. On s'arrête à la première page où moins d'une année citée sur cinq (au moins cinq citées) est l'année en cours
+// ou une suivante ; une année isolée (pied de page « © 2026 ») ne suffit donc pas à garder une page d'archives.
+export function pageArchivee(texte, annee = new Date().getFullYear()) {
+  const annees = (texte.match(/\b(19[5-9]\d|20\d\d)\b/g) ?? []).map(Number);
+  return annees.length >= 5 && annees.filter(a => a >= annee).length < annees.length / 5;
+}
+
 // Lignes d'une page suivante sans ce qu'elle partage avec la première en tête et en pied (menus, en-tête, pied de page).
 export function sansCommun(premiere, suivante) {
   const a = premiere.split(NL), b = suivante.split(NL);

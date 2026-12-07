@@ -22,7 +22,7 @@
 import pg from 'pg';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { liensPagination, sansCommun, estFlux, texteFlux, MAX_PAGES, MAX_SIGNES, MARQUE } from './pagination.mjs';
+import { liensPagination, sansCommun, estFlux, texteFlux, pageArchivee, MAX_PAGES, MAX_SIGNES, MARQUE } from './pagination.mjs';
 
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
@@ -166,6 +166,7 @@ async function lireSuite(s, html, texte, r, pause) {
     empreintes.add(e);
     const propre = sansCommun(texte, t);
     if (propre.replace(/\W/g, '').length < 30) continue;
+    if (pageArchivee(propre)) break;   // la liste est passée aux années révolues : les pages suivantes sont plus anciennes
     total += NL + MARQUE + (lues + 1) + ' : ' + url + ']' + NL + propre;
     lues++; pagesSuivantes++;
     // Nouveaux liens vus sur cette page (Drupal n'affiche que quelques numéros autour de la page courante).
@@ -180,7 +181,9 @@ async function lireSuite(s, html, texte, r, pause) {
 // pour les agendas sans format lisible ajoutés le même jour), sans toucher aux autres sources dues.
 const iSeul = process.argv.indexOf('--seul');
 const seul = iSeul > 0 ? JSON.parse(fs.readFileSync(process.argv[iSeul + 1], 'utf8')).map(x => typeof x === 'string' ? x : x.url) : null;
-const dues = seul
+// 07/12/2026 : « --sans-lecture » n'ouvre aucune page et prépare seulement le texte connu pas encore analysé (fin d'une
+// longue page coupée à 15 000 signes au passage précédent), pour un rattrapage sur le forfait Max.
+const dues = process.argv.includes('--sans-lecture') ? [] : seul
   ? (await c.query(`select * from sources where actif and url = any($1)`, [seul])).rows
   : (await c.query(`select * from sources where actif and (lue_le is null or lue_le + make_interval(days => intervalle_jours) <= now()) order by lue_le nulls first limit 300`)).rows;
 const modifiees = [];
