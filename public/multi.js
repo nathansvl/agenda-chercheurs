@@ -92,7 +92,7 @@
       });
       x.addEventListener('click', function () {
         fermer();
-        if (ul.children.length > 1) { var suivant = li.nextElementSibling || li.previousElementSibling; li.remove(); var hh = ul.querySelector('input[type=hidden]'); if (hh) hh.dispatchEvent(new Event('change', { bubbles: true })); if (suivant) suivant.querySelector('.multi-texte').focus(); }
+        if (ul.children.length > 1) { var suivant = li.nextElementSibling || li.previousElementSibling; li.remove(); var hh = ul.querySelector('input[type=hidden]'); if (hh) hh.dispatchEvent(new Event('change', { bubbles: true })); var cible = suivant && suivant.querySelector && suivant.querySelector('.multi-texte'); if (cible) cible.focus(); else if (plus && !plus.hidden) plus.focus(); }
         else { inp.value = ''; h.value = ''; h.dataset.texte = ''; signaler(li); inp.focus(); }
         majPlus();
       });
