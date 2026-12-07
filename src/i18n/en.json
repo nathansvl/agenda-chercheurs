@@ -143,7 +143,7 @@
   "signaler.lien": "Link to the event page (optional)",
   "signaler.note": "A word to help us (optional)",
   "signaler.envoyer": "Send",
-  "signaler.merci": "Thank you. We will check it and add it if it is public.",
+  "signaler.merci": "Thank you. We will check it and add it if it is public, usually within a week.",
   "orga.titre": "Organising an event?",
   "orga.intro": "Association, research lab, bookshop, cultural venue: if you are organising a public event that may interest researchers, send us the link. We check it, then suggest it free of charge to the people whose topic it is. No registration is needed.",
   "orga.contact": "An address where we can reply (optional)",

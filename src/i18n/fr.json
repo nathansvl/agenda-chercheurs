@@ -143,7 +143,7 @@
   "signaler.lien": "Lien de la page de l'événement (facultatif)",
   "signaler.note": "Un mot pour nous aider (facultatif)",
   "signaler.envoyer": "Envoyer",
-  "signaler.merci": "Merci. On le vérifie et on l'ajoute s'il est public.",
+  "signaler.merci": "Merci. On le vérifie et on l'ajoute s'il est public, en général sous une semaine.",
   "orga.titre": "Vous organisez une rencontre ?",
   "orga.intro": "Association, laboratoire, librairie, lieu culturel : si vous organisez un événement public qui peut intéresser des chercheurs, donnez-nous le lien. Nous le vérifions puis le proposons gratuitement aux personnes dont c'est le sujet. Aucune inscription n'est nécessaire.",
   "orga.contact": "Une adresse pour vous répondre (facultatif)",
