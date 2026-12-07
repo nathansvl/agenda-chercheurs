@@ -126,6 +126,11 @@ const compteur = { n: t('onb2.compteur_n'), un: t('onb2.compteur_1'), zero: t(et
 // P4-17 (passe 4, 02/12/2026) : l'écran bonus des ponts arrivait après « Écran 3 sur 3 » (P2). Quand il existe, il est
 // compté (« Écran 4 sur 4 ») et la barre de progression a une case de plus.
 const principales = etapes;
+// 07/12/2026 : finir l'accueil sans sujet ni domaine laissait un agenda vide sans le dire. « Tout passer », et sur le dernier
+// écran « Terminer » ou « Passer cet écran », montrent d'abord une phrase dans la page (pas une fenêtre) avec deux choix.
+// Sur l'écran des sujets, la saisie en cours compte (champs mis à jour par profil.js) ; ailleurs, ce qui est en base.
+const sansSujet = !(enBase?.mots?.length) && !(enBase?.discipline ?? '').trim();
+const lienSujets = lienEtape('sujets', passes) + '#mots-saisie';
 const rangPrincipal = rang;
 ---
 <Page titre={`${titre} | ${t('profil.titre_bienvenue')}`}>
@@ -143,7 +148,7 @@ const rangPrincipal = rang;
       {!dernier ? (
         <form method="post" action={action} class="onb-tout">
           <input type="hidden" name="action" value="tout_passer">
-          <button class="lien-bouton" type="submit">{t('onb2.tout_passer')}</button>
+          <button class="lien-bouton" type="submit" data-fin-accueil>{t('onb2.tout_passer')}</button>
         </form>
       ) : <span></span>}
     </div>
@@ -167,7 +172,7 @@ const rangPrincipal = rang;
             <input type="hidden" name="vus" value={liste!.map(x => x.id).join(',')}>
           </fieldset>
         ))}
-        <div class="onb-actions"><button class="bouton" type="submit">{boutonSuite}</button><a class="onb-passer" href={lienPasser}>{t('onb.passer')}</a></div>
+        <div class="onb-actions"><button class="bouton" type="submit" data-fin-accueil={dernier ? '' : undefined}>{boutonSuite}</button><a class="onb-passer" href={lienPasser} data-fin-accueil={dernier ? '' : undefined}>{t('onb.passer')}</a></div>
       </form>
     ) : (
       <form method="post" action={action} class="form-profil" data-profil={etape} data-textes={textes} data-auto="1" data-compte={user.id.slice(-10)}
@@ -227,12 +232,39 @@ const rangPrincipal = rang;
         <p class="onb-compteur" aria-live="polite" data-compteur data-n={compteur.n} data-un={compteur.un} data-zero={compteur.zero} data-zero-avec={compteur.zeroAvec} data-n-partout={compteur.nPartout} data-un-partout={compteur.unPartout}></p>
         <p class="etat-auto" role="status" aria-live="polite" data-etat-auto></p>
         <div class="onb-actions envoi-profil">
-          <button class="bouton" type="submit">{boutonSuite}</button>
-          <a class="onb-passer" href={lienPasser}>{t('onb.passer')}</a>
+          <button class="bouton" type="submit" data-fin-accueil={dernier ? '' : undefined}>{boutonSuite}</button>
+          <a class="onb-passer" href={lienPasser} data-fin-accueil={dernier ? '' : undefined}>{t('onb.passer')}</a>
         </div>
       </form>
     )}
   </div>
+  <div class="onb-garde" data-garde-sujet data-etape={etape} data-sans-sujet={sansSujet ? '1' : '0'} role="alert" hidden>
+    <p>{t('onb2.sans_sujet')}</p>
+    <p class="onb-garde-actions"><a class="bouton" href={lienSujets} data-ajouter-sujet>{t('onb2.ajouter_sujet')}</a><button type="button" class="bouton discret" data-passer-quand-meme>{t('onb2.passer_quand_meme')}</button></p>
+  </div>
+  <script is:inline>(function () {
+    var g = document.querySelector('[data-garde-sujet]'); if (!g) return;
+    var cible = null, ok = false;
+    var vide = function (id) { var ta = document.getElementById(id); return !ta || !ta.value.trim(); };
+    var sansSujet = function () { return g.getAttribute('data-etape') === 'sujets' ? vide('mots') && vide('discipline') : g.getAttribute('data-sans-sujet') === '1'; };
+    // Phase de capture : avant profil.js et chargement.js, qui suivent l'envoi du formulaire.
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest && e.target.closest('[data-fin-accueil]');
+      if (!el || ok || !sansSujet()) return;
+      e.preventDefault(); e.stopPropagation();
+      cible = el;
+      (el.closest('.onb-actions') || el.closest('.onb-haut')).after(g);
+      g.hidden = false;
+      g.querySelector('[data-ajouter-sujet]').focus();
+    }, true);
+    g.querySelector('[data-passer-quand-meme]').addEventListener('click', function () { ok = true; g.hidden = true; if (cible) cible.click(); });
+    g.querySelector('[data-ajouter-sujet]').addEventListener('click', function (e) {
+      var s = document.getElementById('mots-saisie');
+      if (s && g.getAttribute('data-etape') === 'sujets') { e.preventDefault(); g.hidden = true; s.scrollIntoView({ block: 'center' }); s.focus(); }
+    });
+    // Arrivée par « Ajouter un sujet » depuis un autre écran : le champ des sujets prend le focus (après profil.js).
+    if (location.hash === '#mots-saisie') addEventListener('DOMContentLoaded', function () { setTimeout(function () { var s = document.getElementById('mots-saisie'); if (s) { s.scrollIntoView({ block: 'center' }); s.focus(); } }, 0); });
+  })();</script>
   <script is:inline src="/multi.js" defer></script>
   <script is:inline src="/profil.js" defer></script>
 </Page>
@@ -243,6 +275,11 @@ const rangPrincipal = rang;
   .onb-retour { inline-size: 44px; block-size: 44px; display: grid; place-items: center; color: var(--encre); text-decoration: none; font-weight: 700; font-size: 1.25rem; border-radius: 50%; }
   .onb-retour:hover { background: var(--filet); }
   .onb-tout { margin: 0; }
+  .onb-garde { margin-block: 12px 20px; padding: 16px; border-inline-start: 4px solid var(--encre); background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
+  .onb-garde[hidden] { display: none; }
+  .onb-garde > p:first-child { margin: 0 0 12px; font-weight: 700; }
+  .onb-garde-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 0; }
+  .onb-garde-actions .bouton { margin: 0; min-block-size: 44px; }
   .onb-barre { list-style: none; margin: 0 0 24px; padding: 0; display: flex; gap: 4px; }
   .onb-barre li { flex: 1; block-size: 6px; background: var(--filet); }
   .onb-barre li.fait { background: var(--encre); }

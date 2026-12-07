@@ -1,0 +1,87 @@
+---
+// Coque de l'agenda (07/12/2026, lenteur de /agenda et demande de Nathan : « une arrivée directe montre tout de suite
+// quelque chose »). Page statique, une par langue, construite au build et servie par le CDN. Quand le calcul de l'agenda
+// dépasse 300 ms pour une arrivée directe (lien du mail, adresse tapée, rechargement), le middleware envoie d'abord ce
+// document jusqu'au repère #fin-coque : en-tête, colonne avec les menus, fiches squelettes et barre de chargement, avec les
+// mêmes feuilles de style que le site. La vraie page suit dans le même flux ; le navigateur fond son <html>, son <head> et
+// son <body> dans ceux de la coque (règles d'analyse du HTML), et Page.astro retire la coque une fois le pied de page lu.
+// Tant qu'elle est là, la vraie page reste invisible (jamais de page à moitié peinte), et la coque elle-même n'apparaît
+// qu'après 200 ms de plus : une page qui arrive vite ne montre jamais de squelette.
+import '@fontsource/instrument-sans/400.css';
+import '@fontsource/instrument-sans/500.css';
+import '@fontsource/instrument-sans/600.css';
+import '@fontsource/instrument-sans/700.css';
+import '../../styles/global.css';
+import '../../styles/da6.css';
+import '../../styles/appli.css';
+import '../../styles/squelettes.css';
+import MarqueSite from '../../components/MarqueSite.astro';
+import FichesSquelettes from '../../components/FichesSquelettes.astro';
+import { LANGUES, traduire, type Langue } from '../../i18n';
+import { NOM } from '../../lib/marque';
+import { picto } from '../../lib/pictos';
+
+export const prerender = true;
+export function getStaticPaths() { return LANGUES.map(langue => ({ params: { langue } })); }
+
+const langue = Astro.params.langue as Langue;
+const t = traduire(langue);
+Astro.locals.langue = langue;
+Astro.locals.t = t;
+---
+<!doctype html>
+<html lang={langue}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{`${t('agenda.titre')}, ${NOM}`}</title>
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icone-apple-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <script is:inline>document.documentElement.classList.add('aa-js');</script>
+  <script is:inline>try { const th = localStorage.getItem('theme'); if (th === 'dark' || th === 'light') document.documentElement.dataset.theme = th; } catch (e) {}</script>
+</head>
+<body class="corps-appli">
+  <div id="coque" aria-hidden="true">
+    <style>
+      #coque { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: var(--papier); visibility: hidden; animation: coque-voir 0s .2s forwards; }
+      @keyframes coque-voir { to { visibility: visible; } }
+      /* La vraie page, qui arrive derrière, reste invisible tant que la coque est là (retirée après le pied de page). */
+      body > .appli, body > .page, body > dialog { visibility: hidden; }
+      #coque .appli { pointer-events: none; }
+      #coque .bouton-menu { display: inline-flex; }
+      #coque .coque-filtres { display: grid; gap: 14px; margin-block-start: 28px; }
+      #coque .coque-filtres .sq { block-size: 14px; }
+      #coque .coque-contenu .sq-h2 { margin-block-start: 24px; }
+      @media (max-width: 1099px) { #coque .appli > .panneau { display: none; } }
+    </style>
+    <div class="barre-chargement active"><span></span></div>
+    <div class="appli">
+      <header class="bandeau-appli">
+        <span class="bouton-menu"><Fragment set:html={picto('menu')} /><span>{t('menu.bouton')}</span></span>
+        <span class="marque-site"><MarqueSite /></span>
+      </header>
+      <div class="panneau">
+        <div class="panneau-defile">
+          <span class="marque-site marque-panneau"><MarqueSite /></span>
+          <nav class="panneau-nav">
+            <a aria-current="page"><span class="ico-vide" aria-hidden="true"></span>{t('nav.agenda')}</a>
+            <a><Fragment set:html={picto('reglages')} />{t('nav.reglages')}</a>
+          </nav>
+          <div class="coque-filtres">
+            <span class="sq" style="inline-size: 70%"></span><span class="sq" style="inline-size: 55%"></span>
+            <span class="sq" style="inline-size: 62%"></span><span class="sq" style="inline-size: 40%"></span>
+          </div>
+        </div>
+      </div>
+      <div class="colonne-principale">
+        <div class="coque-contenu"><FichesSquelettes /></div>
+      </div>
+    </div>
+  </div>
+  <template id="fin-coque"></template>
+</body>
+</html>

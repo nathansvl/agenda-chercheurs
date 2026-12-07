@@ -1,6 +1,8 @@
 ---
 import Page from '../layouts/Page.astro';
 import '../styles/interactions.css';
+import '../styles/squelettes.css';
+import FichesSquelettes from '../components/FichesSquelettes.astro';
 import Logo from '../components/Logo.astro';
 import Evenement from '../components/Evenement.astro';
 import Question from '../components/Question.astro';
@@ -31,12 +33,17 @@ import { retenirFiches } from '../lib/fiche-memo';
 import { picto } from '../lib/pictos';
 
 const { t, user, langue } = Astro.locals;
-if (!user) return Astro.redirect('/');
+// 07/12/2026 : quand la page tarde, le middleware a déjà envoyé la coque (réponse partie) : Astro.redirect et
+// Astro.cookies.set lèvent alors « The response has already been sent ». Le renvoi passe donc par une réponse construite à
+// la main (le middleware le change en location.replace), et un cookie de préférence perdu dans ce cas n'empêche rien.
+const renvoi = (u: string) => new Response(null, { status: 302, headers: { Location: u } });
+const garderCookie = (...a: Parameters<typeof Astro.cookies.set>) => { try { Astro.cookies.set(...a); } catch {} };
+if (!user) return renvoi('/');
 // 30/11/2026 (choix de Nathan) : « Loin mais pour toi » n'est plus une vue mais une bascule (loin=1) qui ajoute les
 // événements au-delà du trajet à la liste et au calendrier ; l'ancienne adresse vue=loin y mène encore.
 const vueParam = Astro.url.searchParams.get('vue') ?? '';
 // K2 (02/12/2026, choix de Nathan) : plus d'onglet Carte ; l'ancienne adresse mène à la liste, encart des villes ouvert.
-if (vueParam === 'carte') { const u = new URL(Astro.url); u.searchParams.delete('vue'); u.searchParams.delete('mois'); u.searchParams.set('carte', '1'); return Astro.redirect(u.pathname + u.search); }
+if (vueParam === 'carte') { const u = new URL(Astro.url); u.searchParams.delete('vue'); u.searchParams.delete('mois'); u.searchParams.set('carte', '1'); return renvoi(u.pathname + u.search); }
 const vue = ['liste', 'calendrier'].includes(vueParam) ? vueParam : 'liste';
 // P4-14 (passe 4, 02/12/2026) : la vue Masqués est exclusive. Combinée à une recherche, elle affichait « Tu vois seulement tes
 // événements masqués » au-dessus d'un résultat non masqué : une recherche en sort (le lien Masqués efface la recherche).
@@ -57,7 +64,7 @@ const loinParam = Astro.url.searchParams.get('loin');
 // s'affichent sous la liste, sans toucher au choix gardé ni à la case, qui reste le seul réglage durable.
 const loinDurable = loinParam === '1' || vueParam === 'loin' || (filtresEnvoyes ? false : loinParam == null && memo.loin === true);
 const avecLoin = loinDurable || loinParam === 'vue';
-if (filtresEnvoyes || loinParam === '0' || loinParam === '1') Astro.cookies.set('filtres_agenda', JSON.stringify(filtresEnvoyes ? { format: formatParam ?? undefined, gratuit, loin: loinDurable } : { ...memo, loin: loinDurable }), { path: '/agenda', maxAge: 60 * 60 * 24 * 90, sameSite: 'lax', httpOnly: true });
+if (filtresEnvoyes || loinParam === '0' || loinParam === '1') garderCookie('filtres_agenda', JSON.stringify(filtresEnvoyes ? { format: formatParam ?? undefined, gratuit, loin: loinDurable } : { ...memo, loin: loinDurable }), { path: '/agenda', maxAge: 60 * 60 * 24 * 90, sameSite: 'lax', httpOnly: true });
 
 let nbPonts = 0, nbEcartes = 0, nbLus = 0;
 const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
@@ -78,6 +85,8 @@ let visiteAvant: Date | null = null;
 const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeUtilisateur(user.id, async c => {
   const profil = abandonnee() ? null : await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: 'les_deux' as Format };
+  // 07/12/2026 : accueil pas fini, renvoi immédiat (avant le calcul de la liste, qui ferait partir la coque pour rien).
+  if (!profil.onboarding_fini) return { profil, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: 'les_deux' as Format };
   const f = (['les_deux', 'sur_place', 'visio'].includes(formatParam ?? '') ? formatParam : profil.format) as Format;
   nbPonts = (await c.query('select count(*)::int n from ponts_gardes where user_id = $1 and garde', [user.id])).rows[0].n;
   gouts = new Map((await c.query('select evenement_id, sens from gouts where user_id = $1', [user.id])).rows.map(r => [r.evenement_id as string, r.sens as string]));
@@ -101,7 +110,7 @@ const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeU
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }, donnees, infoTri), donnees, formatTri: f };
 });
 if (abandonnee()) return new Response(null, { status: 499 });
-if (!profil || !donnees) return Astro.redirect('/bienvenue');
+if (!profil || !donnees) return renvoi('/bienvenue');
 // Encart « complète ton profil » (07/12/2026, EncartProfil.astro) : laboratoire, poste ou départ manquant, ni fermé ni
 // rempli, et pas la première visite après l'accueil (une visite d'avant connue, ou un profil créé il y a plus de 6 h).
 // Le lien du mail (?completer=1) l'ouvre même dans la foulée.
@@ -112,7 +121,7 @@ const encartProfil = manqueProfil.length > 0 && !profil.encart_profil && !Astro.
   && (ancienProfil || Astro.url.searchParams.get('completer') === '1');
 if (encartProfil && completState !== 'lieu' && completState !== 'vide') noter(user.id, { type: 'encart_profil', cible: 'vu', page: '/agenda', valeur: { manque: manqueProfil } });
 // U8 (30/11/2026) : accueil commencé mais pas fini, on y revient (les écrans déjà remplis gardent leurs réponses).
-if (!profil.onboarding_fini) return Astro.redirect('/bienvenue');
+if (!profil.onboarding_fini) return renvoi('/bienvenue');
 const maintenantParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
 const [hP, mP] = maintenantParis.split(':').map(Number);
 // P7-04 (passe 7) : un événement du jour déjà fini ou hors d'atteinte (on arriverait plus d'une heure après son début) sort
@@ -134,7 +143,7 @@ if (aClasser && !demandeEnCours && directPossible) programmerClassement(user, 0)
 const mentionClassement: 'premier' | 'maj' | null = aClasser && (directPossible || demandeEnCours) ? (etatCl!.empreinte ? 'maj' : 'premier') : null;
 // P7-04 : ordre de la liste, par intérêt (défaut, ordre du classement en tête de bande) ou par date, gardé dans un cookie.
 const ordreParam = Astro.url.searchParams.get('ordre');
-if (ordreParam === 'date' || ordreParam === 'interet') Astro.cookies.set('ordre_agenda', ordreParam, { path: '/agenda', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true });
+if (ordreParam === 'date' || ordreParam === 'interet') garderCookie('ordre_agenda', ordreParam, { path: '/agenda', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true });
 const ordre: OrdreListe = (ordreParam ?? Astro.cookies.get('ordre_agenda')?.value) === 'date' ? 'date' : 'interet';
 const mesEnregistres = enregistres(donnees, profil, tousEvenements);
 const mesMasques = avecEcartes ? masques(donnees, profil, tousEvenements) : [];
@@ -813,10 +822,7 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
     data-suivi-limite={t('fiche.suivi_limite')} data-erreur={t('aide.erreur')} data-mois-affiche={t('mouvement.mois_affiche')}></p>
   <script is:inline>document.documentElement.classList.add('js');</script>
   {/* Fiches squelettes affichées pendant une recherche qui tarde (avis.js) : mêmes proportions qu'une vraie fiche. */}
-  <template id="gabarit-squelette"><section class="mois squelettes" aria-hidden="true"><span class="sq sq-h2"></span><ol class="frise">
-    {[0, 1, 2, 3, 4].map(i => <li class="sq-evt"><div class="quand"><span class="sq sq-jour"></span><span class="sq sq-mois"></span></div>
-      <div class="quoi"><span class="sq sq-type"></span><span class="sq sq-titre"></span><span class:list={['sq sq-titre', 'court', { tres: i % 2 }]}></span><span class="sq sq-puces"></span><span class="sq sq-actions"></span></div></li>)}
-  </ol></section><p class="sr" role="status">{t('recherche.en_cours')}</p></template>
+  <template id="gabarit-squelette"><FichesSquelettes /><p class="sr" role="status">{t('recherche.en_cours')}</p></template>
   <div id="resultats" data-maj="resultats" data-disposition={disposition} data-fiche-v={versionFiche}>
 
   {profil.mots.length === 0 && profil.suivies.length === 0 && <p class="message">{t('agenda.profil_vide')} <a href="/reglages">{t('nav.reglages')}</a></p>}
@@ -1233,34 +1239,6 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   .choix-panneau label.bascule-loin[hidden] { display: none; }
   .filtre-type select { min-block-size: 44px; max-inline-size: 100%; }
   .recherche-agenda { display: block; margin-block: 8px; }
-  /* Recherche (01/12/2026) : fiches squelettes aux proportions d'une vraie fiche (DA6 : jour en très grand, étiquette de type,
-     titre sur deux lignes, puces), carrées, en pulsation lente ; immobiles si l'appareil demande moins d'animations. */
-  #resultats.en-squelette[aria-busy], #resultats.en-squelette { opacity: 1; }
-  .squelettes { pointer-events: none; }
-  .squelettes .frise { list-style: none; margin: 0; padding: 0; }
-  .sq { display: block; background: var(--filet); border-radius: 0; animation: sq-pulse 1.6s ease-in-out infinite alternate; }
-  .sq-h2 { inline-size: 11rem; block-size: 1.1rem; margin-block: 8px 20px; }
-  .sq-evt { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding-block: 24px; border-block-start: 2px solid var(--filet); }
-  .sq-evt:first-child { border-block-start: 0; }
-  .sq-evt .quand, .sq-evt .quoi { display: flex; flex-direction: column; gap: 10px; }
-  .sq-jour { inline-size: 76px; block-size: 3.6rem; }
-  .sq-mois { inline-size: 56px; block-size: .875rem; }
-  .sq-type { inline-size: 96px; block-size: 22px; }
-  .sq-titre { inline-size: 92%; block-size: 1.45rem; }
-  .sq-titre.court { inline-size: 64%; }
-  .sq-titre.court.tres { inline-size: 42%; }
-  .sq-puces { inline-size: 210px; max-inline-size: 70%; block-size: 32px; margin-block-start: 4px; }
-  .sq-actions { inline-size: 520px; max-inline-size: 100%; block-size: 44px; margin-block-start: 6px; }
-  .sq-evt:nth-child(2) .sq { animation-delay: .2s; } .sq-evt:nth-child(3) .sq { animation-delay: .4s; }
-  .sq-evt:nth-child(4) .sq { animation-delay: .6s; } .sq-evt:nth-child(5) .sq { animation-delay: .8s; }
-  @keyframes sq-pulse { from { opacity: 1; } to { opacity: .45; } }
-  @media (prefers-reduced-motion: reduce) { .sq { animation: none; opacity: .75; } }
-  @media (max-width: 600px) {
-    .sq-evt { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
-    .sq-jour { inline-size: 46px; block-size: 2.25rem; }
-    .sq-mois { inline-size: 40px; }
-    .sq-titre { block-size: 1.2rem; }
-  }
   /* Proposition d'ajout du mot cherché : un vrai bouton à contour, au-dessus des résultats. */
   .proposition-zone { margin-block: 8px 4px; }
   .proposition-zone[hidden] { display: none; }

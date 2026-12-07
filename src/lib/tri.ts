@@ -469,10 +469,31 @@ function rapproches(mots: string[], forts: string[]) {
  *  suffisent jamais. Renvoie ce qui a été trouvé et où, pour l'afficher. */
 type Trouve = { ou: 'titre' | 'resume' | 'mots_cles' | 'sens'; terme: string; partiel: boolean; proche?: boolean } | null;
 const memo = new WeakMap<Sujet, WeakMap<Champs, Trouve>>();
+// Lenteur de /agenda (07/12/2026, 13 s mesurées chez une vraie utilisatrice) : sur une instance neuve (chaque déploiement,
+// chaque instance réveillée) ou pour des sujets jamais vus, correspondre() passait sur les 9 600 événements pour chaque
+// sujet, 2,7 s de calcul en local. Chacune de ses voies de réussite exige, pour un terme du sujet, que TOUS ses mots forts
+// (ou tous ses mots, s'il n'a que des mots généraux) figurent par leur racine dans les mots de l'événement (champs.tout :
+// titre, résumé et mots-clés de la source) : expression entière, mot-clé de source égal au terme, mots porteurs rapprochés,
+// mots répartis entre titre et mots-clés ; un terme proche, en expression entière, exige tous ses mots. Si aucun terme ni
+// proche ne remplit cette condition, la réponse est forcément null : on la donne sans passer par correspondre().
+// Exactitude vérifiée sur tous les sujets réels contre tout l'agenda (travail/lenteur/prefiltre.ts, mêmes réponses).
+// TRI_PREFILTRE=off le coupe.
+const PREFILTRE = process.env.TRI_PREFILTRE !== 'off';
+const clesMemo = new WeakMap<Sujet, string[][]>();
+function clesDe(s: Sujet) {
+  let k = clesMemo.get(s);
+  if (!k) {
+    const mots = (n: string) => n.split(' ').filter(Boolean);
+    k = [...s.termes.map(t => (t.forts.length ? t.forts : mots(t.n)).map(racine)), ...(s.proches ?? []).map(p => mots(p.n).map(racine))].filter(x => x.length);
+    clesMemo.set(s, k);
+  }
+  return k;
+}
 export function correspond(s: Sujet, ch: Champs): Trouve {
   let m = memo.get(s);
   if (!m) { m = new WeakMap(); memo.set(s, m); }
   if (m.has(ch)) return m.get(ch)!;
+  if (PREFILTRE && !clesDe(s).some(l => l.every(k => ch.tout.has(k)))) { m.set(ch, null); return null; }
   const r = correspondre(s, ch) ?? procheDans(s, ch);
   m.set(ch, r);
   return r;
@@ -799,7 +820,7 @@ function preparer(ev: Evenement[]) {
  *  « épistémologie » en trouvait 16). Les étiquettes sont écrites par paires, le terme français puis son équivalent anglais :
  *  sur tout l'agenda, un terme se traduit par le voisin qu'il a le plus souvent, s'il l'a dans la majorité des cas et
  *  nettement plus souvent que tout autre. Aucun appel à un modèle, et rien de personnel. */
-function traductionsDe(prep: Donnees['prep']) {
+export function traductionsDe(prep: Donnees['prep']) {
   const occ = new Map<string, number>(), paires = new Map<string, Map<string, number>>();
   for (const { e } of prep) {
     const l = (e.etiquettes ?? []).map(normaliser).filter(Boolean);
@@ -810,13 +831,19 @@ function traductionsDe(prep: Donnees['prep']) {
     }
   }
   // À égalité de fréquence, le voisin qui ressemble le plus au terme (racines communes : philosophy, philosophie) l'emporte.
-  const tri3 = (w: string) => { const t = new Set<string>(); const x = ` ${w} `; for (let i = 0; i + 3 <= x.length; i++) t.add(x.slice(i, i + 3)); return t; };
+  const tri3s = new Map<string, Set<string>>();
+  const tri3 = (w: string) => { let t = tri3s.get(w); if (t) return t; t = new Set<string>(); const x = ` ${w} `; for (let i = 0; i + 3 <= x.length; i++) t.add(x.slice(i, i + 3)); tri3s.set(w, t); return t; };
   const sim = (a: string, b: string) => { const A = tri3(a), B = tri3(b); let n = 0; for (const t of A) if (B.has(t)) n++; return n / (A.size + B.size - n); };
   const res = new Map<string, string>();
+  // Lenteur de /agenda (07/12/2026) : la ressemblance était calculée pour les 160 000 paires (0,4 s par instance neuve).
+  // Le premier test ne dépend que de la plus haute fréquence, et seuls les voisins des deux plus hautes fréquences peuvent
+  // finir premier ou second : la ressemblance n'est calculée que pour eux. Même table (travail/lenteur/traductions.ts).
   for (const [x, m] of paires) {
     const o = occ.get(x) ?? 0;
-    const [p1, p2] = [...m.entries()].map(([y, n]) => ({ y, n, s: sim(x, y) })).sort((a, b) => b.n - a.n || b.s - a.s);
-    if (p1.n < Math.max(1, o * 0.5)) continue;
+    let n1 = 0, n2 = 0;
+    for (const n of m.values()) { if (n > n1) { n2 = n1; n1 = n; } else if (n < n1 && n > n2) n2 = n; }
+    if (n1 < Math.max(1, o * 0.5)) continue;
+    const [p1, p2] = [...m.entries()].filter(([, n]) => n >= n2).map(([y, n]) => ({ y, n, s: sim(x, y) })).sort((a, b) => b.n - a.n || b.s - a.s);
     if (!p2 || p1.n >= 2 * p2.n || (p1.n >= p2.n && p1.s >= 0.3 && p1.s >= p2.s + 0.15)) res.set(x, p1.y);
   }
   return res;

@@ -37,6 +37,18 @@ function motifsDe(sigle: string | undefined, nom: string | undefined, site: stri
 const touche = (mo: Motif[], texte: string, texteN: string, hote: string) => mo.some(x =>
   (x.re && x.re.test(texte)) || (x.nom && texteN.includes(x.nom)) || (x.hote && hote && (hote === x.hote || hote.endsWith('.' + x.hote))));
 
+// Lenteur de /agenda (07/12/2026) : le rapprocheur est refait à chaque page, et normalisait le texte des 9 600 événements à
+// chaque fois (190 ms par page). Les textes normalisés sont gardés par événement, d'une page à l'autre.
+const textesMemo = new WeakMap<object, { texte: string; texteN: string; hote: string; lieuTitre: string; lieuTitreN: string }>();
+function textesDe(e: Evenement) {
+  let x = textesMemo.get(e);
+  if (!x) {
+    const texte = `${e.titre} | ${e.lieu} | ${e.intervenants} | ${(e.resume ?? '').slice(0, 600)}`;
+    x = { texte, texteN: ' ' + normaliser(texte) + ' ', hote: hoteDe(e.lien ?? ''), lieuTitre: `${e.lieu} | ${e.titre}`, lieuTitreN: ' ' + normaliser(`${e.lieu} ${e.titre}`) + ' ' };
+    textesMemo.set(e, x);
+  }
+  return x;
+}
 export type Rapprocheur = (e: Evenement) => 'labo' | 'etab' | null;
 /** Fonction qui dit si un événement est organisé par (ou se tient dans) une structure de la personne : 'labo' pour son
  *  laboratoire (ou l'établissement qu'elle a choisi lui-même), 'etab' pour un établissement de tutelle de son laboratoire. */
@@ -58,9 +70,9 @@ export function rapprocheur(labos: Labo[] | null | undefined): Rapprocheur | nul
   const memo = new WeakMap<object, 'labo' | 'etab' | null>();
   return (e: Evenement) => {
     const deja = memo.get(e); if (deja !== undefined) return deja;
-    const texte = `${e.titre} | ${e.lieu} | ${e.intervenants} | ${(e.resume ?? '').slice(0, 600)}`;
-    const r = touche(directs, texte, ' ' + normaliser(texte) + ' ', hoteDe(e.lien ?? '')) ? 'labo'
-      : tutelles.length && touche(tutelles, `${e.lieu} | ${e.titre}`, ' ' + normaliser(`${e.lieu} ${e.titre}`) + ' ', '') ? 'etab' : null;
+    const x = textesDe(e);
+    const r = touche(directs, x.texte, x.texteN, x.hote) ? 'labo'
+      : tutelles.length && touche(tutelles, x.lieuTitre, x.lieuTitreN, '') ? 'etab' : null;
     memo.set(e, r);
     return r;
   };
