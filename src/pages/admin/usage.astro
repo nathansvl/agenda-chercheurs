@@ -33,7 +33,7 @@ const S = r ? sections(r) : [];
   {erreur && <p class="message erreur">Lecture impossible : {erreur}</p>}
   {r && (
     <>
-      <p class="note">Du {fmt(r.depuis)} au {fmt(r.jusqua)}. {r.totaux.reels} inscrits réels, {r.totaux.actifs_reels} actifs sur la période, {r.totaux.tests} comptes de test. Suivi commencé le {r.jamais.debut_suivi ? fmt(r.jamais.debut_suivi) : '(pas encore)'}.</p>
+      <p class="note">Du {fmt(r.depuis)} au {fmt(r.jusqua)}. {r.totaux.reels} inscrits réels, {r.totaux.actifs_reels} actif{r.totaux.actifs_reels > 1 ? 's' : ''} sur la période, {r.totaux.tests} comptes de test. Suivi commencé le {r.jamais.debut_suivi ? fmt(r.jamais.debut_suivi) : '(pas encore)'}.</p>
       {S.filter(s => !s.titre.includes('@')).map(s => (
         <section class="bloc"><h2>{s.titre}</h2><ul>{s.lignes.map(l => <li>{l}</li>)}</ul></section>
       ))}
