@@ -23,7 +23,7 @@ on:
 concurrency: { group: ia-hebdo, cancel-in-progress: false }
 permissions: { contents: read }
 env:
-  BUDGET_IA_USD: '60'
+  BUDGET_IA_USD: '100'
   BUDGET_THEMES_USD: '30'
   # 01/12/2026 : 8 $ réservés chaque mois à la traduction des sujets du site et aux ponts (famille « ponts ») ;
   # relecture plafonnée à 10 $ par passage (cinq jours glissants), voir collecte/budget.mjs.

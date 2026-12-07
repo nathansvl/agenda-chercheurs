@@ -16,7 +16,7 @@ on:
 concurrency: { group: ia-themes, cancel-in-progress: false }
 permissions: { contents: read }
 env:
-  BUDGET_IA_USD: '60'
+  BUDGET_IA_USD: '100'
   BUDGET_THEMES_USD: '30'
   BUDGET_RESERVE_SITE_USD: '8'
   POSTE_IA: themes

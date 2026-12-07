@@ -1,5 +1,5 @@
 // Plafond de dépense mensuel commun à toutes les tâches qui appellent l'API Anthropic (R03, R11, R23, 30/11/2026).
-// Règle de Nathan : 60 $ par mois au total (50 $ jusqu'au 02/12/2026, relevé pour le classement par Opus), dont 30 $ au plus
+// Règle de Nathan : 100 $ par mois au total (50 $ jusqu’au 02/12/2026, 60 $ jusqu’au 07/12/2026), dont 30 $ au plus
 // pour la recherche par thèmes et 10 $ au plus pour le classement par profil (« classement-profil », envoi/classer.ts). Chaque appel est noté dans
 // app.depenses_ia ; une tâche regarde ce qui reste avant chaque appel et s'arrête proprement quand il ne reste rien.
 //   node collecte/budget.mjs reste <famille>                 affiche le reste ; code de sortie 2 si le plafond est atteint
@@ -18,7 +18,7 @@ import pg from 'pg';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const PLAFOND_TOTAL = Number(process.env.BUDGET_IA_USD ?? 60);
+export const PLAFOND_TOTAL = Number(process.env.BUDGET_IA_USD ?? 100);
 export const PLAFOND_THEMES = Number(process.env.BUDGET_THEMES_USD ?? 30);
 export const RESERVE_SITE = Number(process.env.BUDGET_RESERVE_SITE_USD ?? 8);
 export const PLAFOND_CLASSEMENT = Number(process.env.BUDGET_CLASSEMENT_USD ?? 10);
