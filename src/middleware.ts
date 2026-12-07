@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { auth } from './lib/auth';
+import { etatInstance } from './lib/chaud';
 import { langueDepuis, traduire, type Langue } from './i18n';
 import { estPassagere, pool } from './lib/db';
 import { pageIndisponible } from './lib/indisponible';
@@ -122,13 +123,26 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   // mail, adresse tapée, rechargement : ni le cookie aa_nav posé par chargement.js, ni une requête de script), si la page
   // n'est pas prête en 300 ms, la coque statique part tout de suite et la page suit dans le même flux (coque-agenda).
   // Une page prête à temps part telle quelle : jamais de squelette pour une page rapide. COQUE_MS=off la coupe.
-  const pPage: Promise<Response> = simulee === 'page' ? panne() as never : next();
   const avecCoque = chemin === '/agenda' && ctx.request.method === 'GET' && !!ctx.locals.user && process.env.COQUE_MS !== 'off'
     && ctx.request.headers.get('sec-fetch-dest') === 'document' && !ctx.cookies.has('aa_nav') && !ctx.url.searchParams.has('bienvenue');
   // Effacé seulement par l'agenda lui-même : un formulaire (code de connexion, accueil) pose aa_nav, son POST renvoie vers
   // /agenda, et ce GET doit encore le voir, sinon la coque partirait devant un simple renvoi.
   if (chemin === '/agenda' && ctx.request.method === 'GET' && ctx.cookies.has('aa_nav')) ctx.cookies.delete('aa_nav', { path: '/' });
-  if (avecCoque) {
+  // Instance neuve (mesuré le 07/12/2026 en production : 5,2 s de calcul) : le calcul du tri est synchrone et bloque tout,
+  // le minuteur des 300 ms ne sonnerait qu'après lui. La coque part donc d'emblée, et l'agenda attend, juste avant son
+  // calcul (locals.avantCalcul), qu'elle soit écrite.
+  const froid = avecCoque && !etatInstance.agendaPret;
+  let coquePartie: () => void = () => {};
+  if (froid) {
+    const partie = new Promise<void>(r => { coquePartie = r; });
+    ctx.locals.avantCalcul = () => Promise.race([partie, attendre(2500).then(() => {})]);
+  }
+  const pPage: Promise<Response> = simulee === 'page' ? panne() as never : next();
+  if (froid) {
+    const coque = await Promise.race([coqueAgenda(ctx.url.origin, l), attendre(1500)]);
+    if (coque) return enCoque(coque, pPage, noterReponse, noterErreur, calme, coquePartie);
+    coquePartie();
+  } else if (avecCoque) {
     const pCoque = coqueAgenda(ctx.url.origin, l);
     const pret = await Promise.race([pPage.then(() => true, () => true), attendre(COQUE_MS)]);
     const coque = pret ? null : await Promise.race([pCoque, attendre(150)]);
@@ -152,7 +166,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 // devient un location.replace, une panne de la base la page calme, une autre erreur un rechargement. Les cookies posés
 // par la page elle-même (filtres, ordre) ne partent pas dans ce cas : ils ne servent qu'après une navigation interne.
 function enCoque(coque: string, pPage: Promise<Response>, noterReponse: (r: Response, coque?: boolean) => void,
-  noterErreur: (e: unknown) => void, calme: () => Response): Response {
+  noterErreur: (e: unknown) => void, calme: () => Response, partie: () => void = () => {}): Response {
   const enc = new TextEncoder();
   const script = (js: string) => enc.encode(`<script>${js.replace(/</g, '\\u003c')}</script>`);
   const flux = new ReadableStream<Uint8Array>({
@@ -161,6 +175,8 @@ function enCoque(coque: string, pPage: Promise<Response>, noterReponse: (r: Resp
       let ferme = false;
       const c = { enqueue(x: Uint8Array) { if (!ferme) try { ctrl.enqueue(x); } catch { ferme = true; } }, close() { if (!ferme) try { ctrl.close(); } catch {} } };
       c.enqueue(enc.encode(coque));
+      // Laisse l'écriture partir sur le réseau avant que le calcul de l'agenda n'occupe le processus.
+      setTimeout(partie, 30);
       try {
         const r = await pPage;
         noterReponse(r, true);

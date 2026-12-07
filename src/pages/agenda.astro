@@ -105,6 +105,7 @@ const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeU
   if (ec) evtEcarte = (await c.query(`select e.id, e.titre from evenements e join avis a on a.evenement_id = e.id and a.user_id = $2 and a.valeur = 'pas_pour_moi' where e.id = $1`, [ec, user.id])).rows[0] ?? null;
   // R43 (30/11/2026) : avis et ponts lus une seule fois ; la recherche reprend ces mêmes données plus bas.
   if (abandonnee()) return { profil, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: f };
+  await Astro.locals.avantCalcul?.();
   const donnees = await chargerDonnees(c, profil);
   if (abandonnee()) return { profil, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: f };
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }, donnees, infoTri), donnees, formatTri: f };
