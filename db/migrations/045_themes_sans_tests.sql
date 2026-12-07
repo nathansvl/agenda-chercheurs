@@ -4,11 +4,14 @@
 -- 3) un terme écarté demandé plus tard par un vrai inscrit repasse en attente.
 alter table app.themes_a_chercher drop constraint if exists themes_a_chercher_statut_check;
 alter table app.themes_a_chercher add constraint themes_a_chercher_statut_check check (statut in ('attente', 'en_cours', 'fait', 'ecarte'));
-update app.themes_a_chercher set statut = 'ecarte' where statut = 'attente';
+-- Rejouable (07/12/2026, après coup : appliquée à la main, db/migrer.mjs butait sur 044) : si demander_themes écarte déjà
+-- les comptes de test, tout le bloc est sauté, pour ne JAMAIS écarter les demandes de vrais inscrits arrivées depuis.
 do $$
 declare def text;
 begin
   select pg_get_functiondef('app.demander_themes(text[], text[], text)'::regprocedure) into def;
+  if position('@exemple.org' in def) > 0 then return; end if;
+  update app.themes_a_chercher set statut = 'ecarte' where statut = 'attente';
   if position('r := left(coalesce(region' in def) = 0 then raise exception 'demander_themes : point d''insertion introuvable'; end if;
   def := replace(def, 'statut = case when x.statut = ''fait''', 'statut = case when x.statut = ''ecarte'' then ''attente'' when x.statut = ''fait''');
   def := replace(def, 'demande_le = case when x.statut = ''fait''', 'demande_le = case when x.statut = ''ecarte'' then now() when x.statut = ''fait''');

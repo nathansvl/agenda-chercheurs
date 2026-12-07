@@ -6,6 +6,8 @@
 // doublon). Aucune lecture de la base. Voir ETAT-DE-L-ART.md, section « Déclencheur des tâches par Vercel Cron ».
 import type { APIRoute } from 'astro';
 import { timingSafeEqual, createHash } from 'node:crypto';
+import { waitUntil } from '@vercel/functions';
+import { rechauffer } from '../../../lib/reveil';
 
 export const prerender = false;
 
@@ -35,6 +37,10 @@ export const GET: APIRoute = async ({ params, request }) => {
   const tache = String(params.tache ?? '');
   const fichier = TACHES[tache];
   if (!fichier) return reponse('inconnue', 404);
+
+  // 07/12/2026 : chaque passage d'un cron réveille aussi l'instance (agenda préparé d'avance, voir src/lib/reveil.ts),
+  // après la réponse ; sans effet si elle est déjà prête.
+  try { waitUntil(rechauffer()); } catch { /* hors Vercel */ }
 
   const jeton = process.env.GITHUB_ACTIONS_TOKEN;
   if (!jeton) { console.error(`[cron] ${tache} : jeton GitHub absent`); return reponse('indisponible', 503); }

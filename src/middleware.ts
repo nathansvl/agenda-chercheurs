@@ -43,8 +43,8 @@ const attendre = (ms: number) => new Promise<null>(r => setTimeout(() => r(null)
 const COQUE_MS = Number(process.env.COQUE_MS ?? 300);
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
-  // Déclencheur Vercel Cron (01/12/2026) : ni session ni langue, aucune lecture de la base.
-  if (ctx.url.pathname.startsWith('/api/cron/')) {
+  // Déclencheur Vercel Cron (01/12/2026) et réveil de l'instance (07/12/2026) : ni session ni langue, aucune lecture de la base.
+  if (ctx.url.pathname.startsWith('/api/cron/') || ctx.url.pathname === '/api/reveil') {
     ctx.locals.user = null; ctx.locals.session = null;
     const r = await next();
     for (const [k, v] of Object.entries(ENTETES)) r.headers.set(k, v);
