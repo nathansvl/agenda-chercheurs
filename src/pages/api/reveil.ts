@@ -4,7 +4,7 @@
 // GET /api/reveil?profils=1 : en plus, trie d'avance l'agenda des personnes qui viennent de recevoir le mail (lecture seule).
 // (&essais=1 : comptes d'essai @exemple.org compris, pour la vérification en production.)
 // GET /api/reveil?sonde=1 : répond l'état sans rien préparer (mesure de la durée de vie d'une instance).
-// Aucune lecture de données personnelles, aucune écriture.
+// Aucune écriture ; sans profils=1, aucune donnée personnelle lue (avec, les profils servis sont lus pour être triés, rien n'en sort).
 import type { APIRoute } from 'astro';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { rechauffer, etat, trierDavance } from '../../lib/reveil';
