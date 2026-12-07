@@ -55,7 +55,8 @@ test('flux RSS lu billet par billet, entités décodées', () => {
 });
 
 // Agendas paginés réels, relevés le 07/12/2026 (la mesure en a trouvé sur les sources actives).
-const REELS = (process.env.REELS ?? 'https://www.museedesconfluences.fr/fr/agenda').split(',');
+const REELS = (process.env.REELS ?? ['https://www.museedesconfluences.fr/fr/agenda', 'http://crjfc.univ-fcomte.fr/agenda/',
+  'https://agorantic.univ-avignon.fr/category/manifestations/', 'https://arthistory.uchicago.edu/happenings/events'].join(',')).split(',');
 const UA = 'Mozilla/5.0 (compatible; agenda-chercheurs/0.1; relecture hebdomadaire des agendas de la recherche)';
 for (const url of REELS) {
   test('réel : ' + url, { skip: !process.env.RESEAU }, async () => {
