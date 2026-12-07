@@ -4,6 +4,7 @@
 // Une seule fonction de correspondance sert partout : la liste, les compteurs des réglages, le compteur en direct
 // pendant la saisie et les sujets voisins proposés (F02 : un compteur compte exactement ce que la liste montre).
 import type pg from 'pg';
+import { etatInstance } from './chaud';
 import type { Profil } from './profil';
 import { distanceKm, tempsEstime, cercle } from './lieux';
 import { langueEvenement } from './nettoyage';
@@ -970,6 +971,7 @@ async function rechargerEvenements(c: pg.PoolClient) {
     catch (e) { console.error('jugements de pertinence :', (e as Error).message); }
   }
   cacheEv = { le: Date.now(), jour: aujourdhui(), source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres, jugements };
+  etatInstance.agendaPret = true;
 }
 let rechargement: Promise<unknown> | null = null;
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
