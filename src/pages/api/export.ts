@@ -22,6 +22,8 @@ export const GET: APIRoute = async (ctx) => {
       abonnement_agenda: (await q('select cree_le from jetons_agenda where user_id = $1'))[0] ?? null,
       // 037 (02/12/2026) : le classement fait par Opus pour ce compte (choix, lignes « pourquoi pour toi », date).
       classement: (await q('select cree_le, modele, items from classements where user_id = $1'))[0] ?? null,
+      // 043 (07/12/2026) : le journal d'usage rattaché au compte (13 mois au plus).
+      usage: await q('select le, type, cible, page, valeur, duree_ms from usage where user_id = $1 order by le'),
     };
   });
   return new Response(JSON.stringify(donnees, null, 2), {

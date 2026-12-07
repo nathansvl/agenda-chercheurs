@@ -12,6 +12,8 @@ import { lireProfil, relancerTraductions } from '../lib/profil';
 import { compterNoms } from '../lib/tri';
 import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, dansLeCalendrier, rubriquesListe, horsDAtteinte, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
+import EncartProfil from '../components/EncartProfil.astro';
+import { noter } from '../lib/usage';
 import { sujetsRecherche } from '../lib/classement';
 import { dureeLisible } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
@@ -71,6 +73,8 @@ const infoTri: { classement?: EtatClassement } = {};
 // Lot des micro-interactions (02/12/2026) : retours « Plus comme ça » / « Pas pour moi » déjà donnés, et événements arrivés
 // depuis la visite d'avant (pastille « nouveau »). Une visite commence après 30 min sans ouvrir l'agenda (040).
 let gouts = new Map<string, string>(), nouveaux = new Set<string>();
+// 07/12/2026 : visite d'avant (encart « complète ton profil » : jamais à la première visite qui suit l'accueil).
+let visiteAvant: Date | null = null;
 const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeUtilisateur(user.id, async c => {
   const profil = abandonnee() ? null : await lireProfil(c, user.id);
   if (!profil) return { profil: null, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: 'les_deux' as Format };
@@ -79,6 +83,7 @@ const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeU
   gouts = new Map((await c.query('select evenement_id, sens from gouts where user_id = $1', [user.id])).rows.map(r => [r.evenement_id as string, r.sens as string]));
   const visite = (await c.query(`update profils set vu_agenda_avant = case when vu_agenda_le is null or vu_agenda_le < now() - interval '30 minutes' then vu_agenda_le else vu_agenda_avant end,
     vu_agenda_le = now() where user_id = $1 returning vu_agenda_avant`, [user.id])).rows[0];
+  visiteAvant = visite?.vu_agenda_avant ?? null;
   if (visite?.vu_agenda_avant) nouveaux = new Set((await c.query('select id from evenements where ajoute_le > $1 and not masque', [visite.vu_agenda_avant])).rows.map(r => r.id as string));
   // Analyse de fin d'accueil : le vrai nombre d'événements à venir lus pour ce tri.
   if (Astro.url.searchParams.has('bienvenue')) nbLus = (await c.query(`select count(*)::int n from evenements where not masque and coalesce(date_limite, date_fin, date_debut) >= current_date`)).rows[0].n;
@@ -97,6 +102,15 @@ const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeU
 });
 if (abandonnee()) return new Response(null, { status: 499 });
 if (!profil || !donnees) return Astro.redirect('/bienvenue');
+// Encart « complète ton profil » (07/12/2026, EncartProfil.astro) : laboratoire, poste ou départ manquant, ni fermé ni
+// rempli, et pas la première visite après l'accueil (une visite d'avant connue, ou un profil créé il y a plus de 6 h).
+// Le lien du mail (?completer=1) l'ouvre même dans la foulée.
+const manqueProfil = ([!profil.labos?.length && 'labo', !profil.postes?.length && 'poste', !profil.depart_libelle && 'depart'].filter(Boolean)) as ('labo' | 'poste' | 'depart')[];
+const completState = Astro.url.searchParams.get('complet');
+const ancienProfil = !!visiteAvant || (profil.cree_le ? Date.now() - new Date(profil.cree_le).getTime() > 6 * 3600_000 : false);
+const encartProfil = manqueProfil.length > 0 && !profil.encart_profil && !Astro.url.searchParams.has('bienvenue')
+  && (ancienProfil || Astro.url.searchParams.get('completer') === '1');
+if (encartProfil && completState !== 'lieu' && completState !== 'vide') noter(user.id, { type: 'encart_profil', cible: 'vu', page: '/agenda', valeur: { manque: manqueProfil } });
 // U8 (30/11/2026) : accueil commencé mais pas fini, on y revient (les écrans déjà remplis gardent leurs réponses).
 if (!profil.onboarding_fini) return Astro.redirect('/bienvenue');
 const maintenantParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
@@ -133,6 +147,8 @@ const typeFiltre = typesPresents.includes(typeParam) ? typeParam : '';
 // R33 (30/11/2026) : la recherche libre respecte les filtres affichés comme actifs (format, sans les payants, type, écartés).
 const optsRecherche = { format: formatTri, gratuit, type: typeFiltre || undefined, avecEcartes };
 const trouves: TrieRecherche[] = q ? rechercher(donnees, profil, q, optsRecherche) : [];
+// Suivi (07/12/2026) : le nombre de résultats d'une recherche part dans le journal avec la page (middleware).
+if (q) (Astro.locals as any).suiviInfo = { resultats: trouves.length };
 // P7-06 : à 0 résultat, le mot connu le plus proche par l'orthographe, s'il donne des résultats.
 const suggestion = q && trouves.length === 0 ? suggererRecherche(donnees, profil, q, optsRecherche) : null;
 // Sans recherche, l'index de la recherche se prépare après l'envoi de la page s'il manque (agenda rechargé).
@@ -653,6 +669,8 @@ const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1'
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
     {passesOnb.length > 0 && <> {t(passesOnb.length === 1 ? 'onb.passes_1' : 'onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
     {passesOnb.length > 0 && <>{' '}<a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`} class="lien-picto"><Fragment set:html={picto('reglages')} />{t('onb.ouvrir_reglages')}</a></>}</p>}
+  {completState === 'ok' && <p class="message ok" id="encart-profil" role="status" tabindex="-1" data-focus>{t('encart.merci')}</p>}
+  {encartProfil && <EncartProfil profil={profil} manque={manqueProfil} erreurLieu={completState === 'lieu'} />}
   {!bienvenue && (
     /* Invitation à installer l'application (30/11/2026) : public/installer.js choisit le mode (bouton, iPhone et iPad, menu
        du navigateur) et ne montre rien si l'appli est installée ou a été refusée.

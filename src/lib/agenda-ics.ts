@@ -1,4 +1,5 @@
 // Abonnement d'agenda (S6) : adresse secrète, révocable, qui ne contient que les événements choisis.
+import { noter } from './usage';
 import crypto from 'node:crypto';
 import { commeUtilisateur } from './db';
 import { NOM } from './marque';
@@ -213,6 +214,8 @@ export async function calendrier(jeton: string, tout = false): Promise<string | 
   return commeUtilisateur(null, async c => {
     const uid = (await c.query('select app.utilisateur_par_jeton($1) u', [h])).rows[0]?.u as string | undefined;
     if (!uid) return null;
+    // Suivi (07/12/2026) : un logiciel d'agenda relit l'abonnement ; c'est la seule trace qu'il sert vraiment.
+    noter(uid, { type: 'calendrier_lu', cible: tout ? 'abonnement_tout' : 'abonnement' });
     const r = await c.query('select * from app.agenda_par_jeton($1)', [h]);
     // La suite (profil, tri) se lit sous l'identité de la personne, dans la même transaction.
     await c.query("select set_config('app.user_id', $1, true)", [uid]);

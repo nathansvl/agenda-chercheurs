@@ -13,7 +13,7 @@ const envFichier = path.join(racine, '.env.local');
 const proprio = process.env.DATABASE_URL_UNPOOLED;
 if (!proprio) { console.error('DATABASE_URL_UNPOOLED absent'); process.exit(1); }
 
-const roles = ['role_auth', 'role_app', 'role_collecte', 'role_envoi'];
+const roles = ['role_auth', 'role_app', 'role_collecte', 'role_envoi', 'role_suivi'];
 // UA2 (30/11/2026) : un mot de passe n'est posé qu'à la CRÉATION d'un rôle, ou sur demande explicite (--mots-de-passe).
 // Avant, chaque passage les réécrivait, et un ROLE_*_MDP absent du fichier local en faisait inventer un nouveau : le site,
 // la collecte et le mail perdaient l'accès à la base.

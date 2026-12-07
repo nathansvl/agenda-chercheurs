@@ -183,6 +183,8 @@ const rangPrincipal = rang;
             <ChampMulti genre="postes" postes={p?.postes ?? []} />
             {/* 02/12/2026 (accord de Nathan) : le profil part chez Anthropic pour le classement par Opus ; dit dès l'inscription. */}
             <p class="note note-ia">{t('classement.inscription')} <a href="/qui-est-derriere" target="_blank" rel="noopener">{t('classement.en_savoir_plus')}</a></p>{/* P8-16 : placé avant « Continuer », ce lien faisait quitter l'accueil : il s'ouvre à côté. */}
+            {/* 07/12/2026 : mesure d'usage dite dès l'inscription (intérêt légitime, refus dans les réglages). */}
+            <p class="note note-ia">{t('suivi.inscription')} <a href="/qui-est-derriere#mesure-usage" target="_blank" rel="noopener">{t('classement.en_savoir_plus')}</a></p>
           </>
         )}
         {etape === 'personnes' && (

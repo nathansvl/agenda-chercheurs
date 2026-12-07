@@ -11,7 +11,7 @@ await a.connect(); await p.connect();
 const ids = [...new Set([id, ...(await a.query('select id from "user" where lower(email) = lower($1)', [email])).rows.map(r => r.id)])];
 for (const uid of ids) {
   await p.query('begin'); await p.query("select set_config('app.user_id',$1,true)", [uid]);
-  for (const t of ['avis', 'gouts', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) await p.query(`delete from ${t} where user_id = $1`, [uid]);
+  for (const t of ['usage', 'avis', 'gouts', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) await p.query(`delete from ${t} where user_id = $1`, [uid]);
   await p.query('commit');
   await a.query('delete from "user" where id = $1', [uid]);
 }

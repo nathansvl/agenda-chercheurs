@@ -1,0 +1,79 @@
+---
+// Encart « complète ton profil » (07/12/2026, demande de Nathan) : en haut de l'agenda, dans le flux de la page (rendu par
+// le serveur, aucun saut de mise en page, ni fenêtre modale ni voile : il ne bloque ni le clic, ni le défilement, ni le
+// clavier). Seulement quand le laboratoire, le poste ou le point de départ manque, jamais à la première visite qui suit
+// l'accueil, et plus jamais une fois fermé ou rempli (profils.encart_profil, 043 : retenu dans le compte, donc sur tous les
+// appareils). Les champs sont ceux de l'accueil (référentiel RNSR et établissements, postes, communes), rien n'est rempli
+// à la place de la personne. Enregistrer relance le classement comme un changement de réglages (api/encart-profil).
+import ChampMulti from './ChampMulti.astro';
+import { picto } from '../lib/pictos';
+import { textesProfil } from '../lib/textes-profil';
+import { textesP4b } from '../lib/textes-p4b';
+import type { Profil } from '../lib/profil';
+import '../styles/profil.css';
+
+interface Props { profil: Profil; manque: ('labo' | 'poste' | 'depart')[]; erreurLieu?: boolean }
+const { profil: p, manque, erreurLieu } = Astro.props;
+const { t, langue, user } = Astro.locals;
+const textes = { ...textesProfil(t, false), ...textesP4b(t, langue, p) };
+const cle = manque.includes('depart') && manque.length === 1 ? 'encart.texte_depart' : manque.includes('depart') ? 'encart.texte_tout' : 'encart.texte';
+---
+<aside id="encart-profil" class="message encart-profil" aria-labelledby="encart-profil-titre" data-encart-profil data-manque={manque.join(',')}>
+  <div class="encart-tete">
+    <p><strong id="encart-profil-titre">{t('encart.titre')}</strong> {t(cle)}</p>
+    <form method="post" action="/api/encart-profil" class="encart-fermer-form" data-encart-fermer>
+      <input type="hidden" name="action" value="fermer">
+      <button type="submit" class="encart-fermer" aria-label={t('encart.fermer')} title={t('encart.fermer')} data-suivi="encart-profil-fermer"><Fragment set:html={picto('fermer')} /></button>
+    </form>
+  </div>
+  <form method="post" action="/api/encart-profil" id="profil-encart" class="form-profil encart-champs" data-profil="encart" data-textes={JSON.stringify(textes)} data-compte={user ? user.id.slice(-10) : undefined} novalidate>
+    <input type="hidden" name="action" value="enregistrer">
+    {manque.includes('labo') && <ChampMulti genre="labos" labos={[]} />}
+    {manque.includes('poste') && <ChampMulti genre="postes" postes={[]} />}
+    {manque.includes('depart') && (
+      <div class="encart-depart">
+        <label class="champ" for="depart">{t('profil.depart')}</label>
+        <p class="aide" id="aide-depart">{t('profil.depart_aide')}</p>
+        <input id="depart" name="depart" type="text" value="" aria-describedby="aide-depart etat-depart" maxlength="120" autocomplete="address-level2" data-depart>
+        <p class={erreurLieu ? 'compte erreur' : 'compte'} id="etat-depart" role="status" aria-live="polite" data-etat-depart>{erreurLieu ? t('profil.depart_introuvable') : ''}</p>
+      </div>
+    )}
+    <div class="envoi-profil">
+      <button class="bouton" type="submit" data-suivi="encart-profil-enregistrer">{t('encart.enregistrer')}</button>
+      <span class="etat-envoi" role="status" aria-live="polite" data-etat-envoi></span>
+    </div>
+  </form>
+  {/* 07/12/2026 : les comptes déjà inscrits apprennent ici la mesure d'usage (même phrase qu'à l'inscription). */}
+  <p class="note encart-suivi">{t('suivi.encart')} <a href="/reglages#confidentialite">{t('suivi.encart_lien')}</a>.</p>
+</aside>
+<script is:inline src="/multi.js" defer></script>
+<script is:inline src="/profil.js" defer></script>
+<script is:inline>
+  // Fermer sans recharger : la croix envoie la fermeture en arrière-plan et l'encart part tout de suite ; sans JavaScript,
+  // le formulaire part et la page revient sans l'encart.
+  (function () {
+    var f = document.querySelector('[data-encart-fermer]'), a = document.querySelector('[data-encart-profil]');
+    if (!f || !a) return;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      fetch('/api/encart-profil', { method: 'POST', body: new FormData(f), credentials: 'same-origin', headers: { Accept: 'application/json' } }).catch(function () {});
+      var suivant = a.nextElementSibling;
+      a.remove();
+      var cible = document.querySelector('.recherche-agenda input') || suivant;
+      if (cible && cible.focus) try { cible.focus({ preventScroll: true }); } catch (x) {}
+    });
+  })();
+</script>
+<style>
+  .encart-profil { max-inline-size: 72ch; margin-block: 12px 16px; padding: 12px 8px 16px 16px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
+  .encart-tete { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: start; }
+  .encart-tete p { margin: 0; }
+  .encart-fermer { inline-size: 44px; block-size: 44px; display: grid; place-items: center; padding: 0; margin: -10px 0 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
+  .encart-fermer:hover, .encart-fermer:focus-visible { background: color-mix(in srgb, var(--encre) 10%, transparent); }
+  .encart-fermer :global(.ico) { inline-size: 14px; block-size: 14px; }
+  .encart-champs { margin: 0; padding-inline-end: 8px; }
+  .encart-champs :global(.champ-multi) { margin: 12px 0 0; }
+  .encart-depart { margin-block-start: 12px; }
+  .encart-champs .envoi-profil { margin-block-start: 12px; }
+  .encart-suivi { margin: 12px 0 0; font-size: .875rem; }
+</style>

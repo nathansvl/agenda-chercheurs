@@ -1,0 +1,78 @@
+---
+// Page d'administration du suivi d'usage (07/12/2026), réservée au compte de Nathan (ADMIN_EMAIL) : la même chose que le
+// rapport du matin, sur une période réglable, avec le fil d'événements de chaque inscrit. Lecture par role_suivi (043).
+// Toute autre personne, connectée ou non, reçoit une page introuvable (rien ne dit que la page existe).
+import Page from '../../layouts/Page.astro';
+import { pool } from '../../lib/db';
+import { calculerRapport, sections, ADMIN, type Rapport } from '../../lib/rapport-usage';
+import inventaire from '../../data/suivi-inventaire.json';
+
+const { user } = Astro.locals;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+if (!user || String(user.email).toLowerCase() !== ADMIN) return new Response('Introuvable', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const PERIODES = [['1', '24 h'], ['7', '7 jours'], ['30', '30 jours'], ['90', '90 jours'], ['400', 'Tout']] as const;
+const jours = PERIODES.some(([j]) => j === Astro.url.searchParams.get('jours')) ? Number(Astro.url.searchParams.get('jours')) : 7;
+const tests = Astro.url.searchParams.has('tests');
+const fin = new Date(), debut = new Date(fin.getTime() - jours * 86400_000);
+let r: Rapport | null = null, erreur = '';
+try {
+  const c = await pool('role_suivi').connect();
+  try { r = await calculerRapport(async (sql, p) => (await c.query(sql, p as any[])).rows, { depuis: debut, jusqua: fin, inventaire: inventaire as any, detailTests: tests }); }
+  finally { c.release(); }
+} catch (e) { erreur = (e as Error).message; }
+const fmt = (d: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
+const S = r ? sections(r) : [];
+---
+<Page titre="Usage">
+  <h1>Usage d'Aux aguets</h1>
+  <nav class="periodes" aria-label="Période">
+    {PERIODES.map(([j, l]) => <a href={`?jours=${j}${tests ? '&tests' : ''}`} aria-current={String(jours) === j ? 'page' : undefined}>{l}</a>)}
+    <a href={`?jours=${jours}${tests ? '' : '&tests'}`}>{tests ? 'Cacher les comptes de test' : 'Montrer les comptes de test'}</a>
+  </nav>
+  {erreur && <p class="message erreur">Lecture impossible : {erreur}</p>}
+  {r && (
+    <>
+      <p class="note">Du {fmt(r.depuis)} au {fmt(r.jusqua)}. {r.totaux.reels} inscrits réels, {r.totaux.actifs_reels} actifs sur la période, {r.totaux.tests} comptes de test. Suivi commencé le {r.jamais.debut_suivi ? fmt(r.jamais.debut_suivi) : '(pas encore)'}.</p>
+      {S.filter(s => !s.titre.includes('@')).map(s => (
+        <section class="bloc"><h2>{s.titre}</h2><ul>{s.lignes.map(l => <li>{l}</li>)}</ul></section>
+      ))}
+      <section class="bloc">
+        <h2>Inscrits</h2>
+        {r.inscrits.map(i => (
+          <details class="inscrit" open={i.fil.length > 0 && r!.inscrits.length < 12}>
+            <summary><strong>{i.email}</strong> {i.genre !== 'reel' && <span class="note">({i.genre === 'nathan' ? 'toi' : 'test'})</span>} <span class="note">{i.fil.length} événements, {i.visites} visites{i.signes.length ? ` ; ${i.signes.join(', ')}` : ''}</span></summary>
+            <ul>{(S.find(s => s.titre === i.email)?.lignes ?? []).map(l => <li>{l}</li>)}</ul>
+            {i.fil.length > 0 && (
+              <table class="fil"><thead><tr><th>Quand</th><th>Quoi</th><th>Cible</th><th>Détail</th></tr></thead>
+                <tbody>{i.fil.slice(-300).map(x => <tr><td>{fmt(x.le)}</td><td>{x.type}</td><td>{x.cible}</td><td>{x.detail}</td></tr>)}</tbody></table>
+            )}
+          </details>
+        ))}
+      </section>
+      <section class="bloc">
+        <h2>Temps par page</h2>
+        <table><thead><tr><th>Page</th><th>Mesure</th><th>Médiane</th><th>90e centile</th><th>Mesures</th></tr></thead>
+          <tbody>{r.lentes.map(l => <tr class={l.p90 > 3000 ? 'lent' : undefined}><td>{l.page}</td><td>{l.mesure}</td><td>{(l.mediane / 1000).toFixed(2)} s</td><td>{(l.p90 / 1000).toFixed(2)} s</td><td>{l.n}</td></tr>)}</tbody></table>
+      </section>
+      <section class="bloc">
+        <h2>Jamais utilisés depuis le début du suivi</h2>
+        <p class="note">Inventaire relevé le {(inventaire as any).genere_le ?? '(jamais)'} par travail/suivi/inventaire.py : {(inventaire as any).elements.length} boutons et liens.</p>
+        <table><thead><tr><th>Page</th><th>Nom</th></tr></thead>
+          <tbody>{r.jamais.boutons.map(b => <tr><td>{b.page}</td><td>{b.nom}{(b as any).libelle ? ` (${(b as any).libelle})` : ''}</td></tr>)}</tbody></table>
+      </section>
+    </>
+  )}
+</Page>
+<style>
+  .periodes { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px 16px; }
+  .periodes a { display: inline-flex; align-items: center; min-block-size: 40px; padding: 0 12px; border: 2px solid var(--encre); color: var(--encre); text-decoration: none; font-weight: 600; }
+  .periodes a[aria-current] { background: var(--encre); color: var(--papier); }
+  .bloc { border-block-start: 2px solid var(--encre); margin-block-start: 32px; }
+  .bloc li { margin-block: 4px; }
+  .inscrit { border-block-end: 1px solid var(--filet); padding-block: 8px; }
+  .inscrit summary { cursor: pointer; min-block-size: 40px; }
+  table { border-collapse: collapse; inline-size: 100%; font-size: 14px; display: block; overflow-x: auto; }
+  th, td { text-align: start; padding: 4px 8px; border-block-end: 1px solid var(--filet); vertical-align: top; }
+  .lent td { font-weight: 700; }
+</style>

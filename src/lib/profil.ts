@@ -8,6 +8,7 @@ import { LANGUES } from '../i18n';
 import { waitUntil } from '@vercel/functions';
 import { labosDe, type Labo } from './labo';
 import { postesDe } from './poste';
+import { noter, oublierRefus } from './usage';
 
 /** Traductions et ponts des nouveaux sujets : en tâche de fond, la page répond tout de suite (test en personas : 8 à 30 s
  *  d'attente à chaque enregistrement). Sur Vercel, waitUntil garde la fonction en vie jusqu'à la fin ; en local, la tâche suit son cours. */
@@ -32,6 +33,8 @@ export type Profil = {
   mots: string[]; eviter: string[]; suivies: string[]; evitees: string[];
   /** P8-03 (041) : laboratoire ou établissement, poste ; facultatifs, 3 au plus chacun. */
   labos: Labo[]; postes: string[];
+  /** 043 (07/12/2026) : opposition au suivi d'usage ; encart « complète ton profil » fermé ou rempli. */
+  suivi_refuse?: boolean; encart_profil?: string | null; vu_agenda_le?: Date | null; vu_agenda_avant?: Date | null; cree_le?: Date | null;
 };
 
 export async function lireProfil(c: pg.PoolClient, userId: string): Promise<Profil | null> {
@@ -104,6 +107,26 @@ export function fusionner(userId: string, f: FormData, actuel: Profil | null): P
   };
 }
 
+/** Différences entre deux états du profil, pour le journal d'usage : valeurs avant et après pour un réglage simple,
+ *  éléments ajoutés et retirés pour une liste (sujets, personnes, laboratoires, postes). */
+export function differences(a: Profil, b: Profil): Record<string, unknown> {
+  const r: Record<string, unknown> = {};
+  for (const k of ['langue', 'discipline', 'depart_libelle', 'transport', 'temps_max_min', 'temps_exception_min', 'curiosite', 'recevoir_mail', 'jour_mail', 'format'] as const)
+    if (String(a[k] ?? '') !== String(b[k] ?? '')) r[k] = { avant: a[k] ?? null, apres: b[k] ?? null };
+  const liste = (k: string, x: string[], y: string[]) => {
+    const plus = y.filter(e => !x.includes(e)), moins = x.filter(e => !y.includes(e));
+    if (plus.length || moins.length) r[k] = { plus: plus.slice(0, 10), moins: moins.slice(0, 10), n: y.length };
+  };
+  liste('types', a.types ?? [], b.types ?? []);
+  liste('mots', a.mots ?? [], b.mots ?? []);
+  liste('eviter', a.eviter ?? [], b.eviter ?? []);
+  liste('suivies', a.suivies ?? [], b.suivies ?? []);
+  liste('evitees', a.evitees ?? [], b.evitees ?? []);
+  liste('labos', (a.labos ?? []).map(l => l.libelle), (b.labos ?? []).map(l => l.libelle));
+  liste('postes', a.postes ?? [], b.postes ?? []);
+  return r;
+}
+
 /** ok : enregistré ; lieu : la commune retenue quand le texte tapé a été ramené à une commune (F14). */
 export type ResultatEnregistrement = { ok: true; lieu?: string } | { ok: false; erreur: 'lieu'; brouillon: Profil };
 
@@ -162,8 +185,21 @@ export async function enregistrerProfil(userId: string, f: FormData, opts: { fin
     if (f.has('suivies')) await remplacer('personnes', 'nom', 'sens', 'suivre', v.suivies);
     if (f.has('evitees')) await remplacer('personnes', 'nom', 'sens', 'eviter', v.evitees);
     if (avecSeq) await c.query('update profils set maj_seqs = maj_seqs || jsonb_build_object($2::text, $3::bigint) where user_id = $1', [userId, cleSeq, Math.round(seq)]);
+    // 043 (07/12/2026) : case « Mesure d'usage » des réglages. Cochée = accepte ; décochée = opposition, effective tout de suite.
+    if (f.has('suivi_present')) {
+      const refuse = f.get('suivi') !== 'oui';
+      await c.query('update profils set suivi_refuse = $2 where user_id = $1', [userId, refuse]);
+      // Demande de Nathan (07/12) : décocher efface aussi l'historique d'usage du compte.
+      if (refuse) await c.query('delete from usage where user_id = $1', [userId]);
+      oublierRefus(userId, refuse);
+    }
   });
   if (ignore) return { ok: true };
+  // Suivi : ce qui a changé (jour du mail, désinscription, trajet, sujets ajoutés ou retirés…), noté après coup.
+  if (actuel) {
+    const diff = differences(actuel, { ...v, depart_libelle: lieu.libelle });
+    if (Object.keys(diff).length) noter(userId, { type: 'reglage', cible: Object.keys(diff).sort().join(',').slice(0, 160), valeur: diff });
+  }
   if (f.has('mots')) enFond(etiqueterNouveauxSujets(userId));
   return { ok: true, lieu: ramene };
 }

@@ -84,3 +84,8 @@
 
 /* P6-12 (passe 6) : place réservée à la phrase « le trajet exceptionnel suit », pour que rien ne bouge quand elle paraît. */
 .exception-suit { min-block-size: 1.45em; margin-block: 8px 0; }
+
+/* 043 (07/12/2026) : case « Mesure d'usage » des réglages. */
+.case-suivi { display: flex; align-items: flex-start; gap: 10px; margin-block-start: 24px; min-block-size: 44px; font-weight: 600; cursor: pointer; }
+.case-suivi input { margin-block-start: 3px; inline-size: 20px; block-size: 20px; flex: none; }
+.titre-suivi { margin-block: 32px 0; scroll-margin-block-start: 16px; }

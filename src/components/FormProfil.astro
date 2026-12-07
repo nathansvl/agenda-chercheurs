@@ -204,6 +204,11 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
           <select id="langue" name="langue">
             {LANGUES.map(l => <option value={l} selected={(p?.langue ?? langue) === l} lang={l}>{NOMS_LANGUES[l]}</option>)}
           </select>
+          {/* 043 (07/12/2026) : opposition au suivi d'usage, effective dès la case décochée (enregistrement automatique). */}
+          <h3 class="titre-suivi" id="confidentialite">{t('suivi.titre')}</h3>
+          <input type="hidden" name="suivi_present" value="1">
+          <label class="case-suivi"><input type="checkbox" name="suivi" value="oui" checked={!p?.suivi_refuse} data-suivi="reglage-suivi-usage"><span>{t('suivi.case')}</span></label>
+          <p class="aide" id="aide-suivi">{t('suivi.case_aide')} <a href="/qui-est-derriere#mesure-usage">{t('suivi.en_savoir_plus')}</a></p>
         </>
       )}
     </>

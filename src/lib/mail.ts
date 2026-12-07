@@ -5,16 +5,19 @@ import { NOM } from './marque';
 
 const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
 // R38 (30/11/2026) : délai maximal de chaque appel à Google, pour qu'une page de connexion ne tourne pas sans fin.
-const DELAI_GOOGLE_MS = 8000;
+const DELAI_GOOGLE_MS = Number(env('MAIL_DELAI_MS')) || 8000;  // MAIL_DELAI_MS : réseau lent (essais locaux)
 
-export type Mail = { a: string; objet: string; texte: string; html?: string };
+export type Mail = { a: string; objet: string; texte: string; html?: string; entetes?: Record<string, string> };
 
 function encoder(m: Mail) {
   const frontiere = 'b' + Math.random().toString(36).slice(2);
   const sujet = '=?UTF-8?B?' + Buffer.from(m.objet).toString('base64') + '?=';
   const de = '=?UTF-8?B?' + Buffer.from(NOM).toString('base64') + '?=';
   const parties = [
-    `From: ${de} <me>`, `To: ${m.a}`, `Subject: ${sujet}`, 'MIME-Version: 1.0',
+    // 07/12/2026 : « <me> » n'est pas une adresse ; Gmail mettait alors le nom du compte (« Serval Nathan ») à la place
+    // d'Aux aguets. Avec MAIL_EXPEDITEUR (l'adresse du compte d'envoi), le nom affiché est bien celui du site.
+    `From: ${de} <${env('MAIL_EXPEDITEUR') || 'me'}>`, `To: ${m.a}`, `Subject: ${sujet}`, 'MIME-Version: 1.0',
+    ...Object.entries(m.entetes ?? {}).filter(([k, v]) => /^[A-Za-z-]{3,40}$/.test(k) && !/[\r\n]/.test(v)).map(([k, v]) => `${k}: ${v}`),
     `Content-Type: multipart/alternative; boundary="${frontiere}"`, '',
     `--${frontiere}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
     Buffer.from(m.texte).toString('base64'),

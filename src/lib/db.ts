@@ -17,11 +17,12 @@ function url(role: string) {
 // query_timeout : garde-fou côté Node pour toute requête, y compris celles lancées hors transaction (pool().query).
 // Le délai côté base (statement_timeout) est posé dans commeUtilisateur, par transaction : l'hôte passe par le pooler
 // de Neon, qui refuse ce réglage en paramètre de connexion.
-const DELAI_CONNEXION = 5_000, DELAI_REQUETE = 15_000;
+// 07/12/2026 : DELAI_CONNEXION_MS allonge le délai pour un serveur local sur un réseau lent (tests) ; en ligne, 5 s.
+const DELAI_CONNEXION = Number(env('DELAI_CONNEXION_MS')) || 5_000, DELAI_REQUETE = 15_000;
 export const DELAI_BASE = '10s';
 
 const pools: Record<string, pg.Pool> = {};
-export function pool(role: 'role_auth' | 'role_app' | 'role_collecte') {
+export function pool(role: 'role_auth' | 'role_app' | 'role_collecte' | 'role_suivi') {
   if (pools[role]) return pools[role];
   const p = new pg.Pool({ connectionString: url(role), max: 3, idleTimeoutMillis: 10_000, connectionTimeoutMillis: DELAI_CONNEXION, query_timeout: DELAI_REQUETE });
   // Neon coupe les connexions inactives (mise en veille, maintenance) : sans écouteur, l'événement 'error' du pool

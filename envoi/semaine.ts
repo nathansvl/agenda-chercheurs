@@ -7,6 +7,7 @@ import { trier, horsDAtteinte, chargerDonnees, enregistres, type Trie } from '..
 import { type Langue } from '../src/i18n';
 import { envoyer } from '../src/lib/mail';
 import { rendreMailSemaine } from './gabarit-semaine';
+import { lienDesabo } from '../src/lib/desabo';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const essai = arg('--essai');
@@ -32,8 +33,12 @@ const minutesParis = (() => { const [h, m] = new Intl.DateTimeFormat('fr-FR', { 
 // parti, ou passage « rien de neuf ») et aucun mail parti depuis moins de 3 jours (changement de jour en cours de semaine).
 // Jamais deux fois la même semaine ; un compte créé après son échéance attend la suivante.
 const decalage = `((($1::int - p.jour_mail) % 7 + 7) % 7)`;
+// 07/12/2026 (suivi d'usage) : les comptes d'essai (@exemple.org) recevaient le mail de la semaine ; leur domaine n'a pas
+// de serveur de courrier, chaque envoi revenait en rebond dans la boîte d'envoi (une trentaine du 01 au 06/12), ce qui nuit
+// à la réputation de l'adresse d'envoi auprès de Gmail. Ils ne reçoivent plus rien, sauf avec --essai.
 const comptes = (await c.query(`select u.id, u.email from auth."user" u join app.profils p on p.user_id = u.id
   where p.recevoir_mail and p.onboarding_fini ${essai ? 'and u.email = $1' : `
+    and u.email !~* '@(exemple|example)[.](org|com|fr)$'
     and p.cree_le::date <= $2::date - ${decalage}
     and not exists (select 1 from envois e where e.user_id = u.id
       and (e.semaine >= $2::date - ${decalage} or (e.envoye_le is not null and e.semaine > $2::date - 3)))`}`,
@@ -84,7 +89,11 @@ for (const { id, email } of comptes) {
     // Variante M2 « trois rubriques » (choix de Nathan du 01/12/2026) : rendu par envoi/gabarit-semaine.ts.
     // Tes rendez-vous = ce que tu as gardé pour les sept jours et les personnes suivies ; Nouveaux pour toi = tri proche
     // et disciplines voisines ; À préparer = appels et financements par date limite.
-    const mail = rendreMailSemaine({ langue: l, semaine, site: SITE, rendezVous: [...semaineEvt, ...suivies], nouveaux: [...principaux, ...ailleurs], aPreparer: echeances });
+    // 07/12/2026 : lot de l'envoi groupé (jour) pour les clics et le taux d'ouverture global ; ligne « complète ton profil ».
+    const incomplet = !profil.labos?.length || !profil.postes?.length || !profil.depart_libelle;
+    const fermeOuRempli = (await c.query('select encart_profil from profils where user_id = $1', [id]).catch(() => ({ rows: [] as any[] }))).rows[0]?.encart_profil;
+    const mail = rendreMailSemaine({ langue: l, semaine, site: SITE, rendezVous: [...semaineEvt, ...suivies], nouveaux: [...principaux, ...ailleurs], aPreparer: echeances,
+      lot: semaine, completer: incomplet && !fermeOuRempli });
     if (!mail) continue;
     const { objet, texte, html } = mail;
 
@@ -95,8 +104,12 @@ for (const { id, email } of comptes) {
     const avant = (await c.query('select evenements, envoye_le from envois where user_id = $1 and semaine = $2', [id, semaine])).rows[0] ?? null;
     await c.query(`insert into envois (user_id, semaine, evenements, envoye_le) values ($1,$2,$3,now())
       on conflict (user_id, semaine) do update set evenements = $3, envoye_le = now()`, [id, semaine, ids]);
-    try { await envoyer({ a: email, objet, texte, html }); }
+    const desabo = lienDesabo(SITE, id);
+    const entetes = desabo ? { 'List-Unsubscribe': `<${desabo}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined;
+    try { await envoyer({ a: email, objet, texte, html, entetes }); }
     catch (e) {
+      // Suivi : l'échec est noté pour le rapport du matin (sans l'adresse), sauf compte opposé (garde dans la base).
+      await c.query(`insert into usage (user_id, type, cible, valeur) values ($1, 'mail_echec', 'semaine', $2::jsonb)`, [id, JSON.stringify({ semaine, message: String((e as Error).message).slice(0, 160) })]).catch(() => {});
       if (avant) await c.query('update envois set evenements = $3, envoye_le = $4 where user_id = $1 and semaine = $2', [id, semaine, avant.evenements, avant.envoye_le]);
       else await c.query('delete from envois where user_id = $1 and semaine = $2', [id, semaine]);
       throw e;

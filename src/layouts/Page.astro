@@ -12,6 +12,7 @@ import PiedPage from '../components/PiedPage.astro';
 import { NOM } from '../lib/marque';
 import { commeUtilisateur } from '../lib/db';
 import { picto } from '../lib/pictos';
+import { suiviRefuse } from '../lib/usage';
 
 interface Props { titre?: string; courant?: string; }
 const { titre, courant } = Astro.props;
@@ -35,12 +36,14 @@ if (appli && user) {
     reponseNonLue = n > Number(Astro.cookies.get('aa_retours_vus')?.value ?? 0);
   } catch { reponseNonLue = false; }
 }
+// Suivi d'usage (07/12/2026, 043) : un compte opposé ne charge même pas le script de mesure (la base refuse aussi ses lignes).
+const suiviOff = user ? await suiviRefuse(user.id) : false;
 // Nombre de filtres actifs rangés dans le panneau (posé par la page) : affiché sur le bouton « Menu » du téléphone.
 const badgeMenu = Number((Astro.locals as any).filtresPanneau ?? 0);
 const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('menu.actifs_1') : t('menu.actifs_n', { n: badgeMenu });
 ---
 <!doctype html>
-<html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')} data-enregistre={t('profil.enregistre')} data-page={chemin} data-connecte={user ? '1' : undefined} data-haut={t('mouvement.haut')} data-ico-haut={picto('haut')} data-chargement={t('mouvement.chargement')}>
+<html lang={langue} data-ecarte={t('agenda.ecarte_annoncé')} data-enregistre={t('profil.enregistre')} data-page={chemin} data-connecte={user ? '1' : undefined} data-haut={t('mouvement.haut')} data-ico-haut={picto('haut')} data-chargement={t('mouvement.chargement')} data-suivi-off={suiviOff ? '' : undefined}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -131,6 +134,7 @@ const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('me
   <script is:inline src="/focus.js" defer></script>
   <script is:inline src="/theme.js" defer></script>
   <script is:inline src="/mouvement.js" defer></script>
+  {!suiviOff && <script is:inline src="/suivi.js" defer></script>}
   {appli && <script is:inline src="/menu.js" defer></script>}
   <script is:inline>document.querySelector('[data-focus]')?.focus();</script>
 </body>

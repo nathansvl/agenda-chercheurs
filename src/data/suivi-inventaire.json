@@ -1,0 +1,2300 @@
+{
+ "genere_le": "2026-12-07",
+ "elements": [
+  {
+   "page": "/",
+   "nom": "attente",
+   "libelle": "Commencer"
+  },
+  {
+   "page": "/",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/",
+   "nom": "lien:/",
+   "libelle": "Français"
+  },
+  {
+   "page": "/",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/",
+   "nom": "lien:/signaler",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/",
+   "nom": "lien:/sources",
+   "libelle": "Voir toutes les sources lues"
+  },
+  {
+   "page": "/",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/",
+   "nom": "marque-site:/",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/",
+   "nom": "sortie:arenes.eu",
+   "libelle": "Séminaire Genre sur la question « Violences et travail »"
+  },
+  {
+   "page": "/",
+   "nom": "sortie:dynamiken-des-religioesen.uni-frankfurt.de",
+   "libelle": "Le prophétisme entre antiphilosophie et renouveau de la phil"
+  },
+  {
+   "page": "/",
+   "nom": "sortie:univ-droit.fr",
+   "libelle": "Pouvoirs numériques : droit, régulation et société"
+  },
+  {
+   "page": "/",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/agenda",
+   "nom": "#g-types",
+   "libelle": "Types"
+  },
+  {
+   "page": "/agenda",
+   "nom": "aller",
+   "libelle": "7 décembre : aller aux événements"
+  },
+  {
+   "page": "/agenda",
+   "nom": "aller-loin",
+   "libelle": "Aller aux événements à plus de 2 h"
+  },
+  {
+   "page": "/agenda",
+   "nom": "attente-abo",
+   "libelle": "Créer mon adresse d'abonnement"
+  },
+  {
+   "page": "/agenda",
+   "nom": "bouton-avis",
+   "libelle": "Ajouter à mon calendrierAjouter"
+  },
+  {
+   "page": "/agenda",
+   "nom": "bouton-retirer",
+   "libelle": "Retirer"
+  },
+  {
+   "page": "/agenda",
+   "nom": "btn-retirer",
+   "libelle": "Retirer droit public"
+  },
+  {
+   "page": "/agenda",
+   "nom": "button:Ajouter un sujet ou une personne",
+   "libelle": "Ajouter un sujet ou une personne"
+  },
+  {
+   "page": "/agenda",
+   "nom": "button:Annuler",
+   "libelle": "Annuler"
+  },
+  {
+   "page": "/agenda",
+   "nom": "button:Envoyer",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/agenda",
+   "nom": "button:Se déconnecter",
+   "libelle": "Se déconnecter"
+  },
+  {
+   "page": "/agenda",
+   "nom": "carte-depart",
+   "libelle": "Map marker"
+  },
+  {
+   "page": "/agenda",
+   "nom": "deplier",
+   "libelle": "DétailsReplier"
+  },
+  {
+   "page": "/agenda",
+   "nom": "disposition=compacte",
+   "libelle": "Compacte"
+  },
+  {
+   "page": "/agenda",
+   "nom": "disposition=confortable",
+   "libelle": "Confortable"
+  },
+  {
+   "page": "/agenda",
+   "nom": "disposition=planning",
+   "libelle": "Planning par jour"
+  },
+  {
+   "page": "/agenda",
+   "nom": "encart-profil-enregistrer",
+   "libelle": "Enregistrer"
+  },
+  {
+   "page": "/agenda",
+   "nom": "encart-profil-fermer",
+   "libelle": "Fermer, ne plus proposer"
+  },
+  {
+   "page": "/agenda",
+   "nom": "etq-retirer",
+   "libelle": "Retirer Ton laboratoire ou ton établissement"
+  },
+  {
+   "page": "/agenda",
+   "nom": "fermer-invite",
+   "libelle": "Plus tard"
+  },
+  {
+   "page": "/agenda",
+   "nom": "fermer-menu",
+   "libelle": "Fermer le menu"
+  },
+  {
+   "page": "/agenda",
+   "nom": "fermer-tiroir",
+   "libelle": "Enregistrés"
+  },
+  {
+   "page": "/agenda",
+   "nom": "filtre-ville=lyon",
+   "libelle": "Lyon 2"
+  },
+  {
+   "page": "/agenda",
+   "nom": "format=les_deux",
+   "libelle": "les_deux"
+  },
+  {
+   "page": "/agenda",
+   "nom": "format=sur_place",
+   "libelle": "sur_place"
+  },
+  {
+   "page": "/agenda",
+   "nom": "format=visio",
+   "libelle": "visio"
+  },
+  {
+   "page": "/agenda",
+   "nom": "gratuit",
+   "libelle": "1"
+  },
+  {
+   "page": "/agenda",
+   "nom": "groupe-modifier:/reglages",
+   "libelle": "Modifier ton domaine dans les réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "groupe-modifier:/reglages?-carte",
+   "libelle": "Modifier ton domaine dans les réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "groupe-modifier:/reglages?-ecartes",
+   "libelle": "Modifier ton domaine dans les réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "groupe-modifier:/reglages?-enregistres",
+   "libelle": "Modifier ton domaine dans les réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "groupe-modifier:/reglages?-vue",
+   "libelle": "Modifier ton domaine dans les réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/agenda",
+   "nom": "installer-fermer",
+   "libelle": "Ne plus proposer l'installation"
+  },
+  {
+   "page": "/agenda",
+   "nom": "installer-ok",
+   "libelle": "Installer"
+  },
+  {
+   "page": "/agenda",
+   "nom": "k-ville",
+   "libelle": "Map marker"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien-retours:/retours",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien-retours:/retours?-carte",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien-retours:/retours?-ecartes",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien-retours:/retours?-enregistres",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien-retours:/retours?-vue",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda#cal",
+   "libelle": "← Mois précédentnov."
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda?-carte",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda?-ecartes",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda?-enregistres",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda?-vue",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda?format=les_deux",
+   "libelle": "Tout afficher"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda?sujet",
+   "libelle": "droit public 29 dans ton domaine"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda?type",
+   "libelle": "Conférence 35"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda?vue=calendrier",
+   "libelle": "Calendrier"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/agenda?vue=liste",
+   "libelle": "Liste"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/api/evenement-ics/*",
+   "libelle": "Apple ou autre calendrier (.ics)"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/comment-ca-marche?-carte",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/comment-ca-marche?-ecartes",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/comment-ca-marche?-enregistres",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/comment-ca-marche?-vue",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/nouveautes?-carte",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/nouveautes?-ecartes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/nouveautes?-enregistres",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/nouveautes?-vue",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/organisateurs?-carte",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/organisateurs?-ecartes",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/organisateurs?-enregistres",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/organisateurs?-vue",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/qui-est-derriere?-carte",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/qui-est-derriere?-ecartes",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/qui-est-derriere?-enregistres",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/qui-est-derriere?-vue",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/reglages",
+   "libelle": "Réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/reglages?-carte",
+   "libelle": "Réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/reglages?-ecartes",
+   "libelle": "Réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/reglages?-enregistres",
+   "libelle": "Réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/reglages?-vue",
+   "libelle": "Réglages"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/retours",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/retours?-carte",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/retours?-ecartes",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/retours?-enregistres",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/retours?-vue",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/signaler",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/signaler?-carte",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/signaler?-ecartes",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/signaler?-enregistres",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/signaler?-vue",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/sources",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/sources?-carte",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/sources?-ecartes",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/sources?-enregistres",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/sources?-vue",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/soutenir?-carte",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/soutenir?-ecartes",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/soutenir?-enregistres",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/agenda",
+   "nom": "lien:/soutenir?-vue",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/agenda",
+   "nom": "loin",
+   "libelle": "1"
+  },
+  {
+   "page": "/agenda",
+   "nom": "maplibregl-ctrl-attrib-button",
+   "libelle": "Toggle attribution"
+  },
+  {
+   "page": "/agenda",
+   "nom": "maplibregl-ctrl-zoom-in",
+   "libelle": "Zoom in"
+  },
+  {
+   "page": "/agenda",
+   "nom": "maplibregl-ctrl-zoom-out",
+   "libelle": "Zoom out"
+  },
+  {
+   "page": "/agenda",
+   "nom": "marque-site:/agenda",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/agenda",
+   "nom": "marque-site:/agenda?-carte",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/agenda",
+   "nom": "marque-site:/agenda?-ecartes",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/agenda",
+   "nom": "marque-site:/agenda?-enregistres",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/agenda",
+   "nom": "marque-site:/agenda?-vue",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/agenda",
+   "nom": "menu",
+   "libelle": "Menu"
+  },
+  {
+   "page": "/agenda",
+   "nom": "multi-plus",
+   "libelle": "+ Ajouter"
+  },
+  {
+   "page": "/agenda",
+   "nom": "nom",
+   "libelle": "Suivre Béatrice Garapon"
+  },
+  {
+   "page": "/agenda",
+   "nom": "num:/agenda",
+   "libelle": "lundi 7 décembre, 6 événements, aujourd'hui"
+  },
+  {
+   "page": "/agenda",
+   "nom": "outil",
+   "libelle": "Ajouter à mon calendrier"
+  },
+  {
+   "page": "/agenda",
+   "nom": "ouvrir-ajout",
+   "libelle": "Ajouter un sujet"
+  },
+  {
+   "page": "/agenda",
+   "nom": "ouvrir=ajout-calendrier",
+   "libelle": "abonner ton calendrier"
+  },
+  {
+   "page": "/agenda",
+   "nom": "panneau-titre-groupe",
+   "libelle": "Format"
+  },
+  {
+   "page": "/agenda",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/agenda",
+   "nom": "partager",
+   "libelle": "Partager"
+  },
+  {
+   "page": "/agenda",
+   "nom": "pas",
+   "libelle": "Mois précédent"
+  },
+  {
+   "page": "/agenda",
+   "nom": "point:/agenda",
+   "libelle": "Sociologie politique de la Turquie contemporaine : discussio"
+  },
+  {
+   "page": "/agenda",
+   "nom": "prevenir",
+   "libelle": "1"
+  },
+  {
+   "page": "/agenda",
+   "nom": "puce",
+   "libelle": "En ligne"
+  },
+  {
+   "page": "/agenda",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/agenda",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/agenda",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/agenda",
+   "nom": "sans-js",
+   "libelle": "Appliquer"
+  },
+  {
+   "page": "/agenda",
+   "nom": "sens=moins",
+   "libelle": "Pas pour moi : masquer, et te proposer moins d'événements de"
+  },
+  {
+   "page": "/agenda",
+   "nom": "sens=plus",
+   "libelle": "Plus comme ça : te proposer plus d'événements de ce genre"
+  },
+  {
+   "page": "/agenda",
+   "nom": "sortie:bouton-page",
+   "libelle": "Page de l'événement"
+  },
+  {
+   "page": "/agenda",
+   "nom": "sortie:calendar.google.com",
+   "libelle": "Google Agenda"
+  },
+  {
+   "page": "/agenda",
+   "nom": "sortie:openfreemap.org",
+   "libelle": "OpenFreeMap"
+  },
+  {
+   "page": "/agenda",
+   "nom": "sortie:openmaptiles.org",
+   "libelle": "© OpenMapTiles"
+  },
+  {
+   "page": "/agenda",
+   "nom": "sortie:openstreetmap.org",
+   "libelle": "OpenStreetMap"
+  },
+  {
+   "page": "/agenda",
+   "nom": "sortie:outlook.live.com",
+   "libelle": "Outlook"
+  },
+  {
+   "page": "/agenda",
+   "nom": "summary:Abonner mon calendrier",
+   "libelle": "Abonner mon calendrier"
+  },
+  {
+   "page": "/agenda",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/agenda",
+   "nom": "summary:Où ont lieu tes événements Lyon",
+   "libelle": "Où ont lieu tes événements Lyon 2"
+  },
+  {
+   "page": "/agenda",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/agenda",
+   "nom": "summary:Une question sur l'agenda en général ?",
+   "libelle": "Une question sur l'agenda en général ?"
+  },
+  {
+   "page": "/agenda",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/agenda",
+   "nom": "valeur=interesse",
+   "libelle": "Enregistrer"
+  },
+  {
+   "page": "/agenda",
+   "nom": "valeur=pas_pour_moi",
+   "libelle": "Masquer"
+  },
+  {
+   "page": "/agenda",
+   "nom": "vers-loin",
+   "libelle": "Afficher aussi les 108 autres événements à plus de 2 h"
+  },
+  {
+   "page": "/agenda",
+   "nom": "vers-recommander",
+   "libelle": "Recommander Aux aguets"
+  },
+  {
+   "page": "/agenda",
+   "nom": "voir",
+   "libelle": "Voir les 107 événements"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "button:Envoyer",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "lien:/signaler",
+   "libelle": "signale-le"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "lien:/sources",
+   "libelle": "liste complète des sources lues"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "marque-site:/",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "summary:Une question sur ce point ?",
+   "libelle": "Une question sur ce point ?"
+  },
+  {
+   "page": "/comment-ca-marche",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "button:Envoyer",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "button:Se déconnecter",
+   "libelle": "Se déconnecter"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/agenda",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/nouveautes",
+   "libelle": "Français"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/reglages",
+   "libelle": "Réglages"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/retours",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/signaler",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/sources",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "marque-site:/",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "marque-site:/agenda",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "prevenir",
+   "libelle": "1"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "summary:Une question sur ce point ?",
+   "libelle": "Une question sur ce point ?"
+  },
+  {
+   "page": "/nouveautes",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "button:Envoyer",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "lien:/organisateurs",
+   "libelle": "Français"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "lien:/signaler",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "lien:/sources",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "marque-site:/",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/organisateurs",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "button:Envoyer",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "button:Se déconnecter",
+   "libelle": "Se déconnecter"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/agenda",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/reglages",
+   "libelle": "réglages"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/retours",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/signaler",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/sources",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "marque-site:/",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "marque-site:/agenda",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "prevenir",
+   "libelle": "1"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "sortie:linkedin.com",
+   "libelle": "un développeur web et designer de produits"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "summary:Une question sur ce point ?",
+   "libelle": "Une question sur ce point ?"
+  },
+  {
+   "page": "/qui-est-derriere",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/reglages",
+   "nom": "attente-abo",
+   "libelle": "Créer mon adresse d'abonnement"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Ajouter : Personnes suivies",
+   "libelle": "Ajouter : Personnes suivies"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Ajouter : Personnes à éviter",
+   "libelle": "Ajouter : Personnes à éviter"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Ajouter : Tes sujets",
+   "libelle": "Ajouter : Tes sujets"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Ajouter : Ton domaine",
+   "libelle": "Ajouter : Ton domaine"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Ajouter : À éviter",
+   "libelle": "Ajouter : À éviter"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Enregistrer la langue",
+   "libelle": "Enregistrer la langue"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Enregistrer mes ponts",
+   "libelle": "Enregistrer mes ponts"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Enregistrer mes sujets et personnes",
+   "libelle": "Enregistrer mes sujets et personnes"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Enregistrer mon mail de la semaine",
+   "libelle": "Enregistrer mon mail de la semaine"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Enregistrer mon trajet",
+   "libelle": "Enregistrer mon trajet"
+  },
+  {
+   "page": "/reglages",
+   "nom": "button:Se déconnecter",
+   "libelle": "Se déconnecter"
+  },
+  {
+   "page": "/reglages",
+   "nom": "curiosite=0",
+   "libelle": "0"
+  },
+  {
+   "page": "/reglages",
+   "nom": "curiosite=1",
+   "libelle": "1"
+  },
+  {
+   "page": "/reglages",
+   "nom": "curiosite=2",
+   "libelle": "2"
+  },
+  {
+   "page": "/reglages",
+   "nom": "danger",
+   "libelle": "Supprimer mon compte et mes données"
+  },
+  {
+   "page": "/reglages",
+   "nom": "envoyer-question=q-mots",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/reglages",
+   "nom": "envoyer-question=q-personnes",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/reglages",
+   "nom": "envoyer-question=q-trajet",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/reglages",
+   "nom": "etq-retirer",
+   "libelle": "Retirer droit public"
+  },
+  {
+   "page": "/reglages",
+   "nom": "fermer-menu",
+   "libelle": "Fermer le menu"
+  },
+  {
+   "page": "/reglages",
+   "nom": "format=les_deux",
+   "libelle": "les_deux"
+  },
+  {
+   "page": "/reglages",
+   "nom": "format=sur_place",
+   "libelle": "sur_place"
+  },
+  {
+   "page": "/reglages",
+   "nom": "format=visio",
+   "libelle": "visio"
+  },
+  {
+   "page": "/reglages",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/reglages",
+   "nom": "jour_mail",
+   "libelle": "lundimardimercredijeudivendredisamedidimanche"
+  },
+  {
+   "page": "/reglages",
+   "nom": "langue",
+   "libelle": "FrançaisEnglishDeutschEspañolItaliano"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien-retours:/retours",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/agenda",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/api/export",
+   "libelle": "Télécharger toutes mes données"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "En savoir plus"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/reglages",
+   "libelle": "Réglages"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/reglages#abonnement",
+   "libelle": "Mon calendrier"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/reglages#compte",
+   "libelle": "Mon compte"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/reglages#mail",
+   "libelle": "Mon mail de la semaine"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/reglages#ponts",
+   "libelle": "Ponts vers d'autres disciplines"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/reglages#sujets",
+   "libelle": "Mes sujets et personnes"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/reglages#trajet",
+   "libelle": "Mon trajet"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/retours",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/signaler",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/sources",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/reglages",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/reglages",
+   "nom": "marque-site:/agenda",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/reglages",
+   "nom": "menu",
+   "libelle": "Menu"
+  },
+  {
+   "page": "/reglages",
+   "nom": "multi-plus",
+   "libelle": "+ Ajouter"
+  },
+  {
+   "page": "/reglages",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/reglages",
+   "nom": "pont",
+   "libelle": "20"
+  },
+  {
+   "page": "/reglages",
+   "nom": "pont-groupe",
+   "libelle": "groupe de ponts"
+  },
+  {
+   "page": "/reglages",
+   "nom": "prevenir",
+   "libelle": "1"
+  },
+  {
+   "page": "/reglages",
+   "nom": "recevoir_mail=non",
+   "libelle": "non"
+  },
+  {
+   "page": "/reglages",
+   "nom": "recevoir_mail=oui",
+   "libelle": "oui"
+  },
+  {
+   "page": "/reglages",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/reglages",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/reglages",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/reglages",
+   "nom": "reglage-suivi-usage",
+   "libelle": "oui"
+  },
+  {
+   "page": "/reglages",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/reglages",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/reglages",
+   "nom": "summary:Supprimer mon compte",
+   "libelle": "Supprimer mon compte"
+  },
+  {
+   "page": "/reglages",
+   "nom": "summary:Une question sur le trajet ?",
+   "libelle": "Une question sur le trajet ?"
+  },
+  {
+   "page": "/reglages",
+   "nom": "summary:Une question sur les personnes suivies ?",
+   "libelle": "Une question sur les personnes suivies ?"
+  },
+  {
+   "page": "/reglages",
+   "nom": "summary:Une question sur les sujets ?",
+   "libelle": "Une question sur les sujets ?"
+  },
+  {
+   "page": "/reglages",
+   "nom": "summary:À éviter (facultatif)",
+   "libelle": "À éviter (facultatif)"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_exception=120",
+   "libelle": "120"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_exception=180",
+   "libelle": "180"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_exception=240",
+   "libelle": "240"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_exception=300",
+   "libelle": "300"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_exception=420",
+   "libelle": "420"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_exception=60",
+   "libelle": "60"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_max=120",
+   "libelle": "120"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_max=180",
+   "libelle": "180"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_max=30",
+   "libelle": "30"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_max=300",
+   "libelle": "300"
+  },
+  {
+   "page": "/reglages",
+   "nom": "temps_max=60",
+   "libelle": "60"
+  },
+  {
+   "page": "/reglages",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/reglages",
+   "nom": "transport=les_deux",
+   "libelle": "les_deux"
+  },
+  {
+   "page": "/reglages",
+   "nom": "transport=train",
+   "libelle": "train"
+  },
+  {
+   "page": "/reglages",
+   "nom": "transport=voiture",
+   "libelle": "voiture"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=appel",
+   "libelle": "appel"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=atelier",
+   "libelle": "atelier"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=audience",
+   "libelle": "audience"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=colloque",
+   "libelle": "colloque"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=conference",
+   "libelle": "conference"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=ecole",
+   "libelle": "ecole"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=exposition",
+   "libelle": "exposition"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=festival",
+   "libelle": "festival"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=financement",
+   "libelle": "financement"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=projection",
+   "libelle": "projection"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=rencontre",
+   "libelle": "rencontre"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=seminaire",
+   "libelle": "seminaire"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=soutenance",
+   "libelle": "soutenance"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=spectacle",
+   "libelle": "spectacle"
+  },
+  {
+   "page": "/reglages",
+   "nom": "types=visite",
+   "libelle": "visite"
+  },
+  {
+   "page": "/reglages",
+   "nom": "vers-recommander",
+   "libelle": "Recommander Aux aguets"
+  },
+  {
+   "page": "/retours",
+   "nom": "button:Envoyer",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/retours",
+   "nom": "button:Se déconnecter",
+   "libelle": "Se déconnecter"
+  },
+  {
+   "page": "/retours",
+   "nom": "fermer-menu",
+   "libelle": "Fermer le menu"
+  },
+  {
+   "page": "/retours",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien-retours:/retours",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/agenda",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/reglages",
+   "libelle": "Réglages"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/retours",
+   "libelle": "Français"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/signaler",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/sources",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/retours",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/retours",
+   "nom": "marque-site:/agenda",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/retours",
+   "nom": "menu",
+   "libelle": "Menu"
+  },
+  {
+   "page": "/retours",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/retours",
+   "nom": "prevenir",
+   "libelle": "1"
+  },
+  {
+   "page": "/retours",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/retours",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/retours",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/retours",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/retours",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/retours",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/retours",
+   "nom": "vers-recommander",
+   "libelle": "Recommander Aux aguets"
+  },
+  {
+   "page": "/signaler",
+   "nom": "button:Envoyer",
+   "libelle": "Envoyer"
+  },
+  {
+   "page": "/signaler",
+   "nom": "genre=evenement",
+   "libelle": "evenement"
+  },
+  {
+   "page": "/signaler",
+   "nom": "genre=source",
+   "libelle": "source"
+  },
+  {
+   "page": "/signaler",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/signaler",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/signaler",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/signaler",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/signaler",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/signaler",
+   "nom": "lien:/signaler",
+   "libelle": "Français"
+  },
+  {
+   "page": "/signaler",
+   "nom": "lien:/sources",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/signaler",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/signaler",
+   "nom": "marque-site:/",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/signaler",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/signaler",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/signaler",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/signaler",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/signaler",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/signaler",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/signaler",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/sources",
+   "nom": "button:Amérique du Nord",
+   "libelle": "Amérique du Nord"
+  },
+  {
+   "page": "/sources",
+   "nom": "button:Europe",
+   "libelle": "Europe"
+  },
+  {
+   "page": "/sources",
+   "nom": "button:Monde",
+   "libelle": "Monde"
+  },
+  {
+   "page": "/sources",
+   "nom": "button:Voir",
+   "libelle": "Voir"
+  },
+  {
+   "page": "/sources",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/sources",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/sources",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/sources",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/sources",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/sources",
+   "nom": "lien:/signaler",
+   "libelle": "Signaler une source ou un événement manquant"
+  },
+  {
+   "page": "/sources",
+   "nom": "lien:/sources",
+   "libelle": "Français"
+  },
+  {
+   "page": "/sources",
+   "nom": "lien:/sources#pays",
+   "libelle": "France 789"
+  },
+  {
+   "page": "/sources",
+   "nom": "lien:/soutenir",
+   "libelle": "fais un don"
+  },
+  {
+   "page": "/sources",
+   "nom": "marque-site:/",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/sources",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/sources",
+   "nom": "pays",
+   "libelle": "Canada : 22"
+  },
+  {
+   "page": "/sources",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/sources",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/sources",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:calenda.org",
+   "libelle": "Calenda"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:clacso.org",
+   "libelle": "CLACSO"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:conseil-etat.fr",
+   "libelle": "Lettre de la justice administrative (Conseil d'État)"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:echosciences.com",
+   "libelle": "Echosciences"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:ecp.univ-lyon2.fr",
+   "libelle": "Lettre d'info du laboratoire ECP (Lyon 2)"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:groupes.renater.fr",
+   "libelle": "Infolettre ethnographiques.org"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:groups.google.com",
+   "libelle": "IHR Digital History Seminar Announce"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:h-france.net",
+   "libelle": "H-France"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:henricapitant.org",
+   "libelle": "Lettre d'information de l'Association Henri Capitant"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:jiscmail.ac.uk",
+   "libelle": "Anthropology Matters"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:listes.ens-lyon.fr",
+   "libelle": "Femmes et ESR"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:listes.huma-num.fr",
+   "libelle": "Newsletter Bérose"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:listes.services.cnrs.fr",
+   "libelle": "Anthropologie (veille)"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:liverpool.ac.uk",
+   "libelle": "PHILOS-L"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:mshparisnord.fr",
+   "libelle": "Newsletter MSH Paris Nord"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:networks.h-net.org",
+   "libelle": "H-Net (H-Announce)"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:openedition.org",
+   "libelle": "La lettre d'OpenEdition (Les actualités d'OpenEdition)"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:sciencesconf.org",
+   "libelle": "Sciencesconf.org"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:theses.fr",
+   "libelle": "theses.fr"
+  },
+  {
+   "page": "/sources",
+   "nom": "sortie:univ-droit.fr",
+   "libelle": "Newsletter du Portail universitaire du droit"
+  },
+  {
+   "page": "/sources",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/sources",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/sources",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "button:Se déconnecter",
+   "libelle": "Se déconnecter"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "haut-de-page",
+   "libelle": "Haut de page"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/agenda",
+   "libelle": "Agenda"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/comment-ca-marche",
+   "libelle": "Comment ça marche"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/nouveautes",
+   "libelle": "Version 0.2.0"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/organisateurs",
+   "libelle": "Vous organisez un événement ?"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/qui-est-derriere",
+   "libelle": "Qui est derrière"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/reglages",
+   "libelle": "Réglages"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/retours",
+   "libelle": "Mes questions et retours"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/signaler",
+   "libelle": "Signaler un événement"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/sources",
+   "libelle": "Sources lues"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "lien:/soutenir",
+   "libelle": "Français"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "marque-site:/",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "marque-site:/agenda",
+   "libelle": "Aux aguets"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "partage",
+   "libelle": "Partager le lien"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "recommander-lien=gmail",
+   "libelle": "Écrire avec Gmail"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "recommander-lien=mailto",
+   "libelle": "Ma messagerie"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "recommander-lien=outlook",
+   "libelle": "Écrire avec Outlook"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "sortie:donate.stripe.com",
+   "libelle": "Faire un don"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "summary:Langue : Français. Changer de langue",
+   "libelle": "Langue : Français. Changer de langue"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "summary:Par mail",
+   "libelle": "Par mail"
+  },
+  {
+   "page": "/soutenir",
+   "nom": "theme-bouton",
+   "libelle": "Passer en mode sombre"
+  },
+  {
+   "page": "mail",
+   "nom": "/agenda",
+   "libelle": "lien du mail de la semaine"
+  },
+  {
+   "page": "mail",
+   "nom": "/reglages",
+   "libelle": "lien du mail de la semaine"
+  },
+  {
+   "page": "mail",
+   "nom": "/soutenir",
+   "libelle": "lien du mail de la semaine"
+  },
+  {
+   "page": "mail",
+   "nom": "completer",
+   "libelle": "lien du mail de la semaine"
+  },
+  {
+   "page": "mail",
+   "nom": "fiche",
+   "libelle": "lien du mail de la semaine"
+  }
+ ]
+}

@@ -62,7 +62,7 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
             le bouton ne reste que sans JavaScript. */}
         {Object.entries(Object.groupBy(ponts, p => p.mot_source)).map(([source, liste]) => (
           <details class="pont-groupe">
-            <summary>{source} <span class="note">(<span data-ponts-compte data-modele={t('reglages.ponts_coches', { n: '{n}', total: '{total}' })}>{t('reglages.ponts_coches', { n: liste!.filter(p => p.garde).length, total: liste!.length })}</span>)</span></summary>
+            <summary data-suivi="pont-groupe">{source} <span class="note">(<span data-ponts-compte data-modele={t('reglages.ponts_coches', { n: '{n}', total: '{total}' })}>{t('reglages.ponts_coches', { n: liste!.filter(p => p.garde).length, total: liste!.length })}</span>)</span></summary>
             <fieldset>
               <legend class="sr">{source}</legend>
               <div class="choix-liste">

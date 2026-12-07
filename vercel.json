@@ -13,6 +13,10 @@
       "schedule": "0 10 * * *"
     },
     {
+      "path": "/api/cron/rapport-usage",
+      "schedule": "30 6 * * *"
+    },
+    {
       "path": "/api/cron/collecte?c=2h",
       "schedule": "0 2 * * *"
     },

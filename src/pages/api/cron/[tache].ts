@@ -18,6 +18,7 @@ const TACHES: Record<string, string> = {
   'instantane': 'instantane.yml',
   'ia-hebdo': 'ia-hebdo.yml',
   'trains': 'trains.yml',
+  'rapport-usage': 'rapport-usage.yml',
 };
 
 const reponse = (corps: string, status: number) =>

@@ -77,12 +77,20 @@ function titrePropre(s: string) {
 export function rendreMailSemaine(o: {
   langue: Langue; semaine: string; site: string;
   rendezVous: EvtMail[]; nouveaux: EvtMail[]; aPreparer: EvtMail[];
+  /** Suivi (07/12/2026) : lot de l'envoi groupé (jour de l'envoi). Les liens portent src=mail&lot=… (clics comptés sur le
+   *  site, par compte connecté) et une image commune à tout le lot compte les ouvertures en nombre global, sans personne. */
+  lot?: string;
+  /** Profil incomplet (laboratoire, poste ou point de départ manquant) : une ligne qui ouvre l'agenda sur l'encart. */
+  completer?: boolean;
 }): MailSemaine | null {
   const { langue: l, semaine, site } = o;
+  const lot = o.lot && /^[0-9a-z-]{4,40}$/.test(o.lot) ? o.lot : '';
   const t = traduire(l);
   const ty = (s: string) => (l === 'fr' ? typoFr(s) : s);
   const annee = semaine.slice(0, 4);
   const SITE = http(site) ? site.replace(/\/$/, '') : 'https://auxaguets.org';
+  // Marqueur de source posé avant l'ancre (#…), seulement quand un lot est donné.
+  const m = (u: string) => { if (!lot) return u; const [a, h] = u.split('#'); return `${a}${a.includes('?') ? '&' : '?'}src=mail&lot=${lot}${h != null ? '#' + h : ''}`; };
   const rubriques = [
     { picto: 'enregistrer' as PictoMail, titre: t('mail.semaine.rdv'), liste: [...o.rendezVous].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
     { picto: 'sujet' as PictoMail, titre: t('mail.semaine.nouveaux'), liste: [...o.nouveaux].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
@@ -107,7 +115,7 @@ export function rendreMailSemaine(o: {
     return e.visio === true ? t('mail.semaine.ou_visio', { lieu: x }) : x;
   };
   // P9-19 : ?e= fait venir l'événement en tête de l'agenda s'il n'est pas dans la liste, puis le déplie (focus.js).
-  const lien = (e: EvtMail) => http(`${SITE}/agenda?e=${encodeURIComponent(e.id)}#e-${encodeURIComponent(e.id)}`);
+  const lien = (e: EvtMail) => http(m(`${SITE}/agenda?e=${encodeURIComponent(e.id)}#e-${encodeURIComponent(e.id)}`));
   const typeDe = (e: EvtMail) => { const k = 'etiq.' + e.type, x = t(k); return x && x !== k ? x : ''; };
   const infos = (e: EvtMail) => { const ty0 = typeDe(e), q = quand(e); return ty(cap(l, [ty0, ty0 ? q.charAt(0).toLocaleLowerCase(locale(l)) + q.slice(1) : q, ou(e)].filter(Boolean).join(', '))); };
   // Ligne « pourquoi pour toi » : celle du classement quand elle existe, sinon la personne suivie, sinon « Enregistré ».
@@ -153,11 +161,12 @@ export function rendreMailSemaine(o: {
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding:0 12px 0 0">${logo(3)}</td><td valign="middle" class="m-ink" style="font-size:18px;font-weight:700;letter-spacing:-.01em;color:${ENCRE}">${echapper(NOM)}</td></tr></table>` +
     `<h1 class="m-h1 m-ink" style="margin:40px 0 0;font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.02em;color:${ENCRE};text-wrap:balance">${echapper(titre)}</h1>` +
     rubriques.map(rubrique).join('') +
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0"><tr><td class="m-btn" bgcolor="${ENCRE}" style="background:${ENCRE};padding:14px 24px"><a href="${SITE}/agenda" style="color:#ffffff;font-family:${FONT};font-size:15px;font-weight:700;line-height:20px;text-decoration:none;display:inline-block">${echapper(bouton)}</a></td></tr></table>` +
+    (o.completer ? `<p class="m-ink" style="margin:32px 0 0;font-size:15px;line-height:22px;color:${ENCRE}">${echapper(t('encart.mail_ligne'))} <a href="${echapper(m(`${SITE}/agenda?completer=1#encart-profil`))}" class="m-ink" style="color:${ENCRE};font-weight:700">${echapper(t('encart.mail_lien'))}</a></p>` : '') +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0"><tr><td class="m-btn" bgcolor="${ENCRE}" style="background:${ENCRE};padding:14px 24px"><a href="${echapper(m(`${SITE}/agenda`))}" style="color:#ffffff;font-family:${FONT};font-size:15px;font-weight:700;line-height:20px;text-decoration:none;display:inline-block">${echapper(bouton)}</a></td></tr></table>` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:72px 0 0"><tr><td class="m-gris m-filet" style="border-top:1px solid ${FILET};padding:16px 0 0;font-size:12px;line-height:20px;color:${GRIS}">
-${echapper(dons)} <a href="${SITE}/soutenir" style="color:${GRIS};display:inline-block;padding:10px 0">${echapper(don)}</a><br>
-${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${SITE}/reglages#mail" style="color:${GRIS};display:inline-block;padding:10px 0">${echapper(reglages)}</a></td></tr></table>` +
-    `</td></tr></table></td></tr></table></body></html>`;
+${echapper(dons)} <a href="${echapper(m(`${SITE}/soutenir`))}" style="color:${GRIS};display:inline-block;padding:10px 0">${echapper(don)}</a><br>
+${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${echapper(m(`${SITE}/reglages#mail`))}" style="color:${GRIS};display:inline-block;padding:10px 0">${echapper(reglages)}</a></td></tr></table>` +
+    `</td></tr></table></td></tr></table>${lot ? `<img src="${SITE}/api/o/${lot}.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">` : ''}</body></html>`;
 
   // Version texte : même ordre, mêmes trois informations, le lien de chaque événement sous son titre.
   const L = String.fromCharCode(10), dp = t('ponct.deux_points');
@@ -165,9 +174,10 @@ ${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${SITE}/reglages#mail" styl
     NOM, '', titre, '',
     ...rubriques.flatMap(r => ['', `${r.titre.toLocaleUpperCase(locale(l))} (${r.liste.length})`, '',
       ...r.liste.flatMap(e => [ty(titrePropre(e.titre)), infos(e), pourquoi(e), lien(e), ''].filter((x, i) => i === 4 || x))]),
-    `${bouton}${dp}${SITE}/agenda`, '', '---',
-    `${dons} ${don}${dp}${SITE}/soutenir`,
-    `${reglages}${dp}${SITE}/reglages#mail`, '',
+    ...(o.completer ? [`${t('encart.mail_ligne')} ${t('encart.mail_lien')}${dp}${m(`${SITE}/agenda?completer=1#encart-profil`)}`, ''] : []),
+    `${bouton}${dp}${m(`${SITE}/agenda`)}`, '', '---',
+    `${dons} ${don}${dp}${m(`${SITE}/soutenir`)}`,
+    `${reglages}${dp}${m(`${SITE}/reglages#mail`)}`, '',
   ].join(L);
   return { objet, preheader, html, texte };
 }

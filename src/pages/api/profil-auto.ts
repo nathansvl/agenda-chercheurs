@@ -13,6 +13,8 @@ const CHAMPS = new Set(['discipline', 'mots', 'suivies', 'eviter', 'evitees', 'd
   'types', 'types_presents', 'curiosite', 'recevoir_mail', 'jour_mail', 'langue',
   // P8-03 (passe 8) : laboratoire ou établissement, poste.
   'labos_json', 'labos_presents', 'postes', 'postes_presents',
+  // 043 (07/12/2026) : case « Mesure d'usage » (opposition).
+  'suivi', 'suivi_present',
   // P8-09 (passe 8, 02/12/2026) : l'heure de saisie (_seq, 039) était retirée ici, si bien qu'un enregistrement lent parti
   // avant un autre (ou avant l'envoi de sortie de page) le réécrivait en finissant après lui : trajet, jour du mail, poste
   // perdus. Elle passe désormais, et enregistrerProfil n'écrit que l'envoi le plus récent de chaque formulaire.
