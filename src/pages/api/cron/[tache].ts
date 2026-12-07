@@ -40,7 +40,7 @@ export const GET: APIRoute = async ({ params, request }) => {
 
   // 07/12/2026 : chaque passage d'un cron réveille aussi l'instance (agenda préparé d'avance, voir src/lib/reveil.ts),
   // après la réponse ; sans effet si elle est déjà prête.
-  try { waitUntil(rechauffer()); } catch { /* hors Vercel */ }
+  try { waitUntil(rechauffer().then(r => console.log(`[reveil] cron ${tache} : instance ${r.instance} (${r.age_s} s) ${r.pret_avant ? 'déjà prête' : `préparée en ${r.ms} ms`}`))); } catch { /* hors Vercel */ }
 
   const jeton = process.env.GITHUB_ACTIONS_TOKEN;
   if (!jeton) { console.error(`[cron] ${tache} : jeton GitHub absent`); return reponse('indisponible', 503); }
