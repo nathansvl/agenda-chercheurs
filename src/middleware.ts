@@ -98,6 +98,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   // connecté (la base est déjà réveillée), un lien venu du mail, une erreur ou une réponse lente : un robot sans session
   // ne réveille jamais Neon pour être compté. Écrit après la réponse (waitUntil), jamais pour /api/usage lui-même.
   const t0 = performance.now();
+  (ctx.locals as any).t0 = t0;   // 07/12/2026 : repères de durée de /agenda (suiviInfo.l), mesure du démarrage à froid
   const chemin = ctx.url.pathname;
   const suivre = chemin !== '/api/usage' && !chemin.startsWith('/api/o/');
   const route = (ctx as any).routePattern ?? chemin;

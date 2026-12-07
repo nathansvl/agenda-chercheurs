@@ -33,6 +33,13 @@ import { retenirFiches } from '../lib/fiche-memo';
 import { picto } from '../lib/pictos';
 
 const { t, user, langue } = Astro.locals;
+// 07/12/2026 (lenteur à froid) : repères en ms depuis l'arrivée de la requête, notés dans le journal d'usage avec la page
+// (valeur.i.l) : debut = chargement du code de la page, tri, recherche, fin du calcul ; le reste jusqu'à la durée totale est le rendu.
+const t0Req = (Astro.locals as any).t0 as number | undefined;
+const reperes: Record<string, number> = {};
+const lap = (k: string) => { if (t0Req != null) reperes[k] = Math.round(performance.now() - t0Req); };
+lap('debut');
+(Astro.locals as any).suiviInfo = { l: reperes };
 // 07/12/2026 : quand la page tarde, le middleware a déjà envoyé la coque (réponse partie) : Astro.redirect et
 // Astro.cookies.set lèvent alors « The response has already been sent ». Le renvoi passe donc par une réponse construite à
 // la main (le middleware le change en location.replace), et un cookie de préférence perdu dans ce cas n'empêche rien.
@@ -110,6 +117,7 @@ const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeU
   if (abandonnee()) return { profil, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: f };
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }, donnees, infoTri), donnees, formatTri: f };
 });
+lap('tri');
 if (abandonnee()) return new Response(null, { status: 499 });
 if (!profil || !donnees) return renvoi('/bienvenue');
 // Encart « complète ton profil » (07/12/2026, EncartProfil.astro) : laboratoire, poste ou départ manquant, ni fermé ni
@@ -158,7 +166,8 @@ const typeFiltre = typesPresents.includes(typeParam) ? typeParam : '';
 const optsRecherche = { format: formatTri, gratuit, type: typeFiltre || undefined, avecEcartes };
 const trouves: TrieRecherche[] = q ? rechercher(donnees, profil, q, optsRecherche) : [];
 // Suivi (07/12/2026) : le nombre de résultats d'une recherche part dans le journal avec la page (middleware).
-if (q) (Astro.locals as any).suiviInfo = { resultats: trouves.length };
+if (q) (Astro.locals as any).suiviInfo.resultats = trouves.length;
+lap('recherche');
 // P7-06 : à 0 résultat, le mot connu le plus proche par l'orthographe, s'il donne des résultats.
 const suggestion = q && trouves.length === 0 ? suggererRecherche(donnees, profil, q, optsRecherche) : null;
 // Sans recherche, l'index de la recherche se prépare après l'envoi de la page s'il manque (agenda rechargé).
@@ -357,6 +366,7 @@ const cercles = ['france', 'voisins', 'europe', 'monde'];
 const bienvenue = Astro.url.searchParams.has('bienvenue');
 // A6 : le calendrier est proposé au premier « J'y vais » ou « Ça m'intéresse », seulement sans adresse d'abonnement.
 const sansCalendrier = !(await jetonAgenda(user.id)).existe;
+lap('calendrier');
 // Écrans de l'accueil pas à pas qui ont été passés : nommés une fois, avec le chemin vers les réglages.
 const ANCRE_ONB: Record<string, string> = { sujets: 'sujets', personnes: 'sujets', ponts: 'ponts', trajet: 'trajet' };
 // Tests à l'aveugle du 01/12/2026 (T1, T2) : « Tout passer » annonçait comme passés des écrans déjà remplis (« ils
@@ -515,6 +525,7 @@ const propAjout = proposition && proposition.genre !== 'verifier' ? proposition 
 const propVerifier = proposition && proposition.genre === 'verifier' ? proposition : null;
 const icoPlus = picto('sujet');  // « Ajouter à mes sujets » porte l'icône Sujet (J1, F01)
 const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1') : t('menu.voir_n', { n: nbVue });
+lap('fin');
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
   {bienvenue && (
