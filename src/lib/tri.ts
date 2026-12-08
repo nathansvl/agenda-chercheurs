@@ -513,13 +513,68 @@ function nomsPropres(brut: string) {
 export const champsDe = (e: Evenement): Champs => {
   const titre = normaliser(sansInstitutions(e.titre)), resumeBrut = sansInstitutions(e.resume), resume = normaliser(resumeBrut);
   const themes = e.themes.map(normaliser).filter(Boolean);
-  const tout = new Set(`${titre} ${resume} ${themes.join(' ')}`.split(' ').map(racine));
-  const rac = (x: string) => x.split(' ').map(racine);
   // Étiquettes tirées du titre et du résumé (etiqueter.ts) : servent à confirmer un mot-clé de source, jamais seules.
   const etiquettes = ' ' + (e.etiquettes ?? []).map(normaliser).join(' | ') + ' ';
-  return { titre, resume, mots_cles: themes.join(SEP), themes, etiquettes, tout, propres: nomsPropres(resumeBrut),
-    r: { titre: rac(titre), resume: rac(resume), themes: themes.map(rac) } };
+  return assemblerChamps(titre, resume, themes, etiquettes, nomsPropres(resumeBrut));
 };
+/** Fin de champsDe, à partir des textes normalisés : aussi utilisée pour les champs rangés dans l'instantané (preDe). */
+function assemblerChamps(titre: string, resume: string, themes: string[], etiquettes: string, propres: Set<string>): Champs {
+  const tout = new Set(`${titre} ${resume} ${themes.join(' ')}`.split(' ').map(racine));
+  const rac = (x: string) => x.split(' ').map(racine);
+  return { titre, resume, mots_cles: themes.join(SEP), themes, etiquettes, tout, propres,
+    r: { titre: rac(titre), resume: rac(resume), themes: themes.map(rac) } };
+}
+
+// Préparation rangée dans l'instantané (08/12/2026, lenteur du premier /agenda d'une instance neuve, ETAT-DE-L-ART.md
+// « Premier /agenda à froid ») : les textes normalisés de champsDe et la table des traductions (traductionsDe) ne dépendent
+// que des événements ; collecte/instantane.ts les calcule avec CES fonctions (preCalculer) et les range dans l'instantané.
+// Gardes, pour qu'un instantané ancien ou un code changé ne fausse rien : version VERSION_PRE ; empreinte du code de ce
+// fichier (pre.code), comparée au build par collecte/instantane-telecharger.mjs, qui retire la préparation si elle diffère ;
+// même nombre d'événements ; 32 événements recalculés à la lecture, qui doivent donner exactement les mêmes champs ;
+// traductions reprises seulement si la liste du jour est celle de l'instantané. Sinon, calcul à la volée, comme avant.
+// TRI_PRECALCUL=off la coupe. À incrémenter dès que champsDe, nomsPropres, normaliser, racine, sansInstitutions ou
+// traductionsDe changent de résultat.
+export const VERSION_PRE = 1;
+export function preCalculer(evenements: Evenement[], code: string): NonNullable<Instantane['pre']> {
+  return {
+    version: VERSION_PRE, code, n: evenements.length,
+    champs: evenements.map(e => { const c = champsDe(e); return [c.titre, c.resume, c.themes, c.etiquettes, [...c.propres]]; }),
+    traductions: [...traductionsDe(evenements.map(e => ({ e }) as Donnees['prep'][number]))],
+  };
+}
+const empreinteChamps = (c: Champs) => JSON.stringify([c.titre, c.resume, c.mots_cles, c.themes, c.etiquettes, [...c.tout], [...c.propres], c.r, c.rubriques ? [...c.rubriques] : null]);
+type PreLu = { champs: (e: Evenement) => Champs | null; traductions: () => Map<string, string> };
+const preMemo = new WeakMap<object, PreLu | null>();
+function preDe(inst: Instantane): PreLu | null {
+  if (preMemo.has(inst)) return preMemo.get(inst)!;
+  const t0 = performance.now();
+  let r: PreLu | null = null, raison = '';
+  const p = inst.pre;
+  try {
+    if (process.env.TRI_PRECALCUL === 'off') raison = 'coupée (TRI_PRECALCUL=off)';
+    else if (!p) raison = 'absente de l\'instantané';
+    else if (p.version !== VERSION_PRE) raison = `version ${p.version} (attendue ${VERSION_PRE})`;
+    else if (p.n !== inst.evenements.length || p.champs.length !== p.n) raison = `préparation pour ${p.n} événements (${p.champs.length} champs), instantané de ${inst.evenements.length}`;
+    else {
+      const index = new Map(inst.evenements.map((e, i) => [e.id, i]));
+      const lire = (e: Evenement) => {
+        const i = index.get(e.id); if (i === undefined) return null;
+        const s = p.champs[i];
+        return assemblerChamps(s[0], s[1], s[2], s[3], new Set(s[4]));
+      };
+      const k = Math.min(32, p.n);
+      for (let j = 0; j < k; j++) {
+        const e = inst.evenements[Math.floor(j * p.n / k)];
+        if (empreinteChamps(champsDe(e)) !== empreinteChamps(lire(e)!)) throw new Error(`champs de ${e.id} différents du calcul`);
+      }
+      r = { champs: lire, traductions: () => new Map(p.traductions) };
+    }
+  } catch (e) { r = null; raison = (e as Error).message; }
+  if (r) console.log(`[tri] préparation de l'instantané reprise (${p!.n} événements, contrôle en ${Math.round(performance.now() - t0)} ms)`);
+  else console.warn(`[tri] préparation de l'instantané non reprise : ${raison} ; calcul à la volée`);
+  preMemo.set(inst, r);
+  return r;
+}
 
 /** L'expression entière, sauf si un qualifiant en change le sens (« guerre » suivi de « froide »). */
 function expressionDans(texte: string, n: string) {
@@ -1029,9 +1084,11 @@ async function rechargerEvenements(c: pg.PoolClient) {
   const apres = new Map<string, { cle: string; x: Donnees['prep'][number] }>();
   const cles = brut.map(e => JSON.stringify(e));
   preparer(brut);   // langue et coordonnées : calculées sur tout l'agenda
+  // Avec l'instantané, les événements en sont tous tirés : leurs champs rangés servent (preDe), sinon champsDe.
+  const pre = inst ? preDe(inst) : null;
   const prep = brut.map((e, i) => {
     const v = avant.get(e.id);
-    const x = v && v.cle === cles[i] ? v.x : { e, champs: champsDe(e) };
+    const x = v && v.cle === cles[i] ? v.x : { e, champs: pre?.champs(e) ?? champsDe(e) };
     apres.set(e.id, { cle: cles[i], x });
     return x;
   });
@@ -1042,6 +1099,8 @@ async function rechargerEvenements(c: pg.PoolClient) {
     catch (e) { console.error('jugements de pertinence :', (e as Error).message); }
   }
   cacheEv = { le: Date.now(), jour: aujourdhui(), source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres, jugements };
+  // Même liste, même ordre que l'instantané (aucun événement passé depuis) : même table des traductions.
+  if (pre && inst && brut.length === inst.evenements.length) traductionsCache = { prep: cacheEv.prep, t: pre.traductions() };
   etatInstance.agendaPret = true;
 }
 let rechargement: Promise<unknown> | null = null;
