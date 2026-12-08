@@ -7,6 +7,7 @@ import lexique from '../../data/lexique.json';
 // « sociologie des organisations », « formation des enseignants », « droit de la consommation »…), écrits à la main.
 import champs from '../../data/lexique-champs.json';
 import { commeUtilisateur } from '../../lib/db';
+import { espaceCourant } from '../../lib/espace';
 import { normaliser, aujourdhui } from '../../lib/tri';
 import { instantane } from '../../lib/instantane';
 
@@ -38,8 +39,10 @@ const cleComplete = (x: Terme) => { if (x.k === undefined) x.k = normaliser(x.t)
 const motsDe = (x: Terme) => (x.m ??= cleComplete(x).split(' '));
 
 // Termes de l'agenda (mots-clés de la source et disciplines des événements à venir), recalculés toutes les 10 minutes.
-let agenda: { quand: number; sujets: Map<string, { t: string; n: number }>; domaines: Map<string, { t: string; n: number }> } | null = null;
+// 049 (espaces) : un cache par espace.
+const agendas = new Map<string, { quand: number; sujets: Map<string, { t: string; n: number }>; domaines: Map<string, { t: string; n: number }> }>();
 async function termesAgenda(userId: string) {
+  let agenda = agendas.get(espaceCourant());
   if (agenda && Date.now() - agenda.quand < 600_000) return agenda;
   // Instantané embarqué (01/12/2026, alerte Neon) : mêmes événements, lus sur le disque de la fonction.
   const inst = instantane(), jour = aujourdhui();
@@ -58,6 +61,7 @@ async function termesAgenda(userId: string) {
     for (const t of l.disciplines ?? []) compter(domaines, t);
   }
   agenda = { quand: Date.now(), sujets, domaines };
+  agendas.set(espaceCourant(), agenda);
   return agenda;
 }
 

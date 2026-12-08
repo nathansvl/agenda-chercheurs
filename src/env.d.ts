@@ -9,5 +9,7 @@ declare namespace App {
     avantCalcul?: () => Promise<void>;
     /** Travaux lancés une fois la page entièrement envoyée (middleware, apresEnvoi). */
     apresEnvoi?: (() => unknown)[];
+    /** Espace de la requête, tiré du nom d'hôte (049, src/lib/espace.ts). */
+    espace: import('./lib/espace').Espace;
   }
 }

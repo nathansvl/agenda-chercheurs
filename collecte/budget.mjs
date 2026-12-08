@@ -17,6 +17,10 @@
 //    (« *-ponts », familles « site » et « ponts ») peuvent entamer : toutes les autres tâches s'arrêtent avant ;
 //  - un PLAFOND PAR PASSAGE pour la relecture hebdomadaire (BUDGET_HEBDO_PASSAGE_USD, 10 $) : la famille « hebdo » ne peut
 //    pas dépenser plus que ce plafond sur cinq jours glissants (un passage par semaine, qui dure moins d'un jour), ponts exclus.
+// 08/12/2026 (049, espaces) : chaque espace a son budget. Les dépenses portent une colonne `espace` ; ici, celles de
+// l'espace de la tâche (variable ESPACE, « chercheurs » sans elle). Chez les chercheurs, tout ce qui précède est inchangé
+// et ne compte que leurs dépenses. Dans un autre espace (« var ») : un seul plafond, celui de app.espaces (10 $ par mois
+// pour le Var), toutes familles confondues, et des postes notés « tous-<espace>-<poste> » (049 refuse tout mélange).
 import pg from 'pg';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -27,6 +31,11 @@ export const RESERVE_SITE = Number(process.env.BUDGET_RESERVE_SITE_USD ?? 8);
 export const PLAFOND_HEBDO_PASSAGE = Number(process.env.BUDGET_HEBDO_PASSAGE_USD ?? 10);
 // Postes protégés par la réserve : traduction des sujets par le site, ponts entre disciplines.
 const SITE = `(poste like 'site%' or poste like '%-ponts')`;
+export const ESPACE = (process.env.ESPACE || 'chercheurs').trim();
+if (!/^[a-z][a-z0-9-]{1,30}$/.test(ESPACE)) throw new Error(`ESPACE invalide : ${ESPACE}`);
+const CHERCHEURS = ESPACE === 'chercheurs';
+/** Poste tel qu'il est noté dans l'espace de la tâche. */
+export const posteEspace = (poste) => (CHERCHEURS ? poste : `tous-${ESPACE}-${poste}`);
 
 // Prix publics par million de jetons (Console Anthropic, relevés le 30/11/2026 ; Haiku 5.5 le 01/12/2026, jugements de
 // pertinence, collecte/juger.ts), pour les appels faits par le SDK, qui ne
@@ -49,9 +58,9 @@ export function coutUsage(usage, modele) {
 export async function depenses(c) {
   const r = (await c.query(`select coalesce(sum(cout_usd), 0) total, coalesce(sum(cout_usd) filter (where poste like 'themes%'), 0) themes,
       coalesce(sum(cout_usd) filter (where ${SITE}), 0) site, coalesce(sum(cout_usd) filter (where poste like 'classement%'), 0) classement
-    from app.depenses_ia where le >= date_trunc('month', now())`)).rows[0];
+    from app.depenses_ia where le >= date_trunc('month', now()) and espace = $1`, [ESPACE])).rows[0];
   const h = (await c.query(`select coalesce(sum(cout_usd), 0) s from app.depenses_ia
-    where le >= now() - interval '5 days' and poste like 'hebdo%' and not ${SITE}`)).rows[0];
+    where le >= now() - interval '5 days' and poste like 'hebdo%' and not ${SITE} and espace = $1`, [ESPACE])).rows[0];
   return { total: Number(r.total), themes: Number(r.themes), site: Number(r.site), classement: Number(r.classement), hebdoPassage: Number(h.s) };
 }
 
@@ -61,9 +70,15 @@ export async function plafondClassement(c) {
   return { plafond: Number(r.p), inscrits: Number(r.n) };
 }
 
+/** Plafond mensuel de l'espace de la tâche (049) : 100 $ communs chez les chercheurs, app.espaces sinon. */
+export async function plafondEspace(c) {
+  return CHERCHEURS ? PLAFOND_TOTAL : Number((await c.query('select app.plafond_ia_espace($1) p', [ESPACE])).rows[0].p);
+}
+
 /** Ce qui reste à dépenser ce mois pour une famille de postes (jamais négatif). */
 export async function reste(c, famille) {
   const d = await depenses(c);
+  if (!CHERCHEURS) return Math.max(0, (await plafondEspace(c)) - d.total);
   const total = PLAFOND_TOTAL - d.total;
   if (famille === 'site' || famille === 'ponts') return Math.max(0, total);
   // Les autres tâches laissent intacte la part de la réserve que le site n'a pas encore utilisée.
@@ -78,7 +93,7 @@ export async function reste(c, famille) {
 export async function noter(c, poste, cout) {
   const v = Number(cout);
   if (!Number.isFinite(v) || v <= 0) return 0;
-  await c.query('insert into app.depenses_ia (poste, cout_usd) values ($1, $2)', [poste, v]);
+  await c.query('insert into app.depenses_ia (poste, cout_usd, espace) values ($1, $2, $3)', [posteEspace(poste), v, ESPACE]);
   return v;
 }
 
@@ -96,7 +111,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       const r = await reste(c, a);
       const d = await depenses(c);
       const pc = await plafondClassement(c);
-      console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $, classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $ (${pc.inscrits} inscrits réels actifs), site et ponts ${d.site.toFixed(2)} $ (réserve ${RESERVE_SITE} $) ; relecture des cinq derniers jours ${d.hebdoPassage.toFixed(2)} $ sur ${PLAFOND_HEBDO_PASSAGE} $ par passage.`);
+      if (!CHERCHEURS) console.log(`Budget IA du mois (${a}), espace ${ESPACE} : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${await plafondEspace(c)} $.`);
+      if (CHERCHEURS) console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $, classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $ (${pc.inscrits} inscrits réels actifs), site et ponts ${d.site.toFixed(2)} $ (réserve ${RESERVE_SITE} $) ; relecture des cinq derniers jours ${d.hebdoPassage.toFixed(2)} $ sur ${PLAFOND_HEBDO_PASSAGE} $ par passage.`);
       if (r <= 0) { console.log('Plafond du mois atteint : rien n’est lancé, la suite attend le mois prochain.'); code = 2; }
     } else if (action === 'noter' && a && b) {
       let v = 0;
@@ -104,11 +120,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       const n = await noter(c, a, v);
       console.log(`cout_usd ${a} ${n}`);
     } else if (action === 'bilan') {
-      for (const r of (await c.query(`select poste, sum(cout_usd) s from app.depenses_ia where le >= date_trunc('month', now()) group by poste order by 2 desc`)).rows)
+      if (!CHERCHEURS) console.log(`Espace ${ESPACE} : plafond propre de ${await plafondEspace(c)} $ par mois.`);
+      for (const r of (await c.query(`select poste, sum(cout_usd) s from app.depenses_ia where le >= date_trunc('month', now()) and espace = $1 group by poste order by 2 desc`, [ESPACE])).rows)
         console.log(`${r.poste} : ${Number(r.s).toFixed(2)} $`);
       const d = await depenses(c);
       const pc = await plafondClassement(c);
-      console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $ ; classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $, ${pc.inscrits} inscrits réels actifs ; site et ponts ${d.site.toFixed(2)} $, réserve ${RESERVE_SITE} $ ; relecture hebdomadaire ${d.hebdoPassage.toFixed(2)} $ sur cinq jours, plafond ${PLAFOND_HEBDO_PASSAGE} $ par passage).`);
+      if (!CHERCHEURS) console.log(`Total : ${d.total.toFixed(2)} $ sur ${await plafondEspace(c)} $.`);
+      else console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $ ; classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $, ${pc.inscrits} inscrits réels actifs ; site et ponts ${d.site.toFixed(2)} $, réserve ${RESERVE_SITE} $ ; relecture hebdomadaire ${d.hebdoPassage.toFixed(2)} $ sur cinq jours, plafond ${PLAFOND_HEBDO_PASSAGE} $ par passage).`);
     } else { console.error('usage : budget.mjs reste <famille> | noter <poste> <cout.json> | bilan'); code = 1; }
   } finally { await c.end(); }
   process.exit(code);

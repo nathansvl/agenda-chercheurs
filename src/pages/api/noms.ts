@@ -4,6 +4,7 @@
 // seule la discipline de la personne est lue, pour ranger les homonymes (P5-04), et elle ne sort pas du site.
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
+import { espaceCourant } from '../../lib/espace';
 import { normaliser, personnesDe } from '../../lib/tri';
 import { estNomPersonne } from '../../lib/nom-personne';
 
@@ -12,8 +13,10 @@ const env = (k: string) => ((import.meta as any).env?.[k] ?? process.env[k]) as 
 export type Nom = { nom: string; precision: string; avenir: number; total: number; source: 'agenda' | 'theses' | 'openalex' };
 
 // Intervenants de l'agenda, recalculés toutes les 10 minutes.
-let agenda: { quand: number; noms: Map<string, Nom> } | null = null;
+// 049 (espaces) : un cache par espace, les intervenants d'un espace ne sont jamais proposés dans l'autre.
+const agendas = new Map<string, { quand: number; noms: Map<string, Nom> }>();
 async function nomsAgenda(userId: string) {
+  const agenda = agendas.get(espaceCourant());
   if (agenda && Date.now() - agenda.quand < 600_000) return agenda.noms;
   const lignes = await commeUtilisateur(userId, async c => (await c.query(
     `select intervenants, coalesce(date_fin, date_debut) >= current_date avenir from evenements where not masque and intervenants <> ''`)).rows as { intervenants: string; avenir: boolean }[]);
@@ -24,7 +27,7 @@ async function nomsAgenda(userId: string) {
     x.precision ||= p.precision; x.total++; if (l.avenir) x.avenir++;
     noms.set(k, x);
   }
-  agenda = { quand: Date.now(), noms };
+  agendas.set(espaceCourant(), { quand: Date.now(), noms });
   return noms;
 }
 

@@ -161,7 +161,7 @@ export async function enregistrerProfil(userId: string, f: FormData, opts: { fin
     await c.query(`
       insert into profils (user_id, langue, discipline, depart_libelle, depart_lat, depart_lon, transport, temps_max_min, temps_exception_min, curiosite, types, recevoir_mail, jour_mail, format, onboarding_fini, maj_le)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
-      on conflict (user_id) do update set langue=$2, discipline=$3, depart_libelle=$4, depart_lat=$5, depart_lon=$6, transport=$7,
+      on conflict (user_id, espace) do update set langue=$2, discipline=$3, depart_libelle=$4, depart_lat=$5, depart_lon=$6, transport=$7,
         temps_max_min=$8, temps_exception_min=$9, curiosite=$10, types=$11, recevoir_mail=$12, jour_mail=$13, format=$14, onboarding_fini=$15, maj_le=now()`,
       [userId, v.langue, v.discipline, lieu.libelle, lieu.lat, lieu.lon, v.transport, v.temps_max_min, v.temps_exception_min, v.curiosite,
         v.types, v.recevoir_mail, v.jour_mail, v.format, opts.fini ?? true ? true : (actuel?.onboarding_fini ?? false)]);

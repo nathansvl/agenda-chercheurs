@@ -1,0 +1,38 @@
+---
+// Accueil provisoire d'un espace qui n'est pas encore ouvert (049, 08/12/2026 : var.auxaguets.org) : le titre et une
+// phrase tirés de src/data/espaces.json, rien d'autre. Page à part, sans en-tête ni pied de page des chercheurs.
+import '@fontsource/instrument-sans/400.css';
+import '@fontsource/instrument-sans/700.css';
+import '../styles/global.css';
+import '../styles/da6.css';
+import { configEspace, type Espace } from '../lib/espace';
+interface Props { espace: Espace }
+const c = configEspace(Astro.props.espace);
+const titre = c.accueil?.titre ?? c.nom;
+const phrase = c.accueil?.phrase ?? '';
+---
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{titre}</title>
+  <meta name="description" content={phrase}>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <main class="espace-accueil">
+    <h1>{titre}</h1>
+    {phrase && <p>{phrase}</p>}
+  </main>
+  <style>
+    body { margin: 0; background: var(--papier); color: var(--encre); font-family: var(--sans); }
+    .espace-accueil { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center;
+      box-sizing: border-box; padding: var(--e-6) var(--e-4); max-width: 40rem; margin: 0 auto; }
+    h1 { font-size: clamp(2.25rem, 8vw, 4rem); line-height: 1.05; margin: 0 0 var(--e-4); font-weight: 700; }
+    p { font-size: 1.25rem; margin: 0; color: var(--gris); }
+  </style>
+</body>
+</html>

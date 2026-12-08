@@ -10,18 +10,23 @@
 // Usage : npx tsx collecte/instantane.ts [--sortie f] [--precedent f] [--complet] [--envoyer]
 //   --envoyer : envoie le fichier dans le Blob privé de Vercel (BLOB_READ_WRITE_TOKEN), lu par le build du site.
 // En local, avec le propriétaire de la base : INSTANTANE_URL=$DATABASE_URL_UNPOOLED.
+// 08/12/2026 (049, espaces) : un instantané par espace. ESPACE=var écrit instantane/agenda-var.bin.gz (même nom dans le
+// Blob) avec les seuls événements du Var ; sans ESPACE, celui des chercheurs, inchangé. Un espace sans aucun événement à
+// venir n'écrit rien (le site lit alors Neon, où il n'y a rien à lire).
 import pg from 'pg';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chargerEvenements, aujourdhui, MODELE_SENS, preCalculer, type Evenement } from '../src/lib/tri';
 import { empreinteCode } from './empreinte-code.mjs';
-import { encoder, decoder, aVenir, FICHIER_INSTANTANE, type Instantane } from '../src/lib/instantane';
+import { encoder, decoder, aVenir, fichierInstantane, type Instantane } from '../src/lib/instantane';
+import { espaceCourant } from '../src/lib/espace';
 
 const opt = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
-const SORTIE = opt('--sortie') ?? FICHIER_INSTANTANE;
+const ESPACE = espaceCourant();
+const SORTIE = opt('--sortie') ?? fichierInstantane(ESPACE);
 const PRECEDENT = opt('--precedent') ?? SORTIE;
 const COMPLET = process.argv.includes('--complet');
-const BLOB = 'instantane/agenda.bin.gz';
+const BLOB = fichierInstantane(ESPACE);
 
 const url = process.env.INSTANTANE_URL || process.env.EMPREINTES_URL
   || `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`;
@@ -29,6 +34,8 @@ const c = new pg.Client({ connectionString: url });
 const t0 = performance.now();
 await c.connect();
 await c.query('set search_path to app, public');
+// Les règles par ligne (049) ne montrent à role_collecte que les événements de cet espace.
+await c.query("select set_config('app.espace', $1, false)", [ESPACE]);
 const octetsLus = () => ((c as any).connection?.stream?.bytesRead ?? 0) as number;
 
 let prec: Instantane | null = null;
@@ -100,6 +107,7 @@ const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : p
   ...(jugementsDepuis ? { jugements: [...jugements.values()], jugements_depuis: jugementsDepuis } : {}),
   // 08/12/2026 : préparation du tri (textes normalisés, traductions), calculée par les fonctions du site (src/lib/tri.ts).
   pre: preCalculer(evenements, empreinteCode()) }, vecteurs);
+if (!evenements.length) { console.log(`espace ${ESPACE} : aucun événement à venir, aucun instantané écrit.`); process.exit(0); }
 const verif = decoder(gz);   // relu avant d'être écrit
 if (verif.evenements.length !== evenements.length) throw new Error('relecture de l\'instantané incohérente');
 const duree = Math.round(performance.now() - t0);

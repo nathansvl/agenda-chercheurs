@@ -16,7 +16,10 @@ export const POST: APIRoute = async (ctx) => {
   try { ip = ctx.clientAddress; } catch {}
   if (!(await autoriserConnexion('code', email, ipDe(ctx.request, ip)))) return ctx.redirect(retour + '&code-trop');
   const v = await verifierCode(email, code, ctx.cookies.get('appareil_code')?.value);
-  if ('lien' in v) return ctx.redirect(v.lien);
+  // 049 (espaces) : le lien interne de Better Auth est absolu (BETTER_AUTH_URL, auxaguets.org) ; ouvert tel quel depuis
+  // var.auxaguets.org, il poserait la session sur l'autre site. Seuls le chemin et les paramètres sont gardés : la session
+  // naît sur l'hôte où le code a été tapé.
+  if ('lien' in v) { const u = new URL(v.lien, ctx.url); return ctx.redirect(u.pathname + u.search); }
   // P6-15 (passe 6) : une seconde soumission du même code arrive après la connexion (session déjà ouverte) : jamais d'erreur.
   if (ctx.locals.user && ctx.locals.user.email?.toLowerCase() === email) return ctx.redirect('/agenda');
   return ctx.redirect(retour + (v.etat === 'faux' ? '&code-faux' : v.etat === 'autre_appareil' ? '&code-ailleurs' : '&code-perime'));

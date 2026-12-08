@@ -1,13 +1,16 @@
 ---
 import { lienHttp } from '../lib/agenda-ics';  // U9 (30/11/2026) : une source mal formée ne fait plus tomber la page
 import Page from '../layouts/Page.astro';
-import { pool } from '../lib/db';
+import { commeUtilisateur } from '../lib/db';
+import { espaceCourant } from '../lib/espace';
 import { dateLongue, nomDiscipline } from '../i18n';
 import listesConf from '../../collecte/listes.json';
 import { normaliser } from '../lib/tri';
 import carteBrute from '../data/carte-monde.svg?raw';  // Natural Earth (domaine public), collecte/carte/generer-carte.mjs
 const { t, langue } = Astro.locals;
-const sources = (await pool('role_app').query(`select nom, url, zone, to_char(lue_le,'YYYY-MM-DD') lue from app.sources_publiques order by zone, nom`)).rows.sort((a: any, b: any) => String(a.zone ?? '').localeCompare(String(b.zone ?? ''), 'fr') || String(a.nom).localeCompare(String(b.nom), 'fr'));
+// 049 (espaces) : page des chercheurs (agendas et listes de diffusion) ; celle du Var viendra avec sa collecte (V3).
+if (espaceCourant() !== 'chercheurs') return Astro.redirect('/');
+const sources = (await commeUtilisateur(null, c => c.query(`select nom, url, zone, to_char(lue_le,'YYYY-MM-DD') lue from app.sources_publiques order by zone, nom`))).rows.sort((a: any, b: any) => String(a.zone ?? '').localeCompare(String(b.zone ?? ''), 'fr') || String(a.nom).localeCompare(String(b.nom), 'fr'));
 // Par pays (30/11/2026, demande de Nathan : « le scroll est hyper long ») : une carte du monde cliquable et une recherche de
 // pays ; la page ne montre que les agendas du pays choisi. Le pays se lit dans la zone (« Ville, Pays ») ; une zone sans pays
 // est une ville française, sauf les quelques villes étrangères listées ; les zones thématiques vont dans « Autres ».
@@ -57,7 +60,7 @@ const listesLues = (listesConf.listes as any[]).filter(x => x.abonne === true &&
 const parDiscipline = Object.entries(Object.groupBy(listesLues, (x: any) => x.disciplines?.[0] ? capitale(nomDiscipline(t, x.disciplines[0])) : ''))
   .map(([d, l]) => ({ d: d || t('sources.listes_pluri'), pluri: !d, l: (l as any[]).sort((a, b) => a.nom.localeCompare(b.nom, langue, { sensitivity: 'base' })) }))
   .sort((a, b) => Number(a.pluri) - Number(b.pluri) || a.d.localeCompare(b.d, langue));
-const compte = Object.fromEntries((await pool('role_app').query(`select source, count(*)::int n from evenements where not masque and source = any($1) and coalesce(date_limite, date_fin, date_debut) >= current_date group by source`, [AGENDAS.map(a => a.source)])).rows.map((r: any) => [r.source, r.n]));
+const compte = Object.fromEntries((await commeUtilisateur(null, c => c.query(`select source, count(*)::int n from evenements where not masque and source = any($1) and coalesce(date_limite, date_fin, date_debut) >= current_date group by source`, [AGENDAS.map(a => a.source)]))).rows.map((r: any) => [r.source, r.n]));
 ---
 <Page titre={t('sources.titre')}>
   <h1>{t('sources.titre')}</h1>

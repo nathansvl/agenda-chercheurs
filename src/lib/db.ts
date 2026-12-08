@@ -1,5 +1,6 @@
 // Connexions à la base, une par rôle. Aucune ne contourne les règles par ligne.
 import pg from 'pg';
+import { espaceCourant } from './espace';
 
 const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
 
@@ -58,7 +59,8 @@ async function transaction<T>(userId: string | null, fn: (c: pg.PoolClient) => P
   try {
     await c.query('begin');
     // R19 : la base arrête d'elle-même une requête de plus de 10 s (réglage local à la transaction, compatible avec le pooler).
-    await c.query("select set_config('app.user_id', $1, true), set_config('statement_timeout', $2, true)", [userId ?? '', DELAI_BASE]);
+    // 049 (espaces) : la base ne montre que les données de l'espace de la requête (nom d'hôte, src/lib/espace.ts).
+    await c.query("select set_config('app.user_id', $1, true), set_config('statement_timeout', $2, true), set_config('app.espace', $3, true)", [userId ?? '', DELAI_BASE, espaceCourant()]);
     const r = await fn(c);
     await c.query('commit');
     return r;

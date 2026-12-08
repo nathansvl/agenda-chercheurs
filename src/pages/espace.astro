@@ -1,0 +1,7 @@
+---
+// Accueil provisoire d'un espace autre que celui des chercheurs (049, 08/12/2026), servi à la place de / sur son hôte.
+import AccueilEspace from '../components/AccueilEspace.astro';
+const espace = Astro.locals.espace;
+if (espace === 'chercheurs') return Astro.redirect('/');
+---
+<AccueilEspace espace={espace} />

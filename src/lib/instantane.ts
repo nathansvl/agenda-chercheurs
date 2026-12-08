@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import type { Evenement } from './tri';
+import { espaceCourant } from './espace';
 
 export const VERSION_INSTANTANE = 1;
 /** Au-delà, l'instantané est jugé périmé (collecte en panne) et le site relit Neon. */
@@ -77,35 +78,41 @@ export function aVenir(e: Evenement, jour: string) {
 }
 
 export const FICHIER_INSTANTANE = 'instantane/agenda.bin.gz';
-const chemin = () => process.env.INSTANTANE_FICHIER || path.join(process.cwd(), FICHIER_INSTANTANE);
+/** 049 (espaces, 08/12/2026) : un instantané par espace. Celui des chercheurs garde son nom ; les autres
+ *  s'appellent agenda-<espace>.bin.gz (même nom dans le Blob, collecte/instantane.ts avec ESPACE). */
+export const fichierInstantane = (espace: string) => espace === 'chercheurs' ? FICHIER_INSTANTANE : `instantane/agenda-${espace}.bin.gz`;
+const chemin = (espace: string) => (espace === 'chercheurs' && process.env.INSTANTANE_FICHIER) || path.join(process.cwd(), fichierInstantane(espace));
 
-let lu: { inst: Instantane | null; raison: string; ms: number } | null = null;
-let dernierEtat = '';
+const lus = new Map<string, { inst: Instantane | null; raison: string; ms: number }>();
+const derniersEtats = new Map<string, string>();
 /** L'instantané embarqué, ou null s'il manque, est invalide ou a plus de AGE_MAX_H heures (raison dans les journaux,
  *  une fois par changement d'état). INSTANTANE=off le coupe sans redéployer autre chose. Lu une seule fois par instance. */
-export function instantane(): Instantane | null {
-  if (process.env.INSTANTANE === 'off') return etat(null, 'coupé (INSTANTANE=off)');
+export function instantane(espace: string = espaceCourant()): Instantane | null {
+  if (process.env.INSTANTANE === 'off') return etat(espace, null, 'coupé (INSTANTANE=off)');
+  let lu = lus.get(espace);
   if (!lu) {
     const t0 = performance.now();
     try {
-      const inst = decoder(fs.readFileSync(chemin()));
+      const inst = decoder(fs.readFileSync(chemin(espace)));
       lu = { inst, raison: '', ms: Math.round(performance.now() - t0) };
     } catch (e) {
       const err = e as NodeJS.ErrnoException;
       lu = { inst: null, raison: err.code === 'ENOENT' ? 'fichier absent' : `invalide (${err.message})`, ms: Math.round(performance.now() - t0) };
     }
+    lus.set(espace, lu);
   }
-  if (!lu.inst) return etat(null, lu.raison);
+  if (!lu.inst) return etat(espace, null, lu.raison);
   const ageH = (Date.now() - Date.parse(lu.inst.genere_le)) / 3600_000;
-  if (ageH > AGE_MAX_H) return etat(null, `périmé (${Math.round(ageH)} h, généré le ${lu.inst.genere_le})`);
-  return etat(lu.inst, `lu en ${lu.ms} ms : ${lu.inst.evenements.length} événements, ${lu.inst.vecteurs.size} empreintes, généré le ${lu.inst.genere_le}`);
+  if (ageH > AGE_MAX_H) return etat(espace, null, `périmé (${Math.round(ageH)} h, généré le ${lu.inst.genere_le})`);
+  return etat(espace, lu.inst, `lu en ${lu.ms} ms : ${lu.inst.evenements.length} événements, ${lu.inst.vecteurs.size} empreintes, généré le ${lu.inst.genere_le}`);
 }
-function etat(inst: Instantane | null, texte: string) {
+function etat(espace: string, inst: Instantane | null, texte: string) {
   const cle = (inst ? 'ok ' : 'neon ') + texte.replace(/\d+ h,/, '');
-  if (cle !== dernierEtat) {
-    dernierEtat = cle;
-    if (inst) console.log(`[instantane] ${texte}`);
-    else console.warn(`[instantane] ${texte} : l'agenda est relu dans Neon`);
+  if (cle !== derniersEtats.get(espace)) {
+    derniersEtats.set(espace, cle);
+    const qui = espace === 'chercheurs' ? '' : ` ${espace}`;
+    if (inst) console.log(`[instantane${qui}] ${texte}`);
+    else console.warn(`[instantane${qui}] ${texte} : l'agenda est relu dans Neon`);
   }
   return inst;
 }

@@ -1,0 +1,30 @@
+{
+  "_note": "Espaces servis par le même site (049, 08/12/2026). L'espace se déduit du nom d'hôte (hotes) ; un hôte inconnu donne « chercheurs ». Le plafond IA mensuel de chaque espace est dans la table app.espaces (10 $ pour le Var), pas ici. Les champs zone, centre, rayon_min, familles et vocabulaire servent à la collecte et aux textes du Var (V3 et suivantes).",
+  "chercheurs": {
+    "nom": "Aux aguets",
+    "hotes": ["auxaguets.org", "www.auxaguets.org", "agenda-chercheurs.vercel.app"],
+    "zone": "monde",
+    "centre": null,
+    "rayon_min": null,
+    "familles": [],
+    "vocabulaire": { "evenement": "événement", "evenements": "événements" }
+  },
+  "var": {
+    "nom": "Aux aguets Var",
+    "hotes": ["var.auxaguets.org"],
+    "zone": "Var (83), autour d'Hyères : Toulon, La Seyne, Six-Fours, Sanary, Bandol, La Londe, Bormes, Le Lavandou, Cuers, Pierrefeu, Collobrières, Brignoles, Saint-Tropez en limite",
+    "centre": { "ville": "Hyères", "lat": 43.1204, "lon": 6.1286 },
+    "rayon_min": 60,
+    "familles": [
+      { "code": "concerts", "nom": "Concerts" },
+      { "code": "spectacles", "nom": "Spectacles et théâtre" },
+      { "code": "expos", "nom": "Expos, musées et conférences" },
+      { "code": "marches", "nom": "Marchés, brocantes et fêtes" },
+      { "code": "nature", "nom": "Nature et balades" },
+      { "code": "sport", "nom": "Sport" },
+      { "code": "enfants", "nom": "Avec les enfants" }
+    ],
+    "vocabulaire": { "evenement": "sortie", "evenements": "sorties" },
+    "accueil": { "titre": "Aux aguets Var", "phrase": "Bientôt : les sorties autour de chez toi." }
+  }
+}

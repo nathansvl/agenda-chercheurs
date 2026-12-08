@@ -8,6 +8,7 @@ import { type Langue } from '../src/i18n';
 import { envoyer } from '../src/lib/mail';
 import { rendreMailSemaine } from './gabarit-semaine';
 import { lienDesabo } from '../src/lib/desabo';
+import { espaceCourant } from '../src/lib/espace';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const essai = arg('--essai');
@@ -17,6 +18,10 @@ const MAX_NOUVEAUX = 6;
 
 const c = new pg.Client({ connectionString: `postgresql://role_envoi:${encodeURIComponent(process.env.ROLE_ENVOI_MDP!)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
+// 049 (espaces) : le mail ne lit que les comptes et les événements de l'espace de la tâche (ESPACE, « chercheurs » sans elle).
+// Le gabarit et l'expéditeur d'un autre espace ne sont pas encore écrits (V3) : hors des chercheurs, essai seulement.
+await c.query("select set_config('app.espace', $1, false)", [espaceCourant()]);
+if (espaceCourant() !== 'chercheurs' && !process.argv.includes('--essai')) { console.error(`espace ${espaceCourant()} : envoi réel pas encore prévu, essai seulement (--essai).`); process.exit(1); }
 
 // Chaque matin, la tâche n'écrit qu'aux personnes qui ont choisi ce jour-là (1 = lundi ... 7 = dimanche).
 const aujourdhui = new Date();
@@ -82,7 +87,7 @@ for (const { id, email } of comptes) {
     const echeances = prendre(tous.filter(e => estEcheance(e) && e.zone !== 'loin' && !deja.has(e.id)).sort((a, b) => Number(!!a.voisin) - Number(!!b.voisin) || (a.date_limite ?? '').localeCompare(b.date_limite ?? '')), 4);
     if (!suivies.length && !pertinents.length && !echeances.some(e => !e.voisin) && !ailleurs.length) {
       // Rien de neuf : pas de mail, mais le passage est noté (sans envoye_le) pour que le rattrapage ne l'écrive pas plus tard.
-      if (!essai && !sansEnvoi) await c.query(`insert into envois (user_id, semaine, evenements) values ($1,$2,'{}') on conflict (user_id, semaine) do nothing`, [id, semaine]);
+      if (!essai && !sansEnvoi) await c.query(`insert into envois (user_id, semaine, evenements) values ($1,$2,'{}') on conflict (user_id, espace, semaine) do nothing`, [id, semaine]);
       continue;
     }
 
@@ -103,7 +108,7 @@ for (const { id, email } of comptes) {
     // jamais partir un second mail. Si l'envoi échoue, la réservation est rendue (R08 : rien n'est noté envoyé à tort).
     const avant = (await c.query('select evenements, envoye_le from envois where user_id = $1 and semaine = $2', [id, semaine])).rows[0] ?? null;
     await c.query(`insert into envois (user_id, semaine, evenements, envoye_le) values ($1,$2,$3,now())
-      on conflict (user_id, semaine) do update set evenements = $3, envoye_le = now()`, [id, semaine, ids]);
+      on conflict (user_id, espace, semaine) do update set evenements = $3, envoye_le = now()`, [id, semaine, ids]);
     const desabo = lienDesabo(SITE, id);
     const entetes = desabo ? { 'List-Unsubscribe': `<${desabo}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined;
     try { await envoyer({ a: email, objet, texte, html, entetes }); }
