@@ -28,7 +28,9 @@ const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encode
 await c.connect();
 const NL = String.fromCharCode(10);
 const LIMITE = 15000;   // signes envoyés à l'IA par page et par passage (C4)
-const UA = 'Mozilla/5.0 (compatible; agenda-chercheurs/0.1; relecture hebdomadaire des agendas de la recherche)';
+// 08/12/2026 : agent de robot honnête, sans « Mozilla ». Anubis (Utrecht, Humboldt, Inria, carnets Hypothèses...) met au défi
+// tout agent qui contient « Mozilla » et sert normalement un robot qui se déclare comme tel ; robots.txt reste respecté.
+const UA = 'AuxAguetsBot/1.0 (+https://auxaguets.org)';
 
 if (process.argv[2] === '--ajouter') {
   const liste = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
@@ -88,8 +90,9 @@ const lignesNouvelles = (texte, base, analysee) => {
   return String(texte).split(NL).filter(l => l.trim() && !connues.has(l.trim()));
 };
 
-// robots.txt : groupe qui nomme notre robot, sinon le groupe « * » ; règle la plus longue gagnante, Allow en cas d'égalité.
-const ROBOT = 'agenda-chercheurs';
+// robots.txt : groupe qui nomme notre robot (nom actuel ou ancien nom, qu'un site a pu viser), sinon le groupe « * » ;
+// règle la plus longue gagnante, Allow en cas d'égalité.
+const ROBOTS = ['auxaguetsbot', 'agenda-chercheurs'];
 const robotsParSite = new Map();
 async function robots(origine) {
   if (robotsParSite.has(origine)) return robotsParSite.get(origine);
@@ -118,7 +121,7 @@ function lireRobots(txt) {
       else if (cle === 'crawl-delay') g.delai = Number(val) || 0;
     }
   }
-  const choisi = groupes.find(x => x.agents.some(a => a !== '*' && ROBOT.includes(a))) ?? groupes.find(x => x.agents.includes('*'));
+  const choisi = groupes.find(x => x.agents.some(a => a !== '*' && ROBOTS.some(r => r.includes(a)))) ?? groupes.find(x => x.agents.includes('*'));
   return choisi ? { regles: choisi.regles, delai: choisi.delai } : { regles: [], delai: 0 };
 }
 function permis(r, url) {

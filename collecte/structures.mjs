@@ -7,7 +7,7 @@ import pg from 'pg';
 const BASE = 'https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets/';
 const RNSR = BASE + 'fr-esr-structures-recherche-publiques-actives/exports/json';
 const ETABS = BASE + 'fr-esr-principaux-etablissements-enseignement-superieur/exports/json';
-const UA = 'Mozilla/5.0 (compatible; agenda-recherche)';
+const UA = 'AuxAguetsBot/1.0 (+https://auxaguets.org)';
 const lire = async (f, url) => f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : (await fetch(url, { headers: { 'User-Agent': UA } })).json();
 const [rnsr, etabs] = [await lire(process.argv[2], RNSR), await lire(process.argv[3], ETABS)];
 const sans = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
