@@ -13,7 +13,8 @@
 import pg from 'pg';
 import fs from 'node:fs';
 import path from 'node:path';
-import { chargerEvenements, aujourdhui, MODELE_SENS, type Evenement } from '../src/lib/tri';
+import { chargerEvenements, aujourdhui, MODELE_SENS, preCalculer, type Evenement } from '../src/lib/tri';
+import { empreinteCode } from './empreinte-code.mjs';
 import { encoder, decoder, aVenir, FICHIER_INSTANTANE, type Instantane } from '../src/lib/instantane';
 
 const opt = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -96,7 +97,9 @@ for (const [k, j] of jugements) if (!ids.has(j[1])) jugements.delete(k);
 
 const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : prec!.complet_le, evenements_depuis: evenementsDepuis,
   vecteurs_depuis: vecteursDepuis, jour, modele: MODELE_SENS, evenements,
-  ...(jugementsDepuis ? { jugements: [...jugements.values()], jugements_depuis: jugementsDepuis } : {}) }, vecteurs);
+  ...(jugementsDepuis ? { jugements: [...jugements.values()], jugements_depuis: jugementsDepuis } : {}),
+  // 08/12/2026 : préparation du tri (textes normalisés, traductions), calculée par les fonctions du site (src/lib/tri.ts).
+  pre: preCalculer(evenements, empreinteCode()) }, vecteurs);
 const verif = decoder(gz);   // relu avant d'être écrit
 if (verif.evenements.length !== evenements.length) throw new Error('relecture de l\'instantané incohérente');
 const duree = Math.round(performance.now() - t0);

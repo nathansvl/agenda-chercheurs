@@ -12,11 +12,25 @@ try {
   const t0 = Date.now();
   const r = await get('instantane/agenda.bin.gz', { access: 'private', useCache: false });
   if (r?.statusCode !== 200) throw new Error(`réponse ${r?.statusCode ?? 'vide'}`);
-  const gz = Buffer.from(await new Response(r.stream).arrayBuffer());
+  let gz = Buffer.from(await new Response(r.stream).arrayBuffer());
   const b = zlib.gunzipSync(gz);   // contrôle minimal ; la lecture complète est faite par le site
   if (b.subarray(0, 4).toString() !== 'AGI1') throw new Error('signature absente');
   const n = b.readUInt32LE(4);
-  const { genere_le, evenements } = JSON.parse(b.subarray(8, 8 + n).toString('utf8'));
+  const entete = JSON.parse(b.subarray(8, 8 + n).toString('utf8'));
+  const { genere_le, evenements } = entete;
+  // Préparation du tri (08/12/2026) : calculée par le code du tri tel qu'il était à la génération. Si le code construit ici
+  // est différent, elle est retirée et le site calcule tout à la volée (src/lib/tri.ts, preDe).
+  if (entete.pre) {
+    const { empreinteCode } = await import('./empreinte-code.mjs');
+    const code = empreinteCode();
+    const ancien = entete.pre.code;
+    if (ancien !== code) {
+      delete entete.pre;
+      const json = Buffer.from(JSON.stringify(entete)); const long = Buffer.alloc(4); long.writeUInt32LE(json.length);
+      gz = zlib.gzipSync(Buffer.concat([b.subarray(0, 4), long, json, b.subarray(8 + n)]), { level: 6 });
+      console.log(`[instantane] préparation du tri retirée : code ${code}, préparation calculée par ${ancien}`);
+    } else console.log(`[instantane] préparation du tri gardée (code ${code})`);
+  } else console.log('[instantane] sans préparation du tri : calcul à la volée');
   fs.mkdirSync('instantane', { recursive: true });
   fs.writeFileSync(SORTIE, gz);
   console.log(`[instantane] ${evenements.length} événements, généré le ${genere_le}, ${(gz.length / 1e6).toFixed(2)} Mo, ${Date.now() - t0} ms`);

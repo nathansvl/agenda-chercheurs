@@ -33,6 +33,10 @@ export type Entete = {
    *  Absent d'un instantané plus ancien (le tri retombe alors sur les règles). Rien de personnel : la clé est un texte. */
   jugements?: [string, string, string, string, string][];
   jugements_depuis?: string;    // repère des jugements écrits (juge_le), pour le passage suivant
+  /** Préparation du tri (08/12/2026, preCalculer et preDe dans src/lib/tri.ts) : par événement, dans l'ordre de
+   *  evenements, [titre, résumé, mots-clés, étiquettes normalisés, noms propres] ; table des traductions ; version et
+   *  empreinte du code qui l'a calculée. Absente d'un instantané plus ancien : le tri calcule tout à la volée. */
+  pre?: { version: number; code: string; n: number; champs: [string, string, string[], string, string[]][]; traductions: [string, string][] };
 };
 export type Instantane = Entete & { vecteurs: Map<string, Int8Array> };
 
