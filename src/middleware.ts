@@ -5,6 +5,7 @@ import { langueDepuis, traduire, type Langue } from './i18n';
 import { estPassagere, pool } from './lib/db';
 import { pageIndisponible } from './lib/indisponible';
 import { noter, paramsSurs } from './lib/usage';
+import { waitUntil } from '@vercel/functions';
 
 // En-têtes de sécurité (S7) posés sur chaque réponse.
 const ENTETES: Record<string, string> = {
@@ -100,6 +101,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const t0 = performance.now();
   (ctx.locals as any).t0 = t0;   // 07/12/2026 : repères de durée de /agenda (suiviInfo.l), mesure du démarrage à froid
   const chemin = ctx.url.pathname;
+  // 08/12/2026 : travaux qu'une page remet à après son envoi complet (apresEnvoi, plus bas).
+  if (chemin === '/agenda') ctx.locals.apresEnvoi = [];
   const suivre = chemin !== '/api/usage' && !chemin.startsWith('/api/o/');
   const route = (ctx as any).routePattern ?? chemin;
   const noterErreur = (e: unknown) => {
@@ -141,13 +144,13 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const pPage: Promise<Response> = simulee === 'page' ? panne() as never : next();
   if (froid) {
     const coque = await Promise.race([coqueAgenda(ctx.url.origin, l), attendre(1500)]);
-    if (coque) return enCoque(coque, pPage, noterReponse, noterErreur, calme, coquePartie);
+    if (coque) return apresEnvoi(enCoque(coque, pPage, noterReponse, noterErreur, calme, coquePartie), ctx.locals.apresEnvoi);
     coquePartie();
   } else if (avecCoque) {
     const pCoque = coqueAgenda(ctx.url.origin, l);
     const pret = await Promise.race([pPage.then(() => true, () => true), attendre(COQUE_MS)]);
     const coque = pret ? null : await Promise.race([pCoque, attendre(150)]);
-    if (coque) return enCoque(coque, pPage, noterReponse, noterErreur, calme);
+    if (coque) return apresEnvoi(enCoque(coque, pPage, noterReponse, noterErreur, calme), ctx.locals.apresEnvoi);
   }
   let reponse: Response;
   try { reponse = await pPage; }
@@ -159,8 +162,43 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   }
   noterReponse(reponse);
   for (const [k, v] of Object.entries(ENTETES)) reponse.headers.set(k, v);
-  return reponse;
+  return apresEnvoi(reponse, ctx.locals.apresEnvoi);
 });
+
+// Travaux remis à après l'envoi (08/12/2026, lenteur de /agenda à froid, ETAT-DE-L-ART.md « Premier /agenda à froid ») :
+// l'index de la recherche se construisait par un minuteur de 50 ms, donc PENDANT les requêtes qui suivent dans la même page,
+// et bloquait le processus 2,9 s (mesuré en production entre les repères « recherche » et « calendrier »). La page en garde
+// la liste dans locals.apresEnvoi ; ils partent quand son dernier octet est écrit, ou quand le visiteur ferme la connexion
+// (au plus tard 30 s après, filet), et la fonction reste en vie le temps qu'ils finissent (waitUntil).
+function apresEnvoi(r: Response, taches: (() => unknown)[] | undefined): Response {
+  if (!taches) return r;
+  let fini: () => void = () => {};
+  const tout = new Promise<void>(ok => { fini = ok; });
+  try { waitUntil(tout); } catch { /* hors Vercel */ }
+  let lance = false;
+  const lancer = () => {
+    if (lance) return; lance = true;
+    setTimeout(() => {
+      Promise.allSettled(taches.splice(0).map(t => { try { return t(); } catch (e) { return Promise.reject(e); } }))
+        .then(rs => { for (const x of rs) if (x.status === 'rejected') console.error('après envoi :', (x.reason as Error)?.message ?? x.reason); })
+        .finally(fini);
+    }, 0);
+  };
+  const filet = setTimeout(lancer, 30_000);
+  const finir = () => { clearTimeout(filet); lancer(); };
+  if (!r.body) { finir(); return r; }
+  const lu = r.body.getReader();
+  const flux = new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      try {
+        const { done, value } = await lu.read();
+        if (done) { ctrl.close(); finir(); } else ctrl.enqueue(value);
+      } catch (e) { finir(); ctrl.error(e); }
+    },
+    cancel(raison) { finir(); return lu.cancel(raison); },
+  });
+  return new Response(flux, { status: r.status, statusText: r.statusText, headers: r.headers });
+}
 
 // Flux « coque puis page » (07/12/2026) : la coque jusqu'à son repère, puis le document de la page tel qu'Astro le produit.
 // Le navigateur fond les balises <html>, <head> et <body> de la page dans celles de la coque ; un renvoi (accueil inachevé)
