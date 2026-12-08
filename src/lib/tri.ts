@@ -35,7 +35,16 @@ export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: numb
   nonRetenu?: boolean };
 
 export const normaliser = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
-const dans = (texte: string, terme: string) => terme.length > 1 && (' ' + texte + ' ').includes(' ' + terme + ' ');
+/** normaliser() gardé en mémoire, pour les textes courts relus à chaque événement (équivalents des ponts). */
+const normalisesCourts = new Map<string, string>();
+const normaliserCourt = (s: string) => {
+  let n = normalisesCourts.get(s);
+  if (n === undefined) { if (normalisesCourts.size > 5000) normalisesCourts.clear(); n = normaliser(s); normalisesCourts.set(s, n); }
+  return n;
+};
+// 08/12/2026 (lenteur de /agenda) : un texte qui ne contient pas le terme du tout ne le contient pas entre espaces ; ce test
+// simple évite de recopier deux fois chaque texte long (même réponse).
+const dans = (texte: string, terme: string) => terme.length > 1 && texte.includes(terme) && (' ' + texte + ' ').includes(' ' + terme + ' ');
 
 function levenshtein(a: string, b: string) {
   if (Math.abs(a.length - b.length) > 2) return 3;
@@ -45,13 +54,75 @@ function levenshtein(a: string, b: string) {
     d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
 }
+// Lenteur de /agenda (08/12/2026, mesuré : 12,6 s sur 23 d'un premier /agenda à froid pour un profil qui suit des
+// personnes, ETAT-DE-L-ART.md « Premier /agenda à froid : le tri des personnes suivies ») : chaque personne suivie ou
+// évitée renormalisait le titre et le résumé de chacun des 10 500 événements et calculait une distance d'édition pour
+// chacun de leurs mots, à chaque tri. Même test, mêmes réponses, mais :
+// - chaque texte n'est normalisé et découpé qu'une fois par instance (motsDe), avec l'ensemble de ses mots ;
+// - pour un nom de famille cherché, les mots qui lui sont proches (procheFamille) sont relevés une fois dans le
+//   vocabulaire de tous les textes déjà vus (prochesDe) ; un texte qui n'en contient aucun ne peut pas citer la personne,
+//   et seul un texte qui en contient un passe par le test complet (nomDansMots, inchangé).
 const procheFamille = (m: string, c: string) => m === c || (c.length > 6 && levenshtein(m, c) <= 1) || (c.length > 8 && levenshtein(m, c) <= 2);
 const proche = (m: string, c: string) => m === c || (c.length > 4 && levenshtein(m, c) <= 1) || (c.length > 7 && levenshtein(m, c) <= 2);
+type Mots = { liste: string[]; ens: Set<string> };
+let motsNormalises = new Map<string, Mots>();
+let vocabulaire: string[] = [];
+let vocabulaireVu = new Set<string>();
+let prochesMemo = new Map<string, { jusqua: number; ens: Set<string> }>();
+// Mots gardés par événement (personneDans) ; vidés avec le vocabulaire, dont dépend le préfiltre.
+let motsEvenements = new WeakMap<object, { inter: Mots; texte: Mots }>();
+let generationMots = 0;
+const motsDe = (texte: string): Mots => {
+  let m = motsNormalises.get(texte);
+  if (m) return m;
+  if (motsNormalises.size > 60_000 || vocabulaire.length > 400_000) {
+    motsNormalises = new Map(); vocabulaire = []; vocabulaireVu = new Set(); prochesMemo = new Map(); motsEvenements = new WeakMap(); generationMots++;
+  }
+  const liste = normaliser(texte).split(' ');
+  m = { liste, ens: new Set(liste) };
+  for (const w of m.ens) if (!vocabulaireVu.has(w)) { vocabulaireVu.add(w); vocabulaire.push(w); }
+  motsNormalises.set(texte, m);
+  return m;
+};
+/** Mots du vocabulaire proches du nom de famille (procheFamille), complétés par les mots arrivés depuis le dernier appel. */
+const prochesDe = (famille: string) => {
+  let x = prochesMemo.get(famille);
+  if (!x) { if (prochesMemo.size > 2000) prochesMemo.clear(); x = { jusqua: 0, ens: new Set() }; prochesMemo.set(famille, x); }
+  for (; x.jusqua < vocabulaire.length; x.jusqua++) {
+    const w = vocabulaire[x.jusqua];
+    if (Math.abs(w.length - famille.length) <= 2 && procheFamille(w, famille)) x.ens.add(w);
+  }
+  return x.ens;
+};
+const chercheMemo = new Map<string, string[]>();
+const chercheDe = (nom: string) => {
+  let c = chercheMemo.get(nom);
+  if (!c) { if (chercheMemo.size > 2000) chercheMemo.clear(); c = normaliser(nom).split(' ').filter(x => x.length > 1); chercheMemo.set(nom, c); }
+  return c;
+};
 
 /** Un nom suivi (prénom et nom) apparaît-il parmi les intervenants ? Le nom de famille doit y être, le prénom aussi
  *  (ou son initiale). Tolère une faute de frappe. Un nom d'un seul mot ne suffit jamais. */
 export function nomPresent(intervenants: string, nom: string) {
-  return nomDansMots(normaliser(intervenants).split(' '), nom);
+  return presentDans(motsDe(intervenants), nom);
+}
+function presentDans(m: Mots, nom: string) {
+  const cherche = chercheDe(nom);
+  if (cherche.length < 2) return false;
+  let candidat = false;
+  for (const w of prochesDe(cherche[cherche.length - 1])) if (m.ens.has(w)) { candidat = true; break; }
+  return candidat && nomDansMots(m.liste, nom);
+}
+/** nomPresent sur les intervenants d'un événement et, avec avecTexte, aussi sur son titre et son résumé (même réponse que
+ *  nomPresent(e.intervenants, nom) || nomPresent(`${e.titre} ${e.resume}`, nom)), les mots gardés par événement. */
+export function personneDans(e: Evenement, nom: string, avecTexte = false) {
+  let m = motsEvenements.get(e);
+  if (!m) {
+    // Si la mémoire des mots a été vidée entre les deux lectures, les mots des intervenants ne sont plus dans le vocabulaire.
+    let g; do { g = generationMots; m = { inter: motsDe(e.intervenants), texte: motsDe(`${e.titre} ${e.resume}`) }; } while (g !== generationMots);
+    motsEvenements.set(e, m);
+  }
+  return presentDans(m.inter, nom) || (avecTexte && presentDans(m.texte, nom));
 }
 /** U7 (30/11/2026) : même personne, au sens strict, pour le bouton Suivre : nom de famille identique, et chaque prénom identique
  *  ou réduit à son initiale (« C. Pelluchon »). La tolérance d'une lettre de nomPresent sert au tri, pas à suivre ou ne plus
@@ -65,7 +136,7 @@ export function memeNom(a: string, b: string) {
 }
 /** Même test sur des intervenants déjà normalisés et découpés (compteur des personnes suivies, R40). */
 function nomDansMots(mots: string[], nom: string) {
-  const cherche = normaliser(nom).split(' ').filter(x => x.length > 1);
+  const cherche = chercheDe(nom);
   if (cherche.length < 2) return false;
   const famille = cherche[cherche.length - 1], prenoms = cherche.slice(0, -1);
   for (let i = 0; i < mots.length; i++) {
@@ -1293,10 +1364,10 @@ export function classerAncien(d: Donnees, p: Profil, sujets0: Sujet[], opts: Opt
     if (motifs.length && !opts.relache) continue;
     const tout = `${titre} ${resume} ${motsCles}`;
     // Une personne suivie passe avant un mot à éviter (P4 : « climat » faisait disparaître l'intervention d'un collègue suivi).
-    const suiviesIci = p.suivies.filter(nm => nomPresent(e.intervenants, nm));
+    const suiviesIci = p.suivies.filter(nm => personneDans(e, nm));
     if (!suiviesIci.length && eviter.some(m => dans(tout, m))) continue;
     // Personne à éviter : intervenants, mais aussi titre et résumé (« Par Bruno Boidin, professeur… », P6).
-    if (p.evitees.some(nm => nomPresent(e.intervenants, nm) || nomPresent(`${e.titre} ${e.resume}`, nm))) continue;
+    if (p.evitees.some(nm => personneDans(e, nm, true))) continue;
 
     const raisons: Raison[] = [];
     let score = 0;
@@ -1760,7 +1831,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     if (valeurAvis === 'pas_pour_moi' && !opts.avecEcartes) motifs.push('ecarte');
     // P8-04 (passe 8) : une carte disait « Agnès van Zanten, que tu suis » (nommée dans le résumé) et sa pastille restait à
     // 0 : une personne suivie nommée dans le titre ou le résumé compte comme dans les intervenants, partout pareil.
-    const suiviesIci = p.suivies.filter(nm => nomPresent(e.intervenants, nm) || nomPresent(`${e.titre} ${e.resume}`, nm));
+    const suiviesIci = p.suivies.filter(nm => personneDans(e, nm, true));
     // P9-02 (passe 9, 03/12/2026) : le site promet que les personnes suivies passent avant tout ; leur intervention n'est plus
     // retirée par un type décoché, le format ou « sans les payants » (seul « Masquer » la retire). Hors du trajet, elle va
     // dans « Loin mais au cœur » ou les lointains, comme avant.
@@ -1768,7 +1839,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     if (motifs.length && !opts.relache) continue;
     const tout = `${champs.titre} ${champs.resume} ${champs.mots_cles}`;
     if (!suiviesIci.length && eviter.some(m => dans(tout, m))) continue;
-    if (p.evitees.some(nm => nomPresent(e.intervenants, nm) || nomPresent(`${e.titre} ${e.resume}`, nm))) continue;
+    if (p.evitees.some(nm => personneDans(e, nm, true))) continue;
 
     const prox = scProfil.length ? proximiteEntre(scProfil, sousChampsEvenement(e)) : 1;
     const raisons: Raison[] = [];
@@ -1895,7 +1966,7 @@ const estGeneral = (d: Donnees, s: Sujet) => nombreDe(d, s) > seuilGeneral(d);
  *  mot rare de ses sujets (présent dans moins de 1 % des événements : « interspécifiques », « faune », pas « nature »). */
 function pontDans(d: Donnees, ch: Champs, sujets?: Sujet[], fam?: Map<string, unknown> | null) {
   for (const pt of d.ponts) {
-    const t = normaliser(pt.equivalent);
+    const t = normaliserCourt(pt.equivalent);
     if (!(dans(ch.titre, t) || dans(ch.resume, t) || dans(ch.mots_cles, t))) continue;
     if (!sujets?.length) return pt;
     if (fam && sujets.some(s => (s.familles ?? []).some(f => fam.has(f)))) return pt;
@@ -2138,7 +2209,7 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], domaine
   // liste que par une personne suivie, un domaine, un pont ou le candidat lui-même. Ce « fond » est calculé une fois ;
   // chaque candidat ne classe que ses propres événements plus ce fond, dans l'ordre d'origine (le dédoublonnage garde
   // ainsi le même exemplaire), avec le seuil « trop général » mesuré sur TOUS les événements.
-  const fond = new Set(d.prep.filter(x => p.suivies.some(nm => nomPresent(x.e.intervenants, nm))
+  const fond = new Set(d.prep.filter(x => p.suivies.some(nm => personneDans(x.e, nm))
     || domaines.some(dm => correspond(dm, x.champs)) || (p.curiosite > 0 && pontDans(d, x.champs) != null)));
   const generalDomaines = domaines.map(dm => [dm.mot, estGeneral(d, dm)] as [string, boolean]);
   const res: { terme: string; liste: number; loin: number }[] = [];
@@ -2233,3 +2304,4 @@ export function personnesDe(intervenants: string) {
   }
   return res;
 }
+
