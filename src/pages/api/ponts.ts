@@ -16,7 +16,7 @@ export const POST: APIRoute = async (ctx) => {
     const profil = await lireProfil(c, user.id);
     const permis = new Set((profil ? await pontsProposes(c, user.id, profil.mots, profil.discipline) : []).map(p => Number(p.id)));
     await c.query('delete from ponts_gardes where user_id = $1 and not (pont_id = any($2))', [user.id, [...permis]]);
-    for (const id of vus.filter(id => permis.has(id))) await c.query(`insert into ponts_gardes (user_id, pont_id, garde) values ($1,$2,$3) on conflict (user_id, pont_id) do update set garde = $3`, [user.id, id, coches.has(id)]);
+    for (const id of vus.filter(id => permis.has(id))) await c.query(`insert into ponts_gardes (user_id, pont_id, garde) values ($1,$2,$3) on conflict (user_id, espace, pont_id) do update set garde = $3`, [user.id, id, coches.has(id)]);
     await c.query('select app.recompter_ponts()');
   });
   // P4-23 (passe 4, 02/12/2026) : les réglages enregistrent les ponts à chaque case cochée (public/profil.js) ; la réponse

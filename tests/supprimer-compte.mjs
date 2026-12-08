@@ -13,6 +13,8 @@ for (const { id } of u) {
   await p.query('select app.oublier_moi()');
   const n = {};
   for (const t of ['avis', 'gouts', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) n[t] = (await p.query(`delete from ${t} where user_id = $1`, [id])).rowCount;
+  // 049 (espaces) : les lignes des autres espaces (Var) aussi, invisibles des règles par ligne de l'espace courant.
+  await p.query('select app.supprimer_mes_donnees()');
   await p.query('commit');
   await a.query('delete from "session" where "userId" = $1', [id]);
   await a.query('delete from verification where value like $1', ['%"email":' + JSON.stringify(email) + '%']);

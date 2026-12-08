@@ -19,6 +19,7 @@ import { chargerDonnees, sujetsDuTri, aujourdhui } from '../src/lib/tri';
 import { preselectionner, consigneClassement, lireClassement, empreinteProfil, classementAJour, MODELE_CLASSEMENT, SYSTEME_CLASSEMENT, type ChoixOpus } from '../src/lib/classement';
 // @ts-ignore : module JavaScript de la collecte
 import { reste, noter, coutUsage } from '../collecte/budget.mjs';
+import { espaceCourant } from '../src/lib/espace';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const sansAppel = process.argv.includes('--sans-appel');
@@ -32,6 +33,8 @@ const PARAMS = { model: MODELE_CLASSEMENT, max_tokens: 16000, thinking: { type: 
 
 const c = new pg.Client({ connectionString: process.env.CLASSER_URL || `postgresql://role_envoi:${encodeURIComponent(process.env.ROLE_ENVOI_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
+// 049 (espaces) : comptes, classements et budget de l'espace de la tâche (ESPACE, « chercheurs » sans elle).
+await c.query("select set_config('app.espace', $1, false)", [espaceCourant()]);
 await c.query('set search_path to app, public');
 if (!(await c.query(`select to_regclass('app.classements') t`)).rows[0].t) { console.log('table app.classements absente (migration 037) : rien à faire'); await c.end(); process.exit(0); }
 const api = sansAppel ? null : new Anthropic({ timeout: 300_000, maxRetries: 2 });
@@ -40,7 +43,7 @@ const sortie = (m: Anthropic.Messages.Message | Anthropic.Beta.Messages.BetaMess
 const cout = (u: any, lot: boolean) => { let v = 0; try { v = coutUsage(u, MODELE_CLASSEMENT); } catch {} return lot ? v / 2 : v; };
 async function enregistrer(user: string, empreinte: string, items: ChoixOpus[], vus: string[], usd: number) {
   await c.query(`insert into app.classements (user_id, cree_le, empreinte, modele, items, vus, cout_usd) values ($1, now(), $2, $3, $4, $5, $6)
-    on conflict (user_id) do update set cree_le = now(), empreinte = excluded.empreinte, modele = excluded.modele, items = excluded.items, vus = excluded.vus, cout_usd = excluded.cout_usd`,
+    on conflict (user_id, espace) do update set cree_le = now(), empreinte = excluded.empreinte, modele = excluded.modele, items = excluded.items, vus = excluded.vus, cout_usd = excluded.cout_usd`,
     [user, empreinte, MODELE_CLASSEMENT, JSON.stringify(items), JSON.stringify(vus), usd]);
 }
 

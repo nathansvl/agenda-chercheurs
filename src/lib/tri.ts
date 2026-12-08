@@ -11,6 +11,7 @@ import { langueEvenement } from './nettoyage';
 // Tests à l'aveugle T8 et T9 (01/12/2026) : familles de sujets écrites à la main (études animales, histoire rurale).
 import FAMILLES from '../data/familles-sujets.json';
 import { instantane, aVenir, type Instantane } from './instantane';
+import { espaceCourant } from './espace';
 import { proximiteEntre, sousChampsProfil, sousChampsEvenement, PALIERS } from './proximite';
 import { rapprocheur } from './labo';
 
@@ -343,13 +344,13 @@ export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui(),
       case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
       to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances,
       (${filtre}) as retenu, to_char(modifie_le, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') as modifie_le
-    from evenements where modifie_le > $2::timestamptz order by modifie_le`, [depuis, modifiesDepuis])).rows as (Evenement & { retenu: boolean; modifie_le: string })[];
+    from evenements where modifie_le > $2::timestamptz and espace = app.espace() order by modifie_le`, [depuis, modifiesDepuis])).rows as (Evenement & { retenu: boolean; modifie_le: string })[];
   return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
       -- Résumés de l'ancien agenda rédigés par un modèle : ni affichés ni utilisés pour le tri (règle des faits recopiés).
       case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
       to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
-    from evenements where not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
+    from evenements where espace = app.espace() and not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
       -- R15 (30/11/2026) : un appel ou un financement dont la date limite est passée n'est plus « à préparer » ni urgent,
       -- même si le colloque qu'il annonce est à venir. Écarté ici, il disparaît partout (liste, calendrier, recherche, compteurs).
       and not (type in ('appel', 'financement') and date_limite is not null and date_limite < $1)
@@ -888,7 +889,18 @@ async function jugementsNeon(c: pg.PoolClient): Promise<Jugements | null> {
 // Les événements publics changent une fois par jour (collecte) : textes préparés gardés 2 minutes ; temps de train par
 // point de départ gardés 10 minutes. Aucune donnée personnelle dans ces caches.
 // source : date de l'instantané embarqué dont viennent les événements, ou null s'ils ont été lus dans Neon.
-let cacheEv: { le: number; jour: string; source: string | null; prep: Donnees['prep']; brut: Map<string, { cle: string; x: Donnees['prep'][number] }>; jugements: Jugements | null } | null = null;
+type CacheEv = { le: number; jour: string; source: string | null; prep: Donnees['prep']; brut: Map<string, { cle: string; x: Donnees['prep'][number] }>; jugements: Jugements | null };
+// 049 (espaces, 08/12/2026) : les événements gardés en mémoire, leur repère de relecture et le rechargement en cours sont
+// tenus par espace (src/lib/espace.ts) : une page du Var ne relit ni ne remplace jamais ceux des chercheurs, et inversement.
+type EtatEspace = { cacheEv: CacheEv | null; modifDepuis: string | null; rechargement: Promise<unknown> | null;
+  cacheIntervenants: { le: number; lignes: { id: string; mots: string[]; fin: string }[] } | null };
+const etats = new Map<string, EtatEspace>();
+function E(): EtatEspace {
+  const e = espaceCourant();
+  let x = etats.get(e);
+  if (!x) etats.set(e, x = { cacheEv: null, modifDepuis: null, rechargement: null, cacheIntervenants: null });
+  return x;
+}
 const cacheTrains = new Map<string, { le: number; f: Donnees['trains'] }>();
 
 /** Tests à l'aveugle du 01/12/2026 : préparation commune des événements chargés.
@@ -1045,7 +1057,7 @@ function marquerRubriques(prep: Donnees['prep']) {
 /** Relit les événements à venir et prépare leurs champs. Un événement inchangé garde ses champs préparés d'un rechargement
  *  à l'autre, et avec eux la mémoire des correspondances (tests à l'aveugle T8 et T9 : sinon chaque rechargement, toutes les
  *  2 minutes, recomparait tout, 2 à 4 s). */
-let modifDepuis: string | null = null;   // dernière date de modification lue (horloge de la base)
+// modifDepuis (dans E()) : dernière date de modification lue (horloge de la base).
 let colonneModif: { le: number; ok: boolean } | null = null;
 async function colonneModifiee(c: pg.PoolClient) {
   if (!colonneModif || Date.now() - colonneModif.le > 600_000) colonneModif = { le: Date.now(), ok: (await c.query(
@@ -1055,32 +1067,34 @@ async function colonneModifiee(c: pg.PoolClient) {
 /** Liste brute à jour : relecture complète au premier passage et chaque jour, sinon seuls les événements modifiés depuis
  *  la dernière lecture (0033). Les événements inchangés sont repris de leur copie brute gardée en cache (clé JSON). */
 async function evenementsAJour(c: pg.PoolClient, inst: Instantane | null): Promise<Evenement[]> {
+  const s_ = E();
   // Instantané embarqué (01/12/2026) : les événements à venir viennent du disque de la fonction, bornés au jour présent ;
   // des copies, parce que preparer() les modifie. Neon ne sert que si l'instantané manque, est invalide ou périmé.
-  if (inst) { modifDepuis = null; return inst.evenements.filter(e => aVenir(e, aujourdhui())).map(e => structuredClone(e)); }
-  const complet = !cacheEv || cacheEv.jour !== aujourdhui() || !modifDepuis || !(await colonneModifiee(c));
+  if (inst) { s_.modifDepuis = null; return inst.evenements.filter(e => aVenir(e, aujourdhui())).map(e => structuredClone(e)); }
+  const complet = !s_.cacheEv || s_.cacheEv.jour !== aujourdhui() || !s_.modifDepuis || !(await colonneModifiee(c));
   if (complet) {
     const debut = (await c.query(`select to_char(now() - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`)).rows[0].t as string;
     const tout = await chargerEvenements(c);
-    if (await colonneModifiee(c)) modifDepuis = debut;
+    if (await colonneModifiee(c)) s_.modifDepuis = debut;
     return tout;
   }
-  const modifies = await chargerEvenements(c, aujourdhui(), modifDepuis);
-  if (!modifies.length) return [...cacheEv!.brut.values()].map(v => JSON.parse(v.cle) as Evenement);
-  const parId = new Map([...cacheEv!.brut.entries()].map(([id, v]) => [id, JSON.parse(v.cle) as Evenement]));
+  const modifies = await chargerEvenements(c, aujourdhui(), s_.modifDepuis);
+  if (!modifies.length) return [...s_.cacheEv!.brut.values()].map(v => JSON.parse(v.cle) as Evenement);
+  const parId = new Map([...s_.cacheEv!.brut.entries()].map(([id, v]) => [id, JSON.parse(v.cle) as Evenement]));
   for (const m of modifies) {
     const { retenu, modifie_le, ...e } = m;
     if (retenu) parId.set(e.id, e as Evenement); else parId.delete(e.id);
   }
   // Une minute de recouvrement : une écriture en cours pendant la lecture est relue la fois suivante.
   const dernier = modifies[modifies.length - 1].modifie_le;
-  modifDepuis = (await c.query(`select to_char($1::timestamptz - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`, [dernier])).rows[0].t;
+  s_.modifDepuis = (await c.query(`select to_char($1::timestamptz - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`, [dernier])).rows[0].t;
   return [...parId.values()].sort((a, b) => (a.date_debut ?? '').localeCompare(b.date_debut ?? '') || (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''));
 }
 async function rechargerEvenements(c: pg.PoolClient) {
+  const s_ = E();
   const inst = instantane();
   const brut = await evenementsAJour(c, inst);
-  const avant = cacheEv?.brut ?? new Map<string, { cle: string; x: Donnees['prep'][number] }>();
+  const avant = s_.cacheEv?.brut ?? new Map<string, { cle: string; x: Donnees['prep'][number] }>();
   const apres = new Map<string, { cle: string; x: Donnees['prep'][number] }>();
   const cles = brut.map(e => JSON.stringify(e));
   preparer(brut);   // langue et coordonnées : calculées sur tout l'agenda
@@ -1092,30 +1106,30 @@ async function rechargerEvenements(c: pg.PoolClient) {
     apres.set(e.id, { cle: cles[i], x });
     return x;
   });
-  await chargerEmpreintesEvenements(c, prep, inst);
+  if (espaceCourant() === 'chercheurs') await chargerEmpreintesEvenements(c, prep, inst);
   let jugements: Jugements | null = null;
-  if (process.env.TRI_JUGEMENTS !== 'off') {
+  if (process.env.TRI_JUGEMENTS !== 'off' && espaceCourant() === 'chercheurs') {
     try { jugements = inst ? (inst.jugements ? versJugements(inst.jugements) : null) : await jugementsNeon(c); }
     catch (e) { console.error('jugements de pertinence :', (e as Error).message); }
   }
-  cacheEv = { le: Date.now(), jour: aujourdhui(), source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres, jugements };
+  s_.cacheEv = { le: Date.now(), jour: aujourdhui(), source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres, jugements };
   // Même liste, même ordre que l'instantané (aucun événement passé depuis) : même table des traductions.
-  if (pre && inst && brut.length === inst.evenements.length) traductionsCache = { prep: cacheEv.prep, t: pre.traductions() };
+  if (pre && inst && brut.length === inst.evenements.length) traductionsCache = { prep: s_.cacheEv.prep, t: pre.traductions() };
   etatInstance.agendaPret = true;
 }
-let rechargement: Promise<unknown> | null = null;
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
+  const s_ = E();
   const maintenant = Date.now();
-  if (!cacheEv || cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
-  else if (maintenant - cacheEv.le > 600_000 && cacheEv.source && instantane()?.genere_le === cacheEv.source) {
+  if (!s_.cacheEv || s_.cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
+  else if (maintenant - s_.cacheEv.le > 600_000 && s_.cacheEv.source && instantane()?.genere_le === s_.cacheEv.source) {
     // Instantané toujours valable : rien à relire (il ne change qu'avec un nouveau déploiement).
-    cacheEv.le = maintenant;
-  } else if (maintenant - cacheEv.le > 600_000 && !rechargement) {
+    s_.cacheEv.le = maintenant;
+  } else if (maintenant - s_.cacheEv.le > 600_000 && !s_.rechargement) {
     // Mesuré le 01/12/2026 : le rechargement des 8 300 événements bloquait une page sur quelques-unes 2 à 3 s. Les données
     // gardées servent tout de suite, la relecture se fait à côté, sur sa propre connexion.
-    cacheEv.le = maintenant;
-    rechargement = import('./db').then(({ commeUtilisateur }) => commeUtilisateur(null, c2 => rechargerEvenements(c2)))
-      .catch(e => console.error('rechargement des événements :', (e as Error).message)).finally(() => { rechargement = null; });
+    s_.cacheEv.le = maintenant;
+    s_.rechargement = import('./db').then(({ commeUtilisateur }) => commeUtilisateur(null, c2 => rechargerEvenements(c2)))
+      .catch(e => console.error('rechargement des événements :', (e as Error).message)).finally(() => { s_.rechargement = null; });
   }
   const avis = new Map((await c.query('select evenement_id, valeur from avis where user_id = $1', [p.user_id])).rows.map(r => [r.evenement_id as string, r.valeur as string]));
   const ponts = (await c.query(`select p.mot_source, p.discipline, p.equivalent from ponts_gardes g join ponts p on p.id = g.pont_id where g.user_id = $1 and g.garde`, [p.user_id])).rows as Pont[];
@@ -1133,7 +1147,7 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
       cacheTrains.set(cle, { le: maintenant, f: trains });
     }
   }
-  return { prep: cacheEv.prep, avis, ponts, trains, jugements: cacheEv.jugements };
+  return { prep: s_.cacheEv.prep, avis, ponts, trains, jugements: s_.cacheEv.jugements };
 }
 
 export type Options = { avecEcartes?: boolean; format?: Format; gratuit?: boolean; relache?: boolean; jugementsExacts?: boolean };
@@ -2001,7 +2015,8 @@ const nombreTermeMemo = new Map<string, { jour: string; n: number }>();
 const textesBruts = new WeakMap<object, string>();
 const texteBrut = (x: Donnees['prep'][number]) => { let t = textesBruts.get(x); if (t == null) { t = ` ${x.champs.titre} ${x.champs.resume} ${x.champs.mots_cles} `; textesBruts.set(x, t); } return t; };
 export async function nombresPourTermes(c: pg.PoolClient, termes: string[]) {
-  if (!cacheEv || cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
+  const s_ = E();
+  if (!s_.cacheEv || s_.cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
   const jour = aujourdhui(), res = new Map<string, number>();
   for (const t of termes) {
     const k = normaliser(t), m = nombreTermeMemo.get(k);
@@ -2011,7 +2026,7 @@ export async function nombresPourTermes(c: pg.PoolClient, termes: string[]) {
     // racine d'aucun mot porteur du terme ne peut pas correspondre : il est écarté par une simple recherche de texte.
     const s = construireSujet(t);
     const debuts = [...new Set(s.termes.flatMap(x => x.porteurs).map(m => racine(m).slice(0, 4)).filter(m => m.length >= 3))];
-    const cand = debuts.length ? cacheEv!.prep.filter(x => { const tx = texteBrut(x); return debuts.some(b => tx.includes(' ' + b)); }) : cacheEv!.prep;
+    const cand = debuts.length ? s_.cacheEv!.prep.filter(x => { const tx = texteBrut(x); return debuts.some(b => tx.includes(' ' + b)); }) : s_.cacheEv!.prep;
     const n = nombreDe({ prep: cand } as Donnees, s);
     if (nombreTermeMemo.size > 5000) nombreTermeMemo.clear();
     nombreTermeMemo.set(k, { jour, n }); res.set(t, n);
@@ -2284,17 +2299,18 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], domaine
 
 // R40 (30/11/2026) : les intervenants de tous les événements (passés compris) étaient relus en base à chaque frappe
 // du compteur. Données publiques, gardées 10 minutes par instance comme dans api/noms.ts, déjà normalisées et découpées.
-let cacheIntervenants: { le: number; lignes: { id: string; mots: string[]; fin: string }[] } | null = null;
+// cacheIntervenants : dans E(), un par espace (049).
 /** Les noms suivis : combien d'événements (à venir et passés) les citent parmi les intervenants. */
 export async function compterNoms(c: pg.PoolClient, noms: string[]) {
+  const s_ = E();
   if (!noms.length) return [];
   // Passe 3 (P3-04) : relu au plus une fois par heure (quota de transfert de Neon).
-  if (!cacheIntervenants || Date.now() - cacheIntervenants.le > 3600_000) {
+  if (!s_.cacheIntervenants || Date.now() - s_.cacheIntervenants.le > 3600_000) {
     const rows = (await c.query(`select id, intervenants, to_char(coalesce(date_fin, date_debut),'YYYY-MM-DD') fin from evenements where not masque and intervenants <> ''`)).rows as { id: string; intervenants: string; fin: string }[];
-    cacheIntervenants = { le: Date.now(), lignes: rows.map(r => ({ id: r.id, mots: normaliser(r.intervenants).split(' '), fin: r.fin })) };
+    s_.cacheIntervenants = { le: Date.now(), lignes: rows.map(r => ({ id: r.id, mots: normaliser(r.intervenants).split(' '), fin: r.fin })) };
   }
   const ajd = aujourdhui();
-  const lignes = cacheIntervenants.lignes;
+  const lignes = s_.cacheIntervenants.lignes;
   const res = noms.map(nom => {
     if (nomTropVague(nom)) return { nom, vague: true, avenir: 0, passes: 0 } as Compte;
     const trouves = lignes.filter(r => nomDansMots(r.mots, nom));
@@ -2304,7 +2320,7 @@ export async function compterNoms(c: pg.PoolClient, noms: string[]) {
     const aujourdhuiSeul = trouves.filter(r => r.fin === ajd).length;
     // Passe 3 (P3-22, P8) : « aucune intervention connue » pour Éric Baratay alors qu'un appel le cite. Les événements à
     // venir (déjà en mémoire, aucune lecture de la base) qui le nomment dans leur titre ou leur résumé sont comptés à part.
-    const mentions = avenir ? 0 : (cacheEv?.prep ?? []).filter(x => nomDansMots(motsTexte(x.champs), nom)).length;
+    const mentions = avenir ? 0 : (s_.cacheEv?.prep ?? []).filter(x => nomDansMots(motsTexte(x.champs), nom)).length;
     // P5-04 (passe 5) : sans intervention à venir, la dernière connue (titre et date), pour montrer que la personne est bien
     // reconnue et cherchée (« impossible de savoir si elle n'intervient nulle part ou si ses interventions ne sont pas
     // collectées », P10). Une seule lecture de la base, pour les titres des seules dernières interventions.

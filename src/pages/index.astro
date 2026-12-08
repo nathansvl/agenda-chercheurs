@@ -10,6 +10,8 @@ import { instantane } from '../lib/instantane';
 import { picto } from '../lib/pictos';
 import { chiffresAccueil, plancher, type Chiffres } from '../lib/chiffres-accueil';
 const { t, user, langue } = Astro.locals;
+// 049 (espaces) : var.auxaguets.org n'a encore qu'un accueil provisoire (src/pages/espace.astro).
+if (Astro.locals.espace !== 'chercheurs') return Astro.rewrite('/espace');
 if (user) return Astro.redirect('/agenda');
 const envoye = Astro.url.searchParams.get('envoye');
 const codeFaux = Astro.url.searchParams.has('code-faux');

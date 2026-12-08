@@ -3,7 +3,8 @@
 // 6 heures par instance (une seule requête d'agrégats, quelques centaines d'octets), et gardé en mémoire. Si la base ne
 // répond pas, on garde la dernière valeur lue, ou on retombe sur l'instantané embarqué ; sinon rien ne s'affiche.
 // Les listes de diffusion se comptent dans collecte/listes.json (champ « abonne », même règle que la page /sources).
-import { pool } from './db';
+import type pg from 'pg';
+import { commeUtilisateur } from './db';
 import { instantane, aVenir } from './instantane';
 import { aujourdhui } from './tri';
 import { lienHttp } from './agenda-ics';
@@ -45,7 +46,10 @@ const portailsDe = (parSource: Map<string, number>) => Object.entries(PORTAILS)
   .map(([code, nom]) => ({ code, nom, n: parSource.get(code) ?? 0 })).filter(p => p.n >= MIN_PORTAIL).sort((a, b) => b.n - a.n);
 
 async function lireNeon(): Promise<Chiffres> {
-  const db = pool('role_app');
+  // 049 (espaces) : dans une transaction, pour que la base sache l'espace (l'accueil du Var n'en affiche pas encore).
+  return commeUtilisateur(null, db => lireNeonAvec(db));
+}
+async function lireNeonAvec(db: pg.PoolClient): Promise<Chiffres> {
   const w = `not masque and coalesce(date_limite, date_fin, date_debut) >= current_date`;
   const [tot, src, mois] = await Promise.all([
     db.query(`select count(*)::int n, count(distinct pays) filter (where pays ~ '^[A-Z]{2}$')::int pays,

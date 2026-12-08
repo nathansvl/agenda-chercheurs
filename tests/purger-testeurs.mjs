@@ -8,6 +8,8 @@ for (const id of ids) {
   await p.query('begin'); await p.query("select set_config('app.user_id',$1,true)", [id]);
   await p.query('select app.oublier_moi()');
   for (const t of ['avis', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'profils']) await p.query(`delete from ${t} where user_id = $1`, [id]);
+  // 049 (espaces) : les lignes des autres espaces (Var) aussi, invisibles des règles par ligne de l'espace courant.
+  await p.query('select app.supprimer_mes_donnees()');
   await p.query('commit');
   for (const t of ['session', 'account']) await a.query(`delete from "${t}" where "userId" = $1`, [id]);
   await a.query('delete from "user" where id = $1', [id]);

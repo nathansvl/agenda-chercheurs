@@ -11,8 +11,9 @@ export const POST: APIRoute = async (ctx) => {
   const f = await ctx.request.formData();
   if (!['SUPPRIMER', 'DELETE', 'LÖSCHEN', 'ELIMINAR', 'ELIMINA'].includes(String(f.get('confirmer') ?? '').trim())) return ctx.redirect('/reglages?confirmation#donnees');
   await commeUtilisateur(user.id, async c => {
-    await c.query('select app.oublier_moi()');
-    for (const t of ['usage', 'avis', 'gouts', 'ponts_gardes', 'mots_cles', 'personnes', 'jetons_agenda', 'envois', 'classements', 'classements_demandes', 'profils']) await c.query(`delete from ${t} where user_id = $1`, [user.id]);
+    // 049 (espaces) : les règles par ligne ne montrent que l'espace courant ; app.supprimer_mes_donnees efface la personne
+    // dans tous les espaces (mêmes tables, retours et signalements gardés sans lien, comme oublier_moi).
+    await c.query('select app.supprimer_mes_donnees()');
   });
   // Retours et signalements : gardés sans le lien vers la personne (ils servent à améliorer l'outil).
   const a = pool('role_auth');

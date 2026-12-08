@@ -6,6 +6,7 @@ import { estPassagere, pool } from './lib/db';
 import { pageIndisponible } from './lib/indisponible';
 import { noter, paramsSurs } from './lib/usage';
 import { waitUntil } from '@vercel/functions';
+import { dansEspace, espaceDeHote } from './lib/espace';
 
 // En-têtes de sécurité (S7) posés sur chaque réponse.
 const ENTETES: Record<string, string> = {
@@ -43,7 +44,15 @@ function coqueAgenda(origine: string, l: Langue) {
 const attendre = (ms: number) => new Promise<null>(r => setTimeout(() => r(null), ms));
 const COQUE_MS = Number(process.env.COQUE_MS ?? 300);
 
-export const onRequest = defineMiddleware(async (ctx, next) => {
+// 049 (espaces, 08/12/2026) : l'espace se lit dans le nom d'hôte (var.auxaguets.org : « var », tout le reste :
+// « chercheurs ») et toute la requête tourne dedans (src/lib/espace.ts) ; commeUtilisateur le pose dans la base.
+export const onRequest = defineMiddleware((ctx, next) => {
+  const espace = espaceDeHote(ctx.url.hostname, import.meta.env.DEV);
+  ctx.locals.espace = espace;
+  return dansEspace(espace, () => traiter(ctx, next));
+});
+
+const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   // Déclencheur Vercel Cron (01/12/2026) et réveil de l'instance (07/12/2026) : ni session ni langue, aucune lecture de la base.
   if (ctx.url.pathname.startsWith('/api/cron/') || ctx.url.pathname === '/api/reveil') {
     ctx.locals.user = null; ctx.locals.session = null;
@@ -163,7 +172,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   noterReponse(reponse);
   for (const [k, v] of Object.entries(ENTETES)) reponse.headers.set(k, v);
   return apresEnvoi(reponse, ctx.locals.apresEnvoi);
-});
+};
 
 // Travaux remis à après l'envoi (08/12/2026, lenteur de /agenda à froid, ETAT-DE-L-ART.md « Premier /agenda à froid ») :
 // l'index de la recherche se construisait par un minuteur de 50 ms, donc PENDANT les requêtes qui suivent dans la même page,

@@ -27,7 +27,7 @@ export async function nouveauJetonAgenda(userId: string) {
   const jeton = deriver(userId, ms);
   await commeUtilisateur(userId, c => c.query(
     `insert into jetons_agenda (user_id, jeton_hash, cree_le) values ($1, $2, 'epoch'::timestamptz + $3::bigint * interval '1 millisecond')
-     on conflict (user_id) do update set jeton_hash = $2, cree_le = excluded.cree_le`,
+     on conflict (user_id, espace) do update set jeton_hash = $2, cree_le = excluded.cree_le`,
     [userId, hacher(jeton), ms]));
   return jeton;
 }

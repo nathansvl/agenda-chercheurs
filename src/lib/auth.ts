@@ -7,6 +7,7 @@ import { envoyer } from './mail';
 import { NOM } from './marque';
 import { creerCode, limiteLarge, CODE_MINUTES } from './code-connexion';
 import { traduire, LANGUES, type Langue } from '../i18n';
+import { ESPACES, configEspace } from './espace';
 
 const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
 
@@ -24,6 +25,9 @@ export const auth = betterAuth({
   databaseHooks: {
     session: { create: { before: async (session: any) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
   },
+  // 049 (espaces, 08/12/2026) : les hôtes de chaque espace (var.auxaguets.org) sont des origines de confiance. Chaque hôte
+  // garde ses propres cookies (sans domaine commun) : une session ouverte sur un site ne vaut pas sur l'autre.
+  trustedOrigins: origines(),
   advanced: {
     useSecureCookies: (env('BETTER_AUTH_URL') ?? '').startsWith('https'),
   },
@@ -48,3 +52,12 @@ export const auth = betterAuth({
 });
 
 export type Session = typeof auth.$Infer.Session;
+
+function origines() {
+  const base = env('BETTER_AUTH_URL') ?? '';
+  const res = ESPACES.flatMap(e => configEspace(e).hotes.map(h => `https://${h}`));
+  // En local : var.localhost sur le port du serveur de dev (src/lib/espace.ts, espaceDeHote).
+  const m = /^http:\/\/localhost:(\d+)/.exec(base);
+  if (m) res.push(...ESPACES.map(e => `http://${e}.localhost:${m[1]}`));
+  return res;
+}
