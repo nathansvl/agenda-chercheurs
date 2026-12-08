@@ -6,7 +6,8 @@
 // fonction sur l'offre Hobby (300 s avec Fluid compute). Écarté : déclencher la tâche GitHub (workflow_dispatch), qui met
 // 20 à 60 s à démarrer puis installe les dépendances avant le premier appel.
 // Garde-fous (migration 038, fonctions bornées de la base) : une seule demande à la fois par compte, 12 par jour, plafond
-// du mois du poste « classement-profil » (10 $) dans les 60 $ communs ; comptes d'essai @exemple.org jamais classés sur
+// du mois du poste « classement-profil » (app.plafond_classement(), migration 048 : 1 $ par inscrit réel actif, 10 $ au
+// moins ; arrêt à 95 %) dans les 100 $ communs (arrêt à 99,5 %) ; comptes d'essai @exemple.org jamais classés sur
 // l'API ; CLASSEMENT_DIRECT=off le coupe (la tâche reprend seule). Même présélection, même consigne, même lecture de la
 // réponse que la tâche (src/lib/classement.ts). Ce qui part chez Anthropic : le profil sans nom ni adresse, et les fiches
 // publiques des candidats.

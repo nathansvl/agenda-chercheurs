@@ -4,7 +4,8 @@
 //  2. classe tout de suite (appel direct) les profils neufs ou modifiés depuis leur dernier classement, en attendant le site
 //     montre A2 seul ;
 //  3. une fois par semaine, envoie un lot pour tous les profils.
-// Budget : poste « classement-profil » de app.depenses_ia, plafond propre (BUDGET_CLASSEMENT_USD, 10 $ par défaut) dans le
+// Budget : poste « classement-profil » de app.depenses_ia, plafond propre (app.plafond_classement() de la base, migration
+// 048 : 1 $ par inscrit réel actif et par mois, 10 $ au moins) dans le
 // plafond commun (collecte/budget.mjs). Plafond atteint : rien ne part, le site garde A2, la tâche ne sort pas en erreur.
 // Ce qui part chez Anthropic : disciplines, sujets, ville de départ et trajet, personnes suivies, langue, et les fiches
 // publiques des candidats ; jamais le nom ni l'adresse mail (le compte n'est désigné que par un numéro de demande).

@@ -86,7 +86,8 @@ jobs:
   # passage : relève les lots hebdomadaires terminés, classe tout de suite les profils neufs ou modifiés, et une fois par
   # semaine envoie un lot (Message Batches, moitié prix) pour tous les profils. Rôle role_envoi (qui lit déjà les profils
   # pour le mail de la semaine) ; rien ne part chez Anthropic que le profil sans nom ni adresse et des fiches publiques.
-  # Plafond propre de 10 $ par mois (poste « classement-profil ») dans le plafond commun de 60 $ ; au-delà, A2 seul.
+  # Plafond propre (poste « classement-profil ») de 1 $ par inscrit réel actif et par mois, 10 $ au moins, dans le plafond
+  # commun de 100 $ ; au-delà, A2 seul. Calculé par la base seule (app.plafond_classement(), migration 048, 08/12/2026).
   classement:
     needs: jugements
     if: always()
@@ -100,7 +101,6 @@ jobs:
       BUDGET_IA_USD: '100'
       BUDGET_THEMES_USD: '30'
       BUDGET_RESERVE_SITE_USD: '8'
-      BUDGET_CLASSEMENT_USD: '10'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

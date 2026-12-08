@@ -1,6 +1,9 @@
 // Plafond de dépense mensuel commun à toutes les tâches qui appellent l'API Anthropic (R03, R11, R23, 30/11/2026).
 // Règle de Nathan : 100 $ par mois au total (50 $ jusqu’au 02/12/2026, 60 $ jusqu’au 07/12/2026), dont 30 $ au plus
-// pour la recherche par thèmes et 10 $ au plus pour le classement par profil (« classement-profil », envoi/classer.ts). Chaque appel est noté dans
+// pour la recherche par thèmes et, pour le classement par profil (« classement-profil », envoi/classer.ts), 1 $ par inscrit
+// réel actif, 10 $ au moins, borné par le plafond commun (08/12/2026 ; 10 $ fixes avant). Ce plafond du classement n'a
+// qu'une source, la fonction app.plafond_classement() de la base (migration 048, règle d'inscrit réel décrite là-bas),
+// lue ici (donc par envoi/classer.ts) et par le classement direct du site (app.classement_reserver). Chaque appel est noté dans
 // app.depenses_ia ; une tâche regarde ce qui reste avant chaque appel et s'arrête proprement quand il ne reste rien.
 //   node collecte/budget.mjs reste <famille>                 affiche le reste ; code de sortie 2 si le plafond est atteint
 //   node collecte/budget.mjs noter <poste> <cout.json>       note le total_cost_usd d'une sortie de claude -p
@@ -21,7 +24,6 @@ import { pathToFileURL } from 'node:url';
 export const PLAFOND_TOTAL = Number(process.env.BUDGET_IA_USD ?? 100);
 export const PLAFOND_THEMES = Number(process.env.BUDGET_THEMES_USD ?? 30);
 export const RESERVE_SITE = Number(process.env.BUDGET_RESERVE_SITE_USD ?? 8);
-export const PLAFOND_CLASSEMENT = Number(process.env.BUDGET_CLASSEMENT_USD ?? 10);
 export const PLAFOND_HEBDO_PASSAGE = Number(process.env.BUDGET_HEBDO_PASSAGE_USD ?? 10);
 // Postes protégés par la réserve : traduction des sujets par le site, ponts entre disciplines.
 const SITE = `(poste like 'site%' or poste like '%-ponts')`;
@@ -53,6 +55,12 @@ export async function depenses(c) {
   return { total: Number(r.total), themes: Number(r.themes), site: Number(r.site), classement: Number(r.classement), hebdoPassage: Number(h.s) };
 }
 
+/** Plafond du mois pour le classement par profil : 1 $ par inscrit réel actif, 10 $ au moins, 100 $ au plus (048). */
+export async function plafondClassement(c) {
+  const r = (await c.query('select app.plafond_classement() p, app.inscrits_reels_actifs() n')).rows[0];
+  return { plafond: Number(r.p), inscrits: Number(r.n) };
+}
+
 /** Ce qui reste à dépenser ce mois pour une famille de postes (jamais négatif). */
 export async function reste(c, famille) {
   const d = await depenses(c);
@@ -62,7 +70,7 @@ export async function reste(c, famille) {
   let r = total - Math.max(0, RESERVE_SITE - d.site);
   if (famille === 'themes') r = Math.min(r, PLAFOND_THEMES - d.themes);
   if (famille === 'hebdo') r = Math.min(r, PLAFOND_HEBDO_PASSAGE - d.hebdoPassage);
-  if (famille === 'classement') r = Math.min(r, PLAFOND_CLASSEMENT - d.classement);
+  if (famille === 'classement') r = Math.min(r, (await plafondClassement(c)).plafond - d.classement);
   return Math.max(0, r);
 }
 
@@ -87,7 +95,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     if (action === 'reste' && a) {
       const r = await reste(c, a);
       const d = await depenses(c);
-      console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $, site et ponts ${d.site.toFixed(2)} $ (réserve ${RESERVE_SITE} $) ; relecture des cinq derniers jours ${d.hebdoPassage.toFixed(2)} $ sur ${PLAFOND_HEBDO_PASSAGE} $ par passage.`);
+      const pc = await plafondClassement(c);
+      console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $, classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $ (${pc.inscrits} inscrits réels actifs), site et ponts ${d.site.toFixed(2)} $ (réserve ${RESERVE_SITE} $) ; relecture des cinq derniers jours ${d.hebdoPassage.toFixed(2)} $ sur ${PLAFOND_HEBDO_PASSAGE} $ par passage.`);
       if (r <= 0) { console.log('Plafond du mois atteint : rien n’est lancé, la suite attend le mois prochain.'); code = 2; }
     } else if (action === 'noter' && a && b) {
       let v = 0;
@@ -98,7 +107,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       for (const r of (await c.query(`select poste, sum(cout_usd) s from app.depenses_ia where le >= date_trunc('month', now()) group by poste order by 2 desc`)).rows)
         console.log(`${r.poste} : ${Number(r.s).toFixed(2)} $`);
       const d = await depenses(c);
-      console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $ ; site et ponts ${d.site.toFixed(2)} $, réserve ${RESERVE_SITE} $ ; relecture hebdomadaire ${d.hebdoPassage.toFixed(2)} $ sur cinq jours, plafond ${PLAFOND_HEBDO_PASSAGE} $ par passage).`);
+      const pc = await plafondClassement(c);
+      console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $ ; classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $, ${pc.inscrits} inscrits réels actifs ; site et ponts ${d.site.toFixed(2)} $, réserve ${RESERVE_SITE} $ ; relecture hebdomadaire ${d.hebdoPassage.toFixed(2)} $ sur cinq jours, plafond ${PLAFOND_HEBDO_PASSAGE} $ par passage).`);
     } else { console.error('usage : budget.mjs reste <famille> | noter <poste> <cout.json> | bilan'); code = 1; }
   } finally { await c.end(); }
   process.exit(code);
