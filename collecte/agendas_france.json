@@ -1408,5 +1408,18 @@
   ],
   "note": "03/12/2026 (P9-01, P1) : conférences du CHRD (Vichy, sorties de guerre, clandestins), déjà en base par la recherche par thèmes, désormais lues à la source ; faits et lien seulement.",
   "max": 40
+ },
+ {
+  "nom": "Maison de la recherche, Aix-Marseille Université (Aix-en-Provence) : séminaires, journées d'études, soutenances",
+  "url": "https://maisondelarecherche.univ-amu.fr/wp-json/tribe/events/v1/events",
+  "format": "tribe",
+  "ville": "Aix-en-Provence",
+  "pays": "FR",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "ajoute": "2026-12-08 (sites protégés)",
+  "note": "08/12/2026 : la page /evenements/liste répond 403 ; l'API The Events Calendar du même site est ouverte et permise par robots.txt.",
+  "max": 40
  }
 ]

@@ -838,5 +838,16 @@
   "langue": "en",
   "groupe": "unilu-events",
   "droits": "reserves"
+ },
+ {
+  "url": "https://dam-online.de/wp-json/tribe/events/v1/events",
+  "nom": "Deutsches Architekturmuseum, Francfort : agenda",
+  "ville": "Francfort",
+  "pays": "DE",
+  "format": "tribe",
+  "nature": "mixte",
+  "droits": "reserves",
+  "langue": "de",
+  "note": "08/12/2026 : la page de l'agenda est derrière Cloudflare ; son API The Events Calendar est ouverte et permise par robots.txt."
  }
 ]

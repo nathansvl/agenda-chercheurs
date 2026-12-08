@@ -18,7 +18,7 @@ from datetime import date, timedelta
 FLUX = {40: 'appel', 41: 'colloque', 42: 'seminaire', 45: 'colloque', 46: 'financement', 47: 'financement'}
 MOIS = {'janv': 1, 'jan': 1, 'févr': 2, 'fév': 2, 'feb': 2, 'mars': 3, 'mar': 3, 'avr': 4, 'apr': 4, 'mai': 5, 'may': 5, 'juin': 6, 'jun': 6,
         'juil': 7, 'jul': 7, 'août': 8, 'aout': 8, 'aug': 8, 'sept': 9, 'sep': 9, 'oct': 10, 'nov': 11, 'déc': 12, 'dec': 12}
-UA = 'Mozilla/5.0 (compatible; agenda-chercheurs/0.1; veille hebdomadaire des événements de recherche)'
+UA = 'AuxAguetsBot/1.0 (+https://auxaguets.org)'   # 08/12/2026 : sans « Mozilla », qu'Anubis met au défi
 
 def arg(nom, defaut=None):
     return sys.argv[sys.argv.index(nom) + 1] if nom in sys.argv else defaut
