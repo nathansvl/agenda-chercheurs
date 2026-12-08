@@ -170,8 +170,12 @@ if (q) (Astro.locals as any).suiviInfo.resultats = trouves.length;
 lap('recherche');
 // P7-06 : à 0 résultat, le mot connu le plus proche par l'orthographe, s'il donne des résultats.
 const suggestion = q && trouves.length === 0 ? suggererRecherche(donnees, profil, q, optsRecherche) : null;
-// Sans recherche, l'index de la recherche se prépare après l'envoi de la page s'il manque (agenda rechargé).
-if (!q) { const p = prechaufferRecherche(donnees); if (p) { try { waitUntil(p); } catch { /* hors Vercel */ } } }
+// Sans recherche, l'index de la recherche se prépare après l'envoi de la page s'il manque (agenda rechargé). 08/12/2026 :
+// vraiment après, par le middleware (locals.apresEnvoi) ; le minuteur seul le faisait tourner pendant la page (2,9 s à froid).
+if (!q) {
+  if (Astro.locals.apresEnvoi) Astro.locals.apresEnvoi.push(() => prechaufferRecherche(donnees));
+  else { const p = prechaufferRecherche(donnees); if (p) { try { waitUntil(p); } catch { /* hors Vercel */ } } }
+}
 if (abandonnee()) return new Response(null, { status: 499 });
 const parType = typeFiltre ? tousEvenements.filter(e => e.type === typeFiltre) : tousEvenements;
 // Tri par sujet ou personne suivie (30/11/2026, demande de Nathan : « comme c'était le cas avant pour Agathe ») : une rangée
