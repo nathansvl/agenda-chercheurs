@@ -90,7 +90,7 @@ try {
   ok(envV === 1, 'la tâche du mail du Var ne lit que les profils du Var');
 
   // Après 050 : une même personne peut avoir un profil dans chaque espace.
-  const cle = (await app.query(`select pg_get_constraintdef(oid) d from pg_constraint where conname = 'profils_pkey'`)).rows[0]?.d ?? '';
+  const cle = (await app.query(`select pg_get_constraintdef(oid) d from pg_constraint where conrelid = 'app.profils'::regclass and contype = 'p'`)).rows[0]?.d ?? '';
   if (cle.includes('espace')) {
     await valide(app, 'chercheurs', U_VAR, () => app.query(`insert into profils (user_id, discipline) values ($1, 'autre espace')`, [U_VAR]));
     const deux = await dans(app, 'chercheurs', U_VAR, async () => (await app.query('select discipline from profils')).rows);
