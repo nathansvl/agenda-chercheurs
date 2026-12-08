@@ -455,7 +455,7 @@
    "expediteurs": [
     "philomed@groupes.renater.fr"
    ],
-   "abonne": true
+   "abonne": false
   },
   {
    "id": "LD037",
@@ -1389,7 +1389,7 @@
    "expediteurs": [
     "h-sci-med-tech@networks.h-net.org"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD108",
