@@ -80,6 +80,11 @@ const exclu = (e) => {
 
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
+// 08/12/2026 (V3, reste de V2) : ESPACE pose app.espace sur la session (RLS de la migration 049) et impose le préfixe
+// « <espace>- » aux identifiants d'un espace grand public. Sans ESPACE (toute la collecte des chercheurs), rien ne change :
+// app.espace() vaut « chercheurs » par défaut.
+const ESPACE = (process.env.ESPACE ?? '').trim();
+if (ESPACE) await c.query(`select set_config('app.espace', $1, false)`, [ESPACE]);
 let n = 0, doublons = 0, ecartes = 0;
 // Contrôles avant l'import : une date « 2026-02-30 », un titre ou un lien absent faisaient échouer tout le fichier.
 const dateValide = (v) => {
@@ -90,6 +95,7 @@ const dateValide = (v) => {
 function defaut(e) {
   if (!e || typeof e !== 'object') return 'pas un objet';
   if (typeof e.id !== 'string' || !e.id.trim()) return 'identifiant manquant';
+  if (ESPACE && ESPACE !== 'chercheurs' && !e.id.startsWith(ESPACE + '-')) return `identifiant sans le préfixe « ${ESPACE}- »`;
   if (typeof e.titre !== 'string' || !e.titre.trim()) return 'titre manquant';
   if (!dateValide(e.date)) return `date invalide (${e.date})`;
   for (const k of ['date_fin', 'date_limite']) if (e[k] && !dateValide(e[k])) return `${k} invalide (${e[k]})`;
