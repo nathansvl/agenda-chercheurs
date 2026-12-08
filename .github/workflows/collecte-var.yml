@@ -1,0 +1,56 @@
+# Collecte des sorties grand public autour d'Hyères (espace « var », étape V3 de grand-public/PLAN.md, 08/12/2026).
+# Sans IA : rien n'est envoyé à un modèle, aucune clé Anthropic dans cette tâche (BUDGET_IA=off). Aucun mail.
+# Sources : DATAtourisme (API, clé DATATOURISME_API_KEY), offices Provence Méditerranée et Méditerranée Porte des Maures,
+# La Seyne (iCal), La Valette et Le Lavandou (The Events Calendar), La Garde et Carqueiranne (RSS). Détail et sources
+# écartées : collecte/var_collecte.py.
+# Déclenchée chaque jour par Vercel Cron (/api/cron/collecte-var, 4 h 43 UTC) ; le créneau GitHub de 16 h 43 UTC reste en
+# secours (GitHub décale ou abandonne des déclenchements programmés, constaté le 01/12/2026).
+# Groupe de concurrence à part : celui des chercheurs (« collecte ») n'accepte qu'un passage en attente, et la file
+# d'instantane.yml ou de collecte.yml ne doit jamais être annulée par celle-ci.
+# L'instantané du Var (instantane/agenda-var.bin.gz) part dans le Blob ; il est embarqué au prochain déploiement, que les
+# collectes des chercheurs et instantane.yml déclenchent chaque jour (pas de redéploiement de plus ici).
+name: collecte-var
+on:
+  schedule: [{ cron: '43 16 * * *' }]
+  workflow_dispatch:
+concurrency: { group: collecte-var, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  var:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ESPACE: var
+      BUDGET_IA: 'off'
+      ANTHROPIC_API_KEY: ''
+      ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with:
+          path: cache-http-var
+          key: cache-http-var-${{ github.run_id }}
+          restore-keys: cache-http-var-
+      - run: npm ci --no-audit --no-fund
+      - name: Réveil de la base (collecte/reveil-base.mjs)
+        run: node collecte/reveil-base.mjs
+      # --fiches 40 : au plus 40 fiches de l'office lues par passage (Crawl-delay de 20 s, environ 14 min), celles que
+      # DATAtourisme ne décrit pas déjà ; les autres gardent les faits de la liste (titre, dates, commune, catégorie).
+      - name: Sorties du Var
+        env:
+          DATATOURISME_API_KEY: ${{ secrets.DATATOURISME_API_KEY }}
+        run: python collecte/var_collecte.py var.json --cache cache-http-var/pages.json --fiches 40 --minutes 25
+      - name: Import (dédoublonnage entre ville, office et DATAtourisme)
+        run: node collecte/var-importer.mjs var.json
+      - name: Temps de trajet depuis Hyères (voiture et train, masque au-delà d'une heure)
+        run: npx tsx collecte/var-trajets.ts
+      - name: Instantané du Var
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: npx tsx collecte/instantane.ts --envoyer

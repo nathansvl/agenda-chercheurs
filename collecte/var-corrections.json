@@ -1,0 +1,21 @@
+{
+  "_lisez_moi": "Fiches du Var que les règles de collecte/var_collecte.py rangent mal, tranchées à la lecture de la fiche (08/12/2026, sans IA). Clé : titre tel que publié (comparé sans accents, casse ni ponctuation). type : un type de collecte/importer-json.mjs ; familles : codes de src/data/espaces.json (var.familles).",
+  "titres": {
+    "Louis Winsberg": {"type": "concert", "familles": ["concerts"]},
+    "Tété": {"type": "concert", "familles": ["concerts"]},
+    "Malted Milk": {"type": "concert", "familles": ["concerts"]},
+    "Secrets de beatmakers": {"type": "concert", "familles": ["concerts"]},
+    "Anne Roumanoff": {"type": "spectacle", "familles": ["spectacles"]},
+    "Ce que le jour doit à la nuit": {"type": "spectacle", "familles": ["spectacles"]},
+    "Mort le soleil": {"type": "spectacle", "familles": ["spectacles"]},
+    "Les S😊irées de l'IJ": {"type": "fete", "familles": ["marches"]},
+    "Fête de Noël au TMO": {"type": "fete", "familles": ["marches"]},
+    "Fête de Noël des enfants": {"type": "fete", "familles": ["marches"]},
+    "Gouter de Noël au Café Perché": {"type": "fete", "familles": ["marches"]},
+    "Y'a pas que le sapin qui a les boules": {"type": "spectacle", "familles": ["spectacles"]},
+    "Les hommes du président": {"type": "projection", "familles": ["spectacles"]},
+    "Ateliers Créatifs de Noël 2026": {"type": "atelier", "familles": ["expos"]},
+    "Les Classiques du Pasino": {"type": "concert", "familles": ["concerts"]},
+    "Cinéma - Opéra National de Paris \"Le Lac des Cygnes \"": {"type": "projection", "familles": ["spectacles"]}
+  }
+}

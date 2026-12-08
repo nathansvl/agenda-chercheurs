@@ -23,6 +23,7 @@ import { espaceCourant } from '../src/lib/espace';
 
 const opt = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const ESPACE = espaceCourant();
+const AUTRE_ESPACE = ESPACE !== 'chercheurs';
 const SORTIE = opt('--sortie') ?? fichierInstantane(ESPACE);
 const PRECEDENT = opt('--precedent') ?? SORTIE;
 const COMPLET = process.argv.includes('--complet');
@@ -76,7 +77,8 @@ if (complet) {
     .sort((a, b) => (a.date_debut ?? '').localeCompare(b.date_debut ?? '') || (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''));
   vecteurs = new Map(p.vecteurs);
   const r = await c.query(`select cle, vecteur, to_char(maj_le - interval '10 minutes', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') le from empreintes
-    where genre = 'evenement' and modele = $1 and maj_le > $2::timestamptz order by maj_le`, [MODELE_SENS, p.vecteurs_depuis]);
+    where genre = 'evenement' and modele = $1 and maj_le > $2::timestamptz ${AUTRE_ESPACE ? `and cle like $3` : ''} order by maj_le`,
+    AUTRE_ESPACE ? [MODELE_SENS, p.vecteurs_depuis, ESPACE + '-%'] : [MODELE_SENS, p.vecteurs_depuis]);
   for (const x of r.rows) vecteurs.set(x.cle, octets(x.vecteur));
   nVecs = r.rows.length;
   vecteursDepuis = r.rows.length ? r.rows[r.rows.length - 1].le : p.vecteurs_depuis;
@@ -86,7 +88,8 @@ if (complet) {
 type Jug = [string, string, string, string, string];
 const jugements = new Map<string, Jug>();
 let jugementsDepuis: string | undefined, nJug = 0;
-if ((await c.query(`select to_regclass('app.jugements') t`)).rows[0].t) {
+// 08/12/2026 (V3) : un espace grand public n'a pas de jugements (aucune IA) ; les relire tous coûtait 38 Mo de Neon par passage.
+if (!AUTRE_ESPACE && (await c.query(`select to_regclass('app.jugements') t`)).rows[0].t) {
   const tous = complet || !prec?.jugements_depuis;
   if (!tous) for (const j of prec!.jugements ?? []) jugements.set(j[0] + '|' + j[1], j);
   const r = await c.query(`select sujet, evenement_id, verdict, raison, raison_en, to_char(juge_le - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') le

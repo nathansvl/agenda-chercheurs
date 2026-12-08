@@ -21,6 +21,8 @@ const TACHES: Record<string, string> = {
   'ia-hebdo': 'ia-hebdo.yml',
   'trains': 'trains.yml',
   'rapport-usage': 'rapport-usage.yml',
+  // 08/12/2026 (V3) : sorties du Var (espace var), sans IA ni mail.
+  'collecte-var': 'collecte-var.yml',
 };
 
 const reponse = (corps: string, status: number) =>
