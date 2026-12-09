@@ -30,6 +30,9 @@ import time
 import unicodedata
 
 FRAICHEUR_JOURS = 7
+# Version des règles d'extraction : la monter quand extraire() change. Une fiche lue avec une version plus ancienne est
+# relue (sans GET conditionnel, un 304 rendrait les faits périmés), après les fiches jamais lues.
+EXTRACTEUR = 2
 CHAMPS = ('heure', 'fin', 'lieu', 'lat', 'lon', 'prix', 'gratuit', 'reservation', 'reservation_lien', 'reservation_tel',
           'description', 'organisateur')
 
@@ -383,6 +386,28 @@ def depuis_texte(page, url=''):
     corps = corps_principal(page)
     lignes = texte(corps).split('\n')
     sa = [_sa(l) for l in lignes]
+    # Lieu : bloc « Coordonnées » / « Adresse » / « Lieu » suivi du nom, de la rue, du code postal et de la commune
+    # (gabarit Tourinsoft des offices, 09/12/2026). Arrêt au téléphone, au mail ou à la quatrième ligne.
+    for i, l in enumerate(sa):
+        if l in ('coordonnees', 'adresse', 'lieu', 'ou ?', 'ou', "lieu de l'evenement", 'adresse du lieu'):
+            morceaux = []
+            for x in lignes[i + 1:i + 6]:
+                x = x.strip()
+                if (not x or RX_TEL.search(x) or '@' in x or len(x) > 90 or re.match(r'(?i)afficher|langues|t[ée]l', x)
+                        or re.fullmatch(r"(date|dates|horaires?|tarifs?|prix|presentation|description|acces|contact)s?\s*:?", _sa(x))):
+                    break
+                morceaux.append(x)
+            # « 83250 » puis « La Londe-les-Maures » sur deux lignes : recollés.
+            joints = []
+            for x in morceaux:
+                if joints and re.fullmatch(r'\d{5}', joints[-1]):
+                    joints[-1] += ' ' + x
+                else:
+                    joints.append(x)
+            adresse = any(re.search(r"\b\d{5}\b|\b\d+(?: ?bis| ?ter)?,? (?:rue|avenue|av\.|bd|boulevard|place|chemin|route|allee|quai|cours|impasse|square)\b", _sa(x)) for x in joints)
+            if joints and adresse and len(joints) >= 2:
+                r['lieu'] = ', '.join(joints)
+                break
     # Prix : une ligne courte qui commence par une étiquette de prix, ou qui ne contient que « Gratuit » / « Entrée libre ».
     for i, l in enumerate(sa):
         if len(l) > 160:
@@ -413,7 +438,9 @@ def depuis_texte(page, url=''):
         hs = re.findall(r'(?<![\d/])(\d{1,2})\s*h\s*(\d{2})?(?![\d])', l)
         if not hs:
             continue
-        etiq = ETIQ_HORAIRE.match(l) or re.search(r"\ba (\d{1,2})\s*h", l) or re.search(r"\bde (\d{1,2})\s*h\s*\d{0,2} a (\d{1,2})\s*h", l)
+        # Étiquette seule sur la ligne précédente (« HORAIRES » puis « 20h »).
+        avant = sa[i - 1].strip(' :') if i else ''
+        etiq = (ETIQ_HORAIRE.match(l) or re.fullmatch(r"horaires?|heure", avant) or re.search(r"\ba (\d{1,2})\s*h", l) or re.search(r"\bde (\d{1,2})\s*h\s*\d{0,2} a (\d{1,2})\s*h", l))
         if not etiq:
             continue
         uniques = {f'{int(a):02d}:{int(b or 0):02d}' for a, b in hs}
@@ -527,7 +554,7 @@ class Fiches:
 
     def frais(self, url, maj_source=None):
         c = self.cache.get(url)
-        if not c or not c.get('lu'):
+        if not c or not c.get('lu') or c.get('v') != EXTRACTEUR:
             return False
         lu = dt.date.fromisoformat(c['lu'][:10])
         if maj_source and str(maj_source)[:10] > c['lu'][:10]:
@@ -594,9 +621,9 @@ class Fiches:
     def _lire(self, url):
         c = self.cache.get(url) or {}
         h = {}
-        if c.get('etag'):
+        if c.get('v') == EXTRACTEUR and c.get('etag'):
             h['If-None-Match'] = c['etag']
-        if c.get('lm'):
+        if c.get('v') == EXTRACTEUR and c.get('lm'):
             h['If-Modified-Since'] = c['lm']
         rep = self.web.get_detail(url, h)
         maintenant = dt.datetime.now().isoformat(timespec='seconds')
@@ -614,5 +641,5 @@ class Fiches:
             return c.get('faits')
         faits = extraire(corps, url)
         self.stats['lues'] += 1
-        self.cache[url] = {'lu': maintenant, 'etag': etag, 'lm': lm, 'faits': faits}
+        self.cache[url] = {'lu': maintenant, 'etag': etag, 'lm': lm, 'faits': faits, 'v': EXTRACTEUR}
         return faits
