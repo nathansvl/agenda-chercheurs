@@ -19,6 +19,10 @@ name: collecte-var
 on:
   schedule: [{ cron: '43 16 * * *' }]
   workflow_dispatch:
+    inputs:
+      phrases_api:
+        description: "Rédiger les phrases manquantes par l'API (non : elles seront faites sur le forfait Max, à partir de l'artefact var-json)"
+        default: 'oui'
 concurrency: { group: collecte-var, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
@@ -66,7 +70,12 @@ jobs:
       # 10/12/2026 : phrase de présentation des sorties sans phrase dans le texte de leur source (collecte/var-phrases.ts).
       # Phrases déjà rédigées reprises du mémo (cache-http-var/phrases.json) ou de la base (054) : seules les sorties
       # nouvelles partent au modèle. Une panne ou le plafond atteint n'arrête pas la tâche (sorties sans phrase ce jour-là).
+      # 10/12/2026 : sorties lues gardées 3 jours en artefact, pour une passe des phrases sur le forfait Max sans relire les sites.
+      - name: Sorties lues (artefact var-json)
+        uses: actions/upload-artifact@v4
+        with: { name: var-json, path: var.json, retention-days: 3 }
       - name: Phrases des sorties (Haiku 5.5, 0,20 $ au plus)
+        if: ${{ github.event.inputs.phrases_api != 'non' }}
         continue-on-error: true
         env:
           BUDGET_IA: 'on'
