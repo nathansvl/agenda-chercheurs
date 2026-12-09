@@ -18,7 +18,7 @@
 /* Gris sur le surligneur (ligne ouverte) : en sombre, le gris des chercheurs n'y fait que 4,3:1 ; celui-ci 6:1. */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sur-teinte: #121212; --gris-surl: #c8c8c2; } }
 :root[data-theme="dark"] { --sur-teinte: #121212; --gris-surl: #c8c8c2; }
-.sortie.ouvert .s-phrase, .sortie.ouvert .s-source, .sortie.ouvert .s-trajet { color: var(--gris-surl, var(--gris)); }
+.sortie.ouvert .s-source, .sortie.ouvert .s-trajet { color: var(--gris-surl, var(--gris)); }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body.var { margin: 0; background: var(--papier); color: var(--encre); font: 400 1.125rem/1.45 var(--sans); }
@@ -52,6 +52,11 @@ svg.ico .ps { fill: currentColor; }
 .barre-var nav { display: flex; }
 .barre-var nav a { display: flex; align-items: center; min-height: 48px; padding: 0 var(--e-3); font-weight: 600; text-decoration: none; }
 .barre-var nav a[aria-current="page"], .barre-var nav a:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 8px; }
+.barre-seule a { color: var(--gris); }
+.barre-seule a:hover { color: var(--encre); }
+@media (max-width: 899px) { .barre-seule { display: none !important; } }
+.pied-liens { display: flex; flex-wrap: wrap; gap: 0 var(--e-5); }
+.pied-liens a { display: inline-flex; align-items: center; min-height: 44px; color: var(--encre); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 480px) {
   .barre-marque { gap: var(--e-3); }
   .barre-nom { font-size: 1.25rem; }
@@ -71,11 +76,15 @@ svg.ico .ps { fill: currentColor; }
 .bouton-var.plein, .bouton-var[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
 .erreur-var { margin-top: var(--e-2); color: var(--erreur); font-weight: 600; }
 
-/* Une sortie en ligne : heure en colonne, puis titre, « Pour vous », ville, temps de route, type en aplat et marques.
-   Toute la ligne déplie la fiche (le bouton est le titre ; son ::after couvre la ligne). */
+/* Une sortie en trois lignes (épure du 09/12/2026, H17) : titre, phrase, ligne de faits en gris. Ni picto ni étiquette de
+   couleur dans la liste. Toute la ligne déplie la fiche (le bouton est le titre ; son ::after couvre la ligne). */
 .sortie { border-bottom: 1px solid var(--filet); }
 .sortie[hidden] { display: none; }
-.s-ligne { position: relative; display: grid; grid-template-columns: 76px 1fr; column-gap: var(--e-4); padding: var(--e-4) 0; }
+.s-ligne { position: relative; display: grid; gap: var(--e-1); padding: var(--e-4) 0; }
+.s-faits { font-size: 1rem; line-height: 1.4; color: var(--gris); text-wrap: pretty; }
+.sortie.ouvert .s-faits { color: var(--gris-surl, var(--gris)); }
+.s-lieu { display: flex; align-items: flex-start; gap: var(--e-2); font-weight: 700; }
+.s-lieu svg.ico { flex: none; margin-top: calc((1.5em - 16px) / 2); }
 .s-heure { font: 700 1.375rem/1.2 var(--sans); font-variant-numeric: tabular-nums; }
 .s-corps { display: grid; gap: var(--e-1); min-width: 0; }
 .s-quand { font-weight: 700; }
@@ -87,7 +96,7 @@ svg.ico .ps { fill: currentColor; }
 .s-ligne:hover .s-deplier { text-decoration: underline; text-underline-offset: 4px; }
 /* Phrase de description (09/12/2026) : ce qu'est la sortie, sous le titre, même repliée ; gris des chercheurs, AA sur le
    papier comme sur le surligneur de la ligne ouverte. */
-.s-phrase { max-width: 40em; font-size: 1.0625rem; line-height: 1.45; color: var(--gris); overflow-wrap: anywhere; }
+.s-phrase { max-width: 40em; font-size: 1rem; line-height: 1.45; color: var(--encre); overflow-wrap: anywhere; }
 .pourquoi { font-size: 1rem; line-height: 1.35; font-weight: 600; }
 .s-ou { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-5); font-weight: 600; }
 .s-trajet { color: var(--gris); }
@@ -106,12 +115,12 @@ svg.ico .ps { fill: currentColor; }
    petit (D7 : elle n'apparaît plus sur la ligne repliée). */
 .sortie.ouvert { background: var(--surligneur); color: var(--sur-surligneur); }
 .sortie.ouvert .s-ligne { padding-inline: var(--e-3); }
-.s-volet { display: grid; gap: var(--e-3); justify-items: start; padding: 0 var(--e-3) var(--e-5) calc(76px + var(--e-4) + var(--e-3)); }
+.s-volet { display: grid; gap: var(--e-3); justify-items: start; padding: 0 var(--e-3) var(--e-5); }
 @media (prefers-reduced-motion: no-preference) {
   .sortie.ouvert .s-volet { animation: volet-var 320ms cubic-bezier(.2, .7, .2, 1); }
   @keyframes volet-var { from { opacity: 0; transform: translateY(-8px); } }
 }
-.s-pratique { display: flex; flex-wrap: wrap; gap: var(--e-1) var(--e-4); margin: 0; padding: 0; list-style: none; font-weight: 600; }
+.s-pratique { margin: 0; font-weight: 600; }
 .s-pratique li:first-child { font-weight: 700; }
 .s-resume { max-width: 40em; overflow-wrap: anywhere; }
 .s-themes { display: flex; flex-wrap: wrap; gap: 0 var(--e-4); margin: 0; padding: 0; list-style: none; color: var(--gris); font-weight: 600; }
@@ -122,9 +131,7 @@ svg.ico .ps { fill: currentColor; }
 .s-bouton:hover { text-decoration: underline; }
 .s-source { font-size: 1rem; line-height: 1.4; color: var(--gris); }
 @media (max-width: 600px) {
-  .s-ligne { grid-template-columns: 60px 1fr; column-gap: var(--e-3); }
   .s-heure, .s-titre { font-size: 1.25rem; }
-  .s-volet { padding-left: var(--e-3); }
 }
 
 /* Affiche d'un jour : très grand chiffre, nom du jour, mois et nombre de sorties, filet de 8 px. */

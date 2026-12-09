@@ -79,14 +79,16 @@ const filtres = [
   ...p.interets.map(c => ({ cle: 'i:' + c, nom: NOEUD.get(c)!.nom })),
   ...p.passions.map(t => ({ cle: 't:' + t.toLowerCase(), nom: t })),
 ];
-// Bascules du groupe « Afficher seulement » : Gratuit, Pour les enfants (qui vient avec des enfants), puis les centres
-// d'intérêt ; chacune avec le picto de sa fonction. Les cinq premières sont visibles, les autres derrière « + N autres ».
-const bascules: { nom: string; picto: NomPicto; actif: boolean; filtre?: string; interet?: string }[] = [
+// Panneau (épure du 09/12/2026, H17) : intérêts en bascules (cinq visibles, les autres derrière « + N autres »), puis
+// Gratuit et Pour les enfants (qui vient avec des enfants) ; chacune avec le picto de sa fonction.
+const basculesInterets = filtres.map(f => ({ nom: f.nom, interet: f.cle }));
+const basculesSeul: { nom: string; picto: NomPicto; actif: boolean; filtre: string }[] = [
   { nom: 'Gratuit', picto: 'gratuit', actif: !!p.gratuit, filtre: 'gratuit' },
   ...(p.enfants === true ? [{ nom: 'Pour les enfants', picto: 'enfants' as NomPicto, actif: !!p.seulEnfants, filtre: 'seulEnfants' }] : []),
-  ...filtres.map(f => ({ nom: f.nom, picto: 'sujet' as NomPicto, actif: false, interet: f.cle })),
 ];
-const actifs = bascules.filter(b => b.actif).length;
+// Ligne de contexte : « Depuis Hyères, pour vous », plus les filtres actifs (« , gratuit », « , avec enfants »). Le script
+// la tient à jour quand on touche un filtre ou le tri.
+const suiteContexte = (trie ? ', pour vous' : ', au plus près') + (p.gratuit ? ', gratuit' : '') + (p.seulEnfants && p.enfants === true ? ', avec enfants' : '');
 const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
 const jourLong = (j: string) => `${nomJour(j)} ${dateCourte(j)}`;
 // Affiche du jour (V1) : le mois en toutes lettres sous le nom du jour (« décembre, 78 sorties »).
@@ -97,50 +99,27 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
 const apresAccueil = Astro.url.searchParams.has('bienvenue');
 ---
 <CoqueVar titre="Aux aguets Var, les sorties autour de chez vous" classe="ag" genereLe={genereLe} page="agenda">
-  {/* Barre de l'agenda rangée par nature (retour de Nathan du 09/12/2026, GOUT-NATHAN H16) : chaque nature a son groupe,
-      son aspect et son picto (src/lib/pictos.ts).
-      1. Contexte, ce sont des réglages : d'où l'on part et ce qui plaît, en texte, avec des liens discrets qui mènent ailleurs.
-      2. Filtres : un seul groupe « Afficher seulement », des bascules carrées (picto de la fonction et libellé), 5 au plus
-         côte à côte puis « + N autres » ; replié au téléphone derrière « Filtres (N) ».
-      3. Temps : des onglets, la seule navigation, juste au-dessus des jours.
-      4. Tri : un seul contrôle discret près de la liste (pertinence ou temps de route ; V6). */}
+  {/* Épure du 09/12/2026 (retour de Nathan, GOUT-NATHAN H17 ; après la barre rangée par nature, H16) : l'écran montre les
+      sorties, les commandes se révèlent à la demande. Au premier écran : la marque, UNE ligne de contexte qui ouvre le
+      panneau (lieu de départ, intérêts, Gratuit, Pour les enfants, tri, tous les réglages), et les onglets du temps, seule
+      commande visible. Sans JavaScript, la ligne mène au panneau, qui est une section ordinaire en bas de page. */}
   <header class="ag-tete cadre-var">
     <h1 class="sr">Les sorties autour de {D}</h1>
-    <div class="ag-contexte">
-      <details class="ag-depart" open={!!erreurDepart || undefined}>
-        <summary><Picto nom="depart" /><span>Depuis <strong>{D}</strong><span class="ag-large">, à moins d'une heure de route d'abord</span>. <span class="lien-discret" aria-hidden="true">Changer</span><span class="sr">, changer de lieu de départ</span></span></summary>
-        <form method="post" action="/var/" class="ag-depart-form">
-          <ChampLieu valeur={departTape} erreur={erreurDepart} proches={prochesDepart} id="depart-accueil" label="Nouveau lieu de départ" aide="Une ville, un village ou un lieu-dit du Var. Vos centres d'intérêt et vos réglages sont gardés." />
-          <button class="bouton-var plein" type="submit">Partir d'ici</button>
-        </form>
-      </details>
-      <p class="ag-gouts"><Picto nom="sujet" /><span>{trie ? <>Vos intérêts : {filtres.map(f => f.nom.toLowerCase()).join(', ')}{p.enfants === true ? ', avec des enfants' : ''}.</> : "Aucun centre d'intérêt choisi."}</span> <a class="lien-discret" href="/reglages#interets"><Picto nom="reglages" />{trie ? 'Modifier' : 'Dire ce qui me plaît'}<span class="sr"> mes centres d'intérêt</span></a></p>
-    </div>
+    <a class="ag-ctx" href="#ag-panneau" data-panneau-ouvrir aria-haspopup="dialog">
+      <span class="ag-ctx-t">Depuis <strong>{D}</strong><span data-ctx-suite>{suiteContexte}</span></span>
+      <Picto nom="reglages" /><span class="sr"> : changer le lieu de départ, les intérêts, les filtres et le tri</span>
+    </a>
     {faible && <p class="ag-couverture" role="note">Peu de sorties près {depuisNom(p.depart.nom)} ce week-end : nous couvrons surtout le littoral autour d'Hyères et de Toulon pour l'instant. Les plus proches de vous viennent d'abord, celles à plus d'une heure de route ensuite.</p>}
     {apresAccueil && !gererAbo && <InscriptionJeudi titre="C'est prêt. Recevoir ce programme chaque jeudi ?" id="ij-accueil" />}
-    <div class="ag-commandes">
-      <button class="ag-f-ouvrir" type="button" aria-expanded="false" aria-controls="ag-f" data-f-ouvrir><Picto nom="filtre" /><span>Filtres</span><span class="ag-f-n" data-f-n hidden={actifs === 0}>{actifs}</span><span class="sr" data-f-sr>{actifs ? `, ${actifs} actif${actifs > 1 ? 's' : ''}` : ''}</span><Picto nom="deplier" /></button>
-      <div class="ag-filtres" id="ag-f" role="group" aria-labelledby="ag-f-t">
-        <p class="ag-groupe-t" id="ag-f-t"><Picto nom="filtre" />Afficher seulement</p>
-        <div class="ag-bascules">
-          {bascules.map((b, i) => <button class="bascule" type="button" aria-pressed={String(b.actif)} hidden={i >= 5 || undefined} data-en-plus={i >= 5 ? '' : undefined}
-            data-filtre={b.filtre} data-interet={b.interet} aria-describedby={b.filtre === 'gratuit' ? 'note-gratuit' : undefined}><Picto nom={b.picto} />{b.nom}</button>)}
-          {bascules.length > 5 && <button class="ag-f-plus" type="button" aria-expanded="false" data-f-plus>+ {bascules.length - 5} {bascules.length - 5 > 1 ? 'autres' : 'autre'}</button>}
-        </div>
-        {/* 09/12/2026 (tests par personas) : « Gratuit » veut dire gratuit selon la source ; une sortie sans prix connu n'est
-            ni gratuite ni payante, elle est seulement mise de côté par le filtre. */}
-        <p class="ag-note" id="note-gratuit" data-note-gratuit hidden={!p.gratuit}>Gratuit selon l'organisateur. Les sorties sans prix connu sont mises de côté, sans être forcément payantes.</p>
-      </div>
-      <nav class="ag-onglets" aria-label="Quand">
-        <Picto nom="calendrier" />
-        <a href="#we" data-onglet="we" aria-current="true">Ce week-end</a>
-        <a href={`#jour-${samSuivant}`} data-onglet="suivant" data-aller={samSuivant}>Week-end suivant</a>
-        <a href="#semaine" data-onglet="jours">Autres jours</a>
-        {enCeMoment.length > 0 && <a href="#continu" data-onglet="continu">En ce moment</a>}
-      </nav>
-      {trie && <div class="ag-tri" role="group" aria-label="Trier les sorties"><Picto nom="trier" /><span class="ag-tri-t">Trier :</span>
-        <button type="button" aria-pressed="true" data-tri="pertinence">pour vous</button><button type="button" aria-pressed="false" data-tri="proche">au plus près</button></div>}
-    </div>
+    <nav class="ag-onglets" aria-label="Quand">
+      <Picto nom="calendrier" />
+      <a href="#we" data-onglet="we" aria-current="true">Ce week-end</a>
+      {/* Téléphone : intitulés courts, pour que les quatre onglets tiennent entiers dès 360 px (mesuré : 290 px de texte
+          pour 328 px de place). Ordinateur : intitulés longs. */}
+      <a href={`#jour-${samSuivant}`} data-onglet="suivant" data-aller={samSuivant}><span class="o-long">Week-end suivant</span><span class="o-court">Suivant</span></a>
+      <a href="#semaine" data-onglet="jours"><span class="o-long">Autres jours</span><span class="o-court">Par jour</span></a>
+      {enCeMoment.length > 0 && <a href="#continu" data-onglet="continu"><span class="o-long">En ce moment</span><span class="o-court">En cours</span></a>}
+    </nav>
   </header>
 
   <main class="ag-corps cadre-var">
@@ -194,6 +173,51 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         </section>
       ))}
     </section>
+    {/* Le panneau : tout ce qui règle la liste, chaque groupe avec le picto de sa fonction. Le script le met dans un <dialog>
+        (tiroir du bas au téléphone, de droite à l'ordinateur ; Échap, croix, fond, focus rendu à la ligne de contexte). */}
+    <section class="ag-panneau" id="ag-panneau" aria-labelledby="ag-p-t" data-panneau data-ouvrir-au-chargement={erreurDepart ? '1' : undefined}>
+      <div class="ag-p-tete">
+        <h2 id="ag-p-t" class="ag-p-titre">Vos sorties</h2>
+        <button class="ag-p-fermer" type="button" data-panneau-fermer hidden><Picto nom="fermer" /><span class="sr">Fermer</span></button>
+      </div>
+      <div class="ag-p-groupe">
+        <h3 class="ag-p-h"><Picto nom="depart" />Lieu de départ</h3>
+        <form method="post" action="/var/" class="ag-depart-form">
+          <ChampLieu valeur={departTape} erreur={erreurDepart} proches={prochesDepart} id="depart-accueil" label={`Depuis ${D}. Partir d'ailleurs :`} aide="Une ville, un village ou un lieu-dit du Var. Le reste est gardé." />
+          <button class="bouton-var" type="submit">Partir d'ici</button>
+        </form>
+      </div>
+      <div class="ag-p-groupe" role="group" aria-labelledby="ag-p-i">
+        <h3 class="ag-p-h" id="ag-p-i"><Picto nom="sujet" />Vos intérêts</h3>
+        {basculesInterets.length > 0
+          ? <><p class="ag-p-aide">Touchez-en un ou plusieurs pour ne garder qu'eux.</p>
+              <div class="ag-bascules">
+                {basculesInterets.map((b, i) => <button class="bascule" type="button" aria-pressed="false" hidden={i >= 5 || undefined} data-en-plus={i >= 5 ? '' : undefined} data-interet={b.interet}>{b.nom}</button>)}
+                {basculesInterets.length > 5 && <button class="ag-f-plus" type="button" aria-expanded="false" data-f-plus>+ {basculesInterets.length - 5} {basculesInterets.length - 5 > 1 ? 'autres' : 'autre'}</button>}
+              </div></>
+          : <p>Aucun centre d'intérêt choisi : les plus proches viennent d'abord. <a class="lien-var" href="/reglages#interets">Dire ce qui me plaît</a></p>}
+      </div>
+      <div class="ag-p-groupe" role="group" aria-labelledby="ag-p-s">
+        <h3 class="ag-p-h" id="ag-p-s"><Picto nom="filtre" />Afficher seulement</h3>
+        <div class="ag-bascules">
+          {basculesSeul.map(b => <button class="bascule" type="button" aria-pressed={String(b.actif)} data-filtre={b.filtre}
+            aria-describedby={b.filtre === 'gratuit' ? 'note-gratuit' : undefined}><Picto nom={b.picto} />{b.nom}</button>)}
+        </div>
+        {/* 09/12/2026 (tests par personas) : « Gratuit » veut dire gratuit selon la source ; une sortie sans prix connu n'est
+            ni gratuite ni payante, elle est seulement mise de côté par le filtre. */}
+        <p class="ag-note" id="note-gratuit" data-note-gratuit hidden={!p.gratuit}>Gratuit selon l'organisateur. Les sorties sans prix connu sont mises de côté, sans être forcément payantes.</p>
+      </div>
+      {trie && <div class="ag-p-groupe" role="group" aria-labelledby="ag-p-r">
+        <h3 class="ag-p-h" id="ag-p-r"><Picto nom="trier" />Ordre</h3>
+        <div class="ag-bascules">
+          <button class="bascule" type="button" aria-pressed="true" data-tri="pertinence">Pour vous d'abord</button>
+          <button class="bascule" type="button" aria-pressed="false" data-tri="proche">Au plus près</button>
+        </div>
+      </div>}
+      <p class="ag-p-tout"><a class="lien-discret" href="/reglages"><Picto nom="reglages" />Tous les réglages</a></p>
+      <div class="ag-p-pied" hidden data-panneau-pied><button class="bouton-var plein" type="button" data-panneau-fermer><span>Voir les <span data-p-n>{samL.length + dimL.length}</span><span data-p-mot> sorties du week-end</span></span></button></div>
+    </section>
+
     <p class="ag-ordre">{trie ? 'Dans chaque jour : ce qui vous plaît d’abord, puis le plus proche.' : 'Dans chaque jour : du plus proche au plus loin.'} Les sorties à plus d'une heure de route ({PLAFOND_TRAJET} min) viennent après les autres.</p>
   </main>
 
@@ -254,11 +278,16 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         if (a) a.textContent = String(bonnes.length);
       });
     }
-    // Nombre de filtres actifs, dit sur le bouton « Filtres » du téléphone.
+    // Ligne de contexte (« Depuis Hyères, pour vous, gratuit ») et bouton « Voir les N sorties » du panneau, à jour.
+    const aDesInterets = !!document.querySelector('[data-tri]');
     const compter = () => {
-      const n = (etat.gratuit ? 1 : 0) + (etat.seulEnfants ? 1 : 0) + etat.interets.size;
-      const b = document.querySelector('[data-f-n]'); if (b) { b.textContent = String(n); b.hidden = n === 0; }
-      const s = document.querySelector('[data-f-sr]'); if (s) s.textContent = n ? ', ' + n + (n > 1 ? ' actifs' : ' actif') : '';
+      const noms = [...document.querySelectorAll('[data-interet][aria-pressed="true"]')].map((b) => b.textContent.trim().toLowerCase());
+      const suite = (noms.length ? ', ' + noms.join(', ') : '') + (aDesInterets && !etat.proche && !noms.length ? ', pour vous' : '')
+        + (etat.proche || !aDesInterets ? ', au plus près' : '') + (etat.gratuit ? ', gratuit' : '') + (etat.seulEnfants ? ', avec enfants' : '');
+      const c = document.querySelector('[data-ctx-suite]'); if (c) c.textContent = suite;
+      const n = [...document.querySelectorAll('.ag-we .sortie')].filter(passe).length;
+      const v = document.querySelector('[data-p-n]'); if (v) v.textContent = String(n);
+      const mot = document.querySelector('[data-p-mot]'); if (mot) mot.textContent = n > 1 ? ' sorties du week-end' : ' sortie du week-end';
     };
     document.querySelectorAll('[data-filtre]').forEach((bt) => bt.addEventListener('click', () => {
       const f = bt.dataset.filtre; etat[f] = !etat[f];
@@ -274,14 +303,25 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     document.querySelectorAll('[data-tri]').forEach((bt) => bt.addEventListener('click', () => {
       etat.proche = bt.dataset.tri === 'proche';
       document.querySelectorAll('[data-tri]').forEach((x) => x.setAttribute('aria-pressed', String(x === bt)));
-      ranger(); appliquer();
+      ranger(); appliquer(); compter();
     }));
-    // Panneau des filtres (téléphone et tablette) et « + N autres ».
-    document.querySelectorAll('[data-f-ouvrir]').forEach((bt) => bt.addEventListener('click', () => {
-      const ouvert = bt.getAttribute('aria-expanded') !== 'true';
-      bt.setAttribute('aria-expanded', String(ouvert));
-      document.getElementById('ag-f').classList.toggle('ouvert', ouvert);
-    }));
+    // Le panneau devient un tiroir <dialog> : ouvert par la ligne de contexte, fermé par la croix, « Voir les N sorties »,
+    // Échap ou un toucher sur le fond ; le navigateur rend le focus à la ligne de contexte.
+    const section = document.querySelector('[data-panneau]');
+    const ouvrir = document.querySelector('[data-panneau-ouvrir]');
+    if (section && ouvrir && typeof HTMLDialogElement === 'function') {
+      const dlg = document.createElement('dialog');
+      dlg.className = 'ag-dialog';
+      dlg.setAttribute('aria-labelledby', 'ag-p-t');
+      section.replaceWith(dlg); dlg.appendChild(section);
+      section.querySelectorAll('[data-panneau-fermer], [data-panneau-pied]').forEach((x) => { x.hidden = false; });
+      ouvrir.setAttribute('role', 'button');
+      ouvrir.addEventListener('click', (e) => { e.preventDefault(); compter(); dlg.showModal(); });
+      ouvrir.addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); compter(); dlg.showModal(); } });
+      section.querySelectorAll('[data-panneau-fermer]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+      if (section.dataset.ouvrirAuChargement) { dlg.showModal(); section.querySelector('#depart-accueil')?.focus(); }
+    }
     document.querySelectorAll('[data-f-plus]').forEach((bt) => {
       const n = bt.textContent;
       bt.addEventListener('click', () => {
@@ -330,30 +370,50 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     }
     const h = location.hash.replace('#jour-', '');
     if (h && document.querySelector('.ag-du-jour[data-jour="' + h + '"]')) choisir(h);
-    appliquer();
+    appliquer(); compter();
   </script>
   <style is:global>
-    .ag-tete { display: grid; gap: var(--e-5); padding: var(--e-5) 0 0; }
-    /* 1. Contexte (réglages) : du texte, des liens discrets qui mènent ailleurs. */
-    .ag-contexte { display: grid; gap: var(--e-1); font-size: 1.125rem; line-height: 1.45; }
-    .ag-contexte svg.ico { color: var(--gris); }
-    .ag-depart > summary { display: flex; align-items: flex-start; gap: var(--e-3); }
-    .ag-gouts { display: grid; grid-template-columns: 16px 1fr; column-gap: var(--e-3); align-items: start; }
-    .ag-gouts > .lien-discret { grid-column: 2; justify-self: start; }
-    .ag-depart > summary > svg.ico, .ag-gouts > svg.ico { margin-top: calc((1.45em - 16px) / 2); }
-    /* Ligne du départ : toute la ligne s'ouvre au toucher, cible de 44 px sans écarter la ligne suivante. */
-    .ag-depart > summary { list-style: none; cursor: pointer; padding-block: 10px; margin-block: -10px; }
-    .ag-depart > summary::-webkit-details-marker { display: none; }
-    .ag-depart[open] > summary .lien-discret { visibility: hidden; }
-    .ag-depart-form { display: grid; gap: var(--e-3); max-width: 34em; padding: var(--e-3) 0 var(--e-2) calc(16px + var(--e-3)); font-size: 1.125rem; }
-    .ag-depart-form .bouton-var { justify-self: start; }
+    .ag-tete { display: grid; gap: var(--e-4); padding: var(--e-4) 0 0; }
+    /* Ligne de contexte : du texte qui se lit comme une phrase, le picto des réglages à droite dit qu'elle s'ouvre. */
+    .ag-ctx { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); min-height: 48px; padding: var(--e-1) 0;
+      font: 400 1.125rem/1.4 var(--sans); color: var(--encre); text-decoration: none; }
+    .ag-ctx strong { font-weight: 700; }
+    .ag-ctx svg.ico { flex: none; width: 20px; height: 20px; color: var(--encre); }
+    .ag-ctx:hover .ag-ctx-t { text-decoration: underline; text-underline-offset: 4px; }
     .ag-couverture { font-weight: 600; max-width: 46em; }
-    /* 2. Filtres : un groupe intitulé, des bascules carrées. */
-    .ag-commandes { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "filtres filtres" "temps tri"; align-items: end; row-gap: var(--e-5); }
-    .ag-f-ouvrir { display: none; }
-    .ag-filtres { grid-area: filtres; display: grid; gap: var(--e-3); }
-    .ag-groupe-t { display: flex; align-items: center; gap: var(--e-2); font-weight: 700; font-size: 1rem; color: var(--gris); }
-    .ag-bascules { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-3); align-items: center; }
+    /* Temps : des onglets, la seule commande visible ; l'actif marqué d'un trait d'encre. */
+    .ag-onglets { display: flex; align-items: center; gap: var(--e-1); min-width: 0; border-bottom: 2px solid var(--encre); }
+    .ag-onglets > svg.ico { margin-right: var(--e-2); color: var(--gris); }
+    .ag-onglets a { flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--e-3); font: 700 1.125rem/1 var(--sans);
+      color: var(--gris); text-decoration: none; border-bottom: 4px solid transparent; margin-bottom: -2px; white-space: nowrap; }
+    .ag-onglets a:hover { color: var(--encre); }
+    .ag-onglets a[aria-current="true"] { color: var(--encre); border-bottom-color: var(--encre); }
+    .ag-we { margin-top: var(--e-5); }
+    /* Téléphone : les quatre onglets tiennent sur la ligne dès 360 px (intitulés courts, sans picto, largeur partagée). */
+    .o-court { display: none; }
+    @media (max-width: 599px) {
+      .o-long { display: none; }
+      .o-court { display: inline; }
+      .ag-onglets > svg.ico { display: none; }
+      .ag-onglets { justify-content: space-between; gap: 0; }
+      .ag-onglets a { padding: 0; font-size: 1rem; }
+      .ag-ctx { font-size: 1rem; }
+    }
+    /* Le panneau. Sans script : une section en bas de page. Avec : un tiroir <dialog>, du bas au téléphone, de droite à
+       l'ordinateur. Carré, sans ombre ; le fond assombri dit que la page est derrière. */
+    .ag-panneau { display: grid; gap: var(--e-5); margin-top: var(--e-8); padding-top: var(--e-4); border-top: 2px solid var(--encre); }
+    .ag-p-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); }
+    .ag-p-titre { font: 700 1.75rem/1.1 var(--sans); letter-spacing: -.02em; }
+    .ag-p-fermer { display: inline-grid; place-items: center; width: 48px; height: 48px; margin-right: -12px; background: none; border: 0; color: var(--encre); cursor: pointer; }
+    .ag-p-fermer svg.ico { width: 20px; height: 20px; }
+    .ag-p-fermer[hidden], .ag-p-pied[hidden] { display: none; }
+    .ag-p-groupe { display: grid; gap: var(--e-3); justify-items: start; }
+    .ag-p-h { display: flex; align-items: center; gap: var(--e-2); font: 700 1.125rem/1.2 var(--sans); }
+    .ag-p-h svg.ico { color: var(--gris); }
+    .ag-p-aide { color: var(--gris); }
+    .ag-depart-form { display: grid; gap: var(--e-3); width: 100%; max-width: 34em; }
+    .ag-depart-form .bouton-var { justify-self: start; }
+    .ag-bascules { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: center; }
     .bascule { display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; padding: 8px 14px; font: 600 1.0625rem/1.2 var(--sans);
       color: var(--encre); background: var(--papier); border: 2px solid var(--encre); cursor: pointer; text-align: left; }
     .bascule[hidden] { display: none; }
@@ -362,41 +422,22 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     .ag-f-plus { min-height: 44px; padding: 0 var(--e-2); font: 600 1rem/1.2 var(--sans); color: var(--encre); background: none; border: 0; cursor: pointer;
       text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
     .ag-note { font-size: 1rem; color: var(--gris); max-width: 46em; }
-    /* 3. Temps : des onglets, l'actif marqué d'un trait d'encre. */
-    .ag-onglets { grid-area: temps; display: flex; align-items: center; gap: var(--e-1); min-width: 0; overflow-x: auto; scrollbar-width: none; }
-    .ag-onglets > svg.ico { margin-right: var(--e-2); color: var(--gris); }
-    .ag-onglets a { flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--e-3); font: 700 1.125rem/1 var(--sans);
-      color: var(--gris); text-decoration: none; border-bottom: 4px solid transparent; }
-    .ag-onglets a:hover { color: var(--encre); }
-    .ag-onglets a[aria-current="true"] { color: var(--encre); border-bottom-color: var(--encre); }
-    /* 4. Tri : un seul contrôle discret, deux positions. */
-    .ag-tri-t { margin-right: var(--e-2); }
-    .ag-tri { grid-area: tri; display: flex; align-items: center; gap: var(--e-3); color: var(--gris); font: 600 1rem/1.2 var(--sans); }
-    .ag-tri button { min-height: 44px; padding: 0 var(--e-1); font: inherit; color: var(--gris); background: none; border: 0; cursor: pointer;
-      text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; }
-    .ag-tri button[aria-pressed="true"] { color: var(--encre); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; }
-    .ag-commandes { border-bottom: 2px solid var(--encre); }
-    .ag-we { margin-top: var(--e-5); }
-    /* Téléphone et tablette : filtres repliés derrière « Filtres (N) », sur la même ligne que le tri ; onglets en dessous. */
-    @media (max-width: 899px) {
-      .ag-commandes { grid-template-areas: "bouton tri" "filtres filtres" "temps temps"; row-gap: var(--e-3); }
-      .ag-f-ouvrir { grid-area: bouton; justify-self: start; display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; padding: 0;
-        font: 700 1.125rem/1 var(--sans); color: var(--encre); background: none; border: 0; cursor: pointer; }
-      .ag-f-ouvrir[aria-expanded="true"] svg.ico-deplier { transform: rotate(180deg); }
-      .ag-f-n { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; background: var(--encre); color: var(--papier); font-size: 1rem; }
-      .ag-f-n[hidden] { display: none; }
-      .ag-filtres { display: none; padding-bottom: var(--e-3); }
-      .ag-filtres.ouvert { display: grid; }
-      .ag-groupe-t { display: none; }
-      .ag-tri-t { display: none; }
-      .ag-onglets { margin: 0 calc(-1 * var(--e-4)); padding: 0 var(--e-4); }
+    .ag-p-tout { padding-bottom: var(--e-2); }
+    .ag-p-pied { position: sticky; bottom: 0; padding: var(--e-3) 0 var(--e-4); background: var(--papier); border-top: 1px solid var(--filet); }
+    .ag-p-pied .bouton-var { width: 100%; }
+    dialog.ag-dialog { box-sizing: border-box; margin: auto 0 0; width: 100%; max-width: 100%; max-height: 88vh; padding: 0; overflow-y: auto;
+      background: var(--papier); color: var(--encre); border: 0; border-top: 2px solid var(--encre); }
+    dialog.ag-dialog::backdrop { background: rgba(21, 21, 21, .45); }
+    dialog.ag-dialog .ag-panneau { margin: 0; padding: var(--e-4) var(--e-4) 0; border-top: 0; }
+    @media (min-width: 900px) {
+      dialog.ag-dialog { margin: 0 0 0 auto; width: 440px; height: 100vh; max-height: 100vh; border-top: 0; border-left: 2px solid var(--encre); }
+      dialog.ag-dialog .ag-panneau { padding: var(--e-6) var(--e-6) 0; min-height: 100%; align-content: start; }
     }
-    @media (max-width: 599px) {
-      .ag-tete { gap: var(--e-4); padding-top: var(--e-4); }
-      .ag-we { margin-top: var(--e-4); }
-      .ag-large { display: none; }
-      .ag-contexte { font-size: 1.0625rem; }
-      .ag-onglets a { padding: 0 var(--e-2); font-size: 1.0625rem; }
+    @media (prefers-reduced-motion: no-preference) {
+      dialog.ag-dialog[open] { animation: tiroir-bas 240ms cubic-bezier(.2, .7, .2, 1); }
+      @media (min-width: 900px) { dialog.ag-dialog[open] { animation-name: tiroir-droite; } }
+      @keyframes tiroir-bas { from { transform: translateY(24px); opacity: 0; } }
+      @keyframes tiroir-droite { from { transform: translateX(24px); opacity: 0; } }
     }
     .ag-tete .ij { margin: 0; }
     .ag-we { display: grid; gap: var(--e-7); }

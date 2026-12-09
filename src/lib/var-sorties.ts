@@ -226,6 +226,18 @@ export const teinteType = (type: string) => TEINTES[type] ?? 'autre';
 export const TEINTE_HEX: Record<string, string> = { colloque: '#5b6f8f', seminaire: '#527556', conference: '#8f6f5b', rencontre: '#84688a', appel: '#7a6c2a', autre: '#6e6e6a' };
 /** « à 20 min », « dans votre commune » : le temps de route sans le lieu de départ, déjà dit en tête de page ou de mail. */
 export const trajetCourt = (s: { ville: string; trajet: number | null; trajetEstime?: boolean }, dep?: Depart | string) => trajetLong(s, dep).replace(/(\smin)\s.*$/, '$1');
+/** Ligne de faits d'une sortie repliée (épure du 09/12/2026, GOUT-NATHAN H17) : quand (s'il faut le dire), heure, ville,
+ *  temps de route, le type s'il n'est dit ni par le titre ni par la phrase, gratuit, âge ou « avec les enfants ». Texte
+ *  seul, sans picto ni étiquette de couleur : « 20 h 30, Toulon, à 20 min, gratuit ». Sert la page et le mail. */
+export function faitsDit(s: SortieVue, o: { quand?: string; commune?: Depart | string } = {}) {
+  const sans = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const type = s.typeNom && s.typeNom !== 'Sortie' && !(s.phrase ?? '').trim()
+    && !sans(s.titre).includes(sans(s.typeNom).slice(0, 5)) ? s.typeNom.toLowerCase() : '';
+  const age = s.ages?.[0] ? `dès ${s.ages[0]} ans` : s.enfants ? 'avec les enfants' : '';
+  const t = [o.quand ?? '', s.heure, s.ville || s.lieu, trajetCourt(s, o.commune), type, s.gratuit === true ? 'gratuit' : '', age]
+    .filter(Boolean).join(', ');
+  return t.replace(/^./, x => x.toUpperCase());
+}
 /** Le résumé sans la phrase de description quand il commence par elle (09/12/2026) : la phrase est déjà affichée sous le
  *  titre, la fiche dépliée ne la répète pas. Comparaison sans casse, espaces ni ponctuation finale. */
 export const resumeSansPhrase = (s: { resume: string; phrase?: string }) => {
