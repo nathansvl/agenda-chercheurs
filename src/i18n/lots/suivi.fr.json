@@ -20,5 +20,9 @@
   "suivi.titre": "Confidentialité",
   "suivi.inscription": "Pour améliorer l'outil, nous notons comment tu l'utilises, sans rien partager. Tu peux le refuser dans tes réglages.",
   "suivi.encart": "Pour améliorer l'outil, nous notons comment tu l'utilises, sans rien partager. Tu peux le refuser dans tes",
-  "suivi.encart_lien": "réglages"
+  "suivi.encart_lien": "réglages",
+  "encart.court": "Indique ton labo et ton poste : leurs séminaires passeront en tête.",
+  "encart.court_tout": "Indique ton labo, ton poste et ton point de départ pour un agenda plus juste.",
+  "encart.court_depart": "Indique ton point de départ pour calculer les temps de trajet.",
+  "encart.completer": "Compléter"
 }

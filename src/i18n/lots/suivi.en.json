@@ -20,5 +20,9 @@
   "suivi.titre": "Privacy",
   "suivi.inscription": "To improve the tool, we record how you use it, without sharing anything. You can refuse in your settings.",
   "suivi.encart": "To improve the tool, we record how you use it, without sharing anything. You can refuse in your",
-  "suivi.encart_lien": "settings"
+  "suivi.encart_lien": "settings",
+  "encart.court": "Add your lab and position: their seminars will come first.",
+  "encart.court_tout": "Add your lab, position and starting point for a more accurate agenda.",
+  "encart.court_depart": "Add your starting point to compute travel times.",
+  "encart.completer": "Complete"
 }

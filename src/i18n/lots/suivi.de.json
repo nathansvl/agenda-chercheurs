@@ -20,5 +20,9 @@
   "suivi.titre": "Datenschutz",
   "suivi.inscription": "Um das Werkzeug zu verbessern, speichern wir, wie du es nutzt, ohne etwas weiterzugeben. Du kannst das in deinen Einstellungen ablehnen.",
   "suivi.encart": "Um das Werkzeug zu verbessern, speichern wir, wie du es nutzt, ohne etwas weiterzugeben. Du kannst das ablehnen in deinen",
-  "suivi.encart_lien": "Einstellungen"
+  "suivi.encart_lien": "Einstellungen",
+  "encart.court": "Gib dein Institut und deine Stelle an: deren Seminare erscheinen zuerst.",
+  "encart.court_tout": "Gib Institut, Stelle und Ausgangsort an, für eine genauere Agenda.",
+  "encart.court_depart": "Gib deinen Ausgangsort an, um Reisezeiten zu berechnen.",
+  "encart.completer": "Ergänzen"
 }
