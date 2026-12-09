@@ -38,6 +38,11 @@ export async function etiqueterSorties(evenements: Evenement[], sorties: LigneSo
   evenements.forEach((e, i) => {
     const cats = [...(e.themes ?? []), ...(e.etiquettes ?? []).filter(t => t.startsWith('famille:'))];
     const t = themesParRegles({ titre: e.titre, type: e.type, resume: e.resume, categories: cats });
+    // Codes de la branche Professionnel posés par la source (var-importer.mjs, « theme:pro.… ») : gardés en plus des règles.
+    for (const x of e.etiquettes ?? []) {
+      const code = x.startsWith('theme:pro') ? x.slice(6) : '';
+      if (code && NOEUD.has(code) && !t.includes(code)) t.push(code);
+    }
     themes[i] = t; origine[i] = t.length ? 'r' : '';
     if (!t.length) aRapprocher.push(i);
   });
