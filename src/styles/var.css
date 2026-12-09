@@ -141,6 +141,9 @@ svg.ico .ps { fill: currentColor; }
 .jour-nom { font: 700 2rem/1 var(--sans); letter-spacing: -.02em; }
 .jour-nom::first-letter { text-transform: uppercase; }
 .jour-sous { display: block; margin-top: var(--e-2); font: 600 1.125rem/1.3 var(--sans); letter-spacing: 0; color: var(--gris); }
+.affiche-jour:has(.jour-ordre) .chiffre { grid-row: 1 / span 2; }
+.jour-ordre { grid-column: 2; margin: var(--e-1) 0 0; font: 400 1rem/1.4 var(--sans); color: var(--gris); }
+.ag-ordre { margin: var(--e-1) 0 var(--e-3); font: 400 1rem/1.4 var(--sans); color: var(--gris); }
 .affiche-jour.petite .chiffre::before { font-size: clamp(88px, 20vw, 136px); }
 
 /* Formulaires : champs carrés à bord d'encre, suggestions, pastilles (lieu de départ, centres d'intérêt ; var-choix.js) */

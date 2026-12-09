@@ -118,7 +118,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
           pour 328 px de place). Ordinateur : intitulés longs. */}
       <a href={`#jour-${samSuivant}`} data-onglet="suivant" data-aller={samSuivant}><span class="o-long">Week-end suivant</span><span class="o-court">Suivant</span></a>
       <a href="#semaine" data-onglet="jours"><span class="o-long">Autres jours</span><span class="o-court">Par jour</span></a>
-      {enCeMoment.length > 0 && <a href="#continu" data-onglet="continu"><span class="o-long">En ce moment</span><span class="o-court">En cours</span></a>}
+      {enCeMoment.length > 0 && <a href="#continu" data-onglet="continu"><span class="o-long">Expos et +</span><span class="o-court">Expos et +</span></a>}
     </nav>
   </header>
 
@@ -129,6 +129,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
           <header class="affiche-jour">
             <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
             <h2 id={`we-t-${j}`} class="jour-nom">{nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{mois(j)}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h2>
+            {trie && <p class="jour-ordre" data-ordre>Ce qui vous ressemble d'abord</p>}
           </header>
           <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand commune={p.depart} pourquoi={s.score.pourquoi}
             quand={deuxJours.has(s.id) ? 'Samedi et dimanche' : undefined} />)}</div>
@@ -140,7 +141,8 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     {!apresAccueil && <InscriptionJeudi abonne={gererAbo} />}
 
     {enCeMoment.length > 0 && <section class="ag-continu" aria-labelledby="continu-t" id="continu">
-      <h2 id="continu-t" class="ag-titre">En ce moment</h2>
+      <h2 id="continu-t" class="ag-titre">Expos et +</h2>
+      <p class="ag-ordre">Expositions, marchés et illuminations qui durent plusieurs jours.</p>
       <p class="ag-chapeau">Marchés de Noël, expositions, patinoires : ouverts plusieurs jours, à aller voir quand vous voulez.</p>
       <div class="ag-jour bloc petit"><div class="ag-liste">{enCeMoment.map(s => <CarteSortie s={s} titreNiveau="h3" commune={p.depart} pourquoi={s.score.pourquoi} />)}</div>
         <p class="ag-vide" data-vide hidden>Rien avec ces filtres.</p>
@@ -285,6 +287,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       const suite = (noms.length ? ', ' + noms.join(', ') : '') + (aDesInterets && !etat.proche && !noms.length ? ', pour vous' : '')
         + (etat.proche || !aDesInterets ? ', au plus près' : '') + (etat.gratuit ? ', gratuit' : '') + (etat.seulEnfants ? ', avec enfants' : '');
       const c = document.querySelector('[data-ctx-suite]'); if (c) c.textContent = suite;
+      document.querySelectorAll('[data-ordre]').forEach((o) => { o.textContent = etat.proche ? 'Les plus proches d\'abord' : 'Ce qui vous ressemble d\'abord'; });
       const n = [...document.querySelectorAll('.ag-we .sortie')].filter(passe).length;
       const v = document.querySelector('[data-p-n]'); if (v) v.textContent = String(n);
       const mot = document.querySelector('[data-p-mot]'); if (mot) mot.textContent = n > 1 ? ' sorties du week-end' : ' sortie du week-end';
