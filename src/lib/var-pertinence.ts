@@ -17,6 +17,16 @@
 //     sortie sans thème dont le type relève d'un domaine choisi (un concert pour « Concerts et musique ») .. 1
 //     sortie pour les enfants, quand la personne a dit venir avec des enfants
 //       (et que les âges, s'ils sont connus des deux côtés, se recoupent) ........... 1
+//   retraits (09/12/2026, rapports des testeurs V1 à V7) :
+//     sortie pour les enfants, quand la personne a dit ne pas en avoir ......................................... -2
+//     avec un tout-petit (0-3 ans) : sortie qui finit tard (début à 19 h ou après), billet de 20 € ou plus, ou
+//       épreuve sportive qui n'est pas pour les enfants ...................................................... -1 chacun
+//     un intérêt de niveau domaine touché seulement par un thème générique (fête de Noël, marché, foire, fête de village,
+//       domaine nu posé sur une fête ou un marché) ou par une autre branche que celles que la personne a précisées
+//       (« Sport » et « Trail » choisis, match de rugby) vaut 1 au lieu de 2 : une vraie correspondance passe devant
+//   « Pour vous » ne cite que les vraies correspondances : passion, intérêt précis, domaine touché par un thème qui n'est
+//   pas générique, enfants. Un rapprochement par le seul type ou par un thème plus général que l'intérêt compte, sans
+//   être affiché comme une raison.
 //   clé de tri = 20 x P - minutes de route (30 si le trajet est inconnu) : un point de pertinence vaut 20 minutes de route,
 //   donc une sortie qui touche une passion (P = 3) passe devant une sortie hors intérêts jusqu'à 60 min plus proche, et la
 //   proximité départage les sorties d'égale pertinence. Sans aucun intérêt dit, tout vaut 0 et l'ordre est celui des
@@ -26,12 +36,19 @@
 import { NOEUD, normaliser, sousDe, domainesDuType, chercherNoeuds } from './var-themes';
 import { codesDuTerme } from './var-lexique';
 
-export const POINTS = { passionTitre: 3, passionTheme: 3, passionTexte: 2, interetFin: 3, interetDomaine: 2, interetParent: 1, domaineType: 1, enfants: 1 } as const;
+export const POINTS = { passionTitre: 3, passionTheme: 3, passionTexte: 2, interetFin: 3, interetDomaine: 2, interetGenerique: 1, interetParent: 1, domaineType: 1, enfants: 1,
+  sansEnfants: -2, toutPetit: -1 } as const;
+/** Thèmes de saison communs à beaucoup de sorties : ils ne suffisent pas à dire « pour vous » à qui a choisi un domaine. */
+export const GENERIQUES = ['fetes.noel', 'fetes.village', 'fetes.festival', 'terroir.noel', 'terroir.producteurs', 'terroir.foires', 'famille'];
+/** Un thème générique, ou un domaine nu sur une fête ou un marché (« musique » sur un marché de Noël avec un concert). */
+const generique = (code: string, type?: string) => code === 'fetes' || code === 'terroir' || GENERIQUES.some(g => sousDe(code, g))
+  || (NOEUD.get(code)?.niveau === 1 && (type === 'marche' || type === 'fete') && !domainesDuType(type).includes(code));
 export const POIDS_PERTINENCE = 20;
 export const TRAJET_INCONNU = 30;
 
 export type Personne = { interets: string[]; passions: string[]; enfants: boolean | null; ages?: string[] };
-export type SortiePourScore = { titre: string; resume?: string; type?: string; themes: string[]; public?: string; ages?: [number | null, number | null] | null; trajet: number | null };
+export type SortiePourScore = { titre: string; resume?: string; type?: string; themes: string[]; public?: string; ages?: [number | null, number | null] | null; trajet: number | null;
+  heure?: string; prix?: string; gratuit?: boolean | null };
 export type Score = { p: number; cle: number; pourquoi: string[] };
 
 /** Codes de la taxonomie qu'une passion désigne : terme du lexique, sinon nom ou synonyme exact de la taxonomie.
@@ -88,13 +105,29 @@ export function scoreSortie(s: SortiePourScore, q: Personne): Score {
   for (const i of q.interets) {
     const n = NOEUD.get(i);
     if (!n) continue;
-    const fin = s.themes.find(t => sousDe(t, i));
+    // Domaine choisi avec des précisions (« Sport », puis « Course à pied et trail ») : une sortie d'une autre branche du
+    // domaine (un match de rugby) est une correspondance faible ; le domaine nu ou la branche précisée restent pleins.
+    const precisions = n.niveau === 1 ? q.interets.filter(x => x !== i && sousDe(x, i)) : [];
+    const autreBranche = (t: string) => precisions.length > 0 && t !== i && !precisions.some(x => sousDe(t, x) || sousDe(x, t));
+    const faible = (t: string) => generique(t, s.type) || autreBranche(t);
+    const touches = s.themes.filter(t => sousDe(t, i));
+    const fin = n.niveau > 1 ? touches[0] : touches.find(t => !faible(t)) ?? touches[0];
     const parent = !fin && n.niveau > 1 ? s.themes.find(t => sousDe(i, t) && (NOEUD.get(t)?.niveau ?? 1) > 1) : undefined;
-    if (fin) { p += n.niveau > 1 ? POINTS.interetFin : POINTS.interetDomaine; pourquoi.push(nomDe(n.niveau > 1 ? i : fin)); }
-    else if (parent) { p += POINTS.interetParent; pourquoi.push(nomDe(parent)); }
-    else if (n.niveau === 1 && !s.themes.length && domainesDuType(s.type).includes(i)) { p += POINTS.domaineType; pourquoi.push(nomDe(i)); }
+    if (fin && n.niveau > 1) { p += POINTS.interetFin; pourquoi.push(nomDe(i)); }
+    else if (fin && !faible(fin)) { p += POINTS.interetDomaine; pourquoi.push(nomDe(fin)); }
+    else if (fin) p += POINTS.interetGenerique;
+    else if (parent) p += POINTS.interetParent;
+    else if (n.niveau === 1 && !s.themes.length && domainesDuType(s.type).includes(i)) p += POINTS.domaineType;
   }
   if (q.enfants && s.public === 'enfants' && agesRecoupent(q.ages, s.ages)) { p += POINTS.enfants; pourquoi.push('avec vos enfants'); }
+  if (q.enfants === false && s.public === 'enfants') p += POINTS.sansEnfants;
+  if (q.enfants && q.ages?.includes('0-3')) {
+    const h = Number(/^(\d{1,2})/.exec(s.heure ?? '')?.[1] ?? NaN);
+    const euros = Math.min(...[...(s.prix ?? '').matchAll(/(\d+)(?:[.,]\d+)?\s*(?:€|euros?)/gi)].map(m => Number(m[1])));
+    if (h >= 19) p += POINTS.toutPetit;
+    if (s.gratuit !== true && euros >= 20 && euros < Infinity) p += POINTS.toutPetit;
+    if (s.type === 'sport' && s.public !== 'enfants') p += POINTS.toutPetit;
+  }
   const vus = new Set<string>();
   const raisons = pourquoi.filter(x => !vus.has(x) && !!vus.add(x));
   return { p, cle: POIDS_PERTINENCE * p - (s.trajet ?? TRAJET_INCONNU), pourquoi: raisons };

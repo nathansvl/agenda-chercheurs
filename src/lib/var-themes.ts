@@ -86,7 +86,7 @@ export type Entree = { titre: string; type?: string; resume?: string; categories
 const COMMUNES_MOTS: string[] = (communesJson as { communes: { nom: string }[] }).communes
   .map(c => normaliser(c.nom)).filter(n => n.includes(' ')).sort((a, b) => b.length - a.length);
 const LIEUX_NEUTRES = [
-  ...COMMUNES_MOTS, 'vertical art', 'opera national de paris', 'opera de toulon', 'opera de marseille', 'palais garnier',
+  ...COMMUNES_MOTS, 'opera national de paris', 'opera de toulon', 'opera de marseille', 'palais garnier',
   'parc cravero', 'nature morte', 'dance theatre',
 ];
 const LIEUX_RE = new RegExp(`\\b(?:${LIEUX_NEUTRES.join('|')})\\b`, 'g');
@@ -100,6 +100,8 @@ const NEUTRES_PAR_NOEUD: [string, RegExp][] = [
   ['sport', /\b(?:tournois? (?:mario|de belote|de jeux|de cartes|de tarot|de poker)|concours de la plus belle)\b/g],
   ['nature.randonnee', /\bmarche de noel\b/g],
   ['musique.classique', /\bpiano voix\b/g],
+  ['arts', /\bvertical art\b/g],
+  ['sport.escalade', /\bvertical art\b(?=.*\b(?:mario|kart|jeux?|quiz|soiree|loto)\b)/g],
   ['nature', /\b(?:exposition|expo|concert|cinema|projection|spectacle|marche|seance) en plein air\b/g],
   ['langues', /\ben (?:francais|anglais|italien|espagnol|allemand)(?: (?:et |ou )?(?:en )?(?:francais|anglais|italien|espagnol|allemand))*\b/g],
   ['ateliers', /\b(?:par|de|avec|a) l atelier [a-z]+\b/g],
@@ -108,7 +110,7 @@ const NEUTRES_PAR_NOEUD: [string, RegExp][] = [
 ];
 // 4. Thèmes qui ne valent que confirmés par le type de la sortie ou par un mot du domaine ailleurs dans le texte.
 const EXIGE: [string, string[], RegExp][] = [
-  ['sport', ['sport'], /\b(?:sport\w*|course|trail|match|tournoi sportif|competition sportive|marathon|cycl\w*|vtt|velo|natation|escalade|rugby|football|basket|handball|tennis|petanque|athletisme|judo|karate|boxe|randonn\w*|marche nordique|patin\w*|ski|luge|roller|skate\w*|glisse|kayak|paddle|plongee|voile|regate\w*)\b/],
+  ['sport', ['sport'], /\b(?:sport\w*|course|trail|match|tournoi sportif|competition sportive|marathon|cycl\w*|vtt|velo|natation|escalade|climbing|vertical art|rugby|football|basket|handball|tennis|petanque|athletisme|judo|karate|boxe|randonn\w*|marche nordique|patin\w*|ski|luge|roller|skate\w*|glisse|kayak|paddle|plongee|voile|regate\w*)\b/],
   ['nature.randonnee', ['nature', 'sport'], /\b(?:randonn\w*|rando|balade|promenade|sentier\w*|trek\w*|marche nordique|marche a pied|itineraire|pas a pas)\b/],
   ['sciences.astronomie', ['conference'], /\b(?:astronom\w*|telescope|planetari\w*|observation du ciel|ciel etoile|planetes?|galaxie\w*|cosmos|espace|eclipse)\b/],
   ['patrimoine.monuments', ['visite', 'conference'], /\b(?:visite\w*|patrimoine|histoire|historique|architecture|monument\w*|decouverte du|fortification\w*)\b/],
