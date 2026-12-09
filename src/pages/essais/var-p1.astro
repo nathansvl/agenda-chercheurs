@@ -1,0 +1,90 @@
+---
+// P1 « Une question à la fois » (V4, 09/12/2026). Parti pris : quatre questions, une par écran, réponses en grandes
+// cartes à un toucher, « Passer » partout ; le nombre de sorties trouvées se met à jour sous chaque réponse. À la fin,
+// la liste. Pour quelqu'un qui n'a jamais réglé un filtre de sa vie. Essai : rien n'est enregistré.
+import EssaiVar from '../../components/var/EssaiVar.astro';
+import ApercuProfil from '../../components/var/ApercuProfil.astro';
+import { sortiesVar } from '../../lib/var-sorties';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+const { genereLe } = sortiesVar(14);
+const Q = [
+  { cle: 'qui', titre: 'Qui vient ?', choix: [['seul', 'Des adultes seulement'], ['enfants', 'Avec des enfants'], ['grands', 'Avec les petits-enfants']] },
+  { cle: 'trajet', titre: 'Combien de temps de route, au plus ?', choix: [['20', '20 minutes'], ['35', 'Une demi-heure'], ['60', 'Une heure']] },
+  { cle: 'jours', titre: 'Quand êtes-vous libres ?', choix: [['we', 'Le week-end'], ['mer', 'Le mercredi'], ['tous', "N'importe quel jour"]] },
+  { cle: 'prix', titre: 'Et le prix ?', choix: [['gratuit', 'Gratuit seulement'], ['tout', 'Peu importe']] },
+];
+---
+<EssaiVar titre="Aux aguets Var, vos réglages" code="P1" classe="p1" genereLe={genereLe}>
+  <main class="p1-corps">
+    <p class="p1-marque">Aux aguets Var</p>
+    <form class="p1-form" onsubmit="return false">
+      {Q.map((q, i) => (
+        <fieldset class="p1-q" data-etape={i} hidden={i !== 0}>
+          <p class="p1-pas">Question {i + 1} sur {Q.length}</p>
+          <legend><h1>{q.titre}</h1></legend>
+          <div class="p1-choix">
+            {q.choix.map(([v, t]) => <button type="button" class="p1-carte" data-cle={q.cle} data-val={v}>{t}</button>)}
+          </div>
+          <div class="p1-bas">
+            {i > 0 && <button type="button" class="p1-lien" data-retour>Retour</button>}
+            <button type="button" class="p1-lien" data-passer>Passer cette question</button>
+          </div>
+        </fieldset>
+      ))}
+      <div class="p1-fin" hidden>
+        <h1>Voici vos sorties</h1>
+        <p class="p1-resume" data-resume></p>
+        <button type="button" class="p1-lien" data-recommencer>Changer mes réponses</button>
+      </div>
+    </form>
+    <ApercuProfil limite={6} />
+  </main>
+  <script is:inline>
+    const p = { enfants: false, trajet: 60, jours: [], gratuit: false };
+    const dits = {};
+    let etape = 0;
+    const etapes = [...document.querySelectorAll('.p1-q')];
+    const montrer = (k) => {
+      etape = k; etapes.forEach((e, i) => { e.hidden = i !== k; });
+      document.querySelector('.p1-fin').hidden = k < etapes.length;
+      if (k >= etapes.length) document.querySelector('[data-resume]').textContent = Object.values(dits).join(', ') || 'Aucun réglage : toutes les sorties.';
+      const f = k < etapes.length ? etapes[k].querySelector('.p1-carte') : document.querySelector('.p1-fin h1');
+      if (f && f.focus) f.focus({ preventScroll: true });
+    };
+    document.querySelectorAll('.p1-carte').forEach((b) => b.addEventListener('click', () => {
+      const v = b.dataset.val;
+      b.closest('.p1-choix').querySelectorAll('.p1-carte').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      if (b.dataset.cle === 'qui') p.enfants = v !== 'seul';
+      if (b.dataset.cle === 'trajet') p.trajet = Number(v);
+      if (b.dataset.cle === 'jours') p.jours = v === 'we' ? [6, 0] : v === 'mer' ? [3] : [];
+      if (b.dataset.cle === 'prix') p.gratuit = v === 'gratuit';
+      dits[b.dataset.cle] = b.textContent.trim().toLowerCase();
+      window.appliquerProfil(p);
+      setTimeout(() => montrer(etape + 1), 220);
+    }));
+    document.querySelectorAll('[data-passer]').forEach((b) => b.addEventListener('click', () => montrer(etape + 1)));
+    document.querySelectorAll('[data-retour]').forEach((b) => b.addEventListener('click', () => montrer(etape - 1)));
+    document.querySelector('[data-recommencer]').addEventListener('click', () => montrer(0));
+    window.appliquerProfil(p);
+  </script>
+  <style is:global>
+    .p1-corps { max-width: 720px; margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
+    .p1-marque { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mer); font-size: 1rem; }
+    .p1-form { margin: var(--e-5) 0 var(--e-7); }
+    .p1-q { border: 0; margin: 0; padding: 0; }
+    .p1-q legend { padding: 0; }
+    .p1-pas { color: var(--doux); font-size: 1rem; margin-bottom: var(--e-2); }
+    .p1-q h1, .p1-fin h1 { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.1; }
+    .p1-choix { display: grid; gap: var(--e-3); margin-top: var(--e-5); }
+    .p1-carte { min-height: 72px; padding: var(--e-4) var(--e-5); text-align: left; font: 700 1.375rem/1.2 var(--sans); color: var(--encre);
+      background: var(--carte); border: 2px solid var(--encre); cursor: pointer; }
+    .p1-carte:hover { background: var(--soleil-clair); }
+    .p1-carte[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+    .p1-bas { display: flex; justify-content: space-between; margin-top: var(--e-4); }
+    .p1-lien { min-height: 48px; padding: 0; background: none; border: 0; font: 600 1.0625rem var(--sans); color: var(--mer); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .p1-bas .p1-lien[data-passer] { margin-left: auto; }
+    .p1-resume { margin: var(--e-3) 0 var(--e-2); font-size: 1.25rem; }
+    .p1-resume::first-letter { text-transform: uppercase; }
+    @media (min-width: 900px) { .p1-corps { padding-top: var(--e-7); } .p1-choix { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
+  </style>
+</EssaiVar>

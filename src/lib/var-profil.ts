@@ -1,0 +1,116 @@
+// Profil d'un visiteur du Var (09/12/2026) : gardé dans un cookie du navigateur, sans compte et sans lecture de Neon.
+// Rien de personnel au-delà d'un lieu de départ et de quelques préférences. Le rattachement à un compte (pour le mail du
+// jeudi) viendra avec l'inscription au mail ; d'ici là, rien n'est écrit dans la base.
+//
+// Retours de Nathan sur la V4 (R1 à R3b) : plus de durée de trajet (le trajet s'affiche, il ne filtre plus) ; les
+// intérêts (grands thèmes cochés et passions en texte libre) sont la question centrale et servent au tri
+// (src/lib/var-pertinence.ts) ; « avec des enfants » est une question (oui, non, pas répondu) qui nourrit le tri, puis
+// une simple bascule pour ceux qui ont dit oui ; le départ est une commune OU un lieu-dit (src/lib/var-lieux.ts).
+import type { AstroCookies } from 'astro';
+import { COMMUNES, HYERES, communeDe, departDeCommune, DEPART_DEFAUT, type Depart } from './var-trajets';
+import { LIEUX, lieuDuTexte, libelle } from './var-lieux';
+import { DOMAINES, NOEUD } from './var-themes';
+
+export type ProfilVar = {
+  depart: Depart;           // lieu de départ (commune ou lieu-dit)
+  commune: string;          // code INSEE de la commune de départ (gardé pour les anciens appels)
+  interets: string[];       // codes de la taxonomie, à tout niveau (« musique », « musique.jazz.manouche »)
+  passions: string[];       // termes du lexique ou texte libre (« kitesurf », « Django Reinhardt »)
+  enfants: boolean | null;  // vient avec des enfants : oui, non, ou pas répondu
+  ages: string[];           // âges des enfants, facultatifs : « 0-3 », « 4-7 », « 8-12 », « 13- »
+  seulEnfants: boolean;     // bascule : seulement les sorties pour les enfants (proposée seulement si enfants = oui)
+  jours: number[];          // jours de la semaine préférés (0 = dimanche), vide = tous
+  gratuit: boolean;         // seulement les sorties gratuites
+  fait: boolean;            // l'accueil (/bienvenue) a été vu, même passé
+};
+export const AGES = [['0-3', 'Moins de 4 ans'], ['4-7', '4 à 7 ans'], ['8-12', '8 à 12 ans'], ['13-', '13 ans et plus']] as const;
+export const DEFAUT: ProfilVar = { depart: DEPART_DEFAUT, commune: HYERES, interets: [], passions: [], enfants: null, ages: [], seulEnfants: false, jours: [], gratuit: false, fait: false };
+export const COOKIE = 'aa_var';
+// Le nombre d'intérêts n'est pas limité en pratique (demande de Nathan du 09/12/2026) ; ces plafonds ne gardent que le
+// cookie sous 4 Ko (un code fait 10 à 30 caractères, une passion au plus 50).
+export const MAX_INTERETS = 50;
+export const MAX_PASSIONS = 20;
+
+const nombre = (x: unknown) => typeof x === 'number' && Number.isFinite(x) ? x : NaN;
+/** Départ propre : un lieu connu de la liste (même nom, même commune, coordonnées voisines), sinon la commune du code. */
+function departPropre(o: Record<string, unknown>): Depart {
+  const d = (o.depart && typeof o.depart === 'object' ? o.depart : null) as Record<string, unknown> | null;
+  if (d && typeof d.nom === 'string' && typeof d.code === 'string') {
+    const lat = nombre(d.lat), lon = nombre(d.lon);
+    const l = LIEUX.find(x => x.nom === d.nom && x.code === d.code && Math.abs(x.lat - lat) < 0.01 && Math.abs(x.lon - lon) < 0.01);
+    if (l) return { code: l.code, nom: l.nom, commune: l.commune, lat: l.lat, lon: l.lon, genre: l.genre };
+  }
+  // Ancien cookie (V4) : seulement un code de commune.
+  if (typeof o.commune === 'string' && COMMUNES.some(c => c.code === o.commune)) return departDeCommune(communeDe(o.commune));
+  return DEPART_DEFAUT;
+}
+const texteCourt = (t: unknown) => typeof t === 'string' ? t.replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 50) : '';
+
+/** Profil propre : toute valeur inconnue revient à sa valeur par défaut (un cookie vient du navigateur, donc de n'importe où). */
+export function nettoyer(x: unknown): ProfilVar {
+  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const depart = departPropre(o);
+  const jours = Array.isArray(o.jours) ? [...new Set(o.jours.map(Number).filter(j => Number.isInteger(j) && j >= 0 && j <= 6))].sort() : [];
+  // Un intérêt dont un parent est déjà choisi reste (il dit une préférence plus précise et pèse plus dans le tri).
+  const interets = Array.isArray(o.interets) ? [...new Set(o.interets.filter((g): g is string => typeof g === 'string' && NOEUD.has(g)))].slice(0, MAX_INTERETS) : [];
+  const vues = new Set<string>();
+  const passions = Array.isArray(o.passions) ? o.passions.map(texteCourt).filter(t => t.length >= 2 && !vues.has(t.toLowerCase()) && !!vues.add(t.toLowerCase())).slice(0, MAX_PASSIONS) : [];
+  const enfants = o.enfants === true ? true : o.enfants === false ? false : null;
+  const ages = enfants && Array.isArray(o.ages) ? [...new Set(o.ages.filter((a): a is string => AGES.some(([v]) => v === a)))] : [];
+  return { depart, commune: depart.code, interets, passions, enfants, ages, seulEnfants: enfants === true && o.seulEnfants === true,
+    jours, gratuit: o.gratuit === true, fait: o.fait === true };
+}
+
+export function lireProfil(cookies: AstroCookies): ProfilVar {
+  const v = cookies.get(COOKIE)?.value;
+  if (!v) return { ...DEFAUT };
+  try { return nettoyer(JSON.parse(decodeURIComponent(v))); } catch { return { ...DEFAUT }; }
+}
+export const aUnProfil = (cookies: AstroCookies) => cookies.has(COOKIE);
+
+export function ecrireProfil(cookies: AstroCookies, p: ProfilVar, secure: boolean) {
+  const { commune: _c, ...reste } = nettoyer(p);
+  cookies.set(COOKIE, encodeURIComponent(JSON.stringify(reste)), { path: '/', maxAge: 60 * 60 * 24 * 400, sameSite: 'lax', httpOnly: false, secure });
+}
+
+/** Profil depuis un formulaire (bienvenue ou réglages). Un champ absent garde la valeur de `avant`. Le départ se règle à
+ *  part (il demande une recherche dans la liste des lieux). */
+export function depuisFormulaire(f: FormData, avant: ProfilVar): ProfilVar {
+  const p: Record<string, unknown> = { ...avant };
+  if (f.has('interets-envoyes')) p.interets = f.getAll('interets').map(String);
+  if (f.has('passions-envoyees')) p.passions = [...f.getAll('passions').map(String), ...String(f.get('passion_texte') ?? '').split(/[,;]/)];
+  if (f.has('enfants')) { const e = String(f.get('enfants')); p.enfants = e === 'oui' ? true : e === 'non' ? false : null; }
+  if (f.has('ages-envoyes')) p.ages = f.getAll('ages').map(String);
+  if (f.has('seul-enfants-envoye')) p.seulEnfants = f.get('seulEnfants') === '1';
+  if (f.has('jours-envoyes')) p.jours = f.getAll('jours').map(Number);
+  if (f.has('gratuit')) p.gratuit = f.get('gratuit') === '1';
+  return nettoyer(p);
+}
+
+/** Les intérêts en clair : « concerts et musique, nature et randonnée, jazz ». */
+export const interetsDits = (p: ProfilVar) => [...p.interets.map(g => NOEUD.get(g)!.nom.toLowerCase()), ...p.passions.map(x => x.toLowerCase())].join(', ');
+
+/** Résumé en clair : « depuis Hyères, jazz, avec des enfants, le week-end, gratuit seulement ». */
+export function resume(p: ProfilVar) {
+  const morceaux = [`depuis ${p.depart.genre === 'l' ? `${p.depart.nom} (${p.depart.commune})` : p.depart.nom}`];
+  if (p.interets.length || p.passions.length) morceaux.push(interetsDits(p));
+  const J = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+  if (p.jours.length) morceaux.push(p.jours.length === 2 && p.jours.includes(0) && p.jours.includes(6) ? 'le week-end' : [1, 2, 3, 4, 5, 6, 0].filter(j => p.jours.includes(j)).map(j => J[j]).join(', '));
+  if (p.enfants) morceaux.push('avec des enfants');
+  if (p.gratuit) morceaux.push('gratuit seulement');
+  return morceaux.join(', ');
+}
+export { DOMAINES };
+
+/** Lieu de départ depuis le texte du champ (« Hyères (83400) », « Les Borrels, Hyères », « Collobrières ») : null si
+ *  rien ne correspond sûrement. */
+export function departDuTexte(t: string): Depart | null {
+  const l = lieuDuTexte(t);
+  return l ? { code: l.code, nom: l.nom, commune: l.commune, lat: l.lat, lon: l.lon, genre: l.genre } : null;
+}
+/** Libellé du départ, comme le champ l'affiche (« Hyères (83400) », « Les Borrels, Hyères »). */
+export function libelleDepart(d: Depart) {
+  if (d.genre === 'l') return `${d.nom}, ${d.commune}`;
+  const c = LIEUX.find(l => l.genre === 'c' && l.code === d.code);
+  return c ? libelle(c) : d.nom;
+}

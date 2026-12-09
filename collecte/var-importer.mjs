@@ -22,6 +22,7 @@ import pg from 'pg';
 import fs from 'node:fs';
 import { coordsFrance } from './geocoder-fr.mjs';
 import { decoderEntites, titresProches, villesCompatibles, heuresCompatibles } from '../src/lib/nettoyage.ts';
+import { themesParRegles, publicDe } from '../src/lib/var-themes.ts';
 
 const ESPACE = (process.env.ESPACE ?? '').trim();
 if (!ESPACE || ESPACE === 'chercheurs') { console.error('ESPACE doit nommer un espace grand public (ESPACE=var).'); process.exit(1); }
@@ -81,6 +82,12 @@ for (const e of liste) {
   const pb = defaut(e);
   if (pb) { rejets++; console.error(`rejeté (${pb}) : ${e?.id}`); continue; }
   for (const k of ['titre', 'resume', 'lieu', 'ville']) if (typeof e[k] === 'string') e[k] = decoderEntites(e[k]).trim();
+  // 09/12/2026 : thèmes fins et public par règles (src/lib/var-themes.ts), rangés dans etiquettes (« theme:jazz »,
+  // « public:enfants », « age:6-10 ») : aucune colonne nouvelle. Le rapprochement par le sens se fait à l'instantané.
+  const cats = [...(e.themes ?? []), ...e.familles.map(f => 'famille:' + f)];
+  const pub = publicDe({ titre: e.titre, type: e.type, resume: e.resume, categories: cats, enfants: e.enfants });
+  e.tags = [...e.familles.map(f => 'famille:' + f), ...themesParRegles({ titre: e.titre, type: e.type, resume: e.resume, categories: cats }).map(t => 'theme:' + t),
+    'public:' + pub.code, ...(pub.ageMin != null ? [`age:${pub.ageMin}-${pub.ageMax ?? ''}`] : [])];
   // Doublon d'une fiche déjà gardée (en base ou plus haut dans ce fichier) ?
   if (!parId.has(e.id)) {
     const autres = [...parId.values()].filter(x => x.id !== e.id && recouvre(x, e));
@@ -98,7 +105,7 @@ for (const e of liste) {
           resume = case when resume = '' then $7 else resume end,
           prix = coalesce(nullif(prix,''), $8), gratuit = coalesce(gratuit, $9),
           familles = (select array(select distinct f from unnest(familles || $10::text[]) f)),
-          etiquettes = (select array(select distinct f from unnest(etiquettes || array(select 'famille:' || x from unnest($10::text[]) x)) f)),
+          etiquettes = (select array(select distinct f from unnest(etiquettes || $16::text[]) f)),
           enfants = case when enfants or $11 then true else enfants end,
           moment = case when moment = '' then $12 else moment end,
           cle_externe = case when cle_externe = '' then $13 else cle_externe end,
@@ -106,7 +113,7 @@ for (const e of liste) {
           source_maj = greatest(source_maj, $15::date)
         where id = $1`,
         [meme.id, e.heure ?? '', e.fin ?? '', e.lieu ?? '', e.lat ?? null, e.lon ?? null, e.resume ?? '', e.prix ?? '', e.gratuit ?? null,
-          e.familles, !!e.enfants, e.moment ?? '', e.cle_externe ?? '', e.producteur ?? '', e.source_maj || null]);
+          e.familles, !!e.enfants, e.moment ?? '', e.cle_externe ?? '', e.producteur ?? '', e.source_maj || null, e.tags]);
       if (!meme.cle_externe && e.cle_externe) meme.cle_externe = e.cle_externe;
       continue;
     }
@@ -123,14 +130,14 @@ for (const e of liste) {
         resume, langue, themes, lien, source, source_url, prix, gratuit, seances, familles, enfants, moment, week_end, producteur,
         source_maj, cle_externe, verifie_le, etiquete_le, acces_lu_le, etiquettes)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'FR',$10,$11,false,$12,'fr',$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,current_date,now(),now(),
-        array(select 'famille:' || x from unnest($20::text[]) x))
+        $27::text[])
       on conflict (id) do update set titre=$2, type=$3, date_debut=$4, heure_debut=$5, heure_fin=$6, date_fin=$7, lieu=$8, ville=$9,
         lat=$10, lon=$11, resume=$12, themes=$13, lien=$14, source=$15, source_url=$16, prix=$17, gratuit=$18, seances=$19, familles=$20,
         enfants=$21, moment=$22, week_end=$23, producteur=$24, source_maj=$25, cle_externe=$26, verifie_le=current_date,
-        etiquettes=array(select 'famille:' || x from unnest($20::text[]) x)`,
+        etiquettes=$27::text[]`,
       [e.id, e.titre, e.type, e.date, e.heure ?? '', e.fin ?? '', e.date_fin || null, e.lieu ?? '', e.ville ?? '', lat, lon,
         (e.resume ?? '').slice(0, 600), e.themes ?? [], e.lien, e.source, e.source_url ?? '', e.prix ?? '', e.gratuit ?? null, e.seances ?? [],
-        e.familles, e.enfants ?? null, e.moment ?? '', e.week_end ?? null, e.producteur ?? '', e.source_maj || null, e.cle_externe ?? '']);
+        e.familles, e.enfants ?? null, e.moment ?? '', e.week_end ?? null, e.producteur ?? '', e.source_maj || null, e.cle_externe ?? '', e.tags]);
   }
   parId.set(e.id, { id: e.id, titre: e.titre, type: e.type, ville: e.ville, heure: e.heure ?? '', date: e.date, date_fin: e.date_fin, seances: e.seances ?? [], cle_externe: e.cle_externe ?? '', source: e.source });
   n++;

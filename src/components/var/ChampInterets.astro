@@ -1,0 +1,49 @@
+---
+// Centres d'intérêt du Var (09/12/2026, demandes de Nathan) : grands domaines à toucher pour démarrer, puis recherche dans
+// toute la taxonomie et le lexique (50 000 termes), en pastilles qu'on retire d'un toucher (modèle des chercheurs).
+// Un thème choisi part en « interets » (son code), un terme du lexique ou un texte libre en « passions ».
+// `replie` : la recherche s'ouvre par « Ajouter d'autres centres d'intérêt » (premier passage court) ; elle s'ouvre
+// d'office si la personne a déjà des intérêts précis. Sans script, la recherche n'existe pas, mais un champ texte reçoit
+// des passions séparées par des virgules.
+import { DOMAINES, NOEUD } from '../../lib/var-themes';
+interface Props { interets: string[]; passions: string[]; replie?: boolean; id?: string }
+const { interets, passions, replie = false, id = 'interets' } = Astro.props;
+const domaines = DOMAINES.filter(d => d.code !== 'famille');
+const precis = interets.filter(c => NOEUD.get(c)?.niveau !== 1 || !domaines.some(d => d.code === c));
+const ouvert = !replie || precis.length > 0 || passions.length > 0;
+---
+<div class="ci" data-ci>
+  <input type="hidden" name="interets-envoyes" value="1" />
+  <input type="hidden" name="passions-envoyees" value="1" />
+  <div class="domaines" role="group" aria-label="Grands domaines">
+    {domaines.map(d => <label class="domaine"><input type="checkbox" name="interets" value={d.code} checked={interets.includes(d.code)} /><span>{d.nom}</span></label>)}
+  </div>
+  <button type="button" class="lien-var ci-ouvrir" data-ci-ouvrir hidden={ouvert} aria-expanded="false" aria-controls={`${id}-plus`}>Ajouter d'autres centres d'intérêt</button>
+  <div class="ci-plus" id={`${id}-plus`} data-ci-plus hidden={!ouvert}>
+    <div class="champ-var" data-interets>
+      <label class="ci-label" for={`${id}-saisie`}>Un sport, une musique, un métier, une passion…</label>
+      <p class="ci-aide" id={`${id}-aide`}>Tapez quelques lettres : « jazz », « céram », « kite », « vigne ». Touchez une proposition, ou Entrée pour garder votre mot.</p>
+      <ul class="pastilles" data-pastilles aria-label="Vos centres d'intérêt">
+        {precis.map(c => <li class="pastille"><span>{NOEUD.get(c)!.nom}</span><input type="hidden" name="interets" value={c} /><button type="button" class="pastille-x" aria-label={`Retirer ${NOEUD.get(c)!.nom}`}>×</button></li>)}
+        {passions.map(t => <li class="pastille"><span>{t}</span><input type="hidden" name="passions" value={t} /><button type="button" class="pastille-x" aria-label={`Retirer ${t}`}>×</button></li>)}
+      </ul>
+      <input type="text" id={`${id}-saisie`} data-saisie autocomplete="off" aria-describedby={`${id}-aide`} enterkeyhint="done" />
+      <ul class="suggestions" data-suggestions></ul>
+      <p class="sr" aria-live="polite" data-annonce></p>
+    </div>
+    <noscript><label class="ci-label" for={`${id}-texte`}>Autres passions, séparées par des virgules</label><input type="text" id={`${id}-texte`} name="passion_texte" class="ci-texte" /></noscript>
+  </div>
+</div>
+<script is:inline>
+  document.querySelectorAll('[data-ci]').forEach((ci) => {
+    const b = ci.querySelector('[data-ci-ouvrir]');
+    if (b) b.addEventListener('click', () => { ci.querySelector('[data-ci-plus]').hidden = false; b.hidden = true; ci.querySelector('[data-saisie]').focus(); });
+  });
+</script>
+<style is:global>
+  .ci-ouvrir { margin-top: var(--e-3); }
+  .ci-plus { margin-top: var(--e-5); }
+  .ci-label { display: block; font-weight: 700; margin-bottom: var(--e-1); }
+  .ci-aide { color: var(--doux); margin-bottom: var(--e-3); }
+  .ci-texte { width: 100%; min-height: 52px; padding: 10px 14px; font: 400 1.125rem var(--sans); border: 2px solid var(--encre); }
+</style>

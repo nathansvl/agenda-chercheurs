@@ -1,0 +1,71 @@
+---
+// P3 « La phrase » (V4, 09/12/2026). Parti pris : le profil se lit comme une phrase que l'on dirait à voix haute,
+// « Nous sortons avec des enfants, le week-end, à 30 minutes d'Hyères au plus, gratuit ou pas ». Chaque mot souligné
+// se touche et propose ses choix juste dessous. Un seul écran, aucun vocabulaire de formulaire. Essai.
+import EssaiVar from '../../components/var/EssaiVar.astro';
+import ApercuProfil from '../../components/var/ApercuProfil.astro';
+import { sortiesVar } from '../../lib/var-sorties';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+const { genereLe } = sortiesVar(14);
+const TROUS = {
+  qui: [['adultes', 'entre adultes'], ['enfants', 'avec des enfants']],
+  quand: [['tous', 'quand ça se présente'], ['we', 'le week-end'], ['mer', 'le mercredi'], ['semaine', 'en semaine']],
+  trajet: [['20', '20 minutes'], ['35', 'une demi-heure'], ['60', 'une heure']],
+  prix: [['tout', 'gratuit ou pas'], ['gratuit', 'seulement si c’est gratuit']],
+};
+---
+<EssaiVar titre="Aux aguets Var, en une phrase" code="P3" classe="p3" genereLe={genereLe}>
+  <main class="p3-corps">
+    <p class="p3-marque">Aux aguets Var</p>
+    <h1 class="sr">Mes réglages en une phrase</h1>
+    <p class="p3-phrase">
+      Nous sortons <button type="button" class="p3-trou" data-trou="qui" aria-expanded="false">entre adultes</button>,
+      <button type="button" class="p3-trou" data-trou="quand" aria-expanded="false">quand ça se présente</button>,
+      à <button type="button" class="p3-trou" data-trou="trajet" aria-expanded="false">une heure</button> d'Hyères au plus,
+      <button type="button" class="p3-trou" data-trou="prix" aria-expanded="false">gratuit ou pas</button>.
+    </p>
+    {Object.entries(TROUS).map(([cle, choix]) => (
+      <div class="p3-choix" data-pour={cle} hidden role="group" aria-label="Choisir">
+        {choix.map(([v, t]) => <button type="button" class="bouton-var" data-val={v}>{t}</button>)}
+      </div>
+    ))}
+    <p class="p3-aide">Touchez un mot souligné pour le changer.</p>
+    <div class="p3-liste"><ApercuProfil limite={8} /></div>
+  </main>
+  <script is:inline>
+    const p = { enfants: false, trajet: 60, jours: [], gratuit: false };
+    const fermer = () => {
+      document.querySelectorAll('.p3-choix').forEach((c) => { c.hidden = true; });
+      document.querySelectorAll('.p3-trou').forEach((t) => t.setAttribute('aria-expanded', 'false'));
+    };
+    document.querySelectorAll('.p3-trou').forEach((t) => t.addEventListener('click', () => {
+      const ouvert = t.getAttribute('aria-expanded') === 'true'; fermer();
+      if (ouvert) return;
+      t.setAttribute('aria-expanded', 'true');
+      const c = document.querySelector('.p3-choix[data-pour="' + t.dataset.trou + '"]'); c.hidden = false;
+      c.querySelector('button').focus({ preventScroll: true });
+    }));
+    document.querySelectorAll('.p3-choix button').forEach((b) => b.addEventListener('click', () => {
+      const cle = b.closest('.p3-choix').dataset.pour; const v = b.dataset.val;
+      if (cle === 'qui') p.enfants = v === 'enfants';
+      if (cle === 'quand') p.jours = v === 'we' ? [6, 0] : v === 'mer' ? [3] : v === 'semaine' ? [1, 2, 3, 4, 5] : [];
+      if (cle === 'trajet') p.trajet = Number(v);
+      if (cle === 'prix') p.gratuit = v === 'gratuit';
+      const t = document.querySelector('.p3-trou[data-trou="' + cle + '"]'); t.textContent = b.textContent; fermer(); t.focus({ preventScroll: true });
+      window.appliquerProfil(p);
+    }));
+    window.appliquerProfil(p);
+  </script>
+  <style is:global>
+    .p3-corps { max-width: 880px; margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
+    .p3-marque { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mer); font-size: 1rem; margin-bottom: var(--e-4); }
+    .p3-phrase { font-size: clamp(1.75rem, 7vw, 3rem); line-height: 1.35; font-weight: 600; text-wrap: pretty; }
+    .p3-trou { font: inherit; font-weight: 700; color: var(--mer); background: var(--mer-clair); border: 0; padding: 0 2px; cursor: pointer;
+      text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+    .p3-trou[aria-expanded="true"] { background: var(--mer); color: var(--sur-couleur); }
+    .p3-choix { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-4); padding: var(--e-4); background: var(--mer-clair); }
+    .p3-aide { margin-top: var(--e-4); color: var(--doux); font-size: 1rem; }
+    .p3-liste { margin-top: var(--e-6); }
+    @media (min-width: 900px) { .p3-corps { padding-top: var(--e-7); } }
+  </style>
+</EssaiVar>

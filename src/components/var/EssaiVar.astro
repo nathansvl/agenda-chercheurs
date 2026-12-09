@@ -1,0 +1,30 @@
+---
+// Coque des variantes de l'interface du Var (V4, 09/12/2026, /essais/var-*). Page autonome : ni en-tête ni pied des
+// chercheurs. Jetons de couleur du Var (src/styles/var.css), police du site (Instrument Sans), texte à 18 px.
+// La ligne de licence (Licence Ouverte Etalab 2.0, DATAtourisme) est en pied de chaque page.
+import '@fontsource/instrument-sans/400.css';
+import '@fontsource/instrument-sans/600.css';
+import '@fontsource/instrument-sans/700.css';
+import '../../styles/var.css';
+interface Props { titre: string; code: string; classe?: string; genereLe?: string | null }
+const { titre, code, classe = '', genereLe } = Astro.props;
+const maj = genereLe ? new Date(genereLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : '';
+---
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{titre}</title>
+  <meta name="robots" content="noindex">
+  <meta name="essai" content={code}>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body class={`var ${classe}`}>
+  <slot />
+  <footer class="pied-var">
+    <p><strong>Aux aguets Var</strong>, les sorties à moins d'une heure d'Hyères.</p>
+    <p>Données des offices de tourisme, des villes et de DATAtourisme, sous Licence Ouverte Etalab 2.0. Chaque sortie cite sa source et la date de sa fiche{maj && <>. Agenda relu le {maj}</>}.</p>
+  </footer>
+</body>
+</html>
