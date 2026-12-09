@@ -18,6 +18,10 @@
 // Les familles sont recopiées dans etiquettes (« famille:concerts ») : l'instantané les embarque sans changer de format.
 // etiquete_le et acces_lu_le sont posés à l'import : les étapes d'IA des chercheurs (etiqueter.ts, acces.ts) ne prennent
 // jamais une sortie, même si leur garde d'espace venait à manquer.
+// 09/12/2026 : réservation (« reservation », « libre » ou vide, plus lien et téléphone ; collecte/var_fiches.py). Colonnes de
+// la migration 053, écrites seulement si elles existent. En attendant, et toujours, l'importeur écrit à côté du fichier
+// lu un fichier « <nom>-extras.json » (identifiant gardé en base -> [état, lien, téléphone]) que collecte/instantane.ts
+// range dans le champ « sorties » de l'instantané : l'information s'affiche avant même que la migration soit appliquée.
 import pg from 'pg';
 import fs from 'node:fs';
 import { coordsFrance } from './geocoder-fr.mjs';
@@ -74,6 +78,17 @@ const enBase = (await c.query(`select id, titre, type, ville, heure_debut heure,
     array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s) seances, cle_externe, source
   from evenements where coalesce(date_fin, date_debut) >= current_date - 1 or exists (select 1 from unnest(seances) s where s >= current_date - 1)`)).rows;
 const parId = new Map(enBase.map(x => [x.id, x]));
+// Colonnes de réservation (053) présentes ? Une seule petite requête.
+const aResa = (await c.query(`select count(*)::int n from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'reservation_tel'`)).rows[0].n > 0;
+const ETATS = new Set(['reservation', 'libre']);
+const resaDe = (e) => [ETATS.has(e.reservation) ? e.reservation : '', /^https?:\/\//i.test(e.reservation_lien ?? '') ? e.reservation_lien.trim() : '',
+  typeof e.reservation_tel === 'string' ? e.reservation_tel.trim().slice(0, 20) : ''];
+const extras = {};
+// Complète la réservation gardée pour id avec celle d'une autre fiche de la même sortie (champs vides seulement).
+const noterResa = (id, r) => {
+  const x = extras[id] ?? ['', '', ''];
+  extras[id] = [x[0] || r[0], x[1] || r[1], x[2] || r[2]];
+};
 
 let n = 0, fusions = 0, rejets = 0;
 const fusionsDetail = [];
@@ -97,6 +112,7 @@ for (const e of liste) {
         && heuresCompatibles(x.heure, e.heure) && titresProches(x.titre, e.titre) && !partieDe(x.titre, e.titre)));
     if (meme) {
       fusions++;
+      noterResa(meme.id, resaDe(e));
       fusionsDetail.push(`${e.id} -> ${meme.id} (${e.titre} | ${meme.titre})`);
       if (!simulation) await c.query(`update evenements set
           heure_debut = coalesce(nullif(heure_debut,''), $2), heure_fin = coalesce(nullif(heure_fin,''), $3),
@@ -114,6 +130,12 @@ for (const e of liste) {
         where id = $1`,
         [meme.id, e.heure ?? '', e.fin ?? '', e.lieu ?? '', e.lat ?? null, e.lon ?? null, e.resume ?? '', e.prix ?? '', e.gratuit ?? null,
           e.familles, !!e.enfants, e.moment ?? '', e.cle_externe ?? '', e.producteur ?? '', e.source_maj || null, e.tags]);
+      if (!simulation && aResa) {
+        const r = resaDe(e);
+        await c.query(`update evenements set reservation = case when reservation = '' then $2 else reservation end,
+            reservation_lien = case when reservation_lien = '' then $3 else reservation_lien end,
+            reservation_tel = case when reservation_tel = '' then $4 else reservation_tel end where id = $1`, [meme.id, ...r]);
+      }
       if (!meme.cle_externe && e.cle_externe) meme.cle_externe = e.cle_externe;
       continue;
     }
@@ -138,10 +160,15 @@ for (const e of liste) {
       [e.id, e.titre, e.type, e.date, e.heure ?? '', e.fin ?? '', e.date_fin || null, e.lieu ?? '', e.ville ?? '', lat, lon,
         (e.resume ?? '').slice(0, 600), e.themes ?? [], e.lien, e.source, e.source_url ?? '', e.prix ?? '', e.gratuit ?? null, e.seances ?? [],
         e.familles, e.enfants ?? null, e.moment ?? '', e.week_end ?? null, e.producteur ?? '', e.source_maj || null, e.cle_externe ?? '', e.tags]);
+    if (aResa) await c.query(`update evenements set reservation = $2, reservation_lien = $3, reservation_tel = $4 where id = $1`, [e.id, ...resaDe(e)]);
   }
+  noterResa(e.id, resaDe(e));
   parId.set(e.id, { id: e.id, titre: e.titre, type: e.type, ville: e.ville, heure: e.heure ?? '', date: e.date, date_fin: e.date_fin, seances: e.seances ?? [], cle_externe: e.cle_externe ?? '', source: e.source });
   n++;
 }
+// Toujours écrit (simulation comprise) : lu par collecte/instantane.ts (--extras), aucun secret ni donnée personnelle.
+const fichierExtras = process.env.VAR_EXTRAS || fichier.replace(/\.json$/i, '') + '-extras.json';
+fs.writeFileSync(fichierExtras, JSON.stringify({ ecrit_le: new Date().toISOString(), reservation: Object.fromEntries(Object.entries(extras).filter(([, r]) => r.some(Boolean))) }));
 if (process.env.VAR_FUSIONS) fs.writeFileSync(process.env.VAR_FUSIONS, fusionsDetail.join('\n') + '\n');
 console.log(`${ESPACE} : ${n} sorties insérées ou mises à jour, ${fusions} doublons fusionnés dans une fiche déjà gardée, ${rejets} rejetées${simulation ? ' (simulation, rien écrit)' : ''}.`);
 await c.end();

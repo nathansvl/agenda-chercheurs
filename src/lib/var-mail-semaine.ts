@@ -6,7 +6,7 @@
 // Envoi prévu le jeudi matin. AUCUN envoi n'est branché : /var/mail rend seulement le HTML pour relecture.
 import type { ProfilVar } from './var-profil';
 import { interetsDits } from './var-profil';
-import { type SortieVue, sortiesVar, duJour, weekEnd, ajouter, nomJour, dateLongue, dateCourte, quandDit, sourceDit, trajetLong, h } from './var-sorties';
+import { type SortieVue, sortiesVar, duJour, weekEnd, ajouter, nomJour, dateLongue, dateCourte, quandDit, sourceDit, trajetLong, h, pratique, lienPageDit } from './var-sorties';
 import { classer, aDesInterets, type Score } from './var-pertinence';
 import { cadre, marques, C, SITE } from './var-mail';
 
@@ -44,6 +44,13 @@ export function mailSemaine(p: ProfilVar) {
   const jourDe = (s: SortieVue) => s.jours.includes(sam) ? sam : dim;
   const jourSemaineDe = (s: SortieVue) => semaineJours.find(j => s.jours.includes(j)) ?? s.jours[0];
   const MAX = 8;
+  // Ligne pratique (09/12/2026) : lieu précis, prix ou « Gratuit », réservation ; l'heure seulement si elle n'est pas déjà
+  // affichée à côté. Ce qui manque renvoie à la page de l'événement.
+  const prat = (s: SortieVue, heure = false) => {
+    const p = pratique(s, { heure });
+    const lien = lienPageDit(s);
+    return `<br><span style="font-size:16px;line-height:1.5;">${p.map(h).join(' | ')}${lien !== 'Page de l\'événement' ? `${p.length ? ' | ' : ''}<a href="${h(s.lien)}" style="color:${C.mer};">${h(lien)}</a>` : ''}</span>`;
+  };
   const pourquoi = (s: Rangee) => s.score.pourquoi.length ? `<br><span style="color:${C.pin};font-weight:700;">Pour vous : ${h(s.score.pourquoi.slice(0, 3).join(', '))}</span>` : '';
   const jour = (j: string, l: Rangee[]) => {
     const reste = l.filter(s => s !== phare);
@@ -53,7 +60,7 @@ export function mailSemaine(p: ProfilVar) {
 ${u.map(s => `<tr><td style="padding:12px 0;border-bottom:1px solid ${C.filet};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td width="72" valign="top" style="font-size:18px;font-weight:700;color:${C.corail};">${h(s.heure || '')}</td>
 <td valign="top" style="font-size:18px;line-height:1.4;"><a href="${h(s.lien)}" style="color:${C.encre};font-weight:700;text-decoration:none;">${h(s.titre)}</a><br>
-<span style="font-weight:600;">${ou(s)}</span>${pourquoi(s)}${s.enfants ? ` <span style="background:${C.soleilClair};padding:0 6px;font-size:16px;">avec les enfants</span>` : ''}${s.gratuit ? ` <span style="background:${C.pinClair};padding:0 6px;font-size:16px;">gratuit</span>` : ''}<br>
+<span style="font-weight:600;">${ou(s)}</span>${prat(s)}${pourquoi(s)}${s.enfants ? ` <span style="background:${C.soleilClair};padding:0 6px;font-size:16px;">avec les enfants</span>` : ''}<br>
 <span style="font-size:16px;color:${C.doux};">${h(sourceDit(s))}</span></td></tr></table></td></tr>`).join('')}
 ${reste.length > u.length ? `<tr><td style="padding:12px 0 0;font-size:18px;"><a href="${SITE}/" style="color:${C.mer};font-weight:700;">Les ${reste.length - u.length} autres sorties de ${h(nomJour(j))}</a></td></tr>` : ''}`;
   };
@@ -65,14 +72,14 @@ ${reste.length > u.length ? `<tr><td style="padding:12px 0 0;font-size:18px;"><a
 ${phare ? `<tr><td style="padding:24px;background:${C.merClair};">
 <p style="margin:0;font-size:16px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:${C.mer};">${trie && phare.score.p > 0 ? 'Votre coup de cœur' : 'Notre coup de cœur'}</p>
 <p style="margin:8px 0 0;font-size:24px;line-height:1.2;font-weight:700;"><a href="${h(phare.lien)}" style="color:${C.encre};text-decoration:none;">${h(phare.titre)}</a></p>
-<p style="margin:8px 0 0;font-size:18px;font-weight:600;">${h(quandDit(phare, jourDe(phare)).replace(/^./, x => x.toUpperCase()))}, ${ou(phare)}</p>
-${phare.score.pourquoi.length ? `<p style="margin:8px 0 0;font-size:18px;line-height:1.5;color:${C.pin};font-weight:700;">Pourquoi pour vous : ${h(phare.score.pourquoi.slice(0, 3).join(', '))}</p>` : ''}${phare.resume ? `<p style="margin:8px 0 0;font-size:18px;line-height:1.5;">${h(phare.resume)}</p>` : ''}${marques(phare).replace('font-size:15px', 'font-size:16px')}
+<p style="margin:8px 0 0;font-size:18px;font-weight:600;">${h(quandDit(phare, jourDe(phare)).replace(/^./, x => x.toUpperCase()))}, ${ou(phare)}${prat(phare)}</p>
+${phare.score.pourquoi.length ? `<p style="margin:8px 0 0;font-size:18px;line-height:1.5;color:${C.pin};font-weight:700;">Pourquoi pour vous : ${h(phare.score.pourquoi.slice(0, 3).join(', '))}</p>` : ''}${phare.resume ? `<p style="margin:8px 0 0;font-size:18px;line-height:1.5;">${h(phare.resume)}</p>` : ''}${marques({ ...phare, prix: "", gratuit: null }).replace('font-size:15px', 'font-size:16px')}
 <p style="margin:6px 0 0;font-size:16px;color:${C.doux};">${h(sourceDit(phare))}</p></td></tr>` : ''}
 ${jour(sam, samL)}${jour(dim, dimL)}
 ${enSemaine.length ? `<tr><td style="padding:40px 0 6px;font-size:24px;font-weight:700;border-bottom:2px solid ${C.encre};">En semaine</td></tr>
 ${enSemaine.map(s => `<tr><td style="padding:10px 0;border-bottom:1px solid ${C.filet};font-size:18px;line-height:1.4;">
 <span style="color:${C.corail};font-weight:700;">${h(quandDit(s, jourSemaineDe(s)).replace(/^./, x => x.toUpperCase()))}</span><br>
-<a href="${h(s.lien)}" style="color:${C.encre};font-weight:700;text-decoration:none;">${h(s.titre)}</a>, ${ou(s)}${pourquoi(s)}<br>
+<a href="${h(s.lien)}" style="color:${C.encre};font-weight:700;text-decoration:none;">${h(s.titre)}</a>, ${ou(s)}${prat(s)}${pourquoi(s)}<br>
 <span style="font-size:16px;color:${C.doux};">${h(sourceDit(s))}</span></td></tr>`).join('')}` : ''}
 <tr><td style="padding:40px 0;"><a href="${SITE}/" style="display:inline-block;background:${C.corail};color:#ffffff;font-size:18px;font-weight:700;text-decoration:none;padding:14px 24px;">Toutes les sorties</a></td></tr>`;
   return cadre(titre, phare ? `Notre coup de cœur : ${phare.titre}` : `${tout.length} sorties ce week-end`, corps)
