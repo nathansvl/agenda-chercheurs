@@ -8,7 +8,7 @@
 // catégories chez la source et son descriptif (themesParRegles). Quand aucun synonyme ne correspond, collecte/var-themes.ts
 // rapproche la sortie de ses voisines par le sens (modèle local multilingual-e5-small, aucune API).
 // Fonctions pures, sans dépendance réseau : le site, la collecte et les tests partagent ce fichier.
-import taxo from '../data/var-thematiques.json';
+import taxo from '../data/var-thematiques.json' with { type: 'json' }; // attribut exigé par Node, qui importe ce fichier depuis collecte/var-importer.mjs
 
 type Brut = { code: string; nom: string; syn: string[]; contexte?: boolean; types?: string[]; themes?: Brut[]; sous?: Brut[] };
 export type Noeud = { code: string; nom: string; niveau: 1 | 2 | 3; parent: string | null; domaine: string; contexte: boolean;
