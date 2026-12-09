@@ -8,12 +8,13 @@ const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | 
 // R38 (30/11/2026) : délai maximal de chaque appel à Google, pour qu'une page de connexion ne tourne pas sans fin.
 const DELAI_GOOGLE_MS = Number(env('MAIL_DELAI_MS')) || 8000;  // MAIL_DELAI_MS : réseau lent (essais locaux)
 
-export type Mail = { a: string; objet: string; texte: string; html?: string; entetes?: Record<string, string> };
+// nom : nom affiché de l'expéditeur (09/12/2026, « Aux aguets Var » pour le mail du jeudi), NOM sans lui.
+export type Mail = { a: string; objet: string; texte: string; html?: string; entetes?: Record<string, string>; nom?: string };
 
 function encoder(m: Mail) {
   const frontiere = 'b' + Math.random().toString(36).slice(2);
   const sujet = '=?UTF-8?B?' + Buffer.from(m.objet).toString('base64') + '?=';
-  const de = '=?UTF-8?B?' + Buffer.from(NOM).toString('base64') + '?=';
+  const de = '=?UTF-8?B?' + Buffer.from(m.nom || NOM).toString('base64') + '?=';
   const parties = [
     // 07/12/2026 : « <me> » n'est pas une adresse ; Gmail mettait alors le nom du compte (« Serval Nathan ») à la place
     // d'Aux aguets. Avec MAIL_EXPEDITEUR (l'adresse du compte d'envoi), le nom affiché est bien celui du site.
@@ -42,12 +43,15 @@ async function jetonGmail() {
   return (await r.json()).access_token as string;
 }
 
+/** Le message brut tel qu'il part (contrôle des en-têtes dans les tests). */
+export const brut = (m: Mail) => Buffer.from(encoder(m), 'base64url').toString('utf8');
+
 export async function envoyer(m: Mail) {
   if (env('MAIL_MODE') === 'fichier') {
-    const dossier = path.resolve('.mails');
+    const dossier = path.resolve(env('MAIL_DOSSIER') || '.mails');  // MAIL_DOSSIER : simulation du mail du jeudi (09/12/2026)
     fs.mkdirSync(dossier, { recursive: true });
     const base = path.join(dossier, `${Date.now()}-${m.a.replace(/[^a-z0-9]/gi, '_')}`);
-    fs.writeFileSync(base + '.txt', `À : ${m.a}\nObjet : ${m.objet}\n\n${m.texte}\n`);
+    fs.writeFileSync(base + '.txt', `De : ${m.nom || NOM}\nÀ : ${m.a}\nObjet : ${m.objet}\n${Object.entries(m.entetes ?? {}).map(([k, v]) => `${k} : ${v}\n`).join('')}\n${m.texte}\n`);
     if (m.html) fs.writeFileSync(base + '.html', m.html);
     return;
   }
@@ -84,7 +88,7 @@ async function envoyerMailjet(m: Mail) {
     signal: AbortSignal.timeout(DELAI_GOOGLE_MS),
     headers: { Authorization: 'Basic ' + Buffer.from(env('MJ_APIKEY_PUBLIC') + ':' + env('MJ_APIKEY_PRIVATE')).toString('base64'), 'Content-Type': 'application/json' },
     body: JSON.stringify({ Messages: [{
-      From: { Email: de.email, Name: de.name }, To: [{ Email: m.a }], Subject: m.objet, TextPart: m.texte,
+      From: { Email: de.email, Name: m.nom || de.name }, To: [{ Email: m.a }], Subject: m.objet, TextPart: m.texte,
       ...(m.html ? { HTMLPart: m.html } : {}), ...(Object.keys(entetes).length ? { Headers: entetes } : {}),
       TrackOpens: 'disabled', TrackClicks: 'disabled',
     }] }),

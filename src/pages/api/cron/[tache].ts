@@ -23,6 +23,8 @@ const TACHES: Record<string, string> = {
   'rapport-usage': 'rapport-usage.yml',
   // 08/12/2026 (V3) : sorties du Var (espace var), sans IA ni mail.
   'collecte-var': 'collecte-var.yml',
+  // 09/12/2026 : mail du jeudi du Var (abonnés sans compte, migration 052), le jeudi matin.
+  'mail-var-jeudi': 'mail-var-jeudi.yml',
 };
 
 const reponse = (corps: string, status: number) =>

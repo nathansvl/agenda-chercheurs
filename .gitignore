@@ -10,6 +10,7 @@ playwright-report
 collecte/ancien-historique.json
 __pycache__
 .mails
+.mails-*
 dev-passes.log
 collecte/lexique/.cache/
 travail/
