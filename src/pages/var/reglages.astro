@@ -9,6 +9,9 @@ import ChampLieu from '../../components/var/ChampLieu.astro';
 import ChampInterets from '../../components/var/ChampInterets.astro';
 import { lireProfil, ecrireProfil, depuisFormulaire, departDuTexte, libelleDepart, resume, AGES } from '../../lib/var-profil';
 import { sortiesVar } from '../../lib/var-sorties';
+import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
+import { lireCookie, lienGerer, COOKIE_ABO } from '../../lib/var-abonnes';
+import { changerProfil } from '../../lib/var-abonnes-site';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'no-store');
 
@@ -23,12 +26,17 @@ if (Astro.request.method === 'POST') {
   else {
     p = { ...depuisFormulaire(f, { ...p, fait: true }), depart: d, commune: d.code };
     ecrireProfil(Astro.cookies, p, Astro.url.protocol === 'https:');
+    // Mail du jeudi (09/12/2026) : le navigateur qui a confirmé l'abonnement garde un cookie signé ; ses réglages suivent.
+    const abo = lireCookie(Astro.cookies.get(COOKIE_ABO)?.value);
+    if (abo) await changerProfil(abo, p).catch(e => console.error('[abonnement] réglages non repris :', (e as Error).message));
     return Astro.redirect('/reglages?ok=1#enregistre');
   }
 }
 const ok = Astro.url.searchParams.has('ok');
 const JOURS: [number, string, string][] = [[1, 'lun.', 'lundi'], [2, 'mar.', 'mardi'], [3, 'mer.', 'mercredi'], [4, 'jeu.', 'jeudi'], [5, 'ven.', 'vendredi'], [6, 'sam.', 'samedi'], [0, 'dim.', 'dimanche']];
 const { genereLe } = sortiesVar(1, p.depart);
+const idAbo = lireCookie(Astro.cookies.get(COOKIE_ABO)?.value);
+const gererAbo = idAbo ? lienGerer('', idAbo) : null;
 ---
 <CoqueVar titre="Aux aguets Var, mes réglages" classe="rg" genereLe={genereLe} page="reglages">
   <main class="rg-corps">
@@ -87,6 +95,7 @@ const { genereLe } = sortiesVar(1, p.depart);
     <section class="rg-mail" aria-labelledby="mail">
       <h2 id="mail">Le mail du jeudi</h2>
       <p>Chaque jeudi, le programme du week-end rangé selon vos centres d'intérêt : un coup de cœur, samedi et dimanche, puis quelques idées pour la semaine. <a class="lien-var" href="/var/mail">Voir le mail de cette semaine</a></p>
+      <InscriptionJeudi abonne={gererAbo} titre="Votre adresse mail" id="ij-reglages" />
     </section>
     <p class="rg-refaire"><a class="lien-var" href="/bienvenue">Refaire les quatre questions</a></p>
   <script src="/var-choix.js" defer is:inline></script>

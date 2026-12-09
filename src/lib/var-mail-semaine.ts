@@ -3,7 +3,8 @@
 // pertinence pour la personne, puis par proximité (src/lib/var-pertinence.ts) ; le coup de cœur est la sortie la plus
 // pertinente du week-end, avec une ligne « Pourquoi pour vous ». Sans aucun centre d'intérêt dit, c'est un programme
 // général (le plus proche d'abord) et le coup de cœur est la sortie décrite la plus proche, sans « pourquoi ».
-// Envoi prévu le jeudi matin. AUCUN envoi n'est branché : /var/mail rend seulement le HTML pour relecture.
+// Envoi le jeudi matin par envoi/var-jeudi.ts (09/12/2026), aux abonnés confirmés (migration 052) ; /var/mail rend le même
+// HTML pour relecture, avec le profil du visiteur.
 import type { ProfilVar } from './var-profil';
 import { interetsDits } from './var-profil';
 import { type SortieVue, sortiesVar, duJour, weekEnd, ajouter, nomJour, dateLongue, dateCourte, quandDit, sourceDit, trajetLong, h, pratique, lienPageDit } from './var-sorties';
@@ -33,11 +34,16 @@ export function contenuSemaine(p: ProfilVar) {
     ?? candidats.find(s => decrite(s) && s.trajet != null && s.trajet <= 30) ?? candidats.find(decrite) ?? candidats[0] ?? null;
   // En semaine : du lundi au vendredi qui suivent le week-end (les jours du profil s'il en a), deux sorties par jour au plus.
   const semaineJours = [1, 2, 3, 4, 5].map(k => ajouter(dim, k)).filter(j => !p.jours.length || p.jours.includes(new Date(j + 'T12:00:00Z').getUTCDay()));
-  const enSemaine = unique(classer(semaineJours.flatMap(j => range(duJour(r.liste, j)).slice(0, 2)), p)).slice(0, 5);
+  // 09/12/2026 : une sortie déjà proposée pour le week-end (fête sur plusieurs jours) ne revient pas « en semaine ».
+  const dejaWe = new Set(tout.map(s => s.titre));
+  const enSemaine = unique(classer(semaineJours.flatMap(j => range(duJour(r.liste, j)).filter(s => !dejaWe.has(s.titre)).slice(0, 2)), p)).slice(0, 5);
   return { d: p.depart, sam, dim, samL, dimL, tout, phare, semaineJours, enSemaine, trie };
 }
 
-export function mailSemaine(p: ProfilVar) {
+/** Options d'envoi : lien de gestion de l'abonné (pied et « Ne plus recevoir »), ligne en tête (mail de test). */
+export type OptionsMail = { gerer?: string; enTete?: string };
+
+export function mailSemaine(p: ProfilVar, o: OptionsMail = {}) {
   const { d, sam, dim, samL, dimL, tout, phare, semaineJours, enSemaine, trie } = contenuSemaine(p);
   const nomDepart = d.genre === 'l' ? `${d.nom} (${d.commune})` : d.nom;
   const ou = (s: SortieVue) => { const t = trajetLong(s, d); return `${h(s.ville || s.lieu)}${t ? ` <span style="color:${C.mer};">${h(t)}</span>` : ''}`; };
@@ -53,7 +59,8 @@ export function mailSemaine(p: ProfilVar) {
   };
   const pourquoi = (s: Rangee) => s.score.pourquoi.length ? `<br><span style="color:${C.pin};font-weight:700;">Pour vous : ${h(s.score.pourquoi.slice(0, 3).join(', '))}</span>` : '';
   const jour = (j: string, l: Rangee[]) => {
-    const reste = l.filter(s => s !== phare);
+    // 09/12/2026 : comparaison par identifiant (classer rend des copies : le coup de cœur revenait dans la liste du jour).
+    const reste = l.filter(s => s.id !== phare?.id);
     const u = reste.slice(0, MAX);
     if (!u.length) return '';
     return `<tr><td style="padding:40px 0 6px;font-size:24px;font-weight:700;border-bottom:4px solid ${C.soleil};">${h(dateLongue(j).replace(/^./, x => x.toUpperCase()))}</td></tr>
@@ -65,7 +72,9 @@ ${u.map(s => `<tr><td style="padding:12px 0;border-bottom:1px solid ${C.filet};"
 ${reste.length > u.length ? `<tr><td style="padding:12px 0 0;font-size:18px;"><a href="${SITE}/" style="color:${C.mer};font-weight:700;">Les ${reste.length - u.length} autres sorties de ${h(nomJour(j))}</a></td></tr>` : ''}`;
   };
   const titre = `Le week-end du ${dateCourte(sam)}`;
-  const corps = `
+  const corps = `${o.enTete ? `
+<tr><td style="padding:12px 16px;margin:0 0 24px;background:${C.soleilClair};border-left:4px solid ${C.soleil};font-size:16px;line-height:1.5;">${h(o.enTete)}</td></tr>
+<tr><td style="height:24px;line-height:24px;font-size:0;">&nbsp;</td></tr>` : ''}
 <tr><td style="padding:0 0 8px;font-size:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${C.mer};">Aux aguets Var</td></tr>
 <tr><td style="padding:0 0 8px;font-size:32px;line-height:1.15;font-weight:700;">${h(titre)}</td></tr>
 <tr><td style="padding:0 0 20px;font-size:18px;line-height:1.5;color:${C.doux};">${tout.length} sorties samedi et dimanche autour de ${h(nomDepart)}, ${trie ? `rangées selon ce qui vous plaît (${h(interetsDits(p) || 'avec des enfants')}), puis du plus proche au plus loin` : `du plus proche au plus loin. Pour un programme à votre goût, dites ce qui vous plaît dans <a href="${SITE}/reglages#interets" style="color:${C.mer};font-weight:700;">vos réglages</a>`}.</td></tr>
@@ -84,5 +93,36 @@ ${enSemaine.map(s => `<tr><td style="padding:10px 0;border-bottom:1px solid ${C.
 <tr><td style="padding:40px 0;"><a href="${SITE}/" style="display:inline-block;background:${C.corail};color:#ffffff;font-size:18px;font-weight:700;text-decoration:none;padding:14px 24px;">Toutes les sorties</a></td></tr>`;
   return cadre(titre, phare ? `Notre coup de cœur : ${phare.titre}` : `${tout.length} sorties ce week-end`, corps)
     .replace("Aux aguets Var, les sorties à moins d'une heure d'Hyères, chaque jeudi.", `Aux aguets Var, les sorties autour de ${h(nomDepart)}, chaque jeudi.`)
-    .replace('font-size:14px;line-height:1.5', 'font-size:16px;line-height:1.5');
+    .replace('font-size:14px;line-height:1.5', 'font-size:16px;line-height:1.5')
+    .replace(`${SITE}/desinscription`, h(o.gerer ?? `${SITE}/reglages#mail`))
+    .replace('>Changer mes réglages</a>', o.gerer ? '>Mon abonnement</a>' : '>Changer mes réglages</a>');
+}
+
+/** Le mail du jeudi complet pour un abonné : objet, HTML, texte brut. null s'il n'y a aucune sortie ce week-end. */
+export function mailJeudi(p: ProfilVar, o: OptionsMail = {}) {
+  const c = contenuSemaine(p);
+  if (!c.tout.length) return null;
+  const { d, sam, dim, samL, dimL, phare, enSemaine, semaineJours } = c;
+  const nomDepart = d.genre === 'l' ? `${d.nom} (${d.commune})` : d.nom;
+  const html = mailSemaine(p, o);
+  const objet = `${o.enTete ? '[Test] ' : ''}Le week-end du ${dateCourte(sam)} autour de ${nomDepart}${phare ? ` : ${phare.titre}` : ''}`.slice(0, 140);
+  const ligne = (s: SortieVue, j: string) => {
+    const t = trajetLong(s, d);
+    // Ligne pratique des fiches (lieu précis, prix, réservation), comme dans le HTML ; l'heure est déjà dans « quand ».
+    const pr = pratique(s, { heure: false });
+    return `- ${quandDit(s, j).replace(/^./, x => x.toUpperCase())} : ${s.titre}, ${s.ville || s.lieu}${t ? ` ${t}` : ''}${pr.length ? `\n  ${pr.join(' | ')}` : ''}\n  ${s.lien}`;
+  };
+  const jourDe = (s: SortieVue) => s.jours.includes(sam) ? sam : dim;
+  const bloc = (j: string, l: Rangee[]) => { const u = l.filter(s => s.id !== phare?.id).slice(0, 8); return u.length ? `\n${dateLongue(j).replace(/^./, x => x.toUpperCase())}\n${u.map(s => ligne(s, j)).join('\n')}\n` : ''; };
+  const texte = [
+    o.enTete ?? '',
+    `Aux aguets Var : le week-end du ${dateCourte(sam)} autour de ${nomDepart}`,
+    phare ? `\nCoup de cœur\n${ligne(phare, jourDe(phare))}${phare.score.pourquoi.length ? `\n  Pourquoi pour vous : ${phare.score.pourquoi.slice(0, 3).join(', ')}` : ''}\n` : '',
+    bloc(sam, samL), bloc(dim, dimL),
+    enSemaine.length ? `\nEn semaine\n${enSemaine.map(s => ligne(s, semaineJours.find(j => s.jours.includes(j)) ?? s.jours[0])).join('\n')}\n` : '',
+    `\nToutes les sorties : ${SITE}/`,
+    `Mon abonnement (changer, arrêter) : ${o.gerer ?? `${SITE}/reglages#mail`}`,
+    "Données des offices de tourisme, des villes et de DATAtourisme, sous Licence Ouverte Etalab 2.0.",
+  ].filter(Boolean).join('\n');
+  return { objet, html, texte };
 }

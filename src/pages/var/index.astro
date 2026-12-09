@@ -22,6 +22,8 @@ import { lireProfil, aUnProfil, ecrireProfil, departDuTexte } from '../../lib/va
 import { classer, aDesInterets, loin, PLAFOND_TRAJET } from '../../lib/var-pertinence';
 import { NOEUD } from '../../lib/var-themes';
 import { depuisNom } from '../../lib/var-trajets';
+import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
+import { lireCookie, lienGerer, COOKIE_ABO } from '../../lib/var-abonnes';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 // Première visite : l'accueil en questions (on peut tout passer).
 if (!aUnProfil(Astro.cookies)) return Astro.redirect('/bienvenue');
@@ -72,6 +74,10 @@ const filtres = [
 ];
 const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
 const jourLong = (j: string) => `${nomJour(j)} ${dateCourte(j)}`;
+// Mail du jeudi (09/12/2026) : proposé en tête juste après le premier passage (?bienvenue=1), sinon après le week-end.
+const idAbo = lireCookie(Astro.cookies.get(COOKIE_ABO)?.value);
+const gererAbo = idAbo ? lienGerer('', idAbo) : null;
+const apresAccueil = Astro.url.searchParams.has('bienvenue');
 ---
 <CoqueVar titre="Aux aguets Var, les sorties autour de chez vous" classe="ag" genereLe={genereLe} page="agenda">
   <header class="ag-tete">
@@ -98,6 +104,7 @@ const jourLong = (j: string) => `${nomJour(j)} ${dateCourte(j)}`;
     {/* 09/12/2026 (tests par personas) : « Gratuit » veut dire gratuit selon la source ; une sortie sans prix connu n'est
         ni gratuite ni payante, elle est seulement mise de côté par le filtre. */}
     <p class="ag-note" id="note-gratuit" data-note-gratuit hidden={!p.gratuit}>Gratuit selon l'organisateur. Les sorties sans prix connu sont mises de côté, sans être forcément payantes.</p>
+    {apresAccueil && !gererAbo && <InscriptionJeudi titre="C'est prêt. Recevoir ce programme chaque jeudi ?" id="ij-accueil" />}
   </header>
 
   <main class="ag-corps">
@@ -112,6 +119,7 @@ const jourLong = (j: string) => `${nomJour(j)} ${dateCourte(j)}`;
         </section>
       ))}
     </div>
+    {!apresAccueil && <InscriptionJeudi abonne={gererAbo} />}
 
     {enCeMoment.length > 0 && <section class="ag-continu" aria-labelledby="continu" id="continu">
       <h2 id="continu-t">En ce moment</h2>

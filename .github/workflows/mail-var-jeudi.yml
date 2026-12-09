@@ -1,0 +1,49 @@
+# Mail du jeudi du Var (09/12/2026 ; choix dans ETAT-DE-L-ART.md, « Mail du jeudi du Var »). Aux abonnés confirmés de
+# l'espace var (app.abonnes, migration 052), sans compte. Rôle role_envoi, espace var seulement : il ne lit ni les comptes
+# ni les profils des chercheurs (règles par ligne), et la tâche des chercheurs (mail-semaine.yml) ne lit pas cette liste.
+# Déclenchée le jeudi à 6 h et 10 h UTC par Vercel Cron (/api/cron/mail-var-jeudi) ; les créneaux GitHub ci-dessous restent
+# en secours (jeudi 6 h 20 et 10 h 20, vendredi 6 h 20 pour un jeudi sauté). Un seul mail par abonné et par semaine : la
+# semaine est réservée avant l'envoi (app.envois_abonnes) ; un passage hors du jeudi et du vendredi ne fait rien.
+# Sans la migration 052, le script s'arrête sans rien envoyer ; sans instantané frais du Var, il s'arrête en rouge.
+name: mail-var-jeudi
+on:
+  schedule: [{ cron: '20 6,10 * * 4' }, { cron: '20 6 * * 5' }]
+  workflow_dispatch:
+concurrency: { group: mail-var-jeudi, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  envoi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ESPACE: var
+      ROLE_ENVOI_MDP: ${{ secrets.ROLE_ENVOI_MDP }}
+      DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+      DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+      GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+      GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+      GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+      # Envoi par Mailjet depuis var@auxaguets.org (src/lib/mail.ts, expediteur() avec ESPACE=var) ; Gmail en secours sans ces clés.
+      MJ_APIKEY_PUBLIC: ${{ secrets.MJ_APIKEY_PUBLIC }}
+      MJ_APIKEY_PRIVATE: ${{ secrets.MJ_APIKEY_PRIVATE }}
+      MAIL_EXPEDITEUR: ${{ secrets.MAIL_EXPEDITEUR }}
+      # Liens signés de gestion et de désinscription en un clic (sans lui, aucun mail ne part).
+      DESABO_SECRET: ${{ secrets.DESABO_SECRET }}
+      # Plafond de sécurité : mails au plus par passage (le reste part au passage suivant de la même semaine).
+      VAR_MAX_ENVOIS: '300'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Réveil de la base (collecte/reveil-base.mjs)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+        run: node collecte/reveil-base.mjs
+      # Sorties du Var lues dans l'instantané du Blob (le même que le site) : aucune lecture des événements dans Neon.
+      - name: Instantané du Var
+        env:
+          INSTANTANE_TELECHARGER: '1'
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: node collecte/instantane-telecharger.mjs
+      - run: npx tsx envoi/var-jeudi.ts

@@ -1,0 +1,52 @@
+---
+// Confirmation de l'inscription au mail du jeudi (09/12/2026, double confirmation). Le lien du mail (signé, 7 jours) ouvre
+// une page avec un bouton : l'ouverture seule ne confirme pas (les antivirus et Outlook ouvrent les liens d'avance).
+// Après confirmation, ce navigateur garde un cookie signé (aa_var_abo) : ses réglages suivront dans le mail.
+import CoqueVar from '../../components/var/CoqueVar.astro';
+import { lireLien, lienGerer, valeurCookie, COOKIE_ABO } from '../../lib/var-abonnes';
+import { confirmer, Indisponible } from '../../lib/var-abonnes-site';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+
+const id = lireLien(Astro.url, 'confirmer');
+let etat: 'question' | 'fait' | 'expire' | 'invalide' | 'bientot' | 'erreur' = id ? 'question' : 'invalide';
+if (!id) Astro.response.status = 400;
+if (id && Astro.request.method === 'POST') {
+  try {
+    const s = await confirmer(id);
+    etat = s === 'confirme' ? 'fait' : s === 'expire' ? 'expire' : 'invalide';
+    const v = etat === 'fait' ? valeurCookie(id) : null;
+    if (v) Astro.cookies.set(COOKIE_ABO, v, { path: '/', maxAge: 60 * 60 * 24 * 400, sameSite: 'lax', httpOnly: true, secure: Astro.url.protocol === 'https:' });
+  } catch (e) {
+    etat = e instanceof Indisponible ? 'bientot' : 'erreur';
+    if (etat === 'erreur') console.error('[abonnement] confirmation impossible :', (e as Error).message);
+  }
+}
+const gerer = id ? lienGerer('', id) : null;
+---
+<CoqueVar titre="Aux aguets Var, confirmer le mail du jeudi" classe="ab">
+  <main class="ab-corps">
+    <h1>Le mail du jeudi</h1>
+    {etat === 'question' && <form method="post" class="ab-form">
+      <p>Pour recevoir chaque jeudi le programme du week-end, confirmez votre inscription.</p>
+      <button class="bouton-var plein" type="submit">Je confirme</button>
+    </form>}
+    {etat === 'fait' && <div class="ab-fait" role="status">
+      <p><strong>C'est confirmé.</strong> Le premier mail arrivera jeudi matin.</p>
+      <p>Il suit les réglages de ce navigateur : changez-les quand vous voulez, le mail suivra.</p>
+      <p><a class="lien-var" href="/">Voir les sorties</a> &nbsp; {gerer && <a class="lien-var" href={gerer}>Gérer mon abonnement</a>}</p>
+    </div>}
+    {etat === 'expire' && <p class="ab-erreur" role="alert">Ce lien a plus de 7 jours, ou l'inscription a été arrêtée. <a class="lien-var" href="/abonnement">Recommencer l'inscription</a></p>}
+    {etat === 'invalide' && <p class="ab-erreur" role="alert">Ce lien n'est pas valable. Copiez-le en entier depuis le mail, ou <a class="lien-var" href="/abonnement">recommencez l'inscription</a>.</p>}
+    {etat === 'bientot' && <p class="ab-erreur" role="alert">Le mail du jeudi ouvre très bientôt. Revenez dans quelques jours.</p>}
+    {etat === 'erreur' && <p class="ab-erreur" role="alert">La confirmation n'a pas pu se faire pour l'instant. Réessayez dans quelques minutes.</p>}
+  </main>
+  <style is:global>
+    .ab-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
+    .ab-corps h1 { font-size: clamp(2.25rem, 8vw, 3rem); line-height: 1.05; }
+    .ab-form { margin-top: var(--e-4); display: grid; gap: var(--e-4); justify-items: start; }
+    .ab-fait { margin-top: var(--e-4); padding: var(--e-4); background: var(--pin-clair); box-shadow: inset 4px 0 0 var(--pin); display: grid; gap: var(--e-3); }
+    .ab-erreur { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); background: var(--corail-clair); box-shadow: inset 4px 0 0 var(--corail); font-weight: 600; }
+  </style>
+</CoqueVar>
