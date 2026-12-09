@@ -38,7 +38,39 @@ export type Entete = {
    *  evenements, [titre, résumé, mots-clés, étiquettes normalisés, noms propres] ; table des traductions ; version et
    *  empreinte du code qui l'a calculée. Absente d'un instantané plus ancien : le tri calcule tout à la volée. */
   pre?: { version: number; code: string; n: number; champs: [string, string, string[], string, string[]][]; traductions: [string, string][] };
+  /** Champs propres aux sorties d'un espace grand public (V4, 09/12/2026 ; colonnes de la migration 051) : par sortie,
+   *  dans l'ordre de evenements, [trajet en minutes depuis le centre de l'espace, producteur de la fiche, date de mise à
+   *  jour chez la source, familles, enfants, moment, week-end]. Absent chez les chercheurs (et d'un instantané plus ancien du
+   *  Var) : rien ne change pour eux. Le producteur et la date sont ceux que la Licence Ouverte Etalab demande d'afficher. */
+  sorties?: LigneSortie[];
 };
+export type LigneSortie = [number | null, string, string | null, string[], boolean | null, string, boolean | null];
+export type Sortie = { trajet_min: number | null; producteur: string; source_maj: string | null; familles: string[];
+  enfants: boolean | null; moment: string; week_end: boolean | null };
+/** Les champs de sortie d'un instantané, par identifiant (vide chez les chercheurs). */
+export function sortiesDe(inst: Pick<Entete, 'evenements' | 'sorties'> | null): Map<string, Sortie> {
+  const m = new Map<string, Sortie>();
+  if (!inst?.sorties) return m;
+  inst.sorties.forEach((l, i) => {
+    const e = inst.evenements[i];
+    if (!e) return;
+    m.set(e.id, { trajet_min: l[0], producteur: l[1], source_maj: l[2], familles: l[3], enfants: l[4], moment: l[5], week_end: l[6] });
+  });
+  return m;
+}
+/** Lit les champs de sortie des événements d'un espace grand public, dans l'ordre donné. Chez les chercheurs : undefined,
+ *  sans aucune requête (l'instantané des chercheurs garde exactement son contenu d'avant). */
+export async function chargerSorties(c: { query: (q: string, v: unknown[]) => Promise<{ rows: any[] }> }, espace: string, ids: string[]): Promise<LigneSortie[] | undefined> {
+  if (espace === 'chercheurs' || !ids.length) return undefined;
+  const r = await c.query(`select id, trajet_min, producteur, to_char(source_maj, 'YYYY-MM-DD') source_maj, familles, enfants, moment, week_end
+    from evenements where espace = $1 and id = any($2)`, [espace, ids]);
+  const parId = new Map(r.rows.map(x => [x.id as string, x]));
+  return ids.map(id => {
+    const x = parId.get(id);
+    return x ? [x.trajet_min == null ? null : Number(x.trajet_min), x.producteur ?? '', x.source_maj ?? null, x.familles ?? [], x.enfants ?? null, x.moment ?? '', x.week_end ?? null]
+      : [null, '', null, [], null, '', null];
+  });
+}
 export type Instantane = Entete & { vecteurs: Map<string, Int8Array> };
 
 export function encoder(e: Omit<Entete, 'version' | 'dim' | 'ids_vecteurs'>, vecteurs: Map<string, Int8Array>): Buffer {

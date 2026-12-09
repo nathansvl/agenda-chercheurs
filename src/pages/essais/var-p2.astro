@@ -1,0 +1,101 @@
+---
+// P2 « Le tableau de bord » (V4, 09/12/2026). Parti pris : tous les réglages visibles d'un coup, chacun en boutons à un
+// toucher (jamais de menu déroulant), et la liste qui se met à jour à côté (ordinateur) ou juste dessous (téléphone).
+// Pour qui veut tout voir et ajuster. Les âges sont demandés pour la suite mais ne filtrent pas encore (la donnée
+// source ne dit que « pour les enfants »). Essai : rien n'est enregistré.
+import EssaiVar from '../../components/var/EssaiVar.astro';
+import ApercuProfil from '../../components/var/ApercuProfil.astro';
+import { sortiesVar, familles } from '../../lib/var-sorties';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+const { genereLe } = sortiesVar(14);
+const fams = familles().filter(f => f.code !== 'enfants');
+const JOURS: [number, string][] = [[1, 'lun.'], [2, 'mar.'], [3, 'mer.'], [4, 'jeu.'], [5, 'ven.'], [6, 'sam.'], [0, 'dim.']];
+---
+<EssaiVar titre="Aux aguets Var, mes réglages" code="P2" classe="p2" genereLe={genereLe}>
+  <div class="p2-page">
+    <aside class="p2-reglages" aria-label="Mes réglages">
+      <p class="p2-marque">Aux aguets Var</p>
+      <h1>Mes réglages</h1>
+      <fieldset><legend>Qui vient</legend>
+        <div class="p2-boutons">
+          <button type="button" class="bouton-var" aria-pressed="true" data-qui="adultes">Adultes</button>
+          <button type="button" class="bouton-var" aria-pressed="false" data-qui="enfants">Avec des enfants</button>
+        </div>
+        <div class="p2-ages" hidden>
+          <p class="p2-aide">Âge des enfants</p>
+          <div class="p2-boutons serres">
+            {['0-3 ans', '4-7 ans', '8-12 ans', 'Ados'].map(a => <button type="button" class="bouton-var" aria-pressed="false" data-age>{a}</button>)}
+          </div>
+        </div>
+      </fieldset>
+      <fieldset><legend>Temps de route depuis Hyères</legend>
+        <div class="p2-boutons segments">
+          {[[20, '20 min'], [35, '35 min'], [45, '45 min'], [60, '1 h']].map(([v, t]) => <button type="button" class="bouton-var" aria-pressed={v === 60 ? 'true' : 'false'} data-trajet={v}>{t}</button>)}
+        </div>
+      </fieldset>
+      <fieldset><legend>Jours</legend>
+        <div class="p2-boutons jours">
+          {JOURS.map(([v, t]) => <button type="button" class="bouton-var" aria-pressed="false" data-jour={v}>{t}</button>)}
+        </div>
+        <p class="p2-aide">Aucun jour choisi : tous les jours.</p>
+      </fieldset>
+      <fieldset><legend>Envies</legend>
+        <div class="p2-boutons">
+          {fams.map(f => <button type="button" class="bouton-var" aria-pressed="false" data-fam={f.code}>{f.nom}</button>)}
+        </div>
+      </fieldset>
+      <fieldset><legend>Prix</legend>
+        <div class="p2-boutons">
+          <button type="button" class="bouton-var" aria-pressed="false" data-gratuit>Gratuit seulement</button>
+        </div>
+      </fieldset>
+    </aside>
+    <main class="p2-liste"><ApercuProfil limite={10} /></main>
+  </div>
+  <script is:inline>
+    const p = { enfants: false, trajet: 60, jours: [], gratuit: false, familles: [] };
+    const presse = (b, v) => b.setAttribute('aria-pressed', String(v));
+    const maj = () => window.appliquerProfil(p);
+    document.querySelectorAll('[data-qui]').forEach((b) => b.addEventListener('click', () => {
+      p.enfants = b.dataset.qui === 'enfants';
+      document.querySelectorAll('[data-qui]').forEach((x) => presse(x, x === b));
+      document.querySelector('.p2-ages').hidden = !p.enfants; maj();
+    }));
+    document.querySelectorAll('[data-age]').forEach((b) => b.addEventListener('click', () => presse(b, b.getAttribute('aria-pressed') !== 'true')));
+    document.querySelectorAll('[data-trajet]').forEach((b) => b.addEventListener('click', () => {
+      p.trajet = Number(b.dataset.trajet); document.querySelectorAll('[data-trajet]').forEach((x) => presse(x, x === b)); maj();
+    }));
+    document.querySelectorAll('[data-jour]').forEach((b) => b.addEventListener('click', () => {
+      const j = Number(b.dataset.jour); const i = p.jours.indexOf(j);
+      if (i >= 0) p.jours.splice(i, 1); else p.jours.push(j); presse(b, i < 0); maj();
+    }));
+    document.querySelectorAll('[data-fam]').forEach((b) => b.addEventListener('click', () => {
+      const f = b.dataset.fam; const i = p.familles.indexOf(f);
+      if (i >= 0) p.familles.splice(i, 1); else p.familles.push(f); presse(b, i < 0); maj();
+    }));
+    document.querySelector('[data-gratuit]').addEventListener('click', (e) => { p.gratuit = !p.gratuit; presse(e.currentTarget, p.gratuit); maj(); });
+    maj();
+  </script>
+  <style is:global>
+    .p2-page { max-width: 1280px; margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
+    .p2-marque { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mer); font-size: 1rem; margin-bottom: var(--e-2); }
+    .p2-reglages h1 { font-size: 2.25rem; margin-bottom: var(--e-4); }
+    .p2-reglages fieldset { border: 0; margin: 0; padding: var(--e-4) 0; border-top: 1px solid var(--filet-fort); }
+    .p2-reglages legend { font-weight: 700; font-size: 1.125rem; padding: 0; margin-bottom: var(--e-3); float: left; width: 100%; }
+    .p2-boutons { clear: both; display: flex; flex-wrap: wrap; gap: var(--e-2); }
+    .p2-boutons .bouton-var { font-weight: 600; padding: 8px 14px; border-width: 1.5px; }
+    .p2-boutons.segments, .p2-boutons.jours { display: grid; gap: 0; }
+    .p2-boutons.segments { grid-template-columns: repeat(4, 1fr); }
+    .p2-boutons.jours { grid-template-columns: repeat(7, 1fr); }
+    .p2-boutons.segments .bouton-var, .p2-boutons.jours .bouton-var { padding-inline: 0; margin-left: -1.5px; }
+    .p2-ages { margin-top: var(--e-3); }
+    .p2-aide { clear: both; font-size: .9375rem; color: var(--doux); margin-top: var(--e-2); }
+    .p2-ages .p2-aide { margin: 0 0 var(--e-2); }
+    .p2-liste { margin-top: var(--e-6); }
+    @media (min-width: 960px) {
+      .p2-page { display: grid; grid-template-columns: 420px 1fr; gap: var(--e-7); padding: var(--e-7) var(--e-6) 0; align-items: start; }
+      .p2-reglages { position: sticky; top: var(--e-5); }
+      .p2-liste { margin-top: 0; }
+    }
+  </style>
+</EssaiVar>

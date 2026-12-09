@@ -1,0 +1,97 @@
+---
+// A3 « Par cercles autour d'Hyères » (V4, 09/12/2026). Parti pris : la distance d'abord. Trois cercles (tout près,
+// une demi-heure, jusqu'à une heure), et dans chaque cercle les villes, chacune avec ses sorties des 7 prochains jours.
+// Pour qui raisonne en « on ne fait pas plus d'une demi-heure de route avec les petits ». Une ville s'ouvre d'un toucher.
+import EssaiVar from '../../components/var/EssaiVar.astro';
+import CarteSortie from '../../components/var/CarteSortie.astro';
+import { sortiesVar, ajouter, dateCourte } from '../../lib/var-sorties';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+const { liste, jour, genereLe } = sortiesVar(7);
+const fin = ajouter(jour, 7);
+const datees = liste.filter(s => !s.continu);
+const CERCLES = [
+  { code: 'pres', nom: 'Tout près', dit: 'Hyères, Carqueiranne, La Crau, La Garde, Le Pradet, La Londe', max: 20 },
+  { code: 'demi', nom: 'Une demi-heure', dit: 'Toulon, Bormes, La Seyne, Six-Fours, Le Lavandou, Sanary', max: 35 },
+  { code: 'heure', nom: "Jusqu'à une heure", dit: 'Bandol, Saint-Tropez, La Ciotat, Cassis, Aubagne', max: 60 },
+];
+const cercles = CERCLES.map((c, i) => {
+  const min = i ? CERCLES[i - 1].max : -1;
+  const dans = datees.filter(s => s.trajet != null && s.trajet > min && s.trajet <= c.max);
+  const villes = new Map<string, typeof dans>();
+  for (const s of dans) { const v = s.ville || 'Lieu à préciser'; villes.set(v, [...(villes.get(v) ?? []), s]); }
+  const vs = [...villes.entries()].map(([v, l]) => ({ v, l, t: Math.min(...l.map(s => s.trajet ?? 99)), enfants: l.filter(s => s.enfants).length, gratuit: l.filter(s => s.gratuit).length }))
+    .sort((a, b) => a.t - b.t || b.l.length - a.l.length);
+  return { ...c, n: dans.length, villes: vs };
+});
+---
+<EssaiVar titre="Aux aguets Var, autour d'Hyères" code="A3" classe="a3" genereLe={genereLe}>
+  <header class="a3-tete">
+    <p class="a3-marque">Aux aguets Var</p>
+    <h1>Jusqu'où<br> êtes-vous prêts à aller&#8239;?</h1>
+    <p class="a3-chapeau">Les sorties des 7 prochains jours, du {dateCourte(jour)} au {dateCourte(fin)}, rangées par temps de route depuis Hyères.</p>
+    <nav class="a3-saut" aria-label="Aller à un cercle">
+      {cercles.map(c => <a class="bouton-var" href={`#${c.code}`}>{c.nom} <span>{c.n}</span></a>)}
+    </nav>
+  </header>
+  <main class="a3-corps">
+    {cercles.map((c, i) => (
+      <section id={c.code} class={`a3-cercle c${i + 1}`} aria-labelledby={`t-${c.code}`}>
+        <div class="a3-entete">
+          <p class="a3-rang" aria-hidden="true">{i + 1}</p>
+          <div>
+            <h2 id={`t-${c.code}`}>{c.nom}</h2>
+            <p class="a3-dit">{c.dit}. <strong>{c.n} sorties.</strong></p>
+          </div>
+        </div>
+        <div class="a3-villes">
+          {c.villes.map((v, k) => (
+            <details class="a3-ville" open={i === 0 && k < 2}>
+              <summary>
+                <span class="a3-vnom">{v.v}</span>
+                <span class="a3-vt">{/^hy[eè]res$/i.test(v.v) ? 'sur place' : `${v.t} min`}</span>
+                <span class="a3-vn">{v.l.length} sortie{v.l.length > 1 ? 's' : ''}{v.enfants ? `, dont ${v.enfants} avec les enfants` : ''}</span>
+              </summary>
+              <div class="a3-liste">{v.l.map(s => <CarteSortie s={s} titreNiveau="h3" />)}</div>
+            </details>
+          ))}
+        </div>
+      </section>
+    ))}
+  </main>
+  <style is:global>
+    .a3-tete { max-width: 1120px; margin: 0 auto; padding: var(--e-5) var(--e-4); }
+    .a3-marque { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mer); font-size: 1rem; margin-bottom: var(--e-3); }
+    .a3-tete h1 { font-size: clamp(2rem, 8vw, 3.5rem); line-height: 1.05; }
+    .a3-chapeau { margin-top: var(--e-3); color: var(--doux); max-width: 36em; }
+    .a3-saut { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-5); }
+    .a3-saut span { margin-left: var(--e-5); color: var(--mer); }
+    .a3-corps { max-width: 1120px; margin: 0 auto; padding: 0 var(--e-4); display: grid; gap: var(--e-7); }
+    .a3-entete { display: flex; gap: var(--e-7); align-items: center; padding: var(--e-5); color: var(--encre); }
+    .a3-cercle.c1 .a3-entete { background: var(--mer); color: var(--sur-couleur); }
+    .a3-cercle.c2 .a3-entete { background: var(--mer-clair); }
+    .a3-cercle.c3 .a3-entete { border: 2px solid var(--mer); }
+    .a3-rang { font-size: 2.5rem; font-weight: 700; line-height: 1; }
+    .a3-entete h2 { font-size: 1.75rem; }
+    .a3-dit { font-size: 1rem; }
+    .a3-villes { display: grid; }
+    .a3-ville { border-bottom: 1px solid var(--filet-fort); }
+    .a3-ville summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; column-gap: var(--e-3); padding: var(--e-4) 0; min-height: 48px; }
+    .a3-ville summary::-webkit-details-marker { display: none; }
+    .a3-vnom { font-size: 1.375rem; font-weight: 700; }
+    .a3-vnom::before { content: "+"; display: inline-block; width: 1.25em; color: var(--mer); }
+    .a3-ville[open] .a3-vnom::before { content: "\2212"; }
+    .a3-vt { font-weight: 700; color: var(--mer); align-self: center; }
+    .a3-vn { grid-column: 1 / -1; color: var(--doux); font-size: 1rem; padding-left: 1.5rem; }
+    .a3-liste { padding: 0 0 var(--e-4) 1.5rem; display: grid; }
+    .a3-liste .sortie { padding: var(--e-3) 0; border-top: 1px solid var(--filet); display: grid; gap: var(--e-1); }
+    .s-quand { font-weight: 700; color: var(--corail); font-size: 1rem; }
+    .s-titre { font-size: 1.1875rem; line-height: 1.25; }
+    .s-titre a { text-decoration: none; } .s-titre a:hover { text-decoration: underline; }
+    .a3-liste .s-ou { display: none; }
+    .s-marques { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+    @media (min-width: 900px) {
+      .a3-tete { padding: var(--e-7) var(--e-6) var(--e-5); } .a3-corps { padding: 0 var(--e-6); }
+      .a3-villes { grid-template-columns: 1fr 1fr; column-gap: var(--e-6); align-items: start; }
+    }
+  </style>
+</EssaiVar>

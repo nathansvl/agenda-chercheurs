@@ -1,0 +1,51 @@
+---
+// Aperçu commun des variantes de profil P1 à P3 (V4, 09/12/2026) : les sorties des 14 prochains jours, filtrées dans le
+// navigateur par window.appliquerProfil(profil). Rien n'est enregistré (essai). Profil :
+// { enfants: bool, trajet: minutes, jours: [0..6] (vide = tous), gratuit: bool, familles: [codes] (vide = toutes) }.
+// Les âges des enfants ne sont pas dans les données (seulement « avec les enfants ») : ils ne filtrent pas encore.
+import CarteSortie from './CarteSortie.astro';
+import { sortiesVar } from '../../lib/var-sorties';
+interface Props { limite?: number }
+const { limite = 8 } = Astro.props;
+const { liste } = sortiesVar(14);
+const datees = liste.filter(s => !s.continu);
+---
+<section class="apercu" aria-live="polite">
+  <p class="apercu-n"><strong data-n>{datees.length}</strong> <span data-mot>sorties</span> pour vous dans les 14 prochains jours</p>
+  <div class="apercu-liste">{datees.map(s => <CarteSortie s={s} />)}</div>
+  <p class="apercu-vide" hidden>Aucune sortie avec ces réglages. Élargissez la distance ou les jours.</p>
+</section>
+<script is:inline define:vars={{ limite }}>
+  window.appliquerProfil = (p) => {
+    const cartes = [...document.querySelectorAll('.apercu .sortie')];
+    let n = 0;
+    for (const c of cartes) {
+      const jours = (c.dataset.jours || '').split(' ').filter(Boolean).map((j) => new Date(j + 'T12:00:00Z').getUTCDay());
+      const fam = (c.dataset.fam || '').split(' ');
+      const t = c.dataset.trajet === '' ? 999 : Number(c.dataset.trajet);
+      const ok = (!p.enfants || c.dataset.enfants === '1') && (!p.gratuit || c.dataset.gratuit === '1') && t <= (p.trajet || 60)
+        && (!p.jours || !p.jours.length || jours.some((j) => p.jours.includes(j)))
+        && (!p.familles || !p.familles.length || fam.some((f) => p.familles.includes(f)));
+      c.hidden = !ok || n >= limite;
+      if (ok) n++;
+    }
+    const el = document.querySelector('.apercu [data-n]'); if (el) el.textContent = String(n);
+    const mot = document.querySelector('.apercu [data-mot]'); if (mot) mot.textContent = n > 1 ? 'sorties' : 'sortie';
+    const vide = document.querySelector('.apercu-vide'); if (vide) vide.hidden = n > 0;
+    return n;
+  };
+</script>
+<style is:global>
+  .apercu-n { font-size: 1.25rem; padding-bottom: var(--e-3); border-bottom: 4px solid var(--soleil); }
+  .apercu-n strong { font-size: 2rem; }
+  .apercu-liste .sortie { padding: var(--e-4) 0; border-bottom: 1px solid var(--filet); display: grid; gap: var(--e-1); }
+  .apercu-liste .sortie[hidden] { display: none; }
+  .apercu .s-quand { font-weight: 700; color: var(--corail); font-size: 1rem; }
+  .apercu .s-quand::first-letter { text-transform: uppercase; }
+  .apercu .s-titre { font-size: 1.1875rem; line-height: 1.25; }
+  .apercu .s-titre a { text-decoration: none; }
+  .apercu .s-ou { display: flex; flex-wrap: wrap; column-gap: var(--e-5); font-weight: 600; }
+  .apercu .s-trajet { color: var(--mer); }
+  .apercu .s-marques { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+  .apercu-vide { padding: var(--e-5) 0; font-weight: 600; }
+</style>
