@@ -7,12 +7,21 @@
 // polices système ; mode sombre pour Apple Mail et Outlook (classes m-* du mail des chercheurs, plus m-surl).
 import { type SortieVue, sortiesVar, duJour, weekEnd, dateLongue, dateCourte, quandDit, prixDit, sourceDit, trajetDit, trajetLong, h, familles } from './var-sorties';
 import { logo, CSS_SOMBRE } from '../../envoi/gabarit-semaine';
+import { urlPictoMail, type TeinteMail } from '../../envoi/pictos-mail-liste';
+import type { NomPicto } from './pictos';
 
 const C = { papier: '#ffffff', encre: '#151515', doux: '#5f5f5c', filet: '#e2e2df', surligneur: '#f3e7a4',
   // Noms des premières variantes, ramenés à la palette DA6 (une seule couleur vive : le surligneur)
   mer: '#151515', merClair: '#f3e7a4', soleil: '#151515', soleilClair: '#f3e7a4', pin: '#151515', pinClair: '#f3e7a4', corail: '#151515' };
 const POLICE = "'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const SITE = 'https://var.auxaguets.org';
+/** Picto J1 en PNG 2x (envoi/pictos-mail.ts --var) : une image pour le clair, une pour le sombre d'Apple Mail et d'Outlook
+ *  (classes m-ico-j et m-ico-n du mail des chercheurs). Décoratif : alt vide, le texte voisin dit la fonction. */
+const icoMail = (nom: NomPicto, px = 16, jour: TeinteMail = 'gris', nuit: TeinteMail = 'gris-clair') => {
+  const st = `width:${px}px;height:${px}px;border:0;vertical-align:-2px;margin-right:6px;`;
+  return `<img src="${urlPictoMail(SITE, nom, jour)}" width="${px}" height="${px}" alt="" class="m-ico-j" style="display:inline-block;${st}">`
+    + `<!--[if !mso]><!--><img src="${urlPictoMail(SITE, nom, nuit)}" width="${px}" height="${px}" alt="" class="m-ico-n" style="display:none;${st}"><!--<![endif]-->`;
+};
 const SOMBRE = CSS_SOMBRE.replace(/}}$/, '}.m-surl{background:#4a4218!important}.m-surl,.m-surl a{color:#ffffff!important}.m-btn{background:#f0f0ec!important}.m-gris-surl{color:#c8c8c2!important}}');
 
 function cadre(titre: string, preheader: string, corps: string) {
@@ -27,7 +36,7 @@ ${corps}
 <tr><td class="m-gris m-filet-fort" style="padding:24px 0 8px;border-top:2px solid ${C.encre};font-size:14px;line-height:1.5;color:${C.doux};">
 Aux aguets Var, les sorties à moins d'une heure d'Hyères, chaque jeudi.<br>
 Données des offices de tourisme, des villes et de DATAtourisme, sous Licence Ouverte Etalab 2.0 ; chaque sortie cite sa source.<br>
-<a href="${SITE}/reglages" class="m-ink" style="color:${C.encre};display:inline-block;padding:10px 0;">Changer mes réglages</a> &nbsp; <a href="${SITE}/desinscription" class="m-ink" style="color:${C.encre};display:inline-block;padding:10px 0;">Ne plus recevoir ce mail</a>
+<a href="${SITE}/reglages" class="m-ink" style="color:${C.encre};display:inline-block;padding:10px 0;">${icoMail('reglages')}Changer mes réglages</a> &nbsp; <a href="${SITE}/desinscription" class="m-ink" style="color:${C.encre};display:inline-block;padding:10px 0;">Ne plus recevoir ce mail</a>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -124,4 +133,4 @@ ${b.l.map(s => `<tr><td style="padding:12px 0;border-bottom:1px solid ${C.filet}
   return cadre('Ce week-end autour d’Hyères', phare ? phare.titre : '', corps);
 }
 // Repris par le mail retenu (src/lib/var-mail-semaine.ts, 09/12/2026).
-export { cadre, marques, C, SITE, POLICE };
+export { cadre, marques, C, SITE, POLICE, icoMail };

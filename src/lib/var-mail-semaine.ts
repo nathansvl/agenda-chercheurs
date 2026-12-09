@@ -9,7 +9,7 @@ import type { ProfilVar } from './var-profil';
 import { interetsDits } from './var-profil';
 import { type SortieVue, sortiesVar, duJour, weekEnd, ajouter, nomJour, dateLongue, dateCourte, quandDit, sourceDit, trajetLong, trajetCourt, teinteType, TEINTE_HEX, h, pratique, lienPageDit, resumeSansPhrase } from './var-sorties';
 import { classer, aDesInterets, type Score } from './var-pertinence';
-import { cadre, C, SITE, POLICE } from './var-mail';
+import { cadre, C, SITE, POLICE, icoMail } from './var-mail';
 
 type Rangee = SortieVue & { score: Score };
 /** Les sorties qui passent les filtres d'un toucher du profil (le jour se règle à part). Aucun filtre de trajet. */
@@ -51,7 +51,9 @@ export function mailSemaine(p: ProfilVar, o: OptionsMail = {}) {
   const { d, sam, dim, samL, dimL, tout, phare, semaineJours, enSemaine, trie } = contenuSemaine(p);
   const nomDepart = d.genre === 'l' ? `${d.nom} (${d.commune})` : d.nom;
   const etiquette = (s: SortieVue) => s.typeNom ? ` <span style="display:inline-block;padding:2px 8px;background:${TEINTE_HEX[teinteType(s.type)]};color:#ffffff;font-size:16px;line-height:22px;font-weight:700;">${h(s.typeNom)}</span>` : '';
-  const ou = (s: SortieVue) => { const t = trajetCourt(s, d); return `${h(s.ville || s.lieu)}${t ? ` <span class="m-gris" style="color:${C.doux};">&nbsp;${h(t)}</span>` : ''}${etiquette(s)}`; };
+  // Picto de la fonction devant chaque information : épingle et ville, voiture (ou maison) et temps de route.
+  const picTrajet = (t: string) => icoMail(t.startsWith('à') ? 'voiture' : 'depart');
+  const ou = (s: SortieVue) => { const t = trajetCourt(s, d); return `${icoMail('trajet')}${h(s.ville || s.lieu)}${t ? ` <span class="m-gris" style="color:${C.doux};white-space:nowrap;">&nbsp; ${picTrajet(t)}${h(t)}</span>` : ''}${etiquette(s)}`; };
   const jourDe = (s: SortieVue) => s.jours.includes(sam) ? sam : dim;
   const jourSemaineDe = (s: SortieVue) => semaineJours.find(j => s.jours.includes(j)) ?? s.jours[0];
   const MAX = 8;
@@ -82,7 +84,7 @@ export function mailSemaine(p: ProfilVar, o: OptionsMail = {}) {
     if (!u.length) return '';
     const nom = nomJour(j).replace(/^./, x => x.toUpperCase());
     return `${affiche(String(Number(j.slice(8))), nom, `${dateLongue(j).split(' ').pop()}, ${reste.length} ${reste.length > 1 ? 'sorties' : 'sortie'}`)}
-${u.map(s => ligne(s, h(s.heure || ''))).join('')}
+${u.map(s => ligne(s, s.heure ? `${icoMail('heure')}<br>${h(s.heure)}` : '')).join('')}
 ${reste.length > u.length ? `<tr><td style="padding:16px 0 0;font-size:18px;"><a href="${SITE}/" class="m-ink" style="color:${C.encre};font-weight:700;">Voir les ${reste.length - u.length} autres sorties du ${h(nomJour(j))}</a></td></tr>` : ''}`;
   };
   const titre = `Le week-end du ${dateCourte(sam)}`;
@@ -93,7 +95,7 @@ ${reste.length > u.length ? `<tr><td style="padding:16px 0 0;font-size:18px;"><a
 ${phare ? `<tr><td class="m-surl" style="padding:24px;background:${C.surligneur};color:${C.encre};">
 <p style="margin:0;font-size:16px;font-weight:700;">${trie && phare.score.p > 0 ? 'Votre coup de cœur' : 'Notre coup de cœur'}</p>
 <p style="margin:8px 0 0;">${titreLien(phare, 28)}</p>${phrase(phare, 'm-gris-surl')}
-<p style="margin:8px 0 0;font-size:18px;line-height:1.5;font-weight:600;">${h(quandDit(phare, jourDe(phare)).replace(/^./, x => x.toUpperCase()))}, ${h(phare.ville || phare.lieu)}${trajetCourt(phare, d) ? ` ${h(trajetCourt(phare, d))}` : ''}${etiquette(phare)}</p>${prat(phare)}
+<p style="margin:8px 0 0;font-size:18px;line-height:1.5;font-weight:600;">${h(quandDit(phare, jourDe(phare)).replace(/^./, x => x.toUpperCase()))}<br>${icoMail('trajet', 16, 'encre', 'clair')}${h(phare.ville || phare.lieu)}${trajetCourt(phare, d) ? ` &nbsp;${icoMail(trajetCourt(phare, d).startsWith('à') ? 'voiture' : 'depart', 16, 'encre', 'clair')}${h(trajetCourt(phare, d))}` : ''}${etiquette(phare)}</p>${prat(phare)}
 ${phare.score.pourquoi.length ? `<p style="margin:8px 0 0;font-size:18px;line-height:1.5;font-weight:700;">Pourquoi pour vous : ${h(phare.score.pourquoi.slice(0, 3).join(', '))}</p>` : ''}${resumeSansPhrase(phare) ? `<p style="margin:8px 0 0;font-size:18px;line-height:1.5;">${h(resumeSansPhrase(phare))}</p>` : ''}${phare.enfants ? `<p style="margin:8px 0 0;font-size:16px;font-weight:700;">Avec les enfants</p>` : ''}
 <p style="margin:8px 0 0;font-size:16px;line-height:1.4;">${h(sourceDit(phare))}</p></td></tr>` : ''}
 ${jour(sam, samL)}${jour(dim, dimL)}

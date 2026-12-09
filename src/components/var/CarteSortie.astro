@@ -9,6 +9,7 @@
 // la fiche). La source n'est plus sur la ligne repliée (diagnostic D7), ni la flèche ↗ (D9), ni le carré « + » (D3).
 // Sans JavaScript, le volet reste ouvert (il n'est caché que par le script) : rien n'est perdu.
 // Les attributs data-* servent aux filtres et au rangement par temps de route du navigateur.
+import Picto from './Picto.astro';
 import { type SortieVue, quandDit, sourceDit, trajetCourt, teinteType, pratique, lienPageDit, resumeSansPhrase } from '../../lib/var-sorties';
 import type { Depart } from '../../lib/var-trajets';
 interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[]; quand?: string }
@@ -34,13 +35,13 @@ const resume = resumeSansPhrase(s);
 <article class="sortie" data-fam={s.familles.join(' ')} data-enfants={s.enfants ? '1' : '0'} data-gratuit={s.gratuit === true ? '1' : '0'}
   data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment} data-pertinent={pourquoi.length ? '1' : '0'} data-themes={s.themes.join(' ')}>
   <div class="s-ligne">
-    <p class="s-heure">{s.heure}</p>
+    <p class="s-heure">{s.heure && <><Picto nom="heure" /><span class="sr">À </span>{s.heure}</>}</p>
     <div class="s-corps">
       {quand && <p class="s-quand">{quand}</p>}
       <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}>{s.titre}</button></Titre>
       {phrase && <p class="s-phrase">{phrase}</p>}
       {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).join(', ')}</p>}
-      <p class="s-ou"><span>{s.ville || s.lieu}</span>{trajet && <span class="s-trajet">{trajet}</span>}{s.typeNom && <span class={`type-var t-${teinte}`}>{s.typeNom}</span>}{s.enfants && <span class="mq-enfants">Avec les enfants</span>}{s.gratuit === true && <span class="mq-gratuit">Gratuit</span>}</p>
+      <p class="s-ou"><span class="s-info"><Picto nom="trajet" />{s.ville || s.lieu}</span>{trajet && <span class="s-info s-trajet"><Picto nom={trajet.startsWith('à') ? 'voiture' : 'depart'} />{trajet}</span>}{s.typeNom && <span class={`type-var t-${teinte}`}>{s.typeNom}</span>}{s.enfants && <span class="mq-enfants">Avec les enfants</span>}{s.gratuit === true && <span class="mq-gratuit">Gratuit</span>}</p>
     </div>
   </div>
   <div class="s-volet" id={volet} data-volet>
@@ -49,10 +50,10 @@ const resume = resumeSansPhrase(s);
     {s.themesNoms.length > 0 && <ul class="s-themes" aria-label="Centres d'intérêt">{s.themesNoms.map(t => <li>{t}</li>)}</ul>}
     <p class="s-liens">
       {reserver
-        ? <><a class="s-bouton" href={resa!.lien} target="_blank" rel="noopener">Réserver<span class="sr"> (nouvel onglet)</span></a>
-            <a class="lien-var s-page" href={s.lien} target="_blank" rel="noopener">{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a></>
-        : <a class="s-bouton s-page" href={s.lien} target="_blank" rel="noopener">{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a>}
-      {tel && <a class="lien-var" href={`tel:${tel.replace(/\s/g, '')}`}>Appeler le {tel}</a>}
+        ? <><a class="s-bouton" href={resa!.lien} target="_blank" rel="noopener"><Picto nom="billet" />Réserver<span class="sr"> (nouvel onglet)</span></a>
+            <a class="lien-var s-page" href={s.lien} target="_blank" rel="noopener"><Picto nom="externe" />{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a></>
+        : <a class="s-bouton s-page" href={s.lien} target="_blank" rel="noopener"><Picto nom="externe" />{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a>}
+      {tel && <a class="lien-var" href={`tel:${tel.replace(/\s/g, '')}`}><Picto nom="telephone" />Appeler le {tel}</a>}
     </p>
     <p class="s-source">{sourceDit(s)}</p>
   </div>

@@ -4,12 +4,13 @@
 // abonne : ce navigateur a confirmé un abonnement (cookie aa_var_abo) ; on montre alors le lien de gestion.
 interface Props { titre?: string; abonne?: string | null; id?: string }
 const { titre = 'Le programme du week-end, chaque jeudi, dans votre boîte mail', abonne = null, id = 'ij' } = Astro.props;
+import Picto from './Picto.astro';
 ---
 <section class="ij" aria-labelledby={`${id}-t`}>
   {abonne
-    ? <p class="ij-ok" id={`${id}-t`}>Vous recevez le mail du jeudi. <a class="lien-var" href={abonne}>Gérer mon abonnement</a></p>
+    ? <p class="ij-ok" id={`${id}-t`}><Picto nom="mail" /><span>Vous recevez le mail du jeudi.</span> <a class="lien-discret" href={abonne}><Picto nom="reglages" />Gérer mon abonnement</a></p>
     : <form method="post" action="/abonnement" class="ij-form">
-        <label class="ij-t" id={`${id}-t`} for={`${id}-mail`}>{titre}</label>
+        <label class="ij-t" id={`${id}-t`} for={`${id}-mail`}><Picto nom="mail" /><span>{titre}</span></label>
         <div class="ij-ligne">
           <input id={`${id}-mail`} type="email" name="email" required autocomplete="email" inputmode="email" placeholder="votre@adresse.fr" maxlength="254" />
           <button class="bouton-var plein" type="submit">Recevoir le jeudi</button>
@@ -18,9 +19,12 @@ const { titre = 'Le programme du week-end, chaque jeudi, dans votre boîte mail'
       </form>}
 </section>
 <style is:global>
+  /* Picto à côté du texte, jamais dedans : le titre garde sa propre boîte (vérificateur de mise en page). */
+  .ij-t > svg.ico { flex: none; margin-top: calc((1.2em - 16px) / 2); color: var(--gris); }
+  .ij-ok > svg.ico { flex: none; color: var(--gris); }
   /* Direction V1 (09/12/2026) : un cadre d'encre de 2 px, sans fond ni barre de couleur (D3) ; le bouton plein en encre. */
   .ij { margin: var(--e-7) 0; padding: var(--e-5); border: 2px solid var(--encre); }
-  .ij-t { display: block; font: 700 1.5rem/1.2 var(--sans); letter-spacing: -.01em; margin-bottom: var(--e-4); text-wrap: balance; }
+  .ij-t { display: flex; align-items: flex-start; gap: var(--e-3); font: 700 1.5rem/1.2 var(--sans); letter-spacing: -.01em; margin-bottom: var(--e-4); text-wrap: balance; }
   .ij-ligne { display: flex; flex-wrap: wrap; gap: var(--e-2); }
   .ij-ligne input { flex: 1 1 14em; min-width: 0; min-height: 52px; padding: 10px 14px; font: 400 1.125rem var(--sans); color: var(--encre); background: var(--papier); border: 2px solid var(--encre); border-radius: 0; }
   .ij-ligne button { flex: 0 0 auto; min-height: 52px; }

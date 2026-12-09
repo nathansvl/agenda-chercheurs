@@ -1,0 +1,7 @@
+---
+// Un pictogramme du jeu J1 « le trait » (src/lib/pictos.ts, seule source), décoratif : le libellé voisin dit la fonction.
+import { picto, type NomPicto } from '../../lib/pictos';
+interface Props { nom: NomPicto; classe?: string }
+const { nom, classe = '' } = Astro.props;
+---
+<Fragment set:html={picto(nom, classe)} />

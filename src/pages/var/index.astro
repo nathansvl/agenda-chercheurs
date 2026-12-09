@@ -27,6 +27,8 @@ import { classer, aDesInterets, loin, PLAFOND_TRAJET } from '../../lib/var-perti
 import { NOEUD } from '../../lib/var-themes';
 import { depuisNom } from '../../lib/var-trajets';
 import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
+import Picto from '../../components/var/Picto.astro';
+import type { NomPicto } from '../../lib/pictos';
 import { lireCookie, lienGerer, COOKIE_ABO } from '../../lib/var-abonnes';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 // Première visite : l'accueil en questions (on peut tout passer).
@@ -77,6 +79,14 @@ const filtres = [
   ...p.interets.map(c => ({ cle: 'i:' + c, nom: NOEUD.get(c)!.nom })),
   ...p.passions.map(t => ({ cle: 't:' + t.toLowerCase(), nom: t })),
 ];
+// Bascules du groupe « Afficher seulement » : Gratuit, Pour les enfants (qui vient avec des enfants), puis les centres
+// d'intérêt ; chacune avec le picto de sa fonction. Les cinq premières sont visibles, les autres derrière « + N autres ».
+const bascules: { nom: string; picto: NomPicto; actif: boolean; filtre?: string; interet?: string }[] = [
+  { nom: 'Gratuit', picto: 'gratuit', actif: !!p.gratuit, filtre: 'gratuit' },
+  ...(p.enfants === true ? [{ nom: 'Pour les enfants', picto: 'enfants' as NomPicto, actif: !!p.seulEnfants, filtre: 'seulEnfants' }] : []),
+  ...filtres.map(f => ({ nom: f.nom, picto: 'sujet' as NomPicto, actif: false, interet: f.cle })),
+];
+const actifs = bascules.filter(b => b.actif).length;
 const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
 const jourLong = (j: string) => `${nomJour(j)} ${dateCourte(j)}`;
 // Affiche du jour (V1) : le mois en toutes lettres sous le nom du jour (« décembre, 78 sorties »).
@@ -87,39 +97,54 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
 const apresAccueil = Astro.url.searchParams.has('bienvenue');
 ---
 <CoqueVar titre="Aux aguets Var, les sorties autour de chez vous" classe="ag" genereLe={genereLe} page="agenda">
+  {/* Barre de l'agenda rangée par nature (retour de Nathan du 09/12/2026, GOUT-NATHAN H16) : chaque nature a son groupe,
+      son aspect et son picto (src/lib/pictos.ts).
+      1. Contexte, ce sont des réglages : d'où l'on part et ce qui plaît, en texte, avec des liens discrets qui mènent ailleurs.
+      2. Filtres : un seul groupe « Afficher seulement », des bascules carrées (picto de la fonction et libellé), 5 au plus
+         côte à côte puis « + N autres » ; replié au téléphone derrière « Filtres (N) ».
+      3. Temps : des onglets, la seule navigation, juste au-dessus des jours.
+      4. Tri : un seul contrôle discret près de la liste (pertinence ou temps de route ; V6). */}
   <header class="ag-tete cadre-var">
-    <h1>Ce week-end</h1>
-    <details class="ag-depart" open={!!erreurDepart || undefined}>
-      <summary><span>Depuis <strong>{D}</strong>, à moins d'une heure de route d'abord.</span> <span class="lien-var" aria-hidden="true">Changer</span><span class="visuellement-cache">, changer de lieu de départ</span></summary>
-      <form method="post" action="/var/" class="ag-depart-form">
-        <ChampLieu valeur={departTape} erreur={erreurDepart} proches={prochesDepart} id="depart-accueil" label="Nouveau lieu de départ" aide="Une ville, un village ou un lieu-dit du Var. Vos centres d'intérêt et vos réglages sont gardés." />
-        <button class="bouton-var plein" type="submit">Partir d'ici</button>
-      </form>
-    </details>
-    {faible && <p class="ag-couverture" role="note">Peu de sorties près {depuisNom(p.depart.nom)} ce week-end : nous couvrons surtout le littoral autour d'Hyères et de Toulon pour l'instant. Les plus proches de vous viennent d'abord, celles à plus d'une heure de route ensuite.</p>}
-    {/* Filtres (V1) : Gratuit et Pour les enfants en boutons carrés, les centres d'intérêt en liens soulignés ; un filtre
-        enfoncé se remplit d'encre. « Du plus près au plus loin » (repris de V6) range chaque jour par temps de route ;
-        un second toucher rend l'ordre habituel (pertinence puis proximité). */}
-    <div class="ag-filtres" role="group" aria-label="Filtrer et ranger les sorties">
-      <button class="bouton-var filtre" type="button" aria-pressed={String(p.gratuit)} data-filtre="gratuit" aria-describedby="note-gratuit">Gratuit</button>
-      {p.enfants === true && <button class="bouton-var filtre" type="button" aria-pressed={String(p.seulEnfants)} data-filtre="seulEnfants">Pour les enfants</button>}
-      {filtres.map(f => <button class="lien-var filtre-lien" type="button" aria-pressed="false" data-interet={f.cle}>{f.nom}</button>)}
-      <a class="lien-var" href="/reglages#interets">{trie ? 'Modifier mes intérêts' : 'Dire ce qui me plaît'}</a>
-      <button class="lien-var filtre-lien" type="button" aria-pressed="false" data-proche>Du plus près au plus loin</button>
+    <h1 class="sr">Les sorties autour de {D}</h1>
+    <div class="ag-contexte">
+      <details class="ag-depart" open={!!erreurDepart || undefined}>
+        <summary><Picto nom="depart" /><span>Depuis <strong>{D}</strong><span class="ag-large">, à moins d'une heure de route d'abord</span>. <span class="lien-discret" aria-hidden="true">Changer</span><span class="sr">, changer de lieu de départ</span></span></summary>
+        <form method="post" action="/var/" class="ag-depart-form">
+          <ChampLieu valeur={departTape} erreur={erreurDepart} proches={prochesDepart} id="depart-accueil" label="Nouveau lieu de départ" aide="Une ville, un village ou un lieu-dit du Var. Vos centres d'intérêt et vos réglages sont gardés." />
+          <button class="bouton-var plein" type="submit">Partir d'ici</button>
+        </form>
+      </details>
+      <p class="ag-gouts"><Picto nom="sujet" /><span>{trie ? <>Vos intérêts : {filtres.map(f => f.nom.toLowerCase()).join(', ')}{p.enfants === true ? ', avec des enfants' : ''}.</> : "Aucun centre d'intérêt choisi."}</span> <a class="lien-discret" href="/reglages#interets"><Picto nom="reglages" />{trie ? 'Modifier' : 'Dire ce qui me plaît'}<span class="sr"> mes centres d'intérêt</span></a></p>
     </div>
-    {/* 09/12/2026 (tests par personas) : « Gratuit » veut dire gratuit selon la source ; une sortie sans prix connu n'est
-        ni gratuite ni payante, elle est seulement mise de côté par le filtre. */}
-    <p class="ag-note" id="note-gratuit" data-note-gratuit hidden={!p.gratuit}>Gratuit selon l'organisateur. Les sorties sans prix connu sont mises de côté, sans être forcément payantes.</p>
-    <nav class="ag-raccourcis" aria-label="Aller à">
-      <a class="lien-var" href={`#jour-${samSuivant}`} data-aller={samSuivant}>Week-end suivant</a>
-      <a class="lien-var" href="#semaine">Autres jours</a>
-      {enCeMoment.length > 0 && <a class="lien-var" href="#continu">En ce moment</a>}
-    </nav>
+    {faible && <p class="ag-couverture" role="note">Peu de sorties près {depuisNom(p.depart.nom)} ce week-end : nous couvrons surtout le littoral autour d'Hyères et de Toulon pour l'instant. Les plus proches de vous viennent d'abord, celles à plus d'une heure de route ensuite.</p>}
     {apresAccueil && !gererAbo && <InscriptionJeudi titre="C'est prêt. Recevoir ce programme chaque jeudi ?" id="ij-accueil" />}
+    <div class="ag-commandes">
+      <button class="ag-f-ouvrir" type="button" aria-expanded="false" aria-controls="ag-f" data-f-ouvrir><Picto nom="filtre" /><span>Filtres</span><span class="ag-f-n" data-f-n hidden={actifs === 0}>{actifs}</span><span class="sr" data-f-sr>{actifs ? `, ${actifs} actif${actifs > 1 ? 's' : ''}` : ''}</span><Picto nom="deplier" /></button>
+      <div class="ag-filtres" id="ag-f" role="group" aria-labelledby="ag-f-t">
+        <p class="ag-groupe-t" id="ag-f-t"><Picto nom="filtre" />Afficher seulement</p>
+        <div class="ag-bascules">
+          {bascules.map((b, i) => <button class="bascule" type="button" aria-pressed={String(b.actif)} hidden={i >= 5 || undefined} data-en-plus={i >= 5 ? '' : undefined}
+            data-filtre={b.filtre} data-interet={b.interet} aria-describedby={b.filtre === 'gratuit' ? 'note-gratuit' : undefined}><Picto nom={b.picto} />{b.nom}</button>)}
+          {bascules.length > 5 && <button class="ag-f-plus" type="button" aria-expanded="false" data-f-plus>+ {bascules.length - 5} {bascules.length - 5 > 1 ? 'autres' : 'autre'}</button>}
+        </div>
+        {/* 09/12/2026 (tests par personas) : « Gratuit » veut dire gratuit selon la source ; une sortie sans prix connu n'est
+            ni gratuite ni payante, elle est seulement mise de côté par le filtre. */}
+        <p class="ag-note" id="note-gratuit" data-note-gratuit hidden={!p.gratuit}>Gratuit selon l'organisateur. Les sorties sans prix connu sont mises de côté, sans être forcément payantes.</p>
+      </div>
+      <nav class="ag-onglets" aria-label="Quand">
+        <Picto nom="calendrier" />
+        <a href="#we" data-onglet="we" aria-current="true">Ce week-end</a>
+        <a href={`#jour-${samSuivant}`} data-onglet="suivant" data-aller={samSuivant}>Week-end suivant</a>
+        <a href="#semaine" data-onglet="jours">Autres jours</a>
+        {enCeMoment.length > 0 && <a href="#continu" data-onglet="continu">En ce moment</a>}
+      </nav>
+      {trie && <div class="ag-tri" role="group" aria-label="Trier les sorties"><Picto nom="trier" /><span class="ag-tri-t">Trier :</span>
+        <button type="button" aria-pressed="true" data-tri="pertinence">pour vous</button><button type="button" aria-pressed="false" data-tri="proche">au plus près</button></div>}
+    </div>
   </header>
 
   <main class="ag-corps cadre-var">
-    <div class="ag-we">
+    <div class="ag-we" id="we">
       {weJours.map(({ j, l }) => (
         <section class="ag-jour bloc" aria-labelledby={`we-t-${j}`} data-bloc-jour={j} id={`we-${j}`}>
           <header class="affiche-jour">
@@ -176,7 +201,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
   <script is:inline define:vars={{ profilClient }}>
     // Filtres d'un toucher. Gratuit et Pour les enfants partent du profil et y restent (cookie aa_var) ; le filtre par
     // intérêt et le rangement par temps de route ne valent que pour la page.
-    const etat = { seulEnfants: profilClient.seulEnfants, gratuit: profilClient.gratuit, interet: '', proche: false };
+    const etat = { seulEnfants: profilClient.seulEnfants, gratuit: profilClient.gratuit, interets: new Set(), proche: false };
     const ouverts = new WeakSet();
     const garder = () => {
       try {
@@ -188,18 +213,22 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     };
     const simple = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const sousDe = (t, c) => t === c || t.startsWith(c + '.');
-    const passeInteret = (c) => {
-      if (!etat.interet) return true;
-      const v = etat.interet.slice(2);
-      if (etat.interet.startsWith('i:')) return (c.dataset.themes || '').split(' ').some((t) => t && sousDe(t, v));
+    // Intérêts cochés : une sortie passe si elle répond à l'un d'eux (aucun coché : toutes passent).
+    const unInteret = (c, cle) => {
+      const v = cle.slice(2);
+      if (cle.startsWith('i:')) return (c.dataset.themes || '').split(' ').some((t) => t && sousDe(t, v));
       return simple(c.textContent).includes(simple(v));
     };
+    const passeInteret = (c) => !etat.interets.size || [...etat.interets].some((k) => unInteret(c, k));
     const passe = (c) => (!etat.seulEnfants || c.dataset.enfants === '1') && (!etat.gratuit || c.dataset.gratuit === '1') && passeInteret(c);
     // Ordre d'origine (pertinence puis proximité, calculé par le serveur), pour revenir du rangement par temps de route.
-    document.querySelectorAll('.ag-liste').forEach((l) => [...l.children].forEach((c, i) => { c.dataset.rang = String(i); }));
+    // Seules les fiches se rangent : la liste contient aussi le script de la fiche (Astro le pose après la première), dont
+    // le temps de route vide rendait le tri incohérent.
+    const fiches = (l) => [...l.querySelectorAll(':scope > .sortie')];
+    document.querySelectorAll('.ag-liste').forEach((l) => fiches(l).forEach((c, i) => { c.dataset.rang = String(i); }));
     const minutes = (c) => (c.dataset.trajet === '' ? 1e6 : Number(c.dataset.trajet));
     const ranger = () => document.querySelectorAll('.ag-liste').forEach((l) => {
-      const cartes = [...l.children];
+      const cartes = fiches(l);
       cartes.sort((a, b) => (etat.proche ? minutes(a) - minutes(b) : 0) || Number(a.dataset.rang) - Number(b.dataset.rang));
       cartes.forEach((c) => l.appendChild(c));
     });
@@ -225,19 +254,42 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         if (a) a.textContent = String(bonnes.length);
       });
     }
+    // Nombre de filtres actifs, dit sur le bouton « Filtres » du téléphone.
+    const compter = () => {
+      const n = (etat.gratuit ? 1 : 0) + (etat.seulEnfants ? 1 : 0) + etat.interets.size;
+      const b = document.querySelector('[data-f-n]'); if (b) { b.textContent = String(n); b.hidden = n === 0; }
+      const s = document.querySelector('[data-f-sr]'); if (s) s.textContent = n ? ', ' + n + (n > 1 ? ' actifs' : ' actif') : '';
+    };
     document.querySelectorAll('[data-filtre]').forEach((bt) => bt.addEventListener('click', () => {
       const f = bt.dataset.filtre; etat[f] = !etat[f];
-      bt.setAttribute('aria-pressed', String(etat[f])); appliquer(); garder();
+      bt.setAttribute('aria-pressed', String(etat[f])); appliquer(); garder(); compter();
       const note = document.querySelector('[data-note-gratuit]'); if (note) note.hidden = !etat.gratuit;
     }));
     document.querySelectorAll('[data-interet]').forEach((bt) => bt.addEventListener('click', () => {
-      etat.interet = etat.interet === bt.dataset.interet ? '' : bt.dataset.interet;
-      document.querySelectorAll('[data-interet]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.interet === etat.interet)));
-      appliquer();
+      const k = bt.dataset.interet;
+      if (etat.interets.has(k)) etat.interets.delete(k); else etat.interets.add(k);
+      bt.setAttribute('aria-pressed', String(etat.interets.has(k))); appliquer(); compter();
     }));
-    document.querySelectorAll('[data-proche]').forEach((bt) => bt.addEventListener('click', () => {
-      etat.proche = !etat.proche; bt.setAttribute('aria-pressed', String(etat.proche)); ranger(); appliquer();
+    // Tri : un seul contrôle, deux positions (ce qui vous plaît d'abord, ou du plus près au plus loin).
+    document.querySelectorAll('[data-tri]').forEach((bt) => bt.addEventListener('click', () => {
+      etat.proche = bt.dataset.tri === 'proche';
+      document.querySelectorAll('[data-tri]').forEach((x) => x.setAttribute('aria-pressed', String(x === bt)));
+      ranger(); appliquer();
     }));
+    // Panneau des filtres (téléphone et tablette) et « + N autres ».
+    document.querySelectorAll('[data-f-ouvrir]').forEach((bt) => bt.addEventListener('click', () => {
+      const ouvert = bt.getAttribute('aria-expanded') !== 'true';
+      bt.setAttribute('aria-expanded', String(ouvert));
+      document.getElementById('ag-f').classList.toggle('ouvert', ouvert);
+    }));
+    document.querySelectorAll('[data-f-plus]').forEach((bt) => {
+      const n = bt.textContent;
+      bt.addEventListener('click', () => {
+        const ouvert = bt.getAttribute('aria-expanded') !== 'true';
+        bt.setAttribute('aria-expanded', String(ouvert)); bt.textContent = ouvert ? 'Moins' : n;
+        document.querySelectorAll('[data-en-plus]').forEach((x) => { x.hidden = !ouvert && !etat.interets.has(x.dataset.interet); });
+      });
+    });
     document.querySelectorAll('[data-plus]').forEach((bt) => bt.addEventListener('click', () => {
       const b = bt.closest('.bloc'); ouverts.add(b); appliquer();
       const suivante = [...b.querySelectorAll('.sortie:not([hidden]) .s-deplier')][Math.min(b.classList.contains('petit') ? 4 : 6, 9999)];
@@ -250,33 +302,102 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       document.querySelectorAll('.ag-j').forEach((a) => { if (a.dataset.jour === j) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
     };
     document.querySelectorAll('.ag-j[data-jour]').forEach((a) => a.addEventListener('click', (e) => {
-      e.preventDefault(); choisir(a.dataset.jour); history.replaceState(null, '', '#jour-' + a.dataset.jour);
+      e.preventDefault(); choisir(a.dataset.jour); history.replaceState(null, '', '#jour-' + a.dataset.jour); marquer(ongletSemaine());
     }));
-    // Raccourci « Week-end suivant » : ouvre le samedi suivant dans la bande et y descend.
+    // Onglets du temps : l'onglet touché est marqué, puis la page le suit au défilement. « Week-end suivant » ouvre le
+    // samedi suivant dans la bande des jours et y descend.
+    const onglets = [...document.querySelectorAll('[data-onglet]')];
+    const marquer = (k) => onglets.forEach((o) => { if (o.dataset.onglet === k) o.setAttribute('aria-current', 'true'); else o.removeAttribute('aria-current'); });
+    const suivant = document.querySelector('[data-aller]')?.dataset.aller || '';
+    const ongletSemaine = () => {
+      const j = document.querySelector('.ag-du-jour:not([hidden])')?.dataset.jour || '';
+      return suivant && (j === suivant || (j > suivant && (new Date(j) - new Date(suivant)) / 864e5 === 1)) ? 'suivant' : 'jours';
+    };
+    onglets.forEach((o) => o.addEventListener('click', () => { marquer(o.dataset.onglet); }));
     document.querySelectorAll('[data-aller]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault(); choisir(a.dataset.aller); history.replaceState(null, '', '#jour-' + a.dataset.aller);
-      document.getElementById('semaine').scrollIntoView({ block: 'start' });
+      document.getElementById('semaine').scrollIntoView({ block: 'start' }); marquer('suivant');
     }));
+    if ('IntersectionObserver' in window) {
+      const zones = [['we', 'we'], ['continu', 'continu'], ['semaine', '']];
+      const vu = new Map();
+      const io = new IntersectionObserver((es) => {
+        es.forEach((x) => vu.set(x.target.id, x.isIntersecting));
+        const z = zones.find(([id]) => vu.get(id));
+        if (z) marquer(z[1] || ongletSemaine());
+      }, { rootMargin: '-20% 0px -60% 0px' });
+      zones.forEach(([id]) => { const el = document.getElementById(id); if (el) io.observe(el); });
+    }
     const h = location.hash.replace('#jour-', '');
     if (h && document.querySelector('.ag-du-jour[data-jour="' + h + '"]')) choisir(h);
     appliquer();
   </script>
   <style is:global>
-    .ag-tete { display: grid; gap: var(--e-5); padding: var(--e-6) 0; }
-    .ag-tete h1 { margin-bottom: calc(var(--e-4) - var(--e-5)); font: 700 clamp(2.75rem, 9vw, 6rem)/.95 var(--sans); letter-spacing: -.04em; }
-    .ag-depart { font-size: 1.25rem; }
-    .ag-depart > summary { list-style: none; display: block; cursor: pointer; min-height: 44px; }
+    .ag-tete { display: grid; gap: var(--e-5); padding: var(--e-5) 0 0; }
+    /* 1. Contexte (réglages) : du texte, des liens discrets qui mènent ailleurs. */
+    .ag-contexte { display: grid; gap: var(--e-1); font-size: 1.125rem; line-height: 1.45; }
+    .ag-contexte svg.ico { color: var(--gris); }
+    .ag-depart > summary { display: flex; align-items: flex-start; gap: var(--e-3); }
+    .ag-gouts { display: grid; grid-template-columns: 16px 1fr; column-gap: var(--e-3); align-items: start; }
+    .ag-gouts > .lien-discret { grid-column: 2; justify-self: start; }
+    .ag-depart > summary > svg.ico, .ag-gouts > svg.ico { margin-top: calc((1.45em - 16px) / 2); }
+    /* Ligne du départ : toute la ligne s'ouvre au toucher, cible de 44 px sans écarter la ligne suivante. */
+    .ag-depart > summary { list-style: none; cursor: pointer; padding-block: 10px; margin-block: -10px; }
     .ag-depart > summary::-webkit-details-marker { display: none; }
-    .ag-depart > summary .lien-var { display: inline; min-height: 0; font-size: inherit; font-weight: 700; }
-    .ag-depart[open] > summary .lien-var { visibility: hidden; }
-    .ag-depart-form { display: grid; gap: var(--e-3); max-width: 34em; padding: var(--e-3) 0 var(--e-2); font-size: 1.125rem; }
+    .ag-depart[open] > summary .lien-discret { visibility: hidden; }
+    .ag-depart-form { display: grid; gap: var(--e-3); max-width: 34em; padding: var(--e-3) 0 var(--e-2) calc(16px + var(--e-3)); font-size: 1.125rem; }
     .ag-depart-form .bouton-var { justify-self: start; }
     .ag-couverture { font-weight: 600; max-width: 46em; }
-    .ag-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-5); }
-    @media (max-width: 599px) { .ag-tete { gap: var(--e-4); padding-top: var(--e-5); } .ag-tete h1 { margin-bottom: 0; } }
-    .filtre-lien[aria-pressed="true"] { padding: 0 var(--e-3); background: var(--encre); color: var(--papier); text-decoration: none; }
+    /* 2. Filtres : un groupe intitulé, des bascules carrées. */
+    .ag-commandes { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "filtres filtres" "temps tri"; align-items: end; row-gap: var(--e-5); }
+    .ag-f-ouvrir { display: none; }
+    .ag-filtres { grid-area: filtres; display: grid; gap: var(--e-3); }
+    .ag-groupe-t { display: flex; align-items: center; gap: var(--e-2); font-weight: 700; font-size: 1rem; color: var(--gris); }
+    .ag-bascules { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-3); align-items: center; }
+    .bascule { display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; padding: 8px 14px; font: 600 1.0625rem/1.2 var(--sans);
+      color: var(--encre); background: var(--papier); border: 2px solid var(--encre); cursor: pointer; text-align: left; }
+    .bascule[hidden] { display: none; }
+    .bascule[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+    .bascule:hover { text-decoration: underline; text-underline-offset: 4px; }
+    .ag-f-plus { min-height: 44px; padding: 0 var(--e-2); font: 600 1rem/1.2 var(--sans); color: var(--encre); background: none; border: 0; cursor: pointer;
+      text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
     .ag-note { font-size: 1rem; color: var(--gris); max-width: 46em; }
-    .ag-raccourcis { display: flex; flex-wrap: wrap; column-gap: var(--e-5); }
+    /* 3. Temps : des onglets, l'actif marqué d'un trait d'encre. */
+    .ag-onglets { grid-area: temps; display: flex; align-items: center; gap: var(--e-1); min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .ag-onglets > svg.ico { margin-right: var(--e-2); color: var(--gris); }
+    .ag-onglets a { flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--e-3); font: 700 1.125rem/1 var(--sans);
+      color: var(--gris); text-decoration: none; border-bottom: 4px solid transparent; }
+    .ag-onglets a:hover { color: var(--encre); }
+    .ag-onglets a[aria-current="true"] { color: var(--encre); border-bottom-color: var(--encre); }
+    /* 4. Tri : un seul contrôle discret, deux positions. */
+    .ag-tri-t { margin-right: var(--e-2); }
+    .ag-tri { grid-area: tri; display: flex; align-items: center; gap: var(--e-3); color: var(--gris); font: 600 1rem/1.2 var(--sans); }
+    .ag-tri button { min-height: 44px; padding: 0 var(--e-1); font: inherit; color: var(--gris); background: none; border: 0; cursor: pointer;
+      text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; }
+    .ag-tri button[aria-pressed="true"] { color: var(--encre); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; }
+    .ag-commandes { border-bottom: 2px solid var(--encre); }
+    .ag-we { margin-top: var(--e-5); }
+    /* Téléphone et tablette : filtres repliés derrière « Filtres (N) », sur la même ligne que le tri ; onglets en dessous. */
+    @media (max-width: 899px) {
+      .ag-commandes { grid-template-areas: "bouton tri" "filtres filtres" "temps temps"; row-gap: var(--e-3); }
+      .ag-f-ouvrir { grid-area: bouton; justify-self: start; display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; padding: 0;
+        font: 700 1.125rem/1 var(--sans); color: var(--encre); background: none; border: 0; cursor: pointer; }
+      .ag-f-ouvrir[aria-expanded="true"] svg.ico-deplier { transform: rotate(180deg); }
+      .ag-f-n { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; background: var(--encre); color: var(--papier); font-size: 1rem; }
+      .ag-f-n[hidden] { display: none; }
+      .ag-filtres { display: none; padding-bottom: var(--e-3); }
+      .ag-filtres.ouvert { display: grid; }
+      .ag-groupe-t { display: none; }
+      .ag-tri-t { display: none; }
+      .ag-onglets { margin: 0 calc(-1 * var(--e-4)); padding: 0 var(--e-4); }
+    }
+    @media (max-width: 599px) {
+      .ag-tete { gap: var(--e-4); padding-top: var(--e-4); }
+      .ag-we { margin-top: var(--e-4); }
+      .ag-large { display: none; }
+      .ag-contexte { font-size: 1.0625rem; }
+      .ag-onglets a { padding: 0 var(--e-2); font-size: 1.0625rem; }
+    }
     .ag-tete .ij { margin: 0; }
     .ag-we { display: grid; gap: var(--e-7); }
     .ag-we > section { scroll-margin-top: var(--e-2); }
