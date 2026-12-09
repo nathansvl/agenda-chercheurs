@@ -1,9 +1,10 @@
 """Agendas OpenAgenda (JSON), contenu complet sous Licence Ouverte 2.0 (09/12/2026).
 
-SP01 France Travail (agenda 38495884) : par l'API officielle api.openagenda.com, qui demande une clé gratuite liée à un
-  compte. Clé lue dans OPENAGENDA_KEY ; sans elle, la source est sautée proprement (aucune requête).
-SP02 Chambres d'agriculture PACA (agenda 5708242) : par le JSON public de la page de l'agenda (events.v2.json, celui que
-  l'inventaire du 09/12/2026 a relevé), sans clé.
+SP01 France Travail (agenda 38495884) et SP02 Chambres d'agriculture PACA (agenda 5708242) : par le JSON public de la
+  page de l'agenda (events.v2.json), sans clé, filtré sur le Var. Chaque événement y déclare « Licence Ouverte 2.0 »
+  (rights.license, relevé le 09/12/2026) ; un événement sous une autre licence est écarté.
+  Option : si OPENAGENDA_KEY est posée, SP01 passe par l'API officielle api.openagenda.com (clé dans l'en-tête « key »,
+  jamais dans l'adresse) ; elle n'est pas nécessaire.
 robots.txt : openagenda.com « Disallow » vide ; api.openagenda.com sert une page HTML à la place (aucune règle).
 Repris : titre, dates et heures, lieu, prix (« conditions »), résumé coupé vers 300 signes, producteur (licensor), date de mise à
 jour, licence. Filtre : lieu dans la zone (commun.dans_zone), ou événement en ligne d'un agenda d'organisme du Var.
@@ -16,7 +17,7 @@ import urllib.parse
 from . import commun
 
 AGENDAS = {
-    'sp01': {'uid': 38495884, 'slug': 'francetravail', 'nom': 'France Travail', 'cle': True, 'defaut': 'pro.emploi'},
+    'sp01': {'uid': 38495884, 'slug': 'francetravail', 'nom': 'France Travail', 'cle': 'option', 'defaut': 'pro.emploi'},
     'sp02': {'uid': 5708242, 'slug': 'chambres-agriculture-paca', 'nom': "Chambres d'agriculture Provence-Alpes-Côte d'Azur",
              'cle': False, 'defaut': 'pro.agriculture'},
 }
@@ -28,10 +29,10 @@ def _fr(v):
     return v or ''
 
 
-def url_page(code):
+def url_page(code, avec_cle=False):
     """La clé ne va jamais dans l'adresse (journaux, liste des pages refusées) : elle part dans l'en-tête « key »."""
     a = AGENDAS[code]
-    if a['cle']:
+    if a['cle'] and avec_cle:
         q = [('relative[]', 'current'), ('relative[]', 'upcoming'), ('detailed', '1'), ('size', '100'),
              ('monolingual', 'fr')]
         return f"https://api.openagenda.com/v2/agendas/{a['uid']}/events?" + urllib.parse.urlencode(q)
@@ -78,7 +79,11 @@ def lire(code, corps, journal=print):
             lieu = 'En ligne'
         desc = _fr(ev.get('description')) or re.sub(r'[*_#>]+', '', _fr(ev.get('longDescription')))
         cats = [k for k in (_fr(ev.get('keywords')) or []) if isinstance(k, str)] if isinstance(ev.get('keywords'), dict) else []
-        lic = (ev.get('rights') or {}).get('licensor') or {}
+        droits = ev.get('rights') or {}
+        licence = ((droits.get('license') or {}).get('name') or 'Licence Ouverte 2.0').strip()
+        if 'ouverte' not in licence.lower() and 'etalab' not in licence.lower():
+            continue  # contenu complet repris seulement sous licence ouverte
+        lic = droits.get('licensor') or {}
         prod = lic.get('name') or (ev.get('originAgenda') or {}).get('title') or a['nom']
         slug = ev.get('slug') or str(ev.get('uid'))
         lien = ev.get('canonicalUrl') or f"https://openagenda.com/{a['slug']}/events/{slug}"
@@ -87,7 +92,7 @@ def lire(code, corps, journal=print):
                           lat=None if en_ligne or lat is None else float(lat), lon=None if en_ligne or lon is None else float(lon),
                           prix=_fr(ev.get('conditions')), resume=commun.couper(desc), categories=cats,
                           description_themes=desc, theme_defaut=a['defaut'], en_ligne=en_ligne,
-                          source_maj=(ev.get('updatedAt') or '')[:10] or None, licence='Licence Ouverte 2.0')
+                          source_maj=(ev.get('updatedAt') or '')[:10] or None, licence=licence)
         if e:
             sortie.append(e)
     journal(f'  {code} OpenAgenda : {len(sortie)} à venir dans la zone, {hors} hors zone')
@@ -96,16 +101,11 @@ def lire(code, corps, journal=print):
 
 def collecter(web, code, journal=print):
     a = AGENDAS[code]
-    cle = ''
-    if a['cle']:
-        cle = os.environ.get('OPENAGENDA_KEY', '').strip()
-        if not cle:
-            journal(f'  {code} OpenAgenda : OPENAGENDA_KEY absente, source sautée (aucune requête).')
-            return [], {code: 'clé OpenAgenda absente (OPENAGENDA_KEY)'}
-    url, tout, pages = url_page(code), [], 0
+    cle = os.environ.get('OPENAGENDA_KEY', '').strip() if a['cle'] else ''
+    url, tout, pages = url_page(code, bool(cle)), [], 0
     entetes = {'Accept': 'application/json', **({'key': cle} if cle else {})}
     while url and pages < 5:
-        corps = web.get(url, entetes, garder=not a['cle'])
+        corps = web.get(url, entetes, garder=not cle)
         pages += 1
         if corps is None:
             return tout, {code: 'réponse illisible ou refusée'}
@@ -115,7 +115,7 @@ def collecter(web, code, journal=print):
             return tout, {code: 'réponse non JSON'}
         tout += x
         url = None
-        if apres and a['cle']:
+        if apres and cle:
             q = urllib.parse.urlencode([('after[]', str(v)) for v in (apres if isinstance(apres, list) else [apres])])
-            url = url_page(code) + '&' + q
+            url = url_page(code, True) + '&' + q
     return tout, {}
