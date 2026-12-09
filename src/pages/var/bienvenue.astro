@@ -7,7 +7,9 @@
 // « Non » faisait sauter la question suivante à qui touchait ensuite « Continuer ») ; « Tout passer » dit que le départ sera
 // Hyères ; plusieurs jours au choix et les moments « en journée », « en soirée ». Plus de durée de trajet : le trajet s'affiche et entre dans le tri. Sans JavaScript, les quatre
 // questions s'affichent ensemble dans un formulaire ordinaire. Réponses dans le cookie aa_var, jamais dans la base.
+import Picto from '../../components/var/Picto.astro';
 import CoqueVar from '../../components/var/CoqueVar.astro';
+import Logo from '../../components/Logo.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
 import ChampInterets from '../../components/var/ChampInterets.astro';
 import { lireProfil, ecrireProfil, nettoyer, depuisFormulaire, departDuTexte, departsProches, DEFAUT, AGES, type ProfilVar } from '../../lib/var-profil';
@@ -51,14 +53,14 @@ const total = 4;
 <CoqueVar titre="Aux aguets Var, bienvenue" classe="bv" page="bienvenue">
   <main class="bv-corps">
     <div class="bv-haut">
-      <p class="bv-marque">Aux aguets Var</p>
+      <p class="bv-marque barre-marque"><Logo taille={36} /><span class="barre-nom">Aux aguets <small>Var</small></span></p>
       <form method="post" action="/var/bienvenue" class="bv-passer-tout"><button class="lien-var" type="submit" name="tout-passer" value="1" aria-describedby="passer-tout-dit">Tout passer</button>
         <span id="passer-tout-dit" class="bv-passer-dit">Départ : Hyères, à changer ensuite</span></form>
     </div>
     <p class="bv-intro">Concerts, spectacles, marchés, balades, salons : les sorties autour de chez vous, rangées selon ce qui vous plaît. Quatre questions, chacune se passe.</p>
     <form class="bv-form" method="post" action="/var/bienvenue" data-pas-a-pas>
       <fieldset class="bv-q" data-etape="0">
-        <legend><span class="bv-pas">Question 1 sur {total}</span><span class="bv-titre">D'où partez-vous ?</span></legend>
+        <legend><span class="bv-pas"><Picto nom="depart" />Question 1 sur {total}</span><span class="bv-titre">D'où partez-vous ?</span></legend>
         <div class="bv-zone"><ChampLieu valeur={departTape} erreur={erreur} proches={proches} /></div>
         <div class="bv-bas">
           <button type="button" class="lien-var" data-passer>Passer cette question</button>
@@ -66,7 +68,7 @@ const total = 4;
         </div>
       </fieldset>
       <fieldset class="bv-q" data-etape="1">
-        <legend><span class="bv-pas">Question 2 sur {total}</span><span class="bv-titre">Qu'est-ce qui vous plaît ?</span></legend>
+        <legend><span class="bv-pas"><Picto nom="sujet" />Question 2 sur {total}</span><span class="bv-titre">Qu'est-ce qui vous plaît ?</span></legend>
         <p class="bv-aide">Touchez autant de domaines que vous voulez. Les sorties qui y correspondent passent en tête, sans cacher les autres.</p>
         <div class="bv-zone"><ChampInterets interets={avant.interets} passions={avant.passions} replie /></div>
         <div class="bv-bas">
@@ -76,7 +78,7 @@ const total = 4;
         </div>
       </fieldset>
       <fieldset class="bv-q" data-etape="2">
-        <legend><span class="bv-pas">Question 3 sur {total}</span><span class="bv-titre">Sortez-vous avec des enfants ?</span></legend>
+        <legend><span class="bv-pas"><Picto nom="enfants" />Question 3 sur {total}</span><span class="bv-titre">Sortez-vous avec des enfants ?</span></legend>
         <p class="bv-aide">Les sorties pour les enfants passeront un peu devant. Rien n'est caché.</p>
         <div class="bv-choix">
           <label class="bv-carte"><input type="radio" name="enfants" value="oui" data-enfants-oui /><span>Oui</span></label>
@@ -96,7 +98,7 @@ const total = 4;
         </div>
       </fieldset>
       <fieldset class="bv-q" data-etape="3">
-        <legend><span class="bv-pas">Question 4 sur {total}</span><span class="bv-titre">Quand êtes-vous libres ?</span></legend>
+        <legend><span class="bv-pas"><Picto nom="calendrier" />Question 4 sur {total}</span><span class="bv-titre">Quand êtes-vous libres ?</span></legend>
         <p class="bv-aide">Cochez tout ce qui vous va, ou rien. Le week-end reste en tête de l’agenda.</p>
         <input type="hidden" name="quand-envoye" value="1" />
         <div class="bv-choix" role="group" aria-label="Jours">
@@ -152,34 +154,34 @@ const total = 4;
   </script>
   <style is:global>
     .bv-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-4) var(--e-4) 0; }
-    .bv-haut { display: flex; justify-content: space-between; align-items: center; gap: var(--e-4); }
+    .bv-haut { display: flex; justify-content: space-between; align-items: center; gap: var(--e-4); padding-bottom: var(--e-3); border-bottom: 2px solid var(--encre); }
     .bv-passer-tout { display: grid; justify-items: end; text-align: right; }
-    .bv-passer-dit { color: var(--doux); font-size: 1rem; }
+    .bv-passer-dit { color: var(--gris); font-size: 1rem; }
     .bv-moments { margin-top: var(--e-3); }
-    .bv-marque { font-weight: 700; font-size: 1.125rem; letter-spacing: .02em; }
-    .bv-intro { margin-top: var(--e-3); color: var(--doux); max-width: 34em; text-wrap: pretty; }
+    .bv-marque { flex: none; }
+    .bv-intro { margin-top: var(--e-5); font-size: 1.25rem; max-width: 34em; text-wrap: pretty; }
     .bv-form { margin: var(--e-5) 0 var(--e-5); }
     .bv-q { border: 0; margin: 0 0 var(--e-7); padding: 0; min-width: 0; }
     .bv-form.un-a-un .bv-q { margin-bottom: 0; }
-    .bv-q legend { padding: 0; display: grid; gap: var(--e-1); }
-    .bv-pas { color: var(--doux); }
-    .bv-titre { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.08; font-weight: 700; letter-spacing: -.01em; outline: none; }
-    .bv-aide { margin-top: var(--e-3); color: var(--doux); }
+    .bv-q legend { padding: 0; display: grid; gap: var(--e-1); width: 100%; }
+    .bv-pas { display: flex; align-items: center; gap: var(--e-2); color: var(--gris); font-weight: 600; }
+    .bv-titre { font-size: clamp(2.5rem, 9vw, 4.5rem); line-height: .98; font-weight: 700; letter-spacing: -.04em; outline: none; text-wrap: balance; padding-bottom: var(--e-3); border-bottom: 8px solid var(--encre); }
+    .bv-aide { margin-top: var(--e-4); color: var(--gris); max-width: 38em; }
     .bv-zone { margin-top: var(--e-5); }
     .bv-choix { display: grid; gap: var(--e-3); margin-top: var(--e-6); }
     .bv-choix.petits { margin-top: var(--e-2); }
     .bv-carte { position: relative; display: flex; align-items: center; min-height: 64px; padding: var(--e-3) var(--e-5); font: 700 1.375rem/1.2 var(--sans);
-      background: var(--carte); border: 2px solid var(--encre); cursor: pointer; }
+      background: var(--papier); border: 2px solid var(--encre); cursor: pointer; }
     .bv-carte input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-    .bv-carte:hover { background: var(--soleil-clair); }
+    .bv-carte:hover { text-decoration: underline; text-underline-offset: 4px; }
     .bv-carte:has(input:checked) { background: var(--encre); color: var(--papier); }
-    .bv-carte:has(input:focus-visible) { outline: 3px solid var(--mer); outline-offset: 2px; }
+    .bv-carte:has(input:focus-visible) { outline: 3px solid var(--encre); outline-offset: 2px; }
     .bv-ages { margin-top: var(--e-5); }
     .bv-bas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-5); margin-top: var(--e-5); }
     .bv-bas [data-passer] { margin-left: auto; }
     .bv-bas .bouton-var { min-width: 160px; }
     .bv-envoi .bouton-var { width: 100%; min-height: 56px; font-size: 1.375rem; }
-    .bv-pied { margin-top: var(--e-8); color: var(--doux); padding-bottom: var(--e-5); text-wrap: pretty; }
+    .bv-pied { margin-top: var(--e-8); color: var(--gris); padding-bottom: var(--e-5); text-wrap: pretty; }
     @media (max-width: 479px) { .bv-bas .bouton-var { width: 100%; order: 3; } }
     @media (min-width: 700px) {
       .bv-corps { padding-top: var(--e-7); }
