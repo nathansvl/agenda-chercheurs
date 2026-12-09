@@ -12,6 +12,8 @@ import { pontsEcran } from '../lib/ponts';
 import { compteurs } from '../lib/tri';
 import { nomDiscipline } from '../i18n';
 
+// Espace Var (09/12/2026) : sa propre page, sans compte (src/pages/var/reglages.astro).
+if (Astro.locals.espace === 'var') return Astro.rewrite('/var/reglages' + Astro.url.search);
 const { t, user } = Astro.locals;
 Astro.response.headers.set('Cache-Control', 'no-store');
 if (!user) return Astro.redirect('/');

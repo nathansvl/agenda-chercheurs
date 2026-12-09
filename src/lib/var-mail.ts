@@ -12,7 +12,7 @@ function cadre(titre: string, preheader: string, corps: string) {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${h(titre)}</title></head>
 <body style="margin:0;padding:0;background:${C.papier};">
 <div style="display:none;max-height:0;overflow:hidden;">${h(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.papier};"><tr><td align="center" style="padding:24px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.papier};"><tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;font-family:${POLICE};color:${C.encre};">
 ${corps}
 <tr><td style="padding:32px 0 8px;border-top:2px solid ${C.encre};font-size:14px;line-height:1.5;color:${C.doux};">
@@ -114,3 +114,5 @@ ${b.l.map(s => `<tr><td style="padding:12px 0;border-bottom:1px solid ${C.filet}
 <tr><td style="padding:24px 0;"><a href="${SITE}" style="display:inline-block;background:${C.corail};color:#ffffff;font-size:18px;font-weight:700;text-decoration:none;padding:14px 24px;">Tout le week-end</a></td></tr>`;
   return cadre('Ce week-end autour d’Hyères', phare ? phare.titre : '', corps);
 }
+// Repris par le mail retenu (src/lib/var-mail-semaine.ts, 09/12/2026).
+export { cadre, marques, C, SITE };

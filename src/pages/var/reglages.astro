@@ -1,0 +1,126 @@
+---
+// Réglages du Var (09/12/2026, choix de Nathan : P2 « le tableau de bord » comme page de réglages). Servi à la place de
+// /reglages sur var.auxaguets.org (src/pages/reglages.astro). Tous les réglages visibles d'un coup, en boutons d'un toucher
+// (cases et boutons radio habillés : ça marche sans JavaScript), jamais de menu déroulant. La commune se choisit par son
+// nom (liste des 153 communes du Var en suggestions). Profil en cookie (src/lib/var-profil.ts), rien dans la base.
+import CoqueVar from '../../components/var/CoqueVar.astro';
+import { lireProfil, ecrireProfil, depuisFormulaire, resume, TRAJETS } from '../../lib/var-profil';
+import { communeDuNom, communeDe, COMMUNES } from '../../lib/var-trajets';
+import { familles, sortiesVar } from '../../lib/var-sorties';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+let p = lireProfil(Astro.cookies);
+let erreur = '';
+let communeTapee = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  communeTapee = String(f.get('commune_texte') ?? '').trim();
+  const c = communeTapee ? communeDuNom(communeTapee) : communeDe(p.commune);
+  if (!c) erreur = `Nous ne trouvons pas « ${communeTapee} » parmi les communes du Var. Essayez le nom complet ou le code postal.`;
+  else {
+    f.set('commune', c.code);
+    p = depuisFormulaire(f, { ...p, fait: true });
+    ecrireProfil(Astro.cookies, p, Astro.url.protocol === 'https:');
+    return Astro.redirect('/reglages?ok=1#enregistre');
+  }
+}
+const ok = Astro.url.searchParams.has('ok');
+const commune = communeDe(p.commune);
+const fams = familles().filter(f => f.code !== 'enfants');
+const JOURS: [number, string, string][] = [[1, 'lun.', 'lundi'], [2, 'mar.', 'mardi'], [3, 'mer.', 'mercredi'], [4, 'jeu.', 'jeudi'], [5, 'ven.', 'vendredi'], [6, 'sam.', 'samedi'], [0, 'dim.', 'dimanche']];
+const { genereLe } = sortiesVar(1, commune.code);
+---
+<CoqueVar titre="Aux aguets Var, mes réglages" classe="rg" genereLe={genereLe} page="reglages">
+  <main class="rg-corps">
+    <h1>Mes réglages</h1>
+    {ok && <p class="rg-ok" id="enregistre" role="status">C'est enregistré : {resume(p)}. <a class="lien-var" href="/">Voir mes sorties</a></p>}
+    <form method="post" action="/var/reglages" class="rg-form">
+      <fieldset id="commune">
+        <legend>Commune de départ</legend>
+        <p class="rg-aide">Le temps de route de chaque sortie se compte depuis cette commune.</p>
+        <label class="rg-label" for="commune_texte">Votre commune</label>
+        <input id="commune_texte" name="commune_texte" list="communes" autocomplete="address-level2" value={communeTapee || commune.nom}
+          aria-invalid={erreur ? 'true' : undefined} aria-describedby={erreur ? 'rg-erreur' : undefined} />
+        <datalist id="communes">{COMMUNES.map(c => <option value={c.nom} />)}</datalist>
+        {erreur && <p class="rg-erreur" id="rg-erreur" role="alert">{erreur}</p>}
+      </fieldset>
+      <fieldset>
+        <legend>Temps de route au plus</legend>
+        <div class="rg-boutons segments">
+          {TRAJETS.map(t => <label class="rg-bouton"><input type="radio" name="trajet" value={t} checked={p.trajet === t} /><span>{t === 60 ? '1 h' : `${t} min`}</span></label>)}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Jours</legend>
+        <input type="hidden" name="jours-envoyes" value="1" />
+        <div class="rg-boutons jours">
+          {JOURS.map(([v, t, long]) => <label class="rg-bouton"><input type="checkbox" name="jours" value={v} checked={p.jours.includes(v)} aria-label={long} /><span aria-hidden="true">{t}</span></label>)}
+        </div>
+        <p class="rg-aide">Aucun jour coché : tous les jours. Le week-end reste en tête de l'agenda.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Avec qui</legend>
+        <div class="rg-boutons">
+          <label class="rg-bouton"><input type="radio" name="enfants" value="0" checked={!p.enfants} /><span>Montrer tout</span></label>
+          <label class="rg-bouton"><input type="radio" name="enfants" value="1" checked={p.enfants} /><span>Seulement avec des enfants</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Envies</legend>
+        <input type="hidden" name="familles-envoyees" value="1" />
+        <div class="rg-boutons">
+          {fams.map(f => <label class="rg-bouton"><input type="checkbox" name="familles" value={f.code} checked={p.familles.includes(f.code)} /><span>{f.nom}</span></label>)}
+        </div>
+        <p class="rg-aide">Aucune envie cochée : toutes.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Prix</legend>
+        <div class="rg-boutons">
+          <label class="rg-bouton"><input type="radio" name="gratuit" value="0" checked={!p.gratuit} /><span>Peu importe</span></label>
+          <label class="rg-bouton"><input type="radio" name="gratuit" value="1" checked={p.gratuit} /><span>Gratuit seulement</span></label>
+        </div>
+      </fieldset>
+      <div class="rg-envoi"><button class="bouton-var plein" type="submit">Enregistrer</button></div>
+    </form>
+    <section class="rg-mail" aria-labelledby="mail">
+      <h2 id="mail">Le mail du jeudi</h2>
+      <p>Chaque jeudi, le programme du week-end trié avec ces réglages : un coup de cœur, samedi et dimanche, puis quelques idées pour la semaine. <a class="lien-var" href="/var/mail">Voir le mail de cette semaine</a></p>
+    </section>
+    <p class="rg-refaire"><a class="lien-var" href="/bienvenue">Refaire les cinq questions</a></p>
+  </main>
+  <style is:global>
+    .rg-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
+    .rg-corps h1 { font-size: clamp(2.25rem, 8vw, 3rem); line-height: 1.05; }
+    .rg-ok { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); background: var(--pin-clair); box-shadow: inset 4px 0 0 var(--pin); display: flex; flex-wrap: wrap; column-gap: var(--e-4); align-items: center; }
+    .rg-form { margin-top: var(--e-4); }
+    .rg-form fieldset { border: 0; margin: 0; padding: var(--e-5) 0; border-top: 1px solid var(--filet-fort); min-width: 0; }
+    .rg-form legend { font-weight: 700; font-size: 1.5rem; line-height: 1.2; padding: 0 0 var(--e-3); float: left; width: 100%; margin: 0; }
+    .rg-form legend + * { clear: both; }
+    .rg-aide { color: var(--doux); margin-top: var(--e-2); clear: both; }
+    .rg-form legend + .rg-aide { margin: calc(var(--e-1) - var(--e-3)) 0 var(--e-4); }
+    .rg-label { display: block; font-weight: 600; margin-bottom: var(--e-2); clear: both; }
+    #commune_texte { width: min(100%, 420px); min-height: 48px; padding: 8px 12px; font: 400 1.125rem var(--sans); color: var(--encre); background: var(--carte); border: 2px solid var(--encre); border-radius: 0; }
+    .rg-erreur { margin-top: var(--e-2); color: var(--corail); font-weight: 600; }
+    .rg-boutons { clear: both; display: flex; flex-wrap: wrap; gap: var(--e-2); }
+    .rg-bouton { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 16px;
+      font: 600 1.125rem/1.2 var(--sans); border: 2px solid var(--encre); background: var(--carte); cursor: pointer; text-align: center; }
+    .rg-bouton input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+    .rg-bouton:hover { background: var(--soleil-clair); }
+    .rg-bouton:has(input:checked) { background: var(--encre); color: var(--papier); }
+    .rg-bouton:has(input:focus-visible) { outline: 3px solid var(--mer); outline-offset: 2px; z-index: 1; }
+    .rg-boutons.segments, .rg-boutons.jours { display: grid; gap: 2px; padding: 0; margin-top: 0; width: 100%; box-sizing: border-box; background: var(--encre); border: 2px solid var(--encre); }
+    .rg-boutons.segments .rg-bouton, .rg-boutons.jours .rg-bouton { border: 0; }
+    .rg-boutons.segments { grid-template-columns: repeat(4, 1fr); }
+    .rg-boutons.jours { grid-template-columns: repeat(4, 1fr); }
+    .rg-boutons.jours .rg-bouton:last-child { grid-column: span 2; }
+    @media (min-width: 560px) { .rg-boutons.jours { grid-template-columns: repeat(7, 1fr); } .rg-boutons.jours .rg-bouton:last-child { grid-column: auto; } }
+    .rg-boutons.segments .rg-bouton, .rg-boutons.jours .rg-bouton { padding-inline: 0; }
+        .rg-envoi { padding: var(--e-5) 0 0; border-top: 2px solid var(--encre); }
+    .rg-envoi .bouton-var { width: 100%; min-height: 56px; font-size: 1.1875rem; }
+    .rg-mail { margin-top: var(--e-7); }
+    .rg-mail h2 { font-size: 1.5rem; margin-bottom: var(--e-2); }
+    .rg-refaire { margin-top: var(--e-4); }
+    @media (min-width: 700px) { .rg-corps { padding-top: var(--e-7); } .rg-envoi .bouton-var { width: auto; padding-inline: var(--e-7); } }
+  </style>
+</CoqueVar>

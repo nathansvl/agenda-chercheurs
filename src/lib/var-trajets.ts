@@ -1,0 +1,50 @@
+// Trajet d'une sortie du Var depuis la commune de chacun (09/12/2026 ; choix dans ETAT-DE-L-ART.md, « Trajets depuis la
+// commune de chacun (Var) »). Lecture seule de deux fichiers de données embarqués : les 153 communes du Var et la matrice
+// commune x lieu calculée à la collecte (collecte/var-matrice.ts, OSRM). Aucun appel réseau, aucune lecture de Neon.
+// Un lieu absent de la matrice (arrivé depuis le dernier calcul) retombe sur l'estimation à la distance, signalée.
+import communesJson from '../data/communes-var.json';
+import matriceJson from '../data/var-trajets.json';
+import { distanceKm, tempsEstime } from './lieux';
+
+export type Commune = { code: string; nom: string; cp: string; lat: number; lon: number; pop: number };
+export const COMMUNES = (communesJson as { communes: Commune[] }).communes;
+export const HYERES = '83069';
+const parCode = new Map(COMMUNES.map(c => [c.code, c]));
+export const communeDe = (code: string | null | undefined) => parCode.get(code ?? '') ?? parCode.get(HYERES)!;
+
+const sansAccent = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-'’\s]+/g, ' ').trim();
+/** Commune d'un nom tapé (« la seyne », « La Seyne-sur-Mer », « 83500 ») : exacte, puis seule commune qui commence ainsi. */
+export function communeDuNom(t: string): Commune | null {
+  const q = sansAccent(t ?? '');
+  if (!q) return null;
+  const exact = COMMUNES.find(c => sansAccent(c.nom) === q || c.cp === q || c.code === q);
+  if (exact) return exact;
+  const debut = COMMUNES.filter(c => sansAccent(c.nom).startsWith(q));
+  return debut.length === 1 ? debut[0] : null;
+}
+
+type Matrice = { communes: string[]; lieux: Record<string, (number | null)[]>; genere_le: string };
+const M = matriceJson as unknown as Matrice;
+const colonne = new Map(M.communes.map((c, i) => [c, i]));
+export const cleLieu = (lat: number, lon: number) => `${lat.toFixed(3)},${lon.toFixed(3)}`;
+
+export type Trajet = { min: number; estime: boolean } | null;
+/** Minutes de route depuis la commune (code INSEE) vers un point, ou null si le point est inconnu. */
+export function trajetDepuis(code: string, lat: number | null | undefined, lon: number | null | undefined): Trajet {
+  if (lat == null || lon == null) return null;
+  const c = communeDe(code);
+  const i = colonne.get(c.code);
+  const v = i == null ? undefined : M.lieux[cleLieu(lat, lon)]?.[i];
+  if (v != null) return { min: v, estime: false };
+  return { min: tempsEstime(distanceKm(c, { lat, lon }), 'voiture'), estime: true };
+}
+
+/** « La Seyne » pour « La Seyne-sur-Mer » dans une phrase courte : le nom entier reste dans les réglages. */
+export const nomCourt = (nom: string) => nom.replace(/-(sur|les|lès|du|de|en)-.*$/i, '').replace(/-/g, ' ');
+/** « de La Seyne », « du Lavandou », « des Arcs », « d'Hyères » */
+export function depuisNom(nom: string) {
+  const n = nomCourt(nom);
+  if (/^Le /.test(n)) return 'du ' + n.slice(3);
+  if (/^Les /.test(n)) return 'des ' + n.slice(4);
+  return /^[aeiouyhâéèêîôAEIOUYHÉÈ]/.test(n) ? "d'" + n : 'de ' + n;
+}
