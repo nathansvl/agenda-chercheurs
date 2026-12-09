@@ -1,0 +1,142 @@
+---
+// A1 « Le week-end d'abord » (V4, 09/12/2026). Parti pris : la question d'une famille, c'est « qu'est-ce qu'on fait ce
+// week-end ? ». Samedi et dimanche en premier (côte à côte sur ordinateur), du plus proche au plus loin, trois filtres
+// à un toucher ; puis la semaine suivante, puis ce qui dure tout le mois. Essai : rien en ligne, rien d'enregistré.
+import EssaiVar from '../../components/var/EssaiVar.astro';
+import CarteSortie from '../../components/var/CarteSortie.astro';
+import { sortiesVar, duJour, weekEnd, ajouter, dateLongue, nomJour, dateCourte } from '../../lib/var-sorties';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+const { liste, jour, genereLe } = sortiesVar(21);
+const [sam, dim] = weekEnd(jour);
+const parTrajet = (l: typeof liste) => [...l].sort((a, b) => (a.trajet ?? 99) - (b.trajet ?? 99) || (a.heure || '99').localeCompare(b.heure || '99'));
+const jours = [sam, dim].map(j => ({ j, l: parTrajet(duJour(liste, j)) }));
+const semaine = Array.from({ length: 5 }, (_, k) => ajouter(dim, k + 1)).map(j => ({ j, l: parTrajet(duJour(liste, j)) }));
+// Avant le week-end (aujourd'hui jusqu'au vendredi), en bas : la page parle du week-end.
+const avant: { j: string; l: typeof liste }[] = [];
+for (let j = jour; j < sam; j = ajouter(j, 1)) avant.push({ j, l: parTrajet(duJour(liste, j)) });
+const continu = parTrajet(liste.filter(s => s.continu && s.debut <= ajouter(jour, 14)));
+const PREMIERS = 5;
+---
+<EssaiVar titre="Aux aguets Var, ce week-end" code="A1" classe="a1" genereLe={genereLe}>
+  <header class="a1-tete">
+    <p class="a1-marque">Aux aguets Var</p>
+    <h1>Ce week-end<br> autour d'Hyères</h1>
+    <p class="a1-dates">samedi {dateCourte(sam).replace(/ .*/, '')} et {dateLongue(dim)}</p>
+    <div class="a1-filtres" role="group" aria-label="Affiner">
+      <button class="bouton-var" type="button" aria-pressed="false" data-filtre="enfants">Avec enfants</button>
+      <button class="bouton-var" type="button" aria-pressed="false" data-filtre="gratuit">Gratuit</button>
+      <button class="bouton-var" type="button" aria-pressed="false" data-filtre="proche">30 min max</button>
+    </div>
+  </header>
+
+  <main class="a1-corps">
+    <div class="a1-we">
+      {jours.map(({ j, l }) => (
+        <section class="a1-jour bloc" aria-labelledby={`j-${j}`}>
+          <h2 id={`j-${j}`}><span class="a1-nom">{nomJour(j)}</span> <span class="a1-num">{dateCourte(j)}</span></h2>
+          <p class="a1-compte"><span data-compte>{l.length}</span> sorties, de la plus proche à la plus loin</p>
+          <div class="a1-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand />)}</div>
+          <button class="bouton-var a1-plus" type="button" data-plus hidden>Voir les autres</button>
+        </section>
+      ))}
+    </div>
+
+    <section class="a1-suite" aria-labelledby="semaine">
+      <h2 id="semaine">La semaine prochaine</h2>
+      {semaine.filter(x => x.l.length).map(({ j, l }) => (
+        <section class="a1-jour bloc petit" aria-label={dateLongue(j)}>
+          <h3><span class="a1-nom">{nomJour(j)}</span> <span class="a1-num">{dateCourte(j)}</span></h3>
+          <div class="a1-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" />)}</div>
+          <button class="bouton-var a1-plus" type="button" data-plus hidden>Voir les autres</button>
+        </section>
+      ))}
+    </section>
+
+    <section class="a1-suite" aria-labelledby="continu">
+      <h2 id="continu">Quand tu veux, tout le mois</h2>
+      <p class="a1-chapeau">Marchés, expositions et patinoires ouverts plusieurs semaines.</p>
+      <div class="a1-jour bloc petit"><div class="a1-liste">{continu.map(s => <CarteSortie s={s} titreNiveau="h4" />)}</div>
+        <button class="bouton-var a1-plus" type="button" data-plus hidden>Voir les autres</button></div>
+    </section>
+
+    {avant.some(x => x.l.length) && <section class="a1-suite" aria-labelledby="avant">
+      <h2 id="avant">D'ici vendredi</h2>
+      {avant.filter(x => x.l.length).map(({ j, l }) => (
+        <section class="a1-jour bloc petit" aria-label={dateLongue(j)}>
+          <h3><span class="a1-nom">{j === jour ? "aujourd'hui" : nomJour(j)}</span> <span class="a1-num">{dateCourte(j)}</span></h3>
+          <div class="a1-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" />)}</div>
+          <button class="bouton-var a1-plus" type="button" data-plus hidden>Voir les autres</button>
+        </section>
+      ))}
+    </section>}
+  </main>
+
+  <script is:inline define:vars={{ PREMIERS }}>
+    // Filtres à un toucher et « Voir les autres » : chaque bloc montre ses PREMIERS sorties qui passent les filtres.
+    const actifs = new Set();
+    const ouverts = new WeakSet();
+    const passe = (c) => (!actifs.has('enfants') || c.dataset.enfants === '1') && (!actifs.has('gratuit') || c.dataset.gratuit === '1')
+      && (!actifs.has('proche') || (c.dataset.trajet !== '' && Number(c.dataset.trajet) <= 30));
+    function appliquer() {
+      document.querySelectorAll('.bloc').forEach((b) => {
+        const cartes = [...b.querySelectorAll('.sortie')];
+        const bonnes = cartes.filter(passe);
+        const limite = ouverts.has(b) ? Infinity : (b.classList.contains('petit') ? 3 : PREMIERS);
+        cartes.forEach((c) => { c.hidden = true; });
+        bonnes.forEach((c, i) => { c.hidden = i >= limite; });
+        const n = b.querySelector('[data-compte]'); if (n) n.textContent = String(bonnes.length);
+        const plus = b.querySelector('[data-plus]');
+        const reste = bonnes.length - Math.min(limite, bonnes.length);
+        if (plus) { plus.hidden = reste <= 0; plus.textContent = reste === 1 ? 'Voir l’autre sortie' : 'Voir les ' + reste + ' autres'; }
+        b.hidden = bonnes.length === 0 && b.classList.contains('petit');
+      });
+    }
+    document.querySelectorAll('[data-filtre]').forEach((bt) => bt.addEventListener('click', () => {
+      const f = bt.dataset.filtre; if (actifs.has(f)) actifs.delete(f); else actifs.add(f);
+      bt.setAttribute('aria-pressed', String(actifs.has(f))); appliquer();
+    }));
+    document.querySelectorAll('[data-plus]').forEach((bt) => bt.addEventListener('click', () => { ouverts.add(bt.closest('.bloc')); appliquer(); }));
+    appliquer();
+  </script>
+  <style is:global>
+    .a1-tete { max-width: 1120px; margin: 0 auto; padding: var(--e-5) var(--e-4) var(--e-5); background: var(--papier); }
+    .a1-marque { font-weight: 700; font-size: 1rem; letter-spacing: .08em; text-transform: uppercase; color: var(--mer); margin-bottom: var(--e-3); }
+    .a1-tete h1 { font-size: clamp(2rem, 8.5vw, 4rem); line-height: 1.05; font-weight: 700; }
+    .a1-dates { margin-top: var(--e-3); font-size: 1.25rem; color: var(--doux); }
+    .a1-filtres { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-5); }
+    .a1-filtres .bouton-var { padding-inline: 14px; }
+    .a1-tete .a1-dates { font-size: 1.125rem; }
+    .a1-corps { max-width: 1120px; margin: 0 auto; padding: 0 var(--e-4); }
+    .a1-we { display: grid; gap: var(--e-6); }
+    .a1-jour > h2, .a1-jour > h3 { display: flex; align-items: baseline; gap: var(--e-6); padding-bottom: var(--e-2); border-bottom: 4px solid var(--soleil); }
+    .a1-jour > h2 { font-size: 2rem; }
+    .a1-jour > h3 { font-size: 1.5rem; border-bottom-width: 2px; border-color: var(--encre); }
+    .a1-nom::first-letter { text-transform: uppercase; }
+    .a1-num { color: var(--doux); font-weight: 600; font-size: .75em; }
+    .a1-compte { margin: var(--e-2) 0 var(--e-3); color: var(--doux); font-size: 1rem; }
+    .a1-liste { display: grid; }
+    .a1-liste .sortie { padding: var(--e-4) 0; border-bottom: 1px solid var(--filet); display: grid; gap: var(--e-1); }
+    .a1-liste .sortie[hidden] { display: none; }
+    .s-quand { font-weight: 700; color: var(--corail); font-size: 1rem; }
+    .s-titre { font-size: 1.25rem; line-height: 1.25; font-weight: 700; }
+    .s-titre a { text-decoration: none; }
+    .s-titre a:hover { text-decoration: underline; }
+    .s-ou { display: flex; flex-wrap: wrap; column-gap: var(--e-5); font-weight: 600; }
+    .s-trajet { color: var(--mer); font-weight: 600; }
+    .s-marques { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-1); }
+    .s-source { margin-top: var(--e-1); }
+    .a1-plus { margin-top: var(--e-4); width: 100%; }
+    .a1-suite { margin-top: var(--e-7); }
+    .a1-suite > h2 { font-size: 2rem; margin-bottom: var(--e-2); }
+    .a1-chapeau { color: var(--doux); margin-bottom: var(--e-4); }
+    .a1-suite .a1-jour { margin-top: var(--e-5); }
+    @media (min-width: 900px) {
+      .a1-tete { padding: var(--e-7) var(--e-6) var(--e-6); }
+      .a1-corps { padding: 0 var(--e-6); }
+      .a1-we { grid-template-columns: 1fr 1fr; gap: var(--e-7); }
+      .a1-suite { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: var(--e-6); align-items: start; }
+      .a1-suite > h2, .a1-suite > .a1-chapeau { grid-column: 1 / -1; }
+      .a1-plus { width: auto; }
+    }
+  </style>
+</EssaiVar>

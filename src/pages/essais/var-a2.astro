@@ -1,0 +1,101 @@
+---
+// A2 « Le calendrier » (V4, 09/12/2026). Parti pris : on choisit d'abord le JOUR, dans une bande de 14 jours à un
+// toucher (chiffre en gros, nombre de sorties dessous), puis la liste du jour se range par moment : matin, après-midi,
+// soir. Pour ceux qui ont déjà une date libre en tête (un mercredi, un dimanche chez les grands-parents).
+import EssaiVar from '../../components/var/EssaiVar.astro';
+import CarteSortie from '../../components/var/CarteSortie.astro';
+import { sortiesVar, duJour, ajouter, dateLongue, nomJour, jourSemaine } from '../../lib/var-sorties';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+const { liste, jour, genereLe } = sortiesVar(14);
+const jours = Array.from({ length: 14 }, (_, k) => ajouter(jour, k));
+const MOMENTS: [string, string][] = [['matin', 'Le matin'], ['apres-midi', "L'après-midi"], ['soir', 'Le soir'], ['', 'Toute la journée']];
+const momentDe = (h: string, m: string) => {
+  const n = Number((/^(\d+)/.exec(h) ?? [])[1]);
+  if (!Number.isNaN(n) && h) return n < 12 ? 'matin' : n < 18 ? 'apres-midi' : 'soir';
+  return ['matin', 'apres-midi', 'soir'].includes(m) ? m : '';
+};
+const parJour = jours.map(j => {
+  const l = duJour(liste, j).sort((a, b) => (a.heure || '99').localeCompare(b.heure || '99') || (a.trajet ?? 99) - (b.trajet ?? 99));
+  return { j, n: l.length, groupes: MOMENTS.map(([c, nom]) => ({ c, nom, l: l.filter(s => momentDe(s.heure, s.moment) === c) })).filter(g => g.l.length) };
+});
+const initiale = (j: string) => nomJour(j).slice(0, 3) + '.';
+---
+<EssaiVar titre="Aux aguets Var, jour par jour" code="A2" classe="a2" genereLe={genereLe}>
+  <header class="a2-tete">
+    <p class="a2-marque">Aux aguets Var</p>
+    <h1>Quel jour<br> voulez-vous sortir&#8239;?</h1>
+  </header>
+  <nav class="a2-bande" aria-label="Choisir un jour">
+    <ol>
+      {parJour.map(({ j, n }, k) => (
+        <li><a href={`#jour-${j}`} class:list={['a2-j', { we: [0, 6].includes(jourSemaine(j)) }]} data-jour={j} aria-current={k === 0 ? 'true' : undefined}>
+          <span class="a2-jn">{k === 0 ? 'auj.' : initiale(j)}</span>
+          <span class="a2-jc">{Number(j.slice(8))}</span>
+          <span class="a2-jx">{n}</span>
+        </a></li>
+      ))}
+    </ol>
+  </nav>
+  <main class="a2-corps">
+    {parJour.map(({ j, n, groupes }, k) => (
+      <section id={`jour-${j}`} class="a2-jour" data-jour={j} hidden={k !== 0}>
+        <h2>{k === 0 ? "Aujourd'hui, " : ''}{dateLongue(j)}</h2>
+        <p class="a2-n">{n} sorties à moins d'une heure d'Hyères</p>
+        {groupes.map(g => (
+          <section class="a2-moment">
+            <h3>{g.nom}</h3>
+            <div class="a2-liste">{g.l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" />)}</div>
+          </section>
+        ))}
+      </section>
+    ))}
+  </main>
+  <script is:inline>
+    // Un seul jour affiché ; le lien garde son ancre pour fonctionner sans script.
+    const choisir = (j, defiler) => {
+      document.querySelectorAll('.a2-jour').forEach((s) => { s.hidden = s.dataset.jour !== j; });
+      document.querySelectorAll('.a2-j').forEach((a) => { if (a.dataset.jour === j) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      if (defiler) document.querySelector('.a2-corps').scrollIntoView({ block: 'start' });
+    };
+    document.querySelectorAll('.a2-j').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault(); choisir(a.dataset.jour, window.scrollY > 400);
+      history.replaceState(null, '', '#jour-' + a.dataset.jour);
+    }));
+    const h = location.hash.replace('#jour-', ''); if (h && document.querySelector('.a2-jour[data-jour="' + h + '"]')) choisir(h, false);
+  </script>
+  <style is:global>
+    .a2-tete { max-width: 1120px; margin: 0 auto; padding: var(--e-5) var(--e-4) var(--e-4); }
+    .a2-marque { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mer); font-size: 1rem; margin-bottom: var(--e-3); }
+    .a2-tete h1 { font-size: clamp(2rem, 8vw, 3.5rem); line-height: 1.05; }
+    .a2-bande { position: sticky; top: 0; z-index: 2; background: var(--papier); }
+    .a2-bande::after { content: ""; display: block; height: 2px; background: var(--encre); width: min(1056px, calc(100% - 2 * var(--e-4))); margin: 0 auto; }
+    .a2-bande ol { list-style: none; margin: 0 auto; max-width: 1120px; padding: var(--e-2) var(--e-4); display: flex; gap: var(--e-1); overflow-x: auto; scrollbar-width: none; }
+    .a2-j { display: grid; justify-items: center; min-width: 60px; padding: var(--e-2) var(--e-1); text-decoration: none; border: 2px solid transparent; }
+    .a2-jn { font-size: .9375rem; color: var(--doux); }
+    .a2-jc { font-size: 1.75rem; font-weight: 700; line-height: 1.1; }
+    .a2-jx { font-size: .9375rem; font-weight: 600; color: var(--mer); }
+    .a2-j.we { background: var(--soleil-clair); }
+    .a2-j[aria-current="true"] { background: var(--encre); color: var(--papier); }
+    .a2-j[aria-current="true"] .a2-jn, .a2-j[aria-current="true"] .a2-jx { color: var(--papier); }
+    .a2-corps { max-width: 1120px; margin: 0 auto; padding: var(--e-5) var(--e-4) 0; scroll-margin-top: 96px; }
+    .a2-jour h2 { font-size: 1.75rem; }
+    .a2-jour h2::first-letter { text-transform: uppercase; }
+    .a2-n { color: var(--doux); margin-top: var(--e-1); }
+    .a2-moment { margin-top: var(--e-6); }
+    .a2-moment h3 { font-size: 1.25rem; text-transform: uppercase; letter-spacing: .06em; color: var(--corail); padding-bottom: var(--e-2); border-bottom: 2px solid var(--encre); }
+    .a2-liste .sortie { position: relative; display: grid; gap: var(--e-1); padding: var(--e-4) 0 var(--e-4) 6.5rem; border-bottom: 1px solid var(--filet); }
+    .a2-liste .s-quand { position: absolute; left: 0; top: var(--e-4); font-size: 1.25rem; font-weight: 700; color: var(--encre); }
+    .s-titre { font-size: 1.25rem; line-height: 1.25; }
+    .s-titre a { text-decoration: none; } .s-titre a:hover { text-decoration: underline; }
+    .s-ou { display: flex; flex-wrap: wrap; column-gap: var(--e-5); font-weight: 600; }
+    .s-trajet { color: var(--mer); }
+    .s-marques { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+    .a2-liste .sortie:not(:has(.s-quand)) { padding-left: 0; }
+    @media (max-width: 600px) { .a2-liste .sortie { padding-left: 5.5rem; } .a2-liste .s-quand { font-size: 1.125rem; } }
+    @media (min-width: 900px) {
+      .a2-tete, .a2-corps { padding-inline: var(--e-6); } .a2-bande ol { padding-inline: var(--e-6); justify-content: space-between; }
+      .a2-tete { padding-top: var(--e-7); }
+      .a2-moment .a2-liste { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--e-6); }
+    }
+  </style>
+</EssaiVar>

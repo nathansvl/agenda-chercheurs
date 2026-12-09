@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chargerEvenements, aujourdhui, MODELE_SENS, preCalculer, type Evenement } from '../src/lib/tri';
 import { empreinteCode } from './empreinte-code.mjs';
-import { encoder, decoder, aVenir, fichierInstantane, type Instantane } from '../src/lib/instantane';
+import { encoder, decoder, aVenir, fichierInstantane, chargerSorties, type Instantane } from '../src/lib/instantane';
 import { espaceCourant } from '../src/lib/espace';
 
 const opt = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -99,6 +99,10 @@ if (!AUTRE_ESPACE && (await c.query(`select to_regclass('app.jugements') t`)).ro
   nJug = r.rows.length;
   jugementsDepuis = r.rows.length ? r.rows[r.rows.length - 1].le : (tous ? maintenant : prec!.jugements_depuis);
 }
+// 09/12/2026 (V4) : un espace grand public embarque le trajet depuis son centre, le producteur et la date de mise à jour
+// de chaque sortie (chargerSorties, src/lib/instantane.ts). Relus en entier à chaque passage (environ 600 lignes courtes) :
+// collecte/var-trajets.ts réécrit trajet_min sans que le repère modifie_le suffise à le garantir. Rien chez les chercheurs.
+const sorties = await chargerSorties(c, ESPACE, evenements.map(e => e.id));
 const lus = octetsLus();
 await c.end();
 const ids = new Set(evenements.map(e => e.id));
@@ -109,7 +113,7 @@ const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : p
   vecteurs_depuis: vecteursDepuis, jour, modele: MODELE_SENS, evenements,
   ...(jugementsDepuis ? { jugements: [...jugements.values()], jugements_depuis: jugementsDepuis } : {}),
   // 08/12/2026 : préparation du tri (textes normalisés, traductions), calculée par les fonctions du site (src/lib/tri.ts).
-  pre: preCalculer(evenements, empreinteCode()) }, vecteurs);
+  pre: preCalculer(evenements, empreinteCode()), ...(sorties ? { sorties } : {}) }, vecteurs);
 if (!evenements.length) { console.log(`espace ${ESPACE} : aucun événement à venir, aucun instantané écrit.`); process.exit(0); }
 const verif = decoder(gz);   // relu avant d'être écrit
 if (verif.evenements.length !== evenements.length) throw new Error('relecture de l\'instantané incohérente');
