@@ -35,6 +35,17 @@ const faux = { query: async (_q: string, v: unknown[]) => ({ rows: [{ id: (v[1] 
 const l = await chargerSorties(faux, 'var', ['x', 'y']);
 ok(l?.length === 2 && l[0][0] === 40 && l[1][1] === '', 'chargerSorties : une ligne par identifiant, dans l’ordre, vide si absent');
 
+// Réservation (09/12/2026, index 11, après les étiquettes 7 à 10) : relue telle quelle, absente reste null.
+const avecResa: LigneSortie[] = [[25, 'O', null, [], true, 'soir', true, [], 'tout', null, 'source', ['reservation', 'https://billets.exemple.org', '04 94 00 00 00']],
+  [null, 'V', null, [], null, '', false, [], 'tout', null, 'source']];
+const mr = sortiesDe(decoder(encoder({ ...base, evenements: [ev('r-1'), ev('r-2')], sorties: avecResa }, new Map())));
+ok(JSON.stringify(mr.get('r-1')?.reservation) === JSON.stringify(['reservation', 'https://billets.exemple.org', '04 94 00 00 00']), 'réservation : état, lien et téléphone relus');
+ok(mr.get('r-2')?.reservation === null, 'réservation absente : null, jamais inventée');
+const fauxResa = { query: async (_q: string, v: unknown[]) => ({ rows: [{ id: (v[1] as string[])[0], trajet_min: null, producteur: 'P', source_maj: null, familles: null, enfants: null, moment: null, week_end: null, resa: 'libre', resa_lien: '', resa_tel: null }] }) };
+const lr = await chargerSorties(fauxResa, 'var', ['z']);
+ok(JSON.stringify(lr?.[0][11]) === JSON.stringify(['libre', '', '']), 'chargerSorties : réservation lue en base (migration 053) quand elle existe');
+ok(l?.[0][11] === undefined, 'chargerSorties : rien en base, pas de réservation');
+
 // 2. Fichiers
 const fv = fichierInstantane('var');
 if (fs.existsSync(fv)) {

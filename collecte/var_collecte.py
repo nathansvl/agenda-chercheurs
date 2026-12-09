@@ -1,7 +1,8 @@
 """Collecte des sorties grand public autour d'Hyères (espace « var », étape V3 de grand-public/PLAN.md, 08/12/2026).
 
-Usage : python collecte/var_collecte.py sortie.json [--sources dt,pm,tec,rss,mpm] [--fiches N] [--cache cache.json]
-        [--minutes M] [--hors-zone hors.json]
+Usage : python collecte/var_collecte.py sortie.json [--sources dt,pm,tec,rss,mpm] [--cache cache.json]
+        [--cache-fiches fiches.json] [--fiches 0] [--minutes M] [--hors-zone hors.json]
+  --cache-fiches : cache des fiches lues (var_fiches.py, 09/12/2026) ; --fiches 0 : ne lire aucune fiche.
 Ensuite : ESPACE=var node collecte/var-importer.mjs sortie.json, puis ESPACE=var npx tsx collecte/var-trajets.ts.
 
 Règles (grand-public/PLAN.md et consignes de l'étape V3) :
@@ -34,6 +35,8 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import robots_rfc  # noqa: E402
+import var_fiches  # noqa: E402
+from var_fiches import couper, gratuite_de, reservation_de, tel_de, prix_propre  # noqa: E402
 
 UA = 'AuxAguetsBot/1.0 (+https://auxaguets.org)'
 JETON = 'auxaguetsbot'
@@ -126,6 +129,44 @@ class Web:
             journal(f'  panne réseau ({type(e).__name__}) : {url}')
             return None
 
+    def get_detail(self, url, entetes=None):
+        """Pour les fiches (collecte/var_fiches.py) : (statut, corps, etag, last-modified) ou None si interdit, refusé ou
+        en panne. 304 renvoie (304, '', etag, lm) : les faits déjà extraits sont gardés."""
+        o = self._origine(url)
+        if o in self.arretes:
+            return None
+        r = self.regles(url)
+        if not r.permis(url):
+            self.bloques.append((url, 'robots.txt'))
+            return None
+        attente = self.dernier.get(o, 0) + max(1.0, r.delai or 0) - time.time()
+        if attente > 0:
+            time.sleep(attente)
+        h = {'User-Agent': UA, 'Accept-Language': 'fr', 'Accept': 'text/html,application/xhtml+xml'}
+        h.update(entetes or {})
+        self.dernier[o] = time.time()
+        self.requetes += 1
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=40) as rep:
+                brut = rep.read(3_000_000)
+                corps = brut.decode(rep.headers.get_content_charset() or 'utf-8', 'replace')
+                return rep.status, corps, rep.headers.get('ETag'), rep.headers.get('Last-Modified')
+        except urllib.error.HTTPError as e:
+            if e.code == 304:
+                return 304, '', e.headers.get('ETag'), e.headers.get('Last-Modified')
+            if e.code == 429:
+                self.arretes.add(o)
+                self.bloques.append((url, '429 : arrêt sur ce site pour ce passage'))
+                journal(f'  429 sur {o} : arrêt pour ce passage')
+                return None
+            if e.code in (401, 403):
+                self.bloques.append((url, f'HTTP {e.code} (protection ou accès refusé, non contourné)'))
+            journal(f'  HTTP {e.code} : {url}')
+            return None
+        except Exception as e:
+            journal(f'  panne réseau ({type(e).__name__}) : {url}')
+            return None
+
 
 # ---------------------------------------------------------------- outils
 MOIS = {m: i + 1 for i, m in enumerate(['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
@@ -145,17 +186,6 @@ def texte(h):
     h = re.sub(r'<[^>]+>', ' ', h)
     h = html.unescape(h).replace('\xa0', ' ')
     return re.sub(r'[ \t\r\f\v]+', ' ', re.sub(r'\n\s*\n+', '\n', h)).strip()
-
-
-def deux_phrases(t, maxi=320):
-    t = re.sub(r'\s+', ' ', t or '').strip()
-    if not t:
-        return ''
-    ph = re.split(r'(?<=[.!?…])\s+(?=[A-ZÀ-ÖØ-Ý0-9«"])', t)
-    r = ' '.join(ph[:2])
-    if len(r) > maxi:
-        r = r[:maxi].rsplit(' ', 1)[0].rstrip(',;:') + '…'
-    return r
 
 
 def km(lat, lon):
@@ -279,9 +309,6 @@ ENFANTS = re.compile('|'.join([r'jeune public', r'enfants?\b', r'en famille', r'
 ENFANTS_DESC = re.compile('|'.join([r'jeune public', r'en famille', r'pour (les |petits et grands|toute la famille)?enfants',
                                     r'(des|a partir de) ([1-9]|1[0-2]) ans', r'de ([1-9]|1[0-2]) a \d{1,2} ans', r'tout[- ]petits?',
                                     r'marionnette', r'atelier (enfants?|creatif)', r'petits et grands', r'pere no[eë]l', r'pitchoun']))
-GRATUIT = re.compile(r'gratuit|entr[ée]e libre|acc[èe]s libre|libre et gratuit|sans r[ée]servation et gratuit|free\b')
-PAYANT = re.compile(r'\d+([,.]\d+)?\s?(€|euros?)|payant|tarif (unique|plein|r[ée]duit)|billetterie|r[ée]servation obligatoire et payante')
-GRATUIT_NON = re.compile(r'libre participation|participation libre|au chapeau')
 
 FAMILLE_DE_TYPE = {'concert': 'concerts', 'spectacle': 'spectacles', 'projection': 'spectacles', 'exposition': 'expos',
                    'conference': 'expos', 'visite': 'expos', 'marche': 'marches', 'fete': 'marches', 'sport': 'sport',
@@ -375,17 +402,45 @@ def classer(titre, categories=(), description='', public=(), lieu=''):
     return typ, fam, enfants
 
 
-def gratuite(*textes):
-    t = sans_accents(' '.join(x for x in textes if x))
-    if not t:
-        return None
-    if GRATUIT_NON.search(t):
-        return None
-    if GRATUIT.search(t) and not re.search(r'\d+([,.]\d+)?\s?(€|euros?)', t):
-        return True
-    if PAYANT.search(t):
-        return False
+def gratuite(prix='', description=''):
+    """Gratuité d'après le prix donné par la source, puis d'après le descriptif. Le prix est lu en entier ; le
+    descriptif seulement par ses phrases qui parlent de l'entrée (« Entrée libre. », « Le concert est gratuit. ») : un
+    « parking gratuit » ou un « goûter gratuit pour les enfants » ne rend pas la sortie gratuite (09/12/2026)."""
+    g = gratuite_de(prix) if prix else None
+    if g is not None:
+        return g
+    return gratuite_description(description)
+
+
+def gratuite_description(description):
+    for ph in re.split(r'(?<=[.!?\n])\s+', description or ''):
+        s = sans_accents(ph).strip()
+        if not s or len(s) > 160 or re.search(r'parking|stationnement|navette|parc relais|gouter|boisson|apero|degustation offerte', s):
+            continue
+        if re.search(r"^(entree|acces) (libre|gratuite?)|\b(entree|acces|spectacle|concert|evenement|manifestation|visite|animation|"
+                     r"atelier|projection|conference|exposition|soiree|balade|sortie|participation)s? (est |sont )?(libre et )?(gratuite?s?|libre)\b|"
+                     r"^gratuite?\.?$|^gratuit (et|pour tous|tout public)|\b(est|sont) gratuite?s?( et ouverte?s? a tous)?\.?$", s):
+            g = gratuite_de(s)
+            if g is not None:
+                return g
     return None
+
+
+RX_PRIX_DESC = re.compile(r"(?i)\b(?:tarifs?|prix|plein tarif|tarif r[ée]duit|entr[ée]e|billets?|participation)\s*(?:unique|plein)?\s*:?\s*"
+                          r"(?:(?:de\s*)?\d+(?:[,.]\d{1,2})?\s?(?:€|euros?)?\s*(?:à|-)\s*)?\d+(?:[,.]\d{1,2})?\s?(?:€|euros?)"
+                          r"(?:[^.\n]{0,50}?\d+(?:[,.]\d{1,2})?\s?(?:€|euros?))?")
+
+
+def prix_description(description):
+    """Prix écrit dans le descriptif de la liste (« Tarif : 10 € », « Entrée 5 €, gratuit pour les enfants »), 09/12/2026 :
+    seulement une étiquette de prix suivie d'un montant, jamais un montant seul (un parking, une buvette)."""
+    for ph in re.split(r'(?<=[.!?\n])\s+', description or ''):
+        if re.search(r'(?i)parking|stationnement|navette|buvette|repas|boisson', ph):
+            continue
+        m = RX_PRIX_DESC.search(ph)
+        if m:
+            return prix_propre(m.group(0))
+    return ''
 
 
 def moment(h):
@@ -410,8 +465,14 @@ def finir(e, source, categories=(), description='', public=()):
     e['week_end'] = week_end(e)
     e['source'] = source
     e['pays'] = 'FR'
+    if not e.get('prix'):
+        e['prix'] = prix_description(description)
     if e.get('gratuit') is None:
-        e['gratuit'] = gratuite(e.get('prix', ''), description if source not in SANS_IA else '')
+        e['gratuit'] = gratuite(e.get('prix', ''), description)
+    if not e.get('reservation'):
+        e['reservation'] = reservation_de(' '.join(x for x in [e.get('prix', ''), description] if x))
+    if not e.get('reservation_tel') and e.get('reservation') == 'reservation':
+        e['reservation_tel'] = tel_de(' '.join(l for l in (description or '').split('\n') if re.search(r'r[ée]serv|inscri|billet', l, re.I)))
     e['themes'] = sorted({c.strip() for c in categories if c and len(c) < 60})[:6]
     return e
 
@@ -438,12 +499,70 @@ LIENS_PRODUCTEURS = {
 }
 
 
+def _periode_couvre(ap, dd):
+    """Vrai si une période de tarif (appliesOnPeriod) recouvre les dates à venir de la sortie, ou s'il n'y en a pas."""
+    if not ap:
+        return True
+    d1 = date_de(dd['date'])
+    d2 = date_de(dd.get('_fin_periode') or dd.get('date_fin') or dd['date'])
+    for p in ap:
+        a, b = date_de(p.get('startDate')), date_de(p.get('endDate'))
+        if (a is None or a <= d2) and (b is None or b >= d1):
+            return True
+    return False
+
+
+def prix_datatourisme(offres, dd):
+    """(prix, gratuit) d'après les offres DATAtourisme. Le texte de tarif (textPriceSpecification) passe d'abord ; sinon
+    les tarifs chiffrés (priceSpecification, minPrice et maxPrice sont des listes) dont la période d'application recouvre
+    la sortie : un tarif de 2025 resté dans la fiche ne vaut pas pour décembre 2026. Gratuit seulement si la source le dit."""
+    txt = prix_propre(' '.join(fr(of.get('textPriceSpecification')) for of in offres))
+    if txt:
+        return txt, gratuite_de(txt)
+    vals = []
+    for of in offres:
+        for ps in of.get('priceSpecification') or []:
+            if not _periode_couvre(ps.get('appliesOnPeriod') or [], dd):
+                continue
+            for k in ('minPrice', 'maxPrice'):
+                for v in (ps.get(k) if isinstance(ps.get(k), list) else [ps.get(k)]):
+                    try:
+                        if v not in (None, ''):
+                            vals.append(float(v))
+                    except (TypeError, ValueError):
+                        pass
+    vals = [v for v in vals if v > 0]
+    if not vals:
+        return '', None
+    mini, maxi = min(vals), max(vals)
+    f = lambda v: f'{v:g}'.replace('.', ',')  # noqa: E731
+    return (f'{f(mini)} €' if mini == maxi else f'De {f(mini)} à {f(maxi)} €'), False
+
+
+def reservation_datatourisme(contacts, texte_libre):
+    """(état, lien, téléphone) : un contact de réservation (hasBookingContact) dit que la sortie se réserve ; sinon le
+    texte du tarif ou du descriptif (« Sur inscription », « Entrée libre »)."""
+    lien = tel = ''
+    for c in contacts:
+        for hp in c.get('homepage') or []:
+            if str(hp).startswith('http') and not lien:
+                lien = str(hp)
+        for t in c.get('telephone') or []:
+            if not tel:
+                tel = tel_de(str(t))
+    etat = reservation_de(texte_libre)
+    if (lien or tel) and etat != 'reservation':
+        etat = 'reservation'
+    return etat, lien, tel
+
+
 def datatourisme(web, cle, rayon_km=60):
     if not cle:
         journal('DATAtourisme : DATATOURISME_API_KEY absente, source sautée.')
         return [], {'D01': 'clé absente'}
     champs = ('uuid,identifier,label,type,takesPlaceAt,offers,hasAudience,hasTheme,isLocatedAt.geo,isLocatedAt.address,'
-              'hasContact.homepage,hasBeenCreatedBy.legalName,lastUpdate,hasDescription.shortDescription')
+              'hasContact.homepage,hasBeenCreatedBy.legalName,lastUpdate,hasDescription.shortDescription,hasDescription.description,'
+              'hasBookingContact')
     q = urllib.parse.urlencode({'geo_distance': f'{CENTRE[0]},{CENTRE[1]},{rayon_km}km', 'page_size': 100, 'lang': 'fr',
                                 'filters': f'takesPlaceAt.endDate[gte]={AUJ.isoformat()}', 'fields': champs})
     url = 'https://api.datatourisme.fr/v1/entertainmentAndEvent?' + q
@@ -478,21 +597,7 @@ def datatourisme(web, cle, rayon_km=60):
         ville = adr.get('addressLocality') or fr((adr.get('hasAddressCity') or {}).get('label'))
         rue = ' '.join(adr.get('streetAddress') or [])
         lieu = ', '.join(x for x in [rue, ' '.join(x for x in [adr.get('postalCode', ''), ville] if x)] if x)
-        offres = ' '.join(fr(of.get('textPriceSpecification')) for of in o.get('offers') or [])
-        mini = None
-        for of in o.get('offers') or []:
-            for ps in of.get('priceSpecification') or []:
-                if ps.get('minPrice') not in (None, ''):
-                    try:
-                        mini = float(ps['minPrice']) if mini is None else min(mini, float(ps['minPrice']))
-                    except Exception:
-                        pass
-        prix = re.sub(r'\s+', ' ', offres).strip()
-        if re.search(r'non communiqu', sans_accents(prix)):
-            prix = ''
-        if mini is not None and mini > 0 and not prix:
-            prix = f'À partir de {mini:g} €'
-        gr = True if (mini == 0 and not prix) else gratuite(prix)
+        prix, gr = prix_datatourisme(o.get('offers') or [], dd)
         homepage = ''
         for c in o.get('hasContact') or []:
             for hp in c.get('homepage') or []:
@@ -501,10 +606,14 @@ def datatourisme(web, cle, rayon_km=60):
                     break
         prod = (o.get('hasBeenCreatedBy') or {}).get('legalName', '')
         lien = homepage or LIENS_PRODUCTEURS.get(sans_accents(prod).replace('’', "'"), '')
-        desc = fr((o.get('hasDescription') or [{}])[0].get('shortDescription')) if o.get('hasDescription') else ''
+        descs = (o.get('hasDescription') or [{}])[0] if o.get('hasDescription') else {}
+        court_, long_ = fr(descs.get('shortDescription')), fr(descs.get('description'))
+        desc = long_ if len(long_) > len(court_) else court_
+        resa, resa_lien, resa_tel = reservation_datatourisme(o.get('hasBookingContact') or [], prix + ' ' + desc)
         ident = str(o.get('identifier') or '')
         e = {'id': 'var-dt-' + o['uuid'], 'titre': titre, **dd, 'lieu': lieu, 'ville': ville, 'lat': lat, 'lon': lon,
-             'resume': deux_phrases(desc), 'lien': lien, 'prix': prix, 'gratuit': gr, 'producteur': prod,
+             'resume': couper(texte(desc)), 'lien': lien, 'prix': prix, 'gratuit': gr, 'producteur': prod,
+             'reservation': resa, 'reservation_lien': resa_lien, 'reservation_tel': resa_tel,
              'source_maj': (o.get('lastUpdate') or '')[:10] or None,
              'cle_externe': ('apidae:' + ident) if ident.isdigit() else '',
              'source_url': 'https://api.datatourisme.fr/v1/entertainmentAndEvent', 'licence': 'Licence Ouverte Etalab 2.0'}
@@ -520,7 +629,7 @@ def datatourisme(web, cle, rayon_km=60):
 
 
 # ---------------------------------------------------------------- O02 : office Provence Méditerranée
-def provencemed(web, fiches=0, connus=frozenset()):
+def provencemed(web):
     url = 'https://www.provencemed.com/preparer-ma-venue/agenda/'
     h = web.get(url, garder=True)
     if h is None:
@@ -555,7 +664,7 @@ def provencemed(web, fiches=0, connus=frozenset()):
             x['cats'].add(cat)
         x['periodes'].append((d1, d2, '', ''))
     journal(f'Provence Méditerranée : {len(par_lien)} fiches dans la liste')
-    sortie, lues = [], 0
+    sortie = []
     for lien, x in par_lien.items():
         num = re.search(r'-(\d{5,})/?$', lien)
         cle = ('apidae:' + num.group(1)) if num else ''
@@ -565,46 +674,12 @@ def provencemed(web, fiches=0, connus=frozenset()):
         e = {'id': 'var-pm-' + (num.group(1) if num else re.sub(r'\W+', '-', lien.rstrip('/').rsplit('/', 1)[-1])[:60]),
              'titre': html.unescape(x['titre']), **dd, 'lieu': '', 'ville': x['ville'], 'resume': '', 'lien': lien,
              'producteur': 'Office de Tourisme Provence Méditerranée', 'cle_externe': cle, 'source_url': url}
-        # Fiche lue (JSON-LD Event) seulement si DATAtourisme ne la décrit pas déjà, dans la limite demandée (Crawl-delay 20 s).
-        if fiches and lues < fiches and cle not in connus and not trop_long():
-            f = web.get(lien)
-            lues += 1
-            if f:
-                completer_jsonld(e, f)
+        # Fiche lue ensuite (collecte/var_fiches.py, Crawl-delay de 20 s, cache de 7 jours) : faits seulement, aucun
+        # descriptif (contenu de l'office, licence fermée).
         sortie.append(finir(e, 'provencemed', sorted(x['cats'])))
-    journal(f'Provence Méditerranée : {len(sortie)} à venir, {lues} fiches lues')
+        lire_fiche(sortie[-1], lien, sans_texte=True)
+    journal(f'Provence Méditerranée : {len(sortie)} à venir')
     return sortie, {}
-
-
-def completer_jsonld(e, page):
-    for bloc in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', page, re.S):
-        try:
-            j = json.loads(bloc.strip())
-        except Exception:
-            continue
-        for o in (j if isinstance(j, list) else j.get('@graph', [j])):
-            if not isinstance(o, dict) or 'Event' not in str(o.get('@type', '')):
-                continue
-            h = hhmm(str(o.get('startDate', ''))[11:16]) if 'T' in str(o.get('startDate', '')) else ''
-            if h and h != '00:00' and not e.get('heure'):
-                e['heure'] = h
-            loc = o.get('location') or {}
-            if isinstance(loc, list):
-                loc = loc[0] if loc else {}
-            adr = loc.get('address') or {}
-            if isinstance(adr, dict):
-                rue = adr.get('streetAddress', '')
-                cp = adr.get('postalCode', '')
-                ville = adr.get('addressLocality', '')
-                nom = loc.get('name', '')
-                e['lieu'] = ', '.join(x for x in [nom, rue, ' '.join(x for x in [cp, ville] if x)] if x)
-            geo = loc.get('geo') or {}
-            if geo.get('latitude'):
-                try:
-                    e['lat'], e['lon'] = float(geo['latitude']), float(geo['longitude'])
-                except Exception:
-                    pass
-            return
 
 
 # ---------------------------------------------------------------- V04, V05, V06 : villes en The Events Calendar
@@ -651,10 +726,11 @@ def events_calendar(web):
                 prix = texte(ev.get('cost', ''))
                 e = {'id': f'var-{code}-{ev.get("id")}', 'titre': titre, **dd, 'lieu': lieu, 'ville': v.get('city') or ville_def,
                      'lat': float(lat) if lat else None, 'lon': float(lon) if lon else None,
-                     'resume': '' if sans_ia else deux_phrases(desc), 'lien': ev.get('url', ''), 'prix': prix,
-                     'gratuit': gratuite(prix, '' if sans_ia else desc), 'producteur': f'Ville de {ville_def}',
+                     'resume': '' if sans_ia else couper(desc), 'lien': ev.get('url', ''), 'prix': prix,
+                     'gratuit': gratuite(prix, desc), 'producteur': f'Ville de {ville_def}',
                      'source_maj': str(ev.get('modified', ''))[:10] or None, 'source_url': base + '/agenda/'}
                 sortie.append(finir(e, code, cats, '' if sans_ia else desc))
+                lire_fiche(sortie[-1], e['lien'], sans_texte=sans_ia, maj=e.get('source_maj'))
                 n += 1
             url = j.get('next_rest_url')
         journal(f'{code} : {n} à venir')
@@ -712,8 +788,8 @@ def ical_seyne(web):
         cats = [c.strip() for c in ics_texte(ev.get('CATEGORIES', ('', ''))[1]).split(',') if c.strip()]
         uid = re.sub(r'\W+', '', ev.get('UID', ('', titre))[1])[:40]
         e = {'id': f'var-{code}-{uid}', 'titre': texte(titre), **dd, 'lieu': lieu, 'ville': 'La Seyne-sur-Mer',
-             'resume': deux_phrases(desc), 'lien': ev.get('URL', ('', base + '/agenda'))[1], 'prix': '',
-             'gratuit': gratuite(desc), 'producteur': 'Ville de La Seyne-sur-Mer',
+             'resume': couper(desc), 'lien': ev.get('URL', ('', base + '/agenda'))[1], 'prix': '',
+             'gratuit': gratuite('', desc), 'producteur': 'Ville de La Seyne-sur-Mer',
              'source_maj': (lambda v: f'{v[0:4]}-{v[4:6]}-{v[6:8]}' if len(v) >= 8 else None)(ev.get('LAST-MODIFIED', ('', ''))[1]),
              'source_url': base + '/agenda'}
         g = ev.get('GEO', ('', ''))[1].split(';')
@@ -723,6 +799,7 @@ def ical_seyne(web):
             except ValueError:
                 pass
         sortie.append(finir(e, code, cats, desc))
+        lire_fiche(sortie[-1], e['lien'], maj=e.get('source_maj'))
     journal(f'{code} : {len(sortie)} à venir (iCal de la première page)')
     return sortie, {}
 
@@ -769,6 +846,7 @@ def mpm(web, pages_max=12):
                  'prix': '', 'gratuit': None, 'producteur': 'Office de tourisme Méditerranée Porte des Maures',
                  'source_url': base + '/agenda'}
             sortie.append(finir(e, 'ot-mpm', [cat] if cat else [], court))
+            lire_fiche(sortie[-1], e['lien'], sans_texte=True)
         if f'page={page + 1}' not in h:
             break
         page += 1
@@ -823,12 +901,13 @@ def rss_villes(web):
         lien = texte(balise(it, 'link'))
         num = re.search(r'/(\d+)$', lien)
         e = {'id': 'var-ville-lagarde-' + (num.group(1) if num else re.sub(r'\W+', '', lien)[-20:]), 'titre': titre, **dd,
-             'lieu': lieu, 'ville': 'La Garde', 'resume': deux_phrases(corps), 'lien': lien, 'prix': '',
-             'gratuit': gratuite(corps), 'producteur': 'Ville de La Garde', 'source_url': 'https://www.ville-lagarde.fr/agenda'}
+             'lieu': lieu, 'ville': 'La Garde', 'resume': couper(corps), 'lien': lien, 'prix': '',
+             'gratuit': gratuite('', corps), 'producteur': 'Ville de La Garde', 'source_url': 'https://www.ville-lagarde.fr/agenda'}
         geo = re.search(r'<georss:point>\s*([\d.-]+)\s+([\d.-]+)', it)
         if geo:
             e['lat'], e['lon'] = float(geo.group(1)), float(geo.group(2))
         sortie.append(finir(e, 'ville-lagarde', [], corps))
+        lire_fiche(sortie[-1], lien)
         n += 1
     journal(f'ville-lagarde : {n} à venir' + ('' if x else ' (flux illisible)'))
     # Carqueiranne : ev:startdate et ev:enddate (heure locale écrite avec un « Z » à tort), catégorie
@@ -850,10 +929,11 @@ def rss_villes(web):
         lien = html.unescape(texte(balise(it, 'link')))
         num = re.search(r'news%5D=(\d+)|news\]=(\d+)', lien)
         e = {'id': 'var-ville-carqueiranne-' + ((num.group(1) or num.group(2)) if num else re.sub(r'\W+', '', titre)[:30]),
-             'titre': titre, **dd, 'lieu': '', 'ville': 'Carqueiranne', 'resume': deux_phrases(corps), 'lien': lien,
-             'prix': '', 'gratuit': gratuite(corps), 'producteur': 'Ville de Carqueiranne',
+             'titre': titre, **dd, 'lieu': '', 'ville': 'Carqueiranne', 'resume': couper(corps), 'lien': lien,
+             'prix': '', 'gratuit': gratuite('', corps), 'producteur': 'Ville de Carqueiranne',
              'source_url': 'https://www.carqueiranne.fr/agenda-133.html'}
         sortie.append(finir(e, 'ville-carqueiranne', [cat] if cat else [], corps))
+        lire_fiche(sortie[-1], lien)
         n += 1
     journal(f'ville-carqueiranne : {n} à venir' + ('' if x else ' (flux illisible)'))
     return sortie, notes
@@ -890,6 +970,25 @@ def regrouper(evs):
     return sortie
 
 
+FICHES = None  # var_fiches.Fiches, posé par main() ; None : aucune fiche lue (--fiches 0)
+
+
+def lire_fiche(e, url, sans_texte=False, maj=None):
+    """Inscrit la fiche de la sortie e à lire (ou à reprendre du cache) ; ses faits complètent les champs vides."""
+    if FICHES is None or not url:
+        return
+
+    def rappel(faits, e=e):
+        if not faits:
+            return
+        avant = e.get('heure')
+        var_fiches.appliquer(e, faits, sans_texte=sans_texte)
+        if e.get('heure') != avant:
+            e['moment'] = moment(e.get('heure'))
+        e['_fiche'] = True
+    FICHES.demander(url, rappel, maj)
+
+
 def trop_long():
     return MINUTES and (time.time() - DEBUT) > MINUTES * 60
 
@@ -907,15 +1006,17 @@ def main():
 
     def opt(nom, defaut=None):
         return a[a.index(nom) + 1] if nom in a else defaut
+    global FICHES
     sources = (opt('--sources', 'dt,pm,tec,rss,mpm') or '').split(',')
     MINUTES = float(opt('--minutes', '0'))
     web = Web(opt('--cache'))
+    if opt('--fiches', '') != '0':
+        FICHES = var_fiches.Fiches(web, opt('--cache-fiches'), AUJ)
     tout, notes = [], {}
     dt_evs = []
     if 'dt' in sources:
         dt_evs, n = datatourisme(web, os.environ.get('DATATOURISME_API_KEY', '').strip())
         notes.update(n)
-    connus = frozenset(e['cle_externe'] for e in dt_evs if e.get('cle_externe') and e.get('heure'))
     # Ordre d'import : villes et salles, puis office, puis DATAtourisme (la fiche la plus précise passe la première ;
     # les suivantes complètent ses champs vides, var-importer.mjs).
     if 'tec' in sources:
@@ -934,9 +1035,18 @@ def main():
         tout += x
         notes.update(n)
     if 'pm' in sources:
-        x, n = provencemed(web, int(opt('--fiches', '0')), connus)
+        x, n = provencemed(web)
         tout += x
         notes.update(n)
+    # Fiches des sorties (var_fiches.py) : jusqu'à une minute avant l'échéance de --minutes (aucune échéance sans).
+    if FICHES is not None:
+        echeance = DEBUT + MINUTES * 60 - 60 if MINUTES else float('inf')
+        t0 = time.time()
+        st = FICHES.lire_tout(echeance)
+        FICHES.sauver()
+        journal(f"fiches : {st['cache']} reprises du cache (lues il y a moins de 7 jours), {st['lues']} lues, {st['inchangees']} inchangées "
+                f"(304), {st['echecs']} illisibles, {st['restantes']} remises au passage suivant ; {round(time.time() - t0)} s")
+        notes['fiches'] = st
     # Une fiche DATAtourisme sans page publique prend celle de l'office qui la publie aussi (même identifiant Apidae) ;
     # sans l'une ni l'autre, elle n'a aucun lien à donner : écartée et comptée.
     liens_pm = {e['cle_externe']: e['lien'] for e in tout if e['source'] == 'provencemed' and e.get('cle_externe')}

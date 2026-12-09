@@ -5,7 +5,7 @@
 // « en continu » : elle ne s'affiche pas chaque jour, elle va dans sa propre rubrique, pour ne pas noyer les sorties datées.
 import { instantane, sortiesDe } from './instantane';
 import { configEspace } from './espace';
-import { themesParRegles, themesValides } from './var-themes';
+import { themesParRegles, themesValides, NOEUD } from './var-themes';
 import { trajetDepuis, communeDe, departDeCommune, depuisNom, nomCourt, HYERES, DEPART_DEFAUT, type Depart } from './var-trajets';
 
 export type SortieVue = {
@@ -18,6 +18,12 @@ export type SortieVue = {
   ancienne: boolean;
   /** Codes de la taxonomie (src/data/var-thematiques.json), public ('enfants' | 'tout' | 'adultes') et âges si connus. */
   themes: string[]; public: string; ages: [number | null, number | null] | null;
+  /** Lieu précis (salle, adresse) quand la source le donne et qu'il dit plus que la commune ; sinon vide. */
+  lieuPrecis: string;
+  /** Réservation dite par la source (collecte/var_fiches.py) : état ('reservation' | 'libre' | ''), lien, téléphone. */
+  reservation: { etat: string; lien: string; tel: string } | null;
+  /** Noms des centres d'intérêt (taxonomie), les plus précis d'abord, quatre au plus. */
+  themesNoms: string[];
 };
 
 const TYPES: Record<string, string> = {
@@ -122,7 +128,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
     if (!themes) { themes = x?.origine === 's' ? themesValides(x.themes, entree) : themesParRegles(entree); THEMES.set(cle, themes); }
     liste.push({
       id: e.id, titre: e.titre.trim(), type: e.type, typeNom: TYPES[e.type] ?? 'Sortie', famille, familleNom: FAMILLES[famille] ?? '',
-      familles: fams, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 150), lien: e.lien,
+      familles: fams, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 310), lien: e.lien,
       debut: e.date_debut, fin, jours, continu, heure: heureDite(e.heure_debut),
       trajet: tr?.min ?? null, trajetEstime: !!tr?.estime, gratuit: e.gratuit, prix: (e.prix ?? '').trim(),
       enfants: !!x?.enfants || fams.includes('enfants') || x?.public === 'enfants', moment: x?.moment ?? '', weekEnd: !!x?.week_end,
@@ -130,6 +136,9 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
       majDit: maj ? `fiche mise à jour le ${dateMaj(maj)}` : e.verifie_le ? `relevée le ${dateMaj(e.verifie_le)}` : '',
       ancienne: !!maj && maj < ajouter(jour, -365),
       source: e.source, themes, public: x?.public ?? 'tout', ages: x?.ages ?? null,
+      lieuPrecis: lieuPrecis(e.lieu ?? '', e.ville ?? ''),
+      reservation: x?.reservation && x.reservation.some(Boolean) ? { etat: x.reservation[0] ?? '', lien: x.reservation[1] ?? '', tel: x.reservation[2] ?? '' } : null,
+      themesNoms: nomsThemes(themes),
     });
   }
   liste.sort((a, b) => (a.jours[0] ?? '9999').localeCompare(b.jours[0] ?? '9999') || (a.heure || '99').localeCompare(b.heure || '99') || (a.trajet ?? 99) - (b.trajet ?? 99));
@@ -145,8 +154,54 @@ export function quandDit(s: SortieVue, jour?: string) {
   if (s.jours.length > 1 && !jour) return `du ${dateCourte(s.jours[0])} au ${dateCourte(s.jours[s.jours.length - 1])}`;
   return dateLongue(j) + (s.heure ? `, ${s.heure}` : '');
 }
+/** Le lieu précis s'il dit plus que la commune (« Salle Benoîte-Groult, 12 rue X, 83400 Hyères » pour Hyères) : la commune
+ *  et le code postal en fin d'adresse sont retirés, puisque la commune s'affiche déjà. */
+export function lieuPrecis(lieu: string, ville: string) {
+  let l = (lieu ?? '').replace(/\s+/g, ' ').trim();
+  if (!l) return '';
+  const v = simple(ville ?? '');
+  if (v) {
+    const morceaux = l.split(/,\s*/);
+    while (morceaux.length) {
+      const dernier = simple(morceaux[morceaux.length - 1].replace(/^\d{5}\s*/, ''));
+      if (dernier === v || dernier === '' || /^\d{5}$/.test(morceaux[morceaux.length - 1].trim())) morceaux.pop(); else break;
+    }
+    l = morceaux.join(', ');
+  }
+  if (!l || simple(l) === v) return '';
+  return court(l, 90);
+}
+/** Noms des centres d'intérêt : les plus précis d'abord (sous-thème, puis thème), sans répéter un parent déjà couvert. */
+export function nomsThemes(codes: string[], n = 4) {
+  const tri = [...new Set(codes)].filter(c => NOEUD.has(c)).sort((a, b) => b.split('.').length - a.split('.').length);
+  const gardes: string[] = [];
+  for (const c of tri) if (!gardes.some(g => g === c || g.startsWith(c + '.'))) gardes.push(c);
+  return [...new Set(gardes.map(c => NOEUD.get(c)!.nom))].slice(0, n);
+}
+/** Réservation en clair, ou rien si la source ne dit rien. */
+export function reservationDite(s: Pick<SortieVue, 'reservation'>, { tel = true } = {}) {
+  const r = s.reservation;
+  if (!r) return '';
+  if (r.etat === 'reservation') return 'Sur réservation' + (r.tel && tel ? ` au ${r.tel}` : '');
+  if (r.etat === 'libre') return 'Entrée libre';
+  if (r.tel && tel) return `Réservation au ${r.tel}`;
+  return '';
+}
+/** Ce qui manque à la ligne pratique et que la page de l'événement donnera : libellé du lien. */
+export function lienPageDit(s: Pick<SortieVue, 'heure' | 'gratuit' | 'prix' | 'continu'>) {
+  const sansHeure = !s.heure && !s.continu, sansPrix = s.gratuit == null && !s.prix;
+  if (sansHeure && sansPrix) return 'Horaires et tarifs sur la page de l\'événement';
+  if (sansHeure) return 'Horaires sur la page de l\'événement';
+  if (sansPrix) return 'Tarifs sur la page de l\'événement';
+  return 'Page de l\'événement';
+}
+/** Ligne pratique, morceaux dans l'ordre : heure (si demandée), lieu précis, prix ou « Gratuit », réservation. Une
+ *  information inconnue est absente (jamais « non communiqué ») ; le lien vers la page prend le relais. */
+export function pratique(s: SortieVue, { heure = true, tel = true } = {}) {
+  return [heure ? s.heure : '', s.lieuPrecis, prixDit(s), reservationDite(s, { tel })].filter(Boolean);
+}
 /** Prix en clair, ou rien si la source ne dit rien (jamais « non communiqué »). */
-export const prixDit = (s: SortieVue) => s.gratuit === true ? 'Gratuit' : s.prix ? court(s.prix, 40) : s.gratuit === false ? 'Payant' : '';
+export const prixDit = (s: Pick<SortieVue, 'gratuit' | 'prix'>) => s.gratuit === true ? 'Gratuit' : s.prix ? court(s.prix, 60) : s.gratuit === false ? 'Payant' : '';
 /** Ligne de source exigée par la Licence Ouverte : producteur et date de mise à jour. */
 // Une fiche ancienne (rapport V2, 09/12/2026 : « fiche mise à jour en 2020 ») dit pourquoi elle est là et invite à vérifier.
 export const sourceDit = (s: SortieVue) => `Source : ${s.producteur}${s.majDit ? ', ' + s.majDit : ''}${s.ancienne

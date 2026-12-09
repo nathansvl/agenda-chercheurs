@@ -46,10 +46,14 @@ export type Entete = {
 };
 // Depuis le 09/12/2026, quatre champs facultatifs en fin de ligne (collecte/var-themes.ts) : thèmes fins, public
 // ('enfants' | 'tout' | 'adultes'), âges [min, max] si la source les donne, origine des thèmes ('r' règles, 's' sens, '').
+// Puis, depuis le 09/12/2026 (collecte/var_fiches.py), la réservation : [état ('reservation' | 'libre' | ''), lien, téléphone],
+// ou null si la source n'en dit rien.
+export type Reservation = [string, string, string];
 export type LigneSortie = [number | null, string, string | null, string[], boolean | null, string, boolean | null,
-  string[]?, string?, ([number | null, number | null] | null)?, string?];
+  string[]?, string?, ([number | null, number | null] | null)?, string?, (Reservation | null)?];
 export type Sortie = { trajet_min: number | null; producteur: string; source_maj: string | null; familles: string[];
-  enfants: boolean | null; moment: string; week_end: boolean | null; themes: string[]; public: string; ages: [number | null, number | null] | null; origine: string };
+  enfants: boolean | null; moment: string; week_end: boolean | null; themes: string[]; public: string; ages: [number | null, number | null] | null; origine: string;
+  reservation: Reservation | null };
 /** Les champs de sortie d'un instantané, par identifiant (vide chez les chercheurs). */
 export function sortiesDe(inst: Pick<Entete, 'evenements' | 'sorties'> | null): Map<string, Sortie> {
   const m = new Map<string, Sortie>();
@@ -58,7 +62,7 @@ export function sortiesDe(inst: Pick<Entete, 'evenements' | 'sorties'> | null): 
     const e = inst.evenements[i];
     if (!e) return;
     m.set(e.id, { trajet_min: l[0], producteur: l[1], source_maj: l[2], familles: l[3], enfants: l[4], moment: l[5], week_end: l[6],
-      themes: l[7] ?? [], public: l[8] ?? (l[4] ? 'enfants' : 'tout'), ages: l[9] ?? null, origine: l[10] ?? '' });
+      themes: l[7] ?? [], public: l[8] ?? (l[4] ? 'enfants' : 'tout'), ages: l[9] ?? null, origine: l[10] ?? '', reservation: l[11] ?? null });
   });
   return m;
 }
@@ -66,13 +70,17 @@ export function sortiesDe(inst: Pick<Entete, 'evenements' | 'sorties'> | null): 
  *  sans aucune requête (l'instantané des chercheurs garde exactement son contenu d'avant). */
 export async function chargerSorties(c: { query: (q: string, v: unknown[]) => Promise<{ rows: any[] }> }, espace: string, ids: string[]): Promise<LigneSortie[] | undefined> {
   if (espace === 'chercheurs' || !ids.length) return undefined;
-  const r = await c.query(`select id, trajet_min, producteur, to_char(source_maj, 'YYYY-MM-DD') source_maj, familles, enfants, moment, week_end
-    from evenements where espace = $1 and id = any($2)`, [espace, ids]);
+  // Réservation (migration 053) lue par to_jsonb : la requête marche avant comme après la migration (null avant).
+  const r = await c.query(`select id, trajet_min, producteur, to_char(source_maj, 'YYYY-MM-DD') source_maj, familles, enfants, moment, week_end,
+      to_jsonb(e)->>'reservation' resa, to_jsonb(e)->>'reservation_lien' resa_lien, to_jsonb(e)->>'reservation_tel' resa_tel
+    from evenements e where espace = $1 and id = any($2)`, [espace, ids]);
   const parId = new Map(r.rows.map(x => [x.id as string, x]));
   return ids.map(id => {
     const x = parId.get(id);
-    return x ? [x.trajet_min == null ? null : Number(x.trajet_min), x.producteur ?? '', x.source_maj ?? null, x.familles ?? [], x.enfants ?? null, x.moment ?? '', x.week_end ?? null]
-      : [null, '', null, [], null, '', null];
+    if (!x) return [null, '', null, [], null, '', null];
+    const l: LigneSortie = [x.trajet_min == null ? null : Number(x.trajet_min), x.producteur ?? '', x.source_maj ?? null, x.familles ?? [], x.enfants ?? null, x.moment ?? '', x.week_end ?? null];
+    if (x.resa || x.resa_lien || x.resa_tel) l[11] = [x.resa ?? '', x.resa_lien ?? '', x.resa_tel ?? ''];
+    return l;
   });
 }
 export type Instantane = Entete & { vecteurs: Map<string, Int8Array> };
