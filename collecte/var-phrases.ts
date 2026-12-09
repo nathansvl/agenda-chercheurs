@@ -206,6 +206,21 @@ if (estPrincipal) {
     aFaire.push(e);
   }
   const limite = N > 0 ? aFaire.slice(0, N) : aFaire;
+  // 10/12/2026 : sur le forfait Max, la rédaction dure plus d'une heure et Neon coupe la connexion restée inactive
+  // (« terminating connection due to administrator command », le passage plantait et perdait tout). On la ferme
+  // pendant la rédaction et on la rouvre pour écrire ; le mémo est aussi enregistré après chaque lot.
+  const relier = async () => {
+    const { connexion } = await import('./budget.mjs');
+    const n = connexion(); n.on('error', () => { /* coupure signalée à la requête suivante */ });
+    await n.connect();
+    await n.query(`select set_config('app.espace', $1, false)`, [process.env.ESPACE || 'var']);
+    return n;
+  };
+  if (c && MOTEUR === 'max') { await c.end(); c = null; }
+  const garderMemo = () => {
+    fs.mkdirSync(path.dirname(memoF), { recursive: true });
+    fs.writeFileSync(memoF, JSON.stringify(memo));
+  };
   console.log(`phrases : ${liste.filter(e => e.phrase_origine === 'source').length} de la source, ${repris} reprises (mémo ou base), ${limite.length} à rédiger (${MOTEUR}).`);
 
   let budget: typeof import('./budget.mjs') | null = null;
@@ -250,7 +265,9 @@ if (estPrincipal) {
       rapport.push({ id: e.id, titre: e.titre, lien: e.lien, source: e.source, origine: v.ok ? 'modele' : '', phrase: v.ok ? v.phrase : '',
         ...(v.ok ? {} : { refus: v.motif, brute }) });
     });
+    garderMemo();
   }
+  if (!c && aPhrase && a.includes('--base-ecrire') && !SORTIE) c = await relier();
   if (c && aPhrase && a.includes('--base-ecrire') && !SORTIE) {
     let n = 0;
     for (const e of limite) if (e.phrase_origine === 'modele' && e.phrase) n += (await c.query(`update evenements set phrase = $2, phrase_origine = 'modele' where id = $1 and phrase = ''`, [e.id, e.phrase])).rowCount ?? 0;
