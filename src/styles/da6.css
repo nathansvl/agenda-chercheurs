@@ -1,38 +1,7 @@
 /* Direction artistique DA6 « L'affiche de conférence » (choisie par Nathan le 27/11/2026).
    Élan, envie d'y aller : grands jours, titres affirmés, une couleur désaturée par type d'événement, filets francs.
    Reste sobre : aucune image, aucun ornement, fond blanc, une seule famille (Instrument Sans). */
-:root {
-  --papier: #ffffff; --carte: #ffffff; --encre: #151515; --gris: #5f5f5c; --filet: #e2e2df;
-  --tampon: #151515; --surligneur: #f3e7a4; --sur-surligneur: #151515; --passe: #767672; --erreur: #a3271d;
-  --champ: #8a8a86; /* A05 : bord des champs et des boutons discrets, 3,47:1 sur le blanc (le filet reste pour les traits décoratifs) */
-  --serif: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  /* A17 : chaque teinte porte du blanc à 4,5:1 au moins (séminaire 5,20, appel 5,24, conférence 4,57) */
-  --t-colloque: #5b6f8f; --t-seminaire: #527556; --t-conference: #8f6f5b; --t-rencontre: #84688a; --t-appel: #7a6c2a;
-  --t-autre: #6e6e6a;
-  /* Échelle à quatre corps de l'agenda (panel UX, 02/12/2026, variante 16 px de la synthèse) : bande et gros jour, titre de
-     fiche, texte et contrôles, annotations. Au-delà de 640 px : 36, 22, 16, 13 ; au téléphone : 28, 18, 16, 13. */
-  --c-1: 2.25rem; --c-2: 1.375rem; --c-3: 1rem; --c-4: .8125rem;
-  /* Échelle d'espacement (panel UX, E) : 4, 8, 12, 16, 24, 32, 48, 64, 96. */
-  --e-1: 4px; --e-2: 8px; --e-3: 12px; --e-4: 16px; --e-5: 24px; --e-6: 32px; --e-7: 48px; --e-8: 64px; --e-9: 96px;
-}
-@media (max-width: 640px) { :root { --c-1: 1.75rem; --c-2: 1.125rem; } }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --papier: #121212; --carte: #1a1a1a; --encre: #f0f0ec; --gris: #a9a9a4; --filet: #333331; --tampon: #f0f0ec;
-    --surligneur: #4a4218; --sur-surligneur: #ffffff; --passe: #8a8a84; --erreur: #ff8a7d; --champ: #6c6c68;
-    --t-colloque: #7f94b8; --t-seminaire: #84a989; --t-conference: #b8957f; --t-rencontre: #a98fae; --t-appel: #b5a458; --t-autre: #8f8f8a;
-    color-scheme: dark;
-  }
-}
-/* Choix manuel (bouton du pied de page), prioritaire sur le réglage de l'appareil */
-:root[data-theme="dark"] {
-    --papier: #121212; --carte: #1a1a1a; --encre: #f0f0ec; --gris: #a9a9a4; --filet: #333331; --tampon: #f0f0ec;
-    --surligneur: #4a4218; --sur-surligneur: #ffffff; --passe: #8a8a84; --erreur: #ff8a7d; --champ: #6c6c68;
-    --t-colloque: #7f94b8; --t-seminaire: #84a989; --t-conference: #b8957f; --t-rencontre: #a98fae; --t-appel: #b5a458; --t-autre: #8f8f8a;
-    color-scheme: dark;
-}
-:root[data-theme="light"] { color-scheme: light; }
+@import './da6-jetons.css';
 body { font-family: var(--sans); }
 a { color: var(--encre); text-decoration-thickness: 1.5px; }
 a:hover { text-decoration-thickness: 3px; }

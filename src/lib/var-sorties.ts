@@ -14,6 +14,9 @@ export type SortieVue = {
   debut: string; fin: string; jours: string[]; continu: boolean; heure: string;
   trajet: number | null; trajetEstime: boolean; gratuit: boolean | null; prix: string; enfants: boolean; moment: string; weekEnd: boolean;
   producteur: string; maj: string; majDit: string; source: string;
+  /** Phrase qui dit ce qu'est la sortie (vide si rien), et son origine. Remplie par la collecte (autre chantier) :
+   *  optionnelle ici tant que ce chantier n'est pas fusionné. */
+  phrase?: string; phraseOrigine?: 'source' | 'modele' | '';
   /** Fiche de source non mise à jour depuis plus d'un an (marché hebdomadaire saisi en 2020) : gardée, mais signalée. */
   ancienne: boolean;
   /** Codes de la taxonomie (src/data/var-thematiques.json), public ('enfants' | 'tout' | 'adultes') et âges si connus. */
@@ -219,3 +222,37 @@ export const sourceDit = (s: SortieVue) => `Source : ${s.producteur}${s.majDit ?
   ? (s.continu ? '. Fiche ancienne, gardée parce que ce rendez-vous revient toute l\'année : vérifiez les horaires sur le site avant d\'y aller' : '. Fiche ancienne : vérifiez sur le site avant d\'y aller') : ''}`;
 /** Échappement HTML (pour les gabarits de mail écrits en chaînes). */
 export const h = (t: string) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** Teinte de l'étiquette d'un type (direction V1, 09/12/2026) : les six teintes des types des chercheurs
+ *  (src/styles/da6-jetons.css), par famille de sortie proche ; rend le nom du jeton (« seminaire », « colloque »…). */
+const TEINTES: Record<string, string> = { marche: 'seminaire', concert: 'colloque', festival: 'colloque', spectacle: 'conference', projection: 'conference',
+  fete: 'rencontre', rencontre: 'rencontre', sport: 'appel', nature: 'appel' };
+export const teinteType = (type: string) => TEINTES[type] ?? 'autre';
+/** Valeurs claires des teintes, pour le mail qui n'a pas les variables CSS : texte blanc à 4,5:1 au moins dessus. */
+export const TEINTE_HEX: Record<string, string> = { colloque: '#5b6f8f', seminaire: '#527556', conference: '#8f6f5b', rencontre: '#84688a', appel: '#7a6c2a', autre: '#6e6e6a' };
+/** « à 20 min », « dans votre commune » : le temps de route sans le lieu de départ, déjà dit en tête de page ou de mail. */
+export const trajetCourt = (s: { ville: string; trajet: number | null; trajetEstime?: boolean }, dep?: Depart | string) => trajetLong(s, dep).replace(/(\smin)\s.*$/, '$1');
+/** Ligne de faits d'une sortie repliée (épure du 09/12/2026, GOUT-NATHAN H17) : quand (s'il faut le dire), heure, ville,
+ *  temps de route, le type s'il n'est dit ni par le titre ni par la phrase, gratuit, âge ou « avec les enfants ». Texte
+ *  seul, sans picto ni étiquette de couleur : « 20 h 30, Toulon, à 20 min, gratuit ». Sert la page et le mail. */
+export function faitsDit(s: SortieVue, o: { quand?: string; commune?: Depart | string } = {}) {
+  const sans = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const type = s.typeNom && s.typeNom !== 'Sortie' && !(s.phrase ?? '').trim()
+    && !sans(s.titre).includes(sans(s.typeNom).slice(0, 5)) ? s.typeNom.toLowerCase() : '';
+  const age = s.ages?.[0] ? `dès ${s.ages[0]} ans` : s.enfants ? 'avec les enfants' : '';
+  const t = [o.quand ?? '', s.heure, s.ville || s.lieu, trajetCourt(s, o.commune), type, s.gratuit === true ? 'gratuit' : '', age]
+    .filter(Boolean).join(', ');
+  return t.replace(/^./, x => x.toUpperCase());
+}
+/** Le résumé sans la phrase de description quand il commence par elle (09/12/2026) : la phrase est déjà affichée sous le
+ *  titre, la fiche dépliée ne la répète pas. Comparaison sans casse, espaces ni ponctuation finale. */
+export const resumeSansPhrase = (s: { resume: string; phrase?: string }) => {
+  const ph = (s.phrase ?? '').trim(); const r = (s.resume ?? '').trim();
+  if (!ph || !r) return r;
+  const net = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/[\s.…!?;:,]+$/, '');
+  const p = net(ph);
+  if (!net(r).startsWith(p)) return r;
+  // Coupe au même nombre de caractères utiles dans le texte d'origine, puis retire la ponctuation qui suivait.
+  let i = 0, n = 0; const rr = r.replace(/\s+/g, ' ');
+  while (i < rr.length && n < p.length) { i++; n = net(rr.slice(0, i)).length; }
+  return rr.slice(i).replace(/^[\s.…!?;:,]+/, '').trim();
+};

@@ -42,6 +42,17 @@ export const PICTOS = {
   lune: '<path d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z"/>',
   soleil: '<path d="M5 5h6v6H5zM8 .75v2M8 13.25v2M.75 8h2M13.25 8h2M2.9 2.9l1.4 1.4M11.7 11.7l1.4 1.4M2.9 13.1l1.4-1.4M11.7 4.3l1.4-1.4"/>',
   telephone: '<path d="M4 1.75h8v12.5H4z"/><path d="M7 11.75h2"/>',
+  // Lot du Var (09/12/2026), même dessin. Le lieu d'une sortie garde l'épingle « trajet » des chercheurs ; le lieu de départ
+  // de la personne est la maison ; le temps de route, la voiture.
+  depart: '<path d="M2 7.25 8 2l6 5.25M3.75 6v8.25h8.5V6"/><path class="p" d="M7 10.5h2v3.75H7z"/>',
+  voiture: '<path d="M1.75 11.25v-3l1.5-4h9.5l1.5 4v3zM1.75 8.25h12.5"/><path class="p" d="M3.25 11.25h2.5v2.5h-2.5zM10.25 11.25h2.5v2.5h-2.5z"/>',
+  heure: '<circle cx="8" cy="8" r="6.25"/><path d="M8 4.25V8h3"/>',
+  calendrier: '<path d="M2 3h12v11H2zM2 6.5h12M5 1.25V4M11 1.25V4"/><path class="p" d="M4 8.5h2v1.75H4z"/>',
+  gratuit: '<path d="M11.5 4.25a4.25 4.25 0 1 0 0 7.5M2.5 6.75h6M2.5 9.25h6M2.25 13.75 13.75 2.25"/>',
+  enfants: '<circle cx="5" cy="4.5" r="2"/><path d="M1.75 11.5 2.75 8h4.5l1 3.5z"/><circle cx="11.5" cy="7.75" r="1.5"/><path d="M9.25 13.75l.75-3h3l.75 3z"/>',
+  trier: '<path d="M4.5 2.25v11.5M1.75 11 4.5 13.75 7.25 11M11.5 13.75V2.25M8.75 5 11.5 2.25 14.25 5"/>',
+  filtre: '<path d="M1.75 2.75h12.5L9.5 8.5v4.75l-3 1.5V8.5z"/>',
+  billet: '<path d="M1.75 4h12.5v2.25a1.75 1.75 0 0 0 0 3.5V12H1.75V9.75a1.75 1.75 0 0 0 0-3.5z"/><path d="M10 4.75v1.5M10 7.25v1.5M10 9.75v1.5"/>',
 } as const;
 
 export type NomPicto = keyof typeof PICTOS;
