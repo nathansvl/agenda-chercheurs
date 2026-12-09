@@ -31,4 +31,7 @@ jobs:
           DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
           DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
         run: node collecte/reveil-base.mjs
+      # 10/12/2026 : instantané du Var aussi, pour embarquer ce qui a été écrit en base hors de sa collecte (phrases rédigées sur Max).
+      - name: Instantané du Var
+        run: ESPACE=var npx tsx collecte/instantane.ts --envoyer
       - run: npx tsx collecte/instantane.ts --envoyer $COMPLET && curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null && echo "redéploiement demandé"
