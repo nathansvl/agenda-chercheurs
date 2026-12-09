@@ -5,6 +5,7 @@
 // « en continu » : elle ne s'affiche pas chaque jour, elle va dans sa propre rubrique, pour ne pas noyer les sorties datées.
 import { instantane, sortiesDe } from './instantane';
 import { configEspace } from './espace';
+import { themesParRegles, themesValides } from './var-themes';
 import { trajetDepuis, communeDe, departDeCommune, depuisNom, nomCourt, HYERES, DEPART_DEFAUT, type Depart } from './var-trajets';
 
 export type SortieVue = {
@@ -74,6 +75,9 @@ const court = (s: string, n: number) => {
   return c.slice(0, Math.max(c.lastIndexOf(' '), n - 20)).replace(/[,;:.\s]+$/, '') + '…';
 };
 
+/** Thèmes déjà calculés, par sortie (le calcul parcourt toute la taxonomie : on ne le refait pas à chaque page). */
+const THEMES = new Map<string, string[]>();
+
 export type Sorties = { liste: SortieVue[]; jour: string; genereLe: string | null; source: 'instantane' | 'absent' };
 
 /** Les sorties à venir du Var, depuis l'instantané. Horizon : `jours` jours (les sorties en continu sont gardées).
@@ -107,6 +111,13 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
     const fams = x?.familles?.length ? x.familles : (e.etiquettes ?? []).filter(t => t.startsWith('famille:')).map(t => t.slice(8));
     const famille = fams.find(f => f !== 'enfants') ?? fams[0] ?? '';
     const maj = x?.source_maj ?? '';
+    // Thèmes recalculés à l'affichage avec les règles du jour (09/12/2026) : l'instantané garde ceux de la dernière collecte,
+    // et une règle corrigée doit valoir tout de suite. Les thèmes « par le sens » sont gardés s'ils passent les garde-fous.
+    const cats = [...(e.themes ?? []), ...(e.etiquettes ?? []).filter(t => t.startsWith('famille:'))];
+    const entree = { titre: e.titre, type: e.type, resume: e.resume ?? '', categories: cats };
+    const cle = `${e.id}|${e.titre}|${x?.origine ?? ''}`;
+    let themes = THEMES.get(cle);
+    if (!themes) { themes = x?.origine === 's' ? themesValides(x.themes, entree) : themesParRegles(entree); THEMES.set(cle, themes); }
     liste.push({
       id: e.id, titre: e.titre.trim(), type: e.type, typeNom: TYPES[e.type] ?? 'Sortie', famille, familleNom: FAMILLES[famille] ?? '',
       familles: fams, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 150), lien: e.lien,
@@ -115,7 +126,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
       enfants: !!x?.enfants || fams.includes('enfants') || x?.public === 'enfants', moment: x?.moment ?? '', weekEnd: !!x?.week_end,
       producteur: x?.producteur || e.source, maj: maj || e.verifie_le || '',
       majDit: maj ? `fiche mise à jour le ${dateMaj(maj)}` : e.verifie_le ? `relevée le ${dateMaj(e.verifie_le)}` : '',
-      source: e.source, themes: x?.themes ?? [], public: x?.public ?? 'tout', ages: x?.ages ?? null,
+      source: e.source, themes, public: x?.public ?? 'tout', ages: x?.ages ?? null,
     });
   }
   liste.sort((a, b) => (a.jours[0] ?? '9999').localeCompare(b.jours[0] ?? '9999') || (a.heure || '99').localeCompare(b.heure || '99') || (a.trajet ?? 99) - (b.trajet ?? 99));
