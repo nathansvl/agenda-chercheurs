@@ -17,6 +17,8 @@ import { nomDiscipline } from '../i18n';
 import '../styles/profil.css';
 import { picto, type NomPicto } from '../lib/pictos';
 
+// Espace Var (09/12/2026) : sa propre page, sans compte (src/pages/var/bienvenue.astro).
+if (Astro.locals.espace === 'var') return Astro.rewrite('/var/bienvenue' + Astro.url.search);
 const { t, user, langue } = Astro.locals;
 if (!user) return Astro.redirect('/');
 // Retour arrière : jamais une copie périmée de l'écran (P6 : écran vide alors que la saisie était enregistrée).
