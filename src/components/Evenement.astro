@@ -257,6 +257,24 @@ const volets = [vid('pourquoi'), vid('lieu'), vid('acces'), vid('qui'), vid('res
 // les va chercher dans /api/fiche/<id>, qui rend ce même composant complet, préchargé au survol ou au focus de la fiche.
 const leger = !!(Astro.locals as any).ficheLegere && (Astro.locals as any).ficheComplete !== e.id;
 const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_jusqua') : '', dateLongue(langue, quand), heure].filter(Boolean).join(', ');
+// Épure H17 (09/12/2026, comme le Var) : la fiche repliée tient en trois lignes, le titre, ce que c'est (type et sujet, ou la
+// phrase du classement), et les faits en gris (lieu et trajet, accès, langue). Étiquettes de couleur, puces et boutons
+// d'action ne se voient plus que dans la fiche dépliée ; l'information qu'ils portaient est dite ici en clair.
+const entreGuillemets = (x: string) => t('epure.guillemets', { x });
+const listeDe = (l: string[]) => { try { return new Intl.ListFormat(langue, { type: 'conjunction' }).format(l); } catch { return l.join(', '); } };
+const sujetsDits = [...new Set(motsAffiches.map(r => r.libelle))].slice(0, 2);
+const sujetDit = raisonsPers.length ? t('epure.avec', { nom: raisonsPers[0].libelle })
+  : sujetsDits.length ? t('epure.sur', { sujets: listeDe(sujetsDits.map(entreGuillemets)) })
+  : pont ? t('epure.sur', { sujets: entreGuillemets(pont.libelle) })
+  : rLabo ? t('epure.labo', { labo: rLabo.libelle }) : '';
+const phraseDit = (e.choix?.pourquoi ?? '').trim() || raisonVoisin;
+const ligneDit = phraseDit ? `${etiquette}. ${phraseDit}` : sujetDit ? `${etiquette} ${sujetDit}` : etiquette;
+const ligneFaits = [
+  pLieu,
+  e.exceptionnel && e.zone !== 'loin' && !pourVisio && !appel && e.minutes != null ? t('agenda.exceptionnel') : '',
+  e.gratuit === true ? t('epure.gratuit') : e.gratuit === false ? t('epure.payant') : '',
+  nomLangueEvt ? t('epure.langue', { langue: nomLangueEvt }) : '',
+].filter(Boolean).join(', ');
 ---
 <li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-zone={e.zone} data-visio={e.en_ligne || e.visio === true ? '' : undefined} data-min={e.minutesMax ?? e.minutes ?? undefined} data-date={appel && e.date_limite ? e.date_limite : e.prochaine} data-choix={e.choix ? e.choix.rang : undefined} data-ville={cleVilleEvt(e) || undefined} data-suite={suite ? '' : undefined}
   data-jour={quand} data-appel={appel && e.date_limite ? '1' : undefined} data-loin={e.zone === 'loin' ? '1' : undefined}
@@ -316,6 +334,8 @@ const dateLue = [appel ? t('agenda.appel_limite') : enCours ? t('fiche.en_cours_
         l'agenda par surprise : la page de l'événement s'ouvre par son bouton, dans la fiche dépliée. */}
     <h3 class="titre-evt" id={idTitre}><span class="titre-texte" data-deplier-titre>{e.titre}</span></h3>
     {tard && <p class="trouve-dans tard-aujourdhui">{t(tard === 'fini' ? 'reste.deja_fini' : 'reste.trop_tard')}</p>}
+    <p class="ligne-dit">{ligneDit}</p>
+    {ligneFaits && <p class="ligne-faits" data-enregistre={t('epure.enregistre')}>{ligneFaits}</p>}
     {trouve && <p class="trouve-dans">{t('p7r.trouve.' + trouve.champ)} {trouve.avant}<mark>{trouve.mot}</mark>{trouve.apres}</p>}
     <div class="puces" role="group" aria-label={t('fiche.puces')}>
       {/* 02/12/2026 (Nathan : l'œil « pas logique », et il sert déjà à Masquer) : plus d'icône pour un sujet, le fond jaune suffit ; la silhouette reste pour une personne suivie. */}

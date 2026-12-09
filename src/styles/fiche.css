@@ -387,3 +387,46 @@ body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: n
 .evt .fiche-attente { margin-block: 6px 0; font-size: var(--c-4); color: var(--gris); }
 .evt .fiche-attente.erreur { color: var(--erreur); }
 .evt .fiche-attente .lien-bouton { margin-inline-start: 4px; }
+
+/* Épure H17 (09/12/2026, mêmes principes que le Var) : repliée, une fiche tient en trois lignes, le titre (avec « Détails »
+   à sa droite), ce que c'est et pourquoi pour toi, puis les faits en gris. L'étiquette de type, la langue, la marque du trajet
+   exceptionnel, les puces et les boutons d'action ne se montrent que dans la fiche dépliée ; leur information est dite en clair
+   dans les deux lignes. Les icônes (plus, moins, copier) se montrent au survol de la fiche à la souris et au focus clavier.
+   Une fiche masquée garde son bouton « Afficher ». Seule la disposition par défaut est concernée (compacte et planning
+   gardent leur grille propre). Sans JavaScript, la fiche reste entière. */
+.ligne-dit, .ligne-faits { display: none; }
+.js #resultats[data-disposition="confortable"] .evt .ligne-dit { display: block; margin: 4px 0 0; font: 400 var(--c-3)/1.35 var(--sans); color: var(--encre); text-wrap: pretty;
+  max-inline-size: 72ch; overflow-wrap: anywhere; }
+.js #resultats[data-disposition="confortable"] .evt .ligne-faits { display: block; margin: 2px 0 0; font: 400 var(--c-3)/1.35 var(--sans); color: var(--gris); text-wrap: pretty;
+  max-inline-size: 72ch; overflow-wrap: anywhere; }
+.js #resultats[data-disposition="confortable"] .evt:has(button.interesse[aria-pressed="true"]) .ligne-faits::after { content: ", " attr(data-enregistre); color: var(--encre); font-weight: 600; }
+.js #resultats[data-disposition="confortable"] .evt.deplie .ligne-dit, .js #resultats[data-disposition="confortable"] .evt.deplie .ligne-faits { display: none; }
+
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; align-content: start; }
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > * { grid-column: 1 / -1; grid-row: auto; }
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .titre-evt { grid-column: 1; grid-row: 1; }
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .tete-evt { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: 0 4px; }
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .tete-evt > :not(.outils-evt):not(.deplier-evt):not(.marque-ecarte),
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .puces,
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .pourquoi-toi,
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .raison-voisin,
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie):not(.ecarte) .quoi > .avis { display: none; }
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .avis { margin-block-start: 8px; }
+/* Icônes : au survol à la souris et au focus seulement ; au toucher, elles vivent dans la fiche dépliée. */
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie) .outils-evt { visibility: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie):hover .outils-evt,
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .outils-evt.affirme { visibility: visible; }
+}
+.js #resultats[data-disposition="confortable"] .evt:not(.deplie):focus-within .outils-evt { visibility: visible; }
+@media (hover: none), (pointer: coarse) {
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .outils-evt { display: none; }
+}
+/* Téléphone : le titre prend toute la largeur ; « Détails » descend au bout de la ligne des faits (qui se coupe avant lui). */
+@media (max-width: 640px) {
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .titre-evt { grid-column: 1 / -1; }
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .ligne-faits { grid-column: 1; }
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .tete-evt { grid-column: 2; grid-row: auto; order: 1; align-self: center; margin-block-start: 4px; }
+}
+/* Repliée, le titre monte en tête de fiche : « EN COURS JUSQU'AU » ne déborde plus de la colonne de la date (50 px) sur lui. */
+@media (max-width: 640px) { .js .evt .quand .en-cours { overflow-wrap: anywhere; margin-block-end: 6px; } }

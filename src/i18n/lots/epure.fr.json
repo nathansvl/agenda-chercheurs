@@ -1,0 +1,15 @@
+{
+  "epure.guillemets": "« {x} »",
+  "epure.sur": "sur {sujets}",
+  "epure.avec": "avec {nom}",
+  "epure.labo": "de ton laboratoire, {labo}",
+  "epure.gratuit": "gratuit",
+  "epure.payant": "payant",
+  "epure.langue": "en {langue}",
+  "epure.enregistre": "enregistré",
+  "epure.ordre_date": "le cœur de tes sujets d'abord, chaque rubrique par date",
+  "epure.ordre_interet": "le plus utile pour toi d'abord",
+  "epure.trier_date": "Trier par date",
+  "epure.trier_interet": "Trier par intérêt",
+  "epure.affichage": "Affichage"
+}

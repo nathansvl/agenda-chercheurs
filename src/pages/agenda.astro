@@ -747,11 +747,6 @@ lap('fin');
     </nav>
     {/* P4-19 : data-en-cours remplace le nombre pendant qu'une recherche charge (avis.js) ; l'état vide attend la réponse. */}
     <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNbVue + '_1')} data-nb-n={t(cleNbVue + '_n')} data-nbf-1={t('ux.nb_filtre_1')} data-nbf-n={t('ux.nb_filtre_n')} data-nba-1={t('ux.nb_agenda_1')} data-nba-n={t('ux.nb_agenda_n')} data-ville-1={t('lot.k2_nb_ville_1')} data-ville-n={t('lot.k2_nb_ville_n')} data-en-cours={t('recherche.en_cours')}>{texteNb}</p>
-    {/* Disposition de la liste, en haut à droite comme dans Google Agenda ; retenue dans le compte (040). */}
-    <form class="dispositions" method="post" action="/api/disposition" data-dispositions data-maj="dispositions" data-maj-attributs hidden={vue !== 'liste'} role="group" aria-label={t('lot.disp_label')}>
-      <input type="hidden" name="retour" value={retour}>
-      {DISPOSITIONS.map(d => <button type="submit" name="disposition" value={d} aria-pressed={String(disposition === d)} tabindex={disposition === d ? undefined : -1} aria-label={t('lot.disp.' + d)} data-bulle={t('lot.disp.' + d)}><Fragment set:html={picto(('disp_' + d) as any)} /></button>)}
-    </form>
   </div>
   {/* Tests à l'aveugle du 01/12/2026 (T1 à T5) : le rappel ne citait pas le sujet choisi, employait un autre mot que la
       colonne (« Séminaires de recherche » pour « Séminaire »), et « Tout afficher » laissait le sujet actif. Il cite
@@ -912,9 +907,11 @@ lap('fin');
             seule commande (public/avis.js, data-aller-loin : défile à chaque appui, même quand l'adresse finit déjà par #lointains). */}
         {sectionLoin && <p class="note plus-loin-tete"><a href="#lointains" data-aller-loin>{t('reste.loin_aller', { h: dureeMax })}</a></p>}
         {avecChoix && (
-          <p class="ordre-liste" role="group" aria-label={t('p7.ordre')}><span>{t('p7.ordre')}</span>
-            <a href={lienAgenda({ ordre: 'interet' })} data-nav-agenda aria-current={ordre === 'interet' ? 'true' : undefined}>{t('p7.par_interet')}</a>
-            <a href={lienAgenda({ ordre: 'date' })} data-nav-agenda aria-current={ordre === 'date' ? 'true' : undefined}>{t('p7.par_date')}</a></p>
+          /* Épure H17 (09/12/2026) : une phrase dit l'ordre en cours, un seul lien propose l'autre (au lieu de deux bascules). */
+          <p class="ordre-liste"><span>{t(ordre === 'interet' ? 'epure.ordre_interet' : 'epure.ordre_date')}.</span>
+            {ordre === 'interet'
+              ? <a href={lienAgenda({ ordre: 'date' })} data-nav-agenda>{t('epure.trier_date')}</a>
+              : <a href={lienAgenda({ ordre: 'interet' })} data-nav-agenda>{t('epure.trier_interet')}</a>}</p>
         )}
       </div>
       {cible && (
@@ -1180,6 +1177,15 @@ lap('fin');
       </details>
       <button class="bouton discret sans-js" type="submit">{t('nav.appliquer')}</button>
     </form>
+    {/* Épure H17 (09/12/2026) : la disposition est un réglage, pas une commande de tous les instants. Elle quitte la barre du
+        haut pour un pli fermé de la colonne (et du tiroir au téléphone) ; même formulaire, retenu dans le compte (040). */}
+    <details class="panneau-groupe pli" id="pli-affichage" data-maj="pli-affichage" data-maj-attributs hidden={vue !== 'liste'}>
+      <summary class="panneau-titre-groupe"><span>{t('epure.affichage')}</span><span class="pli-valeur" data-pli-valeur></span></summary>
+      <form class="dispositions" method="post" action="/api/disposition" data-dispositions data-maj="dispositions" data-maj-attributs role="group" aria-label={t('lot.disp_label')}>
+        <input type="hidden" name="retour" value={retour}>
+        {DISPOSITIONS.map(d => <button type="submit" name="disposition" value={d} aria-pressed={String(disposition === d)} tabindex={disposition === d ? undefined : -1} aria-label={t('lot.disp.' + d)} data-bulle={t('lot.disp.' + d)}><Fragment set:html={picto(('disp_' + d) as any)} /></button>)}
+      </form>
+    </details>
     <section class="panneau-groupe" aria-label={t('menu.g_plus')}>
       <ul class="panneau-liens" role="list">
         <li><details class="ajout-cal-pli" id="ajout-calendrier">

@@ -367,3 +367,27 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 /* P8-15 et P9-15 (passes 8 et 9) : retirer une question sans réponse, discret, sous le message. */
 .retirer-question { margin: 8px 0 0; }
 .retirer-question button { background: none; border: 0; padding: 0; font: inherit; font-size: var(--c-4); color: var(--gris); text-decoration: underline; cursor: pointer; min-block-size: 24px; }
+
+/* Épure H17 (09/12/2026, mêmes principes que le Var) : au téléphone et sur tablette, la page montre d'abord les événements.
+   Les types quittent la page pour le tiroir (rubrique « Types », comptée par le bouton Menu quand un type est choisi) ; les
+   sujets gardent leur rangée, seul filtre de tous les instants. La recherche et les vues partagent une ligne. */
+@media (max-width: 1099px) {
+  .types-rangee { display: none; }
+  .barre-liste .recherche-agenda { flex: 1 1 160px; }
+  .appli .barre-liste .vues-nav { flex: 0 0 auto; }
+  .appli .barre-liste .vues li { flex: none; }
+  .appli .barre-liste .nb-resultats { flex: 1 1 100%; }
+}
+/* La disposition, rangée dans un pli de la colonne : trois bascules à icône, l'info-bulle reste dans la colonne. */
+.pli > .dispositions { padding-block: 4px 8px; padding-inline-start: 8px; margin: 0; }
+.pli > .dispositions button:hover::after, .pli > .dispositions button:focus-visible::after { inset-inline-start: 0; inset-inline-end: auto; }
+.ordre-liste { flex-wrap: wrap; column-gap: 8px; }
+/* H17 : « Au cœur de tes sujets » en tête d'une liste déjà triée pour toi redit l'ordre ; le titre reste pour les lecteurs
+   d'écran et le plan de la page, les bandes suivantes (À côté de tes sujets, lointains) gardent le leur. */
+.js #resultats h2.titre-bande[data-bande="coeur"] { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; padding: 0; border: 0; }
+@media (max-width: 1099px) {
+  /* Le nombre reste annoncé (zone polie) ; à l'écran, le bouton « Voir les N événements » du tiroir le donne. */
+  .appli .barre-liste .nb-resultats { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* Les deux onglets, collés comme sur ordinateur (le filet du second commence où finit le premier). */
+@media (max-width: 1099px) { .js .appli .barre-liste .vues-nav .vues { gap: 0; } .js .appli .barre-liste .vues-nav .vues a { padding: 0 12px; } }
