@@ -1,0 +1,174 @@
+---
+// Premier passage sur le Var (09/12/2026, choix de Nathan : P1 « une question à la fois », avec « Passer » partout ; retours
+// R1 à R3b). Servi à la place de /bienvenue sur var.auxaguets.org. Quatre questions, une par écran : lieu de départ
+// (ville, village ou lieu-dit, en suggestions), centres d'intérêt (grands domaines à toucher, puis « Ajouter d'autres
+// centres d'intérêt » ouvre la recherche dans la taxonomie et le lexique), enfants (oui ou non, âges facultatifs), puis les
+// jours, facultatifs. Plus de durée de trajet : le trajet s'affiche et entre dans le tri. Sans JavaScript, les quatre
+// questions s'affichent ensemble dans un formulaire ordinaire. Réponses dans le cookie aa_var, jamais dans la base.
+import CoqueVar from '../../components/var/CoqueVar.astro';
+import ChampLieu from '../../components/var/ChampLieu.astro';
+import ChampInterets from '../../components/var/ChampInterets.astro';
+import { lireProfil, ecrireProfil, nettoyer, depuisFormulaire, departDuTexte, DEFAUT, AGES, type ProfilVar } from '../../lib/var-profil';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+let erreur = '';
+let departTape = '';
+const avant = lireProfil(Astro.cookies);
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  if (f.has('tout-passer')) {
+    ecrireProfil(Astro.cookies, { ...DEFAUT, fait: true }, Astro.url.protocol === 'https:');
+    return Astro.redirect('/');
+  }
+  let p: ProfilVar = depuisFormulaire(f, avant);
+  departTape = String(f.get('depart_texte') ?? '').trim();
+  if (departTape) {
+    const d = departDuTexte(departTape);
+    if (d) p = { ...p, depart: d, commune: d.code };
+    else erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`;
+  }
+  const quand = String(f.get('quand') ?? '');
+  if (quand) p.jours = quand === 'we' ? [0, 6] : quand === 'mer' ? [3] : quand === 'semaine' ? [1, 2, 3, 4, 5] : [];
+  if (!erreur) {
+    ecrireProfil(Astro.cookies, nettoyer({ ...p, fait: true }), Astro.url.protocol === 'https:');
+    return Astro.redirect('/');
+  }
+}
+const QUAND = [['we', 'Le week-end'], ['mer', 'Le mercredi'], ['semaine', 'En semaine'], ['tous', 'N’importe quel jour']] as const;
+const total = 4;
+---
+<CoqueVar titre="Aux aguets Var, bienvenue" classe="bv" page="bienvenue">
+  <main class="bv-corps">
+    <div class="bv-haut">
+      <p class="bv-marque">Aux aguets Var</p>
+      <form method="post" action="/var/bienvenue"><button class="lien-var" type="submit" name="tout-passer" value="1">Tout passer</button></form>
+    </div>
+    <p class="bv-intro">Concerts, spectacles, marchés, balades, salons : les sorties autour de chez vous, rangées selon ce qui vous plaît. Quatre questions, chacune se passe.</p>
+    <form class="bv-form" method="post" action="/var/bienvenue" data-pas-a-pas>
+      <fieldset class="bv-q" data-etape="0">
+        <legend><span class="bv-pas">Question 1 sur {total}</span><span class="bv-titre">D'où partez-vous ?</span></legend>
+        <div class="bv-zone"><ChampLieu valeur={departTape} erreur={erreur} /></div>
+        <div class="bv-bas">
+          <button type="button" class="lien-var" data-passer>Passer cette question</button>
+          <button type="button" class="bouton-var plein" data-suivant>Continuer</button>
+        </div>
+      </fieldset>
+      <fieldset class="bv-q" data-etape="1">
+        <legend><span class="bv-pas">Question 2 sur {total}</span><span class="bv-titre">Qu'est-ce qui vous plaît ?</span></legend>
+        <p class="bv-aide">Touchez autant de domaines que vous voulez. Les sorties qui y correspondent passent en tête, sans cacher les autres.</p>
+        <div class="bv-zone"><ChampInterets interets={avant.interets} passions={avant.passions} replie /></div>
+        <div class="bv-bas">
+          <button type="button" class="lien-var" data-retour>Retour</button>
+          <button type="button" class="lien-var" data-passer>Passer cette question</button>
+          <button type="button" class="bouton-var plein" data-suivant>Continuer</button>
+        </div>
+      </fieldset>
+      <fieldset class="bv-q" data-etape="2">
+        <legend><span class="bv-pas">Question 3 sur {total}</span><span class="bv-titre">Sortez-vous avec des enfants ?</span></legend>
+        <p class="bv-aide">Les sorties pour les enfants passeront un peu devant. Rien n'est caché.</p>
+        <div class="bv-choix">
+          <label class="bv-carte"><input type="radio" name="enfants" value="oui" data-enfants-oui /><span>Oui</span></label>
+          <label class="bv-carte"><input type="radio" name="enfants" value="non" data-avance /><span>Non</span></label>
+        </div>
+        <div class="bv-ages" data-ages hidden>
+          <input type="hidden" name="ages-envoyes" value="1" />
+          <p class="ci-label" id="ages-t">Leur âge, si vous voulez</p>
+          <div class="bv-choix petits" role="group" aria-labelledby="ages-t">
+            {AGES.map(([v, t]) => <label class="bv-carte"><input type="checkbox" name="ages" value={v} /><span>{t}</span></label>)}
+          </div>
+        </div>
+        <div class="bv-bas">
+          <button type="button" class="lien-var" data-retour>Retour</button>
+          <button type="button" class="lien-var" data-passer>Passer cette question</button>
+          <button type="button" class="bouton-var plein" data-suivant data-suivant-enfants hidden>Continuer</button>
+        </div>
+      </fieldset>
+      <fieldset class="bv-q" data-etape="3">
+        <legend><span class="bv-pas">Question 4 sur {total}</span><span class="bv-titre">Quand êtes-vous libres ?</span></legend>
+        <p class="bv-aide">Facultatif. Le week-end reste en tête de l’agenda ; les autres jours suivent.</p>
+        <div class="bv-choix">
+          {QUAND.map(([v, t]) => <label class="bv-carte"><input type="radio" name="quand" value={v} data-avance /><span>{t}</span></label>)}
+        </div>
+        <div class="bv-bas">
+          <button type="button" class="lien-var" data-retour>Retour</button>
+          <button type="button" class="lien-var" data-passer>Passer cette question</button>
+        </div>
+      </fieldset>
+      <div class="bv-envoi"><button type="submit" class="bouton-var plein" data-voir>Voir mes sorties</button></div>
+    </form>
+    <p class="bv-pied">Rien n'est demandé sur vous : ces choix restent dans ce navigateur, et se changent à tout moment dans « Réglages ».</p>
+  </main>
+  <script src="/var-choix.js" defer is:inline></script>
+  <script is:inline>
+    // Une question à la fois. Un choix unique (Non, un jour) passe à la suivante ; un choix multiple a son bouton
+    // Continuer. « Passer » efface la réponse de l'écran et avance. Après la dernière, le formulaire part.
+    const form = document.querySelector('[data-pas-a-pas]');
+    const etapes = [...form.querySelectorAll('.bv-q')];
+    const envoi = form.querySelector('.bv-envoi');
+    let etape = etapes.findIndex((e) => e.querySelector('[role=alert]')); if (etape < 0) etape = 0;
+    form.classList.add('un-a-un');
+    const montrer = (k, focus = true) => {
+      if (k >= etapes.length) { form.requestSubmit ? form.requestSubmit() : form.submit(); return; }
+      etape = Math.max(0, k);
+      etapes.forEach((e, i) => { e.hidden = i !== etape; });
+      envoi.hidden = etape !== etapes.length - 1;
+      if (focus) { const t = etapes[etape].querySelector('.bv-titre'); t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+    };
+    form.querySelectorAll('[data-avance]').forEach((r) => r.addEventListener('change', () => {
+      if (r.name === 'enfants') { form.querySelector('[data-ages]').hidden = true; form.querySelector('[data-suivant-enfants]').hidden = true; form.querySelectorAll('[name=ages]').forEach((a) => { a.checked = false; }); }
+      setTimeout(() => montrer(etape + 1), 200);
+    }));
+    form.querySelector('[data-enfants-oui]').addEventListener('change', () => {
+      form.querySelector('[data-ages]').hidden = false; form.querySelector('[data-suivant-enfants]').hidden = false;
+    });
+    form.querySelectorAll('[data-suivant]').forEach((b) => b.addEventListener('click', () => montrer(etape + 1)));
+    // Dans le champ du lieu, choisir une suggestion fait avancer ; Entrée dans un champ texte n'envoie jamais le formulaire.
+    form.addEventListener('lieu-choisi', () => setTimeout(() => montrer(etape + 1), 200));
+    form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input[type=text]')) e.preventDefault(); });
+    form.querySelectorAll('[data-passer]').forEach((b) => b.addEventListener('click', () => {
+      const q = b.closest('.bv-q');
+      q.querySelectorAll('input[type=radio], input[type=checkbox]').forEach((r) => { r.checked = false; });
+      q.querySelectorAll('input[type=text]').forEach((t) => { t.value = ''; });
+      q.querySelectorAll('.pastille').forEach((p) => p.remove());
+      const ages = q.querySelector('[data-ages]'); if (ages) ages.hidden = true;
+      montrer(etape + 1);
+    }));
+    form.querySelectorAll('[data-retour]').forEach((b) => b.addEventListener('click', () => montrer(etape - 1)));
+    montrer(etape, false);
+  </script>
+  <style is:global>
+    .bv-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-4) var(--e-4) 0; }
+    .bv-haut { display: flex; justify-content: space-between; align-items: center; gap: var(--e-4); }
+    .bv-marque { font-weight: 700; font-size: 1.125rem; letter-spacing: .02em; }
+    .bv-intro { margin-top: var(--e-3); color: var(--doux); max-width: 34em; text-wrap: pretty; }
+    .bv-form { margin: var(--e-5) 0 var(--e-5); }
+    .bv-q { border: 0; margin: 0 0 var(--e-7); padding: 0; min-width: 0; }
+    .bv-form.un-a-un .bv-q { margin-bottom: 0; }
+    .bv-q legend { padding: 0; display: grid; gap: var(--e-1); }
+    .bv-pas { color: var(--doux); }
+    .bv-titre { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.08; font-weight: 700; letter-spacing: -.01em; outline: none; }
+    .bv-aide { margin-top: var(--e-3); color: var(--doux); }
+    .bv-zone { margin-top: var(--e-5); }
+    .bv-choix { display: grid; gap: var(--e-3); margin-top: var(--e-6); }
+    .bv-choix.petits { margin-top: var(--e-2); }
+    .bv-carte { position: relative; display: flex; align-items: center; min-height: 64px; padding: var(--e-3) var(--e-5); font: 700 1.375rem/1.2 var(--sans);
+      background: var(--carte); border: 2px solid var(--encre); cursor: pointer; }
+    .bv-carte input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    .bv-carte:hover { background: var(--soleil-clair); }
+    .bv-carte:has(input:checked) { background: var(--encre); color: var(--papier); }
+    .bv-carte:has(input:focus-visible) { outline: 3px solid var(--mer); outline-offset: 2px; }
+    .bv-ages { margin-top: var(--e-5); }
+    .bv-bas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-5); margin-top: var(--e-5); }
+    .bv-bas [data-passer] { margin-left: auto; }
+    .bv-bas .bouton-var { min-width: 160px; }
+    .bv-envoi .bouton-var { width: 100%; min-height: 56px; font-size: 1.375rem; }
+    .bv-pied { margin-top: var(--e-8); color: var(--doux); padding-bottom: var(--e-5); text-wrap: pretty; }
+    @media (max-width: 479px) { .bv-bas .bouton-var { width: 100%; order: 3; } }
+    @media (min-width: 700px) {
+      .bv-corps { padding-top: var(--e-7); }
+      .bv-choix { grid-template-columns: 1fr 1fr; }
+      .bv-envoi .bouton-var { width: auto; }
+    }
+  </style>
+</CoqueVar>

@@ -1,0 +1,201 @@
+---
+// Accueil et agenda du Var (09/12/2026, choix de Nathan : A1 « le week-end d'abord » + la bande de jours de A2 ; retours
+// R1 à R3b). Servi à la place de / sur var.auxaguets.org. Tout vient de l'instantané du Var et du profil en cookie : aucune
+// lecture de Neon. Trajet depuis le lieu de départ du profil (ville ou lieu-dit, src/lib/var-trajets.ts).
+// Ordre partout : pertinence pour la personne, puis proximité (src/lib/var-pertinence.ts : clé = 20 x pertinence - minutes
+// de route). Plus aucun filtre par durée de trajet. Filtres d'un toucher : « Seulement pour les enfants » (proposé à ceux
+// qui ont dit venir avec des enfants) et « Gratuit ».
+import CoqueVar from '../../components/var/CoqueVar.astro';
+import CarteSortie from '../../components/var/CarteSortie.astro';
+import { sortiesVar, duJour, weekEnd, ajouter, dateLongue, nomJour, dateCourte, jourSemaine } from '../../lib/var-sorties';
+import { lireProfil, aUnProfil, interetsDits } from '../../lib/var-profil';
+import { classer, aDesInterets } from '../../lib/var-pertinence';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+// Première visite : l'accueil en questions (on peut tout passer).
+if (!aUnProfil(Astro.cookies)) return Astro.redirect('/bienvenue');
+const p = lireProfil(Astro.cookies);
+const { liste, jour, genereLe } = sortiesVar(21, p.depart);
+const [sam, dim] = weekEnd(jour);
+const range = (l: typeof liste) => classer(l, p);
+const weJours = [sam, dim].map(j => ({ j, l: range(duJour(liste, j)) }));
+const bande = Array.from({ length: 14 }, (_, k) => ajouter(jour, k));
+const parJour = bande.map(j => ({ j, l: range(duJour(liste, j)) }));
+// Jour ouvert d'abord dans la bande : aujourd'hui, ou le premier jour choisi dans le profil.
+const premier = p.jours.length ? (bande.find(j => p.jours.includes(jourSemaine(j))) ?? jour) : jour;
+const continu = range(liste.filter(s => s.continu));
+// Quelqu'un qui n'a coché que des jours de semaine voit la bande avant le week-end.
+const semaineDabord = p.jours.length > 0 && !p.jours.includes(0) && !p.jours.includes(6);
+const initiale = (j: string) => nomJour(j).slice(0, 3) + '.';
+const D = p.depart.genre === 'l' ? `${p.depart.nom} (${p.depart.commune})` : p.depart.nom;
+const trie = aDesInterets(p);
+const ordre = trie ? 'ce qui vous plaît d’abord, puis le plus proche' : 'du plus proche au plus loin';
+const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
+---
+<CoqueVar titre="Aux aguets Var, les sorties autour de chez vous" classe="ag" genereLe={genereLe} page="agenda">
+  <header class="ag-tete">
+    <h1>Ce week-end <span class="ag-dates">samedi {Number(sam.slice(8))} et {dateLongue(dim)}</span></h1>
+    <p class="ag-depuis"><span>Trajets depuis <strong>{D}</strong></span> <a class="lien-var" href="/reglages#commune" aria-label="Changer de lieu de départ">changer</a></p>
+    <p class="ag-tri">{trie
+      ? <>Rangées selon vos centres d'intérêt : <strong>{interetsDits(p) || 'avec des enfants'}</strong>. <a class="lien-var" href="/reglages#interets">modifier</a></>
+      : <>Programme général, du plus proche au plus loin. <a class="lien-var" href="/reglages#interets">Dites ce qui vous plaît</a> pour le ranger à votre goût.</>}</p>
+    <div class="ag-filtres" role="group" aria-label="Affiner les sorties">
+      {p.enfants === true && <button class="bouton-var" type="button" aria-pressed={String(p.seulEnfants)} data-filtre="seulEnfants">Seulement pour les enfants</button>}
+      <button class="bouton-var" type="button" aria-pressed={String(p.gratuit)} data-filtre="gratuit">Gratuit</button>
+    </div>
+  </header>
+
+  <main class="ag-corps" style={semaineDabord ? 'display:flex;flex-direction:column' : undefined}>
+    <div class="ag-we" style={semaineDabord ? 'order:2' : undefined}>
+      {weJours.map(({ j, l }) => (
+        <section class="ag-jour bloc" aria-labelledby={`we-${j}`} data-bloc-jour={j}>
+          <h2 id={`we-${j}`} class="ag-nom">{nomJour(j)} {dateCourte(j)}</h2>
+          <p class="ag-compte"><span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span>, {ordre}</p>
+          <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand commune={p.depart} pourquoi={s.score.pourquoi} />)}</div>
+          <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
+          <button class="bouton-var ag-plus" type="button" data-plus hidden>Voir les autres</button>
+        </section>
+      ))}
+    </div>
+
+    <section class="ag-semaine" aria-labelledby="semaine" style={semaineDabord ? 'order:1;margin-top:0' : undefined}>
+      <h2 id="semaine">Les autres jours</h2>
+      <p class="ag-chapeau">Mercredis, vacances, jours de semaine : choisissez un jour.</p>
+      <nav class="ag-bande" aria-label="Choisir un jour">
+        <ol>
+          {parJour.map(({ j, l }) => (
+            <li><a href={`#jour-${j}`} class:list={['ag-j', { we: [0, 6].includes(jourSemaine(j)) }]} data-jour={j} aria-current={j === premier ? 'true' : undefined}
+              aria-label={`${j === jour ? "Aujourd'hui, " : ''}${dateLongue(j)}`}>
+              <span class="ag-jn">{j === jour ? 'auj.' : initiale(j)}</span>
+              <span class="ag-jc">{Number(j.slice(8))}</span>
+              <span class="ag-jx" data-n-jour>{l.length}</span>
+            </a></li>
+          ))}
+        </ol>
+      </nav>
+      {parJour.map(({ j, l }) => (
+        <section id={`jour-${j}`} class="ag-jour ag-du-jour bloc" data-jour={j} hidden={j !== premier} aria-labelledby={`t-${j}`}>
+          <h3 id={`t-${j}`} class="ag-nom">{j === jour ? "aujourd'hui" : nomJour(j)} {dateCourte(j)}</h3>
+          <p class="ag-compte"><span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span>, {ordre}</p>
+          <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" commune={p.depart} pourquoi={s.score.pourquoi} />)}</div>
+          <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
+          <button class="bouton-var ag-plus" type="button" data-plus hidden>Voir les autres</button>
+        </section>
+      ))}
+    </section>
+
+    <section class="ag-continu" aria-labelledby="continu" style={semaineDabord ? 'order:3' : undefined}>
+      <h2 id="continu">Quand vous voulez</h2>
+      <p class="ag-chapeau">Marchés, expositions et patinoires ouverts plusieurs semaines.</p>
+      <div class="ag-jour bloc petit"><div class="ag-liste">{continu.map(s => <CarteSortie s={s} titreNiveau="h3" commune={p.depart} pourquoi={s.score.pourquoi} />)}</div>
+        <p class="ag-vide" data-vide hidden>Rien avec ces filtres.</p>
+        <button class="bouton-var ag-plus" type="button" data-plus hidden>Voir les autres</button></div>
+    </section>
+  </main>
+
+  <script is:inline define:vars={{ profilClient }}>
+    // Filtres d'un toucher : ils partent du profil et y restent (cookie aa_var, mêmes champs que les réglages).
+    const etat = { seulEnfants: profilClient.seulEnfants, gratuit: profilClient.gratuit };
+    const ouverts = new WeakSet();
+    const garder = () => {
+      try {
+        const m = /(?:^|; )aa_var=([^;]*)/.exec(document.cookie);
+        const p = m ? JSON.parse(decodeURIComponent(m[1])) : {};
+        Object.assign(p, etat, { fait: true });
+        document.cookie = 'aa_var=' + encodeURIComponent(JSON.stringify(p)) + '; path=/; max-age=34560000; samesite=lax' + (location.protocol === 'https:' ? '; secure' : '');
+      } catch (e) { /* le filtre marche quand même, il ne sera simplement pas retenu */ }
+    };
+    const passe = (c) => (!etat.seulEnfants || c.dataset.enfants === '1') && (!etat.gratuit || c.dataset.gratuit === '1');
+    function appliquer() {
+      document.querySelectorAll('.bloc').forEach((b) => {
+        const cartes = [...b.querySelectorAll('.sortie')];
+        const bonnes = cartes.filter(passe);
+        const limite = ouverts.has(b) ? Infinity : (b.classList.contains('petit') ? 4 : 6);
+        cartes.forEach((c) => { c.hidden = true; });
+        bonnes.forEach((c, i) => { c.hidden = i >= limite; });
+        const n = b.querySelector('[data-compte]'); if (n) n.textContent = String(bonnes.length);
+        const mot = b.querySelector('[data-mot]'); if (mot) mot.textContent = bonnes.length > 1 ? 'sorties' : 'sortie';
+        const vide = b.querySelector('[data-vide]'); if (vide) vide.hidden = bonnes.length > 0;
+        const plus = b.querySelector('[data-plus]');
+        const reste = bonnes.length - Math.min(limite, bonnes.length);
+        if (plus) { plus.hidden = reste <= 0; plus.textContent = reste === 1 ? 'Voir l’autre sortie' : 'Voir les ' + reste + ' autres'; }
+        if (b.dataset.jour) {
+          const a = document.querySelector('.ag-j[data-jour="' + b.dataset.jour + '"] [data-n-jour]');
+          if (a) a.textContent = String(bonnes.length);
+        }
+      });
+    }
+    document.querySelectorAll('[data-filtre]').forEach((bt) => bt.addEventListener('click', () => {
+      const f = bt.dataset.filtre; etat[f] = !etat[f];
+      bt.setAttribute('aria-pressed', String(etat[f])); appliquer(); garder();
+    }));
+    document.querySelectorAll('[data-plus]').forEach((bt) => bt.addEventListener('click', () => {
+      const b = bt.closest('.bloc'); ouverts.add(b); appliquer();
+      const suivante = [...b.querySelectorAll('.sortie:not([hidden]) a')][Math.min(b.classList.contains('petit') ? 4 : 6, 9999)];
+      if (suivante) suivante.focus();
+    }));
+    // Bande de jours : un seul jour affiché ; le lien garde son ancre pour marcher sans script.
+    const choisir = (j) => {
+      document.querySelectorAll('.ag-du-jour').forEach((s) => { s.hidden = s.dataset.jour !== j; });
+      document.querySelectorAll('.ag-j').forEach((a) => { if (a.dataset.jour === j) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    };
+    document.querySelectorAll('.ag-j').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault(); choisir(a.dataset.jour); history.replaceState(null, '', '#jour-' + a.dataset.jour);
+    }));
+    const h = location.hash.replace('#jour-', '');
+    if (h && document.querySelector('.ag-du-jour[data-jour="' + h + '"]')) choisir(h);
+    appliquer();
+  </script>
+  <style is:global>
+    .ag-tete { width: min(1120px, 100%); margin: 0 auto; padding: var(--e-4) var(--e-4) var(--e-4); }
+    .ag-tete h1 { font-size: clamp(2.125rem, 9vw, 4rem); line-height: 1.02; font-weight: 700; }
+    .ag-dates { display: block; margin-top: var(--e-1); font-size: 1.375rem; line-height: 1.3; font-weight: 600; color: var(--doux); letter-spacing: 0; }
+    .ag-depuis { margin-top: var(--e-1); display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25em; font-size: 1.125rem; }
+    .ag-tri { margin-top: var(--e-1); display: block; font-size: 1.125rem; max-width: 46em; }
+    .ag-tri .lien-var { min-height: 44px; }
+    .ag-filtres { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-3); align-items: stretch; }
+    .ag-filtres > .bouton-var { padding-inline: 16px; }
+    .ag-corps { width: min(1120px, 100%); margin: 0 auto; padding: 0 var(--e-4); }
+    .ag-we { display: grid; gap: var(--e-6); }
+    .ag-jour > h2, .ag-jour > h3 { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--e-4); padding-bottom: var(--e-2); border-bottom: 4px solid var(--soleil); }
+    .ag-jour > h2, .ag-jour > h3 { font-size: 2rem; }
+    .ag-nom::first-letter { text-transform: uppercase; }
+    .ag-nom::first-letter { text-transform: uppercase; }
+    .ag-compte { margin: var(--e-1) 0 var(--e-3); color: var(--doux); }
+    .ag-liste { display: grid; }
+    .ag-liste .sortie { padding: var(--e-3) 0; border-bottom: 1px solid var(--filet); display: grid; gap: var(--e-1); }
+    .ag-liste .sortie[hidden] { display: none; }
+    .ag-vide { padding: var(--e-4) 0; font-weight: 600; }
+    .s-quand { font-weight: 700; color: var(--corail); font-size: 1.125rem; }
+    .s-quand::first-letter { text-transform: uppercase; }
+    .s-titre { font-size: 1.375rem; line-height: 1.25; font-weight: 700; }
+    .s-titre a { display: block; padding: 10px 0; margin: -6px 0; text-decoration: none; }
+    .s-titre a:hover { text-decoration: underline; }
+    .s-ou { display: flex; flex-wrap: wrap; column-gap: 1.25em; font-weight: 600; }
+    .s-trajet { color: var(--mer); font-weight: 600; }
+    .s-marques { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-1); }
+    .s-source { margin-top: var(--e-1); }
+    .ag-plus { margin-top: var(--e-4); width: 100%; }
+    .ag-semaine, .ag-continu { margin-top: var(--e-7); }
+    .ag-semaine > h2, .ag-continu > h2 { font-size: 2rem; line-height: 1.1; }
+    .ag-chapeau { color: var(--doux); margin: var(--e-1) 0 var(--e-4); }
+    .ag-bande { position: sticky; top: 0; z-index: 2; background: var(--papier); border-bottom: 2px solid var(--encre); }
+    .ag-bande ol { list-style: none; margin: 0; padding: var(--e-2) 0; display: flex; gap: var(--e-1); overflow-x: auto; scrollbar-width: none; }
+    .ag-j { display: grid; justify-items: center; min-width: 60px; min-height: 48px; padding: var(--e-2) var(--e-1); text-decoration: none; border: 2px solid transparent; }
+    .ag-jn { color: var(--doux); }
+    .ag-jc { font-size: 1.375rem; font-weight: 700; line-height: 1.1; }
+    .ag-jx { font-weight: 600; color: var(--mer); }
+    .ag-j.we { background: var(--soleil-clair); }
+    .ag-j:hover { border-color: var(--encre); }
+    .ag-j[aria-current="true"] { background: var(--encre); color: var(--papier); }
+    .ag-j[aria-current="true"] .ag-jn, .ag-j[aria-current="true"] .ag-jx { color: var(--papier); }
+    .ag-du-jour { margin-top: var(--e-5); scroll-margin-top: 120px; }
+    @media (min-width: 900px) {
+      .ag-tete { padding: var(--e-7) var(--e-6) var(--e-6); }
+      .ag-corps { padding: 0 var(--e-6); }
+      .ag-we { grid-template-columns: 1fr 1fr; gap: var(--e-7); }
+      .ag-plus { width: auto; }
+      .ag-bande ol { justify-content: space-between; }
+      .ag-du-jour .ag-liste, .ag-continu .ag-liste { grid-template-columns: 1fr 1fr; column-gap: var(--e-7); }
+    }
+  </style>
+</CoqueVar>

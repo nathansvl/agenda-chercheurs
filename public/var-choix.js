@@ -1,0 +1,127 @@
+// Aux aguets Var (09/12/2026) : deux champs à suggestions, sur le modèle des pastilles des chercheurs (public/profil.js).
+// 1. [data-lieu] : lieu de départ, villes et lieux-dits (/var/lieux). Le libellé choisi part dans le champ texte ; le
+//    serveur le retrouve par src/lib/var-lieux.ts (lieuDuTexte). Sans script, le champ texte suffit.
+// 2. [data-interets] : centres d'intérêt en pastilles qu'on retire d'un toucher (/var/interets). Un thème de la taxonomie
+//    part en « interets » (son code), un terme du lexique ou le texte tapé en « passions ». Le texte tapé reste toujours
+//    proposable tel quel, en dernier.
+(() => {
+  const attendre = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
+  const el = (tag, attrs = {}, texte) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (texte != null) e.textContent = texte; return e; };
+  let compte = 0;
+
+  // Liste de suggestions commune aux deux champs : flèches, Entrée, Échap ; clic ou toucher.
+  function combo(input, liste, { chercher, rendre, choisir, texteLibre }) {
+    const id = 'sugg-' + (++compte);
+    liste.id = id; liste.setAttribute('role', 'listbox'); liste.hidden = true;
+    input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-controls', id); input.setAttribute('aria-expanded', 'false');
+    let items = [], actif = -1, demande = 0;
+    const fermer = () => { liste.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); actif = -1; };
+    const marquer = (k) => {
+      actif = k;
+      [...liste.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === k)));
+      if (k >= 0) { input.setAttribute('aria-activedescendant', id + '-' + k); liste.children[k].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
+    };
+    const montrer = (l) => {
+      items = l; liste.replaceChildren();
+      l.forEach((x, i) => {
+        const li = el('li', { role: 'option', id: id + '-' + i, 'aria-selected': 'false' });
+        rendre(li, x);
+        li.addEventListener('pointerdown', (e) => { e.preventDefault(); });
+        li.addEventListener('click', () => { choisir(x); fermer(); });
+        liste.append(li);
+      });
+      liste.hidden = !l.length; input.setAttribute('aria-expanded', String(!!l.length)); actif = -1;
+    };
+    const lancer = attendre(async () => {
+      const q = input.value.trim();
+      const n = ++demande;
+      if (q.length < 2) { montrer([]); return; }
+      try {
+        const l = await chercher(q);
+        if (n === demande) montrer(l);
+      } catch { if (n === demande) montrer(texteLibre ? [texteLibre(q)] : []); }
+    }, 120);
+    input.addEventListener('input', lancer);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); if (liste.hidden) { liste.hidden = false; input.setAttribute('aria-expanded', 'true'); } marquer(Math.min(items.length - 1, actif + 1)); }
+      else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); marquer(Math.max(0, actif - 1)); }
+      else if (e.key === 'Escape') { fermer(); }
+      else if (e.key === 'Enter') {
+        if (!liste.hidden && actif >= 0) { e.preventDefault(); choisir(items[actif]); fermer(); }
+        else if (texteLibre && input.value.trim().length >= 2) { e.preventDefault(); choisir(texteLibre(input.value.trim())); fermer(); }
+      }
+    });
+    input.addEventListener('blur', () => setTimeout(fermer, 150));
+    return { fermer };
+  }
+
+  // 1. Lieu de départ
+  document.querySelectorAll('[data-lieu]').forEach((boite) => {
+    const input = boite.querySelector('input[type=text], input:not([type])');
+    const liste = boite.querySelector('[data-suggestions]');
+    const apres = boite.dataset.lieu === 'avance' ? boite.closest('form') : null;
+    combo(input, liste, {
+      chercher: async (q) => (await (await fetch('/var/lieux?q=' + encodeURIComponent(q))).json()).lieux,
+      rendre: (li, x) => { li.append(el('span', { class: 'sg-t' }, x.genre === 'l' ? x.nom : x.libelle)); li.append(el('span', { class: 'sg-c' }, x.genre === 'l' ? 'lieu-dit, ' + x.libelle.split(', ').slice(1).join(', ') : 'commune')); },
+      choisir: (x) => {
+        input.value = x.libelle;
+        input.dispatchEvent(new CustomEvent('lieu-choisi', { bubbles: true, detail: x }));
+        if (apres) apres.dispatchEvent(new CustomEvent('lieu-choisi', { detail: x }));
+      },
+    });
+  });
+
+  // 2. Centres d'intérêt en pastilles
+  document.querySelectorAll('[data-interets]').forEach((boite) => {
+    const input = boite.querySelector('[data-saisie]');
+    const liste = boite.querySelector('[data-suggestions]');
+    const pastilles = boite.querySelector('[data-pastilles]');
+    const annonce = boite.querySelector('[data-annonce]');
+    const dire = (t) => { if (annonce) { annonce.textContent = ''; setTimeout(() => { annonce.textContent = t; }, 30); } };
+    const deja = () => new Set([...pastilles.querySelectorAll('input')].map((i) => i.name + ':' + i.value.toLowerCase()));
+    const pastille = (nom, valeur, libelle) => {
+      const li = el('li', { class: 'pastille' });
+      li.append(el('span', {}, libelle));
+      const h = el('input', { type: 'hidden', name: nom, value: valeur }); li.append(h);
+      const b = el('button', { type: 'button', class: 'pastille-x', 'aria-label': 'Retirer ' + libelle }, '×');
+      li.append(b);
+      return li;
+    };
+    const ajouter = (x) => {
+      const nom = x.genre === 'theme' ? 'interets' : 'passions';
+      const valeur = x.genre === 'theme' ? x.code : x.t;
+      if (deja().has(nom + ':' + valeur.toLowerCase())) { dire(x.t + ' est déjà dans vos centres d’intérêt.'); input.value = ''; return; }
+      // Un grand domaine coché plus haut : sa case se coche au lieu d'ajouter une pastille.
+      const caseDomaine = x.genre === 'theme' && document.querySelector('input[type=checkbox][name=interets][value="' + CSS.escape(valeur) + '"]');
+      if (caseDomaine) { caseDomaine.checked = true; caseDomaine.dispatchEvent(new Event('change', { bubbles: true })); }
+      else pastilles.append(pastille(nom, valeur, x.t));
+      input.value = '';
+      dire(x.t + ' ajouté.');
+      boite.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    pastilles.addEventListener('click', (e) => {
+      const b = e.target.closest('.pastille-x'); if (!b) return;
+      const li = b.closest('.pastille'); const t = li.querySelector('span').textContent;
+      const suivante = li.nextElementSibling?.querySelector('.pastille-x') || li.previousElementSibling?.querySelector('.pastille-x') || input;
+      li.remove(); suivante.focus(); dire(t + ' retiré.');
+      boite.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const libre = (q) => ({ t: q, genre: 'texte' });
+    combo(input, liste, {
+      chercher: async (q) => {
+        const r = await (await fetch('/var/interets?q=' + encodeURIComponent(q))).json();
+        const l = r.propositions.slice(0, 10);
+        if (!l.some((x) => x.t.toLowerCase() === q.toLowerCase())) l.push(libre(q));
+        return l;
+      },
+      texteLibre: libre,
+      rendre: (li, x) => {
+        if (x.genre === 'texte') { li.append(el('span', { class: 'sg-t' }, 'Ajouter « ' + x.t + ' »')); li.append(el('span', { class: 'sg-c' }, 'tel que vous l’avez écrit')); return; }
+        li.append(el('span', { class: 'sg-t' }, x.t));
+        const c = [x.n ? x.n + (x.n > 1 ? ' sorties à venir' : ' sortie à venir') : '', x.chemin && x.chemin !== x.t ? x.chemin : ''].filter(Boolean).join(', ');
+        if (c) li.append(el('span', { class: 'sg-c' + (x.n ? ' sg-n' : '') }, c));
+      },
+      choisir: ajouter,
+    });
+  });
+})();

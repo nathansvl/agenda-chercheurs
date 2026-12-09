@@ -1,0 +1,39 @@
+---
+// Coque des vraies pages du Var (09/12/2026 : /, /bienvenue, /reglages sur var.auxaguets.org). Page autonome : ni en-tête
+// ni pied des chercheurs. Jetons du Var (src/styles/var.css), Instrument Sans servie par le site, texte à 18 px.
+// Le pied cite la Licence Ouverte (DATAtourisme, offices, villes) et OpenStreetMap (temps de route, ODbL).
+import '@fontsource/instrument-sans/400.css';
+import '@fontsource/instrument-sans/600.css';
+import '@fontsource/instrument-sans/700.css';
+import '../../styles/var.css';
+interface Props { titre: string; classe?: string; genereLe?: string | null; page?: 'agenda' | 'reglages' | 'bienvenue'; description?: string }
+const { titre, classe = '', genereLe, page, description = "Les sorties autour de chez vous dans le Var : concerts, spectacles, marchés, balades, avec le temps de route depuis votre commune." } = Astro.props;
+const maj = genereLe ? new Date(genereLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : '';
+---
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{titre}</title>
+  <meta name="description" content={description}>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body class={`var ${classe}`}>
+  <a class="evitement" href="#contenu">Aller au contenu</a>
+  {page !== 'bienvenue' && <header class="barre-var">
+    <a class="barre-marque" href="/">Aux aguets Var</a>
+    <nav aria-label="Navigation">
+      <a href="/" aria-current={page === 'agenda' ? 'page' : undefined}>Sorties</a>
+      <a href="/reglages" aria-current={page === 'reglages' ? 'page' : undefined}>Réglages</a>
+    </nav>
+  </header>}
+  <div id="contenu"><slot /></div>
+  <footer class="pied-var">
+    <p><strong>Aux aguets Var</strong>, les sorties à moins d'une heure de chez vous.</p>
+    <p>Sorties des offices de tourisme, des villes et de DATAtourisme, sous Licence Ouverte Etalab 2.0 : chaque sortie cite sa source et la date de sa fiche{maj && <>. Agenda relu le {maj}</>}.</p>
+    <p>Temps de route en voiture calculés avec OSRM, données © contributeurs OpenStreetMap.</p>
+  </footer>
+</body>
+</html>

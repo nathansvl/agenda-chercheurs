@@ -1,0 +1,16 @@
+---
+// Lieu de départ du Var (09/12/2026, retour de Nathan R3) : ville, village ou lieu-dit, en suggestions (public/var-choix.js,
+// route /var/lieux). Sans script, le texte seul est envoyé et retrouvé par src/lib/var-lieux.ts.
+interface Props { valeur: string; erreur?: string; id?: string; aide?: string; label?: string }
+const { valeur, erreur = '', id = 'depart', aide = 'Une ville, un village ou un lieu-dit du Var. Le temps de route de chaque sortie se compte depuis ce point.', label = 'Votre lieu de départ' } = Astro.props;
+---
+<div class="champ-var" data-lieu>
+  <label class="ci-label" for={id}>{label}</label>
+  <p class="ci-aide" id={`${id}-aide`}>{aide}</p>
+  <input type="text" id={id} name="depart_texte" value={valeur} autocomplete="off" aria-describedby={`${id}-aide${erreur ? ` ${id}-erreur` : ''}`} aria-invalid={erreur ? 'true' : undefined} />
+  <ul class="suggestions" data-suggestions></ul>
+  {erreur && <p class="erreur-var" id={`${id}-erreur`} role="alert">{erreur}</p>}
+</div>
+<style is:global>
+  .erreur-var { margin-top: var(--e-2); color: var(--corail); font-weight: 600; }
+</style>

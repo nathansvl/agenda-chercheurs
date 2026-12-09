@@ -17,3 +17,4 @@ travail/
 # Instantané de l agenda (téléchargé au build, généré par collecte/instantane.ts)
 instantane/
 collecte/proximite/.cache.json
+collecte/var-lexique/.cache/
