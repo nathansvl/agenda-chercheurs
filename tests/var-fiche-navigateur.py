@@ -52,6 +52,14 @@ with sync_playwright() as p:
         bouton = carte.locator('.s-deplier')
         volet = carte.locator('[data-volet]')
         ok(bouton.get_attribute('aria-expanded') == 'false' and volet.is_hidden(), f'{nom} : fiche repliée au chargement')
+        # Épure du 09/12/2026 (GOUT-NATHAN H17) : repliée, une sortie tient en trois rangées au plus (titre, phrase, faits),
+        # sans picto, sans étiquette de couleur ni « Pour vous » dans la liste.
+        replie = page.evaluate("""() => { const a = [...document.querySelectorAll('article.sortie')].filter(x => x.offsetParent !== null);
+          return { rangs: Math.max(...a.map(x => [...x.querySelector('.s-ligne').children].filter(c => c.offsetParent !== null).length)),
+                   pictos: a.filter(x => x.querySelector('.s-ligne svg')).length, etiquettes: a.filter(x => x.querySelector('.s-ligne .type-var, .s-ligne .pourquoi')).length,
+                   faits: a.filter(x => x.querySelector('.s-ligne .s-faits')?.innerText.trim()).length, n: a.length }; }""")
+        ok(replie['rangs'] <= 3 and replie['pictos'] == 0 and replie['etiquettes'] == 0 and replie['faits'] == replie['n'],
+           f"{nom} : sortie repliée en 3 rangées au plus, ligne de faits partout, ni picto ni étiquette ({replie})")
         adresse = page.url
         if toucher:
             bouton.tap()
@@ -65,6 +73,7 @@ with sync_playwright() as p:
         ok(m['mini'] >= 16, f"{nom} : aucun texte sous 16 px dans la fiche (plus petit : {m['mini']} px)")
         ok(m['cible'] >= 44, f"{nom} : liens et boutons de 44 px au moins (plus petit : {m['cible']:.0f} px)")
         ok('communiqu' not in m['texte'].lower(), f'{nom} : jamais « non communiqué »')
+        ok(volet.locator('.s-source').is_visible() and volet.locator('.s-bouton').count() == 1, f'{nom} : fiche dépliée : la source et un seul bouton principal')
         carte.screenshot(path=os.path.join(SORTIE, f'fiche-{largeur}-ouverte.png'))
         bouton.click() if not toucher else bouton.tap()
         ok(volet.is_hidden() and bouton.get_attribute('aria-expanded') == 'false', f'{nom} : second toucher replie la fiche')

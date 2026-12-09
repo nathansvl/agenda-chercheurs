@@ -28,13 +28,18 @@ const maj = genereLe ? new Date(genereLe).toLocaleDateString('fr-FR', { day: 'nu
   <a class="evitement" href="#contenu">Aller au contenu</a>
   {page !== 'bienvenue' && <header class="barre-var cadre-var">
     <a class="barre-marque" href="/" aria-label="Aux aguets Var, les sorties"><Logo taille={36} /><span class="barre-nom">Aux aguets <small>Var</small></span></a>
-    <nav aria-label="Navigation">
-      <a href="/" aria-current={page === 'agenda' ? 'page' : undefined}>Sorties</a>
-      <a href="/reglages" aria-current={page === 'reglages' ? 'page' : undefined}>Réglages</a>
-    </nav>
+    {/* Épure du 09/12/2026 (H17) : sur l'agenda, les réglages s'ouvrent depuis la ligne de contexte ; l'en-tête ne garde
+        qu'un lien discret « Réglages » sur ordinateur, et aucun menu au téléphone (lien dans le pied pour le clavier). */}
+    {page === 'agenda'
+      ? <nav aria-label="Navigation" class="barre-seule"><a href="/reglages">Réglages</a></nav>
+      : <nav aria-label="Navigation">
+          <a href="/" aria-current={page === 'agenda' ? 'page' : undefined}>Sorties</a>
+          <a href="/reglages" aria-current={page === 'reglages' ? 'page' : undefined}>Réglages</a>
+        </nav>}
   </header>}
   <div id="contenu"><slot /></div>
   <footer class="pied-var">
+    <p class="pied-liens"><a href="/">Sorties</a> <a href="/reglages">Réglages</a></p>
     <p><strong>Aux aguets Var</strong>, les sorties autour de chez vous : à moins d'une heure de route d'abord, puis les plus lointaines. Nous couvrons surtout le littoral, d'Hyères à Toulon et La Seyne, pour l'instant.</p>
     <p>Sorties des offices de tourisme, des villes et de DATAtourisme, sous Licence Ouverte Etalab 2.0 : chaque sortie cite sa source et la date de sa fiche{maj && <>. Agenda relu le {maj}</>}.</p>
     <p>Temps de route en voiture calculés avec OSRM. Lieux de départ : communes (geo.api.gouv.fr) et lieux-dits de la Base Adresse Nationale, sous Licence Ouverte, quartiers et hameaux d'OpenStreetMap. Données © contributeurs OpenStreetMap, ODbL.</p>
