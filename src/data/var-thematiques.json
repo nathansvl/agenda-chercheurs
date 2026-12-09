@@ -1708,7 +1708,8 @@
       "ciel étoilé",
       "observer les étoiles",
       "observation des étoiles",
-      "planètes"
+      "planètes",
+      "étoiles"
      ],
      "sous": [
       {
@@ -2444,7 +2445,8 @@
       "grimpe",
       "climbing",
       "via ferrata",
-      "salle d'escalade"
+      "salle d'escalade",
+      "vertical'art"
      ],
      "sous": []
     },
