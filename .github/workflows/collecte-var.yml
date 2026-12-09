@@ -3,6 +3,9 @@
 # Sources : DATAtourisme (API, clé DATATOURISME_API_KEY), offices Provence Méditerranée et Méditerranée Porte des Maures,
 # La Seyne (iCal), La Valette et Le Lavandou (The Events Calendar), La Garde et Carqueiranne (RSS). Détail et sources
 # écartées : collecte/var_collecte.py.
+# Événements professionnels (09/12/2026, collecte/var_pro) : 11 sources de grand-public/sources-pro/decisions.json, au plus
+# 10 min par passage (--minutes-pro ; 5 à 6 min mesurées le 09/12). France Travail (SP01) passe par l'API OpenAgenda, clé gratuite dans le secret
+# OPENAGENDA_KEY ; sans ce secret, SP01 est sautée sans erreur.
 # Déclenchée chaque jour par Vercel Cron (/api/cron/collecte-var, 4 h 43 UTC) ; le créneau GitHub de 16 h 43 UTC reste en
 # secours (GitHub décale ou abandonne des déclenchements programmés, constaté le 01/12/2026).
 # Groupe de concurrence à part : celui des chercheurs (« collecte ») n'accepte qu'un passage en attente, et la file
@@ -18,7 +21,7 @@ permissions: { contents: read }
 jobs:
   var:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       ESPACE: var
       BUDGET_IA: 'off'
@@ -45,7 +48,8 @@ jobs:
       - name: Sorties du Var
         env:
           DATATOURISME_API_KEY: ${{ secrets.DATATOURISME_API_KEY }}
-        run: python collecte/var_collecte.py var.json --cache cache-http-var/pages.json --fiches 40 --minutes 25
+          OPENAGENDA_KEY: ${{ secrets.OPENAGENDA_KEY }}
+        run: python collecte/var_collecte.py var.json --cache cache-http-var/pages.json --fiches 40 --minutes 25 --minutes-pro 10
       - name: Import (dédoublonnage entre ville, office et DATAtourisme)
         run: node collecte/var-importer.mjs var.json
       - name: Temps de trajet depuis Hyères (voiture et train, masque au-delà d'une heure)
