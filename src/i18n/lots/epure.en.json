@@ -1,0 +1,15 @@
+{
+  "epure.guillemets": "“{x}”",
+  "epure.sur": "on {sujets}",
+  "epure.avec": "with {nom}",
+  "epure.labo": "from your lab, {labo}",
+  "epure.gratuit": "free",
+  "epure.payant": "paid",
+  "epure.langue": "in {langue}",
+  "epure.enregistre": "saved",
+  "epure.ordre_date": "the core of your topics first, each section by date",
+  "epure.ordre_interet": "most useful to you first",
+  "epure.trier_date": "Sort by date",
+  "epure.trier_interet": "Sort by interest",
+  "epure.affichage": "Display"
+}

@@ -1,0 +1,15 @@
+{
+  "epure.guillemets": "«{x}»",
+  "epure.sur": "su {sujets}",
+  "epure.avec": "con {nom}",
+  "epure.labo": "del tuo laboratorio, {labo}",
+  "epure.gratuit": "gratuito",
+  "epure.payant": "a pagamento",
+  "epure.langue": "in {langue}",
+  "epure.enregistre": "salvato",
+  "epure.ordre_date": "prima il cuore dei tuoi temi, ogni sezione per data",
+  "epure.ordre_interet": "prima ciò che ti è più utile",
+  "epure.trier_date": "Ordina per data",
+  "epure.trier_interet": "Ordina per interesse",
+  "epure.affichage": "Visualizzazione"
+}
