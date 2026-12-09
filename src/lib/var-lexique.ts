@@ -37,27 +37,65 @@ function rang(k: string, q: string, mots: string[]) {
   const km = k.split(' ');
   return mots.every(w => km.some(x => x.startsWith(w))) ? 2 : -1;
 }
-/** Nœuds de la taxonomie et termes du lexique qui correspondent au texte tapé, sans compte de sorties. */
+const singulier = (w: string) => w.length > 3 && /[sx]$/.test(w) ? w.slice(0, -1) : w;
+/** Chaque mot tapé est-il un mot entier du terme (au pluriel près) ? « indie » est entier dans « indie folk », pas dans
+ *  « pop indienne ». */
+const entier = (k: string, mots: string[]) => { const km = k.split(' ').map(singulier); return mots.every(w => km.includes(singulier(w))); };
+/** Meilleur rang sur le texte tapé et sur sa forme au singulier (« baleines » trouve « baleine »). */
+function rangSouple(k: string, q: string, mots: string[], q1: string, mots1: string[]) {
+  const a = rang(k, q, mots), b = q1 === q ? -1 : rang(k, q1, mots1);
+  return a < 0 ? b : b < 0 ? a : Math.min(a, b);
+}
+/** Nœuds de la taxonomie et termes du lexique qui correspondent au texte tapé, sans compte de sorties.
+ *  Rapports des testeurs V1 à V7 (09/12/2026) :
+ *  - le lexique des chercheurs (source « c ») ne sort que s'il n'y a presque rien d'autre : « formation » proposait
+ *    « formation des mots » et « formation et évolution des galaxies » à qui cherchait une formation ;
+ *  - un mot tapé en entier écarte les termes où il n'est que le début d'un autre mot : « indie » ne propose plus « pop
+ *    indienne » ni « théâtre indien » dès qu'il existe « indie folk » ;
+ *  - un terme du lexique identique à un synonyme de la taxonomie s'efface devant le thème : « festival », rangé par
+ *    erreur sous la gastronomie dans le lexique, ne passe plus devant les festivals de musique ;
+ *  - le pluriel tapé trouve le singulier (« baleines »). */
 export function chercherInterets(qBrut: string, n = 40): { noeuds: (Noeud & { r: number; par: string })[]; termes: (TermeLex & { r: number })[] } {
   const q = normaliser(qBrut).slice(0, 60);
   if (q.length < 2) return { noeuds: [], termes: [] };
   const mots = q.split(' ');
-  const noeuds: (Noeud & { r: number; par: string })[] = [];
+  const mots1 = mots.map(singulier), q1 = mots1.join(' ');
+  const noeuds: (Noeud & { r: number; par: string; e: boolean })[] = [];
+  const synonymes = new Set<string>();
   for (const x of NOEUDS) {
-    let best = 9, par = '';
-    for (const s of x.syn) { const r = rang(normaliser(s.replace(/\*$/, '')), q, mots); if (r >= 0 && r < best) { best = r; par = s.replace(/\*$/, ''); } }
-    if (best < 9) noeuds.push({ ...x, r: best, par: normaliser(par) === normaliser(x.nom) ? '' : par });
+    let best = 9, par = '', e = false;
+    for (const s0 of x.syn) {
+      const s = normaliser(s0.replace(/\*$/, ''));
+      const r = rangSouple(s, q, mots, q1, mots1);
+      if (r >= 0 && r < best) { best = r; par = s0.replace(/\*$/, ''); }
+      if (r >= 0 && entier(s, mots)) e = true;
+      if (r === 0) synonymes.add(s);
+    }
+    if (best < 9) noeuds.push({ ...x, r: best, par: normaliser(par) === normaliser(x.nom) ? '' : par, e });
   }
-  noeuds.sort((a, b) => a.r - b.r || b.niveau - a.niveau || a.nom.length - b.nom.length);
-  const trouves: (TermeLex & { r: number })[] = [];
+  const trouves: (TermeLex & { r: number; e: boolean })[] = [];
   for (const x of indexer()) {
-    if (!x.k.includes(mots[0])) continue;
-    const r = rang(x.k, q, mots);
-    if (r >= 0) trouves.push({ ...x, r });
+    if (!x.k.includes(mots1[0])) continue;
+    const r = rangSouple(x.k, q, mots, q1, mots1);
+    if (r >= 0 && !synonymes.has(x.k)) trouves.push({ ...x, r, e: entier(x.k, mots) });
   }
+  // Un mot tapé en entier (au moins 4 lettres) : on garde ce qui le contient en entier, s'il y en a.
+  const garderEntiers = q.length >= 4 && (noeuds.some(x => x.e) || trouves.some(x => x.e));
+  const nx = garderEntiers ? noeuds.filter(x => x.e) : noeuds;
+  let tx = garderEntiers ? trouves.filter(x => x.e) : trouves;
+  if (nx.length + tx.filter(x => x.s !== 'c').length >= 3) tx = tx.filter(x => x.s !== 'c');
+  // Terme rangé seulement sous « Sciences et techniques » (« formation des mots », « formation et évolution des
+  // galaxies ») : écarté quand le texte tapé trouve déjà un thème hors des sciences.
+  const savant = (x: TermeLex) => x.codes.length > 0 && x.codes.every(c => c === 'sciences' || c.startsWith('sciences.'));
+  if (nx.some(x => x.domaine !== 'sciences')) tx = tx.filter(x => !savant(x));
+  // Plusieurs mots sans rien trouver (« conférence océan ») : on cherche le dernier mot porteur seul, celui qui précise
+  // (« atelier poterie », « spectacle jeunesse »).
+  const porteur = mots.filter(w => w.length >= 3).pop();
+  if (!nx.length && !tx.length && mots.length > 1 && porteur) return chercherInterets(porteur, n);
+  nx.sort((a, b) => a.r - b.r || b.niveau - a.niveau || a.nom.length - b.nom.length);
   // Sources grand public d'abord (Wikidata, puis métiers et secteurs, puis savant), puis les termes courts.
   const ordre: Record<SourceLex, number> = { w: 0, r: 1, n: 1, c: 2 };
-  trouves.sort((a, b) => a.r - b.r || ordre[a.s] - ordre[b.s] || a.t.length - b.t.length);
-  return { noeuds: noeuds.slice(0, n), termes: trouves.slice(0, n * 3) };
+  tx.sort((a, b) => a.r - b.r || ordre[a.s] - ordre[b.s] || a.t.length - b.t.length);
+  return { noeuds: nx.slice(0, n).map(({ e: _e, ...x }) => x), termes: tx.slice(0, n * 3).map(({ e: _e, ...x }) => x) };
 }
 export { chemin };
