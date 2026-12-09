@@ -1,19 +1,22 @@
 ---
-// Une sortie du Var (V4 ; / et /essais/var-*). Les mêmes informations partout, dans le même ordre : quand, titre,
-// où et à combien de minutes de la commune de départ (Hyères par défaut), pour qui et combien, puis la source (producteur et date de la fiche, Licence
-// Ouverte). La mise en forme dépend de la variante (classe du parent). Les attributs data-* servent aux filtres.
+// Une sortie du Var (V4 ; / et /essais/var-*). Les mêmes informations partout, dans le même ordre : quand, titre, pourquoi
+// elle est en tête (« Pour vous : jazz manouche », retours R2, 09/12/2026), où et à combien de minutes du lieu de départ,
+// pour qui et combien, puis la source (producteur et date de la fiche, Licence Ouverte). Les attributs data-* servent aux
+// filtres du navigateur.
 import { type SortieVue, quandDit, prixDit, sourceDit, trajetLong } from '../../lib/var-sorties';
-interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: string }
-const { s, jour, sansQuand = false, titreNiveau = 'h3', commune } = Astro.props;
+import type { Depart } from '../../lib/var-trajets';
+interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[] }
+const { s, jour, sansQuand = false, titreNiveau = 'h3', commune, pourquoi = [] } = Astro.props;
 const Titre = titreNiveau;
 const quand = sansQuand ? (s.heure || (s.continu ? quandDit(s) : '')) : quandDit(s, jour);
 const prix = prixDit(s);
 const trajet = trajetLong(s, commune);
 ---
 <article class="sortie" data-fam={s.familles.join(' ')} data-enfants={s.enfants ? '1' : '0'} data-gratuit={s.gratuit === true ? '1' : '0'}
-  data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment}>
+  data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment} data-pertinent={pourquoi.length ? '1' : '0'}>
   {quand && <p class="s-quand">{quand}</p>}
   <Titre class="s-titre"><a href={s.lien} rel="noopener">{s.titre}</a></Titre>
+  {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).join(', ')}</p>}
   <p class="s-ou">{s.ville || s.lieu}{trajet && <span class="s-trajet">{trajet}</span>}</p>
   {(s.enfants || prix || s.familleNom) && <p class="s-marques">
     {s.enfants && <span class="marque enfants">Avec les enfants</span>}

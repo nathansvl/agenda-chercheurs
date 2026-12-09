@@ -1,0 +1,4508 @@
+{
+ "_note": "Taxonomie des sorties du Var (09/12/2026, demande de Nathan : beaucoup de catégories, professionnelles comprises). Trois niveaux : domaine > thème > sous-thème. code complet = domaine.thème.sous-thème. syn : mots et expressions qui désignent l'entrée dans un titre, une catégorie de source ou un descriptif, et que l'autocomplétion du profil reconnaît ; accents et majuscules ignorés, pluriel simple accepté ; « mot* » = tout mot qui commence ainsi. contexte : true = thème qui ne s'accorde que s'il est dans le titre ou les catégories (un descriptif cite souvent Noël ou l'histoire sans que ce soit le sujet). types : types de sorties de la collecte qui relèvent du domaine. On enrichit ce fichier sans toucher au code ; src/lib/var-themes.ts le lit, tests/var-themes.test.ts le contrôle.",
+ "domaines": [
+  {
+   "code": "musique",
+   "nom": "Concerts et musique",
+   "syn": [
+    "concert",
+    "musique",
+    "musical*",
+    "récital",
+    "live"
+   ],
+   "types": [
+    "concert"
+   ],
+   "themes": [
+    {
+     "code": "jazz",
+     "nom": "Jazz",
+     "syn": [
+      "jazz",
+      "swing",
+      "big band",
+      "jazzy"
+     ],
+     "sous": [
+      {
+       "code": "manouche",
+       "nom": "Jazz manouche",
+       "syn": [
+        "manouche",
+        "django",
+        "gipsy jazz"
+       ]
+      },
+      {
+       "code": "vocal",
+       "nom": "Jazz vocal",
+       "syn": [
+        "jazz vocal",
+        "crooner",
+        "crooners"
+       ]
+      },
+      {
+       "code": "nouvelle-orleans",
+       "nom": "Jazz New Orleans",
+       "syn": [
+        "new orleans",
+        "dixieland",
+        "brass band"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "classique",
+     "nom": "Musique classique",
+     "syn": [
+      "musique classique",
+      "orchestre",
+      "symphon*",
+      "philharmon*",
+      "concerto",
+      "musique de chambre",
+      "sonate",
+      "baroque",
+      "mozart",
+      "beethoven",
+      "bach",
+      "chopin",
+      "vivaldi",
+      "debussy",
+      "schubert",
+      "brahms",
+      "tchaikovski",
+      "wagner",
+      "mahler",
+      "classiques"
+     ],
+     "sous": [
+      {
+       "code": "piano",
+       "nom": "Récital de piano",
+       "syn": [
+        "piano",
+        "pianiste",
+        "récital de piano"
+       ]
+      },
+      {
+       "code": "cordes",
+       "nom": "Quatuor et cordes",
+       "syn": [
+        "quatuor",
+        "trio à cordes",
+        "violon*",
+        "violoncell*",
+        "alto"
+       ]
+      },
+      {
+       "code": "symphonique",
+       "nom": "Orchestre symphonique",
+       "syn": [
+        "orchestre symphonique",
+        "symphonique",
+        "philharmonique"
+       ]
+      },
+      {
+       "code": "baroque",
+       "nom": "Musique baroque",
+       "syn": [
+        "baroque",
+        "clavecin"
+       ]
+      },
+      {
+       "code": "musique-de-film",
+       "nom": "Musiques de film",
+       "syn": [
+        "musique de film",
+        "musiques de films",
+        "hans zimmer",
+        "john williams",
+        "ciné-concert"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "lyrique",
+     "nom": "Opéra et art lyrique",
+     "syn": [
+      "opéra",
+      "opéras",
+      "lyrique",
+      "opérette",
+      "soprano",
+      "ténor",
+      "baryton",
+      "mezzo"
+     ],
+     "sous": [
+      {
+       "code": "operette",
+       "nom": "Opérette",
+       "syn": [
+        "opérette"
+       ]
+      },
+      {
+       "code": "recital-lyrique",
+       "nom": "Récital lyrique",
+       "syn": [
+        "récital lyrique",
+        "airs d'opéra"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "chant",
+     "nom": "Chorales et chant",
+     "syn": [
+      "chorale",
+      "choeur",
+      "chœur",
+      "chant choral",
+      "a cappella",
+      "polyphon*",
+      "ensemble vocal"
+     ],
+     "sous": [
+      {
+       "code": "gospel",
+       "nom": "Gospel",
+       "syn": [
+        "gospel",
+        "negro spiritual"
+       ]
+      },
+      {
+       "code": "chants-noel",
+       "nom": "Chants de Noël",
+       "syn": [
+        "chants de noël",
+        "chant de noël",
+        "noël des chorales"
+       ]
+      },
+      {
+       "code": "chant-sacre",
+       "nom": "Chants sacrés",
+       "syn": [
+        "chant sacré",
+        "chants sacrés",
+        "grégorien"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "sacree",
+     "nom": "Orgue et musique sacrée",
+     "syn": [
+      "orgue",
+      "musique sacrée",
+      "sacrée musique",
+      "requiem",
+      "messe de"
+     ],
+     "sous": [
+      {
+       "code": "orgue",
+       "nom": "Concert d'orgue",
+       "syn": [
+        "orgue",
+        "organiste"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "chanson",
+     "nom": "Chanson française",
+     "syn": [
+      "chanson française",
+      "chansons françaises",
+      "chanteuse",
+      "chanteur",
+      "auteur-compositeur",
+      "variété",
+      "piaf",
+      "brassens",
+      "aznavour",
+      "brel",
+      "barbara"
+     ],
+     "sous": [
+      {
+       "code": "hommage",
+       "nom": "Hommages et reprises",
+       "syn": [
+        "hommage à",
+        "tribute",
+        "reprises de"
+       ]
+      },
+      {
+       "code": "variete",
+       "nom": "Variété",
+       "syn": [
+        "variété",
+        "variétés",
+        "années 80",
+        "les grands succès"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "rock",
+     "nom": "Rock et pop",
+     "syn": [
+      "rock",
+      "pop",
+      "pop-rock",
+      "groupe de reprises",
+      "dire straits",
+      "beatles",
+      "queen",
+      "pink floyd",
+      "rolling stones",
+      "goldman",
+      "johnny hallyday",
+      "folk"
+     ],
+     "sous": [
+      {
+       "code": "metal",
+       "nom": "Metal",
+       "syn": [
+        "metal",
+        "hard rock",
+        "heavy metal"
+       ]
+      },
+      {
+       "code": "punk",
+       "nom": "Punk",
+       "syn": [
+        "punk"
+       ]
+      },
+      {
+       "code": "folk",
+       "nom": "Folk",
+       "syn": [
+        "folk",
+        "country",
+        "bluegrass"
+       ]
+      },
+      {
+       "code": "tribute",
+       "nom": "Groupes hommage",
+       "syn": [
+        "tribute",
+        "hommage au groupe"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "electro",
+     "nom": "Électro et DJ",
+     "syn": [
+      "électro",
+      "dj",
+      "dj set",
+      "techno",
+      "house",
+      "clubbing",
+      "soirée dansante"
+     ],
+     "sous": [
+      {
+       "code": "techno",
+       "nom": "Techno et house",
+       "syn": [
+        "techno",
+        "house music",
+        "deep house"
+       ]
+      },
+      {
+       "code": "dj",
+       "nom": "DJ set",
+       "syn": [
+        "dj set",
+        "dj",
+        "beatmaker*"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "monde",
+     "nom": "Musiques du monde",
+     "syn": [
+      "musiques du monde",
+      "musique du monde",
+      "rythmes du monde",
+      "métiss*",
+      "instruments traditionnels"
+     ],
+     "sous": [
+      {
+       "code": "flamenco",
+       "nom": "Flamenco",
+       "syn": [
+        "flamenco"
+       ]
+      },
+      {
+       "code": "latine",
+       "nom": "Musiques latines",
+       "syn": [
+        "salsa",
+        "tango",
+        "bossa",
+        "latino",
+        "cubain*",
+        "cumbia",
+        "amérique du sud"
+       ]
+      },
+      {
+       "code": "africaine",
+       "nom": "Musiques africaines",
+       "syn": [
+        "afro*",
+        "afrique",
+        "mandingue",
+        "kora"
+       ]
+      },
+      {
+       "code": "celtique",
+       "nom": "Musique celtique",
+       "syn": [
+        "celtique",
+        "irlandais*",
+        "bretonne"
+       ]
+      },
+      {
+       "code": "orientale",
+       "nom": "Musique orientale",
+       "syn": [
+        "oriental*",
+        "arabo-andalou*",
+        "klezmer"
+       ]
+      },
+      {
+       "code": "reggae",
+       "nom": "Reggae",
+       "syn": [
+        "reggae",
+        "dub",
+        "ska"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "blues",
+     "nom": "Blues, soul et funk",
+     "syn": [
+      "blues",
+      "soul",
+      "funk",
+      "rhythm and blues",
+      "rnb"
+     ],
+     "sous": [
+      {
+       "code": "blues",
+       "nom": "Blues",
+       "syn": [
+        "blues"
+       ]
+      },
+      {
+       "code": "soul-funk",
+       "nom": "Soul et funk",
+       "syn": [
+        "soul",
+        "funk",
+        "motown"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "rap",
+     "nom": "Rap et hip-hop",
+     "syn": [
+      "rap",
+      "hip-hop",
+      "hip hop",
+      "slam"
+     ],
+     "sous": []
+    },
+    {
+     "code": "provencale",
+     "nom": "Musique provençale",
+     "syn": [
+      "galoubet",
+      "tambourin",
+      "chants provençaux",
+      "musique provençale"
+     ],
+     "sous": []
+    },
+    {
+     "code": "fanfare",
+     "nom": "Fanfares et harmonies",
+     "syn": [
+      "fanfare",
+      "harmonie municipale",
+      "batucada",
+      "bandas",
+      "orchestre d'harmonie"
+     ],
+     "sous": []
+    },
+    {
+     "code": "fete-musique",
+     "nom": "Fête de la musique",
+     "syn": [
+      "fête de la musique"
+     ],
+     "sous": []
+    },
+    {
+     "code": "ecoles",
+     "nom": "Concerts d'élèves et conservatoires",
+     "syn": [
+      "conservatoire",
+      "école de musique",
+      "élèves",
+      "audition"
+     ],
+     "sous": []
+    },
+    {
+     "code": "festival",
+     "nom": "Festivals de musique",
+     "syn": [
+      "festival de musique",
+      "festival de jazz",
+      "festival rock"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "scene",
+   "nom": "Théâtre, danse et spectacles",
+   "syn": [
+    "spectacle",
+    "spectacles",
+    "scène",
+    "représentation"
+   ],
+   "types": [
+    "spectacle"
+   ],
+   "themes": [
+    {
+     "code": "theatre",
+     "nom": "Théâtre",
+     "syn": [
+      "théâtre",
+      "comédie",
+      "pièce de",
+      "pièce en",
+      "mise en scène",
+      "vaudeville",
+      "tragédie",
+      "molière",
+      "feydeau",
+      "marivaux",
+      "courteline"
+     ],
+     "sous": [
+      {
+       "code": "classique",
+       "nom": "Théâtre classique",
+       "syn": [
+        "molière",
+        "racine",
+        "corneille",
+        "marivaux",
+        "beaumarchais",
+        "mariage de figaro",
+        "théâtre classique"
+       ]
+      },
+      {
+       "code": "contemporain",
+       "nom": "Théâtre contemporain",
+       "syn": [
+        "théâtre contemporain"
+       ]
+      },
+      {
+       "code": "boulevard",
+       "nom": "Théâtre de boulevard",
+       "syn": [
+        "boulevard",
+        "vaudeville",
+        "feydeau"
+       ]
+      },
+      {
+       "code": "cafe-theatre",
+       "nom": "Café-théâtre",
+       "syn": [
+        "café-théâtre",
+        "cafe theatre"
+       ]
+      },
+      {
+       "code": "provencal",
+       "nom": "Théâtre provençal",
+       "syn": [
+        "pastorale",
+        "théâtre provençal",
+        "en provençal"
+       ]
+      },
+      {
+       "code": "amateur",
+       "nom": "Théâtre amateur",
+       "syn": [
+        "troupe amateur",
+        "théâtre amateur",
+        "atelier théâtre"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "humour",
+     "nom": "Humour",
+     "syn": [
+      "humour",
+      "humoriste",
+      "comique",
+      "rire",
+      "drôle"
+     ],
+     "sous": [
+      {
+       "code": "one-man-show",
+       "nom": "One man show",
+       "syn": [
+        "one man show",
+        "one woman show",
+        "seul en scène",
+        "seule en scène"
+       ]
+      },
+      {
+       "code": "stand-up",
+       "nom": "Stand-up",
+       "syn": [
+        "stand-up",
+        "stand up",
+        "comedy club"
+       ]
+      },
+      {
+       "code": "impro",
+       "nom": "Improvisation",
+       "syn": [
+        "impro*",
+        "match d'impro"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "danse",
+     "nom": "Danse",
+     "syn": [
+      "spectacle de danse",
+      "ballet",
+      "chorégraph*",
+      "danseu*",
+      "danse contemporaine",
+      "gala de danse",
+      "compagnie de danse",
+      "casse-noisette"
+     ],
+     "sous": [
+      {
+       "code": "ballet",
+       "nom": "Ballet classique",
+       "syn": [
+        "ballet",
+        "casse-noisette",
+        "lac des cygnes",
+        "danse classique"
+       ]
+      },
+      {
+       "code": "contemporaine",
+       "nom": "Danse contemporaine",
+       "syn": [
+        "danse contemporaine",
+        "chorégraph*"
+       ]
+      },
+      {
+       "code": "hip-hop",
+       "nom": "Danse hip-hop",
+       "syn": [
+        "breakdance",
+        "danse hip-hop",
+        "battle"
+       ]
+      },
+      {
+       "code": "gala",
+       "nom": "Galas de danse",
+       "syn": [
+        "gala de danse",
+        "gala",
+        "école de danse"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "cirque",
+     "nom": "Cirque",
+     "syn": [
+      "cirque",
+      "acrobat*",
+      "jongl*",
+      "clown*",
+      "équilibri*",
+      "trapèze",
+      "arts de la piste"
+     ],
+     "sous": [
+      {
+       "code": "nouveau-cirque",
+       "nom": "Nouveau cirque",
+       "syn": [
+        "cirque contemporain",
+        "nouveau cirque",
+        "arts du cirque"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "magie",
+     "nom": "Magie et mentalisme",
+     "syn": [
+      "magie",
+      "magicien*",
+      "illusion*",
+      "mentalis*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "conte",
+     "nom": "Contes et marionnettes",
+     "syn": [
+      "conte",
+      "contes",
+      "conteu*",
+      "marionnette*",
+      "guignol",
+      "heure du conte",
+      "kamishibaï",
+      "théâtre d'ombres"
+     ],
+     "sous": [
+      {
+       "code": "marionnettes",
+       "nom": "Marionnettes",
+       "syn": [
+        "marionnette*",
+        "guignol",
+        "théâtre d'objets"
+       ]
+      },
+      {
+       "code": "contes",
+       "nom": "Contes",
+       "syn": [
+        "conte",
+        "contes",
+        "conteu*",
+        "heure du conte"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "cabaret",
+     "nom": "Cabaret et music-hall",
+     "syn": [
+      "cabaret",
+      "revue",
+      "dîner-spectacle",
+      "dîner spectacle",
+      "repas spectacle",
+      "transformiste",
+      "music-hall",
+      "burlesque"
+     ],
+     "sous": []
+    },
+    {
+     "code": "comedie-musicale",
+     "nom": "Comédie musicale",
+     "syn": [
+      "comédie musicale",
+      "spectacle musical"
+     ],
+     "sous": []
+    },
+    {
+     "code": "rue",
+     "nom": "Arts de la rue",
+     "syn": [
+      "arts de la rue",
+      "spectacle de rue",
+      "déambulation",
+      "échassier*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "jeune-public",
+     "nom": "Spectacles jeune public",
+     "syn": [
+      "jeune public",
+      "spectacle pour enfants",
+      "spectacle enfant",
+      "dès 3 ans",
+      "dès 4 ans",
+      "dès 5 ans",
+      "dès 6 ans"
+     ],
+     "sous": []
+    },
+    {
+     "code": "lecture",
+     "nom": "Lectures et théâtre lu",
+     "syn": [
+      "lecture théâtralisée",
+      "lecture spectacle",
+      "bord plateau"
+     ],
+     "sous": []
+    },
+    {
+     "code": "son-lumiere",
+     "nom": "Sons et lumières",
+     "syn": [
+      "son et lumière",
+      "spectacle lumière",
+      "vidéo mapping",
+      "mapping"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "arts",
+   "nom": "Expos et arts",
+   "syn": [
+    "exposition",
+    "expo",
+    "artiste*",
+    "oeuvre*",
+    "art"
+   ],
+   "types": [
+    "exposition"
+   ],
+   "themes": [
+    {
+     "code": "peinture",
+     "nom": "Peinture et dessin",
+     "syn": [
+      "peinture",
+      "peintre*",
+      "aquarelle*",
+      "pastel*",
+      "toiles",
+      "dessin*",
+      "tableaux",
+      "huile sur toile",
+      "encre"
+     ],
+     "sous": [
+      {
+       "code": "aquarelle",
+       "nom": "Aquarelle",
+       "syn": [
+        "aquarelle*"
+       ]
+      },
+      {
+       "code": "dessin",
+       "nom": "Dessin",
+       "syn": [
+        "dessin*",
+        "fusain",
+        "croquis"
+       ]
+      },
+      {
+       "code": "abstrait",
+       "nom": "Art abstrait",
+       "syn": [
+        "abstrait*",
+        "abstraction"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "photo",
+     "nom": "Photographie",
+     "syn": [
+      "photograph*",
+      "photo",
+      "photos",
+      "argentique",
+      "tirage*"
+     ],
+     "sous": [
+      {
+       "code": "nature",
+       "nom": "Photo de nature",
+       "syn": [
+        "photo animalière",
+        "photographie de nature",
+        "regards sauvages"
+       ]
+      },
+      {
+       "code": "portrait",
+       "nom": "Portrait",
+       "syn": [
+        "portrait*"
+       ]
+      },
+      {
+       "code": "reportage",
+       "nom": "Reportage",
+       "syn": [
+        "reportage",
+        "photojournalis*",
+        "documentaire photo"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "sculpture",
+     "nom": "Sculpture et installation",
+     "syn": [
+      "sculpt*",
+      "bronze",
+      "installation*",
+      "land art"
+     ],
+     "sous": []
+    },
+    {
+     "code": "metiers-art",
+     "nom": "Céramique et métiers d'art",
+     "syn": [
+      "céramique*",
+      "céramiste*",
+      "poterie",
+      "potier*",
+      "faïence",
+      "verrier*",
+      "souffleur de verre",
+      "métiers d'art",
+      "ébénist*",
+      "vannerie",
+      "boutis",
+      "textile*"
+     ],
+     "sous": [
+      {
+       "code": "ceramique",
+       "nom": "Céramique et poterie",
+       "syn": [
+        "céramique*",
+        "céramiste*",
+        "poterie",
+        "potier*",
+        "faïence",
+        "terre cuite",
+        "raku"
+       ]
+      },
+      {
+       "code": "santons",
+       "nom": "Santons",
+       "syn": [
+        "santon*",
+        "santonnier*",
+        "foire aux santons"
+       ]
+      },
+      {
+       "code": "verre",
+       "nom": "Verre",
+       "syn": [
+        "verrier*",
+        "souffleur de verre",
+        "vitrail",
+        "vitraux"
+       ]
+      },
+      {
+       "code": "textile",
+       "nom": "Textile et boutis",
+       "syn": [
+        "boutis",
+        "textile*",
+        "tissage",
+        "broderie",
+        "dentelle"
+       ]
+      },
+      {
+       "code": "bois",
+       "nom": "Bois et ébénisterie",
+       "syn": [
+        "ébénist*",
+        "marqueterie",
+        "tourneur sur bois",
+        "sculpture sur bois"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "contemporain",
+     "nom": "Art contemporain",
+     "syn": [
+      "art contemporain",
+      "arts plastiques",
+      "plasticien*",
+      "vernissage",
+      "galerie",
+      "biennale"
+     ],
+     "sous": [
+      {
+       "code": "street-art",
+       "nom": "Street art",
+       "syn": [
+        "street art",
+        "graff*",
+        "graffiti",
+        "fresque murale"
+       ]
+      },
+      {
+       "code": "vernissage",
+       "nom": "Vernissages",
+       "syn": [
+        "vernissage"
+       ]
+      },
+      {
+       "code": "art-numerique",
+       "nom": "Art numérique",
+       "syn": [
+        "art numérique",
+        "réalité virtuelle",
+        "immersi*"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "bd",
+     "nom": "BD et illustration",
+     "syn": [
+      "bande dessinée",
+      "bd",
+      "illustrat*",
+      "manga",
+      "dessinateur*",
+      "sempé"
+     ],
+     "sous": [
+      {
+       "code": "manga",
+       "nom": "Manga",
+       "syn": [
+        "manga",
+        "anime",
+        "cosplay"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "design",
+     "nom": "Design et architecture",
+     "syn": [
+      "design",
+      "designer*",
+      "architecture contemporaine",
+      "urbanisme"
+     ],
+     "sous": []
+    },
+    {
+     "code": "artisans-art",
+     "nom": "Salons et marchés d'artistes",
+     "syn": [
+      "salon des artistes",
+      "exposition-vente",
+      "artistes locaux",
+      "parcours artistique",
+      "portes ouvertes d'ateliers"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "patrimoine",
+   "nom": "Patrimoine et histoire",
+   "syn": [
+    "patrimoine",
+    "historique"
+   ],
+   "types": [
+    "visite"
+   ],
+   "themes": [
+    {
+     "code": "histoire",
+     "nom": "Histoire locale",
+     "syn": [
+      "histoire",
+      "archives",
+      "centenaire",
+      "autrefois",
+      "d'antan",
+      "belle époque"
+     ],
+     "contexte": true,
+     "sous": [
+      {
+       "code": "antiquite",
+       "nom": "Antiquité",
+       "syn": [
+        "antiquité",
+        "romain*",
+        "gaulois",
+        "grec*",
+        "oppidum"
+       ]
+      },
+      {
+       "code": "moyen-age",
+       "nom": "Moyen Âge",
+       "syn": [
+        "moyen âge",
+        "médiéva*",
+        "chevali*",
+        "templier*"
+       ]
+      },
+      {
+       "code": "revolution",
+       "nom": "Révolution et Empire",
+       "syn": [
+        "révolution",
+        "napoléon*",
+        "empire",
+        "marianne"
+       ]
+      },
+      {
+       "code": "guerres",
+       "nom": "Guerres mondiales et mémoire",
+       "syn": [
+        "guerre",
+        "résistance",
+        "libération",
+        "déportation",
+        "débarquement",
+        "poilu*",
+        "14-18"
+       ]
+      },
+      {
+       "code": "maritime",
+       "nom": "Histoire maritime",
+       "syn": [
+        "marine",
+        "arsenal",
+        "navire*",
+        "tartane*",
+        "pointu*",
+        "galère*"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "visites",
+     "nom": "Visites guidées",
+     "syn": [
+      "visite guidée",
+      "visite commentée",
+      "visites guidées",
+      "visites commentées",
+      "guide conférencier",
+      "circuit découverte",
+      "visite"
+     ],
+     "sous": [
+      {
+       "code": "centre-ancien",
+       "nom": "Vieille ville et centre ancien",
+       "syn": [
+        "vieille ville",
+        "centre ancien",
+        "quartier historique",
+        "vieux village",
+        "ruelles",
+        "fontaines"
+       ]
+      },
+      {
+       "code": "nocturne",
+       "nom": "Visites nocturnes",
+       "syn": [
+        "visite nocturne",
+        "aux flambeaux",
+        "à la lanterne"
+       ]
+      },
+      {
+       "code": "insolite",
+       "nom": "Visites insolites",
+       "syn": [
+        "insolite",
+        "coulisses"
+       ]
+      },
+      {
+       "code": "theatralisee",
+       "nom": "Visites théâtralisées",
+       "syn": [
+        "visite théâtralisée",
+        "visite contée"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "monuments",
+     "nom": "Monuments et architecture",
+     "syn": [
+      "château",
+      "abbaye",
+      "chapelle",
+      "église",
+      "cathédrale",
+      "fort",
+      "citadelle",
+      "villa",
+      "monument*",
+      "phare",
+      "moulin",
+      "tour royale",
+      "remparts"
+     ],
+     "contexte": true,
+     "sous": [
+      {
+       "code": "chateaux",
+       "nom": "Châteaux",
+       "syn": [
+        "château",
+        "châteaux"
+       ]
+      },
+      {
+       "code": "religieux",
+       "nom": "Patrimoine religieux",
+       "syn": [
+        "abbaye",
+        "chapelle",
+        "église",
+        "cathédrale",
+        "prieuré",
+        "couvent"
+       ]
+      },
+      {
+       "code": "fortifications",
+       "nom": "Forts et fortifications",
+       "syn": [
+        "fort",
+        "citadelle",
+        "remparts",
+        "batterie",
+        "vauban"
+       ]
+      },
+      {
+       "code": "phares",
+       "nom": "Phares",
+       "syn": [
+        "phare"
+       ]
+      },
+      {
+       "code": "villas",
+       "nom": "Villas et jardins remarquables",
+       "syn": [
+        "villa",
+        "domaine du rayol",
+        "villa noailles"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "musees",
+     "nom": "Musées",
+     "syn": [
+      "musée",
+      "museum",
+      "collection permanente"
+     ],
+     "sous": [
+      {
+       "code": "beaux-arts",
+       "nom": "Musées d'art",
+       "syn": [
+        "musée d'art",
+        "beaux-arts",
+        "musée des arts"
+       ]
+      },
+      {
+       "code": "societe",
+       "nom": "Musées de société",
+       "syn": [
+        "écomusée",
+        "musée des traditions",
+        "arts et traditions populaires"
+       ]
+      },
+      {
+       "code": "marine",
+       "nom": "Musées de la marine",
+       "syn": [
+        "musée de la marine",
+        "musée naval"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "archeologie",
+     "nom": "Archéologie",
+     "syn": [
+      "archéolog*",
+      "fouille*",
+      "gallo-romain*",
+      "préhistoire",
+      "préhistorique",
+      "oppidum",
+      "olbia"
+     ],
+     "sous": []
+    },
+    {
+     "code": "provence",
+     "nom": "Traditions provençales",
+     "syn": [
+      "pastorale",
+      "santon*",
+      "farandole",
+      "calendal*",
+      "calandal*",
+      "gros souper",
+      "occitan",
+      "tartane*",
+      "pointu*",
+      "traditions provençales",
+      "tradition provençale",
+      "folklore provençal"
+     ],
+     "sous": [
+      {
+       "code": "creches",
+       "nom": "Crèches",
+       "syn": [
+        "crèche*",
+        "crèche vivante"
+       ]
+      },
+      {
+       "code": "langue",
+       "nom": "Langue provençale",
+       "syn": [
+        "occitan",
+        "lengo nostro",
+        "langue provençale"
+       ]
+      },
+      {
+       "code": "calendales",
+       "nom": "Fêtes calendales",
+       "syn": [
+        "calendal*",
+        "calandal*",
+        "gros souper",
+        "treize desserts",
+        "13 desserts",
+        "cacho-fio"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "journees-patrimoine",
+     "nom": "Journées du patrimoine",
+     "syn": [
+      "journées européennes du patrimoine",
+      "journées du patrimoine"
+     ],
+     "sous": []
+    },
+    {
+     "code": "genealogie",
+     "nom": "Généalogie",
+     "syn": [
+      "généalog*",
+      "arbre généalogique"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "cinema",
+   "nom": "Cinéma et audiovisuel",
+   "syn": [
+    "cinéma",
+    "film",
+    "films",
+    "projection",
+    "séance de cinéma",
+    "ciné"
+   ],
+   "types": [
+    "projection"
+   ],
+   "themes": [
+    {
+     "code": "films",
+     "nom": "Films à l'affiche",
+     "syn": [
+      "séance de cinéma",
+      "avant-première",
+      "sortie nationale",
+      "film"
+     ],
+     "sous": [
+      {
+       "code": "comedie",
+       "nom": "Comédies",
+       "syn": [
+        "comédie"
+       ]
+      },
+      {
+       "code": "animation",
+       "nom": "Films d'animation",
+       "syn": [
+        "film d'animation",
+        "dessin animé",
+        "ernest et célestine",
+        "pixar",
+        "disney"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "documentaire",
+     "nom": "Documentaires",
+     "syn": [
+      "documentaire*",
+      "ciné-conférence",
+      "ciné conférence",
+      "connaissance du monde"
+     ],
+     "sous": []
+    },
+    {
+     "code": "cine-debat",
+     "nom": "Ciné-débats et ciné-clubs",
+     "syn": [
+      "ciné-débat",
+      "ciné-club",
+      "suivi d'un débat",
+      "projection-débat"
+     ],
+     "sous": []
+    },
+    {
+     "code": "court-metrage",
+     "nom": "Courts métrages",
+     "syn": [
+      "court métrage",
+      "courts métrages",
+      "tous courts"
+     ],
+     "sous": []
+    },
+    {
+     "code": "plein-air",
+     "nom": "Cinéma en plein air",
+     "syn": [
+      "cinéma en plein air",
+      "ciné plein air",
+      "toile sous les étoiles"
+     ],
+     "sous": []
+    },
+    {
+     "code": "festival",
+     "nom": "Festivals de cinéma",
+     "syn": [
+      "festival du film",
+      "festival de cinéma",
+      "festival tous courts"
+     ],
+     "sous": []
+    },
+    {
+     "code": "vo",
+     "nom": "Films en version originale",
+     "syn": [
+      "version originale",
+      "vost*",
+      "en vo"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "idees",
+   "nom": "Conférences, livres et savoirs",
+   "syn": [
+    "conférence",
+    "rencontre",
+    "débat"
+   ],
+   "types": [
+    "conference",
+    "rencontre"
+   ],
+   "themes": [
+    {
+     "code": "conferences",
+     "nom": "Conférences et débats",
+     "syn": [
+      "conférence",
+      "débat",
+      "table ronde",
+      "causerie",
+      "colloque",
+      "université populaire",
+      "conférencier",
+      "conférences"
+     ],
+     "sous": [
+      {
+       "code": "histoire-art",
+       "nom": "Histoire de l'art",
+       "syn": [
+        "histoire de l'art",
+        "conférence musicale"
+       ]
+      },
+      {
+       "code": "geopolitique",
+       "nom": "Géopolitique et société",
+       "syn": [
+        "géopolitique",
+        "société",
+        "actualité"
+       ]
+      },
+      {
+       "code": "universite-temps-libre",
+       "nom": "Université du temps libre",
+       "syn": [
+        "université du temps libre",
+        "utl",
+        "université pour tous"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "livres",
+     "nom": "Livres et lecture",
+     "syn": [
+      "livre",
+      "livres",
+      "lecture",
+      "auteur",
+      "autrice",
+      "écrivain*",
+      "roman*",
+      "dédicace*",
+      "salon du livre",
+      "médiathèque",
+      "bibliothèque",
+      "club de lecture",
+      "littérat*"
+     ],
+     "sous": [
+      {
+       "code": "dedicaces",
+       "nom": "Rencontres et dédicaces",
+       "syn": [
+        "dédicace*",
+        "rencontre avec l'auteur",
+        "rencontre d'auteur"
+       ]
+      },
+      {
+       "code": "salons",
+       "nom": "Salons du livre",
+       "syn": [
+        "salon du livre",
+        "fête du livre",
+        "bouquinistes"
+       ]
+      },
+      {
+       "code": "jeunesse",
+       "nom": "Littérature jeunesse",
+       "syn": [
+        "album jeunesse",
+        "littérature jeunesse",
+        "lecture pour les enfants",
+        "bébés lecteurs"
+       ]
+      },
+      {
+       "code": "polar",
+       "nom": "Polar",
+       "syn": [
+        "polar",
+        "roman policier"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "poesie",
+     "nom": "Poésie et slam",
+     "syn": [
+      "poésie",
+      "poète*",
+      "poème*",
+      "slam",
+      "printemps des poètes"
+     ],
+     "sous": []
+    },
+    {
+     "code": "philo",
+     "nom": "Philosophie",
+     "syn": [
+      "philosoph*",
+      "café-philo",
+      "café philo"
+     ],
+     "sous": []
+    },
+    {
+     "code": "ecriture",
+     "nom": "Écriture",
+     "syn": [
+      "atelier d'écriture",
+      "écriture créative",
+      "concours d'écriture"
+     ],
+     "sous": []
+    },
+    {
+     "code": "voyage",
+     "nom": "Récits de voyage",
+     "syn": [
+      "récit de voyage",
+      "carnet de voyage",
+      "voyageur*",
+      "explorat*"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "sciences",
+   "nom": "Sciences et techniques",
+   "syn": [
+    "science*",
+    "scientifique*"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "astronomie",
+     "nom": "Astronomie",
+     "syn": [
+      "astronom*",
+      "étoiles",
+      "planétari*",
+      "télescope",
+      "observation du ciel",
+      "nuit des étoiles",
+      "éclipse",
+      "lune"
+     ],
+     "sous": [
+      {
+       "code": "observation",
+       "nom": "Observation du ciel",
+       "syn": [
+        "observation du ciel",
+        "soirée astronomie",
+        "nuit des étoiles",
+        "télescope"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "fete-science",
+     "nom": "Fête de la science",
+     "syn": [
+      "fête de la science"
+     ],
+     "sous": []
+    },
+    {
+     "code": "numerique",
+     "nom": "Numérique et robotique",
+     "syn": [
+      "numérique",
+      "robot*",
+      "intelligence artificielle",
+      "codage",
+      "programmation",
+      "fablab",
+      "imprimante 3d"
+     ],
+     "sous": [
+      {
+       "code": "ia",
+       "nom": "Intelligence artificielle",
+       "syn": [
+        "intelligence artificielle",
+        "chatgpt",
+        "ia"
+       ]
+      },
+      {
+       "code": "robotique",
+       "nom": "Robotique",
+       "syn": [
+        "robot*"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "medecine",
+     "nom": "Médecine et santé",
+     "syn": [
+      "médecine",
+      "santé",
+      "médical",
+      "maladie*",
+      "prévention"
+     ],
+     "contexte": true,
+     "sous": []
+    },
+    {
+     "code": "environnement",
+     "nom": "Climat et environnement",
+     "syn": [
+      "climat*",
+      "écolog*",
+      "environnement*",
+      "biodiversité",
+      "transition écologique",
+      "développement durable"
+     ],
+     "contexte": true,
+     "sous": []
+    },
+    {
+     "code": "sciences-mer",
+     "nom": "Sciences de la mer",
+     "syn": [
+      "océanograph*",
+      "biologie marine",
+      "posidonie*",
+      "rivages",
+      "littoral"
+     ],
+     "sous": []
+    },
+    {
+     "code": "geologie",
+     "nom": "Géologie",
+     "syn": [
+      "géolog*",
+      "minéra*",
+      "fossile*",
+      "volcan*"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "nature",
+   "nom": "Nature et randonnée",
+   "syn": [
+    "nature",
+    "plein air"
+   ],
+   "types": [
+    "nature"
+   ],
+   "themes": [
+    {
+     "code": "randonnee",
+     "nom": "Randonnée",
+     "syn": [
+      "randonn*",
+      "rando",
+      "marche nordique",
+      "balade nature",
+      "balade botanique",
+      "balade pédestre",
+      "balade commentée",
+      "balade découverte",
+      "promenade",
+      "trek*",
+      "sortie nature",
+      "marche à pied",
+      "sentiers de randonnée",
+      "sentier de randonnée"
+     ],
+     "sous": [
+      {
+       "code": "botanique",
+       "nom": "Randonnée botanique",
+       "syn": [
+        "balade botanique",
+        "randonnée botanique",
+        "plantes sauvages",
+        "cueillette"
+       ]
+      },
+      {
+       "code": "nordique",
+       "nom": "Marche nordique",
+       "syn": [
+        "marche nordique"
+       ]
+      },
+      {
+       "code": "nocturne",
+       "nom": "Balades nocturnes",
+       "syn": [
+        "balade nocturne",
+        "randonnée nocturne",
+        "à la frontale",
+        "pleine lune"
+       ]
+      },
+      {
+       "code": "littoral",
+       "nom": "Sentier du littoral",
+       "syn": [
+        "sentier du littoral",
+        "sentier des douaniers",
+        "bord de mer"
+       ]
+      },
+      {
+       "code": "massif",
+       "nom": "Massifs des Maures et de l'Esterel",
+       "syn": [
+        "massif des maures",
+        "maures",
+        "esterel",
+        "sainte-baume",
+        "sainte-victoire",
+        "coudon",
+        "faron"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "faune",
+     "nom": "Oiseaux et faune sauvage",
+     "syn": [
+      "oiseau*",
+      "ornitho*",
+      "faune",
+      "animaux sauvages",
+      "tortue*",
+      "chauve-souris",
+      "insecte*",
+      "papillon*"
+     ],
+     "sous": [
+      {
+       "code": "oiseaux",
+       "nom": "Observation des oiseaux",
+       "syn": [
+        "oiseau*",
+        "ornitho*",
+        "migration des oiseaux"
+       ]
+      },
+      {
+       "code": "tortues",
+       "nom": "Tortues",
+       "syn": [
+        "tortue*",
+        "village des tortues"
+       ]
+      },
+      {
+       "code": "insectes",
+       "nom": "Insectes",
+       "syn": [
+        "insecte*",
+        "papillon*",
+        "abeille*"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "botanique",
+     "nom": "Plantes et jardins",
+     "syn": [
+      "botani*",
+      "jardin*",
+      "plantes",
+      "arbre*",
+      "forêt*",
+      "fleurs",
+      "potager*",
+      "troc de plantes",
+      "mimosa",
+      "foire aux plants"
+     ],
+     "sous": [
+      {
+       "code": "jardinage",
+       "nom": "Jardinage",
+       "syn": [
+        "jardinage",
+        "potager*",
+        "permaculture",
+        "compost*",
+        "troc de plantes",
+        "foire aux plants"
+       ]
+      },
+      {
+       "code": "jardins",
+       "nom": "Jardins remarquables",
+       "syn": [
+        "jardin remarquable",
+        "jardins remarquables",
+        "parc",
+        "domaine du rayol"
+       ]
+      },
+      {
+       "code": "foret",
+       "nom": "Forêt",
+       "syn": [
+        "forêt*",
+        "arbre*",
+        "sylvi*"
+       ]
+      },
+      {
+       "code": "mimosa",
+       "nom": "Mimosa",
+       "syn": [
+        "mimosa"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "environnement",
+     "nom": "Écologie et nettoyage de la nature",
+     "syn": [
+      "écolog*",
+      "environnement*",
+      "biodiversité",
+      "zéro déchet",
+      "recycl*",
+      "nettoyage de",
+      "ramassage de déchets",
+      "écocitoyen*"
+     ],
+     "contexte": true,
+     "sous": [
+      {
+       "code": "nettoyage",
+       "nom": "Nettoyages citoyens",
+       "syn": [
+        "nettoyage de",
+        "ramassage de déchets",
+        "world clean up",
+        "plage propre"
+       ]
+      },
+      {
+       "code": "zero-dechet",
+       "nom": "Zéro déchet",
+       "syn": [
+        "zéro déchet",
+        "recycl*",
+        "réparation",
+        "repair café"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "iles",
+     "nom": "Îles d'Or",
+     "syn": [
+      "porquerolles",
+      "port-cros",
+      "île du levant",
+      "îles d'or",
+      "île de bendor",
+      "îles des embiez"
+     ],
+     "sous": []
+    },
+    {
+     "code": "parcs",
+     "nom": "Parcs naturels",
+     "syn": [
+      "parc national",
+      "parc naturel",
+      "réserve naturelle",
+      "conservatoire du littoral",
+      "espace naturel sensible"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "mer",
+   "nom": "Mer et nautisme",
+   "syn": [
+    "mer",
+    "marin",
+    "maritime",
+    "nautique"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "plongee",
+     "nom": "Plongée et monde sous-marin",
+     "syn": [
+      "plongée",
+      "plongeu*",
+      "sous-marin*",
+      "snorkeling",
+      "palmes",
+      "aquarium"
+     ],
+     "sous": [
+      {
+       "code": "snorkeling",
+       "nom": "Randonnée palmée",
+       "syn": [
+        "randonnée palmée",
+        "snorkeling",
+        "sentier sous-marin"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "voile",
+     "nom": "Voile et régates",
+     "syn": [
+      "voile",
+      "régate*",
+      "voilier*",
+      "catamaran",
+      "optimist",
+      "yachting"
+     ],
+     "sous": [
+      {
+       "code": "regates",
+       "nom": "Régates",
+       "syn": [
+        "régate*",
+        "course au large"
+       ]
+      },
+      {
+       "code": "vieux-greements",
+       "nom": "Vieux gréements",
+       "syn": [
+        "vieux gréement*",
+        "voiles latines",
+        "voile latine",
+        "tartane*",
+        "pointu*"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "glisse",
+     "nom": "Kayak, paddle et glisse",
+     "syn": [
+      "kayak",
+      "paddle",
+      "surf",
+      "kitesurf",
+      "planche à voile",
+      "windsurf",
+      "wingfoil"
+     ],
+     "sous": []
+    },
+    {
+     "code": "peche",
+     "nom": "Pêche",
+     "syn": [
+      "pêche",
+      "pêcheur*",
+      "criée",
+      "marché aux poissons"
+     ],
+     "sous": []
+    },
+    {
+     "code": "littoral",
+     "nom": "Littoral et plages",
+     "syn": [
+      "littoral",
+      "plage*",
+      "bord de mer",
+      "rivage*",
+      "calanque*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "vie-marine",
+     "nom": "Vie marine",
+     "syn": [
+      "cétacé*",
+      "dauphin*",
+      "baleine*",
+      "posidonie*",
+      "vie marine",
+      "monde sous-marin"
+     ],
+     "sous": []
+    },
+    {
+     "code": "ports",
+     "nom": "Ports et bateaux",
+     "syn": [
+      "bateau*",
+      "navire*",
+      "bord à bord",
+      "salon nautique",
+      "boat show",
+      "port de plaisance",
+      "capitainerie"
+     ],
+     "sous": []
+    },
+    {
+     "code": "baignade",
+     "nom": "Bains et baignades",
+     "syn": [
+      "bain du nouvel an",
+      "bain de noël",
+      "baignade",
+      "natation en mer"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "sport",
+   "nom": "Sport",
+   "syn": [
+    "sport*",
+    "compétition sportive",
+    "tournoi"
+   ],
+   "types": [
+    "sport"
+   ],
+   "themes": [
+    {
+     "code": "course",
+     "nom": "Course à pied et trail",
+     "syn": [
+      "trail",
+      "course à pied",
+      "course pédestre",
+      "semi-marathon",
+      "marathon",
+      "corrida",
+      "cross",
+      "foulée*",
+      "course nature"
+     ],
+     "sous": [
+      {
+       "code": "trail",
+       "nom": "Trail",
+       "syn": [
+        "trail",
+        "ultra-trail",
+        "dénivelé"
+       ]
+      },
+      {
+       "code": "route",
+       "nom": "Courses sur route",
+       "syn": [
+        "10 km",
+        "semi-marathon",
+        "marathon",
+        "corrida",
+        "foulées"
+       ]
+      },
+      {
+       "code": "solidaire",
+       "nom": "Courses solidaires",
+       "syn": [
+        "course solidaire",
+        "courir pour",
+        "octobre rose",
+        "téléthon"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "velo",
+     "nom": "Vélo",
+     "syn": [
+      "vélo*",
+      "cyclis*",
+      "vtt",
+      "cyclo*",
+      "gravel",
+      "vététathlon",
+      "vétathlon"
+     ],
+     "sous": [
+      {
+       "code": "vtt",
+       "nom": "VTT",
+       "syn": [
+        "vtt",
+        "vététathlon",
+        "vétathlon",
+        "enduro"
+       ]
+      },
+      {
+       "code": "route",
+       "nom": "Cyclisme sur route",
+       "syn": [
+        "cyclosportive",
+        "cyclotourisme",
+        "randonnée cyclo"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "nautique",
+     "nom": "Sports nautiques",
+     "syn": [
+      "aviron",
+      "natation",
+      "piscine",
+      "water-polo",
+      "nage"
+     ],
+     "sous": []
+    },
+    {
+     "code": "collectifs",
+     "nom": "Matchs et sports collectifs",
+     "syn": [
+      "match",
+      "football",
+      "foot",
+      "rugby",
+      "basket*",
+      "handball",
+      "volley*",
+      "hockey",
+      "championnat",
+      "rct",
+      "sc toulon"
+     ],
+     "sous": [
+      {
+       "code": "rugby",
+       "nom": "Rugby",
+       "syn": [
+        "rugby",
+        "rct",
+        "top 14"
+       ]
+      },
+      {
+       "code": "football",
+       "nom": "Football",
+       "syn": [
+        "football",
+        "foot",
+        "futsal"
+       ]
+      },
+      {
+       "code": "basket",
+       "nom": "Basket",
+       "syn": [
+        "basket*"
+       ]
+      },
+      {
+       "code": "handball",
+       "nom": "Handball",
+       "syn": [
+        "handball"
+       ]
+      },
+      {
+       "code": "volley",
+       "nom": "Volley",
+       "syn": [
+        "volley*",
+        "beach volley"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "petanque",
+     "nom": "Pétanque et jeu provençal",
+     "syn": [
+      "pétanque",
+      "boules",
+      "jeu provençal",
+      "concours de boules"
+     ],
+     "sous": []
+    },
+    {
+     "code": "combat",
+     "nom": "Arts martiaux et sports de combat",
+     "syn": [
+      "judo",
+      "karaté",
+      "boxe",
+      "escrime",
+      "arts martiaux",
+      "aïkido",
+      "lutte",
+      "taekwondo",
+      "kung fu",
+      "quan ki do",
+      "self-défense",
+      "joute*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "tennis",
+     "nom": "Tennis et raquettes",
+     "syn": [
+      "tennis",
+      "padel",
+      "badminton",
+      "ping-pong",
+      "tennis de table",
+      "squash"
+     ],
+     "sous": []
+    },
+    {
+     "code": "golf",
+     "nom": "Golf",
+     "syn": [
+      "golf",
+      "minigolf"
+     ],
+     "sous": []
+    },
+    {
+     "code": "equitation",
+     "nom": "Équitation",
+     "syn": [
+      "équitation",
+      "équestre",
+      "cheval",
+      "chevaux",
+      "poney*",
+      "calèche"
+     ],
+     "sous": []
+    },
+    {
+     "code": "escalade",
+     "nom": "Escalade",
+     "syn": [
+      "escalade",
+      "grimpe",
+      "vertical'art",
+      "climbing",
+      "via ferrata"
+     ],
+     "sous": []
+    },
+    {
+     "code": "glisse-hiver",
+     "nom": "Patinoire et glisse",
+     "syn": [
+      "patinoire",
+      "patin*",
+      "luge",
+      "ski",
+      "roller",
+      "skate*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "athletisme",
+     "nom": "Athlétisme et multisports",
+     "syn": [
+      "athlétisme",
+      "triathlon",
+      "duathlon",
+      "olympiade*",
+      "multisport*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "decouverte",
+     "nom": "Initiations et portes ouvertes sportives",
+     "syn": [
+      "portes ouvertes",
+      "forum des associations",
+      "essai gratuit"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "bienetre",
+   "nom": "Bien-être et santé",
+   "syn": [
+    "bien-être",
+    "bien être",
+    "santé"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "yoga",
+     "nom": "Yoga",
+     "syn": [
+      "yoga",
+      "hatha",
+      "vinyasa",
+      "yin yoga"
+     ],
+     "sous": [
+      {
+       "code": "yoga-plein-air",
+       "nom": "Yoga en plein air",
+       "syn": [
+        "yoga sur la plage",
+        "yoga en plein air",
+        "yoga au jardin"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "meditation",
+     "nom": "Méditation et relaxation",
+     "syn": [
+      "méditation",
+      "relaxation",
+      "sophrolog*",
+      "pleine conscience",
+      "bain sonore",
+      "bols tibétains"
+     ],
+     "sous": []
+    },
+    {
+     "code": "gym-douce",
+     "nom": "Gym douce, qi gong et tai-chi",
+     "syn": [
+      "qi gong",
+      "qigong",
+      "tai-chi",
+      "tai chi",
+      "pilates",
+      "gym douce",
+      "stretching"
+     ],
+     "sous": []
+    },
+    {
+     "code": "naturo",
+     "nom": "Médecines douces",
+     "syn": [
+      "naturopath*",
+      "réflexolog*",
+      "aromathérapie",
+      "plantes médicinales",
+      "huiles essentielles",
+      "massage*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "sante",
+     "nom": "Prévention santé",
+     "syn": [
+      "dépistage",
+      "prévention",
+      "don du sang",
+      "octobre rose",
+      "santé mentale",
+      "premiers secours"
+     ],
+     "sous": [
+      {
+       "code": "don-sang",
+       "nom": "Don du sang",
+       "syn": [
+        "don du sang",
+        "collecte de sang",
+        "efs"
+       ]
+      },
+      {
+       "code": "premiers-secours",
+       "nom": "Premiers secours",
+       "syn": [
+        "premiers secours",
+        "gestes qui sauvent",
+        "psc1"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "cycles",
+     "nom": "Cycles et féminin",
+     "syn": [
+      "cycles lunaires",
+      "féminin sacré",
+      "cercle de femmes"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "spiritualite",
+   "nom": "Spiritualité et religions",
+   "syn": [
+    "spiritu*",
+    "religi*"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "celebrations",
+     "nom": "Messes et célébrations",
+     "syn": [
+      "messe*",
+      "veillée",
+      "office",
+      "célébration",
+      "procession",
+      "pèlerinage",
+      "bénédiction"
+     ],
+     "sous": [
+      {
+       "code": "noel",
+       "nom": "Messes de Noël",
+       "syn": [
+        "messe de minuit",
+        "messes de noël",
+        "veillée de noël"
+       ]
+      },
+      {
+       "code": "processions",
+       "nom": "Processions et pèlerinages",
+       "syn": [
+        "procession",
+        "pèlerinage",
+        "romérage",
+        "bravade"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "bouddhisme",
+     "nom": "Bouddhisme et sagesses d'Orient",
+     "syn": [
+      "bouddhis*",
+      "zen",
+      "dharma",
+      "lama"
+     ],
+     "sous": []
+    },
+    {
+     "code": "dialogue",
+     "nom": "Dialogue interreligieux",
+     "syn": [
+      "interreligieux",
+      "interconvictionnel",
+      "laïcité"
+     ],
+     "sous": []
+    },
+    {
+     "code": "esoterisme",
+     "nom": "Ésotérisme et développement personnel",
+     "syn": [
+      "développement personnel",
+      "astrologie",
+      "tarot",
+      "chamanisme",
+      "énergétique"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "terroir",
+   "nom": "Marchés, gastronomie et terroir",
+   "syn": [
+    "marché",
+    "marchés",
+    "terroir"
+   ],
+   "types": [
+    "marche"
+   ],
+   "themes": [
+    {
+     "code": "producteurs",
+     "nom": "Marchés de producteurs",
+     "syn": [
+      "producteur*",
+      "marché paysan",
+      "fermier*",
+      "circuit court",
+      "marché provençal",
+      "fruits et légumes",
+      "marché bio",
+      "marché hebdomadaire",
+      "marché du lundi",
+      "marché du mardi",
+      "marché du mercredi",
+      "marché du jeudi",
+      "marché du vendredi",
+      "marché du samedi",
+      "marché du dimanche",
+      "marché dominical",
+      "marché local",
+      "marché forain",
+      "petit marché",
+      "marché alimentaire"
+     ],
+     "sous": [
+      {
+       "code": "bio",
+       "nom": "Marchés bio",
+       "syn": [
+        "bio",
+        "biologique",
+        "agriculture raisonnée"
+       ]
+      },
+      {
+       "code": "provencaux",
+       "nom": "Marchés provençaux",
+       "syn": [
+        "marché provençal",
+        "marchés provençaux"
+       ]
+      },
+      {
+       "code": "poissons",
+       "nom": "Marchés aux poissons",
+       "syn": [
+        "marché aux poissons",
+        "criée"
+       ]
+      },
+      {
+       "code": "fleurs",
+       "nom": "Marchés aux fleurs",
+       "syn": [
+        "marché aux fleurs"
+       ]
+      },
+      {
+       "code": "nocturnes",
+       "nom": "Marchés nocturnes",
+       "syn": [
+        "marché nocturne",
+        "marchés nocturnes",
+        "marché de nuit"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "brocante",
+     "nom": "Brocantes et vide-greniers",
+     "syn": [
+      "brocante*",
+      "vide-grenier*",
+      "vide grenier*",
+      "puces",
+      "antiquit*",
+      "bourse aux",
+      "troc",
+      "braderie",
+      "collectionneur*",
+      "commissaires-priseurs",
+      "estimation*",
+      "vente aux enchères"
+     ],
+     "sous": [
+      {
+       "code": "vide-greniers",
+       "nom": "Vide-greniers",
+       "syn": [
+        "vide-grenier*",
+        "vide grenier*",
+        "vide-dressing"
+       ]
+      },
+      {
+       "code": "antiquites",
+       "nom": "Antiquités et collections",
+       "syn": [
+        "antiquit*",
+        "collectionneur*",
+        "commissaires-priseurs",
+        "enchères",
+        "bourse aux minéraux",
+        "cartophilie",
+        "numismat*"
+       ]
+      },
+      {
+       "code": "bourses",
+       "nom": "Bourses aux jouets et vêtements",
+       "syn": [
+        "bourse aux jouets",
+        "bourse aux vêtements",
+        "bourse puériculture"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "artisanat",
+     "nom": "Artisanat et créateurs",
+     "syn": [
+      "artisan*",
+      "créateurs",
+      "créatrices",
+      "fait main",
+      "marché de créateurs",
+      "salon des métiers",
+      "créatifs",
+      "couturières"
+     ],
+     "sous": []
+    },
+    {
+     "code": "noel",
+     "nom": "Marchés de Noël",
+     "syn": [
+      "marché de noël",
+      "marchés de noël",
+      "village de noël",
+      "marché de l'avent",
+      "foire aux santons",
+      "foire aux cadeaux",
+      "marché artisanal de noël"
+     ],
+     "sous": []
+    },
+    {
+     "code": "gastronomie",
+     "nom": "Gastronomie",
+     "syn": [
+      "gastronom*",
+      "cuisine",
+      "dégustation*",
+      "repas",
+      "dîner",
+      "déjeuner",
+      "aïoli",
+      "bouillabaisse",
+      "truffe*",
+      "chocolat*",
+      "huile d'olive",
+      "raclette",
+      "choucroute",
+      "soirée à thème",
+      "paella",
+      "soupe",
+      "chef cuisinier",
+      "grand chef",
+      "étoilé"
+     ],
+     "contexte": true,
+     "sous": [
+      {
+       "code": "provencale",
+       "nom": "Cuisine provençale",
+       "syn": [
+        "aïoli",
+        "bouillabaisse",
+        "pistou",
+        "tapenade",
+        "panisse*",
+        "socca",
+        "treize desserts",
+        "13 desserts"
+       ]
+      },
+      {
+       "code": "olive",
+       "nom": "Olive et huile d'olive",
+       "syn": [
+        "olive*",
+        "huile d'olive",
+        "oléicole",
+        "moulin à huile"
+       ]
+      },
+      {
+       "code": "truffe",
+       "nom": "Truffe",
+       "syn": [
+        "truffe*"
+       ]
+      },
+      {
+       "code": "chocolat",
+       "nom": "Chocolat et pâtisserie",
+       "syn": [
+        "chocolat*",
+        "pâtisserie*",
+        "gâteau*",
+        "dessert*"
+       ]
+      },
+      {
+       "code": "repas",
+       "nom": "Repas et soirées gourmandes",
+       "syn": [
+        "repas",
+        "dîner",
+        "déjeuner",
+        "raclette",
+        "choucroute",
+        "paella",
+        "méchoui",
+        "soirée à thème",
+        "réveillon"
+       ]
+      },
+      {
+       "code": "chataigne",
+       "nom": "Châtaigne",
+       "syn": [
+        "châtaigne*",
+        "marron*"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "vin",
+     "nom": "Vin et œnologie",
+     "syn": [
+      "vin",
+      "vins",
+      "œnolog*",
+      "oenolog*",
+      "vignoble*",
+      "vigneron*",
+      "domaine viticole",
+      "cave",
+      "rosé",
+      "côtes de provence",
+      "bandol",
+      "vendange*",
+      "apéro"
+     ],
+     "sous": [
+      {
+       "code": "degustation",
+       "nom": "Dégustations",
+       "syn": [
+        "dégustation*",
+        "accords mets et vins"
+       ]
+      },
+      {
+       "code": "caves",
+       "nom": "Visites de caves et domaines",
+       "syn": [
+        "visite de cave",
+        "château viticole",
+        "portes ouvertes du domaine"
+       ]
+      },
+      {
+       "code": "biere",
+       "nom": "Bière et spiritueux",
+       "syn": [
+        "bière*",
+        "brasserie*",
+        "spiritueux",
+        "whisky",
+        "pastis",
+        "rhum"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "foires",
+     "nom": "Foires et salons grand public",
+     "syn": [
+      "foire",
+      "salon",
+      "fête des vins",
+      "fête du terroir",
+      "foire aux"
+     ],
+     "sous": []
+    },
+    {
+     "code": "apiculture",
+     "nom": "Miel et apiculture",
+     "syn": [
+      "miel",
+      "apicult*",
+      "abeille*",
+      "rucher"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "ateliers",
+   "nom": "Ateliers, loisirs créatifs et bricolage",
+   "syn": [
+    "atelier",
+    "ateliers",
+    "stage"
+   ],
+   "types": [
+    "atelier"
+   ],
+   "themes": [
+    {
+     "code": "creatif",
+     "nom": "Ateliers créatifs",
+     "syn": [
+      "atelier créatif",
+      "créatif",
+      "loisirs créatifs",
+      "bricolage",
+      "diy",
+      "origami",
+      "scrapbook*",
+      "décoration",
+      "peinture sur",
+      "fabrication",
+      "personnaliser",
+      "pyrogravure",
+      "atelier"
+     ],
+     "sous": [
+      {
+       "code": "couture",
+       "nom": "Couture et tricot",
+       "syn": [
+        "couture",
+        "tricot",
+        "crochet",
+        "broderie",
+        "patchwork",
+        "couturières"
+       ]
+      },
+      {
+       "code": "calligraphie",
+       "nom": "Calligraphie",
+       "syn": [
+        "calligraph*",
+        "enluminure"
+       ]
+      },
+      {
+       "code": "deco-noel",
+       "nom": "Décorations de Noël",
+       "syn": [
+        "décoration de noël",
+        "couronne de l'avent",
+        "boule de noël",
+        "atelier de noël"
+       ]
+      },
+      {
+       "code": "bois",
+       "nom": "Travail du bois",
+       "syn": [
+        "pyrogravure",
+        "menuiserie",
+        "travail du bois",
+        "bois"
+       ]
+      },
+      {
+       "code": "bijoux",
+       "nom": "Bijoux et accessoires",
+       "syn": [
+        "bijou*",
+        "perles",
+        "macramé"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "cuisine",
+     "nom": "Ateliers cuisine",
+     "syn": [
+      "atelier cuisine",
+      "atelier culinaire",
+      "cours de cuisine",
+      "atelier pâtisserie",
+      "atelier gourmand"
+     ],
+     "sous": []
+    },
+    {
+     "code": "bricolage",
+     "nom": "Bricolage et réparation",
+     "syn": [
+      "bricolage",
+      "repair café",
+      "réparation",
+      "recyclerie",
+      "upcycling",
+      "fablab"
+     ],
+     "sous": []
+    },
+    {
+     "code": "arts-plastiques",
+     "nom": "Cours de dessin et de peinture",
+     "syn": [
+      "cours de dessin",
+      "atelier peinture",
+      "atelier dessin",
+      "modèle vivant",
+      "stage de peinture"
+     ],
+     "sous": []
+    },
+    {
+     "code": "photo",
+     "nom": "Ateliers photo et vidéo",
+     "syn": [
+      "atelier photo",
+      "stage photo",
+      "atelier vidéo",
+      "smartphone"
+     ],
+     "sous": []
+    },
+    {
+     "code": "musique",
+     "nom": "Ateliers de musique et de chant",
+     "syn": [
+      "atelier chant",
+      "éveil musical",
+      "atelier musique",
+      "percussions",
+      "stage de chant"
+     ],
+     "sous": []
+    },
+    {
+     "code": "danse",
+     "nom": "Cours et stages de danse",
+     "syn": [
+      "cours de danse",
+      "stage de danse",
+      "danse en ligne",
+      "country",
+      "bal folk",
+      "salsa",
+      "bachata",
+      "tango",
+      "danse de salon"
+     ],
+     "sous": []
+    },
+    {
+     "code": "theatre",
+     "nom": "Ateliers théâtre",
+     "syn": [
+      "atelier théâtre",
+      "stage de théâtre",
+      "cours de théâtre"
+     ],
+     "sous": []
+    },
+    {
+     "code": "numerique",
+     "nom": "Ateliers numériques",
+     "syn": [
+      "atelier numérique",
+      "initiation informatique",
+      "conseiller numérique",
+      "smartphone",
+      "tablette"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "jeux",
+   "nom": "Jeux",
+   "syn": [
+    "jeu",
+    "jeux",
+    "ludique"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "societe",
+     "nom": "Jeux de société",
+     "syn": [
+      "jeux de société",
+      "jeu de société",
+      "ludothèque",
+      "soirée jeux",
+      "festival du jeu"
+     ],
+     "sous": []
+    },
+    {
+     "code": "enquete",
+     "nom": "Escape games et enquêtes",
+     "syn": [
+      "escape game",
+      "jeu de piste",
+      "chasse au trésor",
+      "murder party",
+      "enquête",
+      "baludik"
+     ],
+     "sous": []
+    },
+    {
+     "code": "video",
+     "nom": "Jeux vidéo",
+     "syn": [
+      "jeux vidéo",
+      "jeu vidéo",
+      "e-sport",
+      "esport",
+      "retrogaming",
+      "mario kart",
+      "tournoi mario",
+      "lan"
+     ],
+     "sous": []
+    },
+    {
+     "code": "echecs",
+     "nom": "Échecs et jeux de réflexion",
+     "syn": [
+      "échecs",
+      "bridge",
+      "scrabble",
+      "dames"
+     ],
+     "sous": []
+    },
+    {
+     "code": "quiz",
+     "nom": "Quiz et blind tests",
+     "syn": [
+      "quiz",
+      "blind test",
+      "quizz"
+     ],
+     "sous": []
+    },
+    {
+     "code": "loto",
+     "nom": "Lotos et quines",
+     "syn": [
+      "loto",
+      "lotos",
+      "quine",
+      "tombola"
+     ],
+     "sous": []
+    },
+    {
+     "code": "jeux-role",
+     "nom": "Jeux de rôle et figurines",
+     "syn": [
+      "jeu de rôle",
+      "jeux de rôle",
+      "figurines",
+      "wargame",
+      "grandeur nature"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "fetes",
+   "nom": "Fêtes et traditions",
+   "syn": [
+    "fête",
+    "fêtes",
+    "festivités",
+    "animation*"
+   ],
+   "types": [
+    "fete",
+    "festival"
+   ],
+   "themes": [
+    {
+     "code": "noel",
+     "nom": "Noël",
+     "syn": [
+      "noël",
+      "père noël",
+      "pères noël",
+      "sapin",
+      "avent",
+      "fêtes de fin d'année",
+      "illumination*",
+      "hivernales",
+      "habits de lumière",
+      "lutin*",
+      "rennes"
+     ],
+     "contexte": true,
+     "sous": [
+      {
+       "code": "pere-noel",
+       "nom": "Arrivée du Père Noël",
+       "syn": [
+        "père noël",
+        "pères noël",
+        "arrivée du père noël",
+        "photo avec le père noël"
+       ]
+      },
+      {
+       "code": "illuminations",
+       "nom": "Illuminations",
+       "syn": [
+        "illumination*",
+        "habits de lumière",
+        "lumières de noël"
+       ]
+      },
+      {
+       "code": "vitrines",
+       "nom": "Vitrines et animations commerçantes",
+       "syn": [
+        "vitrine*",
+        "animation dans les commerces"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "village",
+     "nom": "Fêtes de village",
+     "syn": [
+      "fête locale",
+      "fête votive",
+      "fête du village",
+      "fête de quartier",
+      "fête patronale",
+      "fête traditionnelle",
+      "aubade",
+      "comité des fêtes",
+      "saint-jean",
+      "saint jean",
+      "fête de la saint"
+     ],
+     "sous": [
+      {
+       "code": "fete-votive",
+       "nom": "Fêtes votives",
+       "syn": [
+        "fête votive",
+        "fête patronale",
+        "saint-éloi",
+        "saint-pierre"
+       ]
+      },
+      {
+       "code": "bal",
+       "nom": "Bals populaires",
+       "syn": [
+        "bal",
+        "bal populaire",
+        "guinguette",
+        "soirée dansante",
+        "flash dance"
+       ]
+      }
+     ]
+    },
+    {
+     "code": "foraine",
+     "nom": "Fêtes foraines",
+     "syn": [
+      "fête foraine",
+      "vogue",
+      "manège*",
+      "fête foraine / manège"
+     ],
+     "sous": []
+    },
+    {
+     "code": "defiles",
+     "nom": "Défilés, corsos et carnavals",
+     "syn": [
+      "défilé*",
+      "parade*",
+      "corso*",
+      "carnaval*",
+      "cortège",
+      "motards",
+      "chars",
+      "char fleuri"
+     ],
+     "sous": []
+    },
+    {
+     "code": "feux",
+     "nom": "Feux d'artifice",
+     "syn": [
+      "feu d'artifice",
+      "feux d'artifice",
+      "embrasement"
+     ],
+     "sous": []
+    },
+    {
+     "code": "commemorations",
+     "nom": "Commémorations",
+     "syn": [
+      "commémoration*",
+      "cérémonie",
+      "armistice",
+      "souvenir",
+      "anniversaire de la libération",
+      "8 mai",
+      "11 novembre",
+      "14 juillet"
+     ],
+     "sous": []
+    },
+    {
+     "code": "nouvel-an",
+     "nom": "Réveillons et nouvel an",
+     "syn": [
+      "réveillon",
+      "nouvel an",
+      "saint-sylvestre",
+      "galette des rois",
+      "épiphanie"
+     ],
+     "sous": []
+    },
+    {
+     "code": "medievales",
+     "nom": "Fêtes médiévales et historiques",
+     "syn": [
+      "médiéval*",
+      "fête médiévale",
+      "joutes",
+      "chevaleresque*",
+      "reconstitution historique"
+     ],
+     "sous": []
+    },
+    {
+     "code": "festival",
+     "nom": "Festivals pluridisciplinaires",
+     "syn": [
+      "festival"
+     ],
+     "sous": []
+    },
+    {
+     "code": "soirees",
+     "nom": "Soirées et sorties nocturnes",
+     "syn": [
+      "soirée",
+      "soirées",
+      "nocturne",
+      "apéro-concert",
+      "afterwork"
+     ],
+     "sous": [],
+     "contexte": true
+    }
+   ]
+  },
+  {
+   "code": "famille",
+   "nom": "Enfants et famille",
+   "syn": [
+    "enfant*",
+    "famille",
+    "familial*",
+    "jeune public"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "tout-petits",
+     "nom": "Tout-petits",
+     "syn": [
+      "tout-petits",
+      "bébé*",
+      "éveil",
+      "0-3 ans",
+      "moins de 3 ans"
+     ],
+     "sous": []
+    },
+    {
+     "code": "ateliers-enfants",
+     "nom": "Ateliers pour enfants",
+     "syn": [
+      "atelier enfant*",
+      "atelier pour les enfants",
+      "atelier jeune public",
+      "goûter"
+     ],
+     "sous": []
+    },
+    {
+     "code": "vacances",
+     "nom": "Vacances scolaires",
+     "syn": [
+      "vacances scolaires",
+      "pendant les vacances",
+      "centre de loisirs",
+      "stage vacances"
+     ],
+     "sous": []
+    },
+    {
+     "code": "ados",
+     "nom": "Ados",
+     "syn": [
+      "ados",
+      "adolescent*",
+      "11-17 ans",
+      "point information jeunesse"
+     ],
+     "sous": []
+    },
+    {
+     "code": "parcs-loisirs",
+     "nom": "Parcs de loisirs",
+     "syn": [
+      "parc de loisirs",
+      "parc d'attractions",
+      "magic world",
+      "aqualand",
+      "zoo",
+      "accrobranche"
+     ],
+     "sous": []
+    },
+    {
+     "code": "parentalite",
+     "nom": "Parentalité",
+     "syn": [
+      "parentalité",
+      "maison des familles",
+      "café des parents"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "animaux",
+   "nom": "Animaux",
+   "syn": [
+    "animal",
+    "animaux"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "chiens-chats",
+     "nom": "Chiens et chats",
+     "syn": [
+      "chien*",
+      "canin*",
+      "félin*",
+      "concours canin",
+      "adoption",
+      "chat",
+      "chats"
+     ],
+     "sous": []
+    },
+    {
+     "code": "ferme",
+     "nom": "Animaux de la ferme",
+     "syn": [
+      "ferme pédagogique",
+      "ferme",
+      "écoferme",
+      "animaux de la ferme",
+      "transhumance",
+      "moutons",
+      "chèvre*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "chevaux",
+     "nom": "Chevaux",
+     "syn": [
+      "cheval",
+      "chevaux",
+      "équestre",
+      "poney*",
+      "calèche"
+     ],
+     "sous": []
+    },
+    {
+     "code": "protection",
+     "nom": "Protection animale",
+     "syn": [
+      "spa",
+      "refuge",
+      "protection animale",
+      "adoption"
+     ],
+     "sous": []
+    },
+    {
+     "code": "sauvages",
+     "nom": "Faune sauvage",
+     "syn": [
+      "faune sauvage",
+      "tortue*",
+      "oiseau*",
+      "loup*",
+      "cétacé*"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "langues",
+   "nom": "Langues et cultures du monde",
+   "syn": [
+    "langue*"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "anglais",
+     "nom": "Anglais",
+     "syn": [
+      "anglais",
+      "english",
+      "conversation anglaise"
+     ],
+     "sous": []
+    },
+    {
+     "code": "italien",
+     "nom": "Italien",
+     "syn": [
+      "italien*",
+      "italie",
+      "dante"
+     ],
+     "sous": []
+    },
+    {
+     "code": "espagnol",
+     "nom": "Espagnol",
+     "syn": [
+      "espagnol*",
+      "espagne",
+      "hispani*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "allemand",
+     "nom": "Allemand",
+     "syn": [
+      "allemand*",
+      "allemagne"
+     ],
+     "sous": []
+    },
+    {
+     "code": "provencal",
+     "nom": "Provençal et occitan",
+     "syn": [
+      "occitan",
+      "lengo",
+      "langue provençale",
+      "cours de provençal"
+     ],
+     "sous": []
+    },
+    {
+     "code": "cafes-langues",
+     "nom": "Cafés des langues",
+     "syn": [
+      "café des langues",
+      "café linguistique",
+      "tandem",
+      "échange linguistique"
+     ],
+     "sous": []
+    },
+    {
+     "code": "cultures",
+     "nom": "Cultures du monde",
+     "syn": [
+      "cultures du monde",
+      "japon*",
+      "chine*",
+      "inde",
+      "afrique",
+      "maghreb",
+      "polynési*",
+      "guyane",
+      "amérique"
+     ],
+     "sous": []
+    },
+    {
+     "code": "jumelage",
+     "nom": "Jumelages",
+     "syn": [
+      "jumelage",
+      "comité de jumelage",
+      "ville jumelle"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "mode",
+   "nom": "Mode et beauté",
+   "syn": [
+    "mode",
+    "beauté"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "defiles",
+     "nom": "Défilés de mode",
+     "syn": [
+      "défilé de mode",
+      "fashion",
+      "mannequin*",
+      "haute couture"
+     ],
+     "sous": []
+    },
+    {
+     "code": "vintage",
+     "nom": "Vintage et seconde main",
+     "syn": [
+      "vintage",
+      "friperie",
+      "vide-dressing",
+      "seconde main",
+      "rétro"
+     ],
+     "sous": []
+    },
+    {
+     "code": "beaute",
+     "nom": "Beauté et coiffure",
+     "syn": [
+      "coiffure",
+      "maquillage",
+      "cosmétique*"
+     ],
+     "sous": []
+    },
+    {
+     "code": "createurs",
+     "nom": "Créateurs de mode",
+     "syn": [
+      "créateur de mode",
+      "créatrice de mode",
+      "styliste*",
+      "tissu*"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "auto",
+   "nom": "Auto, moto et véhicules",
+   "syn": [
+    "auto*",
+    "moto*",
+    "véhicule*"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "anciennes",
+     "nom": "Voitures anciennes",
+     "syn": [
+      "voitures anciennes",
+      "véhicules anciens",
+      "vieilles voitures",
+      "rétromobile",
+      "voiture de collection",
+      "véhicules de collection",
+      "belles mécaniques"
+     ],
+     "sous": []
+    },
+    {
+     "code": "moto",
+     "nom": "Moto",
+     "syn": [
+      "moto*",
+      "motard*",
+      "biker*",
+      "harley"
+     ],
+     "sous": []
+    },
+    {
+     "code": "sport-auto",
+     "nom": "Sport automobile",
+     "syn": [
+      "rallye",
+      "circuit",
+      "course automobile",
+      "karting",
+      "paul ricard",
+      "grand prix"
+     ],
+     "sous": []
+    },
+    {
+     "code": "salons",
+     "nom": "Salons de l'auto et du camping-car",
+     "syn": [
+      "salon de l'auto",
+      "camping-car",
+      "salon du véhicule"
+     ],
+     "sous": []
+    },
+    {
+     "code": "mobilite",
+     "nom": "Mobilités douces",
+     "syn": [
+      "mobilité*",
+      "vélo électrique",
+      "covoiturage",
+      "trottinette"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "solidarite",
+   "nom": "Solidarité et engagement",
+   "syn": [
+    "solidari*",
+    "caritati*",
+    "bénévol*"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "telethon",
+     "nom": "Téléthon",
+     "syn": [
+      "téléthon"
+     ],
+     "sous": []
+    },
+    {
+     "code": "collectes",
+     "nom": "Collectes et dons",
+     "syn": [
+      "collecte de",
+      "au profit de",
+      "restos du coeur",
+      "restos du cœur",
+      "secours populaire",
+      "banque alimentaire",
+      "boîte de noël",
+      "dons",
+      "don de",
+      "faire un don"
+     ],
+     "sous": []
+    },
+    {
+     "code": "benevolat",
+     "nom": "Bénévolat",
+     "syn": [
+      "bénévol*",
+      "appel aux bénévoles",
+      "forum du bénévolat"
+     ],
+     "sous": []
+    },
+    {
+     "code": "inclusion",
+     "nom": "Handicap et inclusion",
+     "syn": [
+      "handicap*",
+      "inclusi*",
+      "accessibilité",
+      "autisme",
+      "langue des signes",
+      "lsf"
+     ],
+     "sous": []
+    },
+    {
+     "code": "seniors",
+     "nom": "Seniors et lien social",
+     "syn": [
+      "seniors",
+      "aînés",
+      "retraités",
+      "temps libre",
+      "thé dansant",
+      "club de l'âge d'or"
+     ],
+     "sous": []
+    },
+    {
+     "code": "egalite",
+     "nom": "Droits des femmes et égalité",
+     "syn": [
+      "droits des femmes",
+      "8 mars",
+      "égalité",
+      "violences faites aux femmes",
+      "25 novembre"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "citoyen",
+   "nom": "Politique et citoyenneté",
+   "syn": [
+    "citoyen*",
+    "citoyenneté"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "reunions",
+     "nom": "Réunions publiques et conseils municipaux",
+     "syn": [
+      "réunion publique",
+      "conseil municipal",
+      "concertation",
+      "enquête publique",
+      "comité de quartier",
+      "permanence des élus"
+     ],
+     "sous": []
+    },
+    {
+     "code": "debats",
+     "nom": "Débats de société",
+     "syn": [
+      "débat citoyen",
+      "démocratie",
+      "laïcité",
+      "république",
+      "europe"
+     ],
+     "sous": []
+    },
+    {
+     "code": "elections",
+     "nom": "Élections",
+     "syn": [
+      "élection*",
+      "municipales",
+      "législatives",
+      "vote",
+      "bureau de vote"
+     ],
+     "sous": []
+    },
+    {
+     "code": "voeux",
+     "nom": "Vœux et cérémonies officielles",
+     "syn": [
+      "vœux du maire",
+      "voeux du maire",
+      "cérémonie des vœux",
+      "inauguration",
+      "accueil des nouveaux habitants"
+     ],
+     "sous": []
+    },
+    {
+     "code": "jeunesse",
+     "nom": "Conseils de jeunes et engagement",
+     "syn": [
+      "conseil municipal des jeunes",
+      "service civique",
+      "engagement des jeunes"
+     ],
+     "sous": []
+    },
+    {
+     "code": "defense",
+     "nom": "Défense et Marine nationale",
+     "syn": [
+      "marine nationale",
+      "armée",
+      "défense",
+      "porte-avions",
+      "base navale",
+      "journée défense"
+     ],
+     "sous": []
+    }
+   ]
+  },
+  {
+   "code": "pro",
+   "nom": "Professionnel",
+   "syn": [
+    "professionnel*",
+    "entreprise*"
+   ],
+   "types": [],
+   "themes": [
+    {
+     "code": "salons",
+     "nom": "Salons professionnels",
+     "syn": [
+      "salon professionnel",
+      "salons professionnels",
+      "foire-exposition",
+      "salon b2b",
+      "convention d'affaires",
+      "rendez-vous d'affaires",
+      "exposants"
+     ],
+     "sous": [
+      {
+       "code": "nautisme",
+       "nom": "Salons du nautisme",
+       "syn": [
+        "salon nautique",
+        "boat show",
+        "yachting festival"
+       ]
+      },
+      {
+       "code": "agro",
+       "nom": "Salons agricoles et agroalimentaires",
+       "syn": [
+        "salon de l'agriculture",
+        "salon agricole",
+        "agroalimentaire"
+       ]
+      },
+      {
+       "code": "habitat",
+       "nom": "Salons de l'habitat et de l'immobilier",
+       "syn": [
+        "salon de l'habitat",
+        "salon de l'immobilier",
+        "foire de toulon"
+       ]
+      }
+     ],
+     "contexte": true
+    },
+    {
+     "code": "reseautage",
+     "nom": "Réseautage",
+     "syn": [
+      "réseautage",
+      "networking",
+      "afterwork",
+      "petit-déjeuner d'affaires",
+      "club d'entreprises",
+      "business",
+      "apéro pro",
+      "rencontre des entrepreneurs"
+     ],
+     "sous": [
+      {
+       "code": "clubs",
+       "nom": "Clubs d'entreprises",
+       "syn": [
+        "club d'entreprises",
+        "bni",
+        "rotary",
+        "lions club",
+        "jeune chambre économique",
+        "cpme",
+        "medef"
+       ]
+      },
+      {
+       "code": "femmes",
+       "nom": "Réseaux de femmes entrepreneures",
+       "syn": [
+        "femmes entrepreneures",
+        "femmes chefs d'entreprise",
+        "réseau de femmes"
+       ]
+      }
+     ],
+     "contexte": true
+    },
+    {
+     "code": "conferences",
+     "nom": "Conférences métier",
+     "syn": [
+      "conférence métier",
+      "matinale",
+      "webinaire",
+      "séminaire",
+      "table ronde professionnelle",
+      "journée technique",
+      "keynote"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "formation",
+     "nom": "Formation",
+     "syn": [
+      "formation",
+      "atelier pro",
+      "masterclass",
+      "certification",
+      "formation continue",
+      "apprentissage",
+      "alternance"
+     ],
+     "sous": [
+      {
+       "code": "orientation",
+       "nom": "Orientation et études",
+       "syn": [
+        "salon de l'étudiant",
+        "orientation",
+        "journée portes ouvertes",
+        "parcoursup",
+        "université de toulon",
+        "lycée"
+       ]
+      },
+      {
+       "code": "alternance",
+       "nom": "Alternance et apprentissage",
+       "syn": [
+        "alternance",
+        "apprentissage",
+        "cfa"
+       ]
+      }
+     ],
+     "contexte": true
+    },
+    {
+     "code": "emploi",
+     "nom": "Emploi et recrutement",
+     "syn": [
+      "emploi",
+      "recrutement",
+      "job dating",
+      "forum de l'emploi",
+      "france travail",
+      "pôle emploi",
+      "offres d'emploi",
+      "jobs d'été",
+      "saisonniers"
+     ],
+     "sous": [
+      {
+       "code": "forums",
+       "nom": "Forums de l'emploi",
+       "syn": [
+        "forum de l'emploi",
+        "forum emploi",
+        "salon de l'emploi",
+        "job dating"
+       ]
+      },
+      {
+       "code": "saisonniers",
+       "nom": "Emplois saisonniers",
+       "syn": [
+        "saisonnier*",
+        "jobs d'été",
+        "forum des saisonniers"
+       ]
+      },
+      {
+       "code": "reconversion",
+       "nom": "Reconversion",
+       "syn": [
+        "reconversion",
+        "bilan de compétences",
+        "transition professionnelle"
+       ]
+      }
+     ],
+     "contexte": true
+    },
+    {
+     "code": "entrepreneuriat",
+     "nom": "Entrepreneuriat et start-up",
+     "syn": [
+      "entrepreneur*",
+      "start-up",
+      "startup",
+      "création d'entreprise",
+      "créer son entreprise",
+      "pitch",
+      "incubateur",
+      "french tech",
+      "levée de fonds",
+      "tvt innovation"
+     ],
+     "sous": [
+      {
+       "code": "creation",
+       "nom": "Création d'entreprise",
+       "syn": [
+        "création d'entreprise",
+        "créer son entreprise",
+        "créateurs d'entreprise",
+        "auto-entrepreneur",
+        "micro-entreprise"
+       ]
+      },
+      {
+       "code": "startup",
+       "nom": "Start-up et innovation",
+       "syn": [
+        "start-up",
+        "startup",
+        "innovation",
+        "french tech",
+        "incubateur",
+        "accélérateur",
+        "pitch"
+       ]
+      },
+      {
+       "code": "financement",
+       "nom": "Financement",
+       "syn": [
+        "levée de fonds",
+        "financement",
+        "subvention*",
+        "bpi"
+       ]
+      }
+     ],
+     "contexte": true
+    },
+    {
+     "code": "numerique",
+     "nom": "Numérique et tech",
+     "syn": [
+      "numérique",
+      "digital",
+      "transformation numérique",
+      "cybersécurité",
+      "data",
+      "développeur*",
+      "intelligence artificielle",
+      "web"
+     ],
+     "sous": [
+      {
+       "code": "cyber",
+       "nom": "Cybersécurité",
+       "syn": [
+        "cybersécurité",
+        "cyber"
+       ]
+      },
+      {
+       "code": "ia",
+       "nom": "IA pour les entreprises",
+       "syn": [
+        "intelligence artificielle",
+        "ia générative"
+       ]
+      },
+      {
+       "code": "marketing",
+       "nom": "Marketing digital",
+       "syn": [
+        "marketing",
+        "réseaux sociaux",
+        "communication digitale",
+        "seo"
+       ]
+      }
+     ],
+     "contexte": true
+    },
+    {
+     "code": "agriculture",
+     "nom": "Agriculture et viticulture",
+     "syn": [
+      "agricult*",
+      "agricole",
+      "viticult*",
+      "viticole",
+      "chambre d'agriculture",
+      "exploitant*",
+      "éleveur*",
+      "maraîch*",
+      "oléicult*",
+      "horticult*"
+     ],
+     "sous": [
+      {
+       "code": "viticulture",
+       "nom": "Viticulture",
+       "syn": [
+        "viticult*",
+        "viticole",
+        "vigneron*",
+        "vendange*",
+        "cave coopérative"
+       ]
+      },
+      {
+       "code": "horticulture",
+       "nom": "Horticulture",
+       "syn": [
+        "horticult*",
+        "fleur coupée",
+        "pépiniériste*"
+       ]
+      },
+      {
+       "code": "installation",
+       "nom": "Installation agricole",
+       "syn": [
+        "installation agricole",
+        "jeunes agriculteurs",
+        "transmission d'exploitation"
+       ]
+      }
+     ],
+     "contexte": true
+    },
+    {
+     "code": "btp",
+     "nom": "BTP et immobilier",
+     "syn": [
+      "btp",
+      "bâtiment",
+      "construction",
+      "travaux publics",
+      "rénovation énergétique",
+      "immobilier",
+      "architecte*",
+      "urbanisme"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "tourisme",
+     "nom": "Tourisme et hôtellerie",
+     "syn": [
+      "hôtellerie",
+      "professionnels du tourisme",
+      "métiers du tourisme",
+      "hôtellerie-restauration"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "sante-social",
+     "nom": "Santé et social",
+     "syn": [
+      "professionnels de santé",
+      "médico-social",
+      "travail social",
+      "aide à domicile",
+      "infirmi*",
+      "ehpad"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "artisanat",
+     "nom": "Artisanat et métiers",
+     "syn": [
+      "chambre de métiers",
+      "métiers de l'artisanat",
+      "artisans du bâtiment"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "commerce",
+     "nom": "Commerce",
+     "syn": [
+      "union des commerçants",
+      "franchise",
+      "commerce de proximité"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "associations",
+     "nom": "Vie associative",
+     "syn": [
+      "forum des associations",
+      "vie associative",
+      "assemblée générale",
+      "dirigeants associatifs",
+      "maison des associations"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "institutions",
+     "nom": "Institutions et réunions publiques",
+     "syn": [
+      "cci",
+      "chambre de commerce",
+      "métropole",
+      "agglomération",
+      "département",
+      "région sud",
+      "préfecture",
+      "réunion d'information"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "maritime",
+     "nom": "Économie maritime et défense",
+     "syn": [
+      "économie bleue",
+      "naval",
+      "industrie navale",
+      "pôle mer",
+      "défense",
+      "naval group",
+      "arsenal"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "industrie",
+     "nom": "Industrie et énergie",
+     "syn": [
+      "industrie",
+      "industriel*",
+      "énergie",
+      "photovoltaïque",
+      "hydrogène",
+      "usine"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "rse",
+     "nom": "RSE et économie sociale",
+     "syn": [
+      "rse",
+      "économie sociale et solidaire",
+      "ess",
+      "économie circulaire"
+     ],
+     "sous": [],
+     "contexte": true
+    },
+    {
+     "code": "finance",
+     "nom": "Finance, droit et gestion",
+     "syn": [
+      "finance*",
+      "comptab*",
+      "fiscalité",
+      "juridique",
+      "droit des affaires"
+     ],
+     "sous": [],
+     "contexte": true
+    }
+   ]
+  }
+ ]
+}

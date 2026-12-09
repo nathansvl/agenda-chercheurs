@@ -3,15 +3,16 @@
 //  1. trajets : depuis La Seyne-sur-Mer et Le Lavandou, le temps est lu dans la matrice OSRM, pas estimé ;
 //     le Lavandou est loin de Toulon (les Maures), la Seyne en est proche ; repli « environ » hors matrice ;
 //  2. communes : saisie libre (accents, code postal, code INSEE, préfixe unique) ;
-//  3. profil : cookie nettoyé (valeurs inconnues écartées), formulaire des réglages ;
-//  4. filtres : enfants, gratuit, durée de trajet, envies, jour ;
-//  5. sorties depuis une autre commune : aucune au-delà de 60 min, trajets comptés depuis cette commune.
+//  3. profil : cookie nettoyé (valeurs inconnues écartées), formulaire des réglages (intérêts, passions, enfants, âges) ;
+//  4. filtres : seulement pour les enfants, gratuit (plus de filtre de trajet ni d'envies depuis les retours R1 à R3b) ;
+//  5. sorties depuis une autre commune : trajets comptés depuis cette commune, aucune sortie cachée pour son trajet.
 // Lancer : npx tsx tests/var-trajets.test.ts   (code de sortie 1 au moindre écart)
 import fs from 'node:fs';
 import { COMMUNES, HYERES, communeDuNom, communeDe, trajetDepuis, depuisNom } from '../src/lib/var-trajets';
-import { nettoyer, depuisFormulaire, DEFAUT } from '../src/lib/var-profil';
+import { nettoyer, depuisFormulaire, departDuTexte, DEFAUT } from '../src/lib/var-profil';
 import { passeProfil, contenuSemaine } from '../src/lib/var-mail-semaine';
-import { sortiesVar, trajetLong, duJour, familles, type SortieVue } from '../src/lib/var-sorties';
+import { sortiesVar, trajetLong, duJour, type SortieVue } from '../src/lib/var-sorties';
+import { departDeCommune } from '../src/lib/var-trajets';
 
 let echecs = 0;
 const ok = (cond: unknown, quoi: string) => { if (!cond) echecs++; console.log((cond ? 'ok    ' : 'ÉCHEC ') + quoi); };
@@ -57,40 +58,51 @@ ok(communeDuNom('Paris') === null, 'commune hors du Var refusée');
 ok(communeDe('99999').code === HYERES, 'code inconnu : Hyères par défaut');
 
 // 3. Profil
-const p1 = nettoyer({ commune: '99999', trajet: 999, jours: [6, 9, 'xx'], enfants: 'oui', familles: ['<script>'] });
-ok(p1.commune === HYERES && p1.trajet === 60, 'cookie abîmé : commune et trajet par défaut');
-ok(p1.jours.join() === '6' && p1.enfants === false && p1.familles.length === 0, 'valeurs inconnues écartées');
+const p1 = nettoyer({ commune: '99999', trajet: 999, jours: [6, 9, 'xx'], enfants: 'oui', interets: ['<script>', 'musique', 'musique.jazz.manouche', 'zz.zz'], passions: ['kitesurf', '<b>', 'Kitesurf'] });
+ok(p1.commune === HYERES && !('trajet' in p1), 'cookie abîmé : commune par défaut, plus de durée de trajet');
+ok(p1.jours.join() === '6' && p1.enfants === null, 'valeurs inconnues écartées (enfants « oui » en texte : sans réponse)');
+ok(p1.interets.join() === 'musique,musique.jazz.manouche', `intérêts : seulement les codes de la taxonomie (${p1.interets.join()})`);
+ok(p1.passions.join() === 'kitesurf', `passions : doublons et balises retirés (${p1.passions.join()})`);
+const beaucoup = nettoyer({ interets: Array.from({ length: 40 }, (_, i) => ['musique', 'nature', 'sport', 'arts', 'pro', 'mer', 'jeux', 'cinema'][i % 8]), passions: Array.from({ length: 15 }, (_, i) => 'passion ' + i) });
+ok(beaucoup.passions.length === 15, 'quinze passions gardées (plus de limite à 8)');
 const f = new FormData();
-f.set('commune', LAVANDOU); f.set('trajet', '45'); f.set('jours-envoyes', '1'); f.append('jours', '6'); f.append('jours', '0');
-f.set('familles-envoyees', '1'); f.set('enfants', '1'); f.set('gratuit', '1');
+f.set('jours-envoyes', '1'); f.append('jours', '6'); f.append('jours', '0');
+f.set('interets-envoyes', '1'); f.append('interets', 'musique.jazz'); f.append('interets', 'pro.salons');
+f.set('passions-envoyees', '1'); f.append('passions', 'poterie'); f.set('passion_texte', 'kite, échecs');
+f.set('enfants', 'oui'); f.set('ages-envoyes', '1'); f.append('ages', '4-7'); f.set('gratuit', '1');
 const p2 = depuisFormulaire(f, DEFAUT);
-ok(p2.commune === LAVANDOU && p2.trajet === 45 && p2.enfants && p2.gratuit, 'réglages : commune, trajet, enfants, gratuit');
+ok(p2.enfants === true && p2.ages.join() === '4-7' && p2.gratuit, 'réglages : enfants (oui), âges, gratuit');
+ok(p2.interets.join() === 'musique.jazz,pro.salons' && p2.passions.join() === 'poterie,kite,échecs', 'réglages : intérêts et passions');
 ok(p2.jours.join() === '0,6', 'réglages : samedi et dimanche cochés');
+const borrels = departDuTexte('Rebouillon, Ampus');
+ok(borrels?.genre === 'l' && borrels.commune === 'Ampus', `lieu-dit : ${borrels?.nom}, ${borrels?.commune}`);
+ok(departDuTexte('Hyères (83400)')?.code === HYERES, 'commune choisie dans la liste : Hyères (83400)');
+ok(departDuTexte('zzzz') === null, 'texte inconnu refusé');
 
 // 4. Filtres
 const s = (x: Partial<SortieVue>) => ({ enfants: false, gratuit: null, trajet: 30, familles: ['concert'], ...x }) as SortieVue;
-const tout = { enfants: false, gratuit: false, trajet: 60, familles: [] as string[] };
-const F1 = familles().find(x => x.code !== 'enfants')!.code;
-ok(passeProfil({ ...tout, enfants: true })(s({ enfants: true })) && !passeProfil({ ...tout, enfants: true })(s({})), 'filtre « avec des enfants »');
+const tout = { seulEnfants: false, gratuit: false };
+ok(passeProfil({ ...tout, seulEnfants: true })(s({ enfants: true })) && !passeProfil({ ...tout, seulEnfants: true })(s({})), 'filtre « seulement pour les enfants »');
 ok(passeProfil({ ...tout, gratuit: true })(s({ gratuit: true })) && !passeProfil({ ...tout, gratuit: true })(s({ gratuit: null })), 'filtre « gratuit » (prix inconnu écarté)');
-ok(passeProfil({ ...tout, trajet: 20 })(s({ trajet: 20 })) && !passeProfil({ ...tout, trajet: 20 })(s({ trajet: 25 })), 'filtre durée de trajet (20 min)');
-ok(passeProfil({ ...tout, familles: [F1] })(s({ familles: [F1] })) && !passeProfil({ ...tout, familles: [F1] })(s({ familles: ['zz'] })), `filtre envies (${F1})`);
+ok(passeProfil(tout)(s({ trajet: 75 })), 'aucun filtre de trajet : une sortie à 75 min passe');
 
 // 5. Sorties réelles (instantané du Var)
 if (fs.existsSync('instantane/agenda-var.bin.gz')) {
   const h = sortiesVar(31, HYERES), l = sortiesVar(31, LAVANDOU), sy = sortiesVar(31, SEYNE);
   ok(h.liste.length > 100, `sorties depuis Hyères : ${h.liste.length}`);
-  ok([h, l, sy].every(r => r.liste.every(x => x.trajet == null || x.trajet <= 60)), 'aucune sortie au-delà de 60 min, quelle que soit la commune');
+  ok(l.liste.length >= h.liste.length - 5 && sy.liste.length >= h.liste.length - 5, `aucune sortie cachée pour son trajet (Hyères ${h.liste.length}, Lavandou ${l.liste.length}, La Seyne ${sy.liste.length})`);
   const toulonL = l.liste.find(x => x.ville === 'Toulon'), toulonS = sy.liste.find(x => x.ville === 'Toulon');
   ok(!toulonS || toulonS.trajet! <= 20, `Toulon depuis La Seyne : ${toulonS?.trajet ?? 'absent'} min`);
-  ok(!toulonL || toulonL.trajet! >= 35, `Toulon depuis Le Lavandou : ${toulonL?.trajet ?? 'hors rayon'} min`);
+  ok(!toulonL || toulonL.trajet! >= 35, `Toulon depuis Le Lavandou : ${toulonL?.trajet ?? 'absent'} min`);
   const lavLocal = l.liste.filter(x => x.ville === 'Le Lavandou' || x.ville === 'Bormes-les-Mimosas');
   ok(lavLocal.every(x => x.trajet != null && x.trajet <= 15), `sorties du Lavandou et de Bormes à moins de 15 min (${lavLocal.length})`);
-  ok(l.liste.length !== h.liste.length || l.liste.some((x, i) => x.trajet !== h.liste[i]?.trajet), 'la liste change avec la commune');
+  ok(l.liste.some((x, i) => x.trajet !== h.liste[i]?.trajet), 'les trajets changent avec la commune');
   const j = h.jour; const jx = duJour(h.liste, j);
   ok(jx.every(x => x.jours.includes(j)), 'filtre jour : seulement les sorties de ce jour');
-  const c = contenuSemaine({ ...DEFAUT, commune: LAVANDOU, trajet: 30, fait: true });
-  ok(!c.phare || (c.phare.trajet ?? 0) <= 30, 'mail : coup de cœur dans le trajet choisi');
+  const c = contenuSemaine({ ...DEFAUT, depart: departDeCommune(COMMUNES.find(x => x.code === LAVANDOU)!), commune: LAVANDOU, interets: ['musique'], fait: true });
+  ok(!c.phare || c.phare.score.p > 0 || !c.tout.some(x => x.score.p > 0), `mail : coup de cœur pertinent (${c.phare?.titre} : ${c.phare?.score.pourquoi.join(', ')})`);
+  const g = contenuSemaine({ ...DEFAUT, fait: true });
+  ok(!g.trie && (!g.phare || g.phare.score.pourquoi.length === 0), 'mail sans centre d\'intérêt : programme général, sans « pourquoi »');
 } else console.log('—     instantané du Var absent : partie 5 sautée');
 
 console.log(echecs ? `\n${echecs} ÉCHEC(S)` : '\nTout est bon.');

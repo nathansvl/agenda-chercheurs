@@ -29,14 +29,22 @@ const colonne = new Map(M.communes.map((c, i) => [c, i]));
 export const cleLieu = (lat: number, lon: number) => `${lat.toFixed(3)},${lon.toFixed(3)}`;
 
 export type Trajet = { min: number; estime: boolean } | null;
-/** Minutes de route depuis la commune (code INSEE) vers un point, ou null si le point est inconnu. */
-export function trajetDepuis(code: string, lat: number | null | undefined, lon: number | null | undefined): Trajet {
+/** Point de départ d'un visiteur (09/12/2026, R3) : une commune ou un lieu-dit choisi dans src/lib/var-lieux.ts.
+ *  code : code INSEE de la commune (celle du lieu-dit pour un lieu-dit). */
+export type Depart = { code: string; nom: string; commune: string; lat: number; lon: number; genre: 'c' | 'l' };
+export const departDeCommune = (c: Commune): Depart => ({ code: c.code, nom: c.nom, commune: c.nom, lat: c.lat, lon: c.lon, genre: 'c' });
+export const DEPART_DEFAUT: Depart = departDeCommune(parCode.get(HYERES)!);
+/** Minutes de route depuis un départ vers un point, ou null si le point est inconnu.
+ *  Commune de la matrice : sa colonne. Lieu-dit d'une commune de la matrice : la colonne de sa commune (quelques minutes
+ *  d'écart au plus). Hors de la matrice (commune voisine du Var, sortie arrivée depuis le calcul) : estimation à la
+ *  distance depuis le point lui-même, marquée « environ ». Accepte aussi un code INSEE seul (ancien appel). */
+export function trajetDepuis(dep: Depart | string, lat: number | null | undefined, lon: number | null | undefined): Trajet {
   if (lat == null || lon == null) return null;
-  const c = communeDe(code);
-  const i = colonne.get(c.code);
+  const d = typeof dep === 'string' ? departDeCommune(communeDe(dep)) : dep;
+  const i = colonne.get(d.code);
   const v = i == null ? undefined : M.lieux[cleLieu(lat, lon)]?.[i];
   if (v != null) return { min: v, estime: false };
-  return { min: tempsEstime(distanceKm(c, { lat, lon }), 'voiture'), estime: true };
+  return { min: tempsEstime(distanceKm(d, { lat, lon }), 'voiture'), estime: true };
 }
 
 /** « La Seyne » pour « La Seyne-sur-Mer » dans une phrase courte : le nom entier reste dans les réglages. */

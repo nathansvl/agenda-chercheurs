@@ -30,7 +30,11 @@ ok(r.code === 200 && r.corps.includes('Le Lavandou'), 'Var, /reglages : commune 
 r = await get(VAR, '/var/mail', PROFIL);
 ok(r.code === 200 && r.corps.includes('<table') && r.corps.includes('Lavandou'), 'Var, /var/mail : rendu HTML (aucun envoi)');
 
-for (const chemin of ['/var', '/var/bienvenue', '/var/reglages', '/var/mail']) {
+r = await get(VAR, '/var/interets?q=jazz');
+ok(r.code === 200 && JSON.parse(r.corps).propositions.some(p => p.code === 'musique.jazz'), 'Var, /var/interets : autocomplétion des centres d\'intérêt');
+r = await get(VAR, '/var/lieux?q=collob');
+ok(r.code === 200 && JSON.parse(r.corps).lieux.some(l => l.nom === 'Collobrières'), 'Var, /var/lieux : suggestions de lieux');
+for (const chemin of ['/var', '/var/bienvenue', '/var/reglages', '/var/mail', '/var/interets?q=jazz', '/var/lieux?q=hy']) {
   r = await get(CH, chemin, PROFIL);
   ok(r.code === 404, `chercheurs, ${chemin} : 404 (${r.code})`);
 }
