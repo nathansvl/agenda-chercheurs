@@ -40,8 +40,11 @@ const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
       : <>Programme général, du plus proche au plus loin. <a class="lien-var" href="/reglages#interets">Dites ce qui vous plaît</a> pour le ranger à votre goût.</>}</p>
     <div class="ag-filtres" role="group" aria-label="Affiner les sorties">
       {p.enfants === true && <button class="bouton-var" type="button" aria-pressed={String(p.seulEnfants)} data-filtre="seulEnfants">Seulement pour les enfants</button>}
-      <button class="bouton-var" type="button" aria-pressed={String(p.gratuit)} data-filtre="gratuit">Gratuit</button>
+      <button class="bouton-var" type="button" aria-pressed={String(p.gratuit)} data-filtre="gratuit" aria-describedby="note-gratuit">Gratuit</button>
     </div>
+    {/* 09/12/2026 (tests par personas) : « Gratuit » veut dire gratuit selon la source ; une sortie sans prix connu n'est
+        ni gratuite ni payante, elle est seulement mise de côté par le filtre. */}
+    <p class="ag-note" id="note-gratuit" data-note-gratuit hidden={!p.gratuit}>Gratuit selon l'organisateur. Les sorties sans prix connu sont mises de côté, sans être forcément payantes.</p>
   </header>
 
   <main class="ag-corps" style={semaineDabord ? 'display:flex;flex-direction:column' : undefined}>
@@ -127,10 +130,11 @@ const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
     document.querySelectorAll('[data-filtre]').forEach((bt) => bt.addEventListener('click', () => {
       const f = bt.dataset.filtre; etat[f] = !etat[f];
       bt.setAttribute('aria-pressed', String(etat[f])); appliquer(); garder();
+      const note = document.querySelector('[data-note-gratuit]'); if (note) note.hidden = !etat.gratuit;
     }));
     document.querySelectorAll('[data-plus]').forEach((bt) => bt.addEventListener('click', () => {
       const b = bt.closest('.bloc'); ouverts.add(b); appliquer();
-      const suivante = [...b.querySelectorAll('.sortie:not([hidden]) a')][Math.min(b.classList.contains('petit') ? 4 : 6, 9999)];
+      const suivante = [...b.querySelectorAll('.sortie:not([hidden]) .s-deplier')][Math.min(b.classList.contains('petit') ? 4 : 6, 9999)];
       if (suivante) suivante.focus();
     }));
     // Bande de jours : un seul jour affiché ; le lien garde son ancre pour marcher sans script.
@@ -154,6 +158,7 @@ const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
     .ag-tri .lien-var { min-height: 44px; }
     .ag-filtres { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-3); align-items: stretch; }
     .ag-filtres > .bouton-var { padding-inline: 16px; }
+    .ag-note { margin-top: var(--e-2); font-size: 1rem; color: var(--doux); max-width: 46em; }
     .ag-corps { width: min(1120px, 100%); margin: 0 auto; padding: 0 var(--e-4); }
     .ag-we { display: grid; gap: var(--e-6); }
     .ag-jour > h2, .ag-jour > h3 { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--e-4); padding-bottom: var(--e-2); border-bottom: 4px solid var(--soleil); }
@@ -168,8 +173,6 @@ const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
     .s-quand { font-weight: 700; color: var(--corail); font-size: 1.125rem; }
     .s-quand::first-letter { text-transform: uppercase; }
     .s-titre { font-size: 1.375rem; line-height: 1.25; font-weight: 700; }
-    .s-titre a { display: block; padding: 10px 0; margin: -6px 0; text-decoration: none; }
-    .s-titre a:hover { text-decoration: underline; }
     .s-ou { display: flex; flex-wrap: wrap; column-gap: 1.25em; font-weight: 600; }
     .s-trajet { color: var(--mer); font-weight: 600; }
     .s-marques { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-1); }

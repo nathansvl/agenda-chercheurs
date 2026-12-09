@@ -1,27 +1,69 @@
 ---
-// Une sortie du Var (V4 ; / et /essais/var-*). Les mêmes informations partout, dans le même ordre : quand, titre, pourquoi
-// elle est en tête (« Pour vous : jazz manouche », retours R2, 09/12/2026), où et à combien de minutes du lieu de départ,
-// pour qui et combien, puis la source (producteur et date de la fiche, Licence Ouverte). Les attributs data-* servent aux
-// filtres du navigateur.
-import { type SortieVue, quandDit, prixDit, sourceDit, trajetLong } from '../../lib/var-sorties';
+// Une sortie du Var (V4 ; / et /essais/var-*). Les mêmes informations partout, dans le même ordre : quand (avec l'heure dès
+// qu'elle est connue), titre, pourquoi elle est en tête (« Pour vous : jazz manouche », retours R2, 09/12/2026), où et à
+// combien de minutes du lieu de départ, marques, puis la source (producteur et date de la fiche, Licence Ouverte).
+// 09/12/2026 (tests par personas, 7 sur 7) : toucher le titre DÉPLIE la fiche sur place, comme chez les chercheurs (choix F1
+// du 30/11), au lieu d'ouvrir le site de la source dans le même onglet. La fiche dépliée donne la ligne pratique (heure si elle n'est pas déjà en tête,
+// lieu précis avec adresse, prix ou « Gratuit », réservation ; une information inconnue est absente, jamais « non
+// communiqué »), le résumé de la source, les centres d'intérêt, puis le bouton « Page de l'événement » (nouvel onglet ;
+// « Horaires et tarifs sur la page de l'événement » quand la ligne pratique est incomplète), « Réserver » et le téléphone.
+// Sans JavaScript, le volet reste ouvert (il n'est caché que par le script) : rien n'est perdu.
+// Les attributs data-* servent aux filtres du navigateur.
+import { type SortieVue, quandDit, sourceDit, trajetLong, pratique, lienPageDit } from '../../lib/var-sorties';
 import type { Depart } from '../../lib/var-trajets';
+import { picto } from '../../lib/pictos';
 interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[] }
 const { s, jour, sansQuand = false, titreNiveau = 'h3', commune, pourquoi = [] } = Astro.props;
 const Titre = titreNiveau;
-const quand = sansQuand ? (s.heure || (s.continu ? quandDit(s) : '')) : quandDit(s, jour);
-const prix = prixDit(s);
+let quand = sansQuand ? (s.heure || (s.continu ? quandDit(s) : '')) : quandDit(s, jour);
+// L'heure sur la carte repliée dès qu'elle est connue (« du 12 au 20 déc., 14 h ») : on choisit une sortie selon l'heure.
+if (s.heure && !quand.includes(s.heure)) quand = quand ? `${quand}, ${s.heure}` : s.heure;
 const trajet = trajetLong(s, commune);
+// L'heure est déjà sur la carte repliée : le volet ne la répète pas.
+// Le téléphone devient un lien « Appeler » sous le résumé : la ligne dit seulement « Sur réservation ».
+const infos = pratique(s, { heure: !quand.includes(s.heure), tel: false });
+const resa = s.reservation;
+const tel = resa?.tel ?? '';
+const volet = `v-${crypto.randomUUID().slice(0, 8)}`;
 ---
 <article class="sortie" data-fam={s.familles.join(' ')} data-enfants={s.enfants ? '1' : '0'} data-gratuit={s.gratuit === true ? '1' : '0'}
   data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment} data-pertinent={pourquoi.length ? '1' : '0'}>
   {quand && <p class="s-quand">{quand}</p>}
-  <Titre class="s-titre"><a href={s.lien} rel="noopener">{s.titre}</a></Titre>
+  <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}><span class="s-titre-texte">{s.titre}</span><span class="s-signe" aria-hidden="true"></span></button></Titre>
   {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).join(', ')}</p>}
   <p class="s-ou">{s.ville || s.lieu}{trajet && <span class="s-trajet">{trajet}</span>}</p>
-  {(s.enfants || prix || s.familleNom) && <p class="s-marques">
+  {(s.enfants || s.gratuit === true || s.familleNom) && <p class="s-marques">
     {s.enfants && <span class="marque enfants">Avec les enfants</span>}
-    {prix && <span class={`marque ${s.gratuit === true ? 'gratuit' : 'famille'}`}>{prix}</span>}
+    {s.gratuit === true && <span class="marque gratuit">Gratuit</span>}
     {s.familleNom && <span class="marque famille">{s.typeNom}</span>}
   </p>}
+  <div class="s-volet" id={volet} data-volet>
+    {infos.length > 0 && <ul class="s-pratique" aria-label="En pratique">{infos.map(t => <li>{t}</li>)}</ul>}
+    {s.resume && <p class="s-resume">{s.resume}</p>}
+    {s.themesNoms.length > 0 && <ul class="s-themes" aria-label="Centres d'intérêt">{s.themesNoms.map(t => <li>{t}</li>)}</ul>}
+    <p class="s-liens">
+      <a class="bouton-var s-page" href={s.lien} target="_blank" rel="noopener">{lienPageDit(s)}<Fragment set:html={picto('externe', 's-ico')} /><span class="sr"> (nouvel onglet)</span></a>
+      {resa?.lien && resa.lien !== s.lien && <a class="lien-var" href={resa.lien} target="_blank" rel="noopener">{resa.etat === 'reservation' ? 'Réserver' : 'Billetterie'}<span class="sr"> (nouvel onglet)</span></a>}
+      {tel && <a class="lien-var" href={`tel:${tel.replace(/\s/g, '')}`}>Appeler le {tel}</a>}
+    </p>
+  </div>
   <p class="s-source">{sourceDit(s)}</p>
 </article>
+<script>
+  // Dépliage sur place (09/12/2026). Les volets sont fermés par le script : sans lui, ils restent lisibles.
+  const fermer = (racine: ParentNode) => racine.querySelectorAll<HTMLButtonElement>('.s-deplier[aria-expanded="true"]').forEach(b => {
+    if (b.dataset.pret) return;
+    b.dataset.pret = '1';
+    b.setAttribute('aria-expanded', 'false');
+    document.getElementById(b.getAttribute('aria-controls') ?? '')?.setAttribute('hidden', '');
+  });
+  fermer(document);
+  document.addEventListener('click', (ev) => {
+    const b = (ev.target as Element | null)?.closest?.('.s-deplier') as HTMLButtonElement | null;
+    if (!b) return;
+    const ouvert = b.getAttribute('aria-expanded') === 'true';
+    b.setAttribute('aria-expanded', String(!ouvert));
+    const v = document.getElementById(b.getAttribute('aria-controls') ?? '');
+    if (v) v.toggleAttribute('hidden', ouvert);
+  });
+</script>
