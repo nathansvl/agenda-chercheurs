@@ -107,23 +107,23 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
   </main>
   <style is:global>
     .rg-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
-    .rg-corps h1 { font-size: clamp(2.25rem, 8vw, 3rem); line-height: 1.05; }
-    .rg-ok { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); background: var(--pin-clair); box-shadow: inset 4px 0 0 var(--pin); display: flex; flex-wrap: wrap; column-gap: var(--e-4); align-items: center; }
+    .rg-corps h1 { font: 700 clamp(2.75rem, 9vw, 5rem)/.95 var(--sans); letter-spacing: -.04em; padding-bottom: var(--e-3); border-bottom: 8px solid var(--encre); }
+    .rg-ok { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); border: 2px solid var(--encre); font-weight: 600; display: flex; flex-wrap: wrap; column-gap: var(--e-4); align-items: center; }
     .rg-form { margin-top: var(--e-4); }
-    .rg-form fieldset { border: 0; margin: 0; padding: var(--e-5) 0; border-top: 1px solid var(--filet-fort); min-width: 0; }
-    .rg-form legend { font-weight: 700; font-size: 1.5rem; line-height: 1.2; padding: 0 0 var(--e-3); float: left; width: 100%; margin: 0; }
+    .rg-form fieldset { border: 0; margin: 0; padding: var(--e-5) 0 var(--e-6); border-top: 2px solid var(--encre); min-width: 0; }
+    .rg-form legend { font-weight: 700; font-size: 1.75rem; line-height: 1.15; letter-spacing: -.02em; padding: 0 0 var(--e-3); float: left; width: 100%; margin: 0; }
     .rg-form legend + * { clear: both; }
-    .rg-aide { color: var(--doux); margin-top: var(--e-2); clear: both; }
+    .rg-aide { color: var(--gris); margin-top: var(--e-2); clear: both; }
     .rg-form legend + .rg-aide { margin: calc(var(--e-1) - var(--e-3)) 0 var(--e-4); }
     .rg-label { display: block; font-weight: 600; margin-bottom: var(--e-2); clear: both; }
-    .rg-erreur { margin-top: var(--e-2); color: var(--corail); font-weight: 600; }
+    .rg-erreur { margin-top: var(--e-2); color: var(--erreur); font-weight: 600; }
     .rg-boutons { clear: both; display: flex; flex-wrap: wrap; gap: var(--e-2); }
     .rg-bouton { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 16px;
-      font: 600 1.125rem/1.2 var(--sans); border: 2px solid var(--encre); background: var(--carte); cursor: pointer; text-align: center; }
+      font: 600 1.125rem/1.2 var(--sans); border: 2px solid var(--encre); background: var(--papier); cursor: pointer; text-align: center; }
     .rg-bouton input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-    .rg-bouton:hover { background: var(--soleil-clair); }
+    .rg-bouton:hover { text-decoration: underline; text-underline-offset: 4px; }
     .rg-bouton:has(input:checked) { background: var(--encre); color: var(--papier); }
-    .rg-bouton:has(input:focus-visible) { outline: 3px solid var(--mer); outline-offset: 2px; z-index: 1; }
+    .rg-bouton:has(input:focus-visible) { outline: 3px solid var(--encre); outline-offset: 2px; z-index: 1; }
     .rg-ages-t { margin-top: var(--e-4); }
     .rg-boutons.segments, .rg-boutons.jours { display: grid; gap: 2px; padding: 0; margin-top: 0; width: 100%; box-sizing: border-box; background: var(--encre); border: 2px solid var(--encre); }
     .rg-boutons.segments .rg-bouton, .rg-boutons.jours .rg-bouton { border: 0; }
@@ -132,10 +132,11 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
     .rg-boutons.jours .rg-bouton:last-child { grid-column: span 2; }
     @media (min-width: 560px) { .rg-boutons.jours { grid-template-columns: repeat(7, 1fr); } .rg-boutons.jours .rg-bouton:last-child { grid-column: auto; } }
     .rg-boutons.segments .rg-bouton, .rg-boutons.jours .rg-bouton { padding-inline: 0; }
-        .rg-envoi { padding: var(--e-5) 0 0; border-top: 2px solid var(--encre); }
+    .rg-envoi { padding: var(--e-5) 0 0; border-top: 2px solid var(--encre); }
     .rg-envoi .bouton-var { width: 100%; min-height: 56px; font-size: 1.1875rem; }
     .rg-mail { margin-top: var(--e-7); }
-    .rg-mail h2 { font-size: 1.5rem; margin-bottom: var(--e-2); }
+    .rg-mail h2 { font: 700 clamp(2rem, 6vw, 3rem)/1 var(--sans); letter-spacing: -.03em; padding-bottom: var(--e-3); border-bottom: 8px solid var(--encre); margin-bottom: var(--e-4); }
+    .rg-mail .ij { margin-top: var(--e-4); }
     .rg-refaire { margin-top: var(--e-4); }
     @media (min-width: 700px) { .rg-corps { padding-top: var(--e-7); } .rg-envoi .bouton-var { width: auto; padding-inline: var(--e-7); } }
   </style>

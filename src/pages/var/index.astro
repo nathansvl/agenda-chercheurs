@@ -14,10 +14,14 @@
 //   - en-tête réduit : départ changeable sur place (formulaire replié, le reste du profil est gardé), intérêts en
 //     pastilles de filtre d'un toucher au lieu d'une phrase de cinq lignes, raccourcis vers le week-end suivant ;
 //   - couverture dite honnêtement quand peu de sorties sont à moins d'une heure du départ.
+// Direction V1 « L'affiche du week-end » (choix de Nathan, 09/12/2026) : chaque jour est une affiche (très grand chiffre,
+// nom du jour, mois et nombre de sorties, filet de 8 px), les sorties en lignes (CarteSortie) ; filtres en liens soulignés,
+// Gratuit en bouton carré ; bouton « Du plus près au plus loin » (repris de V6) qui range chaque jour par temps de route
+// sans toucher au tri par défaut (pertinence puis proximité). Plus de filet jaune ni de flèche dans la bande (D9).
 import CoqueVar from '../../components/var/CoqueVar.astro';
 import CarteSortie from '../../components/var/CarteSortie.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
-import { sortiesVar, duJour, weekEnd, ajouter, nomJour, dateCourte, jourSemaine, type SortieVue } from '../../lib/var-sorties';
+import { sortiesVar, duJour, weekEnd, ajouter, nomJour, dateCourte, dateLongue, jourSemaine, type SortieVue } from '../../lib/var-sorties';
 import { lireProfil, aUnProfil, ecrireProfil, departDuTexte, departsProches } from '../../lib/var-profil';
 import { classer, aDesInterets, loin, PLAFOND_TRAJET } from '../../lib/var-pertinence';
 import { NOEUD } from '../../lib/var-themes';
@@ -75,55 +79,64 @@ const filtres = [
 ];
 const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
 const jourLong = (j: string) => `${nomJour(j)} ${dateCourte(j)}`;
+// Affiche du jour (V1) : le mois en toutes lettres sous le nom du jour (« décembre, 78 sorties »).
+const mois = (j: string) => dateLongue(j).split(' ').pop()!;
 // Mail du jeudi (09/12/2026) : proposé en tête juste après le premier passage (?bienvenue=1), sinon après le week-end.
 const idAbo = lireCookie(Astro.cookies.get(COOKIE_ABO)?.value);
 const gererAbo = idAbo ? lienGerer('', idAbo) : null;
 const apresAccueil = Astro.url.searchParams.has('bienvenue');
 ---
 <CoqueVar titre="Aux aguets Var, les sorties autour de chez vous" classe="ag" genereLe={genereLe} page="agenda">
-  <header class="ag-tete">
-    <h1>Ce week-end <span class="ag-dates">samedi {Number(sam.slice(8))} et dimanche {dateCourte(dim)}</span></h1>
+  <header class="ag-tete cadre-var">
+    <h1>Ce week-end</h1>
     <details class="ag-depart" open={!!erreurDepart || undefined}>
-      <summary><span>Depuis <strong>{D}</strong></span> <span class="lien-var" aria-hidden="true">changer</span><span class="visuellement-cache">, changer de lieu de départ</span></summary>
+      <summary><span>Depuis <strong>{D}</strong>, à moins d'une heure de route d'abord.</span> <span class="lien-var" aria-hidden="true">Changer</span><span class="visuellement-cache">, changer de lieu de départ</span></summary>
       <form method="post" action="/var/" class="ag-depart-form">
         <ChampLieu valeur={departTape} erreur={erreurDepart} proches={prochesDepart} id="depart-accueil" label="Nouveau lieu de départ" aide="Une ville, un village ou un lieu-dit du Var. Vos centres d'intérêt et vos réglages sont gardés." />
         <button class="bouton-var plein" type="submit">Partir d'ici</button>
       </form>
     </details>
     {faible && <p class="ag-couverture" role="note">Peu de sorties près {depuisNom(p.depart.nom)} ce week-end : nous couvrons surtout le littoral autour d'Hyères et de Toulon pour l'instant. Les plus proches de vous viennent d'abord, celles à plus d'une heure de route ensuite.</p>}
+    {/* Filtres (V1) : Gratuit et Pour les enfants en boutons carrés, les centres d'intérêt en liens soulignés ; un filtre
+        enfoncé se remplit d'encre. « Du plus près au plus loin » (repris de V6) range chaque jour par temps de route ;
+        un second toucher rend l'ordre habituel (pertinence puis proximité). */}
+    <div class="ag-filtres" role="group" aria-label="Filtrer et ranger les sorties">
+      <button class="bouton-var filtre" type="button" aria-pressed={String(p.gratuit)} data-filtre="gratuit" aria-describedby="note-gratuit">Gratuit</button>
+      {p.enfants === true && <button class="bouton-var filtre" type="button" aria-pressed={String(p.seulEnfants)} data-filtre="seulEnfants">Pour les enfants</button>}
+      {filtres.map(f => <button class="lien-var filtre-lien" type="button" aria-pressed="false" data-interet={f.cle}>{f.nom}</button>)}
+      <a class="lien-var" href="/reglages#interets">{trie ? 'Modifier mes intérêts' : 'Dire ce qui me plaît'}</a>
+      <button class="lien-var filtre-lien" type="button" aria-pressed="false" data-proche>Du plus près au plus loin</button>
+    </div>
+    {/* 09/12/2026 (tests par personas) : « Gratuit » veut dire gratuit selon la source ; une sortie sans prix connu n'est
+        ni gratuite ni payante, elle est seulement mise de côté par le filtre. */}
+    <p class="ag-note" id="note-gratuit" data-note-gratuit hidden={!p.gratuit}>Gratuit selon l'organisateur. Les sorties sans prix connu sont mises de côté, sans être forcément payantes.</p>
     <nav class="ag-raccourcis" aria-label="Aller à">
       <a class="lien-var" href={`#jour-${samSuivant}`} data-aller={samSuivant}>Week-end suivant</a>
       <a class="lien-var" href="#semaine">Autres jours</a>
       {enCeMoment.length > 0 && <a class="lien-var" href="#continu">En ce moment</a>}
     </nav>
-    <div class="ag-filtres" role="group" aria-label="Filtrer les sorties">
-      {filtres.map(f => <button class="bouton-var filtre" type="button" aria-pressed="false" data-interet={f.cle}>{f.nom}</button>)}
-      {p.enfants === true && <button class="bouton-var filtre" type="button" aria-pressed={String(p.seulEnfants)} data-filtre="seulEnfants">Pour les enfants</button>}
-      <button class="bouton-var filtre" type="button" aria-pressed={String(p.gratuit)} data-filtre="gratuit" aria-describedby="note-gratuit">Gratuit</button>
-      <a class="lien-var ag-modifier" href="/reglages#interets">{trie ? 'Modifier mes intérêts' : 'Dire ce qui me plaît'}</a>
-    </div>
-    {/* 09/12/2026 (tests par personas) : « Gratuit » veut dire gratuit selon la source ; une sortie sans prix connu n'est
-        ni gratuite ni payante, elle est seulement mise de côté par le filtre. */}
-    <p class="ag-note" id="note-gratuit" data-note-gratuit hidden={!p.gratuit}>Gratuit selon l'organisateur. Les sorties sans prix connu sont mises de côté, sans être forcément payantes.</p>
     {apresAccueil && !gererAbo && <InscriptionJeudi titre="C'est prêt. Recevoir ce programme chaque jeudi ?" id="ij-accueil" />}
   </header>
 
-  <main class="ag-corps">
+  <main class="ag-corps cadre-var">
     <div class="ag-we">
       {weJours.map(({ j, l }) => (
-        <section class="ag-jour bloc" aria-labelledby={`we-${j}`} data-bloc-jour={j} id={`we-${j}`}>
-          <h2 id={`we-t-${j}`} class="ag-nom">{nomJour(j)} {dateCourte(j)} <span class="ag-compte"><span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h2>
+        <section class="ag-jour bloc" aria-labelledby={`we-t-${j}`} data-bloc-jour={j} id={`we-${j}`}>
+          <header class="affiche-jour">
+            <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
+            <h2 id={`we-t-${j}`} class="jour-nom">{nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{mois(j)}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h2>
+          </header>
           <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand commune={p.depart} pourquoi={s.score.pourquoi}
-            quand={deuxJours.has(s.id) ? `Samedi et dimanche${s.heure ? ', ' + s.heure : ''}` : undefined} />)}</div>
+            quand={deuxJours.has(s.id) ? 'Samedi et dimanche' : undefined} />)}</div>
           <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
-          <button class="bouton-var ag-plus" type="button" data-plus hidden>Voir les autres</button>
+          <button class="bouton-var ag-plus" type="button" data-plus data-de={`du ${nomJour(j)}`} hidden>Voir les autres</button>
         </section>
       ))}
     </div>
     {!apresAccueil && <InscriptionJeudi abonne={gererAbo} />}
 
-    {enCeMoment.length > 0 && <section class="ag-continu" aria-labelledby="continu" id="continu">
-      <h2 id="continu-t">En ce moment</h2>
+    {enCeMoment.length > 0 && <section class="ag-continu" aria-labelledby="continu-t" id="continu">
+      <h2 id="continu-t" class="ag-titre">En ce moment</h2>
       <p class="ag-chapeau">Marchés de Noël, expositions, patinoires : ouverts plusieurs jours, à aller voir quand vous voulez.</p>
       <div class="ag-jour bloc petit"><div class="ag-liste">{enCeMoment.map(s => <CarteSortie s={s} titreNiveau="h3" commune={p.depart} pourquoi={s.score.pourquoi} />)}</div>
         <p class="ag-vide" data-vide hidden>Rien avec ces filtres.</p>
@@ -131,25 +144,28 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     </section>}
 
     <section class="ag-semaine" aria-labelledby="semaine-t" id="semaine">
-      <h2 id="semaine-t">Les autres jours</h2>
+      <h2 id="semaine-t" class="ag-titre">Les autres jours</h2>
       <nav class="ag-bande" aria-label="Choisir un jour">
         <ol>
           {parJour.map(({ j, we, l }) => (
-            <li><a href={we ? `#we-${j}` : `#jour-${j}`} class:list={['ag-j', { we: [0, 6].includes(jourSemaine(j)) }]} data-jour={we ? undefined : j} data-haut={we ? '1' : undefined}
-              aria-current={j === premier ? 'true' : undefined} aria-label={`${j === jour ? "Aujourd'hui, " : ''}${jourLong(j)}${we ? ', voir en haut de la page' : ''}`}>
+            <li><a href={we ? `#we-${j}` : `#jour-${j}`} class="ag-j" data-jour={we ? undefined : j} data-haut={we ? '1' : undefined}
+              aria-current={j === premier ? 'true' : undefined} aria-label={`${j === jour ? "Aujourd'hui, " : ''}${jourLong(j)}${we ? ', ce week-end, en haut de la page' : ''}`}>
               <span class="ag-jn">{j === jour ? 'auj.' : nomJour(j).slice(0, 3) + '.'}</span>
               <span class="ag-jc">{Number(j.slice(8))}</span>
-              <span class="ag-jx" data-n-jour>{we ? '↑' : l.length}</span>
+              <span class="ag-jx" data-n-jour={we ? undefined : ''} data-n-we={we ? j : undefined}>{we ? (j === sam ? samL.length : dimL.length) : l.length}</span>
             </a></li>
           ))}
         </ol>
       </nav>
       {parJour.filter(x => !x.we).map(({ j, l }) => (
         <section id={`jour-${j}`} class="ag-jour ag-du-jour bloc" data-jour={j} hidden={j !== premier} aria-labelledby={`t-${j}`}>
-          <h3 id={`t-${j}`} class="ag-nom">{j === jour ? "aujourd'hui" : nomJour(j)} {dateCourte(j)}{j === samSuivant || j === ajouter(samSuivant, 1) ? ', week-end suivant' : ''} <span class="ag-compte"><span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h3>
+          <header class="affiche-jour petite">
+            <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
+            <h3 id={`t-${j}`} class="jour-nom">{j === jour ? "Aujourd'hui" : nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{j === jour ? `${nomJour(j)} ${Number(j.slice(8))} ${mois(j)}` : mois(j)}{j === samSuivant || j === ajouter(samSuivant, 1) ? ', week-end suivant' : ''}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h3>
+          </header>
           <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" commune={p.depart} pourquoi={s.score.pourquoi} />)}</div>
           <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
-          <button class="bouton-var ag-plus" type="button" data-plus hidden>Voir les autres</button>
+          <button class="bouton-var ag-plus" type="button" data-plus data-de={j === jour ? "d'aujourd'hui" : `du ${nomJour(j)}`} hidden>Voir les autres</button>
         </section>
       ))}
     </section>
@@ -159,8 +175,8 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
   <script src="/var-choix.js" defer is:inline></script>
   <script is:inline define:vars={{ profilClient }}>
     // Filtres d'un toucher. Gratuit et Pour les enfants partent du profil et y restent (cookie aa_var) ; le filtre par
-    // intérêt ne vaut que pour la page.
-    const etat = { seulEnfants: profilClient.seulEnfants, gratuit: profilClient.gratuit, interet: '' };
+    // intérêt et le rangement par temps de route ne valent que pour la page.
+    const etat = { seulEnfants: profilClient.seulEnfants, gratuit: profilClient.gratuit, interet: '', proche: false };
     const ouverts = new WeakSet();
     const garder = () => {
       try {
@@ -179,6 +195,14 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       return simple(c.textContent).includes(simple(v));
     };
     const passe = (c) => (!etat.seulEnfants || c.dataset.enfants === '1') && (!etat.gratuit || c.dataset.gratuit === '1') && passeInteret(c);
+    // Ordre d'origine (pertinence puis proximité, calculé par le serveur), pour revenir du rangement par temps de route.
+    document.querySelectorAll('.ag-liste').forEach((l) => [...l.children].forEach((c, i) => { c.dataset.rang = String(i); }));
+    const minutes = (c) => (c.dataset.trajet === '' ? 1e6 : Number(c.dataset.trajet));
+    const ranger = () => document.querySelectorAll('.ag-liste').forEach((l) => {
+      const cartes = [...l.children];
+      cartes.sort((a, b) => (etat.proche ? minutes(a) - minutes(b) : 0) || Number(a.dataset.rang) - Number(b.dataset.rang));
+      cartes.forEach((c) => l.appendChild(c));
+    });
     function appliquer() {
       document.querySelectorAll('.bloc').forEach((b) => {
         const cartes = [...b.querySelectorAll('.sortie')];
@@ -191,11 +215,14 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         const vide = b.querySelector('[data-vide]'); if (vide) vide.hidden = bonnes.length > 0;
         const plus = b.querySelector('[data-plus]');
         const reste = bonnes.length - Math.min(limite, bonnes.length);
-        if (plus) { plus.hidden = reste <= 0; plus.textContent = reste === 1 ? 'Voir l’autre sortie' : 'Voir les ' + reste + ' autres'; }
-        if (b.dataset.jour) {
-          const a = document.querySelector('.ag-j[data-jour="' + b.dataset.jour + '"] [data-n-jour]');
-          if (a) a.textContent = String(bonnes.length);
+        if (plus) {
+          const de = plus.dataset.de ? ' ' + plus.dataset.de : '';
+          plus.hidden = reste <= 0;
+          plus.textContent = reste === 1 ? 'Voir l’autre sortie' + de : 'Voir les ' + reste + ' autres sorties' + de;
         }
+        const a = b.dataset.jour ? document.querySelector('.ag-j[data-jour="' + b.dataset.jour + '"] [data-n-jour]')
+          : b.dataset.blocJour ? document.querySelector('[data-n-we="' + b.dataset.blocJour + '"]') : null;
+        if (a) a.textContent = String(bonnes.length);
       });
     }
     document.querySelectorAll('[data-filtre]').forEach((bt) => bt.addEventListener('click', () => {
@@ -207,6 +234,9 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       etat.interet = etat.interet === bt.dataset.interet ? '' : bt.dataset.interet;
       document.querySelectorAll('[data-interet]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.interet === etat.interet)));
       appliquer();
+    }));
+    document.querySelectorAll('[data-proche]').forEach((bt) => bt.addEventListener('click', () => {
+      etat.proche = !etat.proche; bt.setAttribute('aria-pressed', String(etat.proche)); ranger(); appliquer();
     }));
     document.querySelectorAll('[data-plus]').forEach((bt) => bt.addEventListener('click', () => {
       const b = bt.closest('.bloc'); ouverts.add(b); appliquer();
@@ -232,63 +262,47 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     appliquer();
   </script>
   <style is:global>
-    .ag-tete { width: min(1120px, 100%); margin: 0 auto; padding: var(--e-4) var(--e-4) var(--e-3); }
-    .ag-tete h1 { font-size: clamp(2rem, 8vw, 3.5rem); line-height: 1.02; font-weight: 700; }
-    .ag-dates { display: block; margin-top: var(--e-1); font-size: 1.25rem; line-height: 1.3; font-weight: 600; color: var(--doux); letter-spacing: 0; }
-    .ag-depart { margin-top: var(--e-1); font-size: 1.125rem; }
-    .ag-depart > summary { list-style: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 1em; cursor: pointer; min-height: 48px; }
+    .ag-tete { display: grid; gap: var(--e-5); padding: var(--e-6) 0; }
+    .ag-tete h1 { margin-bottom: calc(var(--e-4) - var(--e-5)); font: 700 clamp(2.75rem, 9vw, 6rem)/.95 var(--sans); letter-spacing: -.04em; }
+    .ag-depart { font-size: 1.25rem; }
+    .ag-depart > summary { list-style: none; display: block; cursor: pointer; min-height: 44px; }
     .ag-depart > summary::-webkit-details-marker { display: none; }
+    .ag-depart > summary .lien-var { display: inline; min-height: 0; font-size: inherit; font-weight: 700; }
     .ag-depart[open] > summary .lien-var { visibility: hidden; }
-    .ag-depart-form { display: grid; gap: var(--e-3); max-width: 34em; padding: var(--e-3) 0 var(--e-4); }
+    .ag-depart-form { display: grid; gap: var(--e-3); max-width: 34em; padding: var(--e-3) 0 var(--e-2); font-size: 1.125rem; }
     .ag-depart-form .bouton-var { justify-self: start; }
-    .visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .ag-couverture { margin-top: var(--e-2); padding: var(--e-3) var(--e-4); background: var(--soleil-clair); font-weight: 600; max-width: 46em; }
-    .ag-raccourcis { display: flex; flex-wrap: wrap; column-gap: 1em; }
-    .ag-filtres { display: flex; gap: var(--e-2); margin-top: var(--e-2); align-items: center; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-    .ag-filtres > .bouton-var { padding-inline: 14px; white-space: nowrap; flex: none; }
-    .ag-filtres .ag-modifier { white-space: nowrap; flex: none; margin-left: var(--e-2); }
-    .ag-note { margin-top: var(--e-2); font-size: 1rem; color: var(--doux); max-width: 46em; }
-    .ag-corps { width: min(1120px, 100%); margin: 0 auto; padding: 0 var(--e-4); }
-    .ag-we { display: grid; gap: var(--e-6); }
+    .ag-couverture { font-weight: 600; max-width: 46em; }
+    .ag-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-5); }
+    @media (max-width: 599px) { .ag-tete { gap: var(--e-4); padding-top: var(--e-5); } .ag-tete h1 { margin-bottom: 0; } }
+    .filtre-lien[aria-pressed="true"] { padding: 0 var(--e-3); background: var(--encre); color: var(--papier); text-decoration: none; }
+    .ag-note { font-size: 1rem; color: var(--gris); max-width: 46em; }
+    .ag-raccourcis { display: flex; flex-wrap: wrap; column-gap: var(--e-5); }
+    .ag-tete .ij { margin: 0; }
+    .ag-we { display: grid; gap: var(--e-7); }
     .ag-we > section { scroll-margin-top: var(--e-2); }
-    .ag-jour > h2, .ag-jour > h3 { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--e-4); padding-bottom: var(--e-2); border-bottom: 4px solid var(--soleil); }
-    .ag-jour > h2, .ag-jour > h3 { font-size: 2rem; }
-    .ag-nom::first-letter { text-transform: uppercase; }
-    .ag-compte { font-size: 1.125rem; font-weight: 600; color: var(--doux); }
     .ag-liste { display: grid; }
-    .ag-liste .sortie { padding: var(--e-3) 0; border-bottom: 1px solid var(--filet); display: grid; gap: var(--e-1); }
-    .ag-liste .sortie[hidden] { display: none; }
+    .ag-jour.bloc { padding-bottom: var(--e-4); }
     .ag-vide { padding: var(--e-4) 0; font-weight: 600; }
-    .s-quand { font-weight: 700; color: var(--corail); font-size: 1.125rem; }
-    .s-quand::first-letter { text-transform: uppercase; }
-    .s-titre { font-size: 1.375rem; line-height: 1.25; font-weight: 700; }
-    .s-ou { display: flex; flex-wrap: wrap; column-gap: 1.25em; font-weight: 600; }
-    .s-trajet { color: var(--mer); font-weight: 600; }
-    .s-marques { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-1); }
-    .s-source { margin-top: var(--e-1); }
-    .ag-plus { margin-top: var(--e-4); width: 100%; }
-    .ag-semaine, .ag-continu { margin-top: var(--e-7); scroll-margin-top: var(--e-2); }
-    .ag-semaine > h2, .ag-continu > h2 { font-size: 2rem; line-height: 1.1; }
-    .ag-chapeau { color: var(--doux); margin: var(--e-1) 0 var(--e-4); }
-    .ag-ordre { margin: var(--e-6) 0 0; color: var(--doux); max-width: 46em; }
-    .ag-bande { position: sticky; top: 0; z-index: 2; background: var(--papier); border-bottom: 2px solid var(--encre); margin-top: var(--e-3); }
+    .ag-plus { margin-top: var(--e-5); }
+    .ag-titre { font: 700 clamp(2rem, 6vw, 3rem)/1 var(--sans); letter-spacing: -.03em; }
+    .ag-semaine, .ag-continu { margin-top: var(--e-8); scroll-margin-top: var(--e-2); }
+    .ag-continu .ag-liste { border-top: 2px solid var(--encre); }
+    .ag-chapeau { color: var(--gris); margin: var(--e-2) 0 var(--e-4); }
+    .ag-ordre { margin: var(--e-7) 0 0; color: var(--gris); max-width: 46em; }
+    .ag-bande { position: sticky; top: 0; z-index: 2; background: var(--papier); border-bottom: 2px solid var(--encre); margin-top: var(--e-4); }
     .ag-bande ol { list-style: none; margin: 0; padding: var(--e-2) 0; display: flex; gap: var(--e-1); overflow-x: auto; scrollbar-width: none; }
-    .ag-j { display: grid; justify-items: center; min-width: 60px; min-height: 48px; padding: var(--e-2) var(--e-1); text-decoration: none; border: 2px solid transparent; }
-    .ag-jn { color: var(--doux); }
-    .ag-jc { font-size: 1.375rem; font-weight: 700; line-height: 1.1; }
-    .ag-jx { font-weight: 600; color: var(--mer); }
-    .ag-j.we { background: var(--soleil-clair); }
+    .ag-j { display: grid; justify-items: center; row-gap: var(--e-2); min-width: 60px; min-height: 48px; padding: var(--e-2) var(--e-1) var(--e-3); text-decoration: none; border: 2px solid transparent; }
+    .ag-jn { color: var(--gris); font-size: 1rem; }
+    .ag-jc { font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .ag-jx { font-size: 1rem; font-weight: 600; color: var(--gris); }
     .ag-j:hover { border-color: var(--encre); }
     .ag-j[aria-current="true"] { background: var(--encre); color: var(--papier); }
     .ag-j[aria-current="true"] .ag-jn, .ag-j[aria-current="true"] .ag-jx { color: var(--papier); }
-    .ag-du-jour { margin-top: var(--e-5); scroll-margin-top: 120px; }
+    .ag-du-jour { margin-top: var(--e-6); scroll-margin-top: 120px; }
     @media (min-width: 900px) {
-      .ag-tete { padding: var(--e-6) var(--e-6) var(--e-4); }
-      .ag-filtres { flex-wrap: wrap; overflow: visible; }
-      .ag-corps { padding: 0 var(--e-6); }
-      .ag-we { grid-template-columns: 1fr 1fr; gap: var(--e-7); }
-      .ag-plus { width: auto; }
-      .ag-du-jour .ag-liste, .ag-continu .ag-liste { grid-template-columns: 1fr 1fr; column-gap: var(--e-7); }
+      .ag-tete { padding-top: var(--e-7); }
+      .ag-we { grid-template-columns: 1fr 1fr; column-gap: var(--e-8); }
+      .ag-du-jour .ag-liste, .ag-continu .ag-liste { grid-template-columns: 1fr 1fr; column-gap: var(--e-8); }
     }
   </style>
 </CoqueVar>

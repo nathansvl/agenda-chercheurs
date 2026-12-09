@@ -24,13 +24,13 @@ const http = (u: string) => (/^https?:\/\//i.test(u) ? u : '');
 const FONT = `'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
 const ENCRE = '#151515', GRIS = '#5f5f5c', FILET = '#e2e2df';
 // Mode sombre : Apple Mail et Outlook pour Mac lisent la requête ; Gmail garde le clair.
-const CSS_SOMBRE = `@media (prefers-color-scheme:dark){.m-bg{background:#121212!important}.m-ink,.m-ink a{color:#f0f0ec!important}.m-gris,.m-gris a{color:#a9a9a4!important}.m-filet{border-color:#333331!important}.m-filet-fort{border-color:#f0f0ec!important}.m-btn{background:#f0f0ec!important}.m-btn a{color:#121212!important}.m-px{background:#f0f0ec!important}.m-pxw{background:#121212!important}.m-ico-j{display:none!important}.m-ico-n{display:inline-block!important}}`;
+export const CSS_SOMBRE = `@media (prefers-color-scheme:dark){.m-bg{background:#121212!important}.m-ink,.m-ink a{color:#f0f0ec!important}.m-gris,.m-gris a{color:#a9a9a4!important}.m-filet{border-color:#333331!important}.m-filet-fort{border-color:#f0f0ec!important}.m-btn{background:#f0f0ec!important}.m-btn a{color:#121212!important}.m-px{background:#f0f0ec!important}.m-pxw{background:#121212!important}.m-ico-j{display:none!important}.m-ico-n{display:inline-block!important}}`;
 
 // Logo « visage calme » du site (Logo.astro, cadrage/logo-calme.json), rangées 3 à 12 comme la viewBox du site,
 // en cellules de tableau pleines (aucune image à charger).
 const GRILLE = ['.#####....#####.', '................', '..###......###..', '.#####....#####.', '#ww####..#ww####', '#ww####..#ww####',
   '#######..#######', '####w##..####w##', '.#####....#####.', '..###......###..'];
-function logo(px: number) {
+export function logo(px: number) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">` + GRILLE.map(r => {
     let h = '<tr>'; let i = 0;
     while (i < r.length) {

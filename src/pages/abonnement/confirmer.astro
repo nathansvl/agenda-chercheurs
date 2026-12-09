@@ -44,9 +44,9 @@ const gerer = id ? lienGerer('', id) : null;
   </main>
   <style is:global>
     .ab-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
-    .ab-corps h1 { font-size: clamp(2.25rem, 8vw, 3rem); line-height: 1.05; }
+    .ab-corps h1 { font: 700 clamp(2.75rem, 9vw, 5rem)/.95 var(--sans); letter-spacing: -.04em; padding-bottom: var(--e-3); border-bottom: 8px solid var(--encre); text-wrap: balance; }
     .ab-form { margin-top: var(--e-4); display: grid; gap: var(--e-4); justify-items: start; }
-    .ab-fait { margin-top: var(--e-4); padding: var(--e-4); background: var(--pin-clair); box-shadow: inset 4px 0 0 var(--pin); display: grid; gap: var(--e-3); }
-    .ab-erreur { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); background: var(--corail-clair); box-shadow: inset 4px 0 0 var(--corail); font-weight: 600; }
+    .ab-fait { margin-top: var(--e-4); padding: var(--e-4); border: 2px solid var(--encre); display: grid; gap: var(--e-3); }
+    .ab-erreur { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); border: 2px solid var(--erreur); color: var(--erreur); font-weight: 600; }
   </style>
 </CoqueVar>

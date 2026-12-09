@@ -1,56 +1,65 @@
 ---
-// Une sortie du Var (V4 ; / et /essais/var-*). Les mêmes informations partout, dans le même ordre : quand (avec l'heure dès
-// qu'elle est connue), titre, pourquoi elle est en tête (« Pour vous : jazz manouche », retours R2, 09/12/2026), où et à
-// combien de minutes du lieu de départ, marques, puis la source (producteur et date de la fiche, Licence Ouverte).
-// 09/12/2026 (tests par personas, 7 sur 7) : toucher le titre DÉPLIE la fiche sur place, comme chez les chercheurs (choix F1
-// du 30/11), au lieu d'ouvrir le site de la source dans le même onglet. La fiche dépliée donne la ligne pratique (heure si elle n'est pas déjà en tête,
-// lieu précis avec adresse, prix ou « Gratuit », réservation ; une information inconnue est absente, jamais « non
-// communiqué »), le résumé de la source, les centres d'intérêt, puis le bouton « Page de l'événement » (nouvel onglet ;
-// « Horaires et tarifs sur la page de l'événement » quand la ligne pratique est incomplète), « Réserver » et le téléphone.
+// Une sortie du Var, en ligne d'affiche (direction V1, 09/12/2026 ; / et /essais/var-*). Repliée : l'heure en colonne,
+// puis le titre, pourquoi elle est en tête (« Pour vous : jazz manouche », retours R2), la ville, le temps de route depuis
+// le lieu de départ, l'étiquette du type en aplat de teinte DA6 et les marques (avec les enfants, gratuit).
+// Toucher la ligne DÉPLIE la fiche sur place (choix F1 du 30/11, tests par personas du 09/12) : fond surligneur, puis, dans
+// l'ordre de V5, le lieu précis (avec prix et réservation quand on les connaît ; jamais « non communiqué »), le résumé de
+// la source, les centres d'intérêt, UN bouton (« Réserver » quand la source donne une réservation, sinon la page de
+// l'événement, nouvel onglet), le téléphone s'il y en a un, et la source en petit (Licence Ouverte : producteur et date de
+// la fiche). La source n'est plus sur la ligne repliée (diagnostic D7), ni la flèche ↗ (D9), ni le carré « + » (D3).
 // Sans JavaScript, le volet reste ouvert (il n'est caché que par le script) : rien n'est perdu.
-// Les attributs data-* servent aux filtres du navigateur.
-import { type SortieVue, quandDit, sourceDit, trajetLong, pratique, lienPageDit } from '../../lib/var-sorties';
+// Les attributs data-* servent aux filtres et au rangement par temps de route du navigateur.
+import { type SortieVue, quandDit, sourceDit, trajetCourt, teinteType, pratique, lienPageDit, resumeSansPhrase } from '../../lib/var-sorties';
 import type { Depart } from '../../lib/var-trajets';
-import { picto } from '../../lib/pictos';
 interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[]; quand?: string }
 const { s, jour, sansQuand = false, titreNiveau = 'h3', commune, pourquoi = [], quand: quandImpose } = Astro.props;
 const Titre = titreNiveau;
-let quand = quandImpose ?? (sansQuand ? (s.heure || (s.continu ? quandDit(s) : '')) : quandDit(s, jour));
-// L'heure sur la carte repliée dès qu'elle est connue (« du 12 au 20 déc., 14 h ») : on choisit une sortie selon l'heure.
-if (s.heure && !quand.includes(s.heure)) quand = quand ? `${quand}, ${s.heure}` : s.heure;
-const trajet = trajetLong(s, commune);
-// L'heure est déjà sur la carte repliée : le volet ne la répète pas.
-// Le téléphone devient un lien « Appeler » sous le résumé : la ligne dit seulement « Sur réservation ».
-const infos = pratique(s, { heure: !quand.includes(s.heure), tel: false });
+// L'heure va dans la colonne ; le reste du « quand » (« Samedi et dimanche », « Jusqu'au 3 janvier ») au-dessus du titre.
+const quandBrut = quandImpose ?? (sansQuand ? (s.continu ? quandDit(s) : '') : quandDit(s, jour));
+const quand = s.heure && quandBrut.endsWith(`, ${s.heure}`) ? quandBrut.slice(0, -(s.heure.length + 2)) : quandBrut;
+// « à 20 min » : le lieu de départ est dit une fois en tête de page (« Depuis Hyères »), comme dans V1.
+const trajet = trajetCourt(s, commune);
+// Teinte de l'étiquette : les six teintes des types des chercheurs (da6-jetons.css), par famille de sortie proche.
+const teinte = teinteType(s.type);
+// Le volet : lieu précis d'abord, prix et réservation (le téléphone devient un lien « Appeler »).
+const infos = pratique(s, { heure: false, tel: false });
 const resa = s.reservation;
 const tel = resa?.tel ?? '';
+const reserver = !!resa?.lien && resa.lien !== s.lien && resa.etat === 'reservation';
 const volet = `v-${crypto.randomUUID().slice(0, 8)}`;
+// Phrase de description sous le titre, même repliée (09/12/2026) ; jamais de texte de remplacement quand elle manque.
+const phrase = (s.phrase ?? '').trim();
+const resume = resumeSansPhrase(s);
 ---
 <article class="sortie" data-fam={s.familles.join(' ')} data-enfants={s.enfants ? '1' : '0'} data-gratuit={s.gratuit === true ? '1' : '0'}
   data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment} data-pertinent={pourquoi.length ? '1' : '0'} data-themes={s.themes.join(' ')}>
-  {quand && <p class="s-quand">{quand}</p>}
-  <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}><span class="s-titre-texte">{s.titre}</span><span class="s-signe" aria-hidden="true"></span></button></Titre>
-  {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).join(', ')}</p>}
-  <p class="s-ou">{s.ville || s.lieu}{trajet && <span class="s-trajet">{trajet}</span>}</p>
-  {(s.enfants || s.gratuit === true || s.familleNom) && <p class="s-marques">
-    {s.enfants && <span class="marque enfants">Avec les enfants</span>}
-    {s.gratuit === true && <span class="marque gratuit">Gratuit</span>}
-    {s.familleNom && <span class="marque famille">{s.typeNom}</span>}
-  </p>}
+  <div class="s-ligne">
+    <p class="s-heure">{s.heure}</p>
+    <div class="s-corps">
+      {quand && <p class="s-quand">{quand}</p>}
+      <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}>{s.titre}</button></Titre>
+      {phrase && <p class="s-phrase">{phrase}</p>}
+      {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).join(', ')}</p>}
+      <p class="s-ou"><span>{s.ville || s.lieu}</span>{trajet && <span class="s-trajet">{trajet}</span>}{s.typeNom && <span class={`type-var t-${teinte}`}>{s.typeNom}</span>}{s.enfants && <span class="mq-enfants">Avec les enfants</span>}{s.gratuit === true && <span class="mq-gratuit">Gratuit</span>}</p>
+    </div>
+  </div>
   <div class="s-volet" id={volet} data-volet>
     {infos.length > 0 && <ul class="s-pratique" aria-label="En pratique">{infos.map(t => <li>{t}</li>)}</ul>}
-    {s.resume && <p class="s-resume">{s.resume}</p>}
+    {resume && <p class="s-resume">{resume}</p>}
     {s.themesNoms.length > 0 && <ul class="s-themes" aria-label="Centres d'intérêt">{s.themesNoms.map(t => <li>{t}</li>)}</ul>}
     <p class="s-liens">
-      <a class="bouton-var s-page" href={s.lien} target="_blank" rel="noopener">{lienPageDit(s)}<Fragment set:html={picto('externe', 's-ico')} /><span class="sr"> (nouvel onglet)</span></a>
-      {resa?.lien && resa.lien !== s.lien && <a class="lien-var" href={resa.lien} target="_blank" rel="noopener">{resa.etat === 'reservation' ? 'Réserver' : 'Billetterie'}<span class="sr"> (nouvel onglet)</span></a>}
+      {reserver
+        ? <><a class="s-bouton" href={resa!.lien} target="_blank" rel="noopener">Réserver<span class="sr"> (nouvel onglet)</span></a>
+            <a class="lien-var s-page" href={s.lien} target="_blank" rel="noopener">{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a></>
+        : <a class="s-bouton s-page" href={s.lien} target="_blank" rel="noopener">{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a>}
       {tel && <a class="lien-var" href={`tel:${tel.replace(/\s/g, '')}`}>Appeler le {tel}</a>}
     </p>
+    <p class="s-source">{sourceDit(s)}</p>
   </div>
-  <p class="s-source">{sourceDit(s)}</p>
 </article>
 <script>
-  // Dépliage sur place (09/12/2026). Les volets sont fermés par le script : sans lui, ils restent lisibles.
+  // Dépliage sur place. Les volets sont fermés par le script : sans lui, ils restent lisibles. La ligne ouverte prend le
+  // fond surligneur (classe « ouvert »).
   const fermer = (racine: ParentNode) => racine.querySelectorAll<HTMLButtonElement>('.s-deplier[aria-expanded="true"]').forEach(b => {
     if (b.dataset.pret) return;
     b.dataset.pret = '1';
@@ -65,5 +74,6 @@ const volet = `v-${crypto.randomUUID().slice(0, 8)}`;
     b.setAttribute('aria-expanded', String(!ouvert));
     const v = document.getElementById(b.getAttribute('aria-controls') ?? '');
     if (v) v.toggleAttribute('hidden', ouvert);
+    b.closest('.sortie')?.classList.toggle('ouvert', !ouvert);
   });
 </script>

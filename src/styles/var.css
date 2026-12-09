@@ -1,110 +1,159 @@
-/* Aux aguets Var (V4, 09/12/2026) : jetons communs des variantes. Public : familles d'Hyères, grands-parents compris.
-   Palette fraîche tirée du littoral (GOUT C8 : un support familial ne prend pas une palette sage de marque), chaque
-   couleur porte une information : mer = trajet et lieu, soleil = avec les enfants, pin = gratuit, corail = action.
-   Texte courant 18 px, contraste du texte à 7:1 au moins, cibles de 48 px, angles droits (règle du site). */
+/* Aux aguets Var, direction V1 « L'affiche du week-end » (choix de Nathan, 09/12/2026 ; cadrage/var-style/V1.html).
+   Chaque jour est une affiche : très grand chiffre, nom du jour, filet de 8 px, puis les sorties en lignes (heure en
+   colonne, titre, ville, temps de route, étiquette de type en aplat). Mêmes jetons que le site des chercheurs (DA6,
+   src/styles/da6-jetons.css) : encre, gris, filet, surligneur et teintes des types ; une seule famille, Instrument Sans.
+   Lisible à 75 ans : texte courant 18 px, rien sous 16 px, contraste AA, cibles de 44 px au moins. Angles droits, aucune
+   ombre, aucun dégradé, aucune barre de couleur : la hiérarchie vient de la taille et des filets.
+   Corrige le diagnostic (cadrage/var-style/index.html) : D3 barres et contours partout, D5 aucun signe du Var, D7 source
+   sur chaque carte repliée, D9 flèche et filet jaune décoratifs. */
+@import './da6-jetons.css';
 :root {
-  --papier: #fffdf8; --carte: #ffffff; --encre: #14213d; --doux: #454c63; --filet: #e3ddd0; --filet-fort: #8b8574;
-  --mer: #0b5a83; --mer-clair: #e1eef5; --soleil: #f2bf45; --soleil-clair: #fdf0cc; --pin: #23603a; --pin-clair: #e0efe4;
-  --corail: #b83f28; --corail-clair: #fbe4dd; --sur-couleur: #ffffff;
-  --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --e-1: 4px; --e-2: 8px; --e-3: 12px; --e-4: 16px; --e-5: 24px; --e-6: 32px; --e-7: 48px; --e-8: 64px;
-  color-scheme: light;
+  /* Noms hérités des premières pages du Var, ramenés aux jetons DA6 (aucune couleur propre au Var) */
+  --doux: var(--gris); --carte: var(--papier); --filet-fort: var(--champ);
+  --mer: var(--encre); --soleil: var(--encre); --pin: var(--encre); --corail: var(--encre);
+  --mer-clair: var(--surligneur); --soleil-clair: var(--surligneur); --pin-clair: var(--surligneur); --corail-clair: var(--surligneur);
+  --sur-couleur: var(--papier); --sur-teinte: #ffffff;
+  --large: 1312px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --papier: #111722; --carte: #18202e; --encre: #f3f1ea; --doux: #c3c6d0; --filet: #2c3546; --filet-fort: #7d869a;
-    --mer: #7cc0e6; --mer-clair: #15344a; --soleil: #f2bf45; --soleil-clair: #3d3214; --pin: #86c99a; --pin-clair: #173a25;
-    --corail: #ff9a83; --corail-clair: #45221a; --sur-couleur: #111722; color-scheme: dark;
-  }
-}
+/* Gris sur le surligneur (ligne ouverte) : en sombre, le gris des chercheurs n'y fait que 4,3:1 ; celui-ci 6:1. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sur-teinte: #121212; --gris-surl: #c8c8c2; } }
+:root[data-theme="dark"] { --sur-teinte: #121212; --gris-surl: #c8c8c2; }
+.sortie.ouvert .s-phrase, .sortie.ouvert .s-source, .sortie.ouvert .s-trajet { color: var(--gris-surl, var(--gris)); }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body.var { margin: 0; background: var(--papier); color: var(--encre); font: 400 1.125rem/1.45 var(--sans); }
-body.var a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
-body.var :focus-visible { outline: 3px solid var(--mer); outline-offset: 2px; }
+body.var a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+body.var a:hover { text-decoration-thickness: 3px; }
+body.var :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 [hidden] { display: none !important; }
-:where(body.var) :is(h1, h2, h3, h4) { margin: 0; text-wrap: balance; letter-spacing: -.01em; }
-:where(body.var) p { margin: 0; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:where(body.var) :is(h1, h2, h3, h4) { margin: 0; text-wrap: balance; }
+:where(body.var) p { margin: 0; text-wrap: pretty; }
+.sr, .visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cadre-var { width: min(var(--large), calc(100% - 2 * var(--e-4))); margin-inline: auto; }
 
-/* Pastilles d'information : jamais cliquables, carrées, une couleur = une information */
-.marque { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 8px; font-size: 1rem; font-weight: 600; line-height: 1.2; }
-.marque.enfants { background: var(--soleil-clair); color: var(--encre); box-shadow: inset 4px 0 0 var(--soleil); padding-left: 12px; }
-.marque.gratuit { background: var(--pin-clair); color: var(--encre); box-shadow: inset 4px 0 0 var(--pin); padding-left: 12px; }
-.marque.famille { background: transparent; color: var(--doux); padding-left: 0; }
-
-/* Ligne de source (Licence Ouverte) : discrète mais lisible, jamais sous 16 px (09/12/2026 : lecture à 75 ans) */
-.s-source { font-size: 1rem; line-height: 1.35; color: var(--doux); }
-
-/* Fiche d'une sortie, 09/12/2026 : ligne pratique (heure, lieu précis, prix, réservation), résumé de la source, centres
-   d'intérêt, lien vers la page. Rien sous 16 px ; liens de 44 px de haut au moins ; couleurs de la palette (contraste AA). */
-.s-deplier { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; margin: -6px 0;
-  padding: 6px 0; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.s-deplier:hover .s-titre-texte { text-decoration: underline; text-underline-offset: 3px; }
-.s-signe { flex: none; position: relative; width: 28px; height: 28px; margin-top: 2px; border: 2px solid currentColor; }
-.s-signe::before, .s-signe::after { content: ''; position: absolute; left: 50%; top: 50%; background: currentColor; transform: translate(-50%, -50%); }
-.s-signe::before { width: 12px; height: 2px; }
-.s-signe::after { width: 2px; height: 12px; }
-.s-deplier[aria-expanded="true"] .s-signe::after { display: none; }
-.s-volet { display: grid; gap: var(--e-2, 10px); margin-top: 4px; padding: 12px 14px; background: var(--mer-clair); }
-.s-volet[hidden] { display: none; }
-.s-pratique { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25em; row-gap: 4px; margin: 0; padding: 0; list-style: none;
-  font-size: 1.0625rem; line-height: 1.4; font-weight: 600; }
-.s-page { gap: 8px; min-height: 44px; padding: 8px 16px; font-size: 1.0625rem; }
-.s-ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
-.s-resume { font-size: 1.0625rem; line-height: 1.5; max-width: 42em; overflow-wrap: anywhere; }
-.s-themes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.s-themes li { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 8px; font-size: 1rem; line-height: 1.2; color: var(--doux); border: 1px solid var(--filet-fort); }
-.s-liens { display: flex; flex-wrap: wrap; column-gap: 1.5em; }
-.s-liens .lien-var { min-height: 44px; font-size: 1.0625rem; }
-
-/* Boutons */
-.bouton-var { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 20px;
-  font: 700 1.125rem/1.2 var(--sans); border: 2px solid var(--encre); background: var(--carte); color: var(--encre);
-  text-decoration: none; cursor: pointer; }
-.bouton-var.plein { background: var(--corail); border-color: var(--corail); color: var(--sur-couleur); }
-.bouton-var[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
-
-.pied-var { width: min(1056px, calc(100% - 2 * var(--e-4))); margin: var(--e-8) auto 0; padding: var(--e-5) 0 var(--e-7); border-top: 2px solid var(--encre);
-  display: grid; gap: var(--e-2); color: var(--doux); font-size: 1rem; }
-.pied-var strong { color: var(--encre); }
-@media (min-width: 900px) { .pied-var { width: min(1056px, calc(100% - 2 * var(--e-6))); } }
-
-/* Vraies pages du Var (09/12/2026) : barre du haut, lien d'évitement */
+/* En-tête : le logo visage calme des chercheurs, « Aux aguets » et « Var » dessous (D5). Onglet courant souligné. */
 .evitement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .evitement:focus { width: auto; height: auto; clip-path: none; left: 8px; top: 8px; z-index: 10; padding: 12px 16px; background: var(--encre); color: var(--papier) !important; }
-.barre-var { width: min(1056px, calc(100% - 2 * var(--e-4))); margin: 0 auto; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); border-bottom: 2px solid var(--encre); }
-.barre-marque { display: inline-flex; align-items: center; min-height: 48px; font-weight: 700; font-size: 1.125rem; text-decoration: none; letter-spacing: .02em; }
-.barre-var nav { display: flex; gap: 0; }
-.barre-var nav a { display: inline-flex; align-items: center; min-height: 52px; padding: 0 var(--e-3); font-weight: 600; text-decoration: none; }
-.barre-var nav a[aria-current="page"] { box-shadow: inset 0 -4px 0 var(--soleil); }
-.barre-var nav a:hover { text-decoration: underline; }
-@media (min-width: 900px) { .barre-var { width: min(1056px, calc(100% - 2 * var(--e-6))); padding-top: var(--e-5); } }
-/* Lien de texte qui reste une cible de 44 px au moins (bouton sans cadre) */
-.lien-var { display: inline-flex; align-items: center; min-height: 48px; padding: 0; background: none; border: 0; font: 600 1.125rem var(--sans); color: var(--mer); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.barre-var { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); min-height: 72px; padding-top: var(--e-2); border-bottom: 2px solid var(--encre); }
+.barre-marque { display: flex; align-items: center; gap: var(--e-4); min-height: 48px; text-decoration: none; }
+.barre-marque .logo { --logo-reflet: var(--papier); flex: none; color: var(--encre); }
+.barre-nom { display: grid; font: 700 1.625rem/1 var(--sans); letter-spacing: -.02em; }
+.barre-nom small { margin-top: var(--e-2); font: 600 1.125rem/1 var(--sans); letter-spacing: 0; color: var(--gris); }
+.barre-var nav { display: flex; }
+.barre-var nav a { display: flex; align-items: center; min-height: 48px; padding: 0 var(--e-3); font-weight: 600; text-decoration: none; }
+.barre-var nav a[aria-current="page"], .barre-var nav a:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 8px; }
+@media (max-width: 480px) {
+  .barre-marque { gap: var(--e-3); }
+  .barre-nom { font-size: 1.25rem; }
+  .barre-var nav a { padding: 0 var(--e-3); }
+  .barre-var nav a:last-child { padding-right: 0; }
+}
 
-/* Champs à suggestions et pastilles (09/12/2026 : lieu de départ, centres d'intérêt ; public/var-choix.js) */
+/* Liens et boutons : un lien se souligne, un bouton est un carré à bord de 2 px ; plein (encre) pour l'action principale
+   et pour un filtre enfoncé. Jamais d'opacité pour dire « inactif ». */
+.lien-var { display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; border: 0;
+  font: 600 1.125rem/1.3 var(--sans); color: var(--encre); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; cursor: pointer; text-align: left; }
+.lien-var:hover { text-decoration-thickness: 3px; }
+.bouton-var { display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2); min-height: 48px; padding: 10px 20px; text-align: center;
+  font: 700 1.125rem/1.2 var(--sans); border: 2px solid var(--encre); background: var(--papier); color: var(--encre);
+  text-decoration: none; cursor: pointer; }
+.bouton-var:hover { text-decoration: underline; text-underline-offset: 4px; }
+.bouton-var.plein, .bouton-var[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+.erreur-var { margin-top: var(--e-2); color: var(--erreur); font-weight: 600; }
+
+/* Une sortie en ligne : heure en colonne, puis titre, « Pour vous », ville, temps de route, type en aplat et marques.
+   Toute la ligne déplie la fiche (le bouton est le titre ; son ::after couvre la ligne). */
+.sortie { border-bottom: 1px solid var(--filet); }
+.sortie[hidden] { display: none; }
+.s-ligne { position: relative; display: grid; grid-template-columns: 76px 1fr; column-gap: var(--e-4); padding: var(--e-4) 0; }
+.s-heure { font: 700 1.375rem/1.2 var(--sans); font-variant-numeric: tabular-nums; }
+.s-corps { display: grid; gap: var(--e-1); min-width: 0; }
+.s-quand { font-weight: 700; }
+.s-quand::first-letter { text-transform: uppercase; }
+.s-titre { font: 700 1.375rem/1.2 var(--sans); letter-spacing: -.01em; }
+.s-deplier { display: block; width: 100%; min-height: 44px; margin: -10px 0; padding: 10px 0; background: none; border: 0;
+  font: inherit; letter-spacing: inherit; color: inherit; text-align: left; cursor: pointer; text-wrap: pretty; overflow-wrap: anywhere; }
+.s-deplier::after { content: ''; position: absolute; inset: 0; }
+.s-ligne:hover .s-deplier { text-decoration: underline; text-underline-offset: 4px; }
+/* Phrase de description (09/12/2026) : ce qu'est la sortie, sous le titre, même repliée ; gris des chercheurs, AA sur le
+   papier comme sur le surligneur de la ligne ouverte. */
+.s-phrase { max-width: 40em; font-size: 1.0625rem; line-height: 1.45; color: var(--gris); overflow-wrap: anywhere; }
+.pourquoi { font-size: 1rem; line-height: 1.35; font-weight: 600; }
+.s-ou { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-5); font-weight: 600; }
+.s-trajet { color: var(--gris); }
+.type-var { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--e-2); font: 700 1rem/1 var(--sans); color: var(--sur-teinte); }
+.t-colloque { background: var(--t-colloque); } .t-seminaire { background: var(--t-seminaire); } .t-conference { background: var(--t-conference); }
+.t-rencontre { background: var(--t-rencontre); } .t-appel { background: var(--t-appel); } .t-autre { background: var(--t-autre); }
+.mq-enfants, .mq-gratuit { font-weight: 700; white-space: nowrap; }
+.mq-gratuit { text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--t-seminaire); text-underline-offset: 4px; }
+
+/* Fiche dépliée (repris de V5) : fond surligneur, lieu précis, résumé, centres d'intérêt, UN bouton, puis la source en
+   petit (D7 : elle n'apparaît plus sur la ligne repliée). */
+.sortie.ouvert { background: var(--surligneur); color: var(--sur-surligneur); }
+.sortie.ouvert .s-ligne { padding-inline: var(--e-3); }
+.s-volet { display: grid; gap: var(--e-3); justify-items: start; padding: 0 var(--e-3) var(--e-5) calc(76px + var(--e-4) + var(--e-3)); }
+@media (prefers-reduced-motion: no-preference) {
+  .sortie.ouvert .s-volet { animation: volet-var 320ms cubic-bezier(.2, .7, .2, 1); }
+  @keyframes volet-var { from { opacity: 0; transform: translateY(-8px); } }
+}
+.s-pratique { display: flex; flex-wrap: wrap; gap: var(--e-1) var(--e-4); margin: 0; padding: 0; list-style: none; font-weight: 600; }
+.s-pratique li:first-child { font-weight: 700; }
+.s-resume { max-width: 40em; overflow-wrap: anywhere; }
+.s-themes { display: flex; flex-wrap: wrap; gap: 0 var(--e-4); margin: 0; padding: 0; list-style: none; color: var(--gris); font-weight: 600; }
+.sortie.ouvert .s-themes, .sortie.ouvert .s-source { color: var(--sur-surligneur); }
+.s-liens { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-5); }
+.s-bouton { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; background: var(--encre); color: var(--papier) !important;
+  font-weight: 700; text-decoration: none; }
+.s-bouton:hover { text-decoration: underline; }
+.s-source { font-size: 1rem; line-height: 1.4; color: var(--gris); }
+@media (max-width: 600px) {
+  .s-ligne { grid-template-columns: 60px 1fr; column-gap: var(--e-3); }
+  .s-heure, .s-titre { font-size: 1.25rem; }
+  .s-volet { padding-left: var(--e-3); }
+}
+
+/* Affiche d'un jour : très grand chiffre, nom du jour, mois et nombre de sorties, filet de 8 px. */
+/* Le chiffre est décoratif (le titre dit déjà « Samedi 12 ») : il est posé en contenu généré, depuis data-chiffre. */
+.affiche-jour { display: grid; grid-template-columns: auto 1fr; align-items: end; column-gap: var(--e-4); padding-bottom: var(--e-3); border-bottom: 8px solid var(--encre); }
+.chiffre::before { content: attr(data-chiffre); display: block; font: 700 clamp(112px, 26vw, 200px)/.78 var(--sans); letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.jour-nom { font: 700 2rem/1 var(--sans); letter-spacing: -.02em; }
+.jour-nom::first-letter { text-transform: uppercase; }
+.jour-sous { display: block; margin-top: var(--e-2); font: 600 1.125rem/1.3 var(--sans); letter-spacing: 0; color: var(--gris); }
+.affiche-jour.petite .chiffre::before { font-size: clamp(88px, 20vw, 136px); }
+
+/* Formulaires : champs carrés à bord d'encre, suggestions, pastilles (lieu de départ, centres d'intérêt ; var-choix.js) */
 .champ-var { position: relative; }
-.champ-var input[type=text] { width: 100%; min-height: 52px; padding: 10px 14px; font: 400 1.125rem var(--sans); color: var(--encre); background: var(--carte); border: 2px solid var(--encre); border-radius: 0; }
+.champ-var input[type=text], .champ-var input[type=email], .ci-texte { width: 100%; min-height: 52px; padding: 10px 14px; font: 400 1.125rem var(--sans);
+  color: var(--encre); background: var(--papier); border: 2px solid var(--encre); border-radius: 0; }
+.ci-label { display: block; font-weight: 700; margin-bottom: var(--e-1); }
+.ci-aide { color: var(--gris); margin-bottom: var(--e-3); }
 .suggestions { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; right: 0; top: 100%; z-index: 5; max-height: min(60vh, 420px); overflow-y: auto;
-  background: var(--carte); border: 2px solid var(--encre); border-top: 0; }
+  background: var(--papier); border: 2px solid var(--encre); border-top: 0; }
 .suggestions li { display: grid; gap: 2px; padding: 10px 14px; min-height: 48px; cursor: pointer; border-top: 1px solid var(--filet); }
 .suggestions li:first-child { border-top: 0; }
-.suggestions li[aria-selected="true"], .suggestions li:hover { background: var(--soleil-clair); }
+.suggestions li[aria-selected="true"], .suggestions li:hover { background: var(--surligneur); color: var(--sur-surligneur); }
 .sg-t { font-weight: 700; }
-.sg-c { font-size: 1rem; color: var(--doux); }
-.sg-c.sg-n { color: var(--mer); font-weight: 600; }
+.sg-c { font-size: 1rem; color: var(--gris); }
+.sg-c.sg-n { color: var(--encre); font-weight: 600; }
 .pastilles { list-style: none; margin: 0 0 var(--e-3); padding: 0; display: flex; flex-wrap: wrap; gap: var(--e-2); }
 .pastilles:empty { display: none; }
-.pastille { display: inline-flex; align-items: center; min-height: 48px; padding: 0 0 0 14px; background: var(--mer-clair); border: 2px solid var(--mer); font-weight: 600; }
-.pastille-x { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-left: 4px; padding: 0; background: none; border: 0; border-left: 1px solid var(--mer);
+.pastille { display: inline-flex; align-items: center; min-height: 48px; padding: 0 0 0 14px; background: var(--papier); border: 2px solid var(--encre); font-weight: 600; }
+.pastille-x { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-left: 4px; padding: 0; background: none; border: 0; border-left: 2px solid var(--encre);
   font: 700 1.5rem/1 var(--sans); color: var(--encre); cursor: pointer; }
-.pastille-x:hover { background: var(--mer); color: var(--papier); }
+.pastille-x:hover { background: var(--encre); color: var(--papier); }
 .domaines { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: var(--e-2); }
-.domaine { position: relative; display: flex; align-items: center; min-height: 56px; padding: 8px 12px; font: 600 1.0625rem/1.2 var(--sans); hyphens: auto; background: var(--carte); border: 2px solid var(--encre); cursor: pointer; }
+.domaine { position: relative; display: flex; align-items: center; min-height: 56px; padding: 8px 12px; font: 600 1.0625rem/1.2 var(--sans); hyphens: auto; background: var(--papier); border: 2px solid var(--encre); cursor: pointer; }
 .domaine input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.domaine:hover { background: var(--soleil-clair); }
+.domaine:hover { text-decoration: underline; text-underline-offset: 4px; }
 .domaine:has(input:checked) { background: var(--encre); color: var(--papier); }
-.domaine:has(input:checked)::after { content: "✓"; margin-left: auto; padding-left: 8px; font-weight: 700; }
-.domaine:has(input:focus-visible) { outline: 3px solid var(--mer); outline-offset: 2px; }
-.pourquoi { font-weight: 600; color: var(--pin); }
+.domaine:has(input:focus-visible) { outline: 3px solid var(--encre); outline-offset: 2px; }
+
+/* Message d'état (enregistré, confirmé, erreur) : un cadre d'encre, sans barre de couleur (D3) */
+.etat-var { padding: var(--e-4); border: 2px solid var(--encre); font-weight: 600; }
+.etat-var.erreur { border-color: var(--erreur); color: var(--erreur); }
+
+/* Pied : licences, en 16 px gris */
+.pied-var { width: min(var(--large), calc(100% - 2 * var(--e-4))); margin: var(--e-8) auto 0; padding: var(--e-5) 0 var(--e-7); border-top: 2px solid var(--encre);
+  display: grid; gap: var(--e-2); color: var(--gris); font-size: 1rem; }
+.pied-var p { max-width: 60em; }
+.pied-var strong { color: var(--encre); }
