@@ -5,6 +5,7 @@
 // (oui, non, âges facultatifs), jours, prix. Plus de durée de trajet : le trajet s'affiche et entre dans le tri.
 // Profil en cookie (src/lib/var-profil.ts), rien dans la base.
 import CoqueVar from '../../components/var/CoqueVar.astro';
+import Picto from '../../components/var/Picto.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
 import ChampInterets from '../../components/var/ChampInterets.astro';
 import { lireProfil, ecrireProfil, depuisFormulaire, departDuTexte, departsProches, libelleDepart, resume, AGES } from '../../lib/var-profil';
@@ -41,20 +42,20 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
 ---
 <CoqueVar titre="Aux aguets Var, mes réglages" classe="rg" genereLe={genereLe} page="reglages">
   <main class="rg-corps">
-    <h1>Mes réglages</h1>
+    <h1><Picto nom="reglages" classe="ico-titre" />Mes réglages</h1>
     {ok && <p class="rg-ok" id="enregistre" role="status">C'est enregistré : {resume(p)}. <a class="lien-var" href="/">Voir mes sorties</a></p>}
     <form method="post" action="/var/reglages" class="rg-form">
       <fieldset id="commune">
-        <legend>Lieu de départ</legend>
+        <legend><Picto nom="depart" />Lieu de départ</legend>
         <ChampLieu valeur={departTape || libelleDepart(p.depart)} erreur={erreur} proches={proches} label="Ville, village ou lieu-dit" />
       </fieldset>
       <fieldset id="interets">
-        <legend>Centres d'intérêt</legend>
+        <legend><Picto nom="sujet" />Centres d'intérêt</legend>
         <p class="rg-aide">Les sorties qui y correspondent passent en tête, sans cacher les autres. Ajoutez-en autant que vous voulez.</p>
         <ChampInterets interets={p.interets} passions={p.passions} id="rg-interets" />
       </fieldset>
       <fieldset>
-        <legend>Jours</legend>
+        <legend><Picto nom="calendrier" />Jours</legend>
         <input type="hidden" name="jours-envoyes" value="1" />
         <div class="rg-boutons jours">
           {JOURS.map(([v, t, long]) => <label class="rg-bouton"><input type="checkbox" name="jours" value={v} checked={p.jours.includes(v)} aria-label={long} /><span aria-hidden="true">{t}</span></label>)}
@@ -62,7 +63,7 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
         <p class="rg-aide">Aucun jour coché : tous les jours. Le week-end reste en tête de l'agenda.</p>
       </fieldset>
       <fieldset id="moments">
-        <legend>Moment de la journée</legend>
+        <legend><Picto nom="heure" />Moment de la journée</legend>
         <input type="hidden" name="moments-envoyes" value="1" />
         <div class="rg-boutons">
           <label class="rg-bouton"><input type="checkbox" name="moments" value="journee" checked={p.moments.includes('journee')} /><span>En journée</span></label>
@@ -71,7 +72,7 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
         <p class="rg-aide">Un seul coché : les sorties à l'autre moment passent après. Aucun coché : peu importe.</p>
       </fieldset>
       <fieldset id="enfants">
-        <legend>Avec des enfants ?</legend>
+        <legend><Picto nom="enfants" />Avec des enfants ?</legend>
         <div class="rg-boutons">
           <label class="rg-bouton"><input type="radio" name="enfants" value="oui" checked={p.enfants === true} /><span>Oui</span></label>
           <label class="rg-bouton"><input type="radio" name="enfants" value="non" checked={p.enfants === false} /><span>Non</span></label>
@@ -85,7 +86,7 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
         <p class="rg-aide">Les sorties pour les enfants de cet âge passent un peu devant.</p>
       </fieldset>
       <fieldset>
-        <legend>Prix</legend>
+        <legend><Picto nom="gratuit" />Prix</legend>
         <div class="rg-boutons">
           <label class="rg-bouton"><input type="radio" name="gratuit" value="0" checked={!p.gratuit} /><span>Peu importe</span></label>
           <label class="rg-bouton"><input type="radio" name="gratuit" value="1" checked={p.gratuit} /><span>Gratuit seulement</span></label>
@@ -94,7 +95,7 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
       <div class="rg-envoi"><button class="bouton-var plein" type="submit">Enregistrer</button></div>
     </form>
     <section class="rg-mail" aria-labelledby="mail">
-      <h2 id="mail">Le mail du jeudi</h2>
+      <h2 id="mail"><Picto nom="mail" classe="ico-titre" />Le mail du jeudi</h2>
       <p>Chaque jeudi, le programme du week-end rangé selon vos centres d'intérêt : un coup de cœur, samedi et dimanche, puis quelques idées pour la semaine. <a class="lien-var" href="/var/mail">Voir le mail de cette semaine</a></p>
       <InscriptionJeudi abonne={gererAbo} titre="Votre adresse mail" id="ij-reglages" />
     </section>
@@ -113,6 +114,9 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
     .rg-form fieldset { border: 0; margin: 0; padding: var(--e-5) 0 var(--e-6); border-top: 2px solid var(--encre); min-width: 0; }
     .rg-form legend { font-weight: 700; font-size: 1.75rem; line-height: 1.15; letter-spacing: -.02em; padding: 0 0 var(--e-3); float: left; width: 100%; margin: 0; }
     .rg-form legend + * { clear: both; }
+    /* Picto de la fonction devant chaque rubrique (jeu J1, src/lib/pictos.ts), en gris : il signale, le titre dit. */
+    .rg-form legend svg.ico { display: inline-block; vertical-align: .1em; margin-right: var(--e-3); color: var(--gris); }
+    .rg-corps svg.ico-titre { display: inline-block; vertical-align: .15em; margin-right: var(--e-3); color: var(--gris); }
     .rg-aide { color: var(--gris); margin-top: var(--e-2); clear: both; }
     .rg-form legend + .rg-aide { margin: calc(var(--e-1) - var(--e-3)) 0 var(--e-4); }
     .rg-label { display: block; font-weight: 600; margin-bottom: var(--e-2); clear: both; }

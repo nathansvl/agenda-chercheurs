@@ -7,6 +7,7 @@
 // « Non » faisait sauter la question suivante à qui touchait ensuite « Continuer ») ; « Tout passer » dit que le départ sera
 // Hyères ; plusieurs jours au choix et les moments « en journée », « en soirée ». Plus de durée de trajet : le trajet s'affiche et entre dans le tri. Sans JavaScript, les quatre
 // questions s'affichent ensemble dans un formulaire ordinaire. Réponses dans le cookie aa_var, jamais dans la base.
+import Picto from '../../components/var/Picto.astro';
 import CoqueVar from '../../components/var/CoqueVar.astro';
 import Logo from '../../components/Logo.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
@@ -59,7 +60,7 @@ const total = 4;
     <p class="bv-intro">Concerts, spectacles, marchés, balades, salons : les sorties autour de chez vous, rangées selon ce qui vous plaît. Quatre questions, chacune se passe.</p>
     <form class="bv-form" method="post" action="/var/bienvenue" data-pas-a-pas>
       <fieldset class="bv-q" data-etape="0">
-        <legend><span class="bv-pas">Question 1 sur {total}</span><span class="bv-titre">D'où partez-vous ?</span></legend>
+        <legend><span class="bv-pas"><Picto nom="depart" />Question 1 sur {total}</span><span class="bv-titre">D'où partez-vous ?</span></legend>
         <div class="bv-zone"><ChampLieu valeur={departTape} erreur={erreur} proches={proches} /></div>
         <div class="bv-bas">
           <button type="button" class="lien-var" data-passer>Passer cette question</button>
@@ -67,7 +68,7 @@ const total = 4;
         </div>
       </fieldset>
       <fieldset class="bv-q" data-etape="1">
-        <legend><span class="bv-pas">Question 2 sur {total}</span><span class="bv-titre">Qu'est-ce qui vous plaît ?</span></legend>
+        <legend><span class="bv-pas"><Picto nom="sujet" />Question 2 sur {total}</span><span class="bv-titre">Qu'est-ce qui vous plaît ?</span></legend>
         <p class="bv-aide">Touchez autant de domaines que vous voulez. Les sorties qui y correspondent passent en tête, sans cacher les autres.</p>
         <div class="bv-zone"><ChampInterets interets={avant.interets} passions={avant.passions} replie /></div>
         <div class="bv-bas">
@@ -77,7 +78,7 @@ const total = 4;
         </div>
       </fieldset>
       <fieldset class="bv-q" data-etape="2">
-        <legend><span class="bv-pas">Question 3 sur {total}</span><span class="bv-titre">Sortez-vous avec des enfants ?</span></legend>
+        <legend><span class="bv-pas"><Picto nom="enfants" />Question 3 sur {total}</span><span class="bv-titre">Sortez-vous avec des enfants ?</span></legend>
         <p class="bv-aide">Les sorties pour les enfants passeront un peu devant. Rien n'est caché.</p>
         <div class="bv-choix">
           <label class="bv-carte"><input type="radio" name="enfants" value="oui" data-enfants-oui /><span>Oui</span></label>
@@ -97,7 +98,7 @@ const total = 4;
         </div>
       </fieldset>
       <fieldset class="bv-q" data-etape="3">
-        <legend><span class="bv-pas">Question 4 sur {total}</span><span class="bv-titre">Quand êtes-vous libres ?</span></legend>
+        <legend><span class="bv-pas"><Picto nom="calendrier" />Question 4 sur {total}</span><span class="bv-titre">Quand êtes-vous libres ?</span></legend>
         <p class="bv-aide">Cochez tout ce qui vous va, ou rien. Le week-end reste en tête de l’agenda.</p>
         <input type="hidden" name="quand-envoye" value="1" />
         <div class="bv-choix" role="group" aria-label="Jours">
@@ -163,7 +164,7 @@ const total = 4;
     .bv-q { border: 0; margin: 0 0 var(--e-7); padding: 0; min-width: 0; }
     .bv-form.un-a-un .bv-q { margin-bottom: 0; }
     .bv-q legend { padding: 0; display: grid; gap: var(--e-1); width: 100%; }
-    .bv-pas { color: var(--gris); font-weight: 600; }
+    .bv-pas { display: flex; align-items: center; gap: var(--e-2); color: var(--gris); font-weight: 600; }
     .bv-titre { font-size: clamp(2.5rem, 9vw, 4.5rem); line-height: .98; font-weight: 700; letter-spacing: -.04em; outline: none; text-wrap: balance; padding-bottom: var(--e-3); border-bottom: 8px solid var(--encre); }
     .bv-aide { margin-top: var(--e-4); color: var(--gris); max-width: 38em; }
     .bv-zone { margin-top: var(--e-5); }

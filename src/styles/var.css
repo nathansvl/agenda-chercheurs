@@ -28,6 +28,16 @@ body.var :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; 
 [hidden] { display: none !important; }
 :where(body.var) :is(h1, h2, h3, h4) { margin: 0; text-wrap: balance; }
 :where(body.var) p { margin: 0; text-wrap: pretty; }
+/* Pictogrammes J1 (src/lib/pictos.ts) : mêmes règles que global.css des chercheurs, que le Var ne charge pas. */
+svg.ico { flex: none; inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; }
+svg.ico, svg.ico * { stroke-width: 1.5 !important; stroke-linecap: square !important; stroke-linejoin: miter !important; }
+svg.ico .p { fill: currentColor; stroke: none; }
+svg.ico .ps { fill: currentColor; }
+/* Lien discret : un réglage qui mène ailleurs (H16), jamais posé parmi les filtres. Cible de 44 px sans écarter les lignes. */
+.lien-discret { display: inline-flex; align-items: center; gap: var(--e-2); padding: 10px 0; margin: -10px 0; font-weight: 600; color: var(--encre);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; white-space: nowrap; }
+.lien-discret:hover { text-decoration-thickness: 2px; }
+.lien-discret svg.ico { color: var(--gris); }
 .sr, .visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cadre-var { width: min(var(--large), calc(100% - 2 * var(--e-4))); margin-inline: auto; }
 
@@ -81,6 +91,11 @@ body.var :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; 
 .pourquoi { font-size: 1rem; line-height: 1.35; font-weight: 600; }
 .s-ou { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-5); font-weight: 600; }
 .s-trajet { color: var(--gris); }
+/* Informations de la ligne : picto de la fonction devant le texte (épingle et ville, voiture et temps de route). */
+.s-info { display: inline-flex; align-items: center; gap: var(--e-2); }
+.s-info svg.ico, .s-heure svg.ico { color: var(--gris); }
+.s-heure svg.ico { display: block; margin: 4px 0 6px; }
+.s-bouton, .lien-var { gap: var(--e-2); }
 .type-var { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--e-2); font: 700 1rem/1 var(--sans); color: var(--sur-teinte); }
 .t-colloque { background: var(--t-colloque); } .t-seminaire { background: var(--t-seminaire); } .t-conference { background: var(--t-conference); }
 .t-rencontre { background: var(--t-rencontre); } .t-appel { background: var(--t-appel); } .t-autre { background: var(--t-autre); }
@@ -115,7 +130,7 @@ body.var :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; 
 /* Affiche d'un jour : très grand chiffre, nom du jour, mois et nombre de sorties, filet de 8 px. */
 /* Le chiffre est décoratif (le titre dit déjà « Samedi 12 ») : il est posé en contenu généré, depuis data-chiffre. */
 .affiche-jour { display: grid; grid-template-columns: auto 1fr; align-items: end; column-gap: var(--e-4); padding-bottom: var(--e-3); border-bottom: 8px solid var(--encre); }
-.chiffre::before { content: attr(data-chiffre); display: block; font: 700 clamp(112px, 26vw, 200px)/.78 var(--sans); letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.chiffre::before { content: attr(data-chiffre); display: block; font: 700 clamp(96px, 26vw, 200px)/.78 var(--sans); letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
 .jour-nom { font: 700 2rem/1 var(--sans); letter-spacing: -.02em; }
 .jour-nom::first-letter { text-transform: uppercase; }
 .jour-sous { display: block; margin-top: var(--e-2); font: 600 1.125rem/1.3 var(--sans); letter-spacing: 0; color: var(--gris); }
