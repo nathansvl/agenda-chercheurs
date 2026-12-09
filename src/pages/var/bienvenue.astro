@@ -10,12 +10,13 @@
 import CoqueVar from '../../components/var/CoqueVar.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
 import ChampInterets from '../../components/var/ChampInterets.astro';
-import { lireProfil, ecrireProfil, nettoyer, depuisFormulaire, departDuTexte, DEFAUT, AGES, type ProfilVar } from '../../lib/var-profil';
+import { lireProfil, ecrireProfil, nettoyer, depuisFormulaire, departDuTexte, departsProches, DEFAUT, AGES, type ProfilVar } from '../../lib/var-profil';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'no-store');
 
 let erreur = '';
 let departTape = '';
+let proches: string[] = [];
 const avant = lireProfil(Astro.cookies);
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
@@ -24,11 +25,12 @@ if (Astro.request.method === 'POST') {
     return Astro.redirect('/?bienvenue=1');
   }
   let p: ProfilVar = depuisFormulaire(f, avant);
-  departTape = String(f.get('depart_texte') ?? '').trim();
+  // « Vouliez-vous dire … ? » envoyé sans script : la proposition touchée remplace le texte tapé.
+  departTape = String(f.get('depart_propose') ?? f.get('depart_texte') ?? '').trim();
   if (departTape) {
     const d = departDuTexte(departTape);
     if (d) p = { ...p, depart: d, commune: d.code };
-    else erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`;
+    else { erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`; proches = departsProches(departTape); }
   }
   // Plusieurs moments de la semaine au choix (V1 cochait le week-end ET la semaine, V5 le week-end ET le mercredi).
   if (f.has('quand-envoye')) {
@@ -57,7 +59,7 @@ const total = 4;
     <form class="bv-form" method="post" action="/var/bienvenue" data-pas-a-pas>
       <fieldset class="bv-q" data-etape="0">
         <legend><span class="bv-pas">Question 1 sur {total}</span><span class="bv-titre">D'où partez-vous ?</span></legend>
-        <div class="bv-zone"><ChampLieu valeur={departTape} erreur={erreur} /></div>
+        <div class="bv-zone"><ChampLieu valeur={departTape} erreur={erreur} proches={proches} /></div>
         <div class="bv-bas">
           <button type="button" class="lien-var" data-passer>Passer cette question</button>
           <button type="button" class="bouton-var plein" data-suivant>Continuer</button>

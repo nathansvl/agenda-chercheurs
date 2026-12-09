@@ -1,7 +1,8 @@
 ---
 // Coque des vraies pages du Var (09/12/2026 : /, /bienvenue, /reglages sur var.auxaguets.org). Page autonome : ni en-tête
 // ni pied des chercheurs. Jetons du Var (src/styles/var.css), Instrument Sans servie par le site, texte à 18 px.
-// Le pied cite la Licence Ouverte (DATAtourisme, offices, villes) et OpenStreetMap (temps de route, ODbL).
+// Le pied cite la Licence Ouverte (DATAtourisme, offices, villes, communes et lieux-dits des lieux de départ) et
+// OpenStreetMap (temps de route, quartiers et hameaux des lieux de départ ; mention ODbL exigée).
 import '@fontsource/instrument-sans/400.css';
 import '@fontsource/instrument-sans/600.css';
 import '@fontsource/instrument-sans/700.css';
@@ -33,7 +34,7 @@ const maj = genereLe ? new Date(genereLe).toLocaleDateString('fr-FR', { day: 'nu
   <footer class="pied-var">
     <p><strong>Aux aguets Var</strong>, les sorties autour de chez vous : à moins d'une heure de route d'abord, puis les plus lointaines. Nous couvrons surtout le littoral, d'Hyères à Toulon et La Seyne, pour l'instant.</p>
     <p>Sorties des offices de tourisme, des villes et de DATAtourisme, sous Licence Ouverte Etalab 2.0 : chaque sortie cite sa source et la date de sa fiche{maj && <>. Agenda relu le {maj}</>}.</p>
-    <p>Temps de route en voiture calculés avec OSRM, données © contributeurs OpenStreetMap.</p>
+    <p>Temps de route en voiture calculés avec OSRM. Lieux de départ : communes (geo.api.gouv.fr) et lieux-dits de la Base Adresse Nationale, sous Licence Ouverte, quartiers et hameaux d'OpenStreetMap. Données © contributeurs OpenStreetMap, ODbL.</p>
   </footer>
 </body>
 </html>

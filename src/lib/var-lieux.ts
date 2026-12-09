@@ -1,6 +1,8 @@
 // Lieux de départ du Var : villes, villages ET lieux-dits (09/12/2026, retour de Nathan R3). Liste précalculée par
 // collecte/var-lieux.py (communes de geo.api.gouv.fr pour le Var et les départements voisins, lieux-dits du Var de la Base
-// Adresse Nationale ; Licence Ouverte 2.0), embarquée dans src/data/lieux-var.json : 4 117 lieux, 292 Ko. Aucun appel
+// Adresse Nationale, Licence Ouverte 2.0, sans les noms de voies ni d'équipements ; quartiers, hameaux et îles habitées
+// d'OpenStreetMap, ODbL, depuis le 09/12/2026 : L'Ayguade manquait), embarquée dans src/data/lieux-var.json : 4 963
+// lieux, 326 Ko. Un texte introuvable reçoit des noms proches (lieuxProches, « Vouliez-vous dire… ? »). Aucun appel
 // réseau au moment de taper (l'API Adresse limite à 50 requêtes par seconde et par adresse IP, et le Var tient en mémoire).
 // Choix dans ETAT-DE-L-ART.md, « Lieux de départ (Var) ».
 import lieuxJson from '../data/lieux-var.json';
@@ -40,6 +42,46 @@ export function lieuDuTexte(q: string): Lieu | null {
   const exact = LIEUX.filter(l => simple(libelle(l)) === t || simple(l.nom) === t || (l.genre === 'c' && l.cp === t));
   const var83 = exact.filter(l => l.code.startsWith('83'));
   if (exact.length) return (var83.find(l => l.genre === 'c') ?? var83[0] ?? exact.find(l => l.genre === 'c') ?? exact[0]);
-  const p = chercherLieux(q, 2);
-  return p.length === 1 ? p[0] : null;
+  // Une seule proposition, ou plusieurs lieux-dits de la même commune (« Les Borrels » : Premiers, Deuxièmes et
+  // Troisièmes Borrels, à Hyères) : le trajet se compte depuis la commune, la première suffit.
+  const p = chercherLieux(q, 8);
+  return p.length === 1 || (p.length > 1 && p.length < 8 && p.every(l => l.genre === 'l' && l.code === p[0].code)) ? p[0] : null;
+}
+
+/** Distance d'édition (Levenshtein), arrêtée dès qu'elle dépasse `max` (renvoie alors max + 1). */
+function distance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prec = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cour = [i];
+    let mini = i;
+    for (let j = 1; j <= b.length; j++) {
+      cour[j] = Math.min(prec[j] + 1, cour[j - 1] + 1, prec[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (cour[j] < mini) mini = cour[j];
+    }
+    if (mini > max) return max + 1;
+    prec = cour;
+  }
+  return prec[b.length];
+}
+
+/** « Vouliez-vous dire… ? » : lieux de la liste au nom proche d'un texte introuvable (lettre oubliée, doublée ou
+ *  changée : « porqerolles », « aiguade », « borels »), au plus `n`. Jamais un nom fabriqué ; rien sous 3 lettres.
+ *  Écart toléré : 1 lettre jusqu'à 5, 2 jusqu'à 9, 3 au-delà. Le texte est comparé au nom entier, à son début (texte
+ *  tronqué, une lettre de pénalité) et à chacun de ses mots de 4 lettres ou plus (« levant » pour « Île du Levant »). */
+export function lieuxProches(q: string, n = 3): Lieu[] {
+  const t = simple(String(q ?? '').replace(/\(.*?\)/g, '').replace(/,.*$/, ''));
+  if (t.length < 3) return [];
+  const max = t.length <= 5 ? 1 : t.length <= 9 ? 2 : 3;
+  const trouves: { l: Lieu; d: number; r: number; k: string }[] = [];
+  for (const x of cles) {
+    let d = distance(t, x.k, max);
+    if (d > 0 && t.length >= 5 && x.k.length > t.length) d = Math.min(d, distance(t, x.k.slice(0, t.length), max) + 1);
+    if (d > 0 && !t.includes(' ')) for (const m of x.mots) if (m.length >= 4) d = Math.min(d, distance(t, m, max));
+    if (d <= max) trouves.push({ l: x.l, d, r: x.l.code.startsWith('83') ? (x.l.genre === 'c' ? 0 : 1) : 2, k: x.k });
+  }
+  const vus = new Set<string>();
+  return trouves.sort((a, b) => a.d - b.d || a.r - b.r || a.k.length - b.k.length || a.k.localeCompare(b.k))
+    .filter(y => { const c = libelle(y.l); if (vus.has(c)) return false; vus.add(c); return true; })
+    .slice(0, n).map(y => y.l);
 }

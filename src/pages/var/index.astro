@@ -18,7 +18,7 @@ import CoqueVar from '../../components/var/CoqueVar.astro';
 import CarteSortie from '../../components/var/CarteSortie.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
 import { sortiesVar, duJour, weekEnd, ajouter, nomJour, dateCourte, jourSemaine, type SortieVue } from '../../lib/var-sorties';
-import { lireProfil, aUnProfil, ecrireProfil, departDuTexte } from '../../lib/var-profil';
+import { lireProfil, aUnProfil, ecrireProfil, departDuTexte, departsProches } from '../../lib/var-profil';
 import { classer, aDesInterets, loin, PLAFOND_TRAJET } from '../../lib/var-pertinence';
 import { NOEUD } from '../../lib/var-themes';
 import { depuisNom } from '../../lib/var-trajets';
@@ -30,11 +30,12 @@ if (!aUnProfil(Astro.cookies)) return Astro.redirect('/bienvenue');
 let p = lireProfil(Astro.cookies);
 // Changer de départ sans quitter la page : seul le départ change, le reste du profil est gardé.
 let erreurDepart = '', departTape = '';
+let prochesDepart: string[] = [];
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  departTape = String(f.get('depart_texte') ?? '').trim();
+  departTape = String(f.get('depart_propose') ?? f.get('depart_texte') ?? '').trim();
   const d = departTape ? departDuTexte(departTape) : null;
-  if (!d) erreurDepart = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`;
+  if (!d) { erreurDepart = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`; prochesDepart = departsProches(departTape); }
   else {
     ecrireProfil(Astro.cookies, { ...p, depart: d, commune: d.code }, Astro.url.protocol === 'https:');
     return Astro.redirect('/');
@@ -85,7 +86,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     <details class="ag-depart" open={!!erreurDepart || undefined}>
       <summary><span>Depuis <strong>{D}</strong></span> <span class="lien-var" aria-hidden="true">changer</span><span class="visuellement-cache">, changer de lieu de départ</span></summary>
       <form method="post" action="/var/" class="ag-depart-form">
-        <ChampLieu valeur={departTape} erreur={erreurDepart} id="depart-accueil" label="Nouveau lieu de départ" aide="Une ville, un village ou un lieu-dit du Var. Vos centres d'intérêt et vos réglages sont gardés." />
+        <ChampLieu valeur={departTape} erreur={erreurDepart} proches={prochesDepart} id="depart-accueil" label="Nouveau lieu de départ" aide="Une ville, un village ou un lieu-dit du Var. Vos centres d'intérêt et vos réglages sont gardés." />
         <button class="bouton-var plein" type="submit">Partir d'ici</button>
       </form>
     </details>

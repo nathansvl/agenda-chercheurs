@@ -7,7 +7,7 @@
 import CoqueVar from '../../components/var/CoqueVar.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
 import ChampInterets from '../../components/var/ChampInterets.astro';
-import { lireProfil, ecrireProfil, depuisFormulaire, departDuTexte, libelleDepart, resume, AGES } from '../../lib/var-profil';
+import { lireProfil, ecrireProfil, depuisFormulaire, departDuTexte, departsProches, libelleDepart, resume, AGES } from '../../lib/var-profil';
 import { sortiesVar } from '../../lib/var-sorties';
 import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
 import { lireCookie, lienGerer, COOKIE_ABO } from '../../lib/var-abonnes';
@@ -18,11 +18,12 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 let p = lireProfil(Astro.cookies);
 let erreur = '';
 let departTape = '';
+let proches: string[] = [];
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  departTape = String(f.get('depart_texte') ?? '').trim();
+  departTape = String(f.get('depart_propose') ?? f.get('depart_texte') ?? '').trim();
   const d = departTape ? departDuTexte(departTape) : p.depart;
-  if (!d) erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`;
+  if (!d) { erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`; proches = departsProches(departTape); }
   else {
     p = { ...depuisFormulaire(f, { ...p, fait: true }), depart: d, commune: d.code };
     ecrireProfil(Astro.cookies, p, Astro.url.protocol === 'https:');
@@ -45,7 +46,7 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
     <form method="post" action="/var/reglages" class="rg-form">
       <fieldset id="commune">
         <legend>Lieu de départ</legend>
-        <ChampLieu valeur={departTape || libelleDepart(p.depart)} erreur={erreur} label="Ville, village ou lieu-dit" />
+        <ChampLieu valeur={departTape || libelleDepart(p.depart)} erreur={erreur} proches={proches} label="Ville, village ou lieu-dit" />
       </fieldset>
       <fieldset id="interets">
         <legend>Centres d'intérêt</legend>
