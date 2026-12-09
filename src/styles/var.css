@@ -36,6 +36,28 @@ body.var :focus-visible { outline: 3px solid var(--mer); outline-offset: 2px; }
 /* Ligne de source (Licence Ouverte) : discrète mais lisible, jamais sous 16 px (09/12/2026 : lecture à 75 ans) */
 .s-source { font-size: 1rem; line-height: 1.35; color: var(--doux); }
 
+/* Fiche d'une sortie, 09/12/2026 : ligne pratique (heure, lieu précis, prix, réservation), résumé de la source, centres
+   d'intérêt, lien vers la page. Rien sous 16 px ; liens de 44 px de haut au moins ; couleurs de la palette (contraste AA). */
+.s-deplier { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; margin: -6px 0;
+  padding: 6px 0; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.s-deplier:hover .s-titre-texte { text-decoration: underline; text-underline-offset: 3px; }
+.s-signe { flex: none; position: relative; width: 28px; height: 28px; margin-top: 2px; border: 2px solid currentColor; }
+.s-signe::before, .s-signe::after { content: ''; position: absolute; left: 50%; top: 50%; background: currentColor; transform: translate(-50%, -50%); }
+.s-signe::before { width: 12px; height: 2px; }
+.s-signe::after { width: 2px; height: 12px; }
+.s-deplier[aria-expanded="true"] .s-signe::after { display: none; }
+.s-volet { display: grid; gap: var(--e-2, 10px); margin-top: 4px; padding: 12px 14px; background: var(--mer-clair); }
+.s-volet[hidden] { display: none; }
+.s-pratique { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25em; row-gap: 4px; margin: 0; padding: 0; list-style: none;
+  font-size: 1.0625rem; line-height: 1.4; font-weight: 600; }
+.s-page { gap: 8px; min-height: 44px; padding: 8px 16px; font-size: 1.0625rem; }
+.s-ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
+.s-resume { font-size: 1.0625rem; line-height: 1.5; max-width: 42em; overflow-wrap: anywhere; }
+.s-themes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.s-themes li { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 8px; font-size: 1rem; line-height: 1.2; color: var(--doux); border: 1px solid var(--filet-fort); }
+.s-liens { display: flex; flex-wrap: wrap; column-gap: 1.5em; }
+.s-liens .lien-var { min-height: 44px; font-size: 1.0625rem; }
+
 /* Boutons */
 .bouton-var { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 20px;
   font: 700 1.125rem/1.2 var(--sans); border: 2px solid var(--encre); background: var(--carte); color: var(--encre);
