@@ -22,6 +22,7 @@ Ordonnancement : une file par site ; on sert toujours le site dont la prochaine 
 passent d'abord, puis les plus anciennes.
 """
 import datetime as dt
+import hashlib
 import html
 import json
 import os
@@ -32,7 +33,7 @@ import unicodedata
 FRAICHEUR_JOURS = 7
 # Version des règles d'extraction : la monter quand extraire() change. Une fiche lue avec une version plus ancienne est
 # relue (sans GET conditionnel, un 304 rendrait les faits périmés), après les fiches jamais lues.
-EXTRACTEUR = 2
+EXTRACTEUR = 3  # 10/12/2026 : heure écrite en texte, nom de la salle, prix nettoyé, descriptif du corps de la page
 CHAMPS = ('heure', 'fin', 'lieu', 'lat', 'lon', 'prix', 'gratuit', 'reservation', 'reservation_lien', 'reservation_tel',
           'description', 'organisateur')
 
@@ -127,19 +128,189 @@ def tel_de(t):
     return ' '.join(chiffres[i:i + 2] for i in range(0, 10, 2)) if len(chiffres) == 10 else ''
 
 
+MOIS_LONGS = r"(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)"
+_NB = r"\d+(?:[.,]\d{1,2})?"
+
+
 def prix_propre(p):
-    """Texte de prix nettoyé (une ligne), ou '' si la source dit ne rien savoir."""
-    p = re.sub(r'\s+', ' ', html.unescape(p or '')).strip().strip('.').strip()
+    """Texte de prix nettoyé (une ligne), ou '' si la source dit ne rien savoir (10/12/2026 : jamais de dates dans le
+    prix, « 12€ » écrit « 12 € », fourchette « 12 à 16 € », étiquette gardée : « Plein tarif 16 €, réduit 12 € »)."""
+    p = re.sub(r'\s+', ' ', html.unescape(p or '')).strip()
     if not p or RX_NON_COMMUNIQUE.search(_sa(p)):
         return ''
+    # Dates et périodes de validité (« Du 12/12/2026 au 12/12/2026 », « le 3 janvier 2027 ») : pas un prix.
+    p = re.sub(r'(?i)[,;]?\s*\b(?:du|le|au|jusqu.au|valable)?\s*\d{1,2}/\d{1,2}(?:/\d{2,4})?(?:\s*(?:au|-|–)\s*\d{1,2}/\d{1,2}(?:/\d{2,4})?)?', '', p)
+    p = re.sub(rf'(?i)[,;]?\s*\b(?:du|le|au)\s+\d{{1,2}}(?:er)?\s+{MOIS_LONGS}(?:\s+\d{{4}})?(?:\s+(?:au|-)\s+\d{{1,2}}(?:er)?\s+{MOIS_LONGS}(?:\s+\d{{4}})?)?', '', p)
+    p = re.sub(r'(?i)^\s*(?:tarifs?|prix|co[uû]t)\s*:\s*', '', p)
+    # Euros : « 12€ », « 12 euros », « 12.50 € » -> « 12 € », « 12,50 € ».
+    p = re.sub(rf'(?i)({_NB})\s*(?:€|eur\b|euros?\b)', lambda m: m.group(1).replace('.', ',') + ' €', p)
+    # Fourchettes : « de 12 € à 16 € », « 12 € - 16 € », « De 12 à 16 € » -> « 12 à 16 € ».
+    p = re.sub(rf'(?i)\b(?:de\s+)?({_NB})(?: €)?\s*(?:à|a|-|–)\s*({_NB}) €', r'\1 à \2 €', p)
+    # « Plein tarif - 16 € » -> « Plein tarif 16 € » ; tirets, virgules et points en trop aux bords.
+    p = re.sub(r'\s+[-–:]\s+(?=\d)', ' ', p)
+    p = re.sub(r'\s*,\s*(?:,\s*)+', ', ', p)
+    p = re.sub(r'\s+', ' ', p).strip(' ,;:.-–').strip()
+    if not p:
+        return ''
+    if not re.search(r'\d|gratuit|libre|payant|participation|chapeau|prix libre|offert', _sa(p)):
+        return ''
+    # Conditions sans montant après un prix (« Enfant 10 €, Moins de 18 ans, PMR ») : entre parenthèses derrière lui.
+    # Virgules hors parenthèses seulement : la règle s'applique deux fois sans rien changer la seconde.
+    morceaux, prof, cour = [], 0, ''
+    for k, ch in enumerate(p):
+        prof += (ch == '(') - (ch == ')')
+        if ch == ',' and prof == 0 and p[k + 1:k + 2] == ' ':  # « 18,50 € » reste un nombre
+            morceaux.append(cour.strip())
+            cour = ''
+        else:
+            cour += ch
+    morceaux = [x for x in morceaux + [cour.strip()] if x]
+    if len(morceaux) > 1:
+        sortie = []
+        for x in morceaux:
+            if sortie and not re.search(r'€|gratuit|libre|offert', _sa(x)) and len(x) < 40:
+                base, conds = sortie[-1]
+                sortie[-1] = (base, conds + [x if re.match(r'[A-ZÀ-Ý]{2,}\b', x) else x[0].lower() + x[1:]])
+            else:
+                sortie.append((x, []))
+        p = ', '.join(b + (f" ({', '.join(c)})" if c else '') for b, c in sortie)
     if len(p) > 160:
         p = p[:160].rsplit(' ', 1)[0].rstrip(',;:') + '…'
     return p
 
 
+# ---------------------------------------------------------------- phrases : présentation d'abord, administratif ensuite
+# Une phrase « administrative » dit qui organise, avec qui, comment réserver ou payer : elle ne dit pas ce qu'est la sortie.
+RX_ADMIN = re.compile(
+    r"^(?:\W*)(?:propose|organise|presente|co-?organise|co-?produit|realise|soutenu|finance|produit par|en partenariat|en collaboration|"
+    r"avec le (?:soutien|concours|partenariat)|dans le cadre|a l.initiative|en lien avec|une proposition|un evenement (?:propose|organise)|"
+    r"manifestation organisee|evenement organise|informations?\b|infos?\b|renseignements?|reservations?|billetterie|inscriptions?|"
+    r"tarifs?\b|prix\b|entree\b|acces\b|parking|contact|plus d.infos?|places? limitees|ouvert a tous|tout public|gratuit|duree|"
+    r"rendez-vous\b|rdv\b|horaires?\b|ouverture\b|attention\b|a noter|nb\b|n\.b|pass\b|port du masque|sous reserve|annulation|"
+    r"retrouvez|suivez|pour plus|pour tout renseignement|pour reserver|organisation\b|organisateur)")
+def administrative(s):
+    return bool(RX_ADMIN.search(_sa(s).strip()))
+
+
+def phrases_de(t):
+    """Phrases d'un texte (fin de phrase ou de ligne)."""
+    t = html.unescape(t or '').replace('\r', '')
+    morceaux = []
+    for ligne in t.split('\n'):
+        ligne = re.sub(r'\s+', ' ', ligne).strip()
+        if not ligne:
+            continue
+        # Coupe après . ! ? … suivis d'une majuscule, d'un chiffre ou d'un guillemet (pas après une initiale « J. »).
+        debut = 0
+        for m in re.finditer(r'[.!?…]+(?=\s+[«"A-ZÀ-Ý0-9])', ligne):
+            if m.group(0) == '.' and re.search(r'(?:^|\s)(?:[A-ZÀ-Ý]|M|Mme|Dr|St|Ste|av|bd|n°|env|ex|cf)$', ligne[:m.start()]):
+                continue
+            morceaux.append(ligne[debut:m.end()].strip())
+            debut = m.end()
+        if ligne[debut:].strip():
+            morceaux.append(ligne[debut:].strip())
+    return [m for m in morceaux if m]
+
+
+def presentation_d_abord(t):
+    """Le texte avec ses phrases administratives (« Proposé par… », « Réservation au… ») renvoyées après les phrases qui
+    disent ce qu'est la sortie (10/12/2026, retour de Nathan : « Proposé par la ville d'Hyères en partenariat avec Tandem »
+    tenait lieu de descriptif à un concert). L'ordre des autres phrases est gardé."""
+    ph = phrases_de(t)
+    if not ph:
+        return ''
+    fond = [p for p in ph if not administrative(p)]
+    admin = [p for p in ph if administrative(p)]
+    if not fond or not admin:
+        return ' '.join(ph)
+    return ' '.join(fond + admin)
+
+
+JOURS_SA = r"(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)"
+MOIS_SA = r"(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)"
+_VIDES = set("""a au aux de du des le la les l un une et ou en a partir dans sur pour par avec sans ce cette ces son sa ses
+leur leurs nos vos notre votre est sont sera seront h heure heures soir matin apres midi jusqu au debut fin ouverture portes
+du le les tous toutes chaque partir""".split())
+
+
+def residu(s):
+    """Mots porteurs d'une phrase, une fois retirés jours, mois, nombres, heures et petits mots."""
+    mots = re.findall(r"[a-z]+", re.sub(rf"\b{JOURS_SA}s?\b|\b{MOIS_SA}\b|\d+", ' ', _sa(s)))
+    return [m for m in mots if len(m) > 2 and m not in _VIDES]
+
+
+def informative(s, titre=''):
+    """Une phrase qui dit ce qu'est la sortie : assez longue, pas une question ni une exclamation d'accroche, pas une
+    ligne de dates ou de prix, pas le titre recopié, pas de lien ni de téléphone."""
+    s = s.strip()
+    if len(s) < 30 or len(s.split()) < 6:
+        return False
+    if s.endswith('?') or (s.endswith('!') and len(s) < 70):
+        return False
+    lettres = [c for c in s if c.isalpha()]
+    if lettres and sum(c.isupper() for c in lettres) > 0.6 * len(lettres):
+        return False
+    if re.search(r'https?://|www\.|@|\b\d{2}[ .]?\d{2}[ .]?\d{2}[ .]?\d{2}[ .]?\d{2}\b', s):
+        return False
+    # Une heure ou une durée (« de 9h à 18h », « 1h30 ») : ligne de programme ou d'horaires, déjà affichés à côté.
+    if re.search(r'(?<![\w/])\d{1,2}\s*h\s*\d{0,2}\b|\b\d{1,2}:\d{2}\b', _sa(s)):
+        return False
+    # Puce de liste (« ● Bourse aux jouets… ») ou phrase qui renvoie à la précédente (« Celle d'une ville… ») : pas seule.
+    if re.match(r'[●•▪◦■\-–—*>]', s) or re.match(r"(celle|celui|ceux|celles|elle|elles|il|ils|cela|ceci|ce dernier|cette derniere|lui|eux)\b", _sa(s)):
+        return False
+    r = residu(s)
+    if len(r) < 4:
+        return False
+    if titre:
+        rt = set(residu(titre))
+        if rt and len([m for m in r if m not in rt]) < 3:
+            return False
+    return True
+
+
+PHRASE_MAX = 160
+
+
+def couper_phrase(s, maxi=PHRASE_MAX):
+    """Une phrase de `maxi` signes au plus : entière si elle tient, sinon coupée à la fin d'une proposition (virgule,
+    point-virgule, deux-points, tiret, parenthèse), jamais au milieu d'une proposition ni avec un guillemet ouvert. ''
+    si aucune coupe propre ne laisse au moins 50 signes."""
+    s = re.sub(r'\s+', ' ', s).strip()
+    if len(s) <= maxi:
+        return s
+    coupes = [m.start() for m in re.finditer(r'\s*(?:,|;|:|\s[-–—]\s|\s\()', s) if 50 <= m.start() <= maxi - 1]
+    for c in reversed(coupes):
+        bout = s[:c].rstrip(' ,;:-–—(')
+        if bout.count('«') != bout.count('»') or bout.count('(') != bout.count(')') or bout.count('"') % 2:
+            continue
+        if re.search(r"\b(?:de|du|des|le|la|les|l'|d'|un|une|et|ou|en|au|aux|avec|pour|par|sur|dans|à|a)$", bout, re.I):
+            continue
+        return bout + '…'
+    return ''
+
+
+def phrase_source(texte_source, titre=''):
+    """La première phrase vraiment informative du texte de l'organisateur (règles du 10/12/2026, choix de Nathan) :
+    elle dit ce qu'est la sortie (genre, artistes, contenu), 160 signes au plus, coupée proprement ; jamais une phrase
+    administrative seule. '' si le texte n'en a pas (un modèle peut alors en rédiger une, collecte/var-phrases.ts)."""
+    ph = phrases_de(texte_source)
+    # Un texte déjà coupé (« … » final, resume de 300 signes) : sa dernière phrase est incomplète, jamais reprise.
+    if ph and (texte_source or '').rstrip().endswith('…'):
+        ph = ph[:-1]
+    for p in ph:
+        if administrative(p) or not informative(p, titre):
+            continue
+        c = couper_phrase(p)
+        if c and informative(c, titre):
+            return re.sub(r'([.!?])…$', r'\1', c)
+    return ''
+
+
 def couper(t, maxi=300):
-    """Descriptif nettoyé, coupé à la fin d'une phrase avant `maxi` signes si possible, sinon à un mot, avec « … »."""
-    t = re.sub(r'\s+', ' ', html.unescape(t or '')).strip()
+    """Descriptif nettoyé, coupé à la fin d'une phrase avant `maxi` signes si possible, sinon à un mot, avec « … ».
+    Les phrases administratives passent après celles qui disent ce qu'est la sortie (presentation_d_abord)."""
+    t = presentation_d_abord(re.sub(r'[ \t]+', ' ', html.unescape(t or '')))
+    t = re.sub(r'\s+', ' ', t).strip()
     # Phrases de navigation du site (« Plus d'infos ? Cliquez ici ! ») : elles renvoient à un lien absent du résumé.
     t = re.sub(r"[^.!?…]*\b(?:cliquez ici|cliquer ici|plus d'infos?|en savoir plus|voir la bande[- ]annonce)(?![a-zà-ÿ])[^.!?…]*[.!?…]*\s*", ' ', t, flags=re.I)
     t = re.sub(r'\s+', ' ', t).strip()
@@ -269,7 +440,7 @@ def depuis_jsonld(page, url=''):
             r['gratuit'] = True
         elif prix:
             mini, maxi = min(prix), max(prix)
-            r['prix'] = f'{mini:g} €' if mini == maxi else f'De {mini:g} à {maxi:g} €'
+            r['prix'] = f'{mini:g} €' if mini == maxi else f'{mini:g} à {maxi:g} €'
             r['prix'] = r['prix'].replace('.', ',')
             r['gratuit'] = False
         d = o.get('description')
@@ -360,8 +531,15 @@ def depuis_tribe(page):
 
 
 # ---------------------------------------------------------------- 4. texte de la page, par règles
+# Titres de blocs qui ouvrent une autre partie de la page (autres sorties, lieux voisins) : rien n'est lu au-delà.
+RX_SUITE = re.compile(r'>\s*(?:À|A) découvrir(?: aussi)?\s*<|>\s*Offres? spéciales?\s*<|>\s*Vous êtes actuellement|>\s*Vous aimerez aussi|>\s*Autres? (?:événements|évènements|sorties|dates)'
+                      r'|>\s*(?:À|A) proximité\s*<|>\s*Dans le même lieu|>\s*(?:À|A) voir aussi|>\s*Sur le même thème|>\s*(?:Événements|Évènements) similaires'
+                      r'|>\s*Ces (?:événements|évènements) pourraient', re.I)
+
+
 def corps_principal(page):
-    """Le contenu principal : <main>, sinon <article>, sinon <body> ; en-tête, pied, navigation et colonnes retirés."""
+    """Le contenu principal : <main>, sinon <article>, sinon <body> ; en-tête, pied, navigation et colonnes retirés,
+    et rien après un bloc « À découvrir » ou « Autres événements » (10/12/2026)."""
     for bal in ('main', 'article'):
         m = re.search(rf'<{bal}\b[^>]*>(.*)</{bal}>', page, re.S | re.I)
         if m:
@@ -374,11 +552,164 @@ def corps_principal(page):
     # Blocs « autres événements », « à voir aussi », partage et cookies : ils parlent d'autre chose.
     page = re.sub(r'(?is)<(section|div|ul)\b[^>]*(class|id)="[^"]*(related|similar|autres|suggest|share|partage|cookie|newsletter|'
                   r'breadcrumb|fil-ariane|menu|sidebar)[^"]*"[^>]*>.*?</\1>', ' ', page)
+    m = RX_SUITE.search(page)
+    if m:
+        page = page[:m.start() + 1]
     return page
 
 
-ETIQ_PRIX = re.compile(r"^(tarifs?|prix|entree|participation|cout|billet(s|terie)?|plein tarif|tarif unique)\b\s*:?\s*(.*)$")
-ETIQ_HORAIRE = re.compile(r"^(horaires?|heure|debut|ouverture des portes|a partir de|des)\b\s*:?\s*")
+ETIQ_PRIX = re.compile(r"^(tarifs?|prix|entree|participation|cout|billet(s|terie)?|plein tarif|tarif (unique|reduit|normal|plein|adulte|enfant)s?)\b\s*:?\s*(.*)$")
+# Étiquette de catégorie de tarif gardée dans le prix (« Plein tarif 16 €, réduit 12 € ») : elle dit à qui s'applique le prix.
+ETIQ_CATEGORIE = re.compile(r"^(plein tarif|tarif (unique|reduit|normal|plein|adulte|enfant)s?|adultes?|enfants?|reduit|etudiants?|"
+                            r"moins de \d+ ans|-\s?\d+ ans|groupes?|abonnes?|adherents?|seniors?|jeunes?|demandeurs? d.emploi|famille)\b")
+ETIQ_HORAIRE = re.compile(r"^(horaires?|heures?|debut|ouverture des portes|a partir de|des|rendez-vous|rdv|depart|accueil)\b\s*:?\s*")
+
+# Heures écrites en texte (10/12/2026) : « 20h30 », « 20 h 30 », « 9 h », « 15h », « 20:30 », « 10 heures ».
+RX_HEURE = re.compile(r"(?<![\d/:.,])(\d{1,2})\s*(?:h|heures?)\s*(\d{2})?(?![\d])|(?<![\d/:.,])(\d{1,2}):(\d{2})(?![\d:])")
+# Une durée n'est pas une heure : « durée 1h30 », « pendant 2 h », « environ 1h », « 1h30 de spectacle », « (1h15) ».
+RX_AVANT_DUREE = re.compile(r"(duree\s*:?|dure|durera|pendant|environ|durant|toutes les|plus de|moins de|maxi?mum|minimum|en|\(|~|\+|chaque)\s*$")
+RX_APRES_DUREE = re.compile(r"^\s*(d(e|')\s*[a-z]|environ|max|/|par (jour|semaine|personne)|non[- ]?stop|\)|en moyenne|aller|a pied|"
+                            r"de trajet|chrono|sur 24|minutes?\b|mn\b)")
+# Ce qui introduit une heure de début : « à 20h30 », « dès 19h », « à partir de 20h30 », « début 20h », « de 14h à 18h ».
+RX_AVANT_DEBUT = re.compile(r"(\ba|\bdes|a partir de|debut( du (concert|spectacle|film))?( a)?|rendez-vous( a)?|rdv( a)?|depart( a)?|"
+                            r"ouverture( des portes)?( a)?|accueil( a)?|horaires?\s*:?|heure\s*:?|\bde|[,|\-–•])\s*$")
+RX_DATE_LIGNE = re.compile(rf"\b{JOURS_SA}\b|\b\d{{1,2}}(er)?\s+{MOIS_SA}\b|\b\d{{1,2}}/\d{{1,2}}(/\d{{2,4}})?\b")
+
+
+def _heures_ligne(l, avant_ligne=''):
+    """Heures de début (et de fin) lues dans une ligne déjà sans accents : liste de (début, fin ou '', priorité)."""
+    res = []
+    trouves = list(RX_HEURE.finditer(l))
+    pris_fin = set()
+    for k, m in enumerate(trouves):
+        if k in pris_fin:
+            continue
+        h, mi = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        h, mi = int(h), int(mi or 0)
+        if not (6 <= h <= 23 and 0 <= mi < 60):
+            continue
+        avant, apres = l[:m.start()], l[m.end():]
+        if RX_AVANT_DUREE.search(avant) or RX_APRES_DUREE.search(apres):
+            continue
+        intro = RX_AVANT_DEBUT.search(avant)
+        etiquette = ETIQ_HORAIRE.match(l) or re.fullmatch(r"horaires?|heures?|horaire de debut", avant_ligne.strip(' :'))
+        if not (intro or etiquette or (RX_DATE_LIGNE.search(l) and len(l) < 120)):
+            continue
+        fin = ''
+        # « de 14h à 18h », « 14h-18h », « 14h à 18h » : l'heure suivante est la fin.
+        m2 = re.match(r"\s*(?:a|-|–|jusqu'?a)\s*", apres)
+        if m2 and k + 1 < len(trouves) and trouves[k + 1].start() == m.end() + m2.end():
+            n = trouves[k + 1]
+            hf, mf = (n.group(1), n.group(2)) if n.group(1) else (n.group(3), n.group(4))
+            if 0 <= int(hf) <= 24 and int(mf or 0) < 60:
+                fin = f'{int(hf) % 24:02d}:{int(mf or 0):02d}'
+                pris_fin.add(k + 1)
+        # Priorité : une heure sur la ligne de la date (« Samedi 12 décembre à partir de 20h30 ») passe devant le reste du
+        # texte (« Rendez-vous à 20h pour l'apéritif, passage à table à 20h30 ») ; « début » passe devant « ouverture des portes ».
+        date_ligne = bool(RX_DATE_LIGNE.search(l)) and len(l) < 300
+        prio = (2 if date_ligne else 0) + (1 if re.search(r"debut|concert a|spectacle a|seance a", avant[-30:]) else 0) \
+            - (1 if re.search(r"portes", avant[-30:]) else 0)
+        res.append((f'{h:02d}:{mi:02d}', fin, prio, date_ligne))
+    return res
+
+
+# Lignes qui parlent d'autre chose que de la sortie : stationnement, navettes, bureaux, billetterie (10/12/2026, « de 9h
+# à 20h : parkings Liberté » sur la page d'un spectacle de 18 h).
+RX_HORS_SORTIE = re.compile(r"parking|stationnement|navette|circulation|bureau|billetterie|permanence|secretariat|mairie|"
+                            r"office de tourisme|accueil du public|horaires d.ouverture|au plus tard|date limite|inscriptions? (se|avant|jusqu)")
+
+
+def heure_du_texte(lignes):
+    """Heure de début (et de fin) d'une sortie dans le texte de sa page, ou ('', '') au moindre doute : plusieurs heures
+    de début différentes (séances à 10 h, 14 h et 16 h ; un jour à 20 h, l'autre à 15 h) ne donnent rien, ni un programme
+    de plus de trois horaires sans heure sur la ligne de la date. « Ouverture des portes à 19h30, début à 20h30 » donne
+    20 h 30."""
+    cands = []
+    for i, l in enumerate(lignes):
+        if len(l) > 600:
+            continue
+        s = _sa(l)
+        if RX_HORS_SORTIE.search(s):
+            continue
+        cands += _heures_ligne(s, _sa(lignes[i - 1]) if i else '')
+    if not cands:
+        return '', ''
+    tous = {c[0] for c in cands}
+    meilleure = max(c[2] for c in cands)
+    choisis = [c for c in cands if c[2] == meilleure]
+    if len(tous) > 3 and not any(c[3] for c in choisis):
+        return '', ''
+    debuts = {c[0] for c in choisis}
+    if len(debuts) != 1:
+        return '', ''
+    fins = {c[1] for c in choisis if c[1]}
+    return debuts.pop(), (fins.pop() if len(fins) == 1 else '')
+
+
+RX_LIEU_MOT = re.compile(r"\b(salle|theatre|espace|eglise|chapelle|musee|mediatheque|bibliotheque|centre|parc|port|plage|galerie|"
+                         r"auditorium|cinema|maison|chateau|domaine|jardin|stade|gymnase|palais|villa|fort|abbaye|opera|zenith|scene|"
+                         r"complexe|halle|office|mairie|hotel|conservatoire|cathedrale|bastide|cave|cloitre|collegiale|forum|pole|"
+                         r"cite|site|ferme|moulin|tour|base|club|cafe|bar|restaurant|librairie|arena|dome|kiosque|esplanade|square|"
+                         r"capitainerie|phare|ile|presqu|camping|golf|hippodrome|ecole|college|lycee|universite|campus|carre|atelier)\b")
+RX_ADRESSE = re.compile(r"\b\d{5}\b|\b\d+(?: ?bis| ?ter)?,? (?:rue|avenue|av\.|bd|boulevard|place|chemin|route|allee|quai|cours|impasse|square|"
+                        r"traverse|montee|esplanade|parvis|rond-point|lotissement|zac|za|zi)\b")
+
+
+def nom_du_lieu(corps, lignes, sa, titre=''):
+    """Nom de la salle quand la page le donne à côté de l'adresse (« Théâtre Denis » puis « 12 Cours de Strasbourg ») :
+    balise dont la classe le nomme (address-name, venue, lieu-nom), sinon ligne courte, juste avant une ligne d'adresse,
+    qui contient un mot de lieu (salle, théâtre, église, médiathèque...). '' sinon, et jamais le titre de la sortie
+    (« Loto de la maison des familles » n'est pas une salle)."""
+    t = re.sub(r'[^a-z0-9]+', '', _sa(titre))
+
+    def pas_le_titre(n):
+        k = re.sub(r'[^a-z0-9]+', '', _sa(n))
+        return not t or (k not in t and t not in k)
+    m = re.search(r'<(\w+)[^>]*class=["\'][^"\']*\b(address-name|venue-name|venue|lieu-nom|nom-lieu|location-name|place-name)\b[^"\']*["\'][^>]*>(.*?)</\1>', corps, re.S | re.I)
+    if m:
+        n = texte(m.group(3)).split('\n')[0].strip()
+        if 2 < len(n) <= 80 and not RX_ADRESSE.search(_sa(n)) and pas_le_titre(n):
+            return n
+    for i in range(1, len(sa)):
+        if RX_ADRESSE.search(sa[i]) and len(lignes[i]) < 120:
+            n = lignes[i - 1].strip()
+            if 3 < len(n) <= 70 and RX_LIEU_MOT.search(sa[i - 1]) and not RX_ADRESSE.search(sa[i - 1]) and not re.search(r'\d{2}[ .]?\d{2}[ .]?\d{2}', n) \
+                    and not re.match(r"(adresse|lieu|coordonnees|contact|ou)\b", sa[i - 1]) and pas_le_titre(n):
+                return n
+    return ''
+
+
+RX_HORS_TEXTE = re.compile(r"cookies?|donnees personnelles|newsletter|javascript|navigateur|mentions legales|tous droits|"
+                           r"connectez-vous|identifiez-vous|ajouter a (mon|votre) (agenda|calendrier)|partager sur")
+
+
+def description_du_corps(corps):
+    """Le texte de présentation de la page : ses paragraphes (balises <p> et zones de description), dans l'ordre, sans les
+    lignes de dates, de prix, d'adresse ou de contact. Les paragraphes administratifs (« Proposé par… ») passent après."""
+    blocs = []
+    for m in re.finditer(r'<p\b[^>]*>(.*?)</p>', corps, re.S | re.I):
+        for l in texte(m.group(1)).split('\n'):
+            blocs.append(l)
+    # Zones de description sans <p> (texte coupé par des <br>) : classes qui la nomment.
+    if not blocs:
+        for m in re.finditer(r'<(div|section)\b[^>]*class="[^"]*\b(description|descriptif|desc|content|text|body|presentation)\b[^"]*"[^>]*>(.*?)</\1>', corps, re.S | re.I):
+            blocs += texte(m.group(3)).split('\n')
+    gardes, vus = [], set()
+    for b in blocs:
+        b = re.sub(r'\s+', ' ', b).strip()
+        s = _sa(b)
+        if len(b) < 40 or len(b.split()) < 7 or RX_HORS_TEXTE.search(s) or len(residu(b)) < 5:
+            continue
+        if ETIQ_PRIX.match(s) or (RX_TEL.search(b) or RX_ADRESSE.search(s)) and len(b) < 120:
+            continue
+        cle = s[:80]
+        if cle in vus:
+            continue
+        vus.add(cle)
+        gardes.append(b)
+    fond = [b for b in gardes if not administrative(b)]
+    admin = [b for b in gardes if administrative(b)]
+    return '\n'.join(fond + admin)
 
 
 def depuis_texte(page, url=''):
@@ -393,7 +724,7 @@ def depuis_texte(page, url=''):
             morceaux = []
             for x in lignes[i + 1:i + 6]:
                 x = x.strip()
-                if (not x or RX_TEL.search(x) or '@' in x or len(x) > 90 or re.match(r'(?i)afficher|langues|t[ée]l', x)
+                if (not x or RX_TEL.search(x) or '@' in x or len(x) > 90 or re.match(r'(?i)afficher|langues|t[ée]l|contacter|site web|e-?mail|courriel', x)
                         or re.fullmatch(r"(date|dates|horaires?|tarifs?|prix|presentation|description|acces|contact)s?\s*:?", _sa(x))):
                     break
                 morceaux.append(x)
@@ -404,23 +735,41 @@ def depuis_texte(page, url=''):
                     joints[-1] += ' ' + x
                 else:
                     joints.append(x)
-            adresse = any(re.search(r"\b\d{5}\b|\b\d+(?: ?bis| ?ter)?,? (?:rue|avenue|av\.|bd|boulevard|place|chemin|route|allee|quai|cours|impasse|square)\b", _sa(x)) for x in joints)
+            adresse = any(RX_ADRESSE.search(_sa(x)) for x in joints)
             if joints and adresse and len(joints) >= 2:
                 r['lieu'] = ', '.join(joints)
                 break
+    h1 = re.search(r'<h1\b[^>]*>(.*?)</h1>', page, re.S | re.I) or re.search(r'<title\b[^>]*>(.*?)</title>', page, re.S | re.I)
+    nom = nom_du_lieu(corps, lignes, sa, texte(h1.group(1)) if h1 else '')
+    if nom:
+        r['lieu_nom'] = nom
     # Prix : une ligne courte qui commence par une étiquette de prix, ou qui ne contient que « Gratuit » / « Entrée libre ».
+    # Les lignes de tarif qui suivent (« Plein tarif - 16€ », « Tarif réduit - 12€ ») sont jointes.
     for i, l in enumerate(sa):
         if len(l) > 160:
             continue
         m = ETIQ_PRIX.match(l)
-        val = ''
+        val, suite = '', []
         if m:
-            val = lignes[i][len(lignes[i]) - len(m.group(3)):].strip() if m.group(3) else (lignes[i + 1].strip() if i + 1 < len(lignes) and len(lignes[i + 1]) < 120 else '')
+            if ETIQ_CATEGORIE.match(l):
+                val = lignes[i].strip()
+            else:
+                val = lignes[i][len(lignes[i]) - len(m.group(4)):].strip() if m.group(4) else (lignes[i + 1].strip() if i + 1 < len(lignes) and len(lignes[i + 1]) < 120 else '')
+                j0 = i + (0 if m.group(4) else 1)
+                i = j0
+            for x, xs in zip(lignes[i + 1:i + 6], sa[i + 1:i + 6]):
+                if len(x) < 120 and (ETIQ_CATEGORIE.match(xs) or ETIQ_PRIX.match(xs)) and re.search(r'\d|gratuit', xs):
+                    suite.append(x.strip())
+                else:
+                    break
+            if suite and not val:
+                val, suite = suite[0], suite[1:]
         elif re.fullmatch(r"(entree |acces )?(libre et )?(gratuit(e)?|libre)( et (libre|gratuit(e)?))?( pour tous)?\.?", l):
             val = lignes[i]
         if not val:
             continue
-        p = prix_propre(val)
+        p = ', '.join(x for x in (prix_propre(v) for v in [val] + suite) if x) if suite else prix_propre(val)
+        p = re.sub(r'(?i),\s*(tarif|plein)', lambda x: ', ' + x.group(1).lower(), p) if p else p
         g = gratuite_de(p)
         if g is None:
             g = gratuite_de(lignes[i])
@@ -430,31 +779,16 @@ def depuis_texte(page, url=''):
         if g is False and p:
             r['prix'], r['gratuit'] = p, False
             break
-    # Heure : ligne courte avec une étiquette d'horaire ou « à 20h30 » ; on écarte les lignes à plusieurs heures
-    # contradictoires (« 10h, 14h et 16h ») : l'heure de début n'y est pas unique.
-    for i, l in enumerate(sa):
-        if len(l) > 120:
-            continue
-        hs = re.findall(r'(?<![\d/])(\d{1,2})\s*h\s*(\d{2})?(?![\d])', l)
-        if not hs:
-            continue
-        # Étiquette seule sur la ligne précédente (« HORAIRES » puis « 20h »).
-        avant = sa[i - 1].strip(' :') if i else ''
-        etiq = (ETIQ_HORAIRE.match(l) or re.fullmatch(r"horaires?|heure", avant) or re.search(r"\ba (\d{1,2})\s*h", l) or re.search(r"\bde (\d{1,2})\s*h\s*\d{0,2} a (\d{1,2})\s*h", l))
-        if not etiq:
-            continue
-        uniques = {f'{int(a):02d}:{int(b or 0):02d}' for a, b in hs}
-        de_a = re.search(r"\bde (\d{1,2})\s*h\s*(\d{2})? a (\d{1,2})\s*h\s*(\d{2})?", l)
-        if de_a and len(uniques) == 2:
-            r['heure'] = f'{int(de_a.group(1)):02d}:{int(de_a.group(2) or 0):02d}'
-            r['fin'] = f'{int(de_a.group(3)):02d}:{int(de_a.group(4) or 0):02d}'
-            break
-        if len(uniques) == 1:
-            h = uniques.pop()
-            if h != '00:00' and int(h[:2]) < 24:
-                r['heure'] = h
-                break
-        break
+    # Heure : écrite en texte (« Samedi 12 décembre à partir de 20h30 »), une seule heure de début sur la page.
+    h, f = heure_du_texte(lignes)
+    if h:
+        r['heure'] = h
+        if f and f > h:
+            r['fin'] = f
+    # Descriptif : les paragraphes de présentation (corps de la fiche).
+    d = description_du_corps(corps)
+    if d:
+        r['description_corps'] = d
     # Réservation : ce que dit le texte principal, puis un lien « réserver », « billetterie » ou « inscription ».
     tout = '\n'.join(l for l in lignes if len(l) < 400)
     etat = reservation_de(tout)
@@ -476,7 +810,9 @@ def depuis_texte(page, url=''):
 
 
 def extraire(page, url=''):
-    """Faits pratiques d'une fiche, dans l'ordre JSON-LD, microdonnées, The Events Calendar, texte."""
+    """Faits pratiques d'une fiche, dans l'ordre JSON-LD, microdonnées, The Events Calendar, texte.
+    10/12/2026 : le nom de la salle lu dans le texte complète une adresse structurée sans nom ; le descriptif est le texte
+    de présentation de la page, la phrase d'accroche structurée (souvent « Proposé par… ») passant après."""
     r = {}
     for etape in (lambda: depuis_jsonld(page, url), lambda: depuis_microdonnees(page), lambda: depuis_tribe(page),
                   lambda: depuis_texte(page, url)):
@@ -487,6 +823,26 @@ def extraire(page, url=''):
         for k, v in x.items():
             if v not in (None, '') and r.get(k) in (None, ''):
                 r[k] = v
+    nom = r.pop('lieu_nom', '')
+    debut_rue = re.match(r"\s*(\d|(rue|avenue|av\.|bd|boulevard|place|chemin|route|allee|quai|cours|impasse|square|traverse)\b)", _sa(r.get('lieu', '')))
+    if nom and r.get('lieu') and _sa(nom) not in _sa(r['lieu']) and debut_rue:
+        r['lieu'] = f"{nom}, {r['lieu']}"
+    elif nom and not r.get('lieu'):
+        r['lieu'] = nom
+    corps = r.pop('description_corps', '')
+    struct = r.get('description', '')
+    # Descriptif structuré qui contient du HTML échappé (« &lt;p&gt;Présenté par…&lt;/p&gt;\n », The Events Calendar de
+    # La Seyne, 10/12/2026) : balises et « \n » écrits en toutes lettres retirés.
+    for _ in range(2):
+        if re.search(r'<\w+[^>]*>|&lt;|&amp;|\\n', struct):
+            struct = texte(html.unescape(struct.replace('\\n', '\n')))
+    struct = re.sub(r'[ \t]+', ' ', struct).strip()
+    if corps and struct and not administrative(struct) and len(struct) >= len(corps):
+        r['description'] = presentation_d_abord(struct + ('' if _sa(corps)[:60] in _sa(struct) else '\n' + corps))
+    elif corps:
+        r['description'] = presentation_d_abord(corps + ('\n' + struct if struct and _sa(struct)[:60] not in _sa(corps) else ''))
+    elif struct:
+        r['description'] = presentation_d_abord(struct)
     # Réservation lue dans le descriptif structuré si la page n'en disait rien ailleurs.
     if not r.get('reservation') and r.get('description'):
         e = reservation_de(r['description'])
@@ -494,8 +850,10 @@ def extraire(page, url=''):
             r['reservation'] = e
     if r.get('reservation_lien') and not r.get('reservation'):
         r['reservation'] = ''
+    if r.get('prix'):
+        r['prix'] = prix_propre(r['prix']) or r['prix']
     if r.get('description'):
-        r['description'] = r['description'][:2000]
+        r['description'] = r['description'][:3000]
     return {k: r[k] for k in CHAMPS if k in r}
 
 
@@ -559,7 +917,10 @@ class Fiches:
         lu = dt.date.fromisoformat(c['lu'][:10])
         if maj_source and str(maj_source)[:10] > c['lu'][:10]:
             return False
-        return (self.auj - lu).days < FRAICHEUR_JOURS
+        # 10/12/2026 : 6 à 8 jours selon l'adresse, pour que les relectures se répartissent sur plusieurs passages au lieu
+        # de tomber le même jour (une fiche de Provence Méditerranée coûte 20 s de Crawl-delay).
+        ecart = int(hashlib.md5(url.encode()).hexdigest()[:4], 16) % 3 - 1
+        return (self.auj - lu).days < FRAICHEUR_JOURS + ecart
 
     def demander(self, url, rappel, maj_source=None):
         """Inscrit une fiche à lire ; rappel(faits) est appelé avec les faits (du cache ou de la lecture)."""

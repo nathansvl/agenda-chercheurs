@@ -1,5 +1,8 @@
 # Collecte des sorties grand public autour d'Hyères (espace « var », étape V3 de grand-public/PLAN.md, 08/12/2026).
-# Sans IA : rien n'est envoyé à un modèle, aucune clé Anthropic dans cette tâche (BUDGET_IA=off). Aucun mail.
+# Sans IA, sauf une étape (10/12/2026) : « Phrases des sorties » fait rédiger par Haiku 5.5, sur l'API, une phrase de
+# présentation pour les seules sorties nouvelles qui n'en ont pas dans le texte de leur source (collecte/var-phrases.ts),
+# 0,20 $ au plus par passage dans le plafond mensuel de l'espace. Toutes les autres étapes restent sans clé (BUDGET_IA=off
+# au niveau de la tâche, la clé n'est posée que sur cette étape). Aucun mail.
 # Sources : DATAtourisme (API, clé DATATOURISME_API_KEY), offices Provence Méditerranée et Méditerranée Porte des Maures,
 # La Seyne (iCal), La Valette et Le Lavandou (The Events Calendar), La Garde et Carqueiranne (RSS). Détail et sources
 # écartées : collecte/var_collecte.py.
@@ -21,7 +24,9 @@ permissions: { contents: read }
 jobs:
   var:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 10/12/2026 : 150 min (au lieu de 60) pour que toutes les fiches soient lues dans un même passage (voir l'étape
+    # « Sorties du Var »).
+    timeout-minutes: 150
     env:
       ESPACE: var
       BUDGET_IA: 'off'
@@ -47,14 +52,27 @@ jobs:
       # la réservation et le résumé. Cache des fiches gardé d'un passage à l'autre : une fiche lue il y a moins de 7 jours
       # n'est pas relue, une fiche plus ancienne est redemandée sous condition (304 si rien n'a changé). Politesse : une
       # requête par seconde au plus par site, Crawl-delay du robots.txt respecté (20 s chez Provence Méditerranée, 10 s chez
-      # Méditerranée Porte des Maures) ; ce qui reste à l'échéance de --minutes passe au passage suivant (environ 3 jours
-      # pour un premier tour complet de Provence Méditerranée, ensuite seulement les fiches nouvelles ou périmées).
+      # Méditerranée Porte des Maures) ; ce qui reste à l'échéance de --minutes passe au passage suivant.
+      # 10/12/2026 : --minutes 34 -> 110. Mesuré le 09/12 (run 48373975955) : 238 fiches de Provence Méditerranée, 139 de
+      # Méditerranée Porte des Maures ; les sites sont lus en parallèle (une requête à la fois par site), le plus lent fixe la
+      # durée : 238 x 20 s = 80 min de lecture pour un tour complet, plus les listes (environ 15 min) et les sources pro
+      # (10 min au plus). Les fiches sont relues tous les 6 à 8 jours (selon l'adresse) : en régime courant, un passage lit
+      # seulement les fiches nouvelles et le septième des autres, environ 15 à 25 min.
       - name: Sorties du Var
         env:
           DATATOURISME_API_KEY: ${{ secrets.DATATOURISME_API_KEY }}
           OPENAGENDA_KEY: ${{ secrets.OPENAGENDA_KEY }}
-        run: python collecte/var_collecte.py var.json --cache cache-http-var/pages.json --cache-fiches cache-http-var/fiches.json --minutes 34 --minutes-pro 10
-      # Écrit aussi var-extras.json (réservation de chaque sortie) tant que la migration 053 n'est pas appliquée.
+        run: python collecte/var_collecte.py var.json --cache cache-http-var/pages.json --cache-fiches cache-http-var/fiches.json --minutes 110 --minutes-pro 10
+      # 10/12/2026 : phrase de présentation des sorties sans phrase dans le texte de leur source (collecte/var-phrases.ts).
+      # Phrases déjà rédigées reprises du mémo (cache-http-var/phrases.json) ou de la base (054) : seules les sorties
+      # nouvelles partent au modèle. Une panne ou le plafond atteint n'arrête pas la tâche (sorties sans phrase ce jour-là).
+      - name: Phrases des sorties (Haiku 5.5, 0,20 $ au plus)
+        continue-on-error: true
+        env:
+          BUDGET_IA: 'on'
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npx tsx collecte/var-phrases.ts var.json --moteur api --memo cache-http-var/phrases.json --plafond 0.2
+      # Écrit aussi var-extras.json (réservation et phrase de chaque sortie) tant que les migrations 053 et 054 ne sont pas appliquées.
       - name: Import (dédoublonnage entre ville, office et DATAtourisme)
         run: node collecte/var-importer.mjs var.json
       - name: Temps de trajet depuis Hyères (voiture et train, masque au-delà d'une heure)
