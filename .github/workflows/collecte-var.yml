@@ -18,7 +18,7 @@ permissions: { contents: read }
 jobs:
   var:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     env:
       ESPACE: var
       BUDGET_IA: 'off'
@@ -40,12 +40,17 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Réveil de la base (collecte/reveil-base.mjs)
         run: node collecte/reveil-base.mjs
-      # --fiches 40 : au plus 40 fiches de l'office lues par passage (Crawl-delay de 20 s, environ 14 min), celles que
-      # DATAtourisme ne décrit pas déjà ; les autres gardent les faits de la liste (titre, dates, commune, catégorie).
+      # 09/12/2026 : chaque fiche de chaque source est lue (collecte/var_fiches.py) pour l'heure, le lieu précis, le prix,
+      # la réservation et le résumé. Cache des fiches gardé d'un passage à l'autre : une fiche lue il y a moins de 7 jours
+      # n'est pas relue, une fiche plus ancienne est redemandée sous condition (304 si rien n'a changé). Politesse : une
+      # requête par seconde au plus par site, Crawl-delay du robots.txt respecté (20 s chez Provence Méditerranée, 10 s chez
+      # Méditerranée Porte des Maures) ; ce qui reste à l'échéance de --minutes passe au passage suivant (environ 3 jours
+      # pour un premier tour complet de Provence Méditerranée, ensuite seulement les fiches nouvelles ou périmées).
       - name: Sorties du Var
         env:
           DATATOURISME_API_KEY: ${{ secrets.DATATOURISME_API_KEY }}
-        run: python collecte/var_collecte.py var.json --cache cache-http-var/pages.json --fiches 40 --minutes 25
+        run: python collecte/var_collecte.py var.json --cache cache-http-var/pages.json --cache-fiches cache-http-var/fiches.json --minutes 34
+      # Écrit aussi var-extras.json (réservation de chaque sortie) tant que la migration 052 n'est pas appliquée.
       - name: Import (dédoublonnage entre ville, office et DATAtourisme)
         run: node collecte/var-importer.mjs var.json
       - name: Temps de trajet depuis Hyères (voiture et train, masque au-delà d'une heure)
@@ -53,4 +58,4 @@ jobs:
       - name: Instantané du Var
         env:
           BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
-        run: npx tsx collecte/instantane.ts --envoyer
+        run: npx tsx collecte/instantane.ts --envoyer --extras var-extras.json
