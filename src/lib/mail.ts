@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { NOM } from './marque';
+import { espaceCourant } from './espace';
 
 const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
 // R38 (30/11/2026) : délai maximal de chaque appel à Google, pour qu'une page de connexion ne tourne pas sans fin.
@@ -50,11 +51,43 @@ export async function envoyer(m: Mail) {
     if (m.html) fs.writeFileSync(base + '.html', m.html);
     return;
   }
+  // 09/12/2026 (choix de Nathan) : tous les mails partent par Mailjet, depuis une adresse du domaine authentifié (DKIM
+  // posé chez Vercel), la même pour le code de connexion et le mail de la semaine : bonjour@ pour les chercheurs, var@ pour
+  // le Var. Suivi des ouvertures et des clics coupé à chaque envoi : les liens partent tels quels. Brevo, essayé d'abord,
+  // réécrivait tous les liens sans réglage pour l'éviter. Sans les clés Mailjet, l'envoi par l'API Gmail reste en secours.
+  if (env('MJ_APIKEY_PUBLIC') && env('MJ_APIKEY_PRIVATE')) return envoyerMailjet(m);
   const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST',
     signal: AbortSignal.timeout(DELAI_GOOGLE_MS),
     headers: { Authorization: `Bearer ${await jetonGmail()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ raw: encoder(m) }),
+  });
+  if (!r.ok) throw new Error('Envoi refusé : ' + r.status);
+}
+
+export function expediteur() {
+  return espaceCourant() === 'var'
+    ? { name: 'Aux aguets Var', email: env('MAIL_EXPEDITEUR_VAR') || 'var@auxaguets.org' }
+    : { name: NOM, email: env('MAIL_EXPEDITEUR_BREVO') || 'bonjour@auxaguets.org' };
+}
+
+async function envoyerMailjet(m: Mail) {
+  const entetes = Object.fromEntries(Object.entries(m.entetes ?? {}).filter(([k, v]) => /^[A-Za-z-]{3,40}$/.test(k) && !/[\r\n]/.test(v)));
+  // Mailjet remplace un List-Unsubscribe qui n'a qu'une adresse https par le sien (mjt.lu, qui désinscrirait chez Mailjet et
+  // non sur le site) ; il garde le nôtre s'il porte aussi une adresse mail (mesuré le 09/12/2026). Elle arrive dans la boîte
+  // du robot (ImprovMX), le lien en un clic reste celui que Gmail emploie.
+  if (entetes['List-Unsubscribe'] && !/mailto:/i.test(entetes['List-Unsubscribe']))
+    entetes['List-Unsubscribe'] = '<mailto:desabonnement@auxaguets.org?subject=desabonnement>, ' + entetes['List-Unsubscribe'];
+  const de = expediteur();
+  const r = await fetch('https://api.mailjet.com/v3.1/send', {
+    method: 'POST',
+    signal: AbortSignal.timeout(DELAI_GOOGLE_MS),
+    headers: { Authorization: 'Basic ' + Buffer.from(env('MJ_APIKEY_PUBLIC') + ':' + env('MJ_APIKEY_PRIVATE')).toString('base64'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Messages: [{
+      From: { Email: de.email, Name: de.name }, To: [{ Email: m.a }], Subject: m.objet, TextPart: m.texte,
+      ...(m.html ? { HTMLPart: m.html } : {}), ...(Object.keys(entetes).length ? { Headers: entetes } : {}),
+      TrackOpens: 'disabled', TrackClicks: 'disabled',
+    }] }),
   });
   if (!r.ok) throw new Error('Envoi refusé : ' + r.status);
 }
