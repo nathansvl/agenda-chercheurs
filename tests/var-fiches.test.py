@@ -147,5 +147,17 @@ f = vf.extraire(p, 'https://ville.exemple.fr/agenda/1')
 ok(f.get('reservation_lien') == 'https://theatre.exemple.fr/x/' and not f.get('reservation'), 'lien de billetterie gardé, état inconnu')
 ok(vf.couper("Un film. Plus d'infos ? Cliquez ici ! CLIQUEZ ICI pour voir la bande-annonce !") == 'Un film.', 'résumé : phrases de navigation retirées')
 
+ok(vc.prix_description('Spectacle. Tarif : 10 €. Réservation.') == 'Tarif : 10 €', 'descriptif : « Tarif : 10 € »')
+ok(vc.prix_description('Tarifs : de 8 à 12 euros') == 'Tarifs : de 8 à 12 euros', 'descriptif : fourchette')
+ok(vc.prix_description('Parking 2 €. Concert à 20 h.') == '', 'descriptif : un parking payant ne donne pas de prix')
+
+p = '<main><h2>Coordonnées</h2><p>Galerie Horace Vernet</p><p>16 avenue Georges Clemenceau</p><p>83250</p><p>La Londe-les-Maures</p><p>04 94 00 48 40</p><h2>Tarifs</h2><p>Entrée libre.</p></main>'
+f = vf.extraire(p, 'https://office.exemple.fr/x')
+ok(f.get('lieu') == 'Galerie Horace Vernet, 16 avenue Georges Clemenceau, 83250 La Londe-les-Maures', f"texte : bloc « Coordonnées » ({f.get('lieu')})")
+ok(f.get('gratuit') is True and f.get('reservation') == 'libre', 'texte : « Tarifs » puis « Entrée libre. »')
+p = "<main><p>Théâtre L'Escale</p><p>DATE</p><p>Le ven. 26 févr. 2027</p><p>HORAIRES</p><p>20h</p></main>"
+f = vf.extraire(p, 'https://ville.exemple.fr/agenda/2')
+ok(f.get('heure') == '20:00' and not f.get('lieu'), f"texte : « HORAIRES » puis « 20h », pas de faux lieu ({f})")
+
 print(f'\n{echecs} écart(s)')
 sys.exit(1 if echecs else 0)

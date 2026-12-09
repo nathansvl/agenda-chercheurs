@@ -426,6 +426,23 @@ def gratuite_description(description):
     return None
 
 
+RX_PRIX_DESC = re.compile(r"(?i)\b(?:tarifs?|prix|plein tarif|tarif r[ée]duit|entr[ée]e|billets?|participation)\s*(?:unique|plein)?\s*:?\s*"
+                          r"(?:(?:de\s*)?\d+(?:[,.]\d{1,2})?\s?(?:€|euros?)?\s*(?:à|-)\s*)?\d+(?:[,.]\d{1,2})?\s?(?:€|euros?)"
+                          r"(?:[^.\n]{0,50}?\d+(?:[,.]\d{1,2})?\s?(?:€|euros?))?")
+
+
+def prix_description(description):
+    """Prix écrit dans le descriptif de la liste (« Tarif : 10 € », « Entrée 5 €, gratuit pour les enfants »), 09/12/2026 :
+    seulement une étiquette de prix suivie d'un montant, jamais un montant seul (un parking, une buvette)."""
+    for ph in re.split(r'(?<=[.!?\n])\s+', description or ''):
+        if re.search(r'(?i)parking|stationnement|navette|buvette|repas|boisson', ph):
+            continue
+        m = RX_PRIX_DESC.search(ph)
+        if m:
+            return prix_propre(m.group(0))
+    return ''
+
+
 def moment(h):
     m = re.match(r'(\d{2}):(\d{2})', h or '')
     if not m:
@@ -448,6 +465,8 @@ def finir(e, source, categories=(), description='', public=()):
     e['week_end'] = week_end(e)
     e['source'] = source
     e['pays'] = 'FR'
+    if not e.get('prix'):
+        e['prix'] = prix_description(description)
     if e.get('gratuit') is None:
         e['gratuit'] = gratuite(e.get('prix', ''), description)
     if not e.get('reservation'):
