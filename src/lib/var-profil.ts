@@ -20,11 +20,12 @@ export type ProfilVar = {
   ages: string[];           // âges des enfants, facultatifs : « 0-3 », « 4-7 », « 8-12 », « 13- »
   seulEnfants: boolean;     // bascule : seulement les sorties pour les enfants (proposée seulement si enfants = oui)
   jours: number[];          // jours de la semaine préférés (0 = dimanche), vide = tous
+  moments: string[];        // « journee », « soir » ; vide = peu importe (rapport V4, 09/12/2026 : « libre le soir »)
   gratuit: boolean;         // seulement les sorties gratuites
   fait: boolean;            // l'accueil (/bienvenue) a été vu, même passé
 };
 export const AGES = [['0-3', 'Moins de 4 ans'], ['4-7', '4 à 7 ans'], ['8-12', '8 à 12 ans'], ['13-', '13 ans et plus']] as const;
-export const DEFAUT: ProfilVar = { depart: DEPART_DEFAUT, commune: HYERES, interets: [], passions: [], enfants: null, ages: [], seulEnfants: false, jours: [], gratuit: false, fait: false };
+export const DEFAUT: ProfilVar = { depart: DEPART_DEFAUT, commune: HYERES, interets: [], passions: [], enfants: null, ages: [], seulEnfants: false, jours: [], moments: [], gratuit: false, fait: false };
 export const COOKIE = 'aa_var';
 // Le nombre d'intérêts n'est pas limité en pratique (demande de Nathan du 09/12/2026) ; ces plafonds ne gardent que le
 // cookie sous 4 Ko (un code fait 10 à 30 caractères, une passion au plus 50).
@@ -56,9 +57,10 @@ export function nettoyer(x: unknown): ProfilVar {
   const vues = new Set<string>();
   const passions = Array.isArray(o.passions) ? o.passions.map(texteCourt).filter(t => t.length >= 2 && !vues.has(t.toLowerCase()) && !!vues.add(t.toLowerCase())).slice(0, MAX_PASSIONS) : [];
   const enfants = o.enfants === true ? true : o.enfants === false ? false : null;
+  const moments = Array.isArray(o.moments) ? [...new Set(o.moments.filter((m): m is string => m === 'journee' || m === 'soir'))].sort() : [];
   const ages = enfants && Array.isArray(o.ages) ? [...new Set(o.ages.filter((a): a is string => AGES.some(([v]) => v === a)))] : [];
   return { depart, commune: depart.code, interets, passions, enfants, ages, seulEnfants: enfants === true && o.seulEnfants === true,
-    jours, gratuit: o.gratuit === true, fait: o.fait === true };
+    jours, moments, gratuit: o.gratuit === true, fait: o.fait === true };
 }
 
 export function lireProfil(cookies: AstroCookies): ProfilVar {
@@ -83,6 +85,7 @@ export function depuisFormulaire(f: FormData, avant: ProfilVar): ProfilVar {
   if (f.has('ages-envoyes')) p.ages = f.getAll('ages').map(String);
   if (f.has('seul-enfants-envoye')) p.seulEnfants = f.get('seulEnfants') === '1';
   if (f.has('jours-envoyes')) p.jours = f.getAll('jours').map(Number);
+  if (f.has('moments-envoyes')) p.moments = f.getAll('moments').map(String);
   if (f.has('gratuit')) p.gratuit = f.get('gratuit') === '1';
   return nettoyer(p);
 }
@@ -90,12 +93,22 @@ export function depuisFormulaire(f: FormData, avant: ProfilVar): ProfilVar {
 /** Les intérêts en clair : « concerts et musique, nature et randonnée, jazz ». */
 export const interetsDits = (p: ProfilVar) => [...p.interets.map(g => NOEUD.get(g)!.nom.toLowerCase()), ...p.passions.map(x => x.toLowerCase())].join(', ');
 
+/** Jours en clair, sans abréviation (le « ven. » final suivi du point de la phrase donnait « ven.. », rapport V1) :
+ *  « le week-end », « le mercredi et le week-end », « en semaine et le week-end », « lundi, mardi et jeudi ». */
+export function joursDits(jours: number[]) {
+  const J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const a = new Set(jours), m: string[] = [];
+  const we = a.has(0) && a.has(6), sem = [1, 2, 3, 4, 5].every(j => a.has(j));
+  if (sem) m.push('en semaine'); else [1, 2, 3, 4, 5].filter(j => a.has(j)).forEach(j => m.push('le ' + J[j]));
+  if (we) m.push('le week-end'); else [6, 0].filter(j => a.has(j)).forEach(j => m.push('le ' + J[j]));
+  return m.length > 1 ? m.slice(0, -1).join(', ') + ' et ' + m[m.length - 1] : m[0] ?? '';
+}
 /** Résumé en clair : « depuis Hyères, jazz, avec des enfants, le week-end, gratuit seulement ». */
 export function resume(p: ProfilVar) {
   const morceaux = [`depuis ${p.depart.genre === 'l' ? `${p.depart.nom} (${p.depart.commune})` : p.depart.nom}`];
   if (p.interets.length || p.passions.length) morceaux.push(interetsDits(p));
-  const J = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-  if (p.jours.length) morceaux.push(p.jours.length === 2 && p.jours.includes(0) && p.jours.includes(6) ? 'le week-end' : [1, 2, 3, 4, 5, 6, 0].filter(j => p.jours.includes(j)).map(j => J[j]).join(', '));
+  if (p.jours.length && p.jours.length < 7) morceaux.push(joursDits(p.jours));
+  if (p.moments.length === 1) morceaux.push(p.moments[0] === 'soir' ? 'en soirée' : 'en journée');
   if (p.enfants) morceaux.push('avec des enfants');
   if (p.gratuit) morceaux.push('gratuit seulement');
   return morceaux.join(', ');

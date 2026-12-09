@@ -14,6 +14,8 @@ export type SortieVue = {
   debut: string; fin: string; jours: string[]; continu: boolean; heure: string;
   trajet: number | null; trajetEstime: boolean; gratuit: boolean | null; prix: string; enfants: boolean; moment: string; weekEnd: boolean;
   producteur: string; maj: string; majDit: string; source: string;
+  /** Fiche de source non mise à jour depuis plus d'un an (marché hebdomadaire saisi en 2020) : gardée, mais signalée. */
+  ancienne: boolean;
   /** Codes de la taxonomie (src/data/var-thematiques.json), public ('enfants' | 'tout' | 'adultes') et âges si connus. */
   themes: string[]; public: string; ages: [number | null, number | null] | null;
 };
@@ -126,6 +128,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
       enfants: !!x?.enfants || fams.includes('enfants') || x?.public === 'enfants', moment: x?.moment ?? '', weekEnd: !!x?.week_end,
       producteur: x?.producteur || e.source, maj: maj || e.verifie_le || '',
       majDit: maj ? `fiche mise à jour le ${dateMaj(maj)}` : e.verifie_le ? `relevée le ${dateMaj(e.verifie_le)}` : '',
+      ancienne: !!maj && maj < ajouter(jour, -365),
       source: e.source, themes, public: x?.public ?? 'tout', ages: x?.ages ?? null,
     });
   }
@@ -145,6 +148,8 @@ export function quandDit(s: SortieVue, jour?: string) {
 /** Prix en clair, ou rien si la source ne dit rien (jamais « non communiqué »). */
 export const prixDit = (s: SortieVue) => s.gratuit === true ? 'Gratuit' : s.prix ? court(s.prix, 40) : s.gratuit === false ? 'Payant' : '';
 /** Ligne de source exigée par la Licence Ouverte : producteur et date de mise à jour. */
-export const sourceDit = (s: SortieVue) => `Source : ${s.producteur}${s.majDit ? ', ' + s.majDit : ''}`;
+// Une fiche ancienne (rapport V2, 09/12/2026 : « fiche mise à jour en 2020 ») dit pourquoi elle est là et invite à vérifier.
+export const sourceDit = (s: SortieVue) => `Source : ${s.producteur}${s.majDit ? ', ' + s.majDit : ''}${s.ancienne
+  ? (s.continu ? '. Fiche ancienne, gardée parce que ce rendez-vous revient toute l\'année : vérifiez les horaires sur le site avant d\'y aller' : '. Fiche ancienne : vérifiez sur le site avant d\'y aller') : ''}`;
 /** Échappement HTML (pour les gabarits de mail écrits en chaînes). */
 export const h = (t: string) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
