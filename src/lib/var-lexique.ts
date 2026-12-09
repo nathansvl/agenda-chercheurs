@@ -52,7 +52,7 @@ function rangSouple(k: string, q: string, mots: string[], q1: string, mots1: str
  *    « formation des mots » et « formation et évolution des galaxies » à qui cherchait une formation ;
  *  - un mot tapé en entier écarte les termes où il n'est que le début d'un autre mot : « indie » ne propose plus « pop
  *    indienne » ni « théâtre indien » dès qu'il existe « indie folk » ;
- *  - un terme du lexique identique à un synonyme de la taxonomie s'efface devant le thème : « festival », rangé par
+ *  - un terme du lexique identique à un synonyme de la taxonomie mais rangé sous un autre thème s'efface : « festival », rangé par
  *    erreur sous la gastronomie dans le lexique, ne passe plus devant les festivals de musique ;
  *  - le pluriel tapé trouve le singulier (« baleines »). */
 export function chercherInterets(qBrut: string, n = 40): { noeuds: (Noeud & { r: number; par: string })[]; termes: (TermeLex & { r: number })[] } {
@@ -61,7 +61,7 @@ export function chercherInterets(qBrut: string, n = 40): { noeuds: (Noeud & { r:
   const mots = q.split(' ');
   const mots1 = mots.map(singulier), q1 = mots1.join(' ');
   const noeuds: (Noeud & { r: number; par: string; e: boolean })[] = [];
-  const synonymes = new Set<string>();
+  const synonymes = new Map<string, Set<string>>();
   for (const x of NOEUDS) {
     let best = 9, par = '', e = false;
     for (const s0 of x.syn) {
@@ -69,7 +69,7 @@ export function chercherInterets(qBrut: string, n = 40): { noeuds: (Noeud & { r:
       const r = rangSouple(s, q, mots, q1, mots1);
       if (r >= 0 && r < best) { best = r; par = s0.replace(/\*$/, ''); }
       if (r >= 0 && entier(s, mots)) e = true;
-      if (r === 0) synonymes.add(s);
+      if (r === 0) synonymes.set(s, (synonymes.get(s) ?? new Set()).add(x.code));
     }
     if (best < 9) noeuds.push({ ...x, r: best, par: normaliser(par) === normaliser(x.nom) ? '' : par, e });
   }
@@ -77,11 +77,14 @@ export function chercherInterets(qBrut: string, n = 40): { noeuds: (Noeud & { r:
   for (const x of indexer()) {
     if (!x.k.includes(mots1[0])) continue;
     const r = rangSouple(x.k, q, mots, q1, mots1);
-    if (r >= 0 && !synonymes.has(x.k)) trouves.push({ ...x, r, e: entier(x.k, mots) });
+    const syn = synonymes.get(x.k);
+    // Effacé seulement s'il est rangé ailleurs que le thème dont il est synonyme (« kitesurf » reste, rangé sous la glisse).
+    if (r >= 0 && !(syn && !x.codes.some(c => syn.has(c)))) trouves.push({ ...x, r, e: entier(x.k, mots) });
   }
-  // Un mot tapé en entier (au moins 4 lettres) : on garde ce qui le contient en entier, s'il y en a.
-  const garderEntiers = q.length >= 4 && (noeuds.some(x => x.e) || trouves.some(x => x.e));
-  const nx = garderEntiers ? noeuds.filter(x => x.e) : noeuds;
+  // Un mot de 5 lettres ou plus, sans doute tapé en entier : parmi les termes du lexique, on garde ceux qui le contiennent
+  // en entier, s'il y en a. Plus court, c'est un début (« kite » doit trouver « kitesurf ») ; les thèmes restent tous.
+  const garderEntiers = mots[mots.length - 1].length >= 5 && trouves.some(x => x.e);
+  const nx = noeuds;
   let tx = garderEntiers ? trouves.filter(x => x.e) : trouves;
   if (nx.length + tx.filter(x => x.s !== 'c').length >= 3) tx = tx.filter(x => x.s !== 'c');
   // Terme rangé seulement sous « Sciences et techniques » (« formation des mots », « formation et évolution des
