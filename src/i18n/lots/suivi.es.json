@@ -20,5 +20,9 @@
   "suivi.titre": "Privacidad",
   "suivi.inscription": "Para mejorar la herramienta, registramos cómo la usas, sin compartir nada. Puedes negarte en tus ajustes.",
   "suivi.encart": "Para mejorar la herramienta, registramos cómo la usas, sin compartir nada. Puedes negarte en tus",
-  "suivi.encart_lien": "ajustes"
+  "suivi.encart_lien": "ajustes",
+  "encart.court": "Indica tu laboratorio y tu puesto: sus seminarios aparecerán primero.",
+  "encart.court_tout": "Indica tu laboratorio, tu puesto y tu punto de partida para una agenda más precisa.",
+  "encart.court_depart": "Indica tu punto de partida para calcular los tiempos de viaje.",
+  "encart.completer": "Completar"
 }

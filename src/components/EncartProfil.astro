@@ -16,18 +16,24 @@ interface Props { profil: Profil; manque: ('labo' | 'poste' | 'depart')[]; erreu
 const { profil: p, manque, erreurLieu } = Astro.props;
 const { t, langue, user } = Astro.locals;
 const textes = { ...textesProfil(t, false), ...textesP4b(t, langue, p) };
-const cle = manque.includes('depart') && manque.length === 1 ? 'encart.texte_depart' : manque.includes('depart') ? 'encart.texte_tout' : 'encart.texte';
+// 09/12/2026 (retour de Nathan : « super moche, prend toute la place, trop d'informations ») : une seule ligne courte avec
+// « Compléter » et la croix ; les champs ne s'ouvrent qu'au clic, sans leurs phrases d'aide, et la note sur la mesure
+// d'usage passe dans la partie dépliée.
+const cle = manque.includes('depart') && manque.length === 1 ? 'encart.court_depart' : manque.includes('depart') ? 'encart.court_tout' : 'encart.court';
+const ouvert = !!erreurLieu;
 ---
 <aside id="encart-profil" class="message encart-profil" aria-labelledby="encart-profil-titre" data-encart-profil data-manque={manque.join(',')}>
   <div class="encart-tete">
-    <p><strong id="encart-profil-titre">{t('encart.titre')}</strong> {t(cle)}</p>
+    <p id="encart-profil-titre">{t(cle)}</p>
+    <button type="button" class="encart-ouvrir" aria-expanded={ouvert ? 'true' : 'false'} aria-controls="profil-encart" data-encart-ouvrir data-suivi="encart-profil-ouvrir">{t('encart.completer')}</button>
     <form method="post" action="/api/encart-profil" class="encart-fermer-form" data-encart-fermer>
       <input type="hidden" name="action" value="fermer">
       <button type="submit" class="encart-fermer" aria-label={t('encart.fermer')} title={t('encart.fermer')} data-suivi="encart-profil-fermer"><Fragment set:html={picto('fermer')} /></button>
     </form>
   </div>
-  <form method="post" action="/api/encart-profil" id="profil-encart" class="form-profil encart-champs" data-profil="encart" data-textes={JSON.stringify(textes)} data-compte={user ? user.id.slice(-10) : undefined} novalidate>
+  <form method="post" action="/api/encart-profil" id="profil-encart" class="form-profil encart-champs" hidden={!ouvert} data-profil="encart" data-textes={JSON.stringify(textes)} data-compte={user ? user.id.slice(-10) : undefined} novalidate>
     <input type="hidden" name="action" value="enregistrer">
+    <div class="encart-grille">
     {manque.includes('labo') && <ChampMulti genre="labos" labos={[]} />}
     {manque.includes('poste') && <ChampMulti genre="postes" postes={[]} />}
     {manque.includes('depart') && (
@@ -38,13 +44,14 @@ const cle = manque.includes('depart') && manque.length === 1 ? 'encart.texte_dep
         <p class={erreurLieu ? 'compte erreur' : 'compte'} id="etat-depart" role="status" aria-live="polite" data-etat-depart>{erreurLieu ? t('profil.depart_introuvable') : ''}</p>
       </div>
     )}
+    </div>
     <div class="envoi-profil">
       <button class="bouton" type="submit" data-suivi="encart-profil-enregistrer">{t('encart.enregistrer')}</button>
       <span class="etat-envoi" role="status" aria-live="polite" data-etat-envoi></span>
     </div>
+    {/* 07/12/2026 : les comptes déjà inscrits apprennent ici la mesure d'usage (même phrase qu'à l'inscription). */}
+    <p class="note encart-suivi">{t('suivi.encart')} <a href="/reglages#confidentialite">{t('suivi.encart_lien')}</a>.</p>
   </form>
-  {/* 07/12/2026 : les comptes déjà inscrits apprennent ici la mesure d'usage (même phrase qu'à l'inscription). */}
-  <p class="note encart-suivi">{t('suivi.encart')} <a href="/reglages#confidentialite">{t('suivi.encart_lien')}</a>.</p>
 </aside>
 <script is:inline src="/multi.js" defer></script>
 <script is:inline src="/profil.js" defer></script>
@@ -54,6 +61,13 @@ const cle = manque.includes('depart') && manque.length === 1 ? 'encart.texte_dep
   (function () {
     var f = document.querySelector('[data-encart-fermer]'), a = document.querySelector('[data-encart-profil]');
     if (!f || !a) return;
+    var o = a.querySelector('[data-encart-ouvrir]'), champs = document.getElementById('profil-encart');
+    if (o && champs) o.addEventListener('click', function () {
+      var ouvrir = champs.hidden;
+      champs.hidden = !ouvrir;
+      o.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+      if (ouvrir) { var i = champs.querySelector('input:not([type=hidden])'); if (i) try { i.focus({ preventScroll: true }); } catch (x) {} }
+    });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       fetch('/api/encart-profil', { method: 'POST', body: new FormData(f), credentials: 'same-origin', headers: { Accept: 'application/json' } }).catch(function () {});
@@ -65,15 +79,30 @@ const cle = manque.includes('depart') && manque.length === 1 ? 'encart.texte_dep
   })();
 </script>
 <style>
-  .encart-profil { max-inline-size: 72ch; margin-block: 12px 16px; padding: 12px 8px 16px 16px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
-  .encart-tete { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: start; }
-  .encart-tete p { margin: 0; }
-  .encart-fermer { inline-size: 44px; block-size: 44px; display: grid; place-items: center; padding: 0; margin: -10px 0 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
+  .encart-profil { max-inline-size: 72ch; margin-block: 8px 12px; padding: 4px 4px 4px 12px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); }
+  .encart-tete { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+  .encart-tete p { margin: 0; flex: 1 1 22ch; font-size: .9375rem; line-height: 1.4; }
+  .encart-ouvrir { min-block-size: 44px; padding: 0 12px; border: 1px solid var(--encre); background: transparent; color: var(--encre); font: inherit; font-weight: 600; cursor: pointer; }
+  .encart-ouvrir:hover, .encart-ouvrir:focus-visible { background: color-mix(in srgb, var(--encre) 8%, transparent); }
+  .encart-ouvrir[aria-expanded="true"] { background: color-mix(in srgb, var(--encre) 10%, transparent); }
+  .encart-fermer-form { margin: 0; }
+  .encart-fermer { inline-size: 44px; block-size: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
   .encart-fermer:hover, .encart-fermer:focus-visible { background: color-mix(in srgb, var(--encre) 10%, transparent); }
   .encart-fermer :global(.ico) { inline-size: 14px; block-size: 14px; }
-  .encart-champs { margin: 0; padding-inline-end: 8px; }
-  .encart-champs :global(.champ-multi) { margin: 12px 0 0; }
-  .encart-depart { margin-block-start: 12px; }
-  .encart-champs .envoi-profil { margin-block-start: 12px; }
-  .encart-suivi { margin: 12px 0 0; font-size: .875rem; }
+  .encart-champs { margin: 0; padding: 0 8px 8px 0; }
+  .encart-champs[hidden] { display: none; }
+  .encart-champs :global(.champ-multi) { margin: 8px 0 0; }
+  .encart-champs :global(.aide), .encart-depart .aide { display: none; }
+  /* Dépliés : les champs côte à côte sur ordinateur, une seule ligne par champ (on en ajoute d'autres dans les réglages),
+     sans le « + Ajouter » ni la croix d'une ligne vide. */
+  .encart-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; align-items: end; }
+  .encart-champs :global(.champ-multi) { margin: 8px 0 0; }
+  .encart-champs :global(.champ-multi legend), .encart-depart .champ { font-size: .875rem; margin-block-end: 4px; }
+  .encart-champs :global(.multi-lignes) { margin: 0; }
+  .encart-champs :global(.multi-plus), .encart-champs :global(.multi-retirer) { display: none; }
+  .encart-champs :global(.multi-ligne:not(:first-child)) { display: none; }
+  .encart-depart .compte:empty { display: none; }
+  .encart-depart { margin-block-start: 8px; }
+  .encart-champs .envoi-profil { margin-block-start: 8px; }
+  .encart-suivi { margin: 8px 0 0; font-size: .8125rem; }
 </style>
