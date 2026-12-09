@@ -806,7 +806,11 @@
       "dès 3 ans",
       "dès 4 ans",
       "dès 5 ans",
-      "dès 6 ans"
+      "dès 6 ans",
+      "spectacle jeunesse",
+      "spectacles jeunesse",
+      "théâtre jeunesse",
+      "spectacle jeune public"
      ],
      "sous": []
     },
@@ -2066,7 +2070,9 @@
     "mer",
     "marin",
     "maritime",
-    "nautique"
+    "nautique",
+    "océan",
+    "océans"
    ],
    "types": [],
    "themes": [
@@ -2174,7 +2180,11 @@
       "vie marine",
       "monde sous-marin",
       "biologie marine",
-      "mammifères marins"
+      "mammifères marins",
+      "cétacés",
+      "dauphins",
+      "baleines",
+      "observation des cétacés"
      ],
      "sous": []
     },
@@ -4101,7 +4111,9 @@
       "meetup",
       "meet-up",
       "coworking",
-      "apéro réseau"
+      "apéro réseau",
+      "after work",
+      "after-work"
      ],
      "sous": [
       {
