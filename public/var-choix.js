@@ -96,7 +96,14 @@
       if (caseDomaine) { caseDomaine.checked = true; caseDomaine.dispatchEvent(new Event('change', { bubbles: true })); }
       else pastilles.append(pastille(nom, valeur, x.t));
       input.value = '';
-      dire(x.t + ' ajouté.');
+      // Rien à venir pour cet intérêt (rapports V2 et V4, 09/12/2026) : on le dit au lieu de laisser croire qu'il servira
+      // tout de suite. La note reste visible sous le champ jusqu'au prochain ajout.
+      let note = boite.querySelector('[data-rien]');
+      if (!note) { note = el('p', { class: 'ci-rien', 'data-rien': '' }, ''); liste.after(note); }
+      const rien = x.n === 0;
+      note.textContent = !rien ? '' : '« ' + x.t + ' » : rien pour l’instant dans l’agenda, on vous le signalera dès qu’une sortie arrive.';
+      note.hidden = !rien;
+      dire(rien ? note.textContent : x.t + ' ajouté.');
       boite.dispatchEvent(new Event('change', { bubbles: true }));
     };
     pastilles.addEventListener('click', (e) => {

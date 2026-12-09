@@ -26,9 +26,11 @@ export function contenuSemaine(p: ProfilVar) {
   const dimL = unique(range(duJour(r.liste, dim)));
   const tout = unique(classer([...samL, ...dimL], p));
   // Coup de cœur : la plus pertinente du week-end (décrite de préférence) ; sans intérêt dit, la décrite la plus proche.
+  // Jamais une sortie pour les enfants à qui a dit ne pas en avoir (rapport V1, 09/12/2026).
   const decrite = (s: Rangee) => !!s.resume;
-  const phare = (trie ? (tout.find(s => s.score.p > 0 && decrite(s)) ?? tout.find(s => s.score.p > 0)) : undefined)
-    ?? tout.find(s => decrite(s) && s.trajet != null && s.trajet <= 30) ?? tout.find(decrite) ?? tout[0] ?? null;
+  const candidats = p.enfants === false ? tout.filter(s => !s.enfants) : tout;
+  const phare = (trie ? (candidats.find(s => s.score.p > 0 && decrite(s)) ?? candidats.find(s => s.score.p > 0)) : undefined)
+    ?? candidats.find(s => decrite(s) && s.trajet != null && s.trajet <= 30) ?? candidats.find(decrite) ?? candidats[0] ?? null;
   // En semaine : du lundi au vendredi qui suivent le week-end (les jours du profil s'il en a), deux sorties par jour au plus.
   const semaineJours = [1, 2, 3, 4, 5].map(k => ajouter(dim, k)).filter(j => !p.jours.length || p.jours.includes(new Date(j + 'T12:00:00Z').getUTCDay()));
   const enSemaine = unique(classer(semaineJours.flatMap(j => range(duJour(r.liste, j)).slice(0, 2)), p)).slice(0, 5);

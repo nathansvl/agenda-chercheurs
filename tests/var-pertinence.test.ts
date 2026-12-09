@@ -39,10 +39,47 @@ ok(scoreSortie(S({ titre: 'Rencontre jazzmen' }), { ...sans, passions: ['jazz'] 
 const enf = S({ public: 'enfants', ages: [3, 6] });
 ok(scoreSortie(enf, { ...sans, enfants: true }).p === 1, 'avec des enfants : 1 point');
 ok(scoreSortie(enf, { ...sans, enfants: true, ages: ['8-12'] }).p === 0, 'âges qui ne se recoupent pas : 0');
-ok(scoreSortie(enf, { ...sans, enfants: false }).p === 0, 'sans enfants : 0');
+ok(scoreSortie(enf, { ...sans, enfants: false }).p === -2, 'sans enfants : la sortie pour enfants descend (-2)');
+
+// 1 bis. Cas tirés des rapports des testeurs V1 à V7 (09/12/2026)
+{
+  // V1, kiné passionné de mer : la conférence sur la mer passe devant une fête de Noël et un concours pour enfants.
+  const kine = { interets: ['sport', 'mer', 'nature', 'sciences.sciences-mer', 'mer.vie-marine'], passions: [], enfants: false };
+  const conf = S({ titre: 'Conférence - Toulon Marseille, deux peuples de la mer', type: 'conference', themes: ['idees.conferences', 'patrimoine.histoire.maritime', 'mer'], trajet: 20 });
+  const lettre = S({ titre: 'Concours de la plus belle lettre au Père Noël', themes: ['fetes.noel.pere-noel'], public: 'enfants', trajet: 15 });
+  const noel = S({ titre: 'Noël à La Londe', themes: ['fetes.noel', 'fetes.village'], trajet: 15 });
+  const ordre = classer([lettre, noel, conf], kine).map(x => x.titre);
+  ok(ordre[0] === conf.titre && ordre[2] === lettre.titre, `V1 : conférence mer d'abord, concours pour enfants en dernier (${ordre.join(' | ')})`);
+  ok(!scoreSortie(noel, kine).pourquoi.length, 'V1 : aucune raison « pour vous » sur une fête de Noël');
+  // V4, Toulonnaise qui aime l'électro : la soirée DJ passe devant le marché de Noël plus proche.
+  const ines = { interets: ['musique', 'arts', 'musique.electro', 'fetes.soirees'], passions: ['indie folk'], enfants: false };
+  const dj = S({ titre: 'Soirée DJ', type: 'concert', themes: ['musique.electro.dj', 'fetes.soirees'], trajet: 30 });
+  const marche = S({ titre: 'Marché de Noël', type: 'marche', themes: ['terroir.noel', 'fetes.noel', 'musique'], trajet: 5 });
+  ok(classer([marche, dj], ines)[0].titre === dj.titre, 'V4 : électro devant le marché de Noël à 5 min');
+  // V2, randonneur curieux d'astronomie : la conférence sur les étoiles passe devant le village de Noël d'un château.
+  const bernard = { interets: ['patrimoine', 'nature', 'sciences.astronomie'], passions: [], enfants: false };
+  const etoiles = S({ titre: 'Conférence – Vie et mort des étoiles', type: 'conference', themes: ['idees.conferences', 'sciences.astronomie'], trajet: 40 });
+  const village = S({ titre: 'Village de Noël au Château', type: 'marche', themes: ['terroir.noel', 'fetes.noel'], trajet: 15 });
+  ok(classer([village, etoiles], bernard)[0].titre === etoiles.titre, 'V2 : conférence sur les étoiles devant le village de Noël');
+  // V5, parent d'une enfant de 3 ans : le conte du matin passe devant la marche nordique et la pièce du soir à 30 €.
+  const thomas = { interets: ['nature', 'scene', 'scene.conte'], passions: [], enfants: true, ages: ['0-3'] };
+  const conte = S({ titre: 'Contes musicaux de la Forêt', type: 'spectacle', themes: ['scene.conte.contes'], public: 'enfants', heure: '11 h', prix: '10 €', trajet: 5 });
+  const marcheN = S({ titre: 'Challenge Marche Nordique', type: 'sport', themes: ['nature.randonnee.nordique'], heure: '8 h', trajet: 5 });
+  const piece = S({ titre: 'Théâtre/Marionnettes - Nocturne', type: 'spectacle', themes: ['scene.conte.marionnettes'], public: 'enfants', heure: '19 h', prix: 'Plein tarif 30 €', trajet: 10 });
+  const o5 = classer([marcheN, piece, conte], thomas).map(x => x.titre);
+  ok(o5[0] === conte.titre && o5.indexOf(piece.titre) > 0 && o5.indexOf(marcheN.titre) > 0, `V5 : le conte d'abord (${o5.join(' | ')})`);
+}
 ok(agesRecoupent(['4-7'], [6, 10]) && !agesRecoupent(['13-'], [3, 6]) && agesRecoupent([], [3, 6]), 'âges : recoupement');
 ok(themesDePassion('poterie').some(c => sousDe('arts.metiers-art.ceramique', c)), `poterie -> ${themesDePassion('poterie').join(',')}`);
 ok(themesDePassion('Django Reinhardt').length === 0, 'texte libre inconnu : aucun thème, cherché tel quel dans le texte');
+
+{
+  // Plus d'une heure de route : après les sorties proches, même plus pertinente (V2 et V5, 09/12/2026).
+  const jazz2 = { interets: ['musique.jazz'], passions: [], enfants: null };
+  const loinJ = S({ titre: 'Festival de jazz', themes: ['musique.jazz'], trajet: 95 });
+  const pres = S({ titre: 'Expo', themes: [], trajet: 20 });
+  ok(classer([loinJ, pres], jazz2)[0].titre === 'Expo', 'à plus d\'une heure : après les sorties proches');
+}
 
 // 2. Taxonomie
 const niveaux = [1, 2, 3].map(n => NOEUDS.filter(x => x.niveau === n).length);
