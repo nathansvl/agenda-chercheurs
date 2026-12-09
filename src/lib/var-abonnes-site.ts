@@ -19,7 +19,7 @@ const appel = async <T>(fn: (c: any) => Promise<T>): Promise<T> => {
 /** Demande d'inscription : écrit la ligne et envoie le mail de confirmation (ou de rappel). Ne dit jamais à la page si
  *  l'adresse était déjà inscrite (personne ne peut sonder la liste). */
 export async function demander(site: string, email: string, p: ProfilVar) {
-  const r = await appel(c => c.query('select id, statut, a_envoyer from app.abonne_demander($1, $2::jsonb)', [email, JSON.stringify(profilPourBase(p))]));
+  const r = await appel(c => c.query('select id, statut, a_envoyer from app.abonne_demander($1, $2::jsonb)', [email, JSON.stringify(profilPourBase(p))])) as { rows: { id?: string; statut?: string; a_envoyer?: boolean }[] };
   const { id, statut, a_envoyer } = r.rows[0] ?? {};
   if (!id || !a_envoyer) return { envoye: false };
   const m = statut === 'confirme' ? mailDejaInscrit(lienGerer(site, id)!) : mailConfirmation(lienConfirmer(site, id)!, p);
