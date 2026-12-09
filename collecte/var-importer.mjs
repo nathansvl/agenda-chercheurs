@@ -26,7 +26,7 @@ import pg from 'pg';
 import fs from 'node:fs';
 import { coordsFrance } from './geocoder-fr.mjs';
 import { decoderEntites, titresProches, villesCompatibles, heuresCompatibles } from '../src/lib/nettoyage.ts';
-import { themesParRegles, publicDe } from '../src/lib/var-themes.ts';
+import { themesParRegles, publicDe, NOEUD } from '../src/lib/var-themes.ts';
 
 const ESPACE = (process.env.ESPACE ?? '').trim();
 if (!ESPACE || ESPACE === 'chercheurs') { console.error('ESPACE doit nommer un espace grand public (ESPACE=var).'); process.exit(1); }
@@ -103,6 +103,9 @@ for (const e of liste) {
   const pub = publicDe({ titre: e.titre, type: e.type, resume: e.resume, categories: cats, enfants: e.enfants });
   e.tags = [...e.familles.map(f => 'famille:' + f), ...themesParRegles({ titre: e.titre, type: e.type, resume: e.resume, categories: cats }).map(t => 'theme:' + t),
     'public:' + pub.code, ...(pub.ageMin != null ? [`age:${pub.ageMin}-${pub.ageMax ?? ''}`] : [])];
+  // 09/12/2026 : sources pro (collecte/var_pro) : codes de la taxonomie posés par la source (« pro.formation.orientation »),
+  // gardés tels quels, parce que les thèmes de la branche Professionnel sont « contexte » et qu'un mot de catégorie n'y suffit pas.
+  for (const code of e.themes_codes ?? []) if (NOEUD.has(code) && !e.tags.includes('theme:' + code)) e.tags.push('theme:' + code);
   // Doublon d'une fiche déjà gardée (en base ou plus haut dans ce fichier) ?
   if (!parId.has(e.id)) {
     const autres = [...parId.values()].filter(x => x.id !== e.id && recouvre(x, e));
@@ -151,15 +154,15 @@ for (const e of liste) {
     await c.query(`insert into evenements (id, titre, type, date_debut, heure_debut, heure_fin, date_fin, lieu, ville, pays, lat, lon, en_ligne,
         resume, langue, themes, lien, source, source_url, prix, gratuit, seances, familles, enfants, moment, week_end, producteur,
         source_maj, cle_externe, verifie_le, etiquete_le, acces_lu_le, etiquettes)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'FR',$10,$11,false,$12,'fr',$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,current_date,now(),now(),
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'FR',$10,$11,$28,$12,'fr',$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,current_date,now(),now(),
         $27::text[])
       on conflict (id) do update set titre=$2, type=$3, date_debut=$4, heure_debut=$5, heure_fin=$6, date_fin=$7, lieu=$8, ville=$9,
         lat=$10, lon=$11, resume=$12, themes=$13, lien=$14, source=$15, source_url=$16, prix=$17, gratuit=$18, seances=$19, familles=$20,
-        enfants=$21, moment=$22, week_end=$23, producteur=$24, source_maj=$25, cle_externe=$26, verifie_le=current_date,
+        enfants=$21, moment=$22, week_end=$23, producteur=$24, source_maj=$25, cle_externe=$26, en_ligne=$28, verifie_le=current_date,
         etiquettes=$27::text[]`,
       [e.id, e.titre, e.type, e.date, e.heure ?? '', e.fin ?? '', e.date_fin || null, e.lieu ?? '', e.ville ?? '', lat, lon,
         (e.resume ?? '').slice(0, 600), e.themes ?? [], e.lien, e.source, e.source_url ?? '', e.prix ?? '', e.gratuit ?? null, e.seances ?? [],
-        e.familles, e.enfants ?? null, e.moment ?? '', e.week_end ?? null, e.producteur ?? '', e.source_maj || null, e.cle_externe ?? '', e.tags]);
+        e.familles, e.enfants ?? null, e.moment ?? '', e.week_end ?? null, e.producteur ?? '', e.source_maj || null, e.cle_externe ?? '', e.tags, !!e.en_ligne]);
     if (aResa) await c.query(`update evenements set reservation = $2, reservation_lien = $3, reservation_tel = $4 where id = $1`, [e.id, ...resaDe(e)]);
   }
   noterResa(e.id, resaDe(e));

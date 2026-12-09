@@ -1,8 +1,9 @@
 """Collecte des sorties grand public autour d'Hyères (espace « var », étape V3 de grand-public/PLAN.md, 08/12/2026).
 
-Usage : python collecte/var_collecte.py sortie.json [--sources dt,pm,tec,rss,mpm] [--cache cache.json]
-        [--cache-fiches fiches.json] [--fiches 0] [--minutes M] [--hors-zone hors.json]
+Usage : python collecte/var_collecte.py sortie.json [--sources dt,pm,tec,rss,mpm,pro] [--cache cache.json]
+        [--cache-fiches fiches.json] [--fiches 0] [--minutes M] [--minutes-pro M] [--hors-zone hors.json]
   --cache-fiches : cache des fiches lues (var_fiches.py, 09/12/2026) ; --fiches 0 : ne lire aucune fiche.
+Source « pro » (09/12/2026) : événements professionnels, collecte/var_pro/ (budget --minutes-pro, 10 par défaut).
 Ensuite : ESPACE=var node collecte/var-importer.mjs sortie.json, puis ESPACE=var npx tsx collecte/var-trajets.ts.
 
 Règles (grand-public/PLAN.md et consignes de l'étape V3) :
@@ -1007,7 +1008,7 @@ def main():
     def opt(nom, defaut=None):
         return a[a.index(nom) + 1] if nom in a else defaut
     global FICHES
-    sources = (opt('--sources', 'dt,pm,tec,rss,mpm') or '').split(',')
+    sources = (opt('--sources', 'dt,pm,tec,rss,mpm,pro') or '').split(',')
     MINUTES = float(opt('--minutes', '0'))
     web = Web(opt('--cache'))
     if opt('--fiches', '') != '0':
@@ -1036,6 +1037,11 @@ def main():
         notes.update(n)
     if 'pm' in sources:
         x, n = provencemed(web)
+        tout += x
+        notes.update(n)
+    if 'pro' in sources:  # événements professionnels, un seul point d'entrée (collecte/var_pro/__init__.py)
+        import var_pro
+        x, n = var_pro.collecter(web, journal, float(opt('--minutes-pro', '10')), var_pro.chemin_cache_geo(opt('--cache')))
         tout += x
         notes.update(n)
     # Fiches des sorties (var_fiches.py) : jusqu'à une minute avant l'échéance de --minutes (aucune échéance sans).

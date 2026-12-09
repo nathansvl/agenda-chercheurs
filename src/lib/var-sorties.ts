@@ -125,7 +125,13 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
     const entree = { titre: e.titre, type: e.type, resume: e.resume ?? '', categories: cats };
     const cle = `${e.id}|${e.titre}|${x?.origine ?? ''}`;
     let themes = THEMES.get(cle);
-    if (!themes) { themes = x?.origine === 's' ? themesValides(x.themes, entree) : themesParRegles(entree); THEMES.set(cle, themes); }
+    if (!themes) {
+      themes = x?.origine === 's' ? themesValides(x.themes, entree) : themesParRegles(entree);
+      // Codes de la branche Professionnel posés par la source (collecte/var_pro, étiquettes « theme:pro.… ») : gardés en plus
+      // des règles, comme à la collecte (collecte/var-themes.ts), sinon le recalcul les perdrait.
+      for (const t of e.etiquettes ?? []) if (t.startsWith('theme:pro') && NOEUD.has(t.slice(6)) && !themes.includes(t.slice(6))) themes.push(t.slice(6));
+      THEMES.set(cle, themes);
+    }
     liste.push({
       id: e.id, titre: e.titre.trim(), type: e.type, typeNom: TYPES[e.type] ?? 'Sortie', famille, familleNom: FAMILLES[famille] ?? '',
       familles: fams, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 310), lien: e.lien,
