@@ -52,6 +52,15 @@ const { genereLe } = sortiesVar(1, p.depart);
         </div>
         <p class="rg-aide">Aucun jour coché : tous les jours. Le week-end reste en tête de l'agenda.</p>
       </fieldset>
+      <fieldset id="moments">
+        <legend>Moment de la journée</legend>
+        <input type="hidden" name="moments-envoyes" value="1" />
+        <div class="rg-boutons">
+          <label class="rg-bouton"><input type="checkbox" name="moments" value="journee" checked={p.moments.includes('journee')} /><span>En journée</span></label>
+          <label class="rg-bouton"><input type="checkbox" name="moments" value="soir" checked={p.moments.includes('soir')} /><span>En soirée</span></label>
+        </div>
+        <p class="rg-aide">Un seul coché : les sorties à l'autre moment passent après. Aucun coché : peu importe.</p>
+      </fieldset>
       <fieldset id="enfants">
         <legend>Avec des enfants ?</legend>
         <div class="rg-boutons">

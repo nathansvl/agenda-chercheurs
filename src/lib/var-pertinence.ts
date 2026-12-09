@@ -19,6 +19,7 @@
 //       (et que les âges, s'ils sont connus des deux côtés, se recoupent) ........... 1
 //   retraits (09/12/2026, rapports des testeurs V1 à V7) :
 //     sortie pour les enfants, quand la personne a dit ne pas en avoir ......................................... -2
+//     sortie en journée pour qui n'est libre que le soir, ou l'inverse ......................................... -1
 //     avec un tout-petit (0-3 ans) : sortie qui finit tard (début à 19 h ou après), billet de 20 € ou plus, ou
 //       épreuve sportive qui n'est pas pour les enfants ...................................................... -1 chacun
 //     un intérêt de niveau domaine touché seulement par un thème générique (fête de Noël, marché, foire, fête de village,
@@ -37,7 +38,7 @@ import { NOEUD, normaliser, sousDe, domainesDuType, chercherNoeuds } from './var
 import { codesDuTerme } from './var-lexique';
 
 export const POINTS = { passionTitre: 3, passionTheme: 3, passionTexte: 2, interetFin: 3, interetDomaine: 2, interetGenerique: 1, interetParent: 1, domaineType: 1, enfants: 1,
-  sansEnfants: -2, toutPetit: -1 } as const;
+  sansEnfants: -2, toutPetit: -1, autreMoment: -1 } as const;
 /** Thèmes de saison communs à beaucoup de sorties : ils ne suffisent pas à dire « pour vous » à qui a choisi un domaine. */
 export const GENERIQUES = ['fetes.noel', 'fetes.village', 'fetes.festival', 'terroir.noel', 'terroir.producteurs', 'terroir.foires', 'famille'];
 /** Un thème générique, ou un domaine nu sur une fête ou un marché (« musique » sur un marché de Noël avec un concert). */
@@ -46,9 +47,9 @@ const generique = (code: string, type?: string) => code === 'fetes' || code === 
 export const POIDS_PERTINENCE = 20;
 export const TRAJET_INCONNU = 30;
 
-export type Personne = { interets: string[]; passions: string[]; enfants: boolean | null; ages?: string[] };
+export type Personne = { interets: string[]; passions: string[]; enfants: boolean | null; ages?: string[]; moments?: string[] };
 export type SortiePourScore = { titre: string; resume?: string; type?: string; themes: string[]; public?: string; ages?: [number | null, number | null] | null; trajet: number | null;
-  heure?: string; prix?: string; gratuit?: boolean | null };
+  heure?: string; prix?: string; gratuit?: boolean | null; moment?: string };
 export type Score = { p: number; cle: number; pourquoi: string[] };
 
 /** Codes de la taxonomie qu'une passion désigne : terme du lexique, sinon nom ou synonyme exact de la taxonomie.
@@ -121,6 +122,8 @@ export function scoreSortie(s: SortiePourScore, q: Personne): Score {
   }
   if (q.enfants && s.public === 'enfants' && agesRecoupent(q.ages, s.ages)) { p += POINTS.enfants; pourquoi.push('avec vos enfants'); }
   if (q.enfants === false && s.public === 'enfants') p += POINTS.sansEnfants;
+  // Libre seulement le soir (ou seulement en journée) : une sortie à l'autre moment descend d'un point (rapport V4).
+  if (q.moments?.length === 1 && s.moment && s.moment !== q.moments[0]) p += POINTS.autreMoment;
   if (q.enfants && q.ages?.includes('0-3')) {
     const h = Number(/^(\d{1,2})/.exec(s.heure ?? '')?.[1] ?? NaN);
     const euros = Math.min(...[...(s.prix ?? '').matchAll(/(\d+)(?:[.,]\d+)?\s*(?:€|euros?)/gi)].map(m => Number(m[1])));
@@ -133,10 +136,15 @@ export function scoreSortie(s: SortiePourScore, q: Personne): Score {
   return { p, cle: POIDS_PERTINENCE * p - (s.trajet ?? TRAJET_INCONNU), pourquoi: raisons };
 }
 
-/** Classe des sorties : la clé la plus haute d'abord, puis l'heure. Garde le score sur chaque sortie. */
+/** Au-delà d'une heure de route depuis le lieu de départ, une sortie passe après toutes les autres, quelle que soit sa
+ *  pertinence (09/12/2026, rapports V2 et V5 : le pied de page promet « moins d'une heure », la liste montrait des sorties
+ *  à 95 min devant des sorties proches). Elle reste visible : rien n'est caché par la distance (retour R2 de Nathan). */
+export const PLAFOND_TRAJET = 60;
+export const loin = (s: { trajet: number | null }) => s.trajet != null && s.trajet > PLAFOND_TRAJET;
+/** Classe des sorties : à moins d'une heure d'abord, puis la clé la plus haute, puis l'heure. Garde le score sur chaque sortie. */
 export function classer<T extends SortiePourScore & { heure?: string }>(l: T[], q: Personne): (T & { score: Score })[] {
   return l.map(s => ({ ...s, score: scoreSortie(s, q) }))
-    .sort((a, b) => b.score.cle - a.score.cle || (a.heure || '99').localeCompare(b.heure || '99'));
+    .sort((a, b) => Number(loin(a)) - Number(loin(b)) || b.score.cle - a.score.cle || (a.heure || '99').localeCompare(b.heure || '99'));
 }
 /** La personne a-t-elle dit quelque chose qui oriente le tri ? Sinon on parle de « programme général ». */
 export const aDesInterets = (q: Personne) => q.interets.length > 0 || q.passions.length > 0 || q.enfants === true;

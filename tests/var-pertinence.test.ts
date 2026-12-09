@@ -73,6 +73,14 @@ ok(agesRecoupent(['4-7'], [6, 10]) && !agesRecoupent(['13-'], [3, 6]) && agesRec
 ok(themesDePassion('poterie').some(c => sousDe('arts.metiers-art.ceramique', c)), `poterie -> ${themesDePassion('poterie').join(',')}`);
 ok(themesDePassion('Django Reinhardt').length === 0, 'texte libre inconnu : aucun thème, cherché tel quel dans le texte');
 
+{
+  // Plus d'une heure de route : après les sorties proches, même plus pertinente (V2 et V5, 09/12/2026).
+  const jazz2 = { interets: ['musique.jazz'], passions: [], enfants: null };
+  const loinJ = S({ titre: 'Festival de jazz', themes: ['musique.jazz'], trajet: 95 });
+  const pres = S({ titre: 'Expo', themes: [], trajet: 20 });
+  ok(classer([loinJ, pres], jazz2)[0].titre === 'Expo', 'à plus d\'une heure : après les sorties proches');
+}
+
 // 2. Taxonomie
 const niveaux = [1, 2, 3].map(n => NOEUDS.filter(x => x.niveau === n).length);
 ok(NOEUDS.length >= 300, `taxonomie : ${NOEUDS.length} nœuds (${niveaux.join(' / ')} par niveau)`);
