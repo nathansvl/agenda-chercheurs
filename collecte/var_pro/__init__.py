@@ -3,7 +3,7 @@ grand-public/sources-pro/decisions.json, appelées par collecte/var_collecte.py 
 
 Seul point d'entrée : collecter(web, journal, minutes=0, cache_geo=None) -> (sorties, notes).
 Un module par famille de format :
-  openagenda.py  SP01 France Travail (API, clé OPENAGENDA_KEY), SP02 Chambres d'agriculture (JSON public) : contenu complet
+  openagenda.py  SP01 France Travail et SP02 Chambres d'agriculture (JSON public, clé OPENAGENDA_KEY en option pour SP01) : contenu complet
   html_simple.py SP03 CMA, SP04 INPACT, SP05 Université de Toulon, SP06 CAUE, SP08 Orientation, SP10 CRESS, SP11 Pôle Mer
   ical.py        SP07 La Seyne-sur-Mer, réunions publiques (export iCal The Events Calendar, dit « Tribe »)
   rss.py         SP09 CFA du Bâtiment (flux d'actualités)

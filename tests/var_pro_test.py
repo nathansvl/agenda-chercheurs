@@ -96,18 +96,49 @@ class OpenAgenda(unittest.TestCase):
         self.assertIn('pro.agriculture', e['themes_codes'][0])  # thème par défaut du producteur, faute de mieux dans le texte
         self.assertEqual(e['lieu'], 'Communauté de communes Coeur du Var, Le Luc (83), Quartier Précoumin')
 
-    def test_sans_cle(self):
+    def test_sp01_export_public_sans_cle(self):
+        """Sans OPENAGENDA_KEY, SP01 lit l'export public de la page de l'agenda, sans en-tête de clé."""
         os.environ.pop('OPENAGENDA_KEY', None)
+        ft = {'events': [{'uid': 9, 'state': 2, 'status': 1, 'title': {'fr': 'Atelier VAE'}, 'slug': 'atelier-vae',
+                          'description': {'fr': 'Réunion d information sur la VAE.'}, 'attendanceMode': 1,
+                          'timings': [{'begin': '2030-12-11T09:00:00+01:00', 'end': '2030-12-11T11:00:00+01:00'}],
+                          'location': {'name': 'Agence DRAGUIGNAN', 'address': '83300 Draguignan', 'city': 'Draguignan',
+                                       'latitude': 43.5366, 'longitude': 6.4646, 'department': 'Var'},
+                          'rights': {'license': {'name': 'Licence Ouverte 2.0'}, 'licensor': {'name': 'Mes événements France Travail'}}},
+                         {'uid': 10, 'state': 2, 'status': 1, 'title': {'fr': 'Sous droits réservés'}, 'attendanceMode': 1,
+                          'timings': [{'begin': '2030-12-11T09:00:00+01:00', 'end': '2030-12-11T11:00:00+01:00'}],
+                          'location': {'city': 'Toulon', 'latitude': 43.12, 'longitude': 5.93, 'department': 'Var'},
+                          'rights': {'license': {'name': 'Tous droits réservés'}}}]}
+        vus = []
 
         class Web:
-            def get(self, *a, **k):
-                raise AssertionError('aucune requête sans clé')
+            def get(self, url, entetes=None, garder=False):
+                vus.append((url, entetes))
+                return json.dumps(ft)
         x, n = openagenda.collecter(Web(), 'sp01', journal=lambda *a: None)
-        self.assertEqual(x, [])
-        self.assertIn('sp01', n)
+        self.assertEqual(n, {})
+        self.assertEqual(len(vus), 1)
+        self.assertIn('openagenda.com/agendas/38495884/events.v2.json', vus[0][0])
+        self.assertNotIn('key', vus[0][1])
+        self.assertEqual([(e['id'], e['heure'], e['ville'], e['licence']) for e in x],
+                         [('var-pro-sp01-9', '09:00', 'Draguignan', 'Licence Ouverte 2.0')])  # droits réservés écartés
 
-    def test_cle_hors_adresse(self):
-        self.assertNotIn('key=', openagenda.url_page('sp01'))
+    def test_sp01_cle_en_option(self):
+        """Avec OPENAGENDA_KEY, SP01 passe par l'API officielle, la clé dans l'en-tête et jamais dans l'adresse."""
+        os.environ['OPENAGENDA_KEY'] = 'cle-de-test'
+        vus = []
+
+        class Web:
+            def get(self, url, entetes=None, garder=False):
+                vus.append((url, entetes))
+                return json.dumps({'events': []})
+        try:
+            openagenda.collecter(Web(), 'sp01', journal=lambda *a: None)
+        finally:
+            os.environ.pop('OPENAGENDA_KEY', None)
+        self.assertIn('api.openagenda.com/v2/agendas/38495884/events', vus[0][0])
+        self.assertEqual(vus[0][1].get('key'), 'cle-de-test')
+        self.assertNotIn('cle-de-test', vus[0][0])
 
 
 CMA = '''<h1 class="offre-titre">2h chrono pour réussir votre création d&#039;entreprise</h1>
