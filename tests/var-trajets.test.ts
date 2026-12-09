@@ -74,8 +74,10 @@ const p2 = depuisFormulaire(f, DEFAUT);
 ok(p2.enfants === true && p2.ages.join() === '4-7' && p2.gratuit, 'réglages : enfants (oui), âges, gratuit');
 ok(p2.interets.join() === 'musique.jazz,pro.salons' && p2.passions.join() === 'poterie,kite,échecs', 'réglages : intérêts et passions');
 ok(p2.jours.join() === '0,6', 'réglages : samedi et dimanche cochés');
-const borrels = departDuTexte('Rebouillon, Ampus');
-ok(borrels?.genre === 'l' && borrels.commune === 'Ampus', `lieu-dit : ${borrels?.nom}, ${borrels?.commune}`);
+// Rebouillon est à cheval sur Ampus et Châteaudouble : depuis l'ajout d'OpenStreetMap (09/12/2026), le hameau est
+// rattaché à la commune de son point OSM (Châteaudouble), le doublon BAN à 250 m (Ampus) est écarté.
+const borrels = departDuTexte('Rebouillon, Châteaudouble');
+ok(borrels?.genre === 'l' && borrels.nom === 'Rebouillon' && borrels.commune === 'Châteaudouble', `lieu-dit : ${borrels?.nom}, ${borrels?.commune}`);
 ok(departDuTexte('Hyères (83400)')?.code === HYERES, 'commune choisie dans la liste : Hyères (83400)');
 ok(departDuTexte('zzzz') === null, 'texte inconnu refusé');
 

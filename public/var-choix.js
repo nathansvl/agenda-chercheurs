@@ -60,14 +60,34 @@
     const input = boite.querySelector('input[type=text], input:not([type])');
     const liste = boite.querySelector('[data-suggestions]');
     const apres = boite.dataset.lieu === 'avance' ? boite.closest('form') : null;
+    // Rien ne commence par le texte tapé : la route renvoie des noms proches, proposés en « Vouliez-vous dire … ? ».
+    const choisir = (x) => {
+      input.value = x.libelle;
+      // Une proposition choisie efface le refus affiché par le serveur (« Nous ne trouvons pas… »).
+      const err = boite.querySelector('[data-erreur-lieu]');
+      if (err) { err.remove(); input.removeAttribute('aria-invalid'); input.setAttribute('aria-describedby', input.id + '-aide'); }
+      input.dispatchEvent(new CustomEvent('lieu-choisi', { bubbles: true, detail: x }));
+      if (apres) apres.dispatchEvent(new CustomEvent('lieu-choisi', { detail: x }));
+    };
     combo(input, liste, {
-      chercher: async (q) => (await (await fetch('/var/lieux?q=' + encodeURIComponent(q))).json()).lieux,
-      rendre: (li, x) => { li.append(el('span', { class: 'sg-t' }, x.genre === 'l' ? x.nom : x.libelle)); li.append(el('span', { class: 'sg-c' }, x.genre === 'l' ? 'lieu-dit, ' + x.libelle.split(', ').slice(1).join(', ') : 'commune')); },
-      choisir: (x) => {
-        input.value = x.libelle;
-        input.dispatchEvent(new CustomEvent('lieu-choisi', { bubbles: true, detail: x }));
-        if (apres) apres.dispatchEvent(new CustomEvent('lieu-choisi', { detail: x }));
+      chercher: async (q) => {
+        const r = await (await fetch('/var/lieux?q=' + encodeURIComponent(q))).json();
+        return r.lieux.length ? r.lieux : (r.proches || []).map((x) => ({ ...x, proche: true }));
       },
+      rendre: (li, x) => {
+        const nom = x.genre === 'l' ? x.nom : x.libelle;
+        li.append(el('span', { class: 'sg-t' }, x.proche ? 'Vouliez-vous dire ' + nom + ' ?' : nom));
+        li.append(el('span', { class: 'sg-c' }, x.genre === 'l' ? 'lieu-dit, ' + x.libelle.split(', ').slice(1).join(', ') : 'commune'));
+      },
+      choisir,
+    });
+    // Propositions du serveur sous le refus : avec le script, un toucher remplit le champ au lieu d'envoyer le formulaire.
+    boite.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-proche]'); if (!b) return;
+      e.preventDefault();
+      choisir({ libelle: b.dataset.proche });
+      // Le bouton touché a disparu avec le refus : le focus revient au champ, sauf si l'accueil l'a mis sur Continuer.
+      if (!document.activeElement || document.activeElement === document.body) input.focus();
     });
   });
 

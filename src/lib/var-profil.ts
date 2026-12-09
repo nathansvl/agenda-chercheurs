@@ -8,7 +8,7 @@
 // une simple bascule pour ceux qui ont dit oui ; le départ est une commune OU un lieu-dit (src/lib/var-lieux.ts).
 import type { AstroCookies } from 'astro';
 import { COMMUNES, HYERES, communeDe, departDeCommune, DEPART_DEFAUT, type Depart } from './var-trajets';
-import { LIEUX, lieuDuTexte, libelle } from './var-lieux';
+import { LIEUX, lieuDuTexte, lieuxProches, libelle } from './var-lieux';
 import { DOMAINES, NOEUD } from './var-themes';
 
 export type ProfilVar = {
@@ -120,6 +120,10 @@ export { DOMAINES };
 export function departDuTexte(t: string): Depart | null {
   const l = lieuDuTexte(t);
   return l ? { code: l.code, nom: l.nom, commune: l.commune, lat: l.lat, lon: l.lon, genre: l.genre } : null;
+}
+/** Libellés des lieux au nom proche d'un texte introuvable, pour « Vouliez-vous dire… ? » (au plus trois). */
+export function departsProches(t: string): string[] {
+  return lieuxProches(t, 3).map(libelle);
 }
 /** Libellé du départ, comme le champ l'affiche (« Hyères (83400) », « Les Borrels, Hyères »). */
 export function libelleDepart(d: Depart) {
