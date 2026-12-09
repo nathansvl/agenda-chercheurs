@@ -124,8 +124,7 @@
         "musique de film",
         "musiques de films",
         "hans zimmer",
-        "john williams",
-        "ciné-concert"
+        "john williams"
        ]
       }
      ]
@@ -324,7 +323,9 @@
       "techno",
       "house",
       "clubbing",
-      "soirée dansante"
+      "soirée dansante",
+      "electro",
+      "musique électronique"
      ],
      "sous": [
       {
@@ -805,7 +806,11 @@
       "dès 3 ans",
       "dès 4 ans",
       "dès 5 ans",
-      "dès 6 ans"
+      "dès 6 ans",
+      "spectacle jeunesse",
+      "spectacles jeunesse",
+      "théâtre jeunesse",
+      "spectacle jeune public"
      ],
      "sous": []
     },
@@ -1597,8 +1602,6 @@
       "roman*",
       "dédicace*",
       "salon du livre",
-      "médiathèque",
-      "bibliothèque",
       "club de lecture",
       "littérat*"
      ],
@@ -1700,13 +1703,17 @@
      "nom": "Astronomie",
      "syn": [
       "astronom*",
-      "étoiles",
       "planétari*",
       "télescope",
       "observation du ciel",
       "nuit des étoiles",
       "éclipse",
-      "lune"
+      "étoiles filantes",
+      "ciel étoilé",
+      "observer les étoiles",
+      "observation des étoiles",
+      "planètes",
+      "étoiles"
      ],
      "sous": [
       {
@@ -1884,12 +1891,12 @@
        "nom": "Massifs des Maures et de l'Esterel",
        "syn": [
         "massif des maures",
-        "maures",
         "esterel",
         "sainte-baume",
         "sainte-victoire",
         "coudon",
-        "faron"
+        "faron",
+        "dans les maures"
        ]
       }
      ]
@@ -2063,7 +2070,9 @@
     "mer",
     "marin",
     "maritime",
-    "nautique"
+    "nautique",
+    "océan",
+    "océans"
    ],
    "types": [],
    "themes": [
@@ -2169,7 +2178,13 @@
       "baleine*",
       "posidonie*",
       "vie marine",
-      "monde sous-marin"
+      "monde sous-marin",
+      "biologie marine",
+      "mammifères marins",
+      "cétacés",
+      "dauphins",
+      "baleines",
+      "observation des cétacés"
      ],
      "sous": []
     },
@@ -2206,7 +2221,7 @@
    "syn": [
     "sport*",
     "compétition sportive",
-    "tournoi"
+    "tournoi sportif"
    ],
    "types": [
     "sport"
@@ -2301,7 +2316,10 @@
       "natation",
       "piscine",
       "water-polo",
-      "nage"
+      "nage",
+      "aquagym",
+      "aquabike",
+      "aquafitness"
      ],
      "sous": []
     },
@@ -2435,9 +2453,10 @@
      "syn": [
       "escalade",
       "grimpe",
-      "vertical'art",
       "climbing",
-      "via ferrata"
+      "via ferrata",
+      "salle d'escalade",
+      "vertical'art"
      ],
      "sous": []
     },
@@ -2470,9 +2489,11 @@
      "code": "decouverte",
      "nom": "Initiations et portes ouvertes sportives",
      "syn": [
-      "portes ouvertes",
       "forum des associations",
-      "essai gratuit"
+      "essai gratuit",
+      "portes ouvertes du club",
+      "portes ouvertes sportives",
+      "initiation sportive"
      ],
      "sous": []
     }
@@ -2854,7 +2875,8 @@
       "soupe",
       "chef cuisinier",
       "grand chef",
-      "étoilé"
+      "chef étoilé",
+      "restaurant étoilé"
      ],
      "contexte": true,
      "sous": [
@@ -2935,12 +2957,14 @@
       "vignoble*",
       "vigneron*",
       "domaine viticole",
-      "cave",
-      "rosé",
       "côtes de provence",
-      "bandol",
       "vendange*",
-      "apéro"
+      "vin rosé",
+      "rosé de provence",
+      "caveau",
+      "cave à vin",
+      "vins de bandol",
+      "aoc bandol"
      ],
      "sous": [
       {
@@ -3026,8 +3050,7 @@
       "peinture sur",
       "fabrication",
       "personnaliser",
-      "pyrogravure",
-      "atelier"
+      "pyrogravure"
      ],
      "sous": [
       {
@@ -3467,7 +3490,6 @@
      "syn": [
       "soirée",
       "soirées",
-      "nocturne",
       "apéro-concert",
       "afterwork"
      ],
@@ -4085,7 +4107,13 @@
       "club d'entreprises",
       "business",
       "apéro pro",
-      "rencontre des entrepreneurs"
+      "rencontre des entrepreneurs",
+      "meetup",
+      "meet-up",
+      "coworking",
+      "apéro réseau",
+      "after work",
+      "after-work"
      ],
      "sous": [
       {

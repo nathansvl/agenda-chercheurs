@@ -3,7 +3,9 @@
 // R1 à R3b). Servi à la place de /bienvenue sur var.auxaguets.org. Quatre questions, une par écran : lieu de départ
 // (ville, village ou lieu-dit, en suggestions), centres d'intérêt (grands domaines à toucher, puis « Ajouter d'autres
 // centres d'intérêt » ouvre la recherche dans la taxonomie et le lexique), enfants (oui ou non, âges facultatifs), puis les
-// jours, facultatifs. Plus de durée de trajet : le trajet s'affiche et entre dans le tri. Sans JavaScript, les quatre
+// jours, facultatifs. Rapports V1 à V7 (09/12/2026) : plus rien n'avance tout seul (un toucher sur une suggestion ou sur
+// « Non » faisait sauter la question suivante à qui touchait ensuite « Continuer ») ; « Tout passer » dit que le départ sera
+// Hyères ; plusieurs jours au choix et les moments « en journée », « en soirée ». Plus de durée de trajet : le trajet s'affiche et entre dans le tri. Sans JavaScript, les quatre
 // questions s'affichent ensemble dans un formulaire ordinaire. Réponses dans le cookie aa_var, jamais dans la base.
 import CoqueVar from '../../components/var/CoqueVar.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
@@ -28,21 +30,28 @@ if (Astro.request.method === 'POST') {
     if (d) p = { ...p, depart: d, commune: d.code };
     else erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`;
   }
-  const quand = String(f.get('quand') ?? '');
-  if (quand) p.jours = quand === 'we' ? [0, 6] : quand === 'mer' ? [3] : quand === 'semaine' ? [1, 2, 3, 4, 5] : [];
+  // Plusieurs moments de la semaine au choix (V1 cochait le week-end ET la semaine, V5 le week-end ET le mercredi).
+  if (f.has('quand-envoye')) {
+    const q = new Set(f.getAll('quand').map(String));
+    const j = [...(q.has('we') ? [0, 6] : []), ...(q.has('mer') ? [3] : []), ...(q.has('semaine') ? [1, 2, 3, 4, 5] : [])];
+    p.jours = [...new Set(j)].length === 7 ? [] : [...new Set(j)].sort();
+    p.moments = ['journee', 'soir'].filter(m => q.has(m)).length === 2 ? [] : ['journee', 'soir'].filter(m => q.has(m));
+  }
   if (!erreur) {
     ecrireProfil(Astro.cookies, nettoyer({ ...p, fait: true }), Astro.url.protocol === 'https:');
     return Astro.redirect('/');
   }
 }
-const QUAND = [['we', 'Le week-end'], ['mer', 'Le mercredi'], ['semaine', 'En semaine'], ['tous', 'N’importe quel jour']] as const;
+const QUAND = [['we', 'Le week-end'], ['mer', 'Le mercredi'], ['semaine', 'En semaine']] as const;
+const MOMENTS = [['journee', 'En journée'], ['soir', 'En soirée']] as const;
 const total = 4;
 ---
 <CoqueVar titre="Aux aguets Var, bienvenue" classe="bv" page="bienvenue">
   <main class="bv-corps">
     <div class="bv-haut">
       <p class="bv-marque">Aux aguets Var</p>
-      <form method="post" action="/var/bienvenue"><button class="lien-var" type="submit" name="tout-passer" value="1">Tout passer</button></form>
+      <form method="post" action="/var/bienvenue" class="bv-passer-tout"><button class="lien-var" type="submit" name="tout-passer" value="1" aria-describedby="passer-tout-dit">Tout passer</button>
+        <span id="passer-tout-dit" class="bv-passer-dit">Départ : Hyères, à changer ensuite</span></form>
     </div>
     <p class="bv-intro">Concerts, spectacles, marchés, balades, salons : les sorties autour de chez vous, rangées selon ce qui vous plaît. Quatre questions, chacune se passe.</p>
     <form class="bv-form" method="post" action="/var/bienvenue" data-pas-a-pas>
@@ -69,7 +78,7 @@ const total = 4;
         <p class="bv-aide">Les sorties pour les enfants passeront un peu devant. Rien n'est caché.</p>
         <div class="bv-choix">
           <label class="bv-carte"><input type="radio" name="enfants" value="oui" data-enfants-oui /><span>Oui</span></label>
-          <label class="bv-carte"><input type="radio" name="enfants" value="non" data-avance /><span>Non</span></label>
+          <label class="bv-carte"><input type="radio" name="enfants" value="non" data-enfants-non /><span>Non</span></label>
         </div>
         <div class="bv-ages" data-ages hidden>
           <input type="hidden" name="ages-envoyes" value="1" />
@@ -81,14 +90,18 @@ const total = 4;
         <div class="bv-bas">
           <button type="button" class="lien-var" data-retour>Retour</button>
           <button type="button" class="lien-var" data-passer>Passer cette question</button>
-          <button type="button" class="bouton-var plein" data-suivant data-suivant-enfants hidden>Continuer</button>
+          <button type="button" class="bouton-var plein" data-suivant>Continuer</button>
         </div>
       </fieldset>
       <fieldset class="bv-q" data-etape="3">
         <legend><span class="bv-pas">Question 4 sur {total}</span><span class="bv-titre">Quand êtes-vous libres ?</span></legend>
-        <p class="bv-aide">Facultatif. Le week-end reste en tête de l’agenda ; les autres jours suivent.</p>
-        <div class="bv-choix">
-          {QUAND.map(([v, t]) => <label class="bv-carte"><input type="radio" name="quand" value={v} data-avance /><span>{t}</span></label>)}
+        <p class="bv-aide">Cochez tout ce qui vous va, ou rien. Le week-end reste en tête de l’agenda.</p>
+        <input type="hidden" name="quand-envoye" value="1" />
+        <div class="bv-choix" role="group" aria-label="Jours">
+          {QUAND.map(([v, t]) => <label class="bv-carte"><input type="checkbox" name="quand" value={v} /><span>{t}</span></label>)}
+        </div>
+        <div class="bv-choix petits bv-moments" role="group" aria-label="Moment de la journée">
+          {MOMENTS.map(([v, t]) => <label class="bv-carte"><input type="checkbox" name="quand" value={v} /><span>{t}</span></label>)}
         </div>
         <div class="bv-bas">
           <button type="button" class="lien-var" data-retour>Retour</button>
@@ -101,8 +114,8 @@ const total = 4;
   </main>
   <script src="/var-choix.js" defer is:inline></script>
   <script is:inline>
-    // Une question à la fois. Un choix unique (Non, un jour) passe à la suivante ; un choix multiple a son bouton
-    // Continuer. « Passer » efface la réponse de l'écran et avance. Après la dernière, le formulaire part.
+    // Une question à la fois. Rien n'avance tout seul : chaque écran a son bouton Continuer (la dernière, « Voir mes
+    // sorties »). « Passer » efface la réponse de l'écran et avance. Après la dernière, le formulaire part.
     const form = document.querySelector('[data-pas-a-pas]');
     const etapes = [...form.querySelectorAll('.bv-q')];
     const envoi = form.querySelector('.bv-envoi');
@@ -115,16 +128,14 @@ const total = 4;
       envoi.hidden = etape !== etapes.length - 1;
       if (focus) { const t = etapes[etape].querySelector('.bv-titre'); t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     };
-    form.querySelectorAll('[data-avance]').forEach((r) => r.addEventListener('change', () => {
-      if (r.name === 'enfants') { form.querySelector('[data-ages]').hidden = true; form.querySelector('[data-suivant-enfants]').hidden = true; form.querySelectorAll('[name=ages]').forEach((a) => { a.checked = false; }); }
-      setTimeout(() => montrer(etape + 1), 200);
-    }));
-    form.querySelector('[data-enfants-oui]').addEventListener('change', () => {
-      form.querySelector('[data-ages]').hidden = false; form.querySelector('[data-suivant-enfants]').hidden = false;
+    form.querySelector('[data-enfants-non]').addEventListener('change', () => {
+      form.querySelector('[data-ages]').hidden = true; form.querySelectorAll('[name=ages]').forEach((a) => { a.checked = false; });
     });
+    form.querySelector('[data-enfants-oui]').addEventListener('change', () => { form.querySelector('[data-ages]').hidden = false; });
     form.querySelectorAll('[data-suivant]').forEach((b) => b.addEventListener('click', () => montrer(etape + 1)));
-    // Dans le champ du lieu, choisir une suggestion fait avancer ; Entrée dans un champ texte n'envoie jamais le formulaire.
-    form.addEventListener('lieu-choisi', () => setTimeout(() => montrer(etape + 1), 200));
+    // Choisir une suggestion de lieu remplit le champ et met le focus sur Continuer, sans avancer ; Entrée dans un champ
+    // texte n'envoie jamais le formulaire.
+    form.addEventListener('lieu-choisi', () => { const c = etapes[etape].querySelector('[data-suivant]'); if (c) c.focus(); });
     form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input[type=text]')) e.preventDefault(); });
     form.querySelectorAll('[data-passer]').forEach((b) => b.addEventListener('click', () => {
       const q = b.closest('.bv-q');
@@ -140,6 +151,9 @@ const total = 4;
   <style is:global>
     .bv-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-4) var(--e-4) 0; }
     .bv-haut { display: flex; justify-content: space-between; align-items: center; gap: var(--e-4); }
+    .bv-passer-tout { display: grid; justify-items: end; text-align: right; }
+    .bv-passer-dit { color: var(--doux); font-size: 1rem; }
+    .bv-moments { margin-top: var(--e-3); }
     .bv-marque { font-weight: 700; font-size: 1.125rem; letter-spacing: .02em; }
     .bv-intro { margin-top: var(--e-3); color: var(--doux); max-width: 34em; text-wrap: pretty; }
     .bv-form { margin: var(--e-5) 0 var(--e-5); }
