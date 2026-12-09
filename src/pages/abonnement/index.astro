@@ -1,0 +1,59 @@
+---
+// Inscription au mail du jeudi du Var (09/12/2026, migration 052). Reçoit le formulaire d'une ligne (agenda, fin du
+// premier passage, réglages) ; le profil vient du cookie aa_var. Réponse toujours la même, que l'adresse soit nouvelle ou
+// déjà inscrite : personne ne peut sonder la liste. Espace var seulement (404 chez les chercheurs).
+import CoqueVar from '../../components/var/CoqueVar.astro';
+import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
+import { lireProfil } from '../../lib/var-profil';
+import { adressePropre } from '../../lib/var-abonnes';
+import { demander, Indisponible } from '../../lib/var-abonnes-site';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+let erreur = '';
+let tape = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  tape = String(f.get('email') ?? '').trim().slice(0, 254);
+  const email = adressePropre(tape);
+  if (!email) erreur = 'Cette adresse ne semble pas complète. Vérifiez-la, par exemple prenom.nom@gmail.com.';
+  else {
+    try {
+      await demander(Astro.url.origin, email, lireProfil(Astro.cookies));
+      return Astro.redirect('/abonnement?envoye=1', 303);
+    } catch (e) {
+      if (e instanceof Indisponible) return Astro.redirect('/abonnement?bientot=1', 303);
+      console.error('[abonnement] demande impossible :', (e as Error).message);
+      erreur = "L'inscription n'a pas pu se faire pour l'instant. Réessayez dans quelques minutes.";
+    }
+  }
+}
+const envoye = Astro.url.searchParams.has('envoye');
+const bientot = Astro.url.searchParams.has('bientot');
+---
+<CoqueVar titre="Aux aguets Var, le mail du jeudi" classe="ab">
+  <main class="ab-corps">
+    <h1>Le mail du jeudi</h1>
+    {envoye ? <div class="ab-fait" role="status">
+        <p><strong>Regardez votre boîte mail.</strong> Si l'adresse est juste, un mail vient de partir : ouvrez-le et touchez « Je confirme ». Sans confirmation, rien ne vous sera envoyé.</p>
+        <p>Rien reçu d'ici quelques minutes ? Regardez dans les indésirables ou les « Promotions ».</p>
+        <p><a class="lien-var" href="/">Retour aux sorties</a></p>
+      </div>
+    : bientot ? <div class="ab-fait" role="status"><p>Le mail du jeudi ouvre très bientôt. Revenez dans quelques jours.</p><p><a class="lien-var" href="/">Retour aux sorties</a></p></div>
+    : <>
+        <p class="ab-chapeau">Chaque jeudi, le programme du week-end autour de chez vous, rangé selon vos réglages : un coup de cœur, samedi et dimanche, puis quelques idées pour la semaine.</p>
+        {erreur && <p class="ab-erreur" role="alert">{erreur}</p>}
+        <InscriptionJeudi titre="Votre adresse mail" id="ab" />
+        <p class="ab-pied">Nous gardons seulement votre adresse et vos réglages, pour ce mail et rien d'autre. Chaque mail a un lien pour l'arrêter ou effacer l'adresse.</p>
+      </>}
+  </main>
+  {tape && <script is:inline define:vars={{ tape }}>const i = document.getElementById('ab-mail'); if (i) i.value = tape;</script>}
+  <style is:global>
+    .ab-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
+    .ab-corps h1 { font-size: clamp(2.25rem, 8vw, 3rem); line-height: 1.05; }
+    .ab-chapeau { margin-top: var(--e-3); }
+    .ab-fait { margin-top: var(--e-4); padding: var(--e-4); background: var(--pin-clair); box-shadow: inset 4px 0 0 var(--pin); display: grid; gap: var(--e-3); }
+    .ab-erreur { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); background: var(--corail-clair); box-shadow: inset 4px 0 0 var(--corail); font-weight: 600; }
+    .ab-pied { color: var(--doux); }
+  </style>
+</CoqueVar>

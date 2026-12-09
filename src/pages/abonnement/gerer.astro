@@ -1,0 +1,89 @@
+---
+// Gestion de l'abonnement au mail du jeudi (09/12/2026), par le lien signé présent dans chaque mail. On y voit l'adresse et
+// les réglages suivis, on reprend ceux de ce navigateur, on arrête le mail, on efface l'adresse.
+// Désinscription en un clic (RFC 8058) : Gmail et Yahoo envoient ici un POST « List-Unsubscribe=One-Click » quand la
+// personne touche « Se désabonner » ; ce POST désinscrit sans page. Un GET ne change jamais rien.
+import CoqueVar from '../../components/var/CoqueVar.astro';
+import { lireLien, valeurCookie, COOKIE_ABO } from '../../lib/var-abonnes';
+import { lire, desinscrire, effacer, changerProfil, Indisponible, demander } from '../../lib/var-abonnes-site';
+import { lireProfil, aUnProfil, nettoyer, resume } from '../../lib/var-profil';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+
+const id = lireLien(Astro.url, 'gerer');
+let message = '';
+let ligne: Awaited<ReturnType<typeof lire>> = undefined;
+let indispo = false;
+if (!id) Astro.response.status = 400;
+else {
+  try {
+    if (Astro.request.method === 'POST') {
+      const f = await Astro.request.formData().catch(() => new FormData());
+      const unClic = f.get('List-Unsubscribe') === 'One-Click';
+      const action = unClic ? 'arreter' : String(f.get('action') ?? '');
+      if (action === 'arreter') {
+        await desinscrire(id);
+        if (unClic) return new Response('Désinscription faite.', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+        Astro.cookies.delete(COOKIE_ABO, { path: '/' });
+        message = "C'est fait : vous ne recevrez plus le mail du jeudi. Vos réglages ont été effacés de notre liste, l'adresse le sera dans 30 jours.";
+      } else if (action === 'effacer') {
+        await effacer(id);
+        Astro.cookies.delete(COOKIE_ABO, { path: '/' });
+        message = "C'est fait : votre adresse et vos réglages sont effacés de notre liste.";
+      } else if (action === 'reprendre' && aUnProfil(Astro.cookies)) {
+        const ok = await changerProfil(id, lireProfil(Astro.cookies));
+        const v = valeurCookie(id);
+        if (ok && v) Astro.cookies.set(COOKIE_ABO, v, { path: '/', maxAge: 60 * 60 * 24 * 400, sameSite: 'lax', httpOnly: true, secure: Astro.url.protocol === 'https:' });
+        message = ok ? 'C’est enregistré : le mail suit maintenant les réglages de ce navigateur.' : '';
+      } else if (action === 'reabonner') {
+        const avant = await lire(id);
+        if (avant?.email) await demander(Astro.url.origin, avant.email, aUnProfil(Astro.cookies) ? lireProfil(Astro.cookies) : nettoyer(avant.profil));
+        message = 'Un mail de confirmation vient de partir : touchez « Je confirme » pour reprendre le mail du jeudi.';
+      }
+    }
+    ligne = await lire(id);
+  } catch (e) {
+    if (e instanceof Indisponible) indispo = true;
+    else { console.error('[abonnement] gestion impossible :', (e as Error).message); message = "La page n'a pas pu se charger. Réessayez dans quelques minutes."; }
+  }
+}
+const ici = aUnProfil(Astro.cookies) ? lireProfil(Astro.cookies) : null;
+const suivi = ligne && ligne.statut === 'confirme' ? nettoyer(ligne.profil) : null;
+const memes = !!(ici && suivi && resume(ici) === resume(suivi) && JSON.stringify(ici.interets) === JSON.stringify(suivi.interets));
+---
+<CoqueVar titre="Aux aguets Var, mon abonnement" classe="ab">
+  <main class="ab-corps">
+    <h1>Mon abonnement</h1>
+    {message && <p class="ab-fait" role="status">{message}</p>}
+    {!id && <p class="ab-erreur" role="alert">Ce lien n'est pas valable. Copiez-le en entier depuis le dernier mail reçu.</p>}
+    {indispo && <p class="ab-erreur" role="alert">Le mail du jeudi ouvre très bientôt.</p>}
+    {id && !indispo && !ligne && !message && <p class="ab-erreur" role="alert">Cet abonnement n'existe plus. <a class="lien-var" href="/abonnement">S'inscrire de nouveau</a></p>}
+    {ligne && <section class="ab-bloc">
+      <p>Adresse : <strong>{ligne.email}</strong></p>
+      {ligne.statut === 'confirme' && <>
+        <p>Vous recevez le mail du jeudi. Il suit ces réglages : <strong>{resume(suivi!)}</strong>.</p>
+        {ici && !memes && <form method="post"><input type="hidden" name="action" value="reprendre" />
+          <p>Les réglages de ce navigateur sont différents : <strong>{resume(ici)}</strong>.</p>
+          <button class="bouton-var" type="submit">Prendre les réglages de ce navigateur</button></form>}
+        <p><a class="lien-var" href="/reglages">Changer mes réglages</a></p>
+        <form method="post"><input type="hidden" name="action" value="arreter" /><button class="bouton-var plein" type="submit">Ne plus recevoir le mail</button></form>
+      </>}
+      {ligne.statut === 'en_attente' && <p>L'inscription attend sa confirmation : touchez « Je confirme » dans le mail reçu.</p>}
+      {ligne.statut === 'desinscrit' && <form method="post"><input type="hidden" name="action" value="reabonner" />
+        <p>Vous ne recevez plus le mail du jeudi.</p>
+        <button class="bouton-var" type="submit">Recevoir de nouveau le mail</button></form>}
+      <form method="post" class="ab-effacer"><input type="hidden" name="action" value="effacer" />
+        <button class="lien-var" type="submit">Effacer mon adresse tout de suite</button></form>
+    </section>}
+  </main>
+  <style is:global>
+    .ab-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
+    .ab-corps h1 { font-size: clamp(2.25rem, 8vw, 3rem); line-height: 1.05; }
+    .ab-bloc { margin-top: var(--e-4); display: grid; gap: var(--e-4); }
+    .ab-bloc form { display: grid; gap: var(--e-3); justify-items: start; }
+    .ab-effacer { margin-top: var(--e-4); padding-top: var(--e-4); border-top: 1px solid var(--filet-fort); }
+    .ab-fait { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); background: var(--pin-clair); box-shadow: inset 4px 0 0 var(--pin); font-weight: 600; }
+    .ab-erreur { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); background: var(--corail-clair); box-shadow: inset 4px 0 0 var(--corail); font-weight: 600; }
+  </style>
+</CoqueVar>
