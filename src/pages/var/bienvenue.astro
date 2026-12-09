@@ -19,7 +19,7 @@ if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   if (f.has('tout-passer')) {
     ecrireProfil(Astro.cookies, { ...DEFAUT, fait: true }, Astro.url.protocol === 'https:');
-    return Astro.redirect('/');
+    return Astro.redirect('/?bienvenue=1');
   }
   let p: ProfilVar = depuisFormulaire(f, avant);
   departTape = String(f.get('depart_texte') ?? '').trim();
@@ -32,7 +32,7 @@ if (Astro.request.method === 'POST') {
   if (quand) p.jours = quand === 'we' ? [0, 6] : quand === 'mer' ? [3] : quand === 'semaine' ? [1, 2, 3, 4, 5] : [];
   if (!erreur) {
     ecrireProfil(Astro.cookies, nettoyer({ ...p, fait: true }), Astro.url.protocol === 'https:');
-    return Astro.redirect('/');
+    return Astro.redirect('/?bienvenue=1');
   }
 }
 const QUAND = [['we', 'Le week-end'], ['mer', 'Le mercredi'], ['semaine', 'En semaine'], ['tous', 'N’importe quel jour']] as const;

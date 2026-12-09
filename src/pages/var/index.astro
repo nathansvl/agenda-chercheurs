@@ -10,6 +10,8 @@ import CarteSortie from '../../components/var/CarteSortie.astro';
 import { sortiesVar, duJour, weekEnd, ajouter, dateLongue, nomJour, dateCourte, jourSemaine } from '../../lib/var-sorties';
 import { lireProfil, aUnProfil, interetsDits } from '../../lib/var-profil';
 import { classer, aDesInterets } from '../../lib/var-pertinence';
+import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
+import { lireCookie, lienGerer, COOKIE_ABO } from '../../lib/var-abonnes';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 // Première visite : l'accueil en questions (on peut tout passer).
 if (!aUnProfil(Astro.cookies)) return Astro.redirect('/bienvenue');
@@ -30,6 +32,10 @@ const D = p.depart.genre === 'l' ? `${p.depart.nom} (${p.depart.commune})` : p.d
 const trie = aDesInterets(p);
 const ordre = trie ? 'ce qui vous plaît d’abord, puis le plus proche' : 'du plus proche au plus loin';
 const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
+// Mail du jeudi (09/12/2026) : proposé en tête juste après le premier passage (?bienvenue=1), sinon après le week-end.
+const idAbo = lireCookie(Astro.cookies.get(COOKIE_ABO)?.value);
+const gererAbo = idAbo ? lienGerer('', idAbo) : null;
+const apresAccueil = Astro.url.searchParams.has('bienvenue');
 ---
 <CoqueVar titre="Aux aguets Var, les sorties autour de chez vous" classe="ag" genereLe={genereLe} page="agenda">
   <header class="ag-tete">
@@ -42,6 +48,7 @@ const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
       {p.enfants === true && <button class="bouton-var" type="button" aria-pressed={String(p.seulEnfants)} data-filtre="seulEnfants">Seulement pour les enfants</button>}
       <button class="bouton-var" type="button" aria-pressed={String(p.gratuit)} data-filtre="gratuit">Gratuit</button>
     </div>
+    {apresAccueil && !gererAbo && <InscriptionJeudi titre="C'est prêt. Recevoir ce programme chaque jeudi ?" id="ij-accueil" />}
   </header>
 
   <main class="ag-corps" style={semaineDabord ? 'display:flex;flex-direction:column' : undefined}>
@@ -56,6 +63,7 @@ const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
         </section>
       ))}
     </div>
+    {!apresAccueil && <div style={semaineDabord ? 'order:2' : undefined}><InscriptionJeudi abonne={gererAbo} /></div>}
 
     <section class="ag-semaine" aria-labelledby="semaine" style={semaineDabord ? 'order:1;margin-top:0' : undefined}>
       <h2 id="semaine">Les autres jours</h2>
