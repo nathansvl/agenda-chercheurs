@@ -3,6 +3,9 @@
 // ni pied des chercheurs. Jetons du Var (src/styles/var.css), Instrument Sans servie par le site, texte à 18 px.
 // Le pied cite la Licence Ouverte (DATAtourisme, offices, villes, communes et lieux-dits des lieux de départ) et
 // OpenStreetMap (temps de route, quartiers et hameaux des lieux de départ ; mention ODbL exigée).
+// 09/12/2026, direction V1 « L'affiche du week-end » : le logo visage calme des chercheurs devant « Aux aguets », et
+// « Var » dessous, pour qu'on sache où l'on est (diagnostic D5) ; onglet courant souligné.
+import Logo from '../Logo.astro';
 import '@fontsource/instrument-sans/400.css';
 import '@fontsource/instrument-sans/600.css';
 import '@fontsource/instrument-sans/700.css';
@@ -23,8 +26,8 @@ const maj = genereLe ? new Date(genereLe).toLocaleDateString('fr-FR', { day: 'nu
 </head>
 <body class={`var ${classe}`}>
   <a class="evitement" href="#contenu">Aller au contenu</a>
-  {page !== 'bienvenue' && <header class="barre-var">
-    <a class="barre-marque" href="/">Aux aguets Var</a>
+  {page !== 'bienvenue' && <header class="barre-var cadre-var">
+    <a class="barre-marque" href="/" aria-label="Aux aguets Var, les sorties"><Logo taille={36} /><span class="barre-nom">Aux aguets <small>Var</small></span></a>
     <nav aria-label="Navigation">
       <a href="/" aria-current={page === 'agenda' ? 'page' : undefined}>Sorties</a>
       <a href="/reglages" aria-current={page === 'reglages' ? 'page' : undefined}>Réglages</a>

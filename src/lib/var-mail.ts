@@ -1,35 +1,44 @@
 // Gabarits du mail hebdomadaire « Aux aguets Var » (V4, 09/12/2026, variantes M1 à M3). Rendu LOCAL seulement :
 // /essais/var-m1 à m3 renvoient le HTML du mail ; aucun envoi n'est branché. HTML de mail : tableaux, styles en ligne,
-// 600 px, police système, texte de 16 px au moins, couleurs lisibles images coupées. Chaque sortie cite sa source et la
+// 600 px, police de secours, texte de 16 px au moins, couleurs lisibles images coupées. Chaque sortie cite sa source et la
 // date de sa fiche (Licence Ouverte), le pied rappelle la licence.
+// Direction V1 « L'affiche du week-end » (09/12/2026) : palette des chercheurs (DA6 : papier blanc, encre, gris, filet,
+// surligneur), logo visage calme en cellules de tableau (envoi/gabarit-semaine.ts, aucune image), Instrument Sans puis les
+// polices système ; mode sombre pour Apple Mail et Outlook (classes m-* du mail des chercheurs, plus m-surl).
 import { type SortieVue, sortiesVar, duJour, weekEnd, dateLongue, dateCourte, quandDit, prixDit, sourceDit, trajetDit, trajetLong, h, familles } from './var-sorties';
+import { logo, CSS_SOMBRE } from '../../envoi/gabarit-semaine';
 
-const C = { papier: '#fffdf8', encre: '#14213d', doux: '#454c63', filet: '#e3ddd0', mer: '#0b5a83', merClair: '#e1eef5', soleil: '#f2bf45', soleilClair: '#fdf0cc', pin: '#23603a', pinClair: '#e0efe4', corail: '#b83f28' };
-const POLICE = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const C = { papier: '#ffffff', encre: '#151515', doux: '#5f5f5c', filet: '#e2e2df', surligneur: '#f3e7a4',
+  // Noms des premières variantes, ramenés à la palette DA6 (une seule couleur vive : le surligneur)
+  mer: '#151515', merClair: '#f3e7a4', soleil: '#151515', soleilClair: '#f3e7a4', pin: '#151515', pinClair: '#f3e7a4', corail: '#151515' };
+const POLICE = "'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const SITE = 'https://var.auxaguets.org';
+const SOMBRE = CSS_SOMBRE.replace(/}}$/, '}.m-surl{background:#4a4218!important}.m-surl,.m-surl a{color:#ffffff!important}.m-btn{background:#f0f0ec!important}.m-gris-surl{color:#c8c8c2!important}}');
 
 function cadre(titre: string, preheader: string, corps: string) {
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${h(titre)}</title></head>
-<body style="margin:0;padding:0;background:${C.papier};">
-<div style="display:none;max-height:0;overflow:hidden;">${h(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.papier};"><tr><td align="center" style="padding:40px 16px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;font-family:${POLICE};color:${C.encre};">
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${h(titre)}</title>
+<style>:root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0;padding:0}@media (max-width:480px){.m-pad{padding-left:16px!important;padding-right:16px!important}.m-h1{font-size:36px!important}.m-chiffre{font-size:72px!important}}${SOMBRE}</style></head>
+<body class="m-bg" style="margin:0;padding:0;background:${C.papier};">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${h(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="m-bg" style="background:${C.papier};"><tr><td align="center" class="m-pad" style="padding:32px 24px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" class="m-ink" style="width:100%;max-width:600px;font-family:${POLICE};color:${C.encre};">
+<tr><td class="m-filet-fort" style="padding:0 0 16px;border-bottom:2px solid ${C.encre};"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td valign="middle" style="padding:0 12px 0 0;">${logo(3)}</td><td valign="middle" class="m-ink" style="font-family:${POLICE};font-size:24px;line-height:24px;font-weight:700;letter-spacing:-.02em;color:${C.encre};">Aux aguets<br><span class="m-gris" style="font-size:16px;line-height:20px;font-weight:600;letter-spacing:0;color:${C.doux};">Var</span></td></tr></table></td></tr>
 ${corps}
-<tr><td style="padding:32px 0 8px;border-top:2px solid ${C.encre};font-size:14px;line-height:1.5;color:${C.doux};">
+<tr><td class="m-gris m-filet-fort" style="padding:24px 0 8px;border-top:2px solid ${C.encre};font-size:14px;line-height:1.5;color:${C.doux};">
 Aux aguets Var, les sorties à moins d'une heure d'Hyères, chaque jeudi.<br>
 Données des offices de tourisme, des villes et de DATAtourisme, sous Licence Ouverte Etalab 2.0 ; chaque sortie cite sa source.<br>
-<a href="${SITE}/reglages" style="color:${C.mer};">Changer mes réglages</a> &nbsp; <a href="${SITE}/desinscription" style="color:${C.mer};">Ne plus recevoir ce mail</a>
+<a href="${SITE}/reglages" class="m-ink" style="color:${C.encre};display:inline-block;padding:10px 0;">Changer mes réglages</a> &nbsp; <a href="${SITE}/desinscription" class="m-ink" style="color:${C.encre};display:inline-block;padding:10px 0;">Ne plus recevoir ce mail</a>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
 const marques = (s: SortieVue) => {
   const m: string[] = [];
-  if (s.enfants) m.push(`<span style="background:${C.soleilClair};border-left:4px solid ${C.soleil};padding:2px 8px;">Avec les enfants</span>`);
+  if (s.enfants) m.push(`<span style="font-weight:700;">Avec les enfants</span>`);
   const p = prixDit(s);
-  if (p) m.push(s.gratuit ? `<span style="background:${C.pinClair};border-left:4px solid ${C.pin};padding:2px 8px;">${h(p)}</span>` : `<span>${h(p)}</span>`);
+  if (p) m.push(s.gratuit ? `<span style="font-weight:700;text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:#527556;">${h(p)}</span>` : `<span>${h(p)}</span>`);
   return m.length ? `<p style="margin:8px 0 0;font-size:15px;font-weight:600;">${m.join(' &nbsp; ')}</p>` : '';
 };
-const ou = (s: SortieVue) => { const t = trajetLong(s); return `${h(s.ville || s.lieu)}${t && t !== 'à Hyères' ? ` <span style="color:${C.mer};">${t}</span>` : ''}`; };
+const ou = (s: SortieVue) => { const t = trajetLong(s); return `${h(s.ville || s.lieu)}${t && t !== 'à Hyères' ? ` <span style="color:${C.doux};">${t}</span>` : ''}`; };
 const source = (s: SortieVue) => `<p style="margin:6px 0 0;font-size:14px;color:${C.doux};">${h(sourceDit(s))}</p>`;
 
 /** Sorties du week-end qui suit, et le samedi. */
@@ -115,4 +124,4 @@ ${b.l.map(s => `<tr><td style="padding:12px 0;border-bottom:1px solid ${C.filet}
   return cadre('Ce week-end autour d’Hyères', phare ? phare.titre : '', corps);
 }
 // Repris par le mail retenu (src/lib/var-mail-semaine.ts, 09/12/2026).
-export { cadre, marques, C, SITE };
+export { cadre, marques, C, SITE, POLICE };

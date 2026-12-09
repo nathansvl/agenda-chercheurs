@@ -18,12 +18,13 @@ const { titre = 'Le programme du week-end, chaque jeudi, dans votre boîte mail'
       </form>}
 </section>
 <style is:global>
-  .ij { margin: var(--e-6) 0; padding: var(--e-4); background: var(--mer-clair, #e1eef5); box-shadow: inset 4px 0 0 var(--mer); }
-  .ij-t { display: block; font-weight: 700; font-size: 1.25rem; line-height: 1.3; margin-bottom: var(--e-3); }
+  /* Direction V1 (09/12/2026) : un cadre d'encre de 2 px, sans fond ni barre de couleur (D3) ; le bouton plein en encre. */
+  .ij { margin: var(--e-7) 0; padding: var(--e-5); border: 2px solid var(--encre); }
+  .ij-t { display: block; font: 700 1.5rem/1.2 var(--sans); letter-spacing: -.01em; margin-bottom: var(--e-4); text-wrap: balance; }
   .ij-ligne { display: flex; flex-wrap: wrap; gap: var(--e-2); }
-  .ij-ligne input { flex: 1 1 14em; min-width: 0; min-height: 52px; padding: 10px 14px; font: 400 1.125rem var(--sans); color: var(--encre); background: var(--carte); border: 2px solid var(--encre); border-radius: 0; }
-  .ij-ligne button { flex: 0 0 auto; }
-  .ij-aide { margin-top: var(--e-2); color: var(--doux); }
+  .ij-ligne input { flex: 1 1 14em; min-width: 0; min-height: 52px; padding: 10px 14px; font: 400 1.125rem var(--sans); color: var(--encre); background: var(--papier); border: 2px solid var(--encre); border-radius: 0; }
+  .ij-ligne button { flex: 0 0 auto; min-height: 52px; }
+  .ij-aide { margin-top: var(--e-3); color: var(--gris); }
   .ij-ok { font-weight: 600; display: flex; flex-wrap: wrap; column-gap: var(--e-4); align-items: center; }
-  @media (max-width: 480px) { .ij-ligne button { flex: 1 1 100%; } }
+  @media (max-width: 480px) { .ij { padding: var(--e-4); } .ij-ligne button { flex: 1 1 100%; } }
 </style>
