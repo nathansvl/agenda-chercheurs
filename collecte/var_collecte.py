@@ -466,6 +466,8 @@ def finir(e, source, categories=(), description='', public=()):
     e['week_end'] = week_end(e)
     e['source'] = source
     e['pays'] = 'FR'
+    if description:  # texte entier de la source (resume n'en garde que 300 signes) : phrase de présentation (poser_phrase)
+        e['_texte_source'] = description
     if not e.get('prix'):
         e['prix'] = prix_description(description)
     if e.get('gratuit') is None:
@@ -976,6 +978,8 @@ FICHES = None  # var_fiches.Fiches, posé par main() ; None : aucune fiche lue (
 
 def lire_fiche(e, url, sans_texte=False, maj=None):
     """Inscrit la fiche de la sortie e à lire (ou à reprendre du cache) ; ses faits complètent les champs vides."""
+    if sans_texte:
+        e['_ferme'] = True
     if FICHES is None or not url:
         return
 
@@ -987,7 +991,44 @@ def lire_fiche(e, url, sans_texte=False, maj=None):
         if e.get('heure') != avant:
             e['moment'] = moment(e.get('heure'))
         e['_fiche'] = True
+        if faits.get('description'):
+            e['_texte_fiche'] = faits['description']
     FICHES.demander(url, rappel, maj)
+
+
+TEXTE_PAGE_MAX = 3000
+
+
+def poser_phrase(e):
+    """Phrase de présentation d'une sortie (10/12/2026, choix de Nathan : une phrase par sortie) :
+    - source dont le texte peut être montré (DATAtourisme, villes, salles, RSS, OpenAgenda) : la première phrase vraiment
+      informative du texte de l'organisateur (var_fiches.phrase_source), origine « source » ;
+    - sinon (pas de phrase informative, ou office sous licence fermée : faits et lien) : `texte_page` garde le titre et le
+      texte de la page pour qu'un modèle rédige une phrase factuelle contrôlée (collecte/var-phrases.ts), origine « modele » ;
+    - Le Lavandou et Bormes (robots d'IA refusés) : rien, ni phrase ni texte pour un modèle."""
+    e['phrase'], e['phrase_origine'] = '', ''
+    if e.get('source') in SANS_IA:
+        return e
+    textes = [t for t in (e.get('_texte_source'), e.get('_texte_fiche'), e.get('resume')) if t]
+    if not e.get('_ferme'):
+        for t in textes:
+            p = var_fiches.phrase_source(texte(t) if '<' in t else t, e.get('titre', ''))
+            if p:
+                e['phrase'], e['phrase_origine'] = p, 'source'
+                return e
+    # Pour le modèle : le texte le plus long (la fiche, en général), sans balises.
+    t = max(textes, key=len) if textes else ''
+    corps = re.sub(r'[ \t]+', ' ', texte(t) if '<' in t else t).strip()
+    if len(corps) >= 80 and len(var_fiches.residu(corps)) >= 8:
+        # Le genre (posé par les règles, classer()) et les catégories de la source font partie de ce que le modèle peut dire.
+        genre = '; '.join(x for x in [TYPE_NOMS.get(e.get('type', ''), ''), ', '.join(e.get('themes') or [])] if x)
+        e['texte_page'] = '\n'.join(x for x in [e.get('titre', ''), f'Genre : {genre}' if genre else '', corps] if x)[:TEXTE_PAGE_MAX]
+    return e
+
+
+TYPE_NOMS = {'concert': 'concert', 'spectacle': 'spectacle', 'exposition': 'exposition', 'conference': 'conférence', 'visite': 'visite',
+             'marche': 'marché', 'fete': 'fête', 'festival': 'festival', 'sport': 'sport', 'nature': 'sortie nature', 'atelier': 'atelier',
+             'projection': 'projection', 'rencontre': 'rencontre'}
 
 
 def trop_long():
@@ -1065,6 +1106,11 @@ def main():
     exclus = [e for e in tout if e.get('_exclu')]
     sans_lien = sum(1 for e in tout if e.get('_sans_lien') and not e.get('_exclu'))
     tout = [e for e in tout if not e.get('_exclu') and not e.get('_sans_lien')]
+    for e in tout:
+        poser_phrase(e)
+    journal(f"phrases : {sum(1 for e in tout if e['phrase'])} tirées du texte de la source, "
+            f"{sum(1 for e in tout if e.get('texte_page'))} à rédiger par un modèle (collecte/var-phrases.ts), "
+            f"{sum(1 for e in tout if not e['phrase'] and not e.get('texte_page'))} sans texte utilisable")
     journal(f'écartés : {len(exclus)} démarches ou services (pas des sorties), {sans_lien} sans aucun lien public')
     notes['ecartes'] = {'pas_une_sortie': [e['titre'] for e in exclus], 'sans_lien': sans_lien}
     tout = regrouper(tout)

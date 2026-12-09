@@ -11,7 +11,7 @@ const base = {
   id: 'x', titre: 'Concert', type: 'concert', typeNom: 'Concert', familleNom: '', familles: [], ville: 'Hyères', lieu: '', resume: '',
   lien: 'https://exemple.org', debut: '2026-12-12', fin: null, heure: '', jours: ['2026-12-12'], continu: false, enfants: false,
   gratuit: null, prix: '', trajet: 10, approx: false, producteur: 'Office', source_maj: null, moment: '', weekEnd: true, source: 'ot',
-  themes: [], public: 'tout', ages: null, lieuPrecis: '', reservation: null, themesNoms: [],
+  themes: [], public: 'tout', ages: null, lieuPrecis: '', reservation: null, phrase: '', phraseOrigine: '', themesNoms: [],
 } as unknown as SortieVue;
 
 // Fiche complète

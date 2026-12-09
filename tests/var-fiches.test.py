@@ -35,7 +35,7 @@ f = vf.extraire(JSONLD, 'https://www.exemple.fr/agenda/concert-noel')
 ok(f.get('heure') == '20:30' and f.get('fin') == '22:00', 'JSON-LD : heure de début et de fin')
 ok(f.get('lieu') == 'Église Saint-Louis, Place de la République, 83400 Hyères', f"JSON-LD : lieu précis ({f.get('lieu')})")
 ok(f.get('lat') == 43.12 and f.get('lon') == 6.13, 'JSON-LD : coordonnées')
-ok(f.get('prix') == 'De 8 à 12 €' and f.get('gratuit') is False, f"JSON-LD : fourchette de prix ({f.get('prix')})")
+ok(f.get('prix') == '8 à 12 €' and f.get('gratuit') is False, f"JSON-LD : fourchette de prix ({f.get('prix')})")
 ok(f.get('reservation_lien') == 'https://billetterie.exemple.fr/noel', 'JSON-LD : lien de billetterie (offers.url)')
 ok(f.get('reservation') == 'reservation', 'JSON-LD : « Réservation conseillée » du descriptif')
 ok(f.get('description') == 'Le chœur de la ville chante Noël. Réservation conseillée.', 'JSON-LD : descriptif sans HTML')
@@ -147,8 +147,8 @@ f = vf.extraire(p, 'https://ville.exemple.fr/agenda/1')
 ok(f.get('reservation_lien') == 'https://theatre.exemple.fr/x/' and not f.get('reservation'), 'lien de billetterie gardé, état inconnu')
 ok(vf.couper("Un film. Plus d'infos ? Cliquez ici ! CLIQUEZ ICI pour voir la bande-annonce !") == 'Un film.', 'résumé : phrases de navigation retirées')
 
-ok(vc.prix_description('Spectacle. Tarif : 10 €. Réservation.') == 'Tarif : 10 €', 'descriptif : « Tarif : 10 € »')
-ok(vc.prix_description('Tarifs : de 8 à 12 euros') == 'Tarifs : de 8 à 12 euros', 'descriptif : fourchette')
+ok(vc.prix_description('Spectacle. Tarif : 10 €. Réservation.') == '10 €', 'descriptif : « Tarif : 10 € »')
+ok(vc.prix_description('Tarifs : de 8 à 12 euros') == '8 à 12 €', 'descriptif : fourchette')
 ok(vc.prix_description('Parking 2 €. Concert à 20 h.') == '', 'descriptif : un parking payant ne donne pas de prix')
 
 p = '<main><h2>Coordonnées</h2><p>Galerie Horace Vernet</p><p>16 avenue Georges Clemenceau</p><p>83250</p><p>La Londe-les-Maures</p><p>04 94 00 48 40</p><h2>Tarifs</h2><p>Entrée libre.</p></main>'
@@ -158,6 +158,58 @@ ok(f.get('gratuit') is True and f.get('reservation') == 'libre', 'texte : « Tar
 p = "<main><p>Théâtre L'Escale</p><p>DATE</p><p>Le ven. 26 févr. 2027</p><p>HORAIRES</p><p>20h</p></main>"
 f = vf.extraire(p, 'https://ville.exemple.fr/agenda/2')
 ok(f.get('heure') == '20:00' and not f.get('lieu'), f"texte : « HORAIRES » puis « 20h », pas de faux lieu ({f})")
+
+# ---- 10/12/2026 : vraies pages (tests/fixtures/var-fiches, lues poliment, allégées des scripts et styles) ----
+# Retour de Nathan sur « Tiwayo et Betsy Rose » : aucune heure, et un descriptif qui ne disait que « Proposé par ».
+FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'var-fiches')
+
+
+def page(nom):
+    return vf.extraire(open(os.path.join(FIX, nom + '.html'), encoding='utf-8').read(), 'https://exemple.org/' + nom)
+
+
+f = page('pm-tiwayo')
+ok(f.get('heure') == '20:30', f"Tiwayo : « à partir de 20h30 » écrit en texte ({f.get('heure')})")
+ok(f.get('lieu') == 'Théâtre Denis, 12 Cours de Strasbourg Centre-ville, 83400 Hyères', f"Tiwayo : nom de la salle avec l'adresse ({f.get('lieu')})")
+ok(f.get('prix') == 'Plein tarif 12 à 16 €', f"Tiwayo : prix sans les dates de validité ({f.get('prix')})")
+ok(f.get('description', '').startswith('Tiwayo sort de l’ombre avec Outsider'), 'Tiwayo : descriptif = texte de présentation')
+ok(f.get('description', '').rstrip().endswith('»).') or 'Proposé par' in f.get('description', '')[-200:], 'Tiwayo : « Proposé par… » passe après la présentation')
+ph = vf.phrase_source(f['description'], 'Tiwayo et Betsy Rose')
+ok(ph.startswith('Tiwayo sort de l’ombre avec Outsider') and len(ph) <= 160, f'Tiwayo : phrase de présentation ({ph})')
+f = page('pm-noel-celtique')
+ok(f.get('heure') == '17:00', f"« à partir de 17h » l'emporte sur « Ouverture des portes dès 16h30 » ({f.get('heure')})")
+ok(f.get('lieu', '').startswith('Église Saint-Laurent, Place Victor Clément'), f"nom de l'église ({f.get('lieu')})")
+f = page('pm-sacree-musique')
+ok(f.get('heure') == '20:00', f"« à partir de 20h » ({f.get('heure')})")
+ok(f.get('prix') == 'Plein tarif 20 à 35 €, Enfant 10 € (moins de 18 ans, PMR)', f"plusieurs tarifs, conditions entre parenthèses ({f.get('prix')})")
+f = page('pm-halles-lumiere')
+ok(f.get('heure') == '18:00' and f.get('fin') == '20:00', f"« de 18h à 20h », horaires des parkings ignorés ({f.get('heure')}-{f.get('fin')})")
+f = page('pm-noel-mourillon')
+ok(not f.get('heure'), f"programme à plusieurs horaires : aucune heure ({f.get('heure')})")
+f = page('pm-loto-isa')
+ok(f.get('heure') == '18:30' and f.get('lieu') == '12 rue de Verdun Hyères centre, 83400 Hyères', f"le titre n'est pas pris pour la salle ({f.get('lieu')})")
+f = page('mpm-diner-valetanne')
+ok(f.get('heure') == '20:00', f"heure de la ligne de date plutôt que « passage à table à 20h30 » ({f.get('heure')})")
+ok(f.get('prix') == "Plein tarif 110 € (Vins inclus dans l'expérience)", f"prix ({f.get('prix')})")
+f = page('lagarde-telethon')
+ok(not f.get('heure'), f"Téléthon, programme d'une journée : aucune heure ({f.get('heure')})")
+
+# Prix : nettoyage sans perte, deux fois le même résultat.
+for brut, attendu in [('- de 12€ à 16€,  Du 12/12/2026 au 12/12/2026', '12 à 16 €'), ('Adultes 18,50 € / 12-18 ans 8 €', 'Adultes 18,50 € / 12-18 ans 8 €'),
+                      ('De 8 à 12 euros', '8 à 12 €'), ('Tarif : 10€', '10 €'), ('Du 3 janvier 2027 au 5 janvier 2027', '')]:
+    x = vf.prix_propre(brut)
+    ok(x == attendu and vf.prix_propre(x) == x, f'prix « {brut} » -> « {x} »')
+# Heures : durées et dates ne sont pas des heures.
+for lignes_, attendu in [(['Samedi 12 décembre 2026 à partir de 20h30.'], '20:30'), (['Durée : 1h30', 'Le 5 mars à 15 h'], '15:00'),
+                         (['Spectacle de 1h15 environ'], ''), (['Le 12/12 à 9 h 30'], '09:30'), (['Séances à 10h, 14h et 16h le 3 mars'], '')]:
+    ok(vf.heure_du_texte(lignes_)[0] == attendu, f'heure de {lignes_} -> {vf.heure_du_texte(lignes_)[0]!r}')
+# Phrase de présentation : jamais une phrase administrative, d'horaires ou de liste.
+ok(vf.phrase_source('Proposé par la ville. Réservation au 04 94 00 00 00.') == '', 'phrase : rien d’administratif')
+ok(vf.phrase_source('● Bourse aux jouets, de 9h à 18h, salle Gérard Philipe') == '', 'phrase : pas une ligne de programme')
+ok(vf.phrase_source("Organisé par l'association. Un récital de piano consacré aux nocturnes de Chopin, joué par trois élèves du conservatoire.")
+   .startswith('Un récital de piano'), 'phrase : la présentation, pas l’organisateur')
+ph = vf.phrase_source('Un très long concert ' + 'de musique baroque, ' * 12 + 'avec des musiciens.')
+ok(len(ph) <= 160 and (ph.endswith('…') or ph == ''), f'phrase : coupée à une proposition ({len(ph)} signes)')
 
 print(f'\n{echecs} écart(s)')
 sys.exit(1 if echecs else 0)

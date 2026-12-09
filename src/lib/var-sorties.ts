@@ -22,6 +22,10 @@ export type SortieVue = {
   lieuPrecis: string;
   /** Réservation dite par la source (collecte/var_fiches.py) : état ('reservation' | 'libre' | ''), lien, téléphone. */
   reservation: { etat: string; lien: string; tel: string } | null;
+  /** Phrase de présentation (10/12/2026) : celle de l'organisateur (« source ») ou rédigée par un modèle d'après la page puis
+   *  contrôlée (« modele ») ; vide si la source ne donne aucun texte utilisable. */
+  phrase: string;
+  phraseOrigine: 'source' | 'modele' | '';
   /** Noms des centres d'intérêt (taxonomie), les plus précis d'abord, quatre au plus. */
   themesNoms: string[];
 };
@@ -144,6 +148,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
       source: e.source, themes, public: x?.public ?? 'tout', ages: x?.ages ?? null,
       lieuPrecis: lieuPrecis(e.lieu ?? '', e.ville ?? ''),
       reservation: x?.reservation && x.reservation.some(Boolean) ? { etat: x.reservation[0] ?? '', lien: x.reservation[1] ?? '', tel: x.reservation[2] ?? '' } : null,
+      phrase: x?.phrase ?? '', phraseOrigine: x?.phraseOrigine ?? '',
       themesNoms: nomsThemes(themes),
     });
   }

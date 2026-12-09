@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chargerEvenements, aujourdhui, MODELE_SENS, preCalculer, type Evenement } from '../src/lib/tri';
 import { empreinteCode } from './empreinte-code.mjs';
-import { encoder, decoder, aVenir, fichierInstantane, chargerSorties, sortiesDe, type Instantane, type Reservation } from '../src/lib/instantane';
+import { encoder, decoder, aVenir, fichierInstantane, chargerSorties, sortiesDe, type Instantane, type Reservation, type PhraseSortie } from '../src/lib/instantane';
 import { etiqueterSorties } from './var-themes';
 import { espaceCourant } from '../src/lib/espace';
 
@@ -114,21 +114,32 @@ for (const [k, j] of jugements) if (!ids.has(j[1])) jugements.delete(k);
 // 09/12/2026 : thèmes fins et public de chaque sortie (règles, puis modèle local e5 en repli ; collecte/var-themes.ts).
 // etiqueterSorties réécrit la fin de chaque ligne : la réservation lue en base est mise de côté puis reposée.
 const resaBase = sorties ? sorties.map(l => l[11] ?? null) : [];
+const phraseBase = sorties ? sorties.map(l => l[12] ?? null) : [];
 if (sorties) await etiqueterSorties(evenements, sorties, prec as Instantane | null);
 // 09/12/2026 : réservation de chaque sortie [état, lien, téléphone]. La base d'abord (migration 053), sinon le fichier de
 // l'importeur de ce passage, sinon l'instantané précédent (une sortie que la collecte du jour n'a pas revue garde la sienne).
 if (sorties) {
   let extras: Record<string, Reservation> = {};
+  let phrasesExtras: Record<string, PhraseSortie> = {};
   const f = opt('--extras') ?? (fs.existsSync('var-extras.json') ? 'var-extras.json' : '');
-  if (f) try { extras = JSON.parse(fs.readFileSync(f, 'utf8')).reservation ?? {}; } catch (e) { console.log(`réservations : ${f} illisible (${(e as Error).message.slice(0, 80)})`); }
+  if (f) try {
+    const x = JSON.parse(fs.readFileSync(f, 'utf8'));
+    extras = x.reservation ?? {};
+    phrasesExtras = x.phrase ?? {};
+  } catch (e) { console.log(`réservations : ${f} illisible (${(e as Error).message.slice(0, 80)})`); }
   const avant = sortiesDe(prec);
-  let n = 0;
+  let n = 0, np = 0;
   sorties.forEach((l, i) => {
     const id = evenements[i].id;
     const r = resaBase[i] ?? extras[id] ?? avant.get(id)?.reservation ?? null;
     if (r && r.some(Boolean)) { l[11] = r; n++; }
+    // 10/12/2026 : phrase de présentation [texte, origine], même ordre (base 054, fichier de l'importeur, précédent).
+    const a = avant.get(id);
+    const p = phraseBase[i] ?? phrasesExtras[id] ?? (a?.phrase && a.phraseOrigine ? [a.phrase, a.phraseOrigine] as PhraseSortie : null);
+    if (p && p[0] && (p[1] === 'source' || p[1] === 'modele')) { l[12] = p; np++; }
   });
   console.log(`réservations : ${n} sorties avec une information (base, ${f || 'aucun fichier de l\'importeur'}, précédent)`);
+  console.log(`phrases : ${np} sorties avec une phrase de présentation`);
 }
 
 const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : prec!.complet_le, evenements_depuis: evenementsDepuis,

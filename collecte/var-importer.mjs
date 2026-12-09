@@ -22,6 +22,7 @@
 // la migration 053, écrites seulement si elles existent. En attendant, et toujours, l'importeur écrit à côté du fichier
 // lu un fichier « <nom>-extras.json » (identifiant gardé en base -> [état, lien, téléphone]) que collecte/instantane.ts
 // range dans le champ « sorties » de l'instantané : l'information s'affiche avant même que la migration soit appliquée.
+// 10/12/2026 : même chose pour la phrase de présentation (migration 054, clé « phrase » du fichier extras : id -> [texte, origine]).
 import pg from 'pg';
 import fs from 'node:fs';
 import { coordsFrance } from './geocoder-fr.mjs';
@@ -89,6 +90,27 @@ const noterResa = (id, r) => {
   const x = extras[id] ?? ['', '', ''];
   extras[id] = [x[0] || r[0], x[1] || r[1], x[2] || r[2]];
 };
+// 10/12/2026 : phrase de présentation [texte, origine] (collecte/var_fiches.py, collecte/var-phrases.ts). Colonnes de la
+// migration 054, écrites seulement si elles existent ; toujours dans le fichier extras. Pour une sortie publiée par plusieurs
+// sources, la phrase de l'organisateur passe devant celle d'un modèle ; une fiche sans phrase ne retire jamais celle gardée.
+const aPhrase = (await c.query(`select count(*)::int n from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'phrase_origine'`)).rows[0].n > 0;
+const phraseDe = (e) => {
+  const t = typeof e.phrase === 'string' ? e.phrase.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  return t && (e.phrase_origine === 'source' || e.phrase_origine === 'modele') ? [t, e.phrase_origine] : null;
+};
+const phrases = {};
+const noterPhrase = (id, p) => {
+  if (!p) return;
+  const x = phrases[id];
+  if (!x || (x[1] === 'modele' && p[1] === 'source')) phrases[id] = p;
+};
+// Écrit la phrase p sur la sortie id : remplace une phrase vide, ou une phrase de modèle par une phrase de source ; si
+// remplacer, la phrase du même type est mise à jour (la source a pu changer son texte).
+const ecrirePhrase = async (id, p, remplacer) => {
+  if (!p || simulation || !aPhrase) return;
+  await c.query(`update evenements set phrase = $2, phrase_origine = $3 where id = $1
+      and (phrase = '' or (phrase_origine = 'modele' and $3 = 'source') or ($4 and phrase_origine = $3))`, [id, p[0], p[1], remplacer]);
+};
 
 let n = 0, fusions = 0, rejets = 0;
 const fusionsDetail = [];
@@ -139,6 +161,8 @@ for (const e of liste) {
             reservation_lien = case when reservation_lien = '' then $3 else reservation_lien end,
             reservation_tel = case when reservation_tel = '' then $4 else reservation_tel end where id = $1`, [meme.id, ...r]);
       }
+      noterPhrase(meme.id, phraseDe(e));
+      await ecrirePhrase(meme.id, phraseDe(e), false);
       if (!meme.cle_externe && e.cle_externe) meme.cle_externe = e.cle_externe;
       continue;
     }
@@ -165,13 +189,16 @@ for (const e of liste) {
         e.familles, e.enfants ?? null, e.moment ?? '', e.week_end ?? null, e.producteur ?? '', e.source_maj || null, e.cle_externe ?? '', e.tags, !!e.en_ligne]);
     if (aResa) await c.query(`update evenements set reservation = $2, reservation_lien = $3, reservation_tel = $4 where id = $1`, [e.id, ...resaDe(e)]);
   }
+  await ecrirePhrase(e.id, phraseDe(e), true);
+  noterPhrase(e.id, phraseDe(e));
   noterResa(e.id, resaDe(e));
   parId.set(e.id, { id: e.id, titre: e.titre, type: e.type, ville: e.ville, heure: e.heure ?? '', date: e.date, date_fin: e.date_fin, seances: e.seances ?? [], cle_externe: e.cle_externe ?? '', source: e.source });
   n++;
 }
 // Toujours écrit (simulation comprise) : lu par collecte/instantane.ts (--extras), aucun secret ni donnée personnelle.
 const fichierExtras = process.env.VAR_EXTRAS || fichier.replace(/\.json$/i, '') + '-extras.json';
-fs.writeFileSync(fichierExtras, JSON.stringify({ ecrit_le: new Date().toISOString(), reservation: Object.fromEntries(Object.entries(extras).filter(([, r]) => r.some(Boolean))) }));
+fs.writeFileSync(fichierExtras, JSON.stringify({ ecrit_le: new Date().toISOString(), reservation: Object.fromEntries(Object.entries(extras).filter(([, r]) => r.some(Boolean))),
+  phrase: phrases }));
 if (process.env.VAR_FUSIONS) fs.writeFileSync(process.env.VAR_FUSIONS, fusionsDetail.join('\n') + '\n');
 console.log(`${ESPACE} : ${n} sorties insérées ou mises à jour, ${fusions} doublons fusionnés dans une fiche déjà gardée, ${rejets} rejetées${simulation ? ' (simulation, rien écrit)' : ''}.`);
 await c.end();
