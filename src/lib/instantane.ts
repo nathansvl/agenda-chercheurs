@@ -44,9 +44,12 @@ export type Entete = {
    *  Var) : rien ne change pour eux. Le producteur et la date sont ceux que la Licence Ouverte Etalab demande d'afficher. */
   sorties?: LigneSortie[];
 };
-export type LigneSortie = [number | null, string, string | null, string[], boolean | null, string, boolean | null];
+// Depuis le 09/12/2026, quatre champs facultatifs en fin de ligne (collecte/var-themes.ts) : thèmes fins, public
+// ('enfants' | 'tout' | 'adultes'), âges [min, max] si la source les donne, origine des thèmes ('r' règles, 's' sens, '').
+export type LigneSortie = [number | null, string, string | null, string[], boolean | null, string, boolean | null,
+  string[]?, string?, ([number | null, number | null] | null)?, string?];
 export type Sortie = { trajet_min: number | null; producteur: string; source_maj: string | null; familles: string[];
-  enfants: boolean | null; moment: string; week_end: boolean | null };
+  enfants: boolean | null; moment: string; week_end: boolean | null; themes: string[]; public: string; ages: [number | null, number | null] | null; origine: string };
 /** Les champs de sortie d'un instantané, par identifiant (vide chez les chercheurs). */
 export function sortiesDe(inst: Pick<Entete, 'evenements' | 'sorties'> | null): Map<string, Sortie> {
   const m = new Map<string, Sortie>();
@@ -54,7 +57,8 @@ export function sortiesDe(inst: Pick<Entete, 'evenements' | 'sorties'> | null): 
   inst.sorties.forEach((l, i) => {
     const e = inst.evenements[i];
     if (!e) return;
-    m.set(e.id, { trajet_min: l[0], producteur: l[1], source_maj: l[2], familles: l[3], enfants: l[4], moment: l[5], week_end: l[6] });
+    m.set(e.id, { trajet_min: l[0], producteur: l[1], source_maj: l[2], familles: l[3], enfants: l[4], moment: l[5], week_end: l[6],
+      themes: l[7] ?? [], public: l[8] ?? (l[4] ? 'enfants' : 'tout'), ages: l[9] ?? null, origine: l[10] ?? '' });
   });
   return m;
 }

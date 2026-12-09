@@ -19,6 +19,7 @@ import path from 'node:path';
 import { chargerEvenements, aujourdhui, MODELE_SENS, preCalculer, type Evenement } from '../src/lib/tri';
 import { empreinteCode } from './empreinte-code.mjs';
 import { encoder, decoder, aVenir, fichierInstantane, chargerSorties, type Instantane } from '../src/lib/instantane';
+import { etiqueterSorties } from './var-themes';
 import { espaceCourant } from '../src/lib/espace';
 
 const opt = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -108,6 +109,8 @@ await c.end();
 const ids = new Set(evenements.map(e => e.id));
 for (const k of [...vecteurs.keys()]) if (!ids.has(k)) vecteurs.delete(k);
 for (const [k, j] of jugements) if (!ids.has(j[1])) jugements.delete(k);
+// 09/12/2026 : thèmes fins et public de chaque sortie (règles, puis modèle local e5 en repli ; collecte/var-themes.ts).
+if (sorties) await etiqueterSorties(evenements, sorties, prec as Instantane | null);
 
 const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : prec!.complet_le, evenements_depuis: evenementsDepuis,
   vecteurs_depuis: vecteursDepuis, jour, modele: MODELE_SENS, evenements,

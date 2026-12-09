@@ -5,7 +5,7 @@
 // « en continu » : elle ne s'affiche pas chaque jour, elle va dans sa propre rubrique, pour ne pas noyer les sorties datées.
 import { instantane, sortiesDe } from './instantane';
 import { configEspace } from './espace';
-import { trajetDepuis, communeDe, depuisNom, nomCourt, HYERES } from './var-trajets';
+import { trajetDepuis, communeDe, departDeCommune, depuisNom, nomCourt, HYERES, DEPART_DEFAUT, type Depart } from './var-trajets';
 
 export type SortieVue = {
   id: string; titre: string; type: string; typeNom: string; famille: string; familleNom: string; familles: string[];
@@ -13,6 +13,8 @@ export type SortieVue = {
   debut: string; fin: string; jours: string[]; continu: boolean; heure: string;
   trajet: number | null; trajetEstime: boolean; gratuit: boolean | null; prix: string; enfants: boolean; moment: string; weekEnd: boolean;
   producteur: string; maj: string; majDit: string; source: string;
+  /** Codes de la taxonomie (src/data/var-thematiques.json), public ('enfants' | 'tout' | 'adultes') et âges si connus. */
+  themes: string[]; public: string; ages: [number | null, number | null] | null;
 };
 
 const TYPES: Record<string, string> = {
@@ -39,14 +41,15 @@ const dateMaj = (s: string) => `${Number(s.slice(8))} ${MOIS[Number(s.slice(5, 
 export const heureDite = (h: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(h ?? ''); return m ? `${Number(m[1])} h${m[2] === '00' ? '' : ' ' + m[2]}` : ''; };
 /** « 25 min » ou « sur place » */
 export const trajetDit = (t: number | null) => t == null ? '' : `${t} min`;
+const depart = (x: Depart | string): Depart => typeof x === 'string' ? departDeCommune(communeDe(x)) : x;
 const simple = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-\s]+/g, ' ').trim();
 /** « à 25 min d'Hyères », « à environ 25 min de La Seyne » (estimation), « dans votre commune », rien si le trajet est
  *  inconnu. La commune de départ est celle du profil (Hyères par défaut). */
-export function trajetLong(s: { ville: string; trajet: number | null; trajetEstime?: boolean }, commune = HYERES) {
-  const c = communeDe(commune);
-  if (s.ville && simple(s.ville) === simple(c.nom)) return 'dans votre commune';
+export function trajetLong(s: { ville: string; trajet: number | null; trajetEstime?: boolean }, dep: Depart | string = DEPART_DEFAUT) {
+  const d0 = depart(dep);
+  if (s.ville && simple(s.ville) === simple(d0.commune)) return 'dans votre commune';
   if (s.trajet == null) return '';
-  return `à ${s.trajetEstime ? 'environ ' : ''}${s.trajet} min ${depuisNom(c.nom)}`;
+  return `à ${s.trajetEstime ? 'environ ' : ''}${s.trajet} min ${depuisNom(d0.nom)}`;
 }
 export { nomCourt };
 // Une même commune écrite de deux façons (« La Valette-du-Var », « La Valette du Var ») : la première forme vue fait foi.
@@ -74,10 +77,9 @@ const court = (s: string, n: number) => {
 export type Sorties = { liste: SortieVue[]; jour: string; genereLe: string | null; source: 'instantane' | 'absent' };
 
 /** Les sorties à venir du Var, depuis l'instantané. Horizon : `jours` jours (les sorties en continu sont gardées).
- *  Trajet compté depuis `commune` (code INSEE, Hyères par défaut) ; au-delà de rayon_min (60 min), la sortie n'est pas
- *  montrée. Une sortie sans coordonnées reste visible, sans trajet. */
-export function sortiesVar(horizon = 31, commune = HYERES): Sorties {
-  const max = configEspace('var').rayon_min ?? 60;
+ *  Trajet compté depuis `commune` (départ du profil ou code INSEE, Hyères par défaut) ; aucune sortie n'est
+ *  écartée pour son trajet. Une sortie sans coordonnées reste visible, sans trajet. */
+export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sorties {
   const jour = aujourdhuiParis();
   const inst = instantane('var');
   if (!inst) return { liste: [], jour, genereLe: null, source: 'absent' };
@@ -99,8 +101,9 @@ export function sortiesVar(horizon = 31, commune = HYERES): Sorties {
     }
     jours = jours.filter(j => j >= jour && j <= limite);
     if (!continu && !jours.length) continue;
-    const tr = trajetDepuis(commune, e.lat, e.lon);
-    if (tr && tr.min > max) continue;
+    // Plus de filtre par durée de trajet (retour de Nathan R2, 09/12/2026) : le trajet s'affiche et entre dans le tri
+    // (src/lib/var-pertinence.ts), une sortie lointaine descend mais n'est jamais cachée.
+    const tr = trajetDepuis(depart(commune), e.lat, e.lon);
     const fams = x?.familles?.length ? x.familles : (e.etiquettes ?? []).filter(t => t.startsWith('famille:')).map(t => t.slice(8));
     const famille = fams.find(f => f !== 'enfants') ?? fams[0] ?? '';
     const maj = x?.source_maj ?? '';
@@ -109,10 +112,10 @@ export function sortiesVar(horizon = 31, commune = HYERES): Sorties {
       familles: fams, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 150), lien: e.lien,
       debut: e.date_debut, fin, jours, continu, heure: heureDite(e.heure_debut),
       trajet: tr?.min ?? null, trajetEstime: !!tr?.estime, gratuit: e.gratuit, prix: (e.prix ?? '').trim(),
-      enfants: !!x?.enfants || fams.includes('enfants'), moment: x?.moment ?? '', weekEnd: !!x?.week_end,
+      enfants: !!x?.enfants || fams.includes('enfants') || x?.public === 'enfants', moment: x?.moment ?? '', weekEnd: !!x?.week_end,
       producteur: x?.producteur || e.source, maj: maj || e.verifie_le || '',
       majDit: maj ? `fiche mise à jour le ${dateMaj(maj)}` : e.verifie_le ? `relevée le ${dateMaj(e.verifie_le)}` : '',
-      source: e.source,
+      source: e.source, themes: x?.themes ?? [], public: x?.public ?? 'tout', ages: x?.ages ?? null,
     });
   }
   liste.sort((a, b) => (a.jours[0] ?? '9999').localeCompare(b.jours[0] ?? '9999') || (a.heure || '99').localeCompare(b.heure || '99') || (a.trajet ?? 99) - (b.trajet ?? 99));

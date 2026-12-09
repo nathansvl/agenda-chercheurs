@@ -1,35 +1,34 @@
 ---
-// Réglages du Var (09/12/2026, choix de Nathan : P2 « le tableau de bord » comme page de réglages). Servi à la place de
-// /reglages sur var.auxaguets.org (src/pages/reglages.astro). Tous les réglages visibles d'un coup, en boutons d'un toucher
-// (cases et boutons radio habillés : ça marche sans JavaScript), jamais de menu déroulant. La commune se choisit par son
-// nom (liste des 153 communes du Var en suggestions). Profil en cookie (src/lib/var-profil.ts), rien dans la base.
+// Réglages du Var (09/12/2026, choix de Nathan : P2 « le tableau de bord » ; retours R1 à R3b). Servi à la place de
+// /reglages sur var.auxaguets.org. Tous les réglages visibles d'un coup : lieu de départ (ville, village ou lieu-dit, en
+// suggestions), centres d'intérêt (domaines à toucher, puis pastilles cherchées dans la taxonomie et le lexique), enfants
+// (oui, non, âges facultatifs), jours, prix. Plus de durée de trajet : le trajet s'affiche et entre dans le tri.
+// Profil en cookie (src/lib/var-profil.ts), rien dans la base.
 import CoqueVar from '../../components/var/CoqueVar.astro';
-import { lireProfil, ecrireProfil, depuisFormulaire, resume, TRAJETS } from '../../lib/var-profil';
-import { communeDuNom, communeDe, COMMUNES } from '../../lib/var-trajets';
-import { familles, sortiesVar } from '../../lib/var-sorties';
+import ChampLieu from '../../components/var/ChampLieu.astro';
+import ChampInterets from '../../components/var/ChampInterets.astro';
+import { lireProfil, ecrireProfil, depuisFormulaire, departDuTexte, libelleDepart, resume, AGES } from '../../lib/var-profil';
+import { sortiesVar } from '../../lib/var-sorties';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'no-store');
 
 let p = lireProfil(Astro.cookies);
 let erreur = '';
-let communeTapee = '';
+let departTape = '';
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  communeTapee = String(f.get('commune_texte') ?? '').trim();
-  const c = communeTapee ? communeDuNom(communeTapee) : communeDe(p.commune);
-  if (!c) erreur = `Nous ne trouvons pas « ${communeTapee} » parmi les communes du Var. Essayez le nom complet ou le code postal.`;
+  departTape = String(f.get('depart_texte') ?? '').trim();
+  const d = departTape ? departDuTexte(departTape) : p.depart;
+  if (!d) erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`;
   else {
-    f.set('commune', c.code);
-    p = depuisFormulaire(f, { ...p, fait: true });
+    p = { ...depuisFormulaire(f, { ...p, fait: true }), depart: d, commune: d.code };
     ecrireProfil(Astro.cookies, p, Astro.url.protocol === 'https:');
     return Astro.redirect('/reglages?ok=1#enregistre');
   }
 }
 const ok = Astro.url.searchParams.has('ok');
-const commune = communeDe(p.commune);
-const fams = familles().filter(f => f.code !== 'enfants');
 const JOURS: [number, string, string][] = [[1, 'lun.', 'lundi'], [2, 'mar.', 'mardi'], [3, 'mer.', 'mercredi'], [4, 'jeu.', 'jeudi'], [5, 'ven.', 'vendredi'], [6, 'sam.', 'samedi'], [0, 'dim.', 'dimanche']];
-const { genereLe } = sortiesVar(1, commune.code);
+const { genereLe } = sortiesVar(1, p.depart);
 ---
 <CoqueVar titre="Aux aguets Var, mes réglages" classe="rg" genereLe={genereLe} page="reglages">
   <main class="rg-corps">
@@ -37,19 +36,13 @@ const { genereLe } = sortiesVar(1, commune.code);
     {ok && <p class="rg-ok" id="enregistre" role="status">C'est enregistré : {resume(p)}. <a class="lien-var" href="/">Voir mes sorties</a></p>}
     <form method="post" action="/var/reglages" class="rg-form">
       <fieldset id="commune">
-        <legend>Commune de départ</legend>
-        <p class="rg-aide">Le temps de route de chaque sortie se compte depuis cette commune.</p>
-        <label class="rg-label" for="commune_texte">Votre commune</label>
-        <input id="commune_texte" name="commune_texte" list="communes" autocomplete="address-level2" value={communeTapee || commune.nom}
-          aria-invalid={erreur ? 'true' : undefined} aria-describedby={erreur ? 'rg-erreur' : undefined} />
-        <datalist id="communes">{COMMUNES.map(c => <option value={c.nom} />)}</datalist>
-        {erreur && <p class="rg-erreur" id="rg-erreur" role="alert">{erreur}</p>}
+        <legend>Lieu de départ</legend>
+        <ChampLieu valeur={departTape || libelleDepart(p.depart)} erreur={erreur} label="Ville, village ou lieu-dit" />
       </fieldset>
-      <fieldset>
-        <legend>Temps de route au plus</legend>
-        <div class="rg-boutons segments">
-          {TRAJETS.map(t => <label class="rg-bouton"><input type="radio" name="trajet" value={t} checked={p.trajet === t} /><span>{t === 60 ? '1 h' : `${t} min`}</span></label>)}
-        </div>
+      <fieldset id="interets">
+        <legend>Centres d'intérêt</legend>
+        <p class="rg-aide">Les sorties qui y correspondent passent en tête, sans cacher les autres. Ajoutez-en autant que vous voulez.</p>
+        <ChampInterets interets={p.interets} passions={p.passions} id="rg-interets" />
       </fieldset>
       <fieldset>
         <legend>Jours</legend>
@@ -59,20 +52,19 @@ const { genereLe } = sortiesVar(1, commune.code);
         </div>
         <p class="rg-aide">Aucun jour coché : tous les jours. Le week-end reste en tête de l'agenda.</p>
       </fieldset>
-      <fieldset>
-        <legend>Avec qui</legend>
+      <fieldset id="enfants">
+        <legend>Avec des enfants ?</legend>
         <div class="rg-boutons">
-          <label class="rg-bouton"><input type="radio" name="enfants" value="0" checked={!p.enfants} /><span>Montrer tout</span></label>
-          <label class="rg-bouton"><input type="radio" name="enfants" value="1" checked={p.enfants} /><span>Seulement avec des enfants</span></label>
+          <label class="rg-bouton"><input type="radio" name="enfants" value="oui" checked={p.enfants === true} /><span>Oui</span></label>
+          <label class="rg-bouton"><input type="radio" name="enfants" value="non" checked={p.enfants === false} /><span>Non</span></label>
+          <label class="rg-bouton"><input type="radio" name="enfants" value="" checked={p.enfants === null} /><span>Sans réponse</span></label>
         </div>
-      </fieldset>
-      <fieldset>
-        <legend>Envies</legend>
-        <input type="hidden" name="familles-envoyees" value="1" />
-        <div class="rg-boutons">
-          {fams.map(f => <label class="rg-bouton"><input type="checkbox" name="familles" value={f.code} checked={p.familles.includes(f.code)} /><span>{f.nom}</span></label>)}
+        <input type="hidden" name="ages-envoyes" value="1" />
+        <p class="rg-label rg-ages-t" id="ages-t">Leur âge, si vous voulez</p>
+        <div class="rg-boutons" role="group" aria-labelledby="ages-t">
+          {AGES.map(([v, t]) => <label class="rg-bouton"><input type="checkbox" name="ages" value={v} checked={p.ages.includes(v)} /><span>{t}</span></label>)}
         </div>
-        <p class="rg-aide">Aucune envie cochée : toutes.</p>
+        <p class="rg-aide">Les sorties pour les enfants de cet âge passent un peu devant.</p>
       </fieldset>
       <fieldset>
         <legend>Prix</legend>
@@ -85,9 +77,14 @@ const { genereLe } = sortiesVar(1, commune.code);
     </form>
     <section class="rg-mail" aria-labelledby="mail">
       <h2 id="mail">Le mail du jeudi</h2>
-      <p>Chaque jeudi, le programme du week-end trié avec ces réglages : un coup de cœur, samedi et dimanche, puis quelques idées pour la semaine. <a class="lien-var" href="/var/mail">Voir le mail de cette semaine</a></p>
+      <p>Chaque jeudi, le programme du week-end rangé selon vos centres d'intérêt : un coup de cœur, samedi et dimanche, puis quelques idées pour la semaine. <a class="lien-var" href="/var/mail">Voir le mail de cette semaine</a></p>
     </section>
-    <p class="rg-refaire"><a class="lien-var" href="/bienvenue">Refaire les cinq questions</a></p>
+    <p class="rg-refaire"><a class="lien-var" href="/bienvenue">Refaire les quatre questions</a></p>
+  <script src="/var-choix.js" defer is:inline></script>
+  <script is:inline>
+    // Entrée dans un champ texte (lieu, centres d'intérêt) choisit une suggestion, elle n'envoie pas le formulaire.
+    document.querySelector('.rg-form').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input[type=text]')) e.preventDefault(); });
+  </script>
   </main>
   <style is:global>
     .rg-corps { width: min(760px, 100%); margin: 0 auto; padding: var(--e-5) var(--e-4) 0; }
@@ -100,7 +97,6 @@ const { genereLe } = sortiesVar(1, commune.code);
     .rg-aide { color: var(--doux); margin-top: var(--e-2); clear: both; }
     .rg-form legend + .rg-aide { margin: calc(var(--e-1) - var(--e-3)) 0 var(--e-4); }
     .rg-label { display: block; font-weight: 600; margin-bottom: var(--e-2); clear: both; }
-    #commune_texte { width: min(100%, 420px); min-height: 48px; padding: 8px 12px; font: 400 1.125rem var(--sans); color: var(--encre); background: var(--carte); border: 2px solid var(--encre); border-radius: 0; }
     .rg-erreur { margin-top: var(--e-2); color: var(--corail); font-weight: 600; }
     .rg-boutons { clear: both; display: flex; flex-wrap: wrap; gap: var(--e-2); }
     .rg-bouton { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 16px;
@@ -109,6 +105,7 @@ const { genereLe } = sortiesVar(1, commune.code);
     .rg-bouton:hover { background: var(--soleil-clair); }
     .rg-bouton:has(input:checked) { background: var(--encre); color: var(--papier); }
     .rg-bouton:has(input:focus-visible) { outline: 3px solid var(--mer); outline-offset: 2px; z-index: 1; }
+    .rg-ages-t { margin-top: var(--e-4); }
     .rg-boutons.segments, .rg-boutons.jours { display: grid; gap: 2px; padding: 0; margin-top: 0; width: 100%; box-sizing: border-box; background: var(--encre); border: 2px solid var(--encre); }
     .rg-boutons.segments .rg-bouton, .rg-boutons.jours .rg-bouton { border: 0; }
     .rg-boutons.segments { grid-template-columns: repeat(4, 1fr); }
