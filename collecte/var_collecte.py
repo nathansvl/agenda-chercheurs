@@ -225,7 +225,12 @@ def hhmm(s):
 
 def periodes_vers_dates(periodes):
     """periodes : [(debut, fin, heure, heure_fin)] -> champs date, date_fin, seances, heure, fin (à venir seulement)."""
-    ps = sorted({(d1, d2 or d1, h1 or '', h2 or '') for d1, d2, h1, h2 in periodes if d1 and (d2 or d1) >= AUJ})
+    # 10/12/2026 (tests W1) : « 00:00 » n'est pas une heure (DATAtourisme met minuit quand il n'y a pas d'horaire) : le
+    # Fort Balaguier s'affichait « 0 h ». Une fin qui ne suit pas le début est aussi oubliée.
+    def _h(h):
+        return '' if (h or '') in ('', '00:00') else h
+    ps = sorted({(d1, d2 or d1, _h(h1), _h(h2) if _h(h1) and (_h(h2) > _h(h1) or (d2 or d1) > d1) else '')
+                 for d1, d2, h1, h2 in periodes if d1 and (d2 or d1) >= AUJ})
     if not ps:
         return None
     if len(ps) == 1:
@@ -331,6 +336,17 @@ TYPE_SOURCE = [
 ]
 
 
+def epreuve_adulte(t, d, typ):
+    """t, d : titre et descriptif sans accents. Course ou randonnée de 10 km et plus, avec du dénivelé, trail, marathon,
+    ultra ; jamais si le titre parle d'enfants."""
+    if re.search(r'\b(enfants?|kids?|jeunes?|famille|familial|ecoles?|minimes|benjamins|poussins)\b', t):
+        return False
+    if typ != 'sport' and not re.search(r'\b(trail|course|marathon|ultra|semi marathon|cross|randonnee|rando|triathlon|duathlon|cyclo)\b', t):
+        return False
+    km = max([int(m.group(1)) for m in re.finditer(r'\b(\d{1,3})(?:[.,]\d+)?\s?km\b', t + ' ' + d)] or [0])
+    return km >= 10 or bool(re.search(r'\bdenivel', t + ' ' + d)) or bool(re.search(r'\b(trail|marathon|ultra|triathlon)\b', t))
+
+
 def classer(titre, categories=(), description='', public=(), lieu=''):
     """Renvoie (type, familles, enfants) par règles. categories : types et catégories de la source."""
     t = sans_accents(titre)
@@ -394,6 +410,10 @@ def classer(titre, categories=(), description='', public=(), lieu=''):
     # Dans la description, « gratuit pour les enfants de moins de 12 ans » parle du tarif, pas du public : retiré avant.
     dd = re.sub(r'(gratuit|tarif|reduit|offert|moins de \d+ ans)[^.]{0,50}enfants?|enfants?[^.]{0,30}(gratuit|tarif|reduit|moins de)', ' ', d[:600])
     enfants = True if (ENFANTS.search(t) or ENFANTS_DESC.search(dd) or re.search(r'child|famil|youth|kid', pub)) else None
+    # 10/12/2026 (tests W1) : une épreuve d'adulte (trail, 10 km et plus, dénivelé) n'est jamais « avec les enfants », même
+    # si son texte cite « le Défi du Père Noël » ; même règle que epreuveAdulte (src/lib/var-themes.ts).
+    if enfants and epreuve_adulte(t, d, typ):
+        enfants = None
     if enfants and 'enfants' not in fam:
         fam.append('enfants')
     if not fam:

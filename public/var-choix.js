@@ -123,7 +123,9 @@
       const rien = x.n === 0;
       note.textContent = !rien ? '' : '« ' + x.t + ' » : rien pour l’instant dans l’agenda, on vous le signalera dès qu’une sortie arrive.';
       note.hidden = !rien;
-      dire(rien ? note.textContent : x.t + ' ajouté.');
+      // Tests W1 à W7 (10/12/2026, P6) : la phrase « rien pour l'instant » se lisait deux fois (la note visible et la zone
+      // annoncée aux lecteurs d'écran, toutes deux dans la page). La note visible suffit : l'annonce dit seulement l'ajout.
+      dire(x.t + ' ajouté.');
       boite.dispatchEvent(new Event('change', { bubbles: true }));
     };
     pastilles.addEventListener('click', (e) => {

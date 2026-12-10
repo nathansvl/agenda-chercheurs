@@ -102,7 +102,8 @@ if (fs.existsSync('instantane/agenda-var.bin.gz')) {
   const j = h.jour; const jx = duJour(h.liste, j);
   ok(jx.every(x => x.jours.includes(j)), 'filtre jour : seulement les sorties de ce jour');
   const c = contenuSemaine({ ...DEFAUT, depart: departDeCommune(COMMUNES.find(x => x.code === LAVANDOU)!), commune: LAVANDOU, interets: ['musique'], fait: true });
-  ok(!c.phare || c.phare.score.p > 0 || !c.tout.some(x => x.score.p > 0), `mail : coup de cœur pertinent (${c.phare?.titre} : ${c.phare?.score.pourquoi.join(', ')})`);
+  // 10/12/2026 (P4) : le coup de cœur est pris parmi les sorties « pour vous » (une raison affichée), s'il y en a.
+  ok(!c.phare || c.phare.score.pourquoi.length > 0 || !c.tout.some(x => x.score.pourquoi.length > 0), `mail : coup de cœur « pour vous » (${c.phare?.titre} : ${c.phare?.score.pourquoi.join(', ')})`);
   const g = contenuSemaine({ ...DEFAUT, fait: true });
   ok(!g.trie && (!g.phare || g.phare.score.pourquoi.length === 0), 'mail sans centre d\'intérêt : programme général, sans « pourquoi »');
 } else console.log('—     instantané du Var absent : partie 5 sautée');

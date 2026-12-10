@@ -8,7 +8,9 @@
 import { DOMAINES, NOEUD } from '../../lib/var-themes';
 interface Props { interets: string[]; passions: string[]; replie?: boolean; id?: string }
 const { interets, passions, replie = false, id = 'interets' } = Astro.props;
-const domaines = DOMAINES.filter(d => d.code !== 'famille');
+// 10/12/2026 (tests W1 à W7, P6) : « Enfants et famille » parmi les grands domaines visibles (il était retiré, on ne le
+// trouvait qu'en le tapant).
+const domaines = DOMAINES;
 const precis = interets.filter(c => NOEUD.get(c)?.niveau !== 1 || !domaines.some(d => d.code === c));
 const ouvert = !replie || precis.length > 0 || passions.length > 0;
 ---
@@ -21,7 +23,7 @@ const ouvert = !replie || precis.length > 0 || passions.length > 0;
   <button type="button" class="lien-var ci-ouvrir" data-ci-ouvrir hidden={ouvert} aria-expanded="false" aria-controls={`${id}-plus`}>Ajouter d'autres centres d'intérêt</button>
   <div class="ci-plus" id={`${id}-plus`} data-ci-plus hidden={!ouvert}>
     <div class="champ-var" data-interets>
-      <label class="ci-label" for={`${id}-saisie`}>Un sport, une musique, un métier, une passion…</label>
+      <label class="ci-label" for={`${id}-saisie`}>Un sport, une musique, une passion…</label>
       <p class="ci-aide" id={`${id}-aide`}>Tapez quelques lettres : « jazz », « céram », « kite », « vigne ». Touchez une proposition, ou Entrée pour garder votre mot.</p>
       <ul class="pastilles" data-pastilles aria-label="Vos centres d'intérêt">
         {precis.map(c => <li class="pastille"><span>{NOEUD.get(c)!.nom}</span><input type="hidden" name="interets" value={c} /><button type="button" class="pastille-x" aria-label={`Retirer ${NOEUD.get(c)!.nom}`}>×</button></li>)}

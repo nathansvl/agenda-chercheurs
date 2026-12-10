@@ -215,5 +215,15 @@ ok('🎄' not in vf.phrase_source('🎄 Un marché de Noël avec quarante exposa
 ph = vf.phrase_source('Un très long concert ' + 'de musique baroque, ' * 12 + 'avec des musiciens.')
 ok(len(ph) <= 160 and (ph.endswith('…') or ph == ''), f'phrase : coupée à une proposition ({len(ph)} signes)')
 
+# 10/12/2026 (tests W1 à W7, P8) : épreuve d'adulte jamais « avec les enfants », minuit n'est pas une heure.
+_, _, enf = vc.classer('26e Trail de Noël', ['sport'], '3 parcours de 16 km, 27 km et 33 km, 1 200 m de dénivelé. Défi du Père Noël pour finir.')
+ok(not enf, 'collecte : trail de 16 à 33 km cité avec « Père Noël » : pas « avec les enfants »')
+_, _, enf = vc.classer('Course des lutins', ['sport'], 'Course de 1 km pour les enfants, déguisés en père Noël.')
+ok(enf, 'collecte : course des lutins de 1 km : avec les enfants')
+r = vc.periodes_vers_dates([(vc.AUJ, vc.AUJ, '00:00', '00:00')])
+ok(r and r['heure'] == '' and r['fin'] == '', 'collecte : « 00:00 » ne donne ni heure ni fin (Fort Balaguier « 0 h »)')
+r = vc.periodes_vers_dates([(vc.AUJ, vc.AUJ, '14:00', '17:00')])
+ok(r and r['heure'] == '14:00' and r['fin'] == '17:00', 'collecte : heure de fin gardée quand elle suit le début')
+
 print(f'\n{echecs} écart(s)')
 sys.exit(1 if echecs else 0)

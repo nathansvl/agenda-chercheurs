@@ -83,8 +83,19 @@ svg.ico .ps { fill: currentColor; }
 .s-ligne { position: relative; display: grid; gap: var(--e-1); padding: var(--e-4) 0; }
 .s-faits { font-size: 1rem; line-height: 1.4; color: var(--gris); text-wrap: pretty; }
 .sortie.ouvert .s-faits { color: var(--gris-surl, var(--gris)); }
-.s-lieu { display: flex; align-items: flex-start; gap: var(--e-2); font-weight: 700; }
-.s-lieu svg.ico { flex: none; margin-top: calc((1.5em - 16px) / 2); }
+.s-lieu, .s-date { display: flex; align-items: flex-start; gap: var(--e-2); font-weight: 700; }
+.s-lieu svg.ico, .s-date svg.ico { flex: none; margin-top: calc((1.5em - 16px) / 2); }
+/* Itinéraire et « Ajouter à mon agenda » (10/12/2026, P8 et P9) : liens soulignés, cibles de 44 px, menu replié par
+   <details> (marche sans script). */
+.s-itin { list-style: none; margin: 0; padding: 0; display: grid; }
+.s-itin a, .s-agenda a { display: inline-flex; align-items: center; min-height: 44px; }
+.s-itin svg.ico { flex: none; }
+.s-outils { display: grid; gap: 0; }
+.s-agenda summary { display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; font-weight: 700; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; list-style: none; }
+.s-agenda summary::-webkit-details-marker { display: none; }
+.s-agenda summary svg.ico { flex: none; }
+.s-agenda ul { list-style: none; margin: 0; padding: 0 0 0 calc(16px + var(--e-2)); display: grid; }
 .s-heure { font: 700 1.375rem/1.2 var(--sans); font-variant-numeric: tabular-nums; }
 .s-corps { display: grid; gap: var(--e-1); min-width: 0; }
 .s-quand { font-weight: 700; }
