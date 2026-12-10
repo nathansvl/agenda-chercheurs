@@ -101,6 +101,18 @@ if (!AUTRE_ESPACE && (await c.query(`select to_regclass('app.jugements') t`)).ro
   for (const x of r.rows) jugements.set(x.sujet + '|' + x.evenement_id, [x.sujet, x.evenement_id, L[x.verdict] ?? 'H', x.raison, x.raison_en]);
   nJug = r.rows.length;
   jugementsDepuis = r.rows.length ? r.rows[r.rows.length - 1].le : (tous ? maintenant : prec!.jugements_depuis);
+} else if (ESPACE === 'var' && (await c.query(`select to_regclass('app.jugements_var') t`)).rows[0].t) {
+  // 10/12/2026 (P1 du Var) : jugements par centre d'intérêt du catalogue (migration 055, collecte/var-juger.ts), même
+  // relecture incrémentale ; la clé « sujet » de l'instantané porte le code de l'intérêt. Environ 1 Mo de Neon en entier
+  // (10 000 paires), quelques Ko ensuite. Rien tant que la table n'existe pas.
+  const tous = complet || !prec?.jugements_depuis;
+  if (!tous) for (const j of prec!.jugements ?? []) jugements.set(j[0] + '|' + j[1], j);
+  const r = await c.query(`select interet, evenement_id, verdict, raison, to_char(juge_le - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') le
+    from app.jugements_var ${tous ? '' : 'where juge_le > $1::timestamptz'} order by juge_le`, tous ? [] : [prec!.jugements_depuis]);
+  const L: Record<string, string> = { pertinent: 'P', voisin: 'V', hors_sujet: 'H' };
+  for (const x of r.rows) jugements.set(x.interet + '|' + x.evenement_id, [x.interet, x.evenement_id, L[x.verdict] ?? 'H', x.raison, '']);
+  nJug = r.rows.length;
+  jugementsDepuis = r.rows.length ? r.rows[r.rows.length - 1].le : (tous ? maintenant : prec!.jugements_depuis);
 }
 // 09/12/2026 (V4) : un espace grand public embarque le trajet depuis son centre, le producteur et la date de mise à jour
 // de chaque sortie (chargerSorties, src/lib/instantane.ts). Relus en entier à chaque passage (environ 600 lignes courtes) :

@@ -12,7 +12,7 @@ import CoqueVar from '../../components/var/CoqueVar.astro';
 import Logo from '../../components/Logo.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
 import ChampInterets from '../../components/var/ChampInterets.astro';
-import { lireProfil, ecrireProfil, nettoyer, depuisFormulaire, departDuTexte, departsProches, DEFAUT, AGES, type ProfilVar } from '../../lib/var-profil';
+import { lireProfil, ecrireProfil, nettoyer, depuisFormulaire, departDuTexte, departsProches, DEFAUT, AGES, TRAJETS, type ProfilVar } from '../../lib/var-profil';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'no-store');
 
@@ -38,8 +38,11 @@ if (Astro.request.method === 'POST') {
   if (f.has('quand-envoye')) {
     const q = new Set(f.getAll('quand').map(String));
     const j = [...(q.has('we') ? [0, 6] : []), ...(q.has('mer') ? [3] : []), ...(q.has('semaine') ? [1, 2, 3, 4, 5] : [])];
-    p.jours = [...new Set(j)].length === 7 ? [] : [...new Set(j)].sort();
-    p.moments = ['journee', 'soir'].filter(m => q.has(m)).length === 2 ? [] : ['journee', 'soir'].filter(m => q.has(m));
+    // Gardés tels quels (10/12/2026, rapports W2 et W7) : les réglages doivent montrer cochés les jours et moments touchés
+    // ici. Avant, « tout » était réduit à « rien » (7 jours ou les deux moments), et les réglages n'en montraient aucun.
+    // Sept jours ou les deux moments valent « peu importe » pour le tri (src/lib/var-pertinence.ts).
+    p.jours = [...new Set(j)].sort((a, b) => a - b);
+    p.moments = ['journee', 'soir'].filter(m => q.has(m));
   }
   if (!erreur) {
     ecrireProfil(Astro.cookies, nettoyer({ ...p, fait: true }), Astro.url.protocol === 'https:');
@@ -62,6 +65,11 @@ const total = 4;
       <fieldset class="bv-q" data-etape="0">
         <legend><span class="bv-pas"><Picto nom="depart" />Question 1 sur {total}</span><span class="bv-titre">D'où partez-vous ?</span></legend>
         <div class="bv-zone"><ChampLieu valeur={departTape} erreur={erreur} proches={proches} /></div>
+        {/* Temps de route au plus (10/12/2026, P2) : sur le même écran que le départ, sans écran de plus. */}
+        <p class="ci-label bv-trajet-t" id="bv-trajet-t">Jusqu'à combien de route ?</p>
+        <div class="bv-choix petits bv-trajets" role="radiogroup" aria-labelledby="bv-trajet-t">
+          {TRAJETS.map(([m, t]) => <label class="bv-carte"><input type="radio" name="trajetMax" value={m} checked={avant.trajetMax === m} /><span>{t}</span></label>)}
+        </div>
         <div class="bv-bas">
           <button type="button" class="lien-var" data-passer>Passer cette question</button>
           <button type="button" class="bouton-var plein" data-suivant>Continuer</button>
@@ -158,6 +166,9 @@ const total = 4;
     .bv-passer-tout { display: grid; justify-items: end; text-align: right; }
     .bv-passer-dit { color: var(--gris); font-size: 1rem; }
     .bv-moments { margin-top: var(--e-3); }
+    .bv-trajet-t { margin-top: var(--e-5); }
+    .bv-choix.bv-trajets { grid-template-columns: repeat(4, 1fr); gap: var(--e-2); }
+    .bv-trajets .bv-carte { min-height: 52px; padding: var(--e-2); justify-content: center; font-size: 1.125rem; }
     .bv-marque { flex: none; }
     .bv-intro { margin-top: var(--e-5); font-size: 1.25rem; max-width: 34em; text-wrap: pretty; }
     .bv-form { margin: var(--e-5) 0 var(--e-5); }
