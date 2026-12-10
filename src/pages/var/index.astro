@@ -21,9 +21,11 @@
 import CoqueVar from '../../components/var/CoqueVar.astro';
 import CarteSortie from '../../components/var/CarteSortie.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
-import { sortiesVar, duJour, weekEnd, ajouter, nomJour, dateCourte, dateLongue, jourSemaine, type SortieVue } from '../../lib/var-sorties';
+import BlocJour from '../../components/var/BlocJour.astro';
+import { nomJour, dateCourte, dateLongue, jourSemaine } from '../../lib/var-sorties';
+import { selectionVar, SEUIL_MAIGRE } from '../../lib/var-selection';
 import { lireProfil, aUnProfil, ecrireProfil, departDuTexte, departsProches } from '../../lib/var-profil';
-import { classer, aDesInterets, loin, PLAFOND_TRAJET } from '../../lib/var-pertinence';
+import { aDesInterets, PLAFOND_TRAJET } from '../../lib/var-pertinence';
 import { NOEUD } from '../../lib/var-themes';
 import { depuisNom } from '../../lib/var-trajets';
 import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
@@ -48,25 +50,22 @@ if (Astro.request.method === 'POST') {
   }
 }
 Astro.response.headers.set('Cache-Control', 'no-store');
-const { liste, jour, genereLe } = sortiesVar(21, p.depart);
-const [sam, dim] = weekEnd(jour);
-const samSuivant = ajouter(sam, 7);
-const range = (l: SortieVue[]) => classer(l, p);
-// Sortie étalée : trois jours de suite ou plus (ou en continu). Elle va une fois dans « En ce moment ».
-const etalee = (s: SortieVue) => s.continu || (s.jours.length >= 3
-  && (new Date(s.jours[s.jours.length - 1]).getTime() - new Date(s.jours[0]).getTime()) / 864e5 === s.jours.length - 1);
-const datees = liste.filter(s => !etalee(s));
-const unique = <T extends SortieVue>(l: T[]) => { const v = new Set<string>(); return l.filter(s => { const k = s.titre.toLowerCase(); return !v.has(k) && !!v.add(k); }); };
-const samL = unique(range(duJour(datees, sam)));
-const dejaSam = new Set(samL.map(s => s.titre.toLowerCase()));
-const dimL = unique(range(duJour(datees, dim))).filter(s => !dejaSam.has(s.titre.toLowerCase()));
-const deuxJours = new Set(samL.filter(s => s.jours.includes(dim)).map(s => s.id));
+// Sélection commune à la page et au mail du jeudi (src/lib/var-selection.ts, 10/12/2026, P4) : mêmes sorties, même ordre.
+const sel = selectionVar(p);
+const { jour } = sel;
+const genereLe = sel.r.genereLe;
+const { sam, dim, samL, dimL, deuxJours } = sel.we;
+const suivant = sel.suivant;
+const samSuivant = suivant.sam;
 const weJours = [{ j: sam, l: samL }, { j: dim, l: dimL }];
-// Bande : les jours qui suivent, sans répéter ce week-end (ses deux cases renvoient au bloc du haut).
-const bande = Array.from({ length: 16 }, (_, k) => ajouter(jour, k)).filter(j => j >= jour);
-const parJour = bande.map(j => ({ j, we: j === sam || j === dim, l: j === sam || j === dim ? [] : unique(range(duJour(datees, j))) }));
+// Week-end suivant (tests W1 à W7, P3) : samedi et dimanche, montrés comme ce week-end ; quand il est encore maigre (les
+// offices publient tard), une ligne le dit au lieu de laisser croire que l'agenda s'arrête.
+const suivJours = [{ j: suivant.sam, l: suivant.samL }, { j: suivant.dim, l: suivant.dimL }];
+const maigre = suivant.total < SEUIL_MAIGRE;
+// Bande : les jours qui suivent, sans répéter les deux week-ends (leurs cases renvoient à leur bloc).
+const parJour = sel.parJour;
 const premier = (p.jours.length ? parJour.find(x => !x.we && p.jours.includes(jourSemaine(x.j))) : parJour.find(x => !x.we))?.j ?? samSuivant;
-const enCeMoment = unique(range(liste.filter(etalee)));
+const enCeMoment = sel.enCeMoment;
 // Couverture : peu de sorties à moins d'une demi-heure du départ ce week-end (mesuré le 09/12/2026 : 130 depuis Hyères,
 // 32 depuis Bormes, 0 depuis Draguignan, Fréjus ou Aups, 2 depuis Brignoles ou Saint-Tropez), on le dit.
 const proches = [...samL, ...dimL].filter(s => s.trajet != null && s.trajet <= 30).length;
@@ -93,6 +92,7 @@ const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
 const jourLong = (j: string) => `${nomJour(j)} ${dateCourte(j)}`;
 // Affiche du jour (V1) : le mois en toutes lettres sous le nom du jour (« décembre, 78 sorties »).
 const mois = (j: string) => dateLongue(j).split(' ').pop()!;
+const nWe = (j: string) => j === sam ? samL.length : j === dim ? dimL.length : j === suivant.sam ? suivant.samL.length : suivant.dimL.length;
 // Mail du jeudi (09/12/2026) : proposé en tête juste après le premier passage (?bienvenue=1), sinon après le week-end.
 const idAbo = lireCookie(Astro.cookies.get(COOKIE_ABO)?.value);
 const gererAbo = idAbo ? lienGerer('', idAbo) : null;
@@ -105,10 +105,24 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       commande visible. Sans JavaScript, la ligne mène au panneau, qui est une section ordinaire en bas de page. */}
   <header class="ag-tete cadre-var">
     <h1 class="sr">Les sorties autour de {D}</h1>
-    <a class="ag-ctx" href="#ag-panneau" data-panneau-ouvrir aria-haspopup="dialog">
-      <span class="ag-ctx-t">Depuis <strong>{D}</strong><span data-ctx-suite>{suiteContexte}</span></span>
-      <Picto nom="reglages" /><span class="sr"> : changer le lieu de départ, les intérêts, les filtres et le tri</span>
-    </a>
+    <div class="ag-ctx-ligne">
+      <a class="ag-ctx" href="#ag-panneau" data-panneau-ouvrir aria-haspopup="dialog">
+        <span class="ag-ctx-t">Depuis <strong>{D}</strong><span data-ctx-suite>{suiteContexte}</span></span>
+        <Picto nom="reglages" /><span class="sr"> : changer le lieu de départ, les intérêts, les filtres et le tri</span>
+      </a>
+      {/* Recherche par mot (10/12/2026, tests W1 à W7, P9 ; comme côté chercheurs : dans le navigateur, sans accents, par
+          début de mot). Discrète (H17) : une loupe, le champ ne s'ouvre qu'à la demande. Sans script, rien (la loupe reste
+          cachée). */}
+      <button class="ag-loupe" type="button" aria-expanded="false" aria-controls="ag-cherche" data-loupe hidden><Picto nom="chercher" /><span class="sr">Chercher une sortie par un mot</span></button>
+    </div>
+    <div class="ag-cherche" id="ag-cherche" role="search" data-cherche-boite hidden>
+      <label class="ci-label" for="ag-q">Chercher une sortie</label>
+      <div class="ag-cherche-champ">
+        <input type="search" id="ag-q" autocomplete="off" enterkeyhint="search" aria-describedby="ag-q-aide" data-cherche />
+        <button class="ag-cherche-x" type="button" data-cherche-effacer hidden><Picto nom="fermer" /><span class="sr">Effacer la recherche</span></button>
+      </div>
+      <p class="ag-cherche-n" id="ag-q-aide" role="status" aria-live="polite" data-cherche-n>Un mot ou un début de mot : kite, orgue, Ollioules.</p>
+    </div>
     {faible && <p class="ag-couverture" role="note">Peu de sorties près {depuisNom(p.depart.nom)} ce week-end : nous couvrons surtout le littoral autour d'Hyères et de Toulon pour l'instant. Les plus proches de vous viennent d'abord, celles à plus d'une heure de route ensuite.</p>}
     {apresAccueil && !gererAbo && <InscriptionJeudi titre="C'est prêt. Recevoir ce programme chaque jeudi ?" id="ij-accueil" />}
     <nav class="ag-onglets" aria-label="Quand">
@@ -116,7 +130,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       <a href="#we" data-onglet="we" aria-current="true">Ce week-end</a>
       {/* Téléphone : intitulés courts, pour que les quatre onglets tiennent entiers dès 360 px (mesuré : 290 px de texte
           pour 328 px de place). Ordinateur : intitulés longs. */}
-      <a href={`#jour-${samSuivant}`} data-onglet="suivant" data-aller={samSuivant}><span class="o-long">Week-end suivant</span><span class="o-court">Suivant</span></a>
+      <a href="#we-suivant" data-onglet="suivant"><span class="o-long">Week-end suivant</span><span class="o-court">Suivant</span></a>
       <a href="#semaine" data-onglet="jours"><span class="o-long">Autres jours</span><span class="o-court">Par jour</span></a>
       {enCeMoment.length > 0 && <a href="#continu" data-onglet="continu"><span class="o-long">Expos et +</span><span class="o-court">Expos et +</span></a>}
     </nav>
@@ -124,21 +138,15 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
 
   <main class="ag-corps cadre-var">
     <div class="ag-we" id="we">
-      {weJours.map(({ j, l }) => (
-        <section class="ag-jour bloc" aria-labelledby={`we-t-${j}`} data-bloc-jour={j} id={`we-${j}`}>
-          <header class="affiche-jour">
-            <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
-            <h2 id={`we-t-${j}`} class="jour-nom">{nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{mois(j)}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h2>
-            {trie && <p class="jour-ordre" data-ordre>Ce qui vous ressemble d'abord</p>}
-          </header>
-          <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand commune={p.depart} pourquoi={s.score.pourquoi}
-            quand={deuxJours.has(s.id) ? 'Samedi et dimanche' : undefined} />)}</div>
-          <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
-          <button class="bouton-var ag-plus" type="button" data-plus data-de={`du ${nomJour(j)}`} hidden>Voir les autres</button>
-        </section>
-      ))}
+      {weJours.map(({ j, l }) => <BlocJour j={j} l={l} trie={trie} commune={p.depart} deuxJours={deuxJours} />)}
     </div>
     {!apresAccueil && <InscriptionJeudi abonne={gererAbo} />}
+
+    <section class="ag-suivant" aria-labelledby="suivant-t" id="we-suivant">
+      <h2 id="suivant-t" class="ag-titre">Le week-end suivant</h2>
+      {maigre && <p class="ag-maigre">Le programme se remplit au fil de la semaine.</p>}
+      <div class="ag-we">{suivJours.map(({ j, l }) => <BlocJour j={j} l={l} trie={trie} commune={p.depart} deuxJours={suivant.deuxJours} niveau="h3" />)}</div>
+    </section>
 
     {enCeMoment.length > 0 && <section class="ag-continu" aria-labelledby="continu-t" id="continu">
       <h2 id="continu-t" class="ag-titre">Expos et +</h2>
@@ -155,10 +163,10 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         <ol>
           {parJour.map(({ j, we, l }) => (
             <li><a href={we ? `#we-${j}` : `#jour-${j}`} class="ag-j" data-jour={we ? undefined : j} data-haut={we ? '1' : undefined}
-              aria-current={j === premier ? 'true' : undefined} aria-label={`${j === jour ? "Aujourd'hui, " : ''}${jourLong(j)}${we ? ', ce week-end, en haut de la page' : ''}`}>
+              aria-current={j === premier ? 'true' : undefined} aria-label={`${j === jour ? "Aujourd'hui, " : ''}${jourLong(j)}${we === 'courant' ? ', ce week-end, en haut de la page' : we === 'suivant' ? ', le week-end suivant' : ''}`}>
               <span class="ag-jn">{j === jour ? 'auj.' : nomJour(j).slice(0, 3) + '.'}</span>
               <span class="ag-jc">{Number(j.slice(8))}</span>
-              <span class="ag-jx" data-n-jour={we ? undefined : ''} data-n-we={we ? j : undefined}>{we ? (j === sam ? samL.length : dimL.length) : l.length}</span>
+              <span class="ag-jx" data-n-jour={we ? undefined : ''} data-n-we={we ? j : undefined}>{we ? nWe(j) : l.length}</span>
             </a></li>
           ))}
         </ol>
@@ -167,7 +175,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         <section id={`jour-${j}`} class="ag-jour ag-du-jour bloc" data-jour={j} hidden={j !== premier} aria-labelledby={`t-${j}`}>
           <header class="affiche-jour petite">
             <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
-            <h3 id={`t-${j}`} class="jour-nom">{j === jour ? "Aujourd'hui" : nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{j === jour ? `${nomJour(j)} ${Number(j.slice(8))} ${mois(j)}` : mois(j)}{j === samSuivant || j === ajouter(samSuivant, 1) ? ', week-end suivant' : ''}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h3>
+            <h3 id={`t-${j}`} class="jour-nom">{j === jour ? "Aujourd'hui" : nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{j === jour ? `${nomJour(j)} ${Number(j.slice(8))} ${mois(j)}` : mois(j)}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h3>
           </header>
           <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" commune={p.depart} pourquoi={s.score.pourquoi} />)}</div>
           <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
@@ -217,7 +225,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         </div>
       </div>}
       <p class="ag-p-tout"><a class="lien-discret" href="/reglages"><Picto nom="reglages" />Tous les réglages</a></p>
-      <div class="ag-p-pied" hidden data-panneau-pied><button class="bouton-var plein" type="button" data-panneau-fermer><span>Voir les <span data-p-n>{samL.length + dimL.length}</span><span data-p-mot> sorties du week-end</span></span></button></div>
+      <div class="ag-p-pied" hidden data-panneau-pied><button class="bouton-var plein" type="button" data-panneau-fermer><span data-p-txt>Voir les {samL.length + dimL.length} sorties du week-end</span></button></div>
     </section>
 
     <p class="ag-ordre">{trie ? 'Dans chaque jour : ce qui vous plaît d’abord, puis le plus proche.' : 'Dans chaque jour : du plus proche au plus loin.'} Les sorties à plus d'une heure de route ({PLAFOND_TRAJET} min) viennent après les autres.</p>
@@ -227,7 +235,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
   <script is:inline define:vars={{ profilClient }}>
     // Filtres d'un toucher. Gratuit et Pour les enfants partent du profil et y restent (cookie aa_var) ; le filtre par
     // intérêt et le rangement par temps de route ne valent que pour la page.
-    const etat = { seulEnfants: profilClient.seulEnfants, gratuit: profilClient.gratuit, interets: new Set(), proche: false };
+    const etat = { seulEnfants: profilClient.seulEnfants, gratuit: profilClient.gratuit, interets: new Set(), proche: false, q: [], qTexte: '' };
     const ouverts = new WeakSet();
     const garder = () => {
       try {
@@ -246,7 +254,21 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       return simple(c.textContent).includes(simple(v));
     };
     const passeInteret = (c) => !etat.interets.size || [...etat.interets].some((k) => unInteret(c, k));
-    const passe = (c) => (!etat.seulEnfants || c.dataset.enfants === '1') && (!etat.gratuit || c.dataset.gratuit === '1') && passeInteret(c);
+    // Recherche par mot (P9, 10/12/2026) : chaque mot tapé doit commencer un mot de la sortie (titre, phrase, faits, lieu,
+    // descriptif ; pas la ligne de source), accents et majuscules ignorés, comme la recherche des chercheurs. Le texte de
+    // chaque fiche est lu une fois, au premier besoin.
+    const mots = (t) => simple(t).split(/[^a-z0-9]+/).filter(Boolean);
+    const motsFiche = new WeakMap();
+    const motsDe = (c) => {
+      let m = motsFiche.get(c);
+      if (!m) {
+        const volet = [...c.querySelectorAll('[data-volet] > :not(.s-source):not(.s-outils)')].map((x) => x.textContent).join(' ');
+        m = mots(c.querySelector('.s-ligne').textContent + ' ' + volet); motsFiche.set(c, m);
+      }
+      return m;
+    };
+    const passeQ = (c) => !etat.q.length || etat.q.every((w) => motsDe(c).some((m) => m.startsWith(w)));
+    const passe = (c) => (!etat.seulEnfants || c.dataset.enfants === '1') && (!etat.gratuit || c.dataset.gratuit === '1') && passeInteret(c) && passeQ(c);
     // Ordre d'origine (pertinence puis proximité, calculé par le serveur), pour revenir du rangement par temps de route.
     // Seules les fiches se rangent : la liste contient aussi le script de la fiche (Astro le pose après la première), dont
     // le temps de route vide rendait le tri incohérent.
@@ -258,27 +280,43 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       cartes.sort((a, b) => (etat.proche ? minutes(a) - minutes(b) : 0) || Number(a.dataset.rang) - Number(b.dataset.rang));
       cartes.forEach((c) => l.appendChild(c));
     });
+    let jourChoisi = document.querySelector('.ag-du-jour:not([hidden])')?.dataset.jour || '';
     function appliquer() {
+      const cherche = etat.q.length > 0;
+      let trouvees = 0;
       document.querySelectorAll('.bloc').forEach((b) => {
         const cartes = [...b.querySelectorAll('.sortie')];
         const bonnes = cartes.filter(passe);
-        const limite = ouverts.has(b) ? Infinity : (b.classList.contains('petit') ? 4 : 6);
+        trouvees += bonnes.length;
+        // Pendant une recherche : toutes les sorties trouvées, et seuls les jours qui en ont (tous les jours de la bande
+        // s'ouvrent) ; sans recherche, le jour choisi seul.
+        const limite = cherche || ouverts.has(b) ? Infinity : (b.classList.contains('petit') ? 4 : 6);
+        if (b.classList.contains('ag-du-jour')) b.hidden = cherche ? bonnes.length === 0 : b.dataset.jour !== jourChoisi;
+        else b.hidden = cherche && bonnes.length === 0;
         cartes.forEach((c) => { c.hidden = true; });
         bonnes.forEach((c, i) => { c.hidden = i >= limite; });
         const n = b.querySelector('[data-compte]'); if (n) n.textContent = String(bonnes.length);
         const mot = b.querySelector('[data-mot]'); if (mot) mot.textContent = bonnes.length > 1 ? 'sorties' : 'sortie';
-        const vide = b.querySelector('[data-vide]'); if (vide) vide.hidden = bonnes.length > 0;
+        const vide = b.querySelector('[data-vide]'); if (vide) vide.hidden = bonnes.length > 0 || cherche;
         const plus = b.querySelector('[data-plus]');
         const reste = bonnes.length - Math.min(limite, bonnes.length);
+        // Tests W7 (10/12/2026) : « Rien ce jour-là » et « Voir les 0 autres sorties » se lisaient sous six sorties (textes
+        // cachés mais à jour, lus par un lecteur d'écran ou une copie). Un texte caché ne dit plus rien de faux.
         if (plus) {
           const de = plus.dataset.de ? ' ' + plus.dataset.de : '';
           plus.hidden = reste <= 0;
-          plus.textContent = reste === 1 ? 'Voir l’autre sortie' + de : 'Voir les ' + reste + ' autres sorties' + de;
+          plus.textContent = reste <= 0 ? '' : reste === 1 ? 'Voir l’autre sortie' + de : 'Voir les ' + reste + ' autres sorties' + de;
         }
         const a = b.dataset.jour ? document.querySelector('.ag-j[data-jour="' + b.dataset.jour + '"] [data-n-jour]')
           : b.dataset.blocJour ? document.querySelector('[data-n-we="' + b.dataset.blocJour + '"]') : null;
         if (a) a.textContent = String(bonnes.length);
       });
+      // Une rubrique dont tous les blocs sont vides pendant la recherche se cache avec son titre.
+      document.querySelectorAll('.ag-suivant, .ag-continu').forEach((sec) => { sec.hidden = cherche && ![...sec.querySelectorAll('.bloc')].some((b) => !b.hidden); });
+      const n = document.querySelector('[data-cherche-n]');
+      if (n) n.textContent = !cherche ? 'Un mot ou un début de mot : kite, orgue, Ollioules.'
+        : trouvees ? (trouvees > 1 ? trouvees + ' sorties' : 'Une sortie') + ' pour « ' + etat.qTexte + ' » dans les trois semaines à venir.'
+        : 'Aucune sortie pour « ' + etat.qTexte + ' » dans les trois semaines à venir. Essayez un autre mot, ou retirez un filtre.';
     }
     // Ligne de contexte (« Depuis Hyères, pour vous, gratuit ») et bouton « Voir les N sorties » du panneau, à jour.
     const aDesInterets = !!document.querySelector('[data-tri]');
@@ -288,9 +326,9 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         + (etat.proche || !aDesInterets ? ', au plus près' : '') + (etat.gratuit ? ', gratuit' : '') + (etat.seulEnfants ? ', avec enfants' : '');
       const c = document.querySelector('[data-ctx-suite]'); if (c) c.textContent = suite;
       document.querySelectorAll('[data-ordre]').forEach((o) => { o.textContent = etat.proche ? 'Les plus proches d\'abord' : 'Ce qui vous ressemble d\'abord'; });
-      const n = [...document.querySelectorAll('.ag-we .sortie')].filter(passe).length;
-      const v = document.querySelector('[data-p-n]'); if (v) v.textContent = String(n);
-      const mot = document.querySelector('[data-p-mot]'); if (mot) mot.textContent = n > 1 ? ' sorties du week-end' : ' sortie du week-end';
+      const n = [...document.querySelectorAll('#we .sortie')].filter(passe).length;
+      const v = document.querySelector('[data-p-txt]');
+      if (v) v.textContent = n > 1 ? 'Voir les ' + n + ' sorties du week-end' : n === 1 ? 'Voir la sortie du week-end' : 'Voir la liste';
     };
     document.querySelectorAll('[data-filtre]').forEach((bt) => bt.addEventListener('click', () => {
       const f = bt.dataset.filtre; etat[f] = !etat[f];
@@ -341,7 +379,8 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     // Bande de jours : un seul jour affiché ; le lien garde son ancre pour marcher sans script. Les jours de ce week-end
     // renvoient au bloc du haut (lien ordinaire).
     const choisir = (j) => {
-      document.querySelectorAll('.ag-du-jour').forEach((s) => { s.hidden = s.dataset.jour !== j; });
+      jourChoisi = j;
+      if (!etat.q.length) document.querySelectorAll('.ag-du-jour').forEach((s) => { s.hidden = s.dataset.jour !== j; });
       document.querySelectorAll('.ag-j').forEach((a) => { if (a.dataset.jour === j) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
     };
     document.querySelectorAll('.ag-j[data-jour]').forEach((a) => a.addEventListener('click', (e) => {
@@ -351,18 +390,10 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     // samedi suivant dans la bande des jours et y descend.
     const onglets = [...document.querySelectorAll('[data-onglet]')];
     const marquer = (k) => onglets.forEach((o) => { if (o.dataset.onglet === k) o.setAttribute('aria-current', 'true'); else o.removeAttribute('aria-current'); });
-    const suivant = document.querySelector('[data-aller]')?.dataset.aller || '';
-    const ongletSemaine = () => {
-      const j = document.querySelector('.ag-du-jour:not([hidden])')?.dataset.jour || '';
-      return suivant && (j === suivant || (j > suivant && (new Date(j) - new Date(suivant)) / 864e5 === 1)) ? 'suivant' : 'jours';
-    };
+    const ongletSemaine = () => 'jours';
     onglets.forEach((o) => o.addEventListener('click', () => { marquer(o.dataset.onglet); }));
-    document.querySelectorAll('[data-aller]').forEach((a) => a.addEventListener('click', (e) => {
-      e.preventDefault(); choisir(a.dataset.aller); history.replaceState(null, '', '#jour-' + a.dataset.aller);
-      document.getElementById('semaine').scrollIntoView({ block: 'start' }); marquer('suivant');
-    }));
     if ('IntersectionObserver' in window) {
-      const zones = [['we', 'we'], ['continu', 'continu'], ['semaine', '']];
+      const zones = [['we', 'we'], ['we-suivant', 'suivant'], ['continu', 'continu'], ['semaine', '']];
       const vu = new Map();
       const io = new IntersectionObserver((es) => {
         es.forEach((x) => vu.set(x.target.id, x.isIntersecting));
@@ -373,6 +404,31 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     }
     const h = location.hash.replace('#jour-', '');
     if (h && document.querySelector('.ag-du-jour[data-jour="' + h + '"]')) choisir(h);
+    // Loupe : ouvre le champ sous la ligne de contexte et y met le focus ; la refermer efface la recherche.
+    const loupe = document.querySelector('[data-loupe]');
+    const boite = document.querySelector('[data-cherche-boite]');
+    const champ = document.querySelector('[data-cherche]');
+    const effacer = document.querySelector('[data-cherche-effacer]');
+    if (loupe && boite && champ) {
+      loupe.hidden = false;
+      let attente;
+      const chercher = () => {
+        etat.qTexte = champ.value.trim(); etat.q = mots(etat.qTexte);
+        if (effacer) effacer.hidden = !champ.value;
+        appliquer(); compter();
+      };
+      const ouvrirRecherche = (ouvert) => {
+        boite.hidden = !ouvert; loupe.setAttribute('aria-expanded', String(ouvert));
+        if (ouvert) champ.focus(); else { champ.value = ''; chercher(); }
+      };
+      loupe.addEventListener('click', () => ouvrirRecherche(boite.hidden));
+      champ.addEventListener('input', () => { clearTimeout(attente); attente = setTimeout(chercher, 150); });
+      champ.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); clearTimeout(attente); chercher(); champ.blur(); }
+        if (e.key === 'Escape') { e.preventDefault(); ouvrirRecherche(false); loupe.focus(); }
+      });
+      if (effacer) effacer.addEventListener('click', () => { champ.value = ''; chercher(); champ.focus(); });
+    }
     appliquer(); compter();
   </script>
   <style is:global>
@@ -381,6 +437,23 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     .ag-ctx { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); min-height: 48px; padding: var(--e-1) 0;
       font: 400 1.125rem/1.4 var(--sans); color: var(--encre); text-decoration: none; }
     .ag-ctx strong { font-weight: 700; }
+    .ag-ctx-ligne { display: flex; align-items: center; gap: var(--e-2); }
+    .ag-ctx-ligne .ag-ctx { flex: 1; min-width: 0; }
+    /* Loupe (P9) : carré de 48 px, même trait que le picto des réglages, séparée de lui par un filet. */
+    .ag-loupe { flex: none; display: inline-grid; place-items: center; width: 48px; height: 48px; margin-right: -12px; padding: 0; background: none;
+      border: 0; border-left: 1px solid var(--filet); color: var(--encre); cursor: pointer; }
+    .ag-loupe svg.ico { width: 20px; height: 20px; }
+    .ag-loupe[aria-expanded="true"] { background: var(--encre); color: var(--papier); }
+    .ag-cherche { display: grid; gap: var(--e-2); max-width: 34em; }
+    .ag-cherche-champ { position: relative; }
+    .ag-cherche input { box-sizing: border-box; width: 100%; min-height: 48px; padding: 10px 48px 10px 14px; font: 400 1.125rem/1.3 var(--sans);
+      color: var(--encre); background: var(--papier); border: 2px solid var(--encre); border-radius: 0; }
+    .ag-cherche input::-webkit-search-cancel-button { display: none; }
+    .ag-cherche-x { position: absolute; top: 0; right: 0; display: inline-grid; place-items: center; width: 48px; height: 48px; background: none; border: 0; color: var(--encre); cursor: pointer; }
+    .ag-cherche-n { color: var(--gris); font-size: 1rem; }
+    /* Week-end suivant (P3) : même présentation que ce week-end, sous son titre. */
+    .ag-suivant { margin-top: var(--e-8); scroll-margin-top: var(--e-2); }
+    .ag-maigre { margin: var(--e-2) 0 0; color: var(--gris); max-width: 46em; }
     .ag-ctx svg.ico { flex: none; width: 20px; height: 20px; color: var(--encre); }
     .ag-ctx:hover .ag-ctx-t { text-decoration: underline; text-underline-offset: 4px; }
     .ag-couverture { font-weight: 600; max-width: 46em; }

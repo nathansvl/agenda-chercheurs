@@ -3,7 +3,18 @@
 // (src/data/var-lexique.json : Wikidata, ROME, NAF, lexique des chercheurs ; construit par collecte/var-lexique/) sert à
 // l'autocomplétion du profil et rattache chaque terme à un ou deux nœuds. Rien n'est lu dans Neon.
 import lex from '../data/var-lexique.json';
-import { normaliser, NOEUDS, chemin, type Noeud } from './var-themes';
+import syn from '../data/var-synonymes.json';
+import { normaliser, NOEUDS, NOEUD, chemin, type Noeud } from './var-themes';
+
+// Synonymes écrits à la main (src/data/var-synonymes.json, 10/12/2026, P6) : expression normalisée vers codes.
+const SYNONYMES: [string, string[]][] = Object.entries(syn as Record<string, string | string[]>)
+  .filter(([k, v]) => k !== '_note' && Array.isArray(v)).map(([k, v]) => [normaliser(k), (v as string[]).filter(c => NOEUD.has(c))]);
+/** Terme du lexique hors de propos pour des sorties (tests W1 à W7, 10/12/2026, P6) : les métiers et secteurs (ROME,
+ *  NAF : « gardien de phare », « plongeur en restauration », « correcteur en langues »), les termes rangés seulement sous
+ *  le monde professionnel, et le vocabulaire médical (« apnée du sommeil », « secret médical »). */
+const horsSujet = (x: TermeLex) => x.s === 'r' || x.s === 'n'
+  || x.codes.includes('pro') || (x.codes.length > 0 && x.codes.every(c => c.startsWith('pro.') || c === 'sciences.medecine'))
+  || (x.s === 'c' && /\b(?:medic|clinique|patholog|syndrome|sommeil|therapeut|chirurg|hospital|soins?\b)/.test(x.k));
 
 export type SourceLex = 'w' | 'r' | 'n' | 'c';
 export type TermeLex = { t: string; codes: string[]; s: SourceLex; k: string };
@@ -73,19 +84,34 @@ export function chercherInterets(qBrut: string, n = 40): { noeuds: (Noeud & { r:
     }
     if (best < 9) noeuds.push({ ...x, r: best, par: normaliser(par) === normaliser(x.nom) ? '' : par, e });
   }
+  // Synonymes écrits à la main : identiques ou début de l'expression, ils passent devant (rang -1 pour une expression
+  // identique, 0 pour un début), un code déjà trouvé prend le meilleur rang.
+  for (const [k, codes] of SYNONYMES) {
+    const r = k === q || k === q1 ? -1 : k.startsWith(q) || (q1 !== q && k.startsWith(q1)) ? 0 : 9;
+    if (r === 9) continue;
+    codes.forEach((c, i) => {
+      const deja = noeuds.find(x => x.code === c);
+      const ri = r + i * 0.01;
+      if (deja) { if (ri < deja.r) { deja.r = ri; deja.e = true; } }
+      else noeuds.push({ ...NOEUD.get(c)!, r: ri, par: k, e: true });
+    });
+  }
   const trouves: (TermeLex & { r: number; e: boolean })[] = [];
   for (const x of indexer()) {
     if (!x.k.includes(mots1[0])) continue;
     const r = rangSouple(x.k, q, mots, q1, mots1);
     const syn = synonymes.get(x.k);
     // Effacé seulement s'il est rangé ailleurs que le thème dont il est synonyme (« kitesurf » reste, rangé sous la glisse).
-    if (r >= 0 && !(syn && !x.codes.some(c => syn.has(c)))) trouves.push({ ...x, r, e: entier(x.k, mots) });
+    if (r >= 0 && !horsSujet(x) && !(syn && !x.codes.some(c => syn.has(c)))) trouves.push({ ...x, r, e: entier(x.k, mots) });
   }
   // Un mot de 5 lettres ou plus, sans doute tapé en entier : parmi les termes du lexique, on garde ceux qui le contiennent
   // en entier, s'il y en a. Plus court, c'est un début (« kite » doit trouver « kitesurf ») ; les thèmes restent tous.
-  const garderEntiers = mots[mots.length - 1].length >= 5 && trouves.some(x => x.e);
-  const nx = noeuds;
-  let tx = garderEntiers ? trouves.filter(x => x.e) : trouves;
+  // Un thème qui porte exactement le mot tapé (« vin », « phare ») : seuls restent les thèmes et termes où le mot est
+  // entier (« Vinaigrette », « Vinci », « Vintage » s'effacent devant « Vin et œnologie »).
+  const exact = noeuds.some(x => x.r <= 0);
+  const garderEntiers = (exact || mots[mots.length - 1].length >= 5) && trouves.some(x => x.e);
+  const nx = exact ? noeuds.filter(x => x.e) : noeuds;
+  let tx = garderEntiers || exact ? trouves.filter(x => x.e) : trouves;
   if (nx.length + tx.filter(x => x.s !== 'c').length >= 3) tx = tx.filter(x => x.s !== 'c');
   // Terme rangé seulement sous « Sciences et techniques » (« formation des mots », « formation et évolution des
   // galaxies ») : écarté quand le texte tapé trouve déjà un thème hors des sciences.

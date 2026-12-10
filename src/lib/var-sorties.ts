@@ -5,7 +5,7 @@
 // « en continu » : elle ne s'affiche pas chaque jour, elle va dans sa propre rubrique, pour ne pas noyer les sorties datées.
 import { instantane, sortiesDe } from './instantane';
 import { configEspace } from './espace';
-import { themesParRegles, themesValides, NOEUD } from './var-themes';
+import { themesParRegles, themesValides, NOEUD, epreuveAdulte } from './var-themes';
 import { trajetDepuis, communeDe, departDeCommune, depuisNom, nomCourt, HYERES, DEPART_DEFAUT, type Depart } from './var-trajets';
 
 export type SortieVue = {
@@ -31,6 +31,10 @@ export type SortieVue = {
   phraseOrigine: 'source' | 'modele' | '';
   /** Noms des centres d'intérêt (taxonomie), les plus précis d'abord, quatre au plus. */
   themesNoms: string[];
+  /** Heure de fin quand la source la donne (« 18 h »), sinon vide ; heures brutes « HH:MM » (h0, h1) pour les agendas. */
+  heureFin: string; h0: string; h1: string;
+  /** Coordonnées du lieu et adresse complète telle que la source la donne (itinéraire, agenda). */
+  lat: number | null; lon: number | null; adresse: string;
 };
 
 const TYPES: Record<string, string> = {
@@ -83,6 +87,20 @@ export function weekEnd(jour: string): [string, string] {
   return [sam, ajouter(sam, 1)];
 }
 
+/** « HH:MM » propre, ou vide : minuit (« 00:00 ») n'est pas une heure, c'est l'absence d'horaire de DATAtourisme (tests W1,
+ *  10/12/2026 : « 0 h » au Fort Balaguier). */
+export const heureBrute = (h: string | null | undefined) => { const m = /^(\d{1,2}):(\d{2})/.exec(h ?? ''); if (!m) return ''; const x = `${m[1].padStart(2, '0')}:${m[2]}`; return x === '00:00' ? '' : x; };
+/** Sortie annoncée complète par sa source (« Visite guidée … - COMPLET ») : elle n'est plus proposée (tests W6). « Programme
+ *  complet des animations » n'en est pas une. */
+export const estComplet = (titre: string) => /\bCOMPLET\b/.test(titre) || /[-–:(|]\s*complet\s*[)!.]?\s*$/i.test(titre.trim());
+/** Type corrigé à l'affichage : une sortie sportive rangée « exposition » par sa source (Winter Climbing Days, tests W7),
+ *  quand ni son titre ni son texte ne parlent d'exposition. */
+export function typeCorrige(type: string, titre: string, resume: string, themes: string[]) {
+  if (type === 'exposition' && themes.some(t => t === 'sport' || t.startsWith('sport.'))
+    && !/expo|vernissage|mus[ée]e|galerie|œuvre|oeuvre|photograph|peinture|sculpt/i.test(titre + ' ' + resume)) return 'sport';
+  return type;
+}
+
 const court = (s: string, n: number) => {
   const t = (s ?? '').replace(/\s+/g, ' ').trim();
   if (t.length <= n) return t;
@@ -109,6 +127,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
     const x = s.get(e.id);
     const fin = e.date_fin ?? e.date_debut;
     if (fin < jour) continue;
+    if (estComplet(e.titre)) continue;
     let jours: string[] = [], continu = false;
     const seances = (e.seances ?? []).filter(j => j >= jour);
     if (seances.length) jours = seances;
@@ -139,16 +158,25 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
       for (const t of e.etiquettes ?? []) if (t.startsWith('theme:pro') && NOEUD.has(t.slice(6)) && !themes.includes(t.slice(6))) themes.push(t.slice(6));
       THEMES.set(cle, themes);
     }
+    const type = typeCorrige(e.type, e.titre, e.resume ?? '', themes);
+    const famsVues = type !== e.type && type === 'sport' ? [...new Set(fams.map(f => f === 'expos' ? 'sport' : f))] : fams;
+    const familleVue = type !== e.type && famille === 'expos' ? 'sport' : famille;
+    // Épreuve d'adulte (trail de 16 à 33 km, tests W1) : jamais « avec les enfants » (même règle que la collecte).
+    const adulte = epreuveAdulte({ titre: e.titre, resume: e.resume ?? '', type });
+    const h0 = heureBrute(e.heure_debut);
+    const h1b = heureBrute(e.heure_fin);
+    const h1 = h0 && h1b && h1b > h0 ? h1b : '';
     liste.push({
-      id: e.id, titre: e.titre.trim(), type: e.type, typeNom: TYPES[e.type] ?? 'Sortie', famille, familleNom: FAMILLES[famille] ?? '',
-      familles: fams, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 310), lien: e.lien,
-      debut: e.date_debut, fin, jours, continu, heure: heureDite(e.heure_debut),
+      id: e.id, titre: e.titre.trim(), type, typeNom: TYPES[type] ?? 'Sortie', famille: familleVue, familleNom: FAMILLES[familleVue] ?? '',
+      familles: adulte ? famsVues.filter(f => f !== 'enfants') : famsVues, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 310), lien: e.lien,
+      debut: e.date_debut, fin, jours, continu, heure: heureDite(h0), heureFin: heureDite(h1), h0, h1,
+      lat: e.lat ?? null, lon: e.lon ?? null, adresse: (e.lieu ?? '').replace(/\s+/g, ' ').trim(),
       trajet: tr?.min ?? null, trajetEstime: !!tr?.estime, gratuit: e.gratuit, prix: (e.prix ?? '').trim(),
-      enfants: !!x?.enfants || fams.includes('enfants') || x?.public === 'enfants', moment: x?.moment ?? '', weekEnd: !!x?.week_end,
+      enfants: !adulte && (!!x?.enfants || fams.includes('enfants') || x?.public === 'enfants'), moment: x?.moment ?? '', weekEnd: !!x?.week_end,
       producteur: x?.producteur || e.source, maj: maj || e.verifie_le || '',
       majDit: maj ? `fiche mise à jour le ${dateMaj(maj)}` : e.verifie_le ? `relevée le ${dateMaj(e.verifie_le)}` : '',
       ancienne: !!maj && maj < ajouter(jour, -365),
-      source: e.source, themes, public: x?.public ?? 'tout', ages: x?.ages ?? null,
+      source: e.source, themes, public: adulte && x?.public === 'enfants' ? 'tout' : x?.public ?? 'tout', ages: adulte ? null : x?.ages ?? null,
       lieuPrecis: lieuPrecis(e.lieu ?? '', e.ville ?? ''),
       reservation: x?.reservation && x.reservation.some(Boolean) ? { etat: x.reservation[0] ?? '', lien: x.reservation[1] ?? '', tel: x.reservation[2] ?? '' } : null,
       phrase: x?.phrase ?? '', phraseOrigine: x?.phraseOrigine ?? '',
@@ -174,14 +202,17 @@ export function lieuPrecis(lieu: string, ville: string) {
   let l = (lieu ?? '').replace(/\s+/g, ' ').trim();
   if (!l) return '';
   const v = simple(ville ?? '');
-  if (v) {
-    const morceaux = l.split(/,\s*/);
-    while (morceaux.length) {
-      const dernier = simple(morceaux[morceaux.length - 1].replace(/^\d{5}\s*/, ''));
-      if (dernier === v || dernier === '' || /^\d{5}$/.test(morceaux[morceaux.length - 1].trim())) morceaux.pop(); else break;
-    }
-    l = morceaux.join(', ');
-  }
+  // Tests W1 et W3 (10/12/2026) : « Fort Balaguier, 924, Corniche Bonaparte, La Seyne-sur-Mer, 83500, France » et « Place
+  // Lurçat, Place Lurçat, La Seyne-sur-Mer, 83500, France » : le pays, le code postal et la commune sont retirés en fin
+  // d'adresse dans n'importe quel ordre (et « 83500 La Seyne-sur-Mer » collé à la rue), un morceau répété ne compte qu'une
+  // fois, et un numéro seul se recolle à sa rue (« 924, Corniche Bonaparte » devient « 924 Corniche Bonaparte »).
+  const vus = new Set<string>();
+  let morceaux = l.split(/,\s*/).map(m => m.trim()).filter(m => { const k = simple(m); if (!k || vus.has(k)) return false; vus.add(k); return true; });
+  const inutile = (m: string) => { const k = simple(m.replace(/^\d{5}\s*/, '').replace(/\s*\d{5}$/, '')); return k === '' || k === 'france' || (!!v && k === v) || /^\d{5}$/.test(m.trim()); };
+  while (morceaux.length && inutile(morceaux[morceaux.length - 1])) morceaux.pop();
+  if (v) morceaux = morceaux.map(m => { const r = m.replace(/\s+\d{5}\s+(.+)$/, (x, c) => simple(c) === v ? '' : x).trim(); return r || m; });
+  morceaux = morceaux.flatMap((m, i, a) => /^\d{1,4}( ?(bis|ter))?$/i.test(m) && a[i + 1] ? [] : i > 0 && /^\d{1,4}( ?(bis|ter))?$/i.test(a[i - 1]) ? [`${a[i - 1]} ${m}`] : [m]);
+  l = morceaux.join(', ');
   if (!l || simple(l) === v) return '';
   return court(l, 90);
 }
@@ -192,12 +223,18 @@ export function nomsThemes(codes: string[], n = 4) {
   for (const c of tri) if (!gardes.some(g => g === c || g.startsWith(c + '.'))) gardes.push(c);
   return [...new Set(gardes.map(c => NOEUD.get(c)!.nom))].slice(0, n);
 }
+/** Horaire en clair : « 14 h à 17 h » quand la source donne la fin (tests W6, 10/12/2026 : savoir si l'on rentre avant la
+ *  nuit), sinon l'heure de début seule. */
+export const horaireDit = (s: { heure: string; heureFin?: string }) => s.heure && s.heureFin ? `${s.heure} à ${s.heureFin}` : s.heure;
 /** Réservation en clair, ou rien si la source ne dit rien. */
-export function reservationDite(s: Pick<SortieVue, 'reservation'>, { tel = true } = {}) {
+// Tests W1 (10/12/2026) : « Entrée libre » à côté de « Tarifs sur la page de l'événement » (Musée de la Marine, entrée payante
+// mais sans réservation) : on ne savait plus si c'était payant. « Libre » dit l'absence de réservation ; quand la sortie est
+// gratuite, « Gratuit » le dit déjà, sinon c'est « Sans réservation ».
+export function reservationDite(s: Pick<SortieVue, 'reservation'> & { gratuit?: boolean | null }, { tel = true } = {}) {
   const r = s.reservation;
   if (!r) return '';
   if (r.etat === 'reservation') return 'Sur réservation' + (r.tel && tel ? ` au ${r.tel}` : '');
-  if (r.etat === 'libre') return 'Entrée libre';
+  if (r.etat === 'libre') return s.gratuit === true ? '' : 'Sans réservation';
   if (r.tel && tel) return `Réservation au ${r.tel}`;
   return '';
 }
@@ -212,7 +249,7 @@ export function lienPageDit(s: Pick<SortieVue, 'heure' | 'gratuit' | 'prix' | 'c
 /** Ligne pratique, morceaux dans l'ordre : heure (si demandée), lieu précis, prix ou « Gratuit », réservation. Une
  *  information inconnue est absente (jamais « non communiqué ») ; le lien vers la page prend le relais. */
 export function pratique(s: SortieVue, { heure = true, tel = true } = {}) {
-  return [heure ? s.heure : '', s.lieuPrecis, prixDit(s), reservationDite(s, { tel })].filter(Boolean);
+  return [heure ? horaireDit(s) : '', s.lieuPrecis, prixDit(s), reservationDite(s, { tel })].filter(Boolean);
 }
 /** Prix en clair, ou rien si la source ne dit rien (jamais « non communiqué »). */
 export const prixDit = (s: Pick<SortieVue, 'gratuit' | 'prix'>) => s.gratuit === true ? 'Gratuit' : s.prix ? court(s.prix, 60) : s.gratuit === false ? 'Payant' : '';
@@ -239,7 +276,7 @@ export function faitsDit(s: SortieVue, o: { quand?: string; commune?: Depart | s
   const type = s.typeNom && s.typeNom !== 'Sortie' && !(s.phrase ?? '').trim()
     && !sans(s.titre).includes(sans(s.typeNom).slice(0, 5)) ? s.typeNom.toLowerCase() : '';
   const age = s.ages?.[0] ? `dès ${s.ages[0]} ans` : s.enfants ? 'avec les enfants' : '';
-  const t = [o.quand ?? '', s.heure, s.ville || s.lieu, trajetCourt(s, o.commune), type, s.gratuit === true ? 'gratuit' : '', age]
+  const t = [o.quand ?? '', horaireDit(s), s.ville || s.lieu, trajetCourt(s, o.commune), type, s.gratuit === true ? 'gratuit' : '', age]
     .filter(Boolean).join(', ');
   return t.replace(/^./, x => x.toUpperCase());
 }

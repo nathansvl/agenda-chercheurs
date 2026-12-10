@@ -1,0 +1,25 @@
+---
+// Un jour d'un week-end en affiche (direction V1) : très grand chiffre, nom du jour, mois et nombre de sorties, « Ce qui vous
+// ressemble d'abord » quand la liste est rangée pour la personne, puis les sorties. Sert à ce week-end et, depuis le
+// 10/12/2026 (tests W1 à W7, P3), au week-end suivant, montré de la même façon au lieu d'un seul samedi dans la bande.
+import CarteSortie from './CarteSortie.astro';
+import { nomJour, dateLongue } from '../../lib/var-sorties';
+import type { Rangee } from '../../lib/var-selection';
+import type { Depart } from '../../lib/var-trajets';
+interface Props { j: string; l: Rangee[]; trie: boolean; commune: Depart; deuxJours: Set<string>; niveau?: 'h2' | 'h3' }
+const { j, l, trie, commune, deuxJours, niveau = 'h2' } = Astro.props;
+const Titre = niveau;
+const carteNiveau = niveau === 'h2' ? 'h3' : 'h4';
+const mois = dateLongue(j).split(' ').pop()!;
+---
+<section class="ag-jour bloc" aria-labelledby={`we-t-${j}`} data-bloc-jour={j} id={`we-${j}`}>
+  <header class="affiche-jour">
+    <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
+    <Titre id={`we-t-${j}`} class="jour-nom">{nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{mois}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></Titre>
+    {trie && <p class="jour-ordre" data-ordre>Ce qui vous ressemble d'abord</p>}
+  </header>
+  <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau={carteNiveau} commune={commune} pourquoi={s.score.pourquoi}
+    quand={deuxJours.has(s.id) ? 'Samedi et dimanche' : undefined} />)}</div>
+  <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
+  <button class="bouton-var ag-plus" type="button" data-plus data-de={`du ${nomJour(j)}`} hidden>Voir les autres</button>
+</section>

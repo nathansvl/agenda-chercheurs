@@ -11,7 +11,8 @@
 // Ouverte : producteur et date de la fiche). Sans JavaScript, le volet reste ouvert (le script seul le cache).
 // Les attributs data-* servent aux filtres et au rangement par temps de route du navigateur.
 import Picto from './Picto.astro';
-import { type SortieVue, quandDit, sourceDit, pratique, lienPageDit, resumeSansPhrase, faitsDit } from '../../lib/var-sorties';
+import { type SortieVue, quandDit, sourceDit, pratique, lienPageDit, resumeSansPhrase, faitsDit, dateLongue, dateCourte, horaireDit } from '../../lib/var-sorties';
+import { lienGoogle, lienOutlook, lienIcs, itineraire, creneau } from '../../lib/var-agenda';
 import type { Depart } from '../../lib/var-trajets';
 interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[]; quand?: string }
 const { s, jour, sansQuand = false, titreNiveau = 'h3', commune, pourquoi = [], quand: quandImpose } = Astro.props;
@@ -29,6 +30,19 @@ const reserver = !!resa?.lien && resa.lien !== s.lien && resa.etat === 'reservat
 const volet = `v-${crypto.randomUUID().slice(0, 8)}`;
 const phrase = (s.phrase ?? '').trim();
 const resume = resumeSansPhrase(s);
+// Tests W1 à W7 (10/12/2026, P8) : la fiche dépliée rappelle la date (on la perdait de vue en descendant dans la liste), avec
+// l'heure de fin quand la source la donne ; puis « Itinéraire » (voiture, transports en commun) et « Ajouter à mon agenda »
+// (Google Agenda, Outlook, fichier .ics ; P9), sans compte ni clé.
+const c = creneau(s, jour);
+const horaire = horaireDit(s);
+const date = s.continu
+  ? `Jusqu'au ${dateCourte(s.fin)}${horaire ? `, ${horaire}` : ''}`
+  : s.jours.length > 1 && !jour
+    ? `Du ${dateCourte(s.jours[0])} au ${dateCourte(s.jours[s.jours.length - 1])}${horaire ? `, ${horaire}` : ''}`
+    : `${dateLongue(c.jour).replace(/^./, x => x.toUpperCase())}${horaire ? `, ${horaire}` : ''}`;
+const depart = commune && typeof commune === 'object' ? commune : null;
+const aGeo = s.lat != null || !!(s.lieuPrecis || s.adresse);
+const jourIcs = s.continu || s.jours.length > 1 ? c.jour : undefined;
 ---
 <article class="sortie" data-fam={s.familles.join(' ')} data-enfants={s.enfants ? '1' : '0'} data-gratuit={s.gratuit === true ? '1' : '0'}
   data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment} data-pertinent={pourquoi.length ? '1' : '0'} data-themes={s.themes.join(' ')}>
@@ -38,6 +52,7 @@ const resume = resumeSansPhrase(s);
     <p class="s-faits">{faits}</p>
   </div>
   <div class="s-volet" id={volet} data-volet>
+    <p class="s-date"><Picto nom="calendrier" /><span>{date}</span></p>
     {lieu && <p class="s-lieu"><Picto nom="trajet" /><span>{lieu}</span></p>}
     {infos.length > 0 && <p class="s-pratique">{infos.join(', ')}</p>}
     {resume && <p class="s-resume">{resume}</p>}
@@ -49,6 +64,20 @@ const resume = resumeSansPhrase(s);
         : <a class="s-bouton s-page" href={s.lien} target="_blank" rel="noopener"><Picto nom="externe" />{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a>}
       {tel && <a class="lien-var" href={`tel:${tel.replace(/\s/g, '')}`}><Picto nom="telephone" />Appeler le {tel}</a>}
     </p>
+    <div class="s-outils">
+      {aGeo && <ul class="s-itin">
+        <li><a class="lien-var" href={itineraire(s, depart, 'driving')} target="_blank" rel="noopener"><Picto nom="voiture" />Itinéraire en voiture<span class="sr"> (Google Maps, nouvel onglet)</span></a></li>
+        <li><a class="lien-var" href={itineraire(s, depart, 'transit')} target="_blank" rel="noopener"><Picto nom="trajet" />Itinéraire en bus ou en train<span class="sr"> (Google Maps, nouvel onglet)</span></a></li>
+      </ul>}
+      <details class="s-agenda">
+        <summary><Picto nom="ajouter_cal" />Ajouter à mon agenda</summary>
+        <ul>
+          <li><a class="lien-var" href={lienGoogle(s, jour)} target="_blank" rel="noopener">Google Agenda<span class="sr"> (nouvel onglet)</span></a></li>
+          <li><a class="lien-var" href={lienOutlook(s, jour)} target="_blank" rel="noopener">Outlook<span class="sr"> (nouvel onglet)</span></a></li>
+          <li><a class="lien-var" href={lienIcs(s, jourIcs)} download>Apple, autre agenda (fichier .ics)</a></li>
+        </ul>
+      </details>
+    </div>
     <p class="s-source">{sourceDit(s)}</p>
   </div>
 </article>

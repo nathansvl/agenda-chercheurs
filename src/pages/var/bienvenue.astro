@@ -23,7 +23,9 @@ const avant = lireProfil(Astro.cookies);
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   if (f.has('tout-passer')) {
-    ecrireProfil(Astro.cookies, { ...DEFAUT, fait: true }, Astro.url.protocol === 'https:');
+    // Tests W1 à W7 (10/12/2026, P5) : le lieu déjà choisi est gardé (l'en-tête l'annonce), sinon Hyères.
+    const d = departDuTexte(String(f.get('depart_texte') ?? '').trim());
+    ecrireProfil(Astro.cookies, { ...DEFAUT, ...(d ? { depart: d, commune: d.code } : {}), fait: true }, Astro.url.protocol === 'https:');
     return Astro.redirect('/?bienvenue=1');
   }
   let p: ProfilVar = depuisFormulaire(f, avant);
@@ -54,7 +56,7 @@ const total = 4;
   <main class="bv-corps">
     <div class="bv-haut">
       <p class="bv-marque barre-marque"><Logo taille={36} /><span class="barre-nom">Aux aguets <small>Var</small></span></p>
-      <form method="post" action="/var/bienvenue" class="bv-passer-tout"><button class="lien-var" type="submit" name="tout-passer" value="1" aria-describedby="passer-tout-dit">Tout passer</button>
+      <form method="post" action="/var/bienvenue" class="bv-passer-tout" data-passer-tout><input type="hidden" name="depart_texte" value={departTape} data-depart-garde /><button class="lien-var" type="submit" name="tout-passer" value="1" aria-describedby="passer-tout-dit">Tout passer</button>
         <span id="passer-tout-dit" class="bv-passer-dit">Départ : Hyères, à changer ensuite</span></form>
     </div>
     <p class="bv-intro">Concerts, spectacles, marchés, balades, salons : les sorties autour de chez vous, rangées selon ce qui vous plaît. Quatre questions, chacune se passe.</p>
@@ -130,6 +132,7 @@ const total = 4;
       etape = Math.max(0, k);
       etapes.forEach((e, i) => { e.hidden = i !== etape; });
       envoi.hidden = etape !== etapes.length - 1;
+      try { const v = JSON.parse(localStorage.getItem('aa_var_bienvenue') || '{}'); v.etape = etape; localStorage.setItem('aa_var_bienvenue', JSON.stringify(v)); } catch (e) { /* rien */ }
       if (focus) { const t = etapes[etape].querySelector('.bv-titre'); t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     };
     form.querySelector('[data-enfants-non]').addEventListener('change', () => {
@@ -150,6 +153,55 @@ const total = 4;
       montrer(etape + 1);
     }));
     form.querySelectorAll('[data-retour]').forEach((b) => b.addEventListener('click', () => montrer(etape - 1)));
+    // Tests W1 à W7 (10/12/2026, P5). (1) L'en-tête « Départ : … » suit le lieu choisi, et « Tout passer » le garde.
+    // (2) Les réponses sont gardées à chaque étape dans ce navigateur (localStorage, essais protégés) : un rechargement
+    // revient à la même question, réponses remises, au lieu de repartir de la question 1 vide. Effacées à l'envoi.
+    const dit = document.getElementById('passer-tout-dit');
+    const garde = document.querySelector('[data-depart-garde]');
+    const champLieu = form.querySelector('input[name=depart_texte]');
+    const annoncerDepart = (nom, libelle) => {
+      if (garde) garde.value = libelle || nom || '';
+      if (dit) dit.textContent = 'Départ : ' + (nom || 'Hyères') + ', à changer ensuite';
+    };
+    form.addEventListener('lieu-choisi', (e) => { const x = e.detail || {}; annoncerDepart(x.genre === 'l' ? x.nom : (x.nom || (x.libelle || '').split(',')[0]), x.libelle); });
+    const CLE = 'aa_var_bienvenue';
+    const lire = () => { try { return JSON.parse(localStorage.getItem(CLE) || 'null'); } catch (e) { return null; } };
+    const sauver = () => {
+      try {
+        localStorage.setItem(CLE, JSON.stringify({
+          etape, depart: champLieu ? champLieu.value : '', departNom: dit ? dit.textContent : '',
+          coches: [...form.querySelectorAll('input[type=checkbox]:checked, input[type=radio]:checked')].map((i) => i.name + '=' + i.value),
+          pastilles: [...form.querySelectorAll('[data-pastilles] .pastille')].map((li) => { const h = li.querySelector('input'); return [h.name, h.value, li.querySelector('span').textContent]; }),
+        }));
+      } catch (e) { /* navigation privée : rien de gardé, l'accueil marche quand même */ }
+    };
+    const oublier = () => { try { localStorage.removeItem(CLE); } catch (e) { /* rien */ } };
+    const avant = lire();
+    if (avant && !form.querySelector('[role=alert]')) {
+      if (champLieu && avant.depart && !champLieu.value) champLieu.value = avant.depart;
+      if (avant.depart && avant.departNom && dit) { dit.textContent = avant.departNom; if (garde) garde.value = avant.depart; }
+      (avant.coches || []).forEach((k) => { const i = k.indexOf('='); const x = form.querySelector('input[name="' + CSS.escape(k.slice(0, i)) + '"][value="' + CSS.escape(k.slice(i + 1)) + '"]'); if (x) x.checked = true; });
+      const ul = form.querySelector('[data-pastilles]');
+      if (ul) {
+        const deja = new Set([...ul.querySelectorAll('input')].map((h) => h.name + ':' + h.value));
+        (avant.pastilles || []).forEach(([nom, valeur, libelle]) => {
+          if (deja.has(nom + ':' + valeur)) return;
+          const li = document.createElement('li'); li.className = 'pastille';
+          const t = document.createElement('span'); t.textContent = libelle;
+          const h = document.createElement('input'); h.type = 'hidden'; h.name = nom; h.value = valeur;
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'pastille-x'; b.setAttribute('aria-label', 'Retirer ' + libelle); b.textContent = '×';
+          li.append(t, h, b); ul.append(li);
+        });
+        if (ul.children.length) { const plus = form.querySelector('[data-ci-plus]'); const o = form.querySelector('[data-ci-ouvrir]'); if (plus) plus.hidden = false; if (o) o.hidden = true; }
+      }
+      if (form.querySelector('[data-enfants-oui]:checked')) form.querySelector('[data-ages]').hidden = false;
+      if (Number.isInteger(avant.etape) && avant.etape > 0 && avant.etape < etapes.length) etape = avant.etape;
+    }
+    form.addEventListener('change', sauver);
+    form.addEventListener('input', sauver);
+    form.addEventListener('click', () => setTimeout(sauver, 0));
+    form.addEventListener('submit', oublier);
+    document.querySelector('[data-passer-tout]')?.addEventListener('submit', oublier);
     montrer(etape, false);
   </script>
   <style is:global>

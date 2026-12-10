@@ -32,7 +32,8 @@ ok(!JSON.stringify(pratique(base)).includes('communiqu'), 'jamais « non communi
 ok(lienPageDit({ ...base, heure: '14 h' } as SortieVue) === "Tarifs sur la page de l'événement", 'heure connue, prix inconnu');
 ok(lienPageDit({ ...base, gratuit: true } as SortieVue) === "Horaires sur la page de l'événement", 'gratuit connu, heure inconnue');
 ok(prixDit({ ...base, gratuit: true } as SortieVue) === 'Gratuit', 'gratuit selon la source : « Gratuit »');
-ok(reservationDite({ reservation: { etat: 'libre', lien: '', tel: '' } }) === 'Entrée libre', 'entrée libre');
+ok(reservationDite({ reservation: { etat: 'libre', lien: '', tel: '' } }) === 'Sans réservation', 'libre sans prix connu : « Sans réservation », jamais « Entrée libre » à côté de « Tarifs sur la page » (W1)');
+ok(reservationDite({ reservation: { etat: 'libre', lien: '', tel: '' }, gratuit: true }) === '', 'libre et gratuit : « Gratuit » suffit');
 ok(reservationDite({ reservation: { etat: '', lien: 'https://b.org', tel: '' } }) === '', 'billetterie seule : aucun état affiché (le lien suffit)');
 ok(lieuPrecis('Hyères', 'Hyères') === '' && lieuPrecis('83400 Hyères', 'Hyères') === '', 'lieu égal à la commune : rien');
 ok(lieuPrecis('Salle Benoîte-Groult', 'Hyères') === 'Salle Benoîte-Groult', 'salle seule gardée');

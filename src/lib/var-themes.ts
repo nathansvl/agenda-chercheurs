@@ -193,9 +193,22 @@ export function chercherNoeuds(q: string, n = 10): { code: string; nom: string; 
   return res.sort((a, b) => a.r - b.r || a.nom.length - b.nom.length).slice(0, n).map(({ r: _r, ...x }) => x);
 }
 
+/** Épreuve sportive d'adulte (10/12/2026, tests W1 : « avec les enfants » sur un trail de 16 à 33 km, parce que son texte
+ *  cite « le Défi du Père Noël ») : course ou randonnée de 10 km et plus, avec du dénivelé, trail, marathon, ultra. Elle
+ *  n'est jamais « avec les enfants », sauf si son TITRE parle d'enfants (« trail des enfants », « course kids »). */
+export function epreuveAdulte(e: { titre: string; resume?: string; type?: string }): boolean {
+  const titre = normaliser(e.titre), t = normaliser(e.titre + ' . ' + (e.resume ?? ''));
+  if (/\b(?:enfants?|kids?|jeunes?|famille|familial|ecoles?|minimes|benjamins|poussins)\b/.test(titre)) return false;
+  const sportif = e.type === 'sport' || /\b(?:trail|course|marathon|ultra|semi marathon|cross|randonnee|rando|triathlon|duathlon|cyclo)\b/.test(titre);
+  if (!sportif) return false;
+  const km = Math.max(0, ...[...t.matchAll(/\b(\d{1,3})(?:[.,]\d+)?\s?km\b/g)].map(m => Number(m[1])));
+  return km >= 10 || /\bdenivel/.test(t) || /\b(?:trail|marathon|ultra|triathlon)\b/.test(titre);
+}
+
 export type Public = { code: 'enfants' | 'tout' | 'adultes'; ageMin: number | null; ageMax: number | null };
 /** Public d'une sortie : avec des enfants (âge si la source le donne), tout public par défaut, adultes si c'est dit. */
 export function publicDe(e: Entree & { enfants?: boolean | null }): Public {
+  if (epreuveAdulte(e)) return { code: 'tout', ageMin: null, ageMax: null };
   const cats = (e.categories ?? []).filter(c => !c.startsWith('famille:')).join(' ');
   const t = normaliser([e.titre, cats, e.resume ?? ''].join(' . '));
   let ageMin: number | null = null, ageMax: number | null = null;
