@@ -192,9 +192,18 @@ def administrative(s):
     return bool(RX_ADMIN.search(_sa(s).strip()))
 
 
+def sans_emoji(t):
+    """Le texte sans emoji ni pictogramme (11/12/2026 : « … pour les fêtes ? 🎁 » donnait « ? � » à l'écran et passait
+    pour une phrase qui ne finit pas par un point d'interrogation). Retire symboles graphiques, sélecteurs de variante,
+    liants d'emoji, caractères privés et le caractère de remplacement."""
+    t = ''.join(c for c in (t or '') if unicodedata.category(c) not in ('So', 'Cs', 'Co')
+                and c not in '\ufe0e\ufe0f\u200d\ufffd\u20e3' and not 0x1F3FB <= ord(c) <= 0x1F3FF)
+    return re.sub(r'[ \t]{2,}', ' ', t)
+
+
 def phrases_de(t):
     """Phrases d'un texte (fin de phrase ou de ligne)."""
-    t = html.unescape(t or '').replace('\r', '')
+    t = sans_emoji(html.unescape(t or '')).replace('\r', '')
     morceaux = []
     for ligne in t.split('\n'):
         ligne = re.sub(r'\s+', ' ', ligne).strip()
@@ -301,6 +310,8 @@ def phrase_source(texte_source, titre=''):
         if administrative(p) or not informative(p, titre):
             continue
         c = couper_phrase(p)
+        # Une phrase qui annonce une liste (« … produits frais et authentiques : ») finit sur un point (11/12/2026).
+        c = re.sub(r'\s*[:;,–—-]+$', '.', c) if c else c
         if c and informative(c, titre):
             return re.sub(r'([.!?])…$', r'\1', c)
     return ''
