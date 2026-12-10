@@ -31,6 +31,9 @@ export const RESERVE_SITE = Number(process.env.BUDGET_RESERVE_SITE_USD ?? 8);
 export const PLAFOND_HEBDO_PASSAGE = Number(process.env.BUDGET_HEBDO_PASSAGE_USD ?? 10);
 // Postes protégés par la réserve : traduction des sujets par le site, ponts entre disciplines.
 const SITE = `(poste like 'site%' or poste like '%-ponts')`;
+// Dépenses autorisées une fois par Nathan au-delà du plafond (10/12/2026 : première passe complète du jugement du Var) :
+// notées et visibles au bilan, mais hors du total qui sert aux plafonds.
+const HORS = `poste like '%-hors-plafond'`;
 export const ESPACE = (process.env.ESPACE || 'chercheurs').trim();
 if (!/^[a-z][a-z0-9-]{1,30}$/.test(ESPACE)) throw new Error(`ESPACE invalide : ${ESPACE}`);
 const CHERCHEURS = ESPACE === 'chercheurs';
@@ -56,7 +59,7 @@ export function coutUsage(usage, modele) {
 
 /** Dépense du mois en cours : totale, thèmes, site (réserve) ; et relecture hebdomadaire des cinq derniers jours. */
 export async function depenses(c) {
-  const r = (await c.query(`select coalesce(sum(cout_usd), 0) total, coalesce(sum(cout_usd) filter (where poste like 'themes%'), 0) themes,
+  const r = (await c.query(`select coalesce(sum(cout_usd) filter (where not ${HORS}), 0) total, coalesce(sum(cout_usd) filter (where poste like 'themes%'), 0) themes,
       coalesce(sum(cout_usd) filter (where ${SITE}), 0) site, coalesce(sum(cout_usd) filter (where poste like 'classement%'), 0) classement
     from app.depenses_ia where le >= date_trunc('month', now()) and espace = $1`, [ESPACE])).rows[0];
   const h = (await c.query(`select coalesce(sum(cout_usd), 0) s from app.depenses_ia

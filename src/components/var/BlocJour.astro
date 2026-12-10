@@ -18,7 +18,7 @@ const mois = dateLongue(j).split(' ').pop()!;
     <Titre id={`we-t-${j}`} class="jour-nom">{nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{mois}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></Titre>
     {trie && <p class="jour-ordre" data-ordre>Ce qui vous ressemble d'abord</p>}
   </header>
-  <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau={carteNiveau} commune={commune} pourquoi={s.score.pourquoi}
+  <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau={carteNiveau} commune={commune} pourquoi={s.score.pourquoi} cles={s.score.parCle}
     quand={deuxJours.has(s.id) ? 'Samedi et dimanche' : undefined} />)}</div>
   <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
   <button class="bouton-var ag-plus" type="button" data-plus data-de={`du ${nomJour(j)}`} hidden>Voir les autres</button>

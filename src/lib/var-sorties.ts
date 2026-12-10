@@ -6,6 +6,7 @@
 import { instantane, sortiesDe } from './instantane';
 import { configEspace } from './espace';
 import { themesParRegles, themesValides, NOEUD, epreuveAdulte } from './var-themes';
+import { jugementsDuSite, type JugementsSortie } from './var-jugements';
 import { trajetDepuis, communeDe, departDeCommune, depuisNom, nomCourt, HYERES, DEPART_DEFAUT, type Depart } from './var-trajets';
 
 export type SortieVue = {
@@ -14,9 +15,6 @@ export type SortieVue = {
   debut: string; fin: string; jours: string[]; continu: boolean; heure: string;
   trajet: number | null; trajetEstime: boolean; gratuit: boolean | null; prix: string; enfants: boolean; moment: string; weekEnd: boolean;
   producteur: string; maj: string; majDit: string; source: string;
-  /** Phrase qui dit ce qu'est la sortie (vide si rien), et son origine. Remplie par la collecte (autre chantier) :
-   *  optionnelle ici tant que ce chantier n'est pas fusionné. */
-  phrase?: string; phraseOrigine?: 'source' | 'modele' | '';
   /** Fiche de source non mise à jour depuis plus d'un an (marché hebdomadaire saisi en 2020) : gardée, mais signalée. */
   ancienne: boolean;
   /** Codes de la taxonomie (src/data/var-thematiques.json), public ('enfants' | 'tout' | 'adultes') et âges si connus. */
@@ -35,6 +33,9 @@ export type SortieVue = {
   heureFin: string; h0: string; h1: string;
   /** Coordonnées du lieu et adresse complète telle que la source la donne (itinéraire, agenda). */
   lat: number | null; lon: number | null; adresse: string;
+  /** Jugements de pertinence par IA (src/lib/var-jugements.ts) : code de l'intérêt -> [P|V|H, raison]. Absent si la sortie
+   *  n'a pas encore été jugée (le tri retombe alors sur les règles). */
+  jug?: JugementsSortie;
 };
 
 const TYPES: Record<string, string> = {
@@ -121,6 +122,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
   const inst = instantane('var');
   if (!inst) return { liste: [], jour, genereLe: null, source: 'absent' };
   const s = sortiesDe(inst);
+  const JUG = jugementsDuSite(inst as { jugements?: [string, string, string, string, string][] });
   const limite = ajouter(jour, horizon);
   const liste: SortieVue[] = [];
   for (const e of inst.evenements) {
@@ -181,6 +183,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
       reservation: x?.reservation && x.reservation.some(Boolean) ? { etat: x.reservation[0] ?? '', lien: x.reservation[1] ?? '', tel: x.reservation[2] ?? '' } : null,
       phrase: x?.phrase ?? '', phraseOrigine: x?.phraseOrigine ?? '',
       themesNoms: nomsThemes(themes),
+      jug: JUG.get(e.id),
     });
   }
   liste.sort((a, b) => (a.jours[0] ?? '9999').localeCompare(b.jours[0] ?? '9999') || (a.heure || '99').localeCompare(b.heure || '99') || (a.trajet ?? 99) - (b.trajet ?? 99));
