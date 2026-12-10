@@ -1,8 +1,11 @@
 # Collecte des sorties grand public autour d'Hyères (espace « var », étape V3 de grand-public/PLAN.md, 08/12/2026).
 # Sans IA, sauf une étape (10/12/2026) : « Phrases des sorties » fait rédiger par Haiku 5.5, sur l'API, une phrase de
 # présentation pour les seules sorties nouvelles qui n'en ont pas dans le texte de leur source (collecte/var-phrases.ts),
-# 0,20 $ au plus par passage dans le plafond mensuel de l'espace. Toutes les autres étapes restent sans clé (BUDGET_IA=off
-# au niveau de la tâche, la clé n'est posée que sur cette étape). Aucun mail.
+# 0,20 $ au plus par passage dans le plafond mensuel de l'espace. Seconde étape d'IA (10/12/2026, P1 de la passe 2 à
+# l'aveugle) : « Jugement de pertinence » fait juger par Opus 5.5 (VAR_JUGE_MODELE, Sonnet 5.5 en repli), sur l'API, les seules paires (centre d'intérêt du
+# catalogue, sortie) nouvelles (collecte/var-juger.ts), 1 $ au plus par passage (première passe complète à la main : premiere_passe=oui, plafond 25 $, hors plafond mensuel), poste « tous-var-jugements » du même
+# plafond ; rien tant que la migration 055 n'est pas appliquée. Toutes les autres étapes restent sans clé (BUDGET_IA=off
+# au niveau de la tâche, la clé n'est posée que sur ces deux étapes). Aucun mail.
 # Sources : DATAtourisme (API, clé DATATOURISME_API_KEY), offices Provence Méditerranée et Méditerranée Porte des Maures,
 # La Seyne (iCal), La Valette et Le Lavandou (The Events Calendar), La Garde et Carqueiranne (RSS). Détail et sources
 # écartées : collecte/var_collecte.py.
@@ -23,6 +26,15 @@ on:
       phrases_api:
         description: "Rédiger les phrases manquantes par l'API (non : elles seront faites sur le forfait Max, à partir de l'artefact var-json)"
         default: 'oui'
+      jugements_api:
+        description: "Juger les paires nouvelles par l'API (non : elles seront jugées sur le forfait Max, collecte/var-juger-max.sh)"
+        default: 'oui'
+      plafond_jugements:
+        description: "Plafond du jugement pour ce passage, en dollars (1 chaque jour ; 25 au plus)"
+        default: '1'
+      premiere_passe:
+        description: "Première passe complète du jugement (oui : hors plafond mensuel, autorisée par Nathan le 10/12/2026 ; mettre aussi le plafond à 25)"
+        default: 'non'
 concurrency: { group: collecte-var, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
@@ -86,6 +98,21 @@ jobs:
         run: node collecte/var-importer.mjs var.json
       - name: Temps de trajet depuis Hyères (voiture et train, masque au-delà d'une heure)
         run: npx tsx collecte/var-trajets.ts
+      # Instantané local d'abord : le juge lit les sorties du jour et les jugements déjà en base dans ce fichier (aucun
+      # événement relu dans Neon), puis l'instantané envoyé reprend les jugements écrits entre-temps.
+      - name: Instantané local (pour le jugement)
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: npx tsx collecte/instantane.ts --extras var-extras.json
+      - name: Jugement de pertinence (Opus 5.5, 1 $ au plus par jour)
+        if: ${{ github.event.inputs.jugements_api != 'non' }}
+        continue-on-error: true
+        env:
+          BUDGET_IA: 'on'
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PLAFOND_JUGEMENTS: ${{ github.event.inputs.plafond_jugements || '1' }}
+          PREMIERE: ${{ github.event.inputs.premiere_passe == 'oui' && '--premiere-passe' || '' }}
+        run: npx tsx collecte/var-juger.ts --api --plafond "$PLAFOND_JUGEMENTS" $PREMIERE
       - name: Instantané du Var
         env:
           BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}

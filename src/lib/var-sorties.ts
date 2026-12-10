@@ -6,6 +6,7 @@
 import { instantane, sortiesDe } from './instantane';
 import { configEspace } from './espace';
 import { themesParRegles, themesValides, NOEUD } from './var-themes';
+import { jugementsDuSite, type JugementsSortie } from './var-jugements';
 import { trajetDepuis, communeDe, departDeCommune, depuisNom, nomCourt, HYERES, DEPART_DEFAUT, type Depart } from './var-trajets';
 
 export type SortieVue = {
@@ -31,6 +32,9 @@ export type SortieVue = {
   phraseOrigine: 'source' | 'modele' | '';
   /** Noms des centres d'intérêt (taxonomie), les plus précis d'abord, quatre au plus. */
   themesNoms: string[];
+  /** Jugements de pertinence par IA (src/lib/var-jugements.ts) : code de l'intérêt -> [P|V|H, raison]. Absent si la sortie
+   *  n'a pas encore été jugée (le tri retombe alors sur les règles). */
+  jug?: JugementsSortie;
 };
 
 const TYPES: Record<string, string> = {
@@ -103,6 +107,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
   const inst = instantane('var');
   if (!inst) return { liste: [], jour, genereLe: null, source: 'absent' };
   const s = sortiesDe(inst);
+  const JUG = jugementsDuSite(inst as { jugements?: [string, string, string, string, string][] });
   const limite = ajouter(jour, horizon);
   const liste: SortieVue[] = [];
   for (const e of inst.evenements) {
@@ -153,6 +158,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
       reservation: x?.reservation && x.reservation.some(Boolean) ? { etat: x.reservation[0] ?? '', lien: x.reservation[1] ?? '', tel: x.reservation[2] ?? '' } : null,
       phrase: x?.phrase ?? '', phraseOrigine: x?.phraseOrigine ?? '',
       themesNoms: nomsThemes(themes),
+      jug: JUG.get(e.id),
     });
   }
   liste.sort((a, b) => (a.jours[0] ?? '9999').localeCompare(b.jours[0] ?? '9999') || (a.heure || '99').localeCompare(b.heure || '99') || (a.trajet ?? 99) - (b.trajet ?? 99));

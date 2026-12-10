@@ -13,8 +13,13 @@
 import Picto from './Picto.astro';
 import { type SortieVue, quandDit, sourceDit, pratique, lienPageDit, resumeSansPhrase, faitsDit } from '../../lib/var-sorties';
 import type { Depart } from '../../lib/var-trajets';
-interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[]; quand?: string }
-const { s, jour, sansQuand = false, titreNiveau = 'h3', commune, pourquoi = [], quand: quandImpose } = Astro.props;
+interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[]; quand?: string;
+  /** Filtres du panneau auxquels la sortie répond (src/lib/var-pertinence.ts, Score.parCle) : « i:code » ou « t:passion », P ou V. */
+  cles?: Record<string, 'P' | 'V'> }
+const { s, jour, sansQuand = false, titreNiveau = 'h3', commune, pourquoi = [], quand: quandImpose, cles = {} } = Astro.props;
+// P7 du Var (10/12/2026) : toucher un intérêt du panneau met en tête les sorties qui y répondent (P, puis V), sans cacher les autres.
+const clesPour = Object.keys(cles).filter(k => cles[k] === 'P').join('|');
+const clesVoisin = Object.keys(cles).filter(k => cles[k] === 'V').join('|');
 const Titre = titreNiveau;
 // Le « quand » sans l'heure (« Samedi et dimanche », « jusqu'au 3 janvier »), en tête de la ligne de faits.
 const quandBrut = quandImpose ?? (sansQuand ? (s.continu ? quandDit(s) : '') : quandDit(s, jour));
@@ -31,7 +36,8 @@ const phrase = (s.phrase ?? '').trim();
 const resume = resumeSansPhrase(s);
 ---
 <article class="sortie" data-fam={s.familles.join(' ')} data-enfants={s.enfants ? '1' : '0'} data-gratuit={s.gratuit === true ? '1' : '0'}
-  data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment} data-pertinent={pourquoi.length ? '1' : '0'} data-themes={s.themes.join(' ')}>
+  data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment} data-pertinent={pourquoi.length ? '1' : '0'} data-themes={s.themes.join(' ')}
+  data-pour={clesPour || undefined} data-voisin={clesVoisin || undefined}>
   <div class="s-ligne">
     <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}>{s.titre}</button></Titre>
     {phrase && <p class="s-phrase">{phrase}</p>}

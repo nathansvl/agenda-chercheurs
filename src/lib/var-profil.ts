@@ -22,10 +22,13 @@ export type ProfilVar = {
   jours: number[];          // jours de la semaine préférés (0 = dimanche), vide = tous
   moments: string[];        // « journee », « soir » ; vide = peu importe (rapport V4, 09/12/2026 : « libre le soir »)
   gratuit: boolean;         // seulement les sorties gratuites
-  fait: boolean;            // l'accueil (/bienvenue) a été vu, même passé
+  trajetMax: number;        // temps de route maximal en minutes : 20, 30, 45 ou 60 (1 h, par défaut ; 10/12/2026, P2)
+  fait: boolean;           // l'accueil (/bienvenue) a été vu, même passé
 };
 export const AGES = [['0-3', 'Moins de 4 ans'], ['4-7', '4 à 7 ans'], ['8-12', '8 à 12 ans'], ['13-', '13 ans et plus']] as const;
-export const DEFAUT: ProfilVar = { depart: DEPART_DEFAUT, commune: HYERES, interets: [], passions: [], enfants: null, ages: [], seulEnfants: false, jours: [], moments: [], gratuit: false, fait: false };
+export const DEFAUT: ProfilVar = { depart: DEPART_DEFAUT, commune: HYERES, interets: [], passions: [], enfants: null, ages: [], seulEnfants: false, jours: [], moments: [], gratuit: false, trajetMax: 60, fait: false };
+/** Temps de route proposés, en minutes (le dernier, 1 h, est celui par défaut). */
+export const TRAJETS = [[20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '1 h']] as const;
 export const COOKIE = 'aa_var';
 // Le nombre d'intérêts n'est pas limité en pratique (demande de Nathan du 09/12/2026) ; ces plafonds ne gardent que le
 // cookie sous 4 Ko (un code fait 10 à 30 caractères, une passion au plus 50).
@@ -60,7 +63,8 @@ export function nettoyer(x: unknown): ProfilVar {
   const moments = Array.isArray(o.moments) ? [...new Set(o.moments.filter((m): m is string => m === 'journee' || m === 'soir'))].sort() : [];
   const ages = enfants && Array.isArray(o.ages) ? [...new Set(o.ages.filter((a): a is string => AGES.some(([v]) => v === a)))] : [];
   return { depart, commune: depart.code, interets, passions, enfants, ages, seulEnfants: enfants === true && o.seulEnfants === true,
-    jours, moments, gratuit: o.gratuit === true, fait: o.fait === true };
+    jours, moments, gratuit: o.gratuit === true,
+    trajetMax: TRAJETS.some(([m]) => m === Number(o.trajetMax)) ? Number(o.trajetMax) : 60, fait: o.fait === true };
 }
 
 export function lireProfil(cookies: AstroCookies): ProfilVar {
@@ -87,6 +91,7 @@ export function depuisFormulaire(f: FormData, avant: ProfilVar): ProfilVar {
   if (f.has('jours-envoyes')) p.jours = f.getAll('jours').map(Number);
   if (f.has('moments-envoyes')) p.moments = f.getAll('moments').map(String);
   if (f.has('gratuit')) p.gratuit = f.get('gratuit') === '1';
+  if (f.has('trajetMax')) p.trajetMax = Number(f.get('trajetMax'));
   return nettoyer(p);
 }
 
@@ -105,7 +110,8 @@ export function joursDits(jours: number[]) {
 }
 /** Résumé en clair : « depuis Hyères, jazz, avec des enfants, le week-end, gratuit seulement ». */
 export function resume(p: ProfilVar) {
-  const morceaux = [`depuis ${p.depart.genre === 'l' ? `${p.depart.nom} (${p.depart.commune})` : p.depart.nom}`];
+  const morceaux = [`depuis ${p.depart.genre === 'l' ? `${p.depart.nom} (${p.depart.commune})` : p.depart.nom}`
+    + (p.trajetMax < 60 ? `, à ${p.trajetMax} min de route au plus` : '')];
   if (p.interets.length || p.passions.length) morceaux.push(interetsDits(p));
   if (p.jours.length && p.jours.length < 7) morceaux.push(joursDits(p.jours));
   if (p.moments.length === 1) morceaux.push(p.moments[0] === 'soir' ? 'en soirée' : 'en journée');

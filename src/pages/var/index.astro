@@ -48,7 +48,10 @@ if (Astro.request.method === 'POST') {
   }
 }
 Astro.response.headers.set('Cache-Control', 'no-store');
-const { liste, jour, genereLe } = sortiesVar(21, p.depart);
+const { liste: toutes, jour, genereLe } = sortiesVar(21, p.depart);
+// Temps de route choisi (10/12/2026, P2) : en deçà d'une heure, les sorties plus loin ne sont pas montrées (trajet inconnu
+// gardé) ; à une heure (par défaut), rien n'est caché, les sorties plus lointaines viennent après les autres.
+const liste = p.trajetMax < PLAFOND_TRAJET ? toutes.filter(s => s.trajet == null || s.trajet <= p.trajetMax) : toutes;
 const [sam, dim] = weekEnd(jour);
 const samSuivant = ajouter(sam, 7);
 const range = (l: SortieVue[]) => classer(l, p);
@@ -131,7 +134,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
             <h2 id={`we-t-${j}`} class="jour-nom">{nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{mois(j)}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h2>
             {trie && <p class="jour-ordre" data-ordre>Ce qui vous ressemble d'abord</p>}
           </header>
-          <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand commune={p.depart} pourquoi={s.score.pourquoi}
+          <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand commune={p.depart} pourquoi={s.score.pourquoi} cles={s.score.parCle}
             quand={deuxJours.has(s.id) ? 'Samedi et dimanche' : undefined} />)}</div>
           <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
           <button class="bouton-var ag-plus" type="button" data-plus data-de={`du ${nomJour(j)}`} hidden>Voir les autres</button>
@@ -144,7 +147,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       <h2 id="continu-t" class="ag-titre">Expos et +</h2>
       <p class="ag-ordre">Expositions, marchés et illuminations qui durent plusieurs jours.</p>
       <p class="ag-chapeau">Marchés de Noël, expositions, patinoires : ouverts plusieurs jours, à aller voir quand vous voulez.</p>
-      <div class="ag-jour bloc petit"><div class="ag-liste">{enCeMoment.map(s => <CarteSortie s={s} titreNiveau="h3" commune={p.depart} pourquoi={s.score.pourquoi} />)}</div>
+      <div class="ag-jour bloc petit"><div class="ag-liste">{enCeMoment.map(s => <CarteSortie s={s} titreNiveau="h3" commune={p.depart} pourquoi={s.score.pourquoi} cles={s.score.parCle} />)}</div>
         <p class="ag-vide" data-vide hidden>Rien avec ces filtres.</p>
         <button class="bouton-var ag-plus" type="button" data-plus hidden>Voir les autres</button></div>
     </section>}
@@ -169,7 +172,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
             <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
             <h3 id={`t-${j}`} class="jour-nom">{j === jour ? "Aujourd'hui" : nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{j === jour ? `${nomJour(j)} ${Number(j.slice(8))} ${mois(j)}` : mois(j)}{j === samSuivant || j === ajouter(samSuivant, 1) ? ', week-end suivant' : ''}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h3>
           </header>
-          <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" commune={p.depart} pourquoi={s.score.pourquoi} />)}</div>
+          <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" commune={p.depart} pourquoi={s.score.pourquoi} cles={s.score.parCle} />)}</div>
           <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
           <button class="bouton-var ag-plus" type="button" data-plus data-de={j === jour ? "d'aujourd'hui" : `du ${nomJour(j)}`} hidden>Voir les autres</button>
         </section>
@@ -217,10 +220,10 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         </div>
       </div>}
       <p class="ag-p-tout"><a class="lien-discret" href="/reglages"><Picto nom="reglages" />Tous les réglages</a></p>
-      <div class="ag-p-pied" hidden data-panneau-pied><button class="bouton-var plein" type="button" data-panneau-fermer><span>Voir les <span data-p-n>{samL.length + dimL.length}</span><span data-p-mot> sorties du week-end</span></span></button></div>
+      <div class="ag-p-pied" hidden data-panneau-pied><button class="bouton-var plein" type="button" data-panneau-fermer><span data-p-texte>{samL.length + dimL.length === 1 ? 'Voir la sortie du week-end' : `Voir les ${samL.length + dimL.length} sorties du week-end`}</span></button></div>
     </section>
 
-    <p class="ag-ordre">{trie ? 'Dans chaque jour : ce qui vous plaît d’abord, puis le plus proche.' : 'Dans chaque jour : du plus proche au plus loin.'} Les sorties à plus d'une heure de route ({PLAFOND_TRAJET} min) viennent après les autres.</p>
+    <p class="ag-ordre">{trie ? 'Dans chaque jour : ce qui vous plaît d’abord, puis le plus proche.' : 'Dans chaque jour : du plus proche au plus loin.'} {p.trajetMax < PLAFOND_TRAJET ? `Seulement les sorties à ${p.trajetMax} min de route au plus (réglable dans les réglages).` : `Les sorties à plus d'une heure de route (${PLAFOND_TRAJET} min) viennent après les autres.`}</p>
   </main>
 
   <script src="/var-choix.js" defer is:inline></script>
@@ -239,14 +242,18 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     };
     const simple = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const sousDe = (t, c) => t === c || t.startsWith(c + '.');
-    // Intérêts cochés : une sortie passe si elle répond à l'un d'eux (aucun coché : toutes passent).
-    const unInteret = (c, cle) => {
-      const v = cle.slice(2);
-      if (cle.startsWith('i:')) return (c.dataset.themes || '').split(' ').some((t) => t && sousDe(t, v));
-      return simple(c.textContent).includes(simple(v));
+    // Intérêts touchés dans le panneau (P7 du Var, 10/12/2026) : ils ne cachent plus rien ; les sorties qui y répondent
+    // passent en tête de chaque jour (« pour vous » d'abord, puis voisines), d'après le jugement calculé par le serveur
+    // (data-pour, data-voisin : clés « i:code » ou « t:passion » séparées par « | »). Avant, une sortie devait porter le
+    // thème exact : « Escalade » vidait le week-end, « Électro et DJ » ne laissait qu'une sortie.
+    const niveauInteret = (c) => {
+      if (!etat.interets.size) return 0;
+      const pour = (c.dataset.pour || '').split('|'), voisin = (c.dataset.voisin || '').split('|');
+      let n = 2;
+      for (const k of etat.interets) { if (pour.includes(k)) return 0; if (voisin.includes(k)) n = 1; }
+      return n;
     };
-    const passeInteret = (c) => !etat.interets.size || [...etat.interets].some((k) => unInteret(c, k));
-    const passe = (c) => (!etat.seulEnfants || c.dataset.enfants === '1') && (!etat.gratuit || c.dataset.gratuit === '1') && passeInteret(c);
+    const passe = (c) => (!etat.seulEnfants || c.dataset.enfants === '1') && (!etat.gratuit || c.dataset.gratuit === '1');
     // Ordre d'origine (pertinence puis proximité, calculé par le serveur), pour revenir du rangement par temps de route.
     // Seules les fiches se rangent : la liste contient aussi le script de la fiche (Astro le pose après la première), dont
     // le temps de route vide rendait le tri incohérent.
@@ -255,7 +262,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     const minutes = (c) => (c.dataset.trajet === '' ? 1e6 : Number(c.dataset.trajet));
     const ranger = () => document.querySelectorAll('.ag-liste').forEach((l) => {
       const cartes = fiches(l);
-      cartes.sort((a, b) => (etat.proche ? minutes(a) - minutes(b) : 0) || Number(a.dataset.rang) - Number(b.dataset.rang));
+      cartes.sort((a, b) => niveauInteret(a) - niveauInteret(b) || (etat.proche ? minutes(a) - minutes(b) : 0) || Number(a.dataset.rang) - Number(b.dataset.rang));
       cartes.forEach((c) => l.appendChild(c));
     });
     function appliquer() {
@@ -289,8 +296,8 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       const c = document.querySelector('[data-ctx-suite]'); if (c) c.textContent = suite;
       document.querySelectorAll('[data-ordre]').forEach((o) => { o.textContent = etat.proche ? 'Les plus proches d\'abord' : 'Ce qui vous ressemble d\'abord'; });
       const n = [...document.querySelectorAll('.ag-we .sortie')].filter(passe).length;
-      const v = document.querySelector('[data-p-n]'); if (v) v.textContent = String(n);
-      const mot = document.querySelector('[data-p-mot]'); if (mot) mot.textContent = n > 1 ? ' sorties du week-end' : ' sortie du week-end';
+      const v = document.querySelector('[data-p-texte]');
+      if (v) v.textContent = n === 0 ? 'Aucune sortie ce week-end avec ces filtres' : n === 1 ? 'Voir la sortie du week-end' : 'Voir les ' + n + ' sorties du week-end';
     };
     document.querySelectorAll('[data-filtre]').forEach((bt) => bt.addEventListener('click', () => {
       const f = bt.dataset.filtre; etat[f] = !etat[f];
@@ -300,7 +307,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     document.querySelectorAll('[data-interet]').forEach((bt) => bt.addEventListener('click', () => {
       const k = bt.dataset.interet;
       if (etat.interets.has(k)) etat.interets.delete(k); else etat.interets.add(k);
-      bt.setAttribute('aria-pressed', String(etat.interets.has(k))); appliquer(); compter();
+      bt.setAttribute('aria-pressed', String(etat.interets.has(k))); ranger(); appliquer(); compter();
     }));
     // Tri : un seul contrôle, deux positions (ce qui vous plaît d'abord, ou du plus près au plus loin).
     document.querySelectorAll('[data-tri]').forEach((bt) => bt.addEventListener('click', () => {
