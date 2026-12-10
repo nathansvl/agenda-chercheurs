@@ -8,7 +8,7 @@ import CoqueVar from '../../components/var/CoqueVar.astro';
 import Picto from '../../components/var/Picto.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
 import ChampInterets from '../../components/var/ChampInterets.astro';
-import { lireProfil, ecrireProfil, depuisFormulaire, departDuTexte, departsProches, libelleDepart, resume, AGES } from '../../lib/var-profil';
+import { lireProfil, ecrireProfil, depuisFormulaire, departDuTexte, departsProches, libelleDepart, resume, AGES, TRAJETS } from '../../lib/var-profil';
 import { sortiesVar } from '../../lib/var-sorties';
 import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
 import { lireCookie, lienGerer, COOKIE_ABO } from '../../lib/var-abonnes';
@@ -48,6 +48,11 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
       <fieldset id="commune">
         <legend><Picto nom="depart" />Lieu de départ</legend>
         <ChampLieu valeur={departTape || libelleDepart(p.depart)} erreur={erreur} proches={proches} label="Ville, village ou lieu-dit" />
+        <p class="ci-label rg-ages-t" id="rg-trajet-t">Temps de route au plus</p>
+        <div class="rg-boutons segments" role="radiogroup" aria-labelledby="rg-trajet-t">
+          {TRAJETS.map(([m, t]) => <label class="rg-bouton"><input type="radio" name="trajetMax" value={m} checked={p.trajetMax === m} /><span>{t}</span></label>)}
+        </div>
+        <p class="rg-aide">Les sorties plus loin ne sont pas montrées. À 1 h, rien n'est caché : les plus lointaines viennent après.</p>
       </fieldset>
       <fieldset id="interets">
         <legend><Picto nom="sujet" />Centres d'intérêt</legend>

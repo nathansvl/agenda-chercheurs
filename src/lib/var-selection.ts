@@ -8,7 +8,7 @@
 // le navigateur (on les retire d'un toucher), le mail avec passeProfil. Les deux voient donc exactement les mêmes sorties,
 // dans le même ordre (filtrer une liste rangée garde son ordre).
 import { type SortieVue, type Sorties, sortiesVar, duJour, weekEnd, ajouter } from './var-sorties';
-import { classer, type Score } from './var-pertinence';
+import { classer, PLAFOND_TRAJET, type Score } from './var-pertinence';
 import type { ProfilVar } from './var-profil';
 
 export type Rangee = SortieVue & { score: Score };
@@ -41,7 +41,11 @@ export type Selection = {
 export function selectionVar(p: ProfilVar, r: Sorties = sortiesVar(HORIZON, p.depart)): Selection {
   const jour = r.jour;
   const range = (l: SortieVue[]) => classer(l, p) as Rangee[];
-  const datees = r.liste.filter(s => !etalee(s));
+  // Temps de route choisi (P2) : en deçà d'une heure, les sorties plus loin ne sont pas montrées (trajet inconnu gardé),
+  // dans la page comme dans le mail ; à une heure (défaut), rien n'est caché, les plus lointaines viennent après.
+  const max = (p as { trajetMax?: number }).trajetMax ?? PLAFOND_TRAJET;
+  const liste = max < PLAFOND_TRAJET ? r.liste.filter(s => s.trajet == null || s.trajet <= max) : r.liste;
+  const datees = liste.filter(s => !etalee(s));
   const weekEndDe = (sam: string): WeekEndVar => {
     const dim = ajouter(sam, 1);
     const samL = sam >= jour ? unique(range(duJour(datees, sam))) : [];
@@ -59,6 +63,6 @@ export function selectionVar(p: ProfilVar, r: Sorties = sortiesVar(HORIZON, p.de
     const w = quelWe(j);
     return { j, we: w, l: w ? [] : unique(range(duJour(datees, j))) };
   });
-  const enCeMoment = unique(range(r.liste.filter(etalee)));
+  const enCeMoment = unique(range(liste.filter(etalee)));
   return { r, jour, we, suivant, parJour, enCeMoment };
 }
