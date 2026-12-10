@@ -26,8 +26,10 @@ on:
       phrases_api:
         description: "Rédiger les phrases manquantes par l'API (non : elles seront faites sur le forfait Max, à partir de l'artefact var-json)"
         default: 'oui'
-      jugements_api:
-        description: "Juger les paires nouvelles par l'API (non : elles seront jugées sur le forfait Max, collecte/var-juger-max.sh)"
+      jugements_api:
+
+        description: "Juger les paires nouvelles par l'API (non : elles seront jugées sur le forfait Max, collecte/var-juger-max.sh)"
+
         default: 'oui'
       plafond_jugements:
         description: "Plafond du jugement pour ce passage, en dollars (1 chaque jour ; 25 au plus)"
@@ -104,13 +106,16 @@ jobs:
         env:
           BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
         run: npx tsx collecte/instantane.ts --extras var-extras.json
-      - name: Jugement de pertinence (Opus 5.5, 1 $ au plus par jour)
+      # 10/12/2026, choix de Nathan : Opus 5.5 pour la première passe complète, Sonnet 5.5 pour les paires nouvelles du jour
+      # (2 $ au plus par passage ; plafond du Var relevé à 40 $ par mois, migration 056).
+      - name: Jugement de pertinence (Opus pour la première passe, Sonnet chaque jour)
         if: ${{ github.event.inputs.jugements_api != 'non' }}
         continue-on-error: true
         env:
           BUDGET_IA: 'on'
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          PLAFOND_JUGEMENTS: ${{ github.event.inputs.plafond_jugements || '1' }}
+          PLAFOND_JUGEMENTS: ${{ github.event.inputs.plafond_jugements || '2' }}
+          VAR_JUGE_MODELE: ${{ github.event.inputs.premiere_passe == 'oui' && 'claude-opus-5-5' || 'claude-sonnet-5-5' }}
           PREMIERE: ${{ github.event.inputs.premiere_passe == 'oui' && '--premiere-passe' || '' }}
         run: npx tsx collecte/var-juger.ts --api --plafond "$PLAFOND_JUGEMENTS" $PREMIERE
       - name: Instantané du Var
