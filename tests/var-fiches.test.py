@@ -208,6 +208,10 @@ ok(vf.phrase_source('Proposé par la ville. Réservation au 04 94 00 00 00.') ==
 ok(vf.phrase_source('● Bourse aux jouets, de 9h à 18h, salle Gérard Philipe') == '', 'phrase : pas une ligne de programme')
 ok(vf.phrase_source("Organisé par l'association. Un récital de piano consacré aux nocturnes de Chopin, joué par trois élèves du conservatoire.")
    .startswith('Un récital de piano'), 'phrase : la présentation, pas l’organisateur')
+ok(vf.phrase_source("Venez découvrir et soutenir les producteurs et artisans locaux en profitant d'une large gamme de produits frais et authentiques :\n● fromages\n● miel")
+   == "Venez découvrir et soutenir les producteurs et artisans locaux en profitant d'une large gamme de produits frais et authentiques.", 'phrase : deux-points final remplacé par un point')
+ok(vf.phrase_source('À la recherche de cadeaux originaux et de créations uniques pour les fêtes ? 🎁✨') == '', 'phrase : question suivie d’emoji écartée')
+ok('🎄' not in vf.phrase_source('🎄 Un marché de Noël avec quarante exposants, des artisans et des producteurs de la région.'), 'phrase : emoji retiré')
 ph = vf.phrase_source('Un très long concert ' + 'de musique baroque, ' * 12 + 'avec des musiciens.')
 ok(len(ph) <= 160 and (ph.endswith('…') or ph == ''), f'phrase : coupée à une proposition ({len(ph)} signes)')
 
