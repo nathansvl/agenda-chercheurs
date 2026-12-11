@@ -2,7 +2,7 @@
 // (cadrage/mail-semaine/index.html) : Tes rendez-vous, Nouveaux pour toi, À préparer, chacune avec son nombre ;
 // au plus trois informations par événement (titre, quand, où ou visio) ; un seul bouton vers l'agenda ; don et
 // désinscription discrets en pied. Fonction pure, sans base, pour que les essais rendent le mail sans rien lire.
-import { traduire, typoFr, locale, type Langue } from '../src/i18n';
+import { traduire, typoFr, locale, heureCourte, type Langue } from '../src/i18n';
 import { NOM } from '../src/lib/marque';
 import { lieuLisible, dureeTrajet } from '../src/lib/lieux';
 import { urlPictoMail, type PictoMail } from './pictos-mail-liste';
@@ -58,13 +58,8 @@ function jourMoisLong(l: Langue, iso: string, annee = iso.slice(0, 4)) {
 function jourCourt(l: Langue, iso: string, annee: string) {
   return new Intl.DateTimeFormat(locale(l), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC', ...(iso.slice(0, 4) !== annee ? { year: 'numeric' } : {}) }).format(jourIso(iso));
 }
-/** « 14 h », « 14 h 30 » en français ; « 14:30 » ailleurs. */
-function heure(l: Langue, h?: string | null) {
-  const m = (h ?? '').match(/^(\d{1,2}):(\d{2})/);
-  if (!m) return '';
-  if (l !== 'fr') return `${m[1].padStart(2, '0')}:${m[2]}`;
-  return `${Number(m[1])} h${m[2] === '00' ? '' : ' ' + m[2]}`;
-}
+/** « 14 h », « 14 h 30 » en français ; « 14:30 » ailleurs (règle commune, src/i18n). */
+const heure = heureCourte;
 const estAppel = (e: EvtMail) => !!e.date_limite && (e.type === 'appel' || e.type === 'financement');
 
 /** Titre ramené à une ligne propre : espaces réduits, guillemet ouvrant orphelin retiré. */
