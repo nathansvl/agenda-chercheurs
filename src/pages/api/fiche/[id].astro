@@ -10,6 +10,7 @@ import { commeUtilisateur } from '../../../lib/db';
 import { lireProfil } from '../../../lib/profil';
 import { trier, chargerDonnees, trieBrut, type Trie } from '../../../lib/tri';
 import { avecRaisonsRecherche } from '../../../lib/raisons-recherche';
+import { prechaufferRecherche } from '../../../lib/recherche';
 import { ficheRetenue } from '../../../lib/fiche-memo';
 
 const { user } = Astro.locals;
@@ -30,6 +31,10 @@ else {
     const profil = await lireProfil(c, user.id);
     if (!profil) return null;
     const donnees = await chargerDonnees(c, profil);
+    // Lenteur de /agenda du 10/12/2026 (4,3 et 7,1 s) : une instance réveillée par des fiches n'avait jamais construit
+    // l'index de la recherche, et la page suivante le construisait pendant son calcul (2,4 s, repères « tri » à
+    // « recherche »). Il se prépare désormais après l'envoi de la fiche (middleware, apresEnvoi), s'il manque.
+    (Astro.locals as any).apresEnvoi?.push(() => prechaufferRecherche(donnees));
     // Mêmes calculs que la page (raisons du tri, classement, raisons de la recherche des sujets). Les filtres de la liste
     // (format, sans les payants) ne font qu'écarter des fiches : sans eux, la fiche visée garde les mêmes raisons.
     const tous = await trier(c, profil, { avecEcartes: true }, donnees, {});
