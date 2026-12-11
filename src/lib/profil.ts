@@ -6,7 +6,7 @@ import { normaliser, memeNom, nomTropVague } from './tri';
 import { disciplinesDe } from './ponts';
 import { LANGUES } from '../i18n';
 import { waitUntil } from '@vercel/functions';
-import { labosDe, type Labo } from './labo';
+import { labosDe, laboDeDepart, localiserLabo, villeDuLabo, type Labo } from './labo';
 import { postesDe } from './poste';
 import { noter, oublierRefus } from './usage';
 
@@ -35,15 +35,32 @@ export type Profil = {
   labos: Labo[]; postes: string[];
   /** 043 (07/12/2026) : opposition au suivi d'usage ; encart « complète ton profil » fermé ou rempli. */
   suivi_refuse?: boolean; encart_profil?: string | null; vu_agenda_le?: Date | null; vu_agenda_avant?: Date | null; cree_le?: Date | null;
+  /** 11/12/2026 : 'labo' quand depart_* vient de la ville du laboratoire (aucun départ choisi) ; absent sinon. Jamais en base. */
+  depart_origine?: 'labo';
+  /** Coordonnées de la commune du laboratoire trouvées à cette lecture, à garder dans profils.labos (garderLabosLocalises). */
+  labos_a_garder?: Labo[];
 };
 
-export async function lireProfil(c: pg.PoolClient, userId: string): Promise<Profil | null> {
+/** Départ effectif (11/12/2026, décision de Nathan) : sans départ choisi, la commune du premier laboratoire dont la ville est
+ *  connue et localisée. Copie du profil, marquée depart_origine = 'labo' ; un départ choisi reste tel quel. */
+export function avecDepartLabo(p: Profil): Profil {
+  if (p.depart_libelle || p.depart_lat != null || p.depart_lon != null) return p;
+  const l = laboDeDepart(p.labos);
+  if (!l || l.lat == null || l.lon == null) return p;
+  return { ...p, depart_libelle: villeDuLabo(l) ?? l.ville!, depart_lat: l.lat, depart_lon: l.lon, depart_origine: 'labo' };
+}
+/** Le départ a été choisi par la personne (et non pris de son laboratoire). */
+export const departChoisi = (p: Profil) => !!p.depart_libelle && p.depart_origine !== 'labo';
+
+/** brut : le profil tel qu'il est en base, sans départ tiré du laboratoire (réglages, accueil, enregistrement). Sinon, le
+ *  départ effectif (avecDepartLabo), avec au besoin la commune du laboratoire cherchée une fois dans la Base adresse. */
+export async function lireProfil(c: pg.PoolClient, userId: string, opts: { brut?: boolean } = {}): Promise<Profil | null> {
   const p = await c.query('select * from profils where user_id = $1', [userId]);
   if (!p.rowCount) return null;
   // Ordre de saisie (F03) : l'identifiant croît à chaque insertion, alors que cree_le est le même pour tout un enregistrement.
   const m = await c.query('select mot, liste from mots_cles where user_id = $1 order by id', [userId]);
   const n = await c.query('select nom, sens from personnes where user_id = $1 order by id', [userId]);
-  return {
+  const profil: Profil = {
     ...p.rows[0],
     labos: labosDe(p.rows[0].labos), postes: postesDe(p.rows[0].postes),
     mots: m.rows.filter(r => r.liste === 'privilegier').map(r => r.mot),
@@ -51,6 +68,27 @@ export async function lireProfil(c: pg.PoolClient, userId: string): Promise<Prof
     suivies: n.rows.filter(r => r.sens === 'suivre').map(r => r.nom),
     evitees: n.rows.filter(r => r.sens === 'eviter').map(r => r.nom),
   };
+  if (opts.brut) return profil;
+  if (!profil.depart_libelle && profil.depart_lat == null) {
+    // Laboratoire choisi avant le 11/12/2026 : sa commune n'a pas encore de coordonnées. Cherchée une fois (1,5 s au plus,
+    // gardée en mémoire de l'instance), puis écrite dans le profil par la page qui l'a demandée (garderLabosLocalises).
+    const { labos, change } = await localiserLabo(profil.labos);
+    if (change) { profil.labos = labos; profil.labos_a_garder = labos; }
+  }
+  return avecDepartLabo(profil);
+}
+
+/** Écrit les coordonnées de commune trouvées à la lecture (profil.labos_a_garder), seulement si les laboratoires n'ont pas
+ *  changé entre-temps. Jamais d'exception : au pire, elles seront cherchées de nouveau à la prochaine lecture. */
+export async function garderLabosLocalises(userId: string, p: Profil | null) {
+  if (!p?.labos_a_garder) return;
+  const cle = (l: Labo[]) => JSON.stringify(l.map(x => [x.id ?? '', x.libelle]));
+  try {
+    await commeUtilisateur(userId, async c => {
+      const r = (await c.query('select labos from profils where user_id = $1 for update', [userId])).rows[0];
+      if (r && cle(labosDe(r.labos)) === cle(p.labos_a_garder!)) await c.query('update profils set labos = $2::jsonb where user_id = $1', [userId, JSON.stringify(p.labos_a_garder)]);
+    });
+  } catch (e) { console.error('labos localisés :', (e as Error).message); }
 }
 
 /** Retours « Plus comme ça » et « Pas pour moi » (040), les plus récents d'abord, pour la consigne du classement.
@@ -60,7 +98,8 @@ export async function lireGouts(c: pg.PoolClient, userId: string): Promise<{ sen
     where g.user_id = $1 order by g.le desc limit 40`, [userId])).rows;
 }
 
-export const profilDe = (userId: string) => commeUtilisateur(userId, c => lireProfil(c, userId));
+/** Profil tel qu'il est en base (brut) : réglages, accueil et enregistrement ne voient jamais le départ tiré du laboratoire. */
+export const profilDe = (userId: string) => commeUtilisateur(userId, c => lireProfil(c, userId, { brut: true }));
 
 /** Une liste saisie (une ligne, une virgule ou un point-virgule par élément), dans l'ordre, sans doublon. */
 export const lignes = (v: FormDataEntryValue | null, max = 60) => {
@@ -145,6 +184,9 @@ export async function enregistrerProfil(userId: string, f: FormData, opts: { fin
     if (normaliser(trouve.libelle) !== normaliser(v.depart_libelle)) ramene = trouve.libelle;
     lieu = trouve;
   }
+
+  // 11/12/2026 : commune du laboratoire de départ localisée à l'enregistrement (départ par défaut, avecDepartLabo).
+  if (f.has('labos_presents') && v.labos.length) v.labos = (await localiserLabo(v.labos, 3000)).labos;
 
   // P7-10 (passe 7, 039) : un envoi plus ancien que le dernier appliqué (heure de saisie _seq) n'écrit rien : la ligne du
   // profil est verrouillée le temps de la vérification et de l'écriture, les envois d'un même compte passent l'un après l'autre.

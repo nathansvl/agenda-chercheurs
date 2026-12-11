@@ -1,0 +1,5 @@
+{
+  "depart_labo.ligne": "From {ville} (your lab's city),",
+  "depart_labo.modifier": "you can change it",
+  "depart_labo.modifier_aria": "Change your starting point"
+}
