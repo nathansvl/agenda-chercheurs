@@ -257,17 +257,12 @@ details.question .qui-repond { margin: 8px 0 12px; }
 }
 /* Téléphone : tout se resserre ; « Pas pour moi » se réduit à sa croix (le nom reste lu par les lecteurs d'écran). */
 @media (max-width: 640px) {
-  .js .frise > .evt { grid-template-columns: 50px minmax(0, 1fr); column-gap: 18px; row-gap: 0; padding-block: 16px 24px; }
-  /* Panel UX : au téléphone, les puces passent à la ligne plutôt que de couper l'étiquette du sujet ; la colonne des dates
-     coupe ses mentions aux mots (« dans 6 semaines »). */
+  /* 11/12/2026 (retour de Nathan, choix M1, cadrage/mobile-colonnes) : plus de colonne de date de 50 px, qui coupait « LUN. /
+     DÉC », « 18:00 - / 19:15 », « dans 3 / jours ». La fiche n'a plus qu'une colonne ; la date est une ligne au-dessus du titre. */
+  .js .frise > .evt { grid-template-columns: minmax(0, 1fr); row-gap: 6px; padding-block: 16px 24px; }
+  /* Panel UX : au téléphone, les puces passent à la ligne plutôt que de couper l'étiquette du sujet. */
   .js .evt .puces { flex-wrap: wrap; }
-  .js .evt .quand .relatif, .js .evt .quand .fuseau-evt { white-space: normal; overflow-wrap: anywhere; }
-  .js .evt .quand .jour { margin-block-end: 4px; }
   .js .evt .avis { margin-block-start: 4px; }
-  .js .evt .quand { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-  .js .evt .quand .jour { font-size: var(--c-1); }
-  .js .evt .quand .sem, .js .evt .quand .heure { font-size: var(--c-4); white-space: normal; }
-  .js .evt .quand .heure { display: block; font-weight: 700; margin-block-start: 4px; }   /* l'heure reste à l'œil, sous la date */
   .js .evt .quoi h3.titre-evt, .js .evt.fort .quoi h3.titre-evt { font-size: var(--c-2); line-height: 1.2; }
   .js .evt .tete-evt .type-evt { font-size: var(--c-4); padding: 3px 6px; }
   .js .evt .avis button { min-height: 40px; font-size: var(--c-4); padding: 3px 8px; }
@@ -364,10 +359,6 @@ html:not(.js) .titre-deplier .plus { display: none; }
 .liens-evt .bouton-page svg.externe { inline-size: 14px; block-size: 14px; margin: 0; vertical-align: -2px; }
 /* P4-18 (passe 4, 02/12/2026) : à 390 px, « DATE LIMITE D'ENVOI » (icône et texte sur une ligne dans une colonne de 50 px)
    débordait sur le « + » du titre (« D'ENVO »). L'icône passe au-dessus et le libellé a sa propre ligne, coupé aux mots. */
-@media (max-width: 640px) {
-  .js .evt .quand .sem-limite { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-block-end: 4px; max-inline-size: 100%; overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
-  .js .evt .quand { min-inline-size: 0; }
-}
 /* P4-21 (passe 4, 02/12/2026) : le bouton « haut de page », fixé en bas à droite, recouvrait l'entrée .ics du menu « Ajouter à
    mon agenda ». Tant qu'un de ces menus est ouvert, il s'efface (il revient à la fermeture). */
 body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: none; }
@@ -422,11 +413,48 @@ body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: n
 @media (hover: none), (pointer: coarse) {
   .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .outils-evt { display: none; }
 }
-/* Téléphone : le titre prend toute la largeur ; « Détails » descend au bout de la ligne des faits (qui se coupe avant lui). */
+
+/* ---------- Téléphone : la date en tête, une ligne (11/12/2026, choix M1 de Nathan, cadrage/mobile-colonnes) ----------
+   « Lun. 14 déc., 18 h à 19 h 15 » en gras 14 px, puis « dans 3 jours » en gris. Chaque morceau (libellé, date, heure, fuseau,
+   date relative) reste d'un bloc et passe à la ligne entier, en pleine largeur, jamais coupé dans une colonne étroite.
+   Ordinateur et tablette (au-delà de 640 px) gardent la colonne de date ; les deux spans du téléphone y sont cachés. */
+.evt .quand .date-tel, .evt .quand .heure-tel { display: none; }
 @media (max-width: 640px) {
-  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .titre-evt { grid-column: 1 / -1; }
-  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .ligne-faits { grid-column: 1; }
-  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .tete-evt { grid-column: 2; grid-row: auto; order: 1; align-self: center; margin-block-start: 4px; }
+  /* Une phrase, pas une rangée de blocs : les morceaux sont en ligne, séparés par l'espace du HTML, et la ligne ne se coupe qu'entre eux. */
+  .js .frise > .evt > .quand { display: block; min-inline-size: 0; padding: 0; font: 700 .875rem/1.35 var(--sans); color: var(--encre); }
+  .js .frise > .evt > .quand > * { display: inline; white-space: nowrap; margin: 0; padding: 0; font: inherit; letter-spacing: normal; text-transform: none; }
+  .js .frise > .evt > .quand > .jour, .js .frise > .evt > .quand > .sem:not(.sem-limite):not(.en-cours), .js .frise > .evt > .quand > .heure { display: none; }
+  .js .frise > .evt > .quand > .date-tel, .js .frise > .evt > .quand > .heure-tel { display: inline; }
+  /* Appel : le sablier pend dans la marge de la ligne, la date garde un bord gauche net quand elle passe à la ligne. */
+  .js .frise > .evt > .quand:has(> .sem-limite) { position: relative; padding-inline-start: 22px; }
+  .js .frise > .evt > .quand > .sem-limite::after { content: ","; }
+  .js .frise > .evt > .quand > .sem-limite .ico { position: absolute; inset-inline-start: 0; inset-block-start: .2em; }
+  .js .frise > .evt > .quand > .date-tel:has(+ .heure-tel)::after { content: ","; }
+  .js .frise > .evt > .quand > .fuseau-evt, .js .frise > .evt > .quand > .relatif { display: inline; font-weight: 400; color: var(--gris); }
+  .js .frise > .evt > .quand > .relatif.urgent { color: var(--erreur); font-weight: 600; }
+  .js .frise > .evt > .quand > .pastille-nouveau { display: inline-block; padding: 1px 6px; font: 700 var(--c-4)/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+
+  /* Fiche repliée (disposition par défaut) : titre, puis la ligne « Conférence sur… », en pleine largeur ; la dernière ligne
+     porte le lieu à gauche et « Détails » à droite, centrés l'un sur l'autre. Les icônes du survol restent dans la fiche dépliée. */
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > * { flex: 1 1 100%; min-inline-size: 0; order: 4; }
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > :is(.titre-evt, .tard-aujourdhui, .ligne-dit, .trouve-dans) { order: 1; }
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > :is(.tard-aujourdhui, .ligne-dit, .trouve-dans) { margin-block-start: 6px; }
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .ligne-faits { order: 2; flex: 1 1 0; margin-block-start: 10px; }
+  /* « Détails » après le lieu (il vient avant dans le HTML) ; seul sur sa ligne s'il n'y a pas de lieu, il reste ferré à droite. */
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .quoi > .tete-evt { order: 3; flex: none; margin: 10px 0 0 auto; align-self: center; }
+  .js #resultats[data-disposition="confortable"] .evt:not(.deplie) .outils-evt { display: none; }
+
+  /* Planning : le jour est dans le titre de la rangée ; seule l'heure reste, sur sa ligne (« Journée » sans heure). */
+  .js #resultats[data-disposition="planning"] .frise > .evt > .quand > .date-tel { display: none; }
+  .js #resultats[data-disposition="planning"] .frise > .evt > .quand::before { font: inherit; color: var(--gris); }
+  .js #resultats[data-disposition="planning"] .frise > .evt > .quand > .heure { display: none; }
+  /* Compacte : la date seule (sans heure ni date relative, comme sur ordinateur), au-dessus du titre ; titre et « Détails » sur
+     une ligne. Seul un délai d'inscription urgent reste. */
+  .js #resultats[data-disposition="compacte"] .frise > .evt { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .js #resultats[data-disposition="compacte"] .frise > .evt > .quand > :is(.heure-tel, .fuseau-evt, .relatif:not(.urgent)) { display: none; }
+  .js #resultats[data-disposition="compacte"] .frise > .evt > .quand > .date-tel::after { content: none; }
+  .js #resultats[data-disposition="compacte"] .frise > .evt > .quand > .sem-limite { display: inline; overflow: visible; }
+  .js #resultats[data-disposition="compacte"] .frise > .evt > .quand > .relatif.urgent { display: inline; }
 }
-/* Repliée, le titre monte en tête de fiche : « EN COURS JUSQU'AU » ne déborde plus de la colonne de la date (50 px) sur lui. */
-@media (max-width: 640px) { .js .evt .quand .en-cours { overflow-wrap: anywhere; margin-block-end: 6px; } }
+

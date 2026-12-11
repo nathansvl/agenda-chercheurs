@@ -5,7 +5,7 @@ import { estRevue, nomPresent, normaliser, type Trie, aujourdhui, memeNom, langu
 import { dureeLisible, dureeTrajet, lieuLisible, prixCourt } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
 import { langueEvenement } from '../lib/nettoyage';
-import { jourMois, dateLongue, nomDiscipline } from '../i18n';
+import { jourMois, dateLongue, nomDiscipline, jourCourt, plageHoraire } from '../i18n';
 import { fuseauDe, lienHttp, versUtc, lieuAgenda, finParDefaut } from '../lib/agenda-ics';
 import { picto } from '../lib/pictos';
 import { villeLangue, lieuLangue, cleVilleEvt } from '../lib/villes';
@@ -45,6 +45,11 @@ const heureDuLieu = (() => {
   return m[3] ? `${f(m[1], m[2])} - ${f(m[3], m[4])}` : f(m[1], m[2]);
 })();
 const heure = appel ? '' : e.heure_debut ? (e.heure_fin && e.heure_fin !== e.heure_debut ? `${e.heure_debut} - ${e.heure_fin}` : e.heure_debut) : heureDuLieu;
+// Téléphone (11/12/2026, choix M1 de Nathan, cadrage/mobile-colonnes) : plus de colonne de date de 50 px ; une seule ligne au-dessus
+// du titre, « Lun. 14 déc., 18 h à 19 h 15 », heures au format du mail de la semaine (« 18 h » en français, « 18:00 » ailleurs).
+// Après « Date limite d'envoi » ou « En cours jusqu'au », la date garde sa minuscule (« En cours jusqu'au mer. 16 déc. »).
+const plageTel = appel ? '' : e.heure_debut ? plageHoraire(langue, e.heure_debut, e.heure_fin) : heureDuLieu ? plageHoraire(langue, ...(heureDuLieu.split(' - ') as [string, string?])) : '';
+const dateTel = jourCourt(langue, quand, anneeAffichee, !appel && !enCours);
 // F19 : lieu sans doublon (la ville est souvent déjà dans le lieu) et sans les accents perdus (lieux.ts, commun avec le mail, A32).
 // P4-22 (passe 4) : noms de villes dans la langue de l'interface (Londres, Lisbonne en anglais).
 const lieu = e.en_ligne ? t('agenda.en_ligne') : lieuLangue(lieuLisible(e.lieu, e.ville), langue, e.pays);
@@ -288,11 +293,14 @@ const ligneFaits = [
     {enCours && <span class="sem en-cours" aria-hidden="true">{t('fiche.en_cours_jusqua')}</span>}
     <span class="jour" aria-hidden="true">{jour}</span>
     <span class="sem" aria-hidden="true">{jourSem && <span class="sem-jour">{jourSem} </span>}{mois}{anneeAffichee && ` ${annee}`}</span>
+    {/* Téléphone : la date est une phrase ; ces espaces sont les seuls endroits où elle peut passer à la ligne (ignorés par la grille de l'ordinateur). */}
+    {' '}<span class="date-tel" aria-hidden="true">{dateTel}</span>
+    {' '}{plageTel && <span class="heure-tel" aria-hidden="true">{plageTel}</span>}
     {heure && <span class="heure" aria-hidden="true">{heure}</span>}
-    {heure && horsParis && <span class="fuseau-evt">{e.ville ? t('ux.heure_de', { ville: villeLangue(e.ville.split(',')[0].trim(), langue, e.pays) }) : t('ux.heure_locale')}</span>}
-    {relatif && <span class:list={['relatif', { urgent }]} title={urgent ? t('lot.inscription_titre') : undefined}>{relatif}</span>}
-    {relatif && urgent && <span class="relatif relatif-inscription urgent">{t('lot.inscription')}</span>}
-    {nouveau && <span class="pastille-nouveau">{t('lot.nouveau')}</span>}
+    {' '}{heure && horsParis && <span class="fuseau-evt">{e.ville ? t('ux.heure_de', { ville: villeLangue(e.ville.split(',')[0].trim(), langue, e.pays) }) : t('ux.heure_locale')}</span>}
+    {' '}{relatif && <span class:list={['relatif', { urgent }]} title={urgent ? t('lot.inscription_titre') : undefined}>{relatif}</span>}
+    {' '}{relatif && urgent && <span class="relatif relatif-inscription urgent">{t('lot.inscription')}</span>}
+    {' '}{nouveau && <span class="pastille-nouveau">{t('lot.nouveau')}</span>}
   </div>
   <div class="quoi">
     <div class="tete-evt">
