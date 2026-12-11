@@ -4,8 +4,12 @@
 // moment du choix : aucune lecture de la base au tri. Une saisie libre n'a que son libellé.
 // Règle : le laboratoire pondère, il ne remplace pas les sujets. Rien n'entre dans la liste par le seul laboratoire.
 import { normaliser, type Evenement } from './tri';
+import { chercherLieu } from './lieux';
 
-export type Labo = { libelle: string; id?: string; genre?: 'labo' | 'etab' | 'organisme'; sigle?: string; nom?: string; ville?: string; site?: string; tutelles?: string[] };
+/** lat, lon, commune (11/12/2026, départ par défaut) : centre de la commune de la structure, arrondi au kilomètre, trouvé
+ *  dans la Base adresse à partir de sa ville. C'est une donnée de la structure, jamais le départ choisi par la personne. */
+export type Labo = { libelle: string; id?: string; genre?: 'labo' | 'etab' | 'organisme'; sigle?: string; nom?: string; ville?: string; site?: string; tutelles?: string[];
+  lat?: number; lon?: number; commune?: string };
 export const LABOS_MAX = 3;
 
 /** Organismes nationaux : une tutelle CNRS ne rapproche pas tous les événements du CNRS. */
@@ -87,8 +91,35 @@ export function labosDe(v: unknown): Labo[] {
     ...(x.sigle ? { sigle: String(x.sigle).slice(0, 40) } : {}), ...(x.nom ? { nom: String(x.nom).slice(0, 200) } : {}),
     ...(x.ville ? { ville: String(x.ville).slice(0, 80) } : {}), ...(x.site ? { site: String(x.site).slice(0, 120) } : {}),
     ...(Array.isArray(x.tutelles) ? { tutelles: x.tutelles.slice(0, 6).map((t: unknown) => String(t).slice(0, 160)) } : {}),
+    ...(coordonnee(x.lat, 90) != null && coordonnee(x.lon, 180) != null && x.ville
+      ? { lat: coordonnee(x.lat, 90)!, lon: coordonnee(x.lon, 180)!, ...(x.commune ? { commune: String(x.commune).slice(0, 120) } : {}) } : {}),
   }));
 }
+const coordonnee = (v: unknown, max: number) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max ? Math.round(v * 100) / 100 : null;
+
+// ---------- Départ par défaut : la ville du laboratoire (11/12/2026, décision de Nathan) ----------
+// Mesuré le 10/12/2026 : un professeur de droit avait passé l'écran du trajet mais choisi son laboratoire (CMH, Malakoff).
+// Sans départ, son agenda et son mail n'avaient aucune limite de distance (Chișinău, Rome, Buenos Aires mêlés à Paris).
+// Quand la personne n'a choisi aucun départ, la commune de son premier laboratoire dont la ville est connue en tient lieu.
+// Ce départ n'est jamais écrit dans profils.depart_* : il est recalculé à chaque lecture (lireProfil), marqué
+// depart_origine = 'labo', et disparaît dès qu'un départ est choisi. Seules les coordonnées de la commune sont gardées,
+// dans la structure elle-même (profils.labos), pour ne pas interroger la Base adresse à chaque page.
+
+/** Premier laboratoire dont la ville est connue (plusieurs laboratoires : le premier). */
+export const laboDeDepart = (labos: Labo[] | null | undefined) => (labos ?? []).find(l => l.ville && l.ville.trim());
+
+/** Complète les coordonnées de la commune du laboratoire de départ (Base adresse, commune seule, délai borné). change :
+ *  quelque chose a été trouvé, à garder dans le profil. Une panne ou un délai dépassé laisse les labos tels quels. */
+export async function localiserLabo(labos: Labo[], delaiMs = 1500): Promise<{ labos: Labo[]; change: boolean }> {
+  const l = laboDeDepart(labos);
+  if (!l || l.lat != null) return { labos, change: false };
+  const pt = await chercherLieu(l.ville!, AbortSignal.timeout(delaiMs)).catch(() => null);
+  if (!pt) return { labos, change: false };
+  return { labos: labos.map(x => x === l ? { ...x, lat: pt.lat, lon: pt.lon, commune: pt.libelle } : x), change: true };
+}
+
+/** Nom court de la commune de départ tirée du laboratoire (« Malakoff »), ou null. */
+export const villeDuLabo = (l: Labo | undefined) => l ? (l.commune || l.ville || '').replace(/\s*\(.*\)$/, '').trim() || null : null;
 
 /** Libellé d'une structure du référentiel : « SIGLE, nom (ville) ». */
 export const libelleStructure = (s: { sigle?: string; nom: string; ville?: string }) =>

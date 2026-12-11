@@ -111,7 +111,8 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   (ctx.locals as any).t0 = t0;   // 07/12/2026 : repères de durée de /agenda (suiviInfo.l), mesure du démarrage à froid
   const chemin = ctx.url.pathname;
   // 08/12/2026 : travaux qu'une page remet à après son envoi complet (apresEnvoi, plus bas).
-  if (chemin === '/agenda') ctx.locals.apresEnvoi = [];
+  // 11/12/2026 : aussi le détail d'une fiche (index de la recherche préparé après l'envoi, voir api/fiche/[id].astro).
+  if (chemin === '/agenda' || chemin.startsWith('/api/fiche/')) ctx.locals.apresEnvoi = [];
   const suivre = chemin !== '/api/usage' && !chemin.startsWith('/api/o/');
   const route = (ctx as any).routePattern ?? chemin;
   const noterErreur = (e: unknown) => {

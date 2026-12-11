@@ -10,7 +10,7 @@ import VueCalendrier from '../components/VueCalendrier.astro';
 import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
-import { lireProfil, relancerTraductions } from '../lib/profil';
+import { lireProfil, relancerTraductions, garderLabosLocalises } from '../lib/profil';
 import { compterNoms } from '../lib/tri';
 import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, dansLeCalendrier, rubriquesListe, horsDAtteinte, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
@@ -118,6 +118,11 @@ const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeU
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }, donnees, infoTri), donnees, formatTri: f };
 });
 lap('tri');
+// 11/12/2026 : commune du laboratoire localisée à cette lecture (départ par défaut), gardée dans le profil après l'envoi.
+if (profil?.labos_a_garder) {
+  const garder = () => garderLabosLocalises(user.id, profil);
+  if (Astro.locals.apresEnvoi) Astro.locals.apresEnvoi.push(garder); else { try { waitUntil(garder()); } catch { /* hors Vercel */ } }
+}
 if (abandonnee()) return new Response(null, { status: 499 });
 if (!profil || !donnees) return renvoi('/bienvenue');
 // Encart « complète ton profil » (07/12/2026, EncartProfil.astro) : laboratoire, poste ou départ manquant, ni fermé ni
@@ -753,6 +758,9 @@ lap('fin');
       maintenant tous les filtres, avec les mots de la colonne, et « Tout afficher » les retire tous, sans recharger. */}
   {/* P9-13 et P8-13 (passes 8 et 9) : le type choisi n'apparaissait pas dans le bandeau (filtre instantané, bandeau resté à
       l'ancien état jusqu'à la synchro). Le navigateur le recompose aussitôt (public/avis.js, data-fa-liste). */}
+  {/* 11/12/2026 (décision de Nathan) : sans départ choisi, les trajets partent de la ville du laboratoire ; une ligne discrète
+      le dit, avec le lien vers le réglage du départ. */}
+  {profil.depart_origine === 'labo' && <p class="depart-labo" data-depart-labo>{t('depart_labo.ligne', { ville: departNom })}{' '}<a href="/reglages#trajet" aria-label={t('depart_labo.modifier_aria')}>{t('depart_labo.modifier')}</a></p>}
   <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre || sujetFiltre)}
     data-fa-autres={JSON.stringify([format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean))}>
     {t('agenda2.filtres_actifs', { liste: '{liste}' }).split('{liste}').map((x, i) => <>{i > 0 && <span data-fa-liste>{[sujetFiltre ? sujetFiltre.libelle : '', typeFiltre ? t('etiq.' + typeFiltre) : '', format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean).join(', ')}</span>}{x}</>)}
@@ -1257,6 +1265,9 @@ lap('fin');
     .installer-fermer { margin: 0; }
   }
   .filtres-actifs { margin-block: 8px; font-weight: 600; }
+  /* 11/12/2026 : départ tiré du laboratoire, une ligne discrète sous la barre de la liste. */
+  .depart-labo { margin-block: 4px 8px; font-size: var(--c-3); color: var(--gris); }
+  .depart-labo a { color: inherit; }
   /* P3-07 : la case des lointains est un vrai label (display flex dans le panneau) ; cachée, elle ne prend aucune place. */
   .choix-panneau label.bascule-loin[hidden] { display: none; }
   .filtre-type select { min-block-size: 44px; max-inline-size: 100%; }
