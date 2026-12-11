@@ -43,6 +43,9 @@ export type Entete = {
    *  jour chez la source, familles, enfants, moment, week-end]. Absent chez les chercheurs (et d'un instantané plus ancien du
    *  Var) : rien ne change pour eux. Le producteur et la date sont ceux que la Licence Ouverte Etalab demande d'afficher. */
   sorties?: LigneSortie[];
+  /** Suggestions de l'accueil du Var (11/12/2026, collecte/var-suggestions.ts, src/lib/var-suggestions.ts) : thèmes des
+   *  mêmes sorties, voisins par le sens, noms réels à l'affiche. Calculées hors ligne à chaque collecte du Var. */
+  suggestions?: import('./var-suggestions').Suggestions;
 };
 // Depuis le 09/12/2026, quatre champs facultatifs en fin de ligne (collecte/var-themes.ts) : thèmes fins, public
 // ('enfants' | 'tout' | 'adultes'), âges [min, max] si la source les donne, origine des thèmes ('r' règles, 's' sens, '').

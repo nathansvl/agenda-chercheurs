@@ -42,6 +42,7 @@
 // ici ce sont des mots courants qu'une taxonomie et un lexique couvrent. Correspondance simple et lisible.
 import { NOEUD, normaliser, sousDe, domainesDuType, chercherNoeuds } from './var-themes';
 import { codesDuTerme } from './var-lexique';
+import { LIBRES } from './var-jugements';
 
 export const POINTS = { passionTitre: 3, passionTheme: 3, passionTexte: 2, interetFin: 3, interetDomaine: 2, interetGenerique: 1, interetParent: 1, domaineType: 1, enfants: 1, voisin: 1,
   sansEnfants: -2, toutPetit: -1, autreMoment: -1 } as const;
@@ -54,7 +55,7 @@ export const POIDS_PERTINENCE = 20;
 export const TRAJET_INCONNU = 30;
 
 export type Personne = { interets: string[]; passions: string[]; enfants: boolean | null; ages?: string[]; moments?: string[]; trajetMax?: number };
-export type SortiePourScore = { titre: string; resume?: string; type?: string; themes: string[]; public?: string; ages?: [number | null, number | null] | null; trajet: number | null;
+export type SortiePourScore = { id?: string; titre: string; resume?: string; type?: string; themes: string[]; public?: string; ages?: [number | null, number | null] | null; trajet: number | null;
   heure?: string; prix?: string; gratuit?: boolean | null; moment?: string; jug?: Record<string, [string, string]> };
 export type Classe = 'pour' | 'voisin' | '';
 /** p : points ; cle : clé de tri ; pourquoi : raisons dites ; classe : « pour vous », voisin ou rien ; bas : rang du bas
@@ -126,7 +127,9 @@ export function scoreSortie(s: SortiePourScore, q: Personne): Score {
     const cle = 't:' + passion.toLowerCase();
     const r = motif(passion);
     const codes = themesDePassion(passion);
-    const juges = s.jug ? codes.map(c => s.jug![c]?.[0]).filter(Boolean) : [];
+    // Intérêt libre jugé par Opus (11/12/2026, src/lib/var-libres.ts) : son verdict passe avant les mots.
+    const libre = codes.length ? undefined : LIBRES.get(normaliser(passion).slice(0, 60).trim());
+    const juges = libre ? [libre.get(s.id ?? '')?.[0] ?? 'H'] : s.jug ? codes.map(c => s.jug![c]?.[0]).filter(Boolean) : [];
     let pts = 0, v: 'P' | 'V' | '' = '';
     if (r && r.test(titre)) { pts = POINTS.passionTitre; v = 'P'; }
     else if (juges.length) {
