@@ -251,45 +251,11 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
 @media (max-width: 640px) { #resultats[data-disposition="planning"] .evt .quand .heure { font-size: var(--c-3); } }
 
 
-/* ---------- K2 : encart des villes de la liste ---------- */
-.encart-villes { margin-block: 0 16px; border: 2px solid var(--encre); }
-.encart-villes > summary { display: flex; align-items: center; gap: 16px; min-block-size: 48px; padding: 0 16px; cursor: pointer; list-style: none; font: 700 var(--c-3)/1.2 var(--sans); }
-.encart-villes > summary::-webkit-details-marker { display: none; }
-.encart-villes > summary:hover { background: var(--filet); }
-.encart-villes > summary:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
-.encart-villes .encart-n { font-weight: 400; color: var(--gris); }
-@media (max-width: 640px) { .encart-villes .encart-v3, .encart-villes .encart-v-plus { display: none; } }
-.encart-villes .chevron-zero { margin-inline-start: auto; inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; }
-.encart-villes[open] .chevron-zero { transform: rotate(180deg); }
-.encart-corps { display: grid; gap: 12px; padding: 0 16px 16px; }
-.encart-carte { block-size: 240px; border: 1px solid var(--champ); }
-.encart-carte[hidden] { display: none; }
-.encart-carte .maplibregl-ctrl-group { border-radius: 0; }
-.encart-puces { display: flex; flex-wrap: wrap; gap: 8px; }
-.k-puce { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 0 12px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre);
-  font: 600 var(--c-3)/1.2 var(--sans); cursor: pointer; border-radius: 0; margin: 0; }
-.k-puce:hover { background: var(--filet); }
-.k-puce[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
-.k-puce[aria-pressed="true"] .k-n-texte { color: inherit; }
-.k-puce:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
-.k-n-texte { font-weight: 400; color: var(--gris); font-variant-numeric: tabular-nums; }
-.encart-sejours { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--c-3); }
-.encart-sejours li { display: flex; align-items: baseline; gap: 8px; }
-.encart-sejours .ico { inline-size: 14px; block-size: 14px; flex: none; translate: 0 2px; }
-.lien-ville { font: inherit; font-weight: 700; color: var(--encre); background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-block-size: 24px; }
-.k-ville { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre);
-  font: 700 var(--c-4)/1.1 var(--sans); cursor: pointer; white-space: nowrap; min-block-size: 30px; }
-.k-ville-n { display: inline-grid; place-items: center; min-inline-size: 22px; block-size: 22px; padding: 0 4px; background: var(--encre); color: var(--papier); }
-.k-ville.compacte { padding-inline-end: 3px; gap: 0; }
-.k-ville.compacte .k-ville-nom { display: none; }
-.k-ville.allumee { background: var(--surligneur); color: var(--sur-surligneur); z-index: 5 !important; }
-.k-ville.allumee.compacte .k-ville-nom { display: inline; }
-.k-ville.allumee.compacte { padding-inline-end: 8px; gap: 6px; }
+/* ---------- Lieux (11/12/2026) : filtre par ville du groupe « Lieux » de la colonne (ancien encart K2, retiré) ---------- */
 /* Filtre par ville : les fiches d'autres villes et les rubriques qui n'en gardent aucune s'effacent. */
 #resultats .evt.hors-ville { display: none; }
 #resultats.filtre-ville .mois:not(:has(.evt:not(.hors-ville):not([hidden]))) { display: none; }
 #resultats.filtre-ville h2.titre-bande[data-bande="cote"], #resultats.filtre-ville h2.titre-bande[data-bande="loin"] { display: none; }
-@media (max-width: 640px) { .encart-carte { block-size: 200px; } .encart-corps { padding: 0 12px 12px; } .encart-villes > summary { padding: 0 12px; } }
 
 /* ---------- États de survol des actions (retour de Nathan, 02/12/2026 : Enregistrer, Ajouter à mon calendrier et Masquer
    n'avaient aucun survol) ---------- */

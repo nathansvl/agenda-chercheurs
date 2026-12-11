@@ -121,6 +121,13 @@
       const v = t.querySelector('[data-pli-valeur]'), txt = a ? a.textContent.trim() : '';
       if (v && v.textContent !== txt) v.textContent = txt;
     }
+    // Lieux (11/12/2026) : repliée, la rubrique dit la ville choisie, comme les types.
+    const l = panneau.querySelector('#pli-lieux');
+    if (l) {
+      const a = l.querySelector('.lieux-agenda a[aria-current="true"]:not([data-filtre-ville=""]) .lib');
+      const v = l.querySelector('[data-pli-valeur]'), txt = a ? a.textContent.trim() : '';
+      if (v && v.textContent !== txt) v.textContent = txt;
+    }
   }
   document.addEventListener('change', resumes);
 
@@ -128,7 +135,8 @@
   // Tables refaites à la demande : sujets par clé, types par clé, jours du mois, choix de format.
   let tables = null, joursCal = null;
   function lire() {
-    tables = { sujets: new Map(), types: new Map(), formats: new Map() };
+    tables = { sujets: new Map(), types: new Map(), villes: new Map(), formats: new Map() };
+    for (const a of panneau.querySelectorAll('.lieux-agenda a[data-filtre-ville]')) if (a.dataset.filtreVille) tables.villes.set(a.dataset.filtreVille, a);
     for (const a of panneau.querySelectorAll('.sujets-agenda a[data-cle]')) if (a.dataset.cle) tables.sujets.set(a.dataset.cle, a);
     for (const a of panneau.querySelectorAll('.types-agenda a[data-type-cle]')) if (a.getAttribute('data-type-cle')) tables.types.set(a.getAttribute('data-type-cle'), a);
     for (const l of panneau.querySelectorAll('[data-format-choix]')) tables.formats.set(l.dataset.formatChoix, l);
@@ -172,6 +180,10 @@
     const lies = new Set();
     for (const c of (evt.dataset.interets || '').split('|')) { const a = c && tables.sujets.get(c); if (a) lies.add(a); }
     const ty = evt.dataset.type && tables.types.get(evt.dataset.type); if (ty) lies.add(visible(ty));
+    // La ville de la fiche (groupe Lieux) ; rangée derrière « + N autres », c'est ce bouton qui s'allume.
+    // Seulement pour une fiche de la liste principale, la seule que le filtre par ville garde.
+    const vi = evt.dataset.ville && !evt.closest('.section-voisins, .section-coeur, .section-loin, [data-section-echeances]') && tables.villes.get(evt.dataset.ville);
+    if (vi) { const cachee = vi.closest('li[hidden]'); const plusB = cachee && panneau.querySelector('[data-lieux-plus]'); const x = cachee ? plusB : vi; if (x) lies.add(visible(x)); }
     const j = evt.dataset.jour && joursCal.get(evt.dataset.jour); if (j && !col.hidden) lies.add(j);
     const fm = evt.dataset.format;
     if (fm === 'visio' || fm === 'les_deux') { const l = tables.formats.get('visio'); if (l) lies.add(visible(l)); }

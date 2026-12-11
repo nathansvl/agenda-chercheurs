@@ -3,8 +3,6 @@
  "fiche.suivre_court": "Folgen",
  "ux.heure_de": "Ortszeit {ville}",
  "ux.heure_locale": "Ortszeit",
- "ux.villes_autres_1": "und 1 weitere",
- "ux.villes_autres_n": "und {n} weitere",
  "ux.recherche_1": "Suche läuft für 1 deiner Themen: Ergebnisse binnen 24 Std.",
  "ux.recherche_n": "Suche läuft für {n} deiner Themen: Ergebnisse binnen 24 Std.",
  "ux.enregistres_0": "Gemerkt",
