@@ -49,8 +49,9 @@ if (!user) return renvoi('/');
 // 30/11/2026 (choix de Nathan) : « Loin mais pour toi » n'est plus une vue mais une bascule (loin=1) qui ajoute les
 // événements au-delà du trajet à la liste et au calendrier ; l'ancienne adresse vue=loin y mène encore.
 const vueParam = Astro.url.searchParams.get('vue') ?? '';
-// K2 (02/12/2026, choix de Nathan) : plus d'onglet Carte ; l'ancienne adresse mène à la liste, encart des villes ouvert.
-if (vueParam === 'carte') { const u = new URL(Astro.url); u.searchParams.delete('vue'); u.searchParams.delete('mois'); u.searchParams.set('carte', '1'); return renvoi(u.pathname + u.search); }
+// K2 (02/12/2026, choix de Nathan) : plus d'onglet Carte ; l'ancienne adresse mène à la liste. 11/12/2026 : l'encart des
+// villes est retiré (groupe « Lieux » de la colonne), les anciennes adresses vue=carte et carte=1 mènent à la liste simple.
+if (vueParam === 'carte' || Astro.url.searchParams.has('carte')) { const u = new URL(Astro.url); if (vueParam === 'carte') { u.searchParams.delete('vue'); u.searchParams.delete('mois'); } u.searchParams.delete('carte'); return renvoi(u.pathname + u.search); }
 const vue = ['liste', 'calendrier'].includes(vueParam) ? vueParam : 'liste';
 // P4-14 (passe 4, 02/12/2026) : la vue Masqués est exclusive. Combinée à une recherche, elle affichait « Tu vois seulement tes
 // événements masqués » au-dessus d'un résultat non masqué : une recherche en sort (le lien Masqués efface la recherche).
@@ -262,44 +263,30 @@ const proches = base.filter(e => e.zone === 'proche');
 // événements pertinents ; les voisins ont leur rubrique, « Sujets voisins », tout en bas, par date.
 const { choixCoeur, semaine, suivies, principaux, coeur, echeances, ailleurs, sansLieu, labo: laboL, choixCote, voisins: voisinsL, autres } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP, ordre);
 const avecChoix = base.some(e => e.choix);
-// K2 (02/12/2026, choix de Nathan) : encart repliable en haut de la liste. Seulement les villes de la liste principale
-// (« Au cœur de tes sujets ») dans le trajet réglé ; un bouton par ville filtre la liste (second clic : tout) ; une ligne
-// « séjour » seulement quand plusieurs événements de la liste tombent dans la même ville la même semaine (idée K3).
-const principaleK2 = [...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...sansLieu].filter(e => !horsSujet(e));
-const placeK2 = (e: Trie) => e.lat != null && e.lon != null && !e.en_ligne;
-const minK2 = (e: Trie) => e.minutesMax ?? e.minutes;
-const aPorteeK2 = (e: Trie) => placeK2(e) && minK2(e) != null && minK2(e)! <= profil.temps_max_min;
-type VilleK2 = { cle: string; nom: string; lat: number; lon: number; minutes: number | null; evts: Trie[] };
-const villesK2: VilleK2[] = (() => {
-  const m = new Map<string, VilleK2>();
-  for (const e of principaleK2.filter(aPorteeK2)) {
+// Lieux (11/12/2026, décision de Nathan) : l'encart « Où ont lieu tes événements » (K2) quittait le haut de la liste, peu
+// servi (ouvert 2 fois par 1 inscrit sur 6, aucun filtre par ville) ; ses villes deviennent un groupe « Lieux » de la
+// colonne, construit comme « Types ». Seulement les villes de la liste principale (« Au cœur de tes sujets ») dans le
+// trajet réglé. Comme pour les types (P4-20) : la liste et son ordre viennent de toute la liste principale (rien ne se
+// recompose sous le curseur), le nombre suit le sujet et le type choisis, et une ville à 0 reste à sa place, grisée.
+// Le filtre lui-même se fait dans le navigateur (public/interactions.js, data-filtre-ville) et se combine au type.
+const principaleLieux = [...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...sansLieu];
+const minLieu = (e: Trie) => e.minutesMax ?? e.minutes;
+const aPorteeLieu = (e: Trie) => e.lat != null && e.lon != null && !e.en_ligne && minLieu(e) != null && minLieu(e)! <= profil.temps_max_min;
+type Lieu = { cle: string; nom: string; minutes: number | null; tous: Set<string>; vus: Set<string> };
+const villesLieux: Lieu[] = (() => {
+  const m = new Map<string, Lieu>();
+  for (const e of principaleLieux.filter(aPorteeLieu)) {
     const cle = cleVilleEvt(e);
     if (!cle) continue;
-    const x = m.get(cle) ?? { cle, nom: (e.ville || e.lieu.split(',')[0]).trim(), lat: e.lat!, lon: e.lon!, minutes: minK2(e), evts: [] };
-    if (!x.evts.some(y => y.id === e.id)) x.evts.push(e);
+    const x = m.get(cle) ?? { cle, nom: (e.ville || e.lieu.split(',')[0]).trim(), minutes: minLieu(e), tous: new Set<string>(), vus: new Set<string>() };
+    x.tous.add(e.id); if (!horsSujet(e)) x.vus.add(e.id);
     m.set(cle, x);
   }
-  for (const x of m.values()) x.evts.sort((a, b) => a.prochaine.localeCompare(b.prochaine));
-  return [...m.values()].sort((a, b) => b.evts.length - a.evts.length || (a.minutes ?? 1e9) - (b.minutes ?? 1e9));
+  return [...m.values()].sort((a, b) => b.tous.size - a.tous.size || (a.minutes ?? 1e9) - (b.minutes ?? 1e9) || a.nom.localeCompare(b.nom));
 })();
-const sejoursK2 = (() => {
-  const res: { ville: VilleK2; n: number; du: string; au: string }[] = [];
-  for (const x of villesK2) {
-    if (x.minutes != null && x.minutes < 45) continue;   // sa propre ville n'est pas un déplacement
-    const evs = x.evts.filter(e => e.type !== 'appel' && e.type !== 'financement');
-    // Même semaine du calendrier (lundi au dimanche), pas sept jours glissants.
-    const lundi = (iso: string) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
-    const parSemaine = new Map<string, Trie[]>();
-    for (const e of evs) parSemaine.set(lundi(e.prochaine), [...(parSemaine.get(lundi(e.prochaine)) ?? []), e]);
-    for (const l of parSemaine.values()) if (l.length > 1) res.push({ ville: x, n: l.length, du: l[0].prochaine, au: l[l.length - 1].prochaine });
-  }
-  return res.sort((a, b) => a.du.localeCompare(b.du)).slice(0, 4);
-})();
-const jourCourt = (iso: string) => new Intl.DateTimeFormat(langue, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z'));
-// « du 7 au 11 décembre » dans un même mois, « du 30 novembre au 2 décembre » sinon.
-const periodeK2 = (s: { du: string; au: string }) => s.du === s.au ? t('lot.k2_le', { jour: jourCourt(s.du) })
-  : t('lot.k2_du_au', { du: s.du.slice(0, 7) === s.au.slice(0, 7) ? String(Number(s.du.slice(8, 10))) : jourCourt(s.du), au: jourCourt(s.au) });
-const encartOuvert = Astro.url.searchParams.get('carte') === '1';
+// Au-delà de 6 villes, les autres attendent derrière « + N autres » (même seuil que les intérêts du Var).
+const LIEUX_VISIBLES = 6;
+const avecLieux = vue === 'liste' && !q && !avecEnregistres && !avecEcartes && villesLieux.length > 1;
 // Tri A2 (02/12/2026, choix de Nathan) : deux bandes visibles, « Au cœur de tes sujets » puis « À côté de tes sujets »,
 // jamais repliées (la rubrique des voisins se repliait au-delà de 5 fiches : P6-01, les événements centraux y disparaissaient).
 // Les choix du classement par Opus ouvrent chaque bande, avec leur ligne « pourquoi pour toi ».
@@ -890,22 +877,6 @@ lap('fin');
       {mentionClassement && <script is:inline src="/classement.js" defer></script>}
       {/* P7-03 (passe 7) : l'accès aux lointains disparaissait après le classement (compteur à 0, case cachée) ; il reste en
           tête de liste, même à 0. P7-04 : l'ordre de la liste se choisit (par date par défaut, par intérêt). */}
-      {/* K2 : encart repliable des villes de la liste (public/interactions.js, carte chargée à la première ouverture). */}
-      {villesK2.length > 0 && (
-        <details class="encart-villes" data-encart-villes open={encartOuvert || undefined}>
-          <summary><span class="encart-titre">{t('lot.k2_titre')}</span> <span class="encart-n" data-maj="encart-n">{/* L4 (panel UX) : les trois villes les plus fournies, au lieu de leur nombre (deux au téléphone). */}
-            {villesK2.slice(0, 3).map((x, i) => <span class={`encart-v encart-v${i + 1}`}>{i > 0 && ', '}{x.nom} {x.evts.length}</span>)}
-            {villesK2.length > 3 && <span class="encart-v-plus">{' '}{t(villesK2.length - 3 === 1 ? 'ux.villes_autres_1' : 'ux.villes_autres_n', { n: villesK2.length - 3 })}</span>}</span><Fragment set:html={picto('deplier', 'chevron-zero')} /></summary>
-          <div class="encart-corps" data-maj="encart-villes" data-villes={JSON.stringify(villesK2.map(x => ({ cle: x.cle, nom: x.nom, lat: x.lat, lon: x.lon, n: x.evts.length })))}
-            data-depart={profil.depart_lon != null && profil.depart_lat != null ? JSON.stringify([profil.depart_lon, profil.depart_lat]) : ''}>
-            <div class="encart-carte" data-encart-carte role="region" aria-label={t('lot.k2_carte')}></div>
-            <div class="encart-puces" role="group" aria-label={t('lot.k2_filtrer')}>
-              {villesK2.map(x => <button type="button" class="k-puce" data-filtre-ville={x.cle} data-nom={x.nom} aria-pressed="false">{x.nom} <span class="k-n-texte">{x.evts.length}</span></button>)}
-            </div>
-            {sejoursK2.length > 0 && <ul class="encart-sejours" role="list">{sejoursK2.map(s => <li><Fragment set:html={picto('trajet')} /><span>{t('lot.k2_sejour', { n: s.n, periode: periodeK2(s) })} <button type="button" class="lien-ville" data-filtre-ville={s.ville.cle} data-nom={s.ville.nom}>{s.ville.nom}</button></span></li>)}</ul>}
-          </div>
-        </details>
-      )}
       <div class="tete-liste">
         {/* P8-05 (passe 8, 02/12/2026) : trois façons de voir les lointains (section, case, lien « vue » ponctuel) qui se
             contredisaient (décocher la case ne changeait rien après le lien ; « aucun au-delà de 3 h » au-dessus d'une section à
@@ -1149,6 +1120,21 @@ lap('fin');
         </ul>
       </details>
     )}
+    {/* Lieux (11/12/2026, décision de Nathan) : les villes de l'ancien encart K2, construites comme les types. Toujours rendu
+        (caché hors de la liste ou avec moins de deux villes) pour que la synchro le fasse revenir. Un clic filtre la liste
+        sur place (public/interactions.js : data-filtre-ville, aria-current comme les types), un second clic ou « Tous les
+        lieux » l'enlève. Le lien mène à la liste : sans JavaScript, il ne fait rien de faux. */}
+    <details class="panneau-groupe pli" id="pli-lieux" open data-maj="groupe-lieux" hidden={!avecLieux}>
+      <summary class="panneau-titre-groupe" id="g-lieux"><span class="avec-picto"><Fragment set:html={picto('trajet')} />{t('lieux.g_lieux')}</span><span class="pli-valeur" data-pli-valeur></span></summary>
+      <ul class="filtres-liste lieux-agenda" role="list" data-maj="lieux-agenda">
+        <li><a href="#resultats" role="button" data-filtre-ville="" aria-current="true"><span class="lib"><span>{t('lieux.tous')}</span></span></a></li>
+        {villesLieux.map((x, i) => <li hidden={i >= LIEUX_VISIBLES || undefined} data-lieu-plus={i >= LIEUX_VISIBLES ? '' : undefined}><a href="#resultats" role="button" data-filtre-ville={x.cle} data-nom={x.nom}
+          class={x.vus.size === 0 ? 'sans-resultat' : undefined} aria-disabled={x.vus.size === 0 ? 'true' : undefined}><span class="lib"><span>{x.nom}</span></span> <span class="nb-sujet">{x.vus.size}</span></a></li>)}
+        {villesLieux.length > LIEUX_VISIBLES && <li class="ligne-ajouter"><button type="button" class="lieux-plus" data-lieux-plus aria-expanded="false"
+          data-t-plus={t(villesLieux.length - LIEUX_VISIBLES === 1 ? 'lieux.plus_1' : 'lieux.plus_n', { n: villesLieux.length - LIEUX_VISIBLES })} data-t-moins={t('lieux.moins')}>
+          <span>{t(villesLieux.length - LIEUX_VISIBLES === 1 ? 'lieux.plus_1' : 'lieux.plus_n', { n: villesLieux.length - LIEUX_VISIBLES })}</span></button></li>}
+      </ul>
+    </details>
     {/* Une seule colonne (01/12/2026, retour de Nathan : « 2 sidebar c'est assez oppressant ») : le mois quitte la colonne
         de droite et vient ici, en petit, rempli par public/colonne.js (liste seulement) ; les appels à préparer restent dans
         leur rubrique de la liste. */}

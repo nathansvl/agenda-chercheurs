@@ -3,8 +3,6 @@
  "fiche.suivre_court": "Suivre",
  "ux.heure_de": "{ville}, heure locale",
  "ux.heure_locale": "heure locale",
- "ux.villes_autres_1": "et 1 autre",
- "ux.villes_autres_n": "et {n} autres",
  "ux.recherche_1": "Recherche en cours pour 1 de tes sujets : résultats sous 24 h.",
  "ux.recherche_n": "Recherche en cours pour {n} de tes sujets : résultats sous 24 h.",
  "ux.enregistres_0": "Enregistrés",

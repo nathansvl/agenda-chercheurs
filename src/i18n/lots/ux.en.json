@@ -3,8 +3,6 @@
  "fiche.suivre_court": "Follow",
  "ux.heure_de": "{ville} local time",
  "ux.heure_locale": "local time",
- "ux.villes_autres_1": "and 1 more",
- "ux.villes_autres_n": "and {n} more",
  "ux.recherche_1": "Searching for 1 of your topics: results within 24 h.",
  "ux.recherche_n": "Searching for {n} of your topics: results within 24 h.",
  "ux.enregistres_0": "Saved",

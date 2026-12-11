@@ -776,6 +776,8 @@
       const avant = actif('.types-agenda', 'data-type-cle'), apres = a.getAttribute('data-type-cle');
       const n = Math.max(0, (badge.hidden ? 0 : Number(badge.textContent || 0)) - (avant ? 1 : 0) + (apres ? 1 : 0));
       badge.textContent = String(n); badge.hidden = n === 0;
+      // Lieux (11/12/2026) : la ville choisie (interactions.js) reste comptée dans le nombre ainsi recalculé.
+      if (badge.dataset.ville === '1') badge.dataset.villeVu = String(n);
     }
     const memes = estType ? document.querySelectorAll('.types-agenda a[data-type-cle]') : document.querySelectorAll('.sujets-agenda a[data-cle], .sujets-rangee a[data-cle]');
     const val0 = estType ? a.getAttribute('data-type-cle') : cle;
