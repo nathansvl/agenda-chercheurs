@@ -88,6 +88,30 @@ export function jourMois(l: Langue, iso: string) {
     mois: new Intl.DateTimeFormat(locale(l), { month: 'short' }).format(d).replace('.', ''),
   };
 }
+/** « 14 h », « 14 h 30 » en français ; « 14:30 » ailleurs (règle du mail de la semaine, reprise par la fiche au téléphone). */
+export function heureCourte(l: Langue, h?: string | null) {
+  const m = (h ?? '').match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return '';
+  if (l !== 'fr') return `${m[1].padStart(2, '0')}:${m[2]}`;
+  return `${Number(m[1])} h${m[2] === '00' ? '' : ' ' + m[2]}`;
+}
+/** Plage horaire : « 18 h à 19 h 15 » en français, « 18:00–19:15 » ailleurs ; l'heure seule si la fin manque ou vaut le début. */
+export function plageHoraire(l: Langue, debut?: string | null, fin?: string | null) {
+  const d = heureCourte(l, debut), f = heureCourte(l, fin);
+  if (!d) return '';
+  if (!f || f === d) return d;
+  return l === 'fr' ? `${d} à ${f}` : `${d}–${f}`;
+}
+/** « Lun. 14 déc. », « Mon 14 Dec » ; l'année si elle n'est pas celle d'aujourd'hui ; minuscule initiale si la date suit un libellé. */
+export function jourCourt(l: Langue, iso: string, avecAnnee: boolean, capitale = true) {
+  let s = '';
+  try { s = new Intl.DateTimeFormat(locale(l), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC', ...(avecAnnee ? { year: 'numeric' } : {}) }).format(new Date(iso + 'T12:00:00Z')); }
+  catch { return iso; }
+  // La ponctuation est celle de chaque langue, donnée par Intl (« Mo., 14. Dez. » en allemand).
+  // En français, le premier du mois s'écrit « 1er » (« lun. 1er mars »).
+  if (l === 'fr') s = s.replace(/(^|\s)1(?=\s)/, (_, a) => a + '1er');
+  return capitale ? majuscule(l, s) : s;
+}
 /** Titre d'un mois (« Décembre 2026 », « Diciembre de 2026 »), avec sa majuscule dans toutes les langues (A47). */
 export function nomMois(l: Langue, mois: string) {
   return majuscule(l, new Intl.DateTimeFormat(locale(l), { month: 'long', year: 'numeric' }).format(new Date(mois + '-15T12:00:00')));

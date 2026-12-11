@@ -46,6 +46,11 @@
 .deplier-evt:hover, .deplier-evt[aria-expanded="true"] { background: var(--encre); color: var(--papier); }
 .deplier-evt:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
 .deplier-libelles { display: inline-grid; }
+/* 11/12/2026 (retour de Nathan : le chevron mal aligné sur « Détails ») : le picto de 16 px est un bloc centré par le bouton
+   (align-items: center), sans vertical-align. Le centre des capitales tombe 1 px au-dessus du centre de la boîte : le tracé est
+   remonté d'autant (pictos.ts) et « Replier » le fait tourner autour de son propre centre (y = 7,25), sinon le « ^ » redescend de
+   2 px. Mesuré entre le centre des capitales et celui du chevron : 1 px avant au repos, 4 px au survol ; 0 à 0,25 px après. */
+.deplier-evt .chevron-evt { flex: none; display: block; transform-box: border-box; transform-origin: 8px 7.25px; }
 .deplier-libelles > span { grid-area: 1 / 1; }
 .deplier-evt[aria-expanded="true"] .d-ferme, .deplier-evt[aria-expanded="false"] .d-ouvert { visibility: hidden; }
 .deplier-evt .chevron-evt { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: square; }
@@ -66,12 +71,12 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
      chaque fiche traversée par la souris (test_survol, images de 33 ms au balayage). */
   .deplier-evt[aria-expanded] .chevron-evt { transition: transform 220ms cubic-bezier(.3,0,.2,1); }
 }
-/* Le chevron s'affirme quand la souris est sur la fiche. La classe « affirme » est posée par public/interactions.js sur le
+/* 11/12/2026 : le chevron ne descend plus de 3 px quand la souris est sur la fiche (il sortait de l'axe du texte au moment même où
+   l'on visait le bouton) ; il reste immobile, le trait des pictos étant fixé à 1,5 px (jeu J1, global.css). La classe « affirme » est posée par public/interactions.js sur le
    seul bouton et le seul groupe d'icônes, au lieu d'un « .evt:hover » qui faisait recalculer toute la fiche à chaque
    passage de la souris (test_survol : 7 à 8 images lentes par balayage contre 2 à 4 avant le lot). */
 /* Seulement un déplacement (transform, sur son propre calque) : aucun pixel de la fiche n'est repeint. */
 .deplier-evt .chevron-evt { will-change: transform; }
-.deplier-evt.affirme:not([aria-expanded="true"]) .chevron-evt { transform: translateY(3px); }
 /* Le titre n'est plus un bouton : plus de « + » encadré (span.plus retiré). */
 .evt .titre-evt .titre-texte { color: var(--encre); }
 
@@ -137,6 +142,7 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 .sujets-zero > summary:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
 .sujets-zero .chevron-zero { inline-size: 14px; block-size: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; }
 .sujets-zero[open] .chevron-zero { transform: rotate(180deg); }
+.sujets-zero .chevron-zero { flex: none; transform-box: border-box; transform-origin: 50% 45.3125%; }  /* 11/12/2026 : tourne autour du centre de son tracé (y = 7,25 sur 16), comme « Détails » */
 .bulle-zero { margin: 4px 8px 8px; padding: 8px 10px; background: color-mix(in srgb, var(--filet) 45%, var(--papier)); font: 400 var(--c-4)/1.4 var(--sans); color: var(--encre); max-inline-size: 36ch; }
 .bulle-zero a { font-weight: 600; }
 .liste-zero a { min-block-size: 26px; font-size: var(--c-3); font-weight: 500; }

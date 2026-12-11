@@ -30,7 +30,9 @@ export const PICTOS = {
   fermer: '<path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>',
   menu: '<path d="M2 4h12M2 8h12M2 12h12"/>',
   haut: '<path d="M8 13.75V2.75M3 7.75l5-5 5 5"/>',
-  deplier: '<path d="M3.5 6 8 10.5 12.5 6"/>',
+  // 11/12/2026 : tracé remonté de 1 pour tomber sur le centre des capitales du libellé voisin (« Détails ») ; centre du tracé à
+  // y = 7,25, centre de rotation de « Replier » (interactions.css).
+  deplier: '<path d="M3.5 5 8 9.5 12.5 5"/>',
   // Lot des micro-interactions (02/12/2026) : retours « Plus comme ça » et « Pas pour moi », lien à copier, dispositions.
   plus_comme: '<path d="M1.75 7.25h3v7h-3zM4.75 7.75 7.5 1.75h.75a1.5 1.5 0 0 1 1.5 1.75l-.5 2.75h4.5l-1.5 8h-7.5"/>',
   pas_pour_moi: '<path d="M14.25 8.75h-3v-7h3zM11.25 8.25 8.5 14.25h-.75a1.5 1.5 0 0 1-1.5-1.75l.5-2.75h-4.5l1.5-8h7.5"/>',
