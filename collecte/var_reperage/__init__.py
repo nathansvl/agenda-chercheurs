@@ -22,10 +22,11 @@ src/lib/var-themes.ts) la range : randonnée, astronomie, visite guidée, vin, s
 """
 import time
 
-from . import avt, randodate, vins
+from . import antares, avt, randodate, vins
 
 SOURCES = [
     ('randodate', randodate.collecter),
+    ('antares', antares.collecter),
     ('avt', avt.collecter),
     ('vins', vins.collecter),  # la plus longue (une fiche par sortie) en dernier
 ]
