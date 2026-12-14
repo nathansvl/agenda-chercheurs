@@ -23,6 +23,7 @@ SOURCES = [
     ('C28', 'chercheurs', 'c28_avignon_recherche'),   # festival de juillet
     ('C06', 'chercheurs', 'c06_pariscience'),        # octobre ; site piraté : ia=False, règles seules
     ('C07', 'chercheurs', 'c07_cinema_du_reel'),     # mars
+    ('C45', 'chercheurs', 'c45_openagenda'),         # agendas publics nationaux, Licence Ouverte, 300 au plus
     ('C04', 'chercheurs', 'c04_forum_images'),       # jusqu'à 150 fiches
     ('C10', 'chercheurs', 'c10_mois_du_doc'),        # novembre ; jusqu'à 150 fiches
     ('C37', 'var', 'c37_olbia'),

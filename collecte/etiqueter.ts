@@ -32,6 +32,7 @@ const tout = process.argv.includes('--tout');
 // Les plus récents d'abord : un événement resté bloqué ne passe plus devant les nouveaux.
 const evts = (await c.query(`select id, titre, resume, themes, disciplines from evenements
   where ${tout ? 'true' : `etiquete_le is null and etiquetage_essais < ${MAX_ESSAIS}`} and coalesce(date_limite, date_fin, date_debut) >= current_date
+    and oeuvre is null   -- 062 : films, expositions et spectacles sont jugés par œuvre (juger.ts), jamais étiquetés un par un
   order by ajoute_le desc limit 400`)).rows;   // garde-fou de coût : 400 au plus par passage
 let n = 0, depense = 0, arret = false, panne = '';
 for (let i = 0; i < evts.length; i += 15) {
