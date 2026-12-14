@@ -1,0 +1,10 @@
+{
+ "annonce.par_liste": "Announced on the {nom} mailing list.",
+ "annonce.par_site": "Announced on {nom}, for members only.",
+ "annonce.inscrire": "Join the {nom} list",
+ "annonce.creer_compte": "Create an account on {nom}",
+ "annonce.mail_liste": "Announced on the {nom} list",
+ "annonce.mail_site": "Announced on {nom}",
+ "annonce.mail_inscrire": "join",
+ "annonce.mail_compte": "create an account"
+}

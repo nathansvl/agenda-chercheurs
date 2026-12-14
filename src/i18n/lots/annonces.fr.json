@@ -1,0 +1,10 @@
+{
+ "annonce.par_liste": "Annoncé sur la liste de diffusion {nom}.",
+ "annonce.par_site": "Annoncé sur {nom}, réservé à ses membres.",
+ "annonce.inscrire": "S'inscrire à la liste {nom}",
+ "annonce.creer_compte": "Créer un compte sur {nom}",
+ "annonce.mail_liste": "Annoncé sur la liste {nom}",
+ "annonce.mail_site": "Annoncé sur {nom}",
+ "annonce.mail_inscrire": "s'inscrire",
+ "annonce.mail_compte": "créer un compte"
+}

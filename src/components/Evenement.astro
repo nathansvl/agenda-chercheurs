@@ -63,6 +63,12 @@ const lien = lienHttp(e.lien);
 // Le bouton dit alors ce qu'il ouvre.
 const lienVisio = !!lien && /(bigbluebutton|\/b\/[a-z0-9]{3}-[a-z0-9]{3}-|zoom\.us\/(j|my|w)\/|meet\.google\.com\/|teams\.(microsoft|live)\.com\/(l\/meetup-join|meet)|webex\.com\/(meet|join|.*\/j\.php)|meet\.jit\.si\/|visio\.|rendez-vous\.renater\.fr\/)/i.test(lien);
 const texteLien = t(lienVisio ? 'agenda.source_visio' : 'agenda.source');
+// 14/12/2026 (défaut signalé par une utilisatrice, migration 063) : un événement annoncé par une source fermée (liste de
+// diffusion, site réservé aux membres) n'a jamais pour lien une page fermée. La fiche dit d'où vient l'annonce et propose,
+// en bouton secondaire, de s'inscrire à la liste (ou de créer un compte) ; le lien public de l'événement reste le bouton principal.
+const annonce = e.annonce_par ? { nom: e.annonce_par, compte: e.annonce_genre === 'compte', url: lienHttp(e.annonce_inscription ?? '') } : null;
+// Partager sans lien public : l'adresse de la fiche sur le site, jamais rien de mort.
+const lienPartage = lien || `${Astro.url.origin}/agenda?e=${encodeURIComponent(e.id)}#e-${encodeURIComponent(e.id)}`;
 // Actions d'une fiche (30/11/2026, retour de Nathan : « J'y vais » n'apporte rien) : un signet pour enregistrer, comme sur
 // Instagram, l'ajout à son propre agenda, et l'œil fermé pour masquer. Un ancien « J'y vais » compte comme enregistré.
 const enregistre = e.avis === 'interesse' || e.avis === 'jyvais';
@@ -514,10 +520,12 @@ const attrsLi = {
       <button type="submit" name="valeur" value="pas_pour_moi" class="pas_pour_moi" data-masque={ecarte ? '1' : undefined} data-confirmer={t('p8.masquer_enregistre')} data-non={t('fiche.masquer')} data-oui={t('fiche.remettre')} data-titre-non={t('fiche.masquer_titre')} data-titre-oui="" title={ecarte ? undefined : t('fiche.masquer_titre')}><Fragment set:html={picto('masquer') + picto('afficher')} /><span class="libelle-avis">{ecarte ? t('fiche.remettre') : t('fiche.masquer')}</span></button>
     </form>
     <div class="volet" id={vid('liens')}>{!leger && <>
+    {annonce && !lien && <p class="annonce-evt">{t(annonce.compte ? 'annonce.par_site' : 'annonce.par_liste', { nom: annonce.nom })}</p>}
     <p class="liens-evt">
       {lien && <a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{texteLien}<Fragment set:html={picto('externe', 'externe')} /></a>}
+      {annonce?.url && <a class="bouton-inscription" href={annonce.url} target="_blank" rel="noopener">{t(annonce.compte ? 'annonce.creer_compte' : 'annonce.inscrire', { nom: annonce.nom })}<Fragment set:html={picto('externe', 'externe')} /></a>}
       <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
-        data-lieu={lieu} data-lien={lien} data-copie={t('fiche.partage_copie')}><Fragment set:html={picto('partager')} />{t('fiche.partager')}</button>
+        data-lieu={lieu} data-lien={lienPartage} data-copie={t('fiche.partage_copie')}><Fragment set:html={picto('partager')} />{t('fiche.partager')}</button>
     </p>
     </>}</div>
     {/* Sans JavaScript, le détail ne se charge pas : le lien vers la page de l'événement reste dans la fiche fermée. */}

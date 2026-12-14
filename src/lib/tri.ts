@@ -27,6 +27,9 @@ export type Evenement = {
   formation_continue?: boolean | null;
   /** 15/12/2026 (migration 062) : œuvre (film, exposition, spectacle, ciné-débat) ; absent ou null : événement ordinaire. */
   oeuvre?: string | null;
+  /** 14/12/2026 (migration 063) : annoncé par une source fermée (liste de diffusion, site réservé aux membres) : son nom,
+   *  'liste' ou 'compte', et sa page d'inscription publique. Absents : source ouverte. */
+  annonce_par?: string; annonce_genre?: string; annonce_inscription?: string;
 };
 /** Œuvre culturelle (062) : rangée dans « À voir aussi », jamais dans les bandes des sujets. */
 export const estOeuvre = (e: { oeuvre?: string | null }) => !!e.oeuvre;
@@ -500,8 +503,18 @@ async function avecFormation(c: pg.PoolClient): Promise<boolean> {
   return colonneFormation;
 }
 
+// Migration 063 (appliquée le 14/12/2026) : même précaution pour les colonnes de l'annonce par une source fermée.
+let colonnesAnnonce: Promise<boolean> | null = null;
+async function avecAnnonce(c: pg.PoolClient): Promise<boolean> {
+  colonnesAnnonce ??= c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'annonce_inscription'`)
+    .then(r => (r.rowCount ?? 0) > 0, () => { colonnesAnnonce = null; return false; });
+  return colonnesAnnonce;
+}
+
 export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui(), modifiesDepuis: string | null = null) {
-  const fc = ((await avecFormation(c)) ? ', formation_continue' : '') + ((await avecOeuvre(c)) ? ', oeuvre' : '');
+  const fc = ((await avecFormation(c)) ? ', formation_continue' : '') + ((await avecOeuvre(c)) ? ', oeuvre' : '')
+    // Vides pour presque tous les événements : nulls (absents du JSON de l'instantané) plutôt que des chaînes vides.
+    + ((await avecAnnonce(c)) ? ", nullif(annonce_par, '') annonce_par, nullif(annonce_genre, '') annonce_genre, nullif(annonce_inscription, '') annonce_inscription" : '');
   // 033 (01/12/2026, alerte Neon à 84 % du transfert mensuel) : avec modifiesDepuis, on ne relit que les événements modifiés
   // depuis, masqués compris (avec leur état « retenu ») pour que l'appelant retire ceux qui ne doivent plus paraître.
   const filtre = `not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))

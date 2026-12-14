@@ -36,6 +36,8 @@ export function nettoyer(texte) {
   // Le pied n'est coupé que dans le dernier quart du message (une lettre peut citer « désinscription » plus haut).
   const m = PIED.exec(t.slice(Math.floor(t.length * 0.6)));
   if (m) t = t.slice(0, Math.floor(t.length * 0.6) + m.index);
+  // Emphase des courriels en texte brut (« *Mercredi 16 décembre* », « _titre_ ») : retirée, elle coupait le lieu et les titres.
+  t = t.replace(/(^|[ \t])[*_]+(?=$|[ \t])/gm, '$1').replace(/(^|[\s(«"“])[*_]+(?=\S)/gm, '$1').replace(/(\S)[*_]+(?=$|[\s).,;:»"”])/gm, '$1').replace(/[ \t]+$/gm, '');
   return t.replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -66,7 +68,44 @@ export function decouper(texte, envoi) {
 const LIEN_INUTILE = /(unsubscribe|d[ée]sabonn|d[ée]sinscri|optout|opt-out|\/sympa\/(info|signoff|subscribe|arc|sigrequest)|\/wws\/|\/mailman\/(listinfo|options)|lists?\.[^/]+\/(cgi-bin|wa\.exe)|groups\.google\.com|facebook\.com|twitter\.com|x\.com\/|linkedin\.com|instagram\.com|youtube\.com\/(channel|user|@)|bsky\.app|mastodon|\.(png|jpe?g|gif|svg)(\?|$)|mailto:|\/preferences|manage.*subscription|view.*(browser|online)|voir.*(navigateur|en ligne)|privacy|confidentialit)/i;
 const TRAQUEUR = /(list-manage\.com|mailchi\.mp|sendibt\d*\.com|r\.sp1-brevo|sibforms|mjt\.lu|clicks?\.|click\.|track(ing)?\.|links?\.mail|ct\.sendgrid|email\.mg\.|e\.newsletter|lnk\d*\.|urldefense|safelinks\.protection)/i;
 
-export const lienUtile = (u) => /^https?:\/\//i.test(u) && !LIEN_INUTILE.test(u);
+export const lienUtile = (u) => /^https?:\/\//i.test(u) && !LIEN_INUTILE.test(u) && !pageFermee(u);
+
+// Page réservée aux abonnés ou aux membres (14/12/2026, défaut signalé par une utilisatrice : une soutenance dont le seul lien
+// menait à la page d'information d'une liste Sympa, aux archives fermées). Jamais en lien d'un événement.
+// Les fils publics de Google Groups, de H-Net Commons ou de JISCMail se lisent sans compte : ils ne sont pas visés.
+const FERMEE = /(\/sympa\/(info|subscribe|arc|review|signoff|sigrequest)\b|\/wws\/(info|subscribe|arc|review|signoff|lists)\b|listserv\.[^/]+\/(cgi-bin\/)?wa(\.exe)?\b|\/mailman\d?\/(listinfo|private|options)\b)/i;
+export const pageFermee = (u) => FERMEE.test(String(u ?? ''));
+
+/** Nom court d'une liste pour l'affichage (« Liste de l'ASES » devient « ASES »). */
+export const nomCourtListe = (nom) => String(nom ?? '').replace(/^\s*liste (de diffusion )?(de l['’]|de la |du |des |d['’]|de )?/i, '').trim();
+
+/** Source fermée qui annonce l'événement : nom affiché, genre (« liste » ou « compte ») et page publique d'inscription. */
+export function annonceDe(liste, listId = '') {
+  const page = liste?.page || pageSympaDe(listId);
+  const nom = nomCourtListe(liste?.nom) || String(listId).split('.')[0];
+  if (!nom) return null;
+  // Sympa : la page « subscribe » est le formulaire d'abonnement ouvert à tous (la page « info » mène aux archives fermées).
+  const inscription = page.replace(/\/sympa\/info\//, '/sympa/subscribe/').replace(/\/wws\/info\//, '/wws/subscribe/');
+  // Réseaux H-Net : s'abonner demande un compte sur H-Net Commons.
+  const genre = /networks\.h-net\.org/i.test(page) ? 'compte' : 'liste';
+  return { annonce_par: nom.slice(0, 80), annonce_genre: genre, annonce_inscription: /^https:\/\//i.test(inscription) ? inscription : '' };
+}
+// Page d'une liste Sympa d'un serveur connu, tirée de son List-Id (« resup.groupes.renater.fr ») : liste absente de listes.json.
+const SYMPA = { 'groupes.renater.fr': 'https://groupes.renater.fr/sympa/info/', 'listes.services.cnrs.fr': 'https://listes.services.cnrs.fr/wws/info/',
+  'services.cnrs.fr': 'https://listes.services.cnrs.fr/wws/info/', 'listes.ens-lyon.fr': 'https://listes.ens-lyon.fr/sympa/info/',
+  'listes.huma-num.fr': 'https://listes.huma-num.fr/sympa/info/' };
+export function pageSympaDe(listId) {
+  for (const [hote, base] of Object.entries(SYMPA)) {
+    if (String(listId ?? '').endsWith('.' + hote)) { const nom = listId.slice(0, -hote.length - 1); if (/^[\w.-]+$/.test(nom)) return base + nom; }
+  }
+  return '';
+}
+
+// Adresses mail et numéros de téléphone : jamais dans un champ gardé (résumé, lieu, intervenants, texte pour le tri).
+const COURRIEL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+const TELEPHONE = /(?:\+\d{1,3}[\s.]?(?:\(0\)[\s.]?)?|\b0)\d(?:[\s.-]?\d{2}){4}\b|\+\d{1,3}(?:[\s.-]?\d{2,4}){3,5}\b/g;
+export const sansContacts = (s) => String(s ?? '').replace(/(mailto:)?/gi, '').replace(COURRIEL, '').replace(TELEPHONE, '')
+  .replace(/\(\s*\)|\[\s*\]|<\s*>/g, '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.])/g, '$1').trim();
 export const estTraqueur = (u) => TRAQUEUR.test(u);
 
 /** Suit la redirection d'un lien de suivi (une requête HEAD, sans le cookie de personne) ; rend le lien d'origine sinon. */
@@ -102,7 +141,7 @@ export function devinerType(t) { for (const [k, r] of TYPE_MOTS) if (r.test(t)) 
 
 const LIGNE_LIEU = /^\s*[-•*]?\s*(lieu|adresse|salle|o[uù]|venue|location|place|where)\s*[:：]\s*(.+)$/im;
 const LIGNE_INTERV = /^\s*[-•*]?\s*(intervenant(e)?s?|avec|orateur|oratrice|speakers?|conf[ée]renci(er|[èe]re)s?|pr[ée]sent[ée] par|discutant(e)?s?|organis[ée] par)\s*[:：]\s*(.+)$/im;
-const VISIO = /(zoom\.us|teams\.microsoft|meet\.google|webex|bigbluebutton|visio(conf[ée]rence)?|en ligne|online|hybride|hybrid|livestream|en distanciel)/i;
+const VISIO = /(zoom\.us|teams\.microsoft|meet\.google|webex|bigbluebutton|visio(conf[ée]rence)?|en ligne|online|hybride|hybrid|livestream|en distanciel|(suivre|suivie?|assister|participer)[^.\n]{0,40}[àa] distance|attend remotely)/i;
 
 function sujetNettoye(s) {
   return s.replace(/^(\s*(re|tr|fwd?|fw|rappel|reminder|annonce( de| d['’])?|info|news|\[[^\]]{1,60}\]|\([^)]{1,40}\))\s*:?\s*)+/gi, '').replace(/\s+/g, ' ').trim();
@@ -136,6 +175,80 @@ function titreDuBloc(bloc, sujet, seul) {
   return '';
 }
 
+// --- Lieu, ville, intervenants et résumé écrits dans le message (14/12/2026) -------------------------------------------
+// Avant, seule une ligne « Lieu : ... » donnait le lieu : « La soutenance aura lieu ... à l'Ehess (54 boulevard Raspail,
+// Paris 75006) dans la salle A07_37 » restait sans lieu ni ville. Tout ce qui est gardé est recopié du message.
+const VOIE = /\b\d{1,4}(?:\s?(?:bis|ter))?,?\s+(?:rue|boulevard|bd|bld|avenue|av\.|place|quai|all[ée]e|cours|chemin|impasse|square|passage|route|esplanade|parvis|promenade|via|strasse|straße|street|st\.|road|calle|plaza)\b[^\n()]{2,80}/i;
+const SALLE = /\b(?:salle|amphith[ée][âa]tre|amphi|auditorium|room|aula|b[âa]timent|b[âa]t\.)\s+[^\s,.;()]+(?:[ _-]?[A-Z0-9][^\s,.;()]*)?/i;
+const CP_VILLE = /\b(\d{5})\s+([A-ZÉÈ][\p{L}'’-]+(?:[ -][A-ZÉÈa-zé][\p{L}'’-]+){0,3})|\b([A-ZÉÈ][\p{L}'’-]+(?:[ -][A-ZÉÈ][\p{L}'’-]+){0,2})\s+(\d{5})\b/u;
+const nettoyerLieu = (x) => sansContacts(x).replace(/\s*<https?:[^>]+>/g, '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').replace(/^[\s,;:.-]+|[\s,;:-]+$/g, '').trim();
+
+export function lieuDuBloc(bloc) {
+  const ligne = bloc.match(LIGNE_LIEU)?.[2];
+  if (ligne) return nettoyerLieu(ligne).slice(0, 200);
+  const plat = bloc.replace(/\s*\n\s*/g, ' ');
+  const v = plat.match(VOIE);
+  if (!v) return '';
+  const adresse = v[0].replace(/\s+(dans|in|en|au|à|at)\s.*$/i, '').replace(/[,;.\s]+$/, '');
+  // Le nom du lieu juste avant l'adresse (« à l'Ehess (54 boulevard ... ») et la salle juste après.
+  const avant = plat.slice(Math.max(0, v.index - 80), v.index);
+  const nomLieu = avant.match(/(?:(?<![\p{L}])(?:à|au|aux|at|in)\s+(?:l['’]|la |le |les |the )?)([A-ZÉÈ][\p{L}0-9'’ -]{1,50}?)\s*[(,:-]?\s*$/u)?.[1]?.trim() ?? '';
+  const apres = plat.slice(v.index + v[0].length, v.index + v[0].length + 120);
+  const salle = (apres.match(SALLE) ?? plat.match(SALLE))?.[0]?.replace(/[)*]+$/, '') ?? '';
+  return nettoyerLieu([nomLieu, adresse, salle].filter(Boolean).join(', ')).slice(0, 200);
+}
+
+export function villeDuBloc(t) {
+  const m = String(t ?? '').match(CP_VILLE);
+  if (m) return (m[2] ?? m[3]).replace(/\s+(CEDEX|Cedex)\b.*$/, '').trim();
+  return VILLES.find(v => new RegExp(`(^| )${norm(v)}( |$)`).test(norm(String(t ?? '').slice(0, 400)))) ?? '';
+}
+
+// Jury d'une soutenance (« Le jury est composé de : » puis une ligne par membre) et intervenants annoncés par une ligne.
+export function intervenantsDuBloc(bloc) {
+  // Le texte est le dernier groupe (avant le 14/12/2026, le groupe 4 était celui de « discutant(e) » : toujours vide).
+  const ligne = (bloc.match(LIGNE_INTERV)?.at(-1) ?? '').trim();
+  const l = bloc.split('\n');
+  const i = l.findIndex(x => /\b(jury|committee|commission d['’]examen)\b[^\n]{0,40}(:|compos)/i.test(x));
+  const membres = [];
+  if (i >= 0) {
+    const meme = l[i].split(/:\s*/).slice(1).join(': ').trim();
+    if (meme.length > 8) membres.push(...meme.split(/\s*;\s*/));
+    for (const x of l.slice(i + 1, i + 16)) {
+      const y = x.replace(/^\s*[-•*–]\s*/, '').trim();
+      if (!y) { if (membres.length) break; continue; }
+      if (!/^\p{Lu}/u.test(y) || y.length > 160 || /[.:]$/.test(y) && !/\)$/.test(y)) break;
+      membres.push(y.replace(/,?\s*\(([^)]+)\)\s*$/, ' ($1)').replace(/\s+,/g, ','));
+    }
+  }
+  const jury = membres.map(m => {
+    // « Prénom Nom, Établissement, (rôle) » devient « Prénom Nom (Établissement, rôle) ».
+    const [nom, ...reste] = m.split(/\s*,\s*/);
+    const det = reste.join(', ').replace(/\s*\(([^)]+)\)$/, ', $1').replace(/[()]/g, '').replace(/^[,\s]+|[,\s]+$/g, '').replace(/,\s*,/g, ',').replace(/\s+/g, ' ').trim();
+    return det ? `${nom} (${det})` : nom;
+  }).filter(x => x.length >= 5);
+  const tout = [ligne, jury.length ? `Jury : ${jury.join(', ')}` : ''].filter(Boolean).join(' ; ');
+  return sansContacts(tout).slice(0, 600);
+}
+
+// Résumé : une ou deux phrases recopiées de la présentation (après « Résumé », « Argumentaire », « Abstract »), sinon du
+// premier paragraphe qui décrit le sujet ; jamais la formule d'accueil, le lieu, les contacts ni la signature.
+const PAS_RESUME = /^(cher|ch[èe]re|bonjour|hello|dear|chers|madame|monsieur|hi\b|cordialement|bien [àa] vous|best|merci|thank|pour (des soucis|vous inscrire|toute)|inscription|contact|lieu|date|heure|jury|le jury|programme|lien|zoom|https?:)/i;
+export function resumeDuBloc(bloc) {
+  const paras = bloc.split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+  const titreSection = /^(voici (le |l['’]))?(r[ée]sum[ée]|argumentaire|pr[ée]sentation|abstract|summary|description)(?![\p{L}])[^:\n]{0,40}:\s*/iu;
+  let i = paras.findIndex(p => titreSection.test(p));
+  let texte = '';
+  if (i >= 0) { texte = paras[i].replace(titreSection, ''); if (texte.length < 60) texte = paras[i + 1] ?? ''; }
+  else texte = paras.find(p => p.length >= 140 && !PAS_RESUME.test(p) && !/@|https?:\/\//.test(p.slice(0, 80)) && (p.match(/\.\s/g) ?? []).length >= 1) ?? '';
+  texte = sansContacts(texte);
+  if (texte.length < 60) return '';
+  const phrases = texte.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [texte];
+  let r = '';
+  for (const p of phrases) { if ((r + p).length > 420) break; r += p; }
+  return (r || texte.slice(0, texte.lastIndexOf(' ', 400)) + '…').trim();
+}
+
 /** Événement tiré d'un bloc par règles, seulement quand il n'y a pas d'ambiguïté (une date d'événement, un titre, un lien). */
 export function parRegles(bloc, c, { seul, aujourdhui }) {
   const envoi = c.date ?? new Date();
@@ -145,21 +258,24 @@ export function parRegles(bloc, c, { seul, aujourdhui }) {
   const jours = [...new Set(evt.map(d => d.iso + '|' + d.isoFin))];
   const titre = titreDuBloc(bloc, c.sujet, seul);
   const liens = (seul ? c.liens : bloc.match(/https?:\/\/[^\s<>"')\]]+/gi) ?? []).map(u => u.replace(/[.,;:!?»]+$/, '')).filter(lienUtile);
-  // Sans lien dans le message (soutenances, séminaires annoncés par simple courriel) : la page publique de la liste connue.
-  if (!liens.length && c.pageListe) liens.push(c.pageListe);
+  // 14/12/2026 : sans lien public dans le message (soutenances, séminaires annoncés par simple courriel), l'événement n'a pas
+  // de lien ; la fiche porte le contenu de l'annonce et le nom de la liste (c.annonce). Plus jamais la page de la liste.
   const type = devinerType(titre + ' ' + (seul ? c.sujet : '') + ' ' + bloc.slice(0, 400));
-  const motif = evt.concat(lim).some(d => d.douteux) ? 'jour de la semaine en désaccord avec la date' : !titre ? 'titre introuvable' : !liens.length ? 'aucun lien' : jours.length > 1 ? 'plusieurs dates' : lim.length > 1 ? 'plusieurs dates limites'
-    : (!jours.length && !(type === 'appel' && lim.length)) ? 'aucune date à venir' : !type ? 'nature inconnue' : '';
+  const lieu = lieuDuBloc(bloc);
+  const motif = evt.concat(lim).some(d => d.douteux) ? 'jour de la semaine en désaccord avec la date' : !titre ? 'titre introuvable' : (!liens.length && !c.annonce) ? 'aucun lien' : jours.length > 1 ? 'plusieurs dates' : lim.length > 1 ? 'plusieurs dates limites'
+    : (!jours.length && !(type === 'appel' && lim.length)) ? 'aucune date à venir' : !type ? 'nature inconnue'
+    // Sans lieu lisible ni visio, ni page publique pour le dire, la fiche serait vide : le message part au modèle.
+    : (!lieu && type !== 'appel' && !VISIO.test(bloc) && !liens.length) ? 'lieu introuvable' : '';
   if (motif) return { motif };
   const [date, dateFin] = jours.length ? jours[0].split('|') : [lim[0].iso, ''];
   const pos = jours.length ? evt[0].index : lim[0].index;
   // Heure : la première écrite dans les 160 caractères qui suivent la date de l'événement.
   const heures = trouverHeures(bloc).filter(h => h.index >= pos && h.index - pos < 160);
-  const lieu = (bloc.match(LIGNE_LIEU)?.[2] ?? '').replace(/\s*<https?:[^>]+>/g, '').trim().slice(0, 200);
-  const interv = (bloc.match(LIGNE_INTERV)?.[4] ?? '').trim().slice(0, 300);
+  const interv = intervenantsDuBloc(bloc);
   return { evenement: {
     titre, type, date, date_fin: dateFin || '', date_limite: lim[0]?.iso ?? '', heure: heures[0]?.hhmm ?? '', fin: heures[1]?.hhmm ?? '',
-    lieu, ville: '', intervenants: interv, en_ligne: false, visio: VISIO.test(bloc) ? true : null, lien: liens[0], themes: [], resume: '',
+    lieu, ville: villeDuBloc(lieu) || villeDuBloc(bloc), intervenants: interv, en_ligne: false, visio: VISIO.test(bloc) ? true : null, lien: liens[0] ?? '', themes: [],
+    resume: resumeDuBloc(bloc),
     langue: estAnglais(bloc) ? 'en' : 'fr', texte_bloc: bloc,
   } };
 }
@@ -197,17 +313,22 @@ export function controler(e, c, texteMsg, { aujourdhui, dansUnAn }) {
   const fin = e.type === 'appel' && e.date_limite ? e.date_limite : (e.date_fin || e.date);
   if (fin < aujourdhui) pb.push('passé');
   if (e.date > dansUnAn) pb.push('à plus d\'un an');
-  if (!e.lien && c.pageListe) e.lien = c.pageListe;
-  if (c.pageListe) liens.add(c.pageListe);
-  if (!e.lien || !(liens.has(e.lien) || [...liens].some(u => u.startsWith(e.lien) || e.lien.startsWith(u)))) pb.push('lien absent du message');
+  // 14/12/2026 : jamais une page réservée aux abonnés ; sans lien public, l'annonce de la liste suffit (c.annonce).
+  if (pageFermee(e.lien)) e.lien = '';
+  if (e.lien && !(liens.has(e.lien) || [...liens].some(u => u.startsWith(e.lien) || e.lien.startsWith(u)))) pb.push('lien absent du message');
+  else if (!e.lien && !c.annonce) pb.push('aucun lien');
   if (pb.length) return pb.join(', ');
   if (e.heure && !heures.has(e.heure)) e.heure = '';
   if (e.fin && !heures.has(e.fin)) e.fin = '';
+  e.lieu = sansContacts(e.lieu); e.intervenants = sansContacts(e.intervenants); e.resume = sansContacts(e.resume);
   if (e.lieu && !present(e.lieu, 0.7)) e.lieu = '';
   if (e.ville && !t.includes(norm(e.ville))) e.ville = '';
-  if (!e.ville) e.ville = VILLES.find(v => new RegExp(`(^| )${norm(v)}( |$)`).test(norm(e.lieu))) ?? '';
-  if (e.intervenants) e.intervenants = String(e.intervenants).split(/[;,]\s*/).filter(n => n.trim().length >= 5 && present(n.replace(/\(.*?\)/g, ''), 1)).join(', ');
+  if (!e.ville) e.ville = villeDuBloc(e.lieu);
+  // Chaque morceau (séparé par « ; ») doit être écrit dans le message ; les virgules d'une parenthèse ne coupent plus un nom.
+  if (e.intervenants) e.intervenants = String(e.intervenants).split(/\s*;\s*/).filter(m => m.replace(/^[^:]{0,20}:\s*/, '').split(/,\s*(?![^()]*\))/)
+    .every(n => n.trim().length < 5 || present(n.replace(/\(.*?\)/g, ''), 1))).join(' ; ');
   if (e.resume && !present(e.resume, 0.8)) e.resume = '';
+  if (e.resume && e.resume.length > 500) { const x = e.resume.slice(0, 500); e.resume = x.slice(0, Math.max(x.lastIndexOf('. ') + 1, x.lastIndexOf(' '))) + (x.lastIndexOf('. ') > 200 ? '' : '…'); }
   return '';
 }
 
@@ -218,12 +339,15 @@ export function formater(e, c, liste, { aujourdhui, par }) {
   return {
     id, titre: e.titre.slice(0, 300), type: e.type || devinerType(e.titre) || 'conference', date: e.date, heure: e.heure || '', fin: e.fin || '',
     date_fin: e.date_fin || '', date_limite: e.date_limite || '', seances: e.seances?.length > 1 ? e.seances : [],
-    lieu: e.lieu || '', ville: e.ville || liste?.ville_defaut || '', pays: (e.pays || liste?.pays || (e.ville || liste?.ville_defaut ? 'FR' : '')).toUpperCase().slice(0, 2), en_ligne: !!e.en_ligne,
-    intervenants: e.intervenants || '', resume: reserve ? '' : (e.resume || ''), langue: e.langue || 'fr',
-    themes: (e.themes ?? []).slice(0, 4), disciplines: liste?.disciplines ?? [], lien: e.lien,
+    lieu: sansContacts(e.lieu), ville: e.ville || liste?.ville_defaut || '', pays: (e.pays || liste?.pays || (e.ville || liste?.ville_defaut ? 'FR' : '')).toUpperCase().slice(0, 2), en_ligne: !!e.en_ligne,
+    // 14/12/2026 (demande de Nathan) : les archives d'une liste sont fermées, la fiche doit donc dire tout ce que disait
+    // l'annonce. Le résumé (une ou deux phrases recopiées, 500 caractères au plus, sans adresse ni numéro) est gardé pour
+    // toutes les listes ; le texte entier, lui, n'est gardé (pour le tri, jamais affiché) que pour les listes « libres ».
+    intervenants: sansContacts(e.intervenants), resume: sansContacts(e.resume), langue: e.langue || 'fr',
+    themes: (e.themes ?? []).slice(0, 4), disciplines: liste?.disciplines ?? [], lien: pageFermee(e.lien) ? '' : (e.lien || ''),
     source: 'listes-diffusion', source_url: '', visio: e.visio ?? null, visio_citation: '',
-    // Droits réservés (ou liste inconnue) : faits et lien seulement, rien du texte n'est gardé, même pour le tri.
-    texte_source: reserve ? '' : String(e.texte_bloc ?? '').slice(0, 8000),
+    ...(c.annonce ?? {}),
+    texte_source: reserve ? '' : sansContacts(String(e.texte_bloc ?? '')).slice(0, 8000),
     verifie_le: aujourdhui, verifie_par: par,
   };
 }

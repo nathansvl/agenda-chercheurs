@@ -1,0 +1,10 @@
+{
+ "annonce.par_liste": "Angekündigt auf der Mailingliste {nom}.",
+ "annonce.par_site": "Angekündigt auf {nom}, nur für Mitglieder.",
+ "annonce.inscrire": "Liste {nom} abonnieren",
+ "annonce.creer_compte": "Konto auf {nom} anlegen",
+ "annonce.mail_liste": "Angekündigt auf der Liste {nom}",
+ "annonce.mail_site": "Angekündigt auf {nom}",
+ "annonce.mail_inscrire": "abonnieren",
+ "annonce.mail_compte": "Konto anlegen"
+}

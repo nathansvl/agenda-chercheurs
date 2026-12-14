@@ -18,6 +18,7 @@ import { coordsFrance, codePostal, OUTRE_MER } from './geocoder-fr.mjs';
 import { appelDuCongres } from './appel-du-congres.mjs';
 import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles, nettoyerTitreBrut, fermerParentheses } from '../src/lib/nettoyage.ts';
 import { mentionFormationContinue } from './formation-continue.mjs';
+import { pageFermee } from './listes/extraire.mjs';
 // P8-20 et P9-05 (passes 8 et 9) : un colloque de l'ENS de Lyon à « 01:00 », exporté pour 1 h du matin : une date sans
 // heure lue comme minuit UTC devient 01:00 ou 02:00 à Paris. Une heure de début avant 6 h sans heure de fin n'est pas gardée.
 const heures = (h, fin) => { const x = String(h ?? ''), f = String(fin ?? ''); return /^0[0-5]:\d{2}$/.test(x) && !/^\d{2}:\d{2}$/.test(f) ? ['', ''] : [x, f]; };
@@ -108,6 +109,9 @@ async function doublonOeuvre(e, autreId) {
   if (avecOeuvre) await c.query('update evenements set oeuvre = coalesce(oeuvre, $2) where id = $1', [autreId, e.oeuvre]);
   return true;
 }
+// Migration 063 (annonce par une source fermée, 14/12/2026) : même précaution.
+const avecAnnonce = (await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements'
+    and column_name = 'annonce_inscription'`)).rowCount > 0;
 let n = 0, doublons = 0, ecartes = 0;
 // Contrôles avant l'import : une date « 2026-02-30 », un titre ou un lien absent faisaient échouer tout le fichier.
 const dateValide = (v) => {
@@ -122,7 +126,11 @@ function defaut(e) {
   if (typeof e.titre !== 'string' || !e.titre.trim()) return 'titre manquant';
   if (!dateValide(e.date)) return `date invalide (${e.date})`;
   for (const k of ['date_fin', 'date_limite']) if (e[k] && !dateValide(e[k])) return `${k} invalide (${e[k]})`;
-  if (!ancien && (typeof e.lien !== 'string' || !/^https?:\/\//i.test(e.lien.trim()))) return 'lien absent ou hors http(s)';
+  // 14/12/2026 : une page réservée aux abonnés (archives d'une liste) n'est jamais un lien ; un événement annoncé par une
+  // source fermée (annonce_par) peut n'avoir aucun lien, sa fiche porte le contenu de l'annonce.
+  if (!ancien && typeof e.lien === 'string' && pageFermee(e.lien) && e.annonce_par) e.lien = '';
+  if (!ancien && !(e.annonce_par && avecAnnonce && e.lien === '') && (typeof e.lien !== 'string' || !/^https?:\/\//i.test(e.lien.trim()) || pageFermee(e.lien)))
+    return 'lien absent, hors http(s) ou page fermée';
   for (const k of ['themes', 'disciplines', 'seances']) if (e[k] != null && !Array.isArray(e[k])) return `${k} n'est pas une liste`;
   if (Array.isArray(e.seances) && e.seances.some(d => !dateValide(d))) return 'séance à une date invalide';
   return '';
@@ -217,6 +225,9 @@ for (const e of liste) {
       await c.query(`update evenements set texte_source = coalesce(nullif($2,''), texte_source), visio = coalesce($3, visio), visio_citation = coalesce(nullif($4,''), visio_citation),
           prix = coalesce(nullif($5,''), prix), gratuit = coalesce($6, gratuit), jauge = coalesce(nullif($7,''), jauge) where id = $1`,
         [e.id, (e.texte_source ?? '').slice(0, 8000), e.visio ?? null, e.visio_citation ?? '', e.prix ?? '', e.gratuit ?? null, e.jauge ?? '']);
+    if (avecAnnonce && e.annonce_par)
+      await c.query('update evenements set annonce_par = $2, annonce_genre = $3, annonce_inscription = $4 where id = $1',
+        [e.id, String(e.annonce_par).slice(0, 80), e.annonce_genre === 'compte' ? 'compte' : 'liste', /^https:\/\//i.test(e.annonce_inscription ?? '') ? e.annonce_inscription : '']);
     // Formation continue : seulement « vrai » quand la source le dit ; jamais remis à faux par une source muette.
     if (avecOeuvre && (e.oeuvre || (e.source ?? '').startsWith('culture-')))
       await c.query('update evenements set oeuvre = $2 where id = $1 and oeuvre is distinct from $2', [e.id, e.oeuvre || null]);

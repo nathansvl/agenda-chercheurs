@@ -24,11 +24,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lireCourriel } from './listes/mime.mjs';
 import { reglages, ouvrirBoite } from './listes/boite.mjs';
-import { nature, nettoyer, decouper, parRegles, controler, formater, lienUtile, estTraqueur, resoudre } from './listes/extraire.mjs';
+import { nature, nettoyer, decouper, parRegles, controler, formater, lienUtile, estTraqueur, resoudre, annonceDe } from './listes/extraire.mjs';
+import { lotApi, lotMax } from './listes/ia.mjs';
+import { completerLiensPublics } from './listes/public.mjs';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : d;
@@ -70,18 +71,6 @@ function listeDe(c) {
     || (l.expediteurs ?? []).some(x => de.includes(x.toLowerCase()))) ?? null;
 }
 
-// Page publique d'une liste Sympa d'un serveur connu, tirée de son List-Id (« resup.groupes.renater.fr ») : lien de repli
-// quand l'annonce n'en donne aucun (soutenance, séminaire annoncé par simple courriel).
-const SYMPA = { 'groupes.renater.fr': 'https://groupes.renater.fr/sympa/info/', 'listes.services.cnrs.fr': 'https://listes.services.cnrs.fr/wws/info/',
-  'services.cnrs.fr': 'https://listes.services.cnrs.fr/wws/info/', 'listes.ens-lyon.fr': 'https://listes.ens-lyon.fr/sympa/info/',
-  'listes.huma-num.fr': 'https://listes.huma-num.fr/sympa/info/' };
-function pageSympa(listId) {
-  for (const [hote, base] of Object.entries(SYMPA)) {
-    if (listId.endsWith('.' + hote)) { const nom = listId.slice(0, -hote.length - 1); if (/^[\w.-]+$/.test(nom)) return base + nom; }
-  }
-  return '';
-}
-
 const rapport = [];
 const marques = [];
 const evenements = new Map();
@@ -94,7 +83,8 @@ try {
     let c;
     try { c = lireCourriel(await boite.lire(ref)); } catch (e) { console.error(`message ${ref} illisible : ${e.message}`); continue; }
     const liste = listeDe(c);
-    c.pageListe = liste?.page || pageSympa(c.listId);
+    // Source fermée : nom de la liste et page d'inscription, affichés sur la fiche à la place d'un lien vers ses archives.
+    c.annonce = annonceDe(liste, c.listId);
     const ligne = { ref: String(ref), sujet: c.sujet.slice(0, 140), liste: liste?.id ?? c.listId ?? '', nature: nature(c), voie: '', evenements: 0, refus: [] };
     rapport.push(ligne);
     if (ligne.nature === 'confirmation') { ligne.liens = c.liens.slice(0, 3); marques.push({ ref, quoi: 'a-confirmer' }); continue; }
@@ -127,39 +117,7 @@ try {
   }
 } finally { await boite.fermer(); }
 
-// --- IA, par lots de 6 messages -------------------------------------------------------------------------------------
-const CONSIGNES = fs.readFileSync(path.join(ICI, 'consignes-listes.md'), 'utf8');
-const pourModele = (x) => ({ id: String(x.ref), liste: x.liste?.nom ?? x.c.listId ?? '', sujet: x.c.sujet, date_envoi: x.c.date?.toISOString().slice(0, 10) ?? '',
-  texte: x.texte.slice(0, 24000), liens: x.c.liens.slice(0, 80) });
-
-async function lotApi(lot, outils) {
-  const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const ia = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 180_000, maxRetries: 2 });
-  const r = await ia.messages.create({
-    model: 'claude-sonnet-5-5', max_tokens: 16000,
-    messages: [{ role: 'user', content: `${CONSIGNES}\n\naujourdhui = ${aujourdhui}\n\nmessages = ${JSON.stringify(lot.map(pourModele))}\n\nRéponds uniquement par l'objet JSON.` }],
-  });
-  const cout = outils.coutUsage(r.usage, 'claude-sonnet-5-5');
-  const txt = r.content.filter(b => b.type === 'text').map(b => b.text).join('');
-  const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
-  return { evenements: j.evenements ?? [], cout };
-}
-
-function lotMax(lot, n) {
-  const d = path.join(travail, `lot-${n}`);
-  fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(d, 'messages.json'), JSON.stringify({ aujourdhui, messages: lot.map(pourModele) }, null, 1));
-  const consigne = `${CONSIGNES}\n\nLis \`messages.json\` (dans le dossier courant). Écris ta réponse dans \`evenements.json\`, et aucun autre fichier.`;
-  const env = { ...process.env }; delete env.ANTHROPIC_API_KEY;   // forfait Max : jamais l'API
-  const r = spawnSync('bash', [path.join(ICI, 'claude-isole.sh'), '-p', consigne, '--model', 'claude-sonnet-5-5', '--allowedTools', 'Read,Write',
-    '--max-turns', '15', '--output-format', 'json'], { cwd: d, env, encoding: 'utf8', timeout: 15 * 60_000, maxBuffer: 64 << 20 });
-  if (r.status !== 0) throw new Error(`claude -p en échec (code ${r.status}) ${String(r.stderr).slice(0, 200)}`);
-  const f = path.join(d, 'evenements.json');
-  if (!fs.existsSync(f)) throw new Error('evenements.json absent');
-  const j = JSON.parse(fs.readFileSync(f, 'utf8'));
-  return { evenements: Array.isArray(j) ? j : j.evenements ?? [], cout: 0 };
-}
-
+// --- IA, par lots de 6 messages (collecte/listes/ia.mjs) ---------------------------------------------------------------
 let depense = 0, plafond = false;
 if (pourIA.length && modeIA === 'non') console.log(`${pourIA.length} messages demandent l'IA (--ia non) : laissés non traités pour un prochain passage.`);
 if (pourIA.length && modeIA !== 'non') {
@@ -174,7 +132,7 @@ if (pourIA.length && modeIA !== 'non') {
       const lot = pourIA.slice(i, i + 6);
       if (modeIA === 'api' && (depense >= plafondPassage || (await outils.reste(c, 'listes')) <= 0)) { plafond = true; break; }
       let r;
-      try { r = modeIA === 'api' ? await lotApi(lot, outils) : lotMax(lot, n); }
+      try { r = modeIA === 'api' ? await lotApi(lot, outils, aujourdhui) : lotMax(lot, n, { aujourdhui, travail }); }
       catch (e) { console.error(`lot ${n} : ${e.message} ; ses messages restent non traités.`); if (/credit|limit|401|429|529/i.test(e.message)) break; continue; }
       if (modeIA === 'api') depense += await outils.noter(c, 'listes-extraction', r.cout);
       for (const x of lot) {
@@ -190,6 +148,9 @@ if (pourIA.length && modeIA !== 'non') {
   } finally { if (c) await c.end(); }
 }
 
+// Soutenances sans lien public dans le message : leur page theses.fr, si elle existe (requête simple, 5 s entre deux).
+const publics = await completerLiensPublics([...evenements.values()]).catch(e => { console.error(`theses.fr : ${e.message}`); return 0; });
+if (publics) console.log(`${publics} soutenances reliées à leur page theses.fr.`);
 fs.writeFileSync(sortie, JSON.stringify({ evenements: [...evenements.values()] }, null, 1));
 fs.writeFileSync(aMarquer, JSON.stringify({ dossier: dossier ?? null, refs: marques.map(m => ({ ref: String(m.ref), quoi: m.quoi })) }, null, 1));
 if (arg('--rapport')) fs.writeFileSync(arg('--rapport'), JSON.stringify(rapport, null, 1));

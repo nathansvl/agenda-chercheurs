@@ -486,3 +486,12 @@ form.qui:has(> .qui-noms) > .ico-qui { margin-block-start: 14px; vertical-align:
   .js .frise > .evt[data-appel] { grid-template-columns: 8rem minmax(0, 1fr); }
   .js .frise > .evt[data-appel] .quand .relatif { white-space: nowrap; }
 }
+
+/* 14/12/2026 (migration 063) : événement annoncé par une liste fermée. La provenance en texte gris, et « S'inscrire à la
+   liste » en bouton secondaire, du même contour que Partager : le lien de l'événement, quand il existe, reste le seul plein. */
+.annonce-evt { margin: 8px 0 0; color: var(--gris, inherit); font-size: var(--c-4, .9375rem); }
+.liens-evt .bouton-inscription { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 4px 12px; box-sizing: border-box;
+  border: 2px solid var(--encre); color: var(--encre); font-weight: 600; text-decoration: none; background: transparent; }
+.liens-evt .bouton-inscription:hover { background: var(--filet); }
+.liens-evt .bouton-inscription svg.externe { inline-size: .875rem; block-size: .875rem; fill: none; stroke: currentColor; stroke-width: 2; margin: 0; }
+@media (max-width: 600px) { .js .evt .liens-evt .bouton-inscription { font-size: var(--c-4); } }

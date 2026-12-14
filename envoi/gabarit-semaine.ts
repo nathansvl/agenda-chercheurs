@@ -15,6 +15,8 @@ export type EvtMail = {
   // toi » du site ; facultatifs, pour que les essais du gabarit restent valables.
   minutes?: number | null; minutesMax?: number | null; avion?: boolean; choix?: { pourquoi?: string } | null;
   raisons?: { genre: string; libelle: string }[]; avis?: string | null; date_fin?: string | null;
+  // 14/12/2026 (migration 063) : annoncé par une source fermée (liste de diffusion, site réservé aux membres).
+  annonce_par?: string | null; annonce_genre?: string | null; annonce_inscription?: string | null;
 };
 export type MailSemaine = { objet: string; preheader: string; html: string; texte: string };
 
@@ -149,8 +151,20 @@ export function rendreMailSemaine(o: {
     const href = lien(e), txt = echapper(ty(titrePropre(e.titre)));
     return `<div style="text-wrap:balance;font-size:18px;line-height:1.25;font-weight:700">${href ? `<a href="${echapper(href)}" class="m-ink" style="color:${ENCRE};text-decoration:none;font-size:18px;line-height:1.25;font-weight:700">${txt}</a>` : `<span class="m-ink" style="color:${ENCRE}">${txt}</span>`}</div>`;
   };
+  // 14/12/2026 (demande de Nathan) : un événement annoncé par une liste fermée dit d'où il vient, avec le lien d'inscription
+  // à la liste (le titre mène toujours à la fiche du site, qui porte tout le contenu de l'annonce).
+  const annonce = (e: EvtMail) => {
+    if (!e.annonce_par) return null;
+    const compte = e.annonce_genre === 'compte';
+    return { texte: ty(t(compte ? 'annonce.mail_site' : 'annonce.mail_liste', { nom: e.annonce_par })), action: t(compte ? 'annonce.mail_compte' : 'annonce.mail_inscrire'), url: http(e.annonce_inscription ?? '') };
+  };
+  const ligneAnnonce = (e: EvtMail) => {
+    const a = annonce(e);
+    if (!a) return '';
+    return `<div class="m-gris" style="margin:4px 0 0;font-size:13px;line-height:20px;color:${GRIS}">${echapper(a.texte)}${a.url ? ` (<a href="${echapper(a.url)}" style="color:${GRIS}">${echapper(a.action)}</a>)` : ''}</div>`;
+  };
   const rubrique = (r: { picto: PictoMail; titre: string; liste: EvtMail[] }) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:56px 0 0"><tr><td class="m-ink m-filet-fort" style="border-bottom:2px solid ${ENCRE};padding:0 0 8px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${ENCRE}">${ico(r.picto, 14, 'encre', 'clair')}${echapper(r.titre)}</td><td align="right" class="m-gris m-filet-fort" style="border-bottom:2px solid ${ENCRE};padding:0 0 8px;font-size:12px;line-height:16px;font-weight:700;color:${GRIS}">${r.liste.length}</td></tr>` +
-    r.liste.map((e, i) => { const x = infos(e), w = pourquoi(e); return `<tr><td colspan="2" class="m-filet" style="${i ? `border-top:1px solid ${FILET};` : ''}padding:16px 0">${titreLien(e)}${x ? `<div class="m-gris" style="margin:6px 0 0;font-size:15px;line-height:22px;color:${GRIS}">${echapper(x)}</div>` : ''}${w ? `<div class="m-ink" style="margin:4px 0 0;font-size:15px;line-height:22px;color:${ENCRE}">${echapper(w)}</div>` : ''}</td></tr>`; }).join('') + `</table>`;
+    r.liste.map((e, i) => { const x = infos(e), w = pourquoi(e); return `<tr><td colspan="2" class="m-filet" style="${i ? `border-top:1px solid ${FILET};` : ''}padding:16px 0">${titreLien(e)}${x ? `<div class="m-gris" style="margin:6px 0 0;font-size:15px;line-height:22px;color:${GRIS}">${echapper(x)}</div>` : ''}${w ? `<div class="m-ink" style="margin:4px 0 0;font-size:15px;line-height:22px;color:${ENCRE}">${echapper(w)}</div>` : ''}${ligneAnnonce(e)}</td></tr>`; }).join('') + `</table>`;
 
   const html = `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${echapper(objet)}</title>
 <style>:root{color-scheme:light dark;supported-color-schemes:light dark}body{margin:0;padding:0}a{text-decoration:underline}.m-titre a{text-decoration:none}@media (max-width:480px){.m-pad{padding-left:20px!important;padding-right:20px!important}.m-h1{font-size:28px!important}}${CSS_SOMBRE}</style></head>
@@ -174,7 +188,7 @@ ${couts ? `<span style="display:inline-block;padding:0 0 10px">${echapper(couts)
   const texte = [
     NOM, '', titre, '',
     ...rubriques.flatMap(r => ['', `${r.titre.toLocaleUpperCase(locale(l))} (${r.liste.length})`, '',
-      ...r.liste.flatMap(e => [ty(titrePropre(e.titre)), infos(e), pourquoi(e), lien(e), ''].filter((x, i) => i === 4 || x))]),
+      ...r.liste.flatMap(e => { const a = annonce(e); return [ty(titrePropre(e.titre)), infos(e), pourquoi(e), a ? `${a.texte}${a.url ? ` (${a.action}${dp}${a.url})` : ''}` : '', lien(e), ''].filter((x, i) => i === 5 || x); })]),
     ...(o.completer ? [`${t('encart.mail_ligne')} ${t('encart.mail_lien')}${dp}${m(`${SITE}/agenda?completer=1#encart-profil`)}`, ''] : []),
     `${bouton}${dp}${m(`${SITE}/agenda`)}`, '', '---',
     `${dons} ${don}${dp}${m(`${SITE}/soutenir`)}`,

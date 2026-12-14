@@ -1,0 +1,10 @@
+{
+ "annonce.par_liste": "Anunciado en la lista de difusión {nom}.",
+ "annonce.par_site": "Anunciado en {nom}, solo para sus miembros.",
+ "annonce.inscrire": "Suscribirse a la lista {nom}",
+ "annonce.creer_compte": "Crear una cuenta en {nom}",
+ "annonce.mail_liste": "Anunciado en la lista {nom}",
+ "annonce.mail_site": "Anunciado en {nom}",
+ "annonce.mail_inscrire": "suscribirse",
+ "annonce.mail_compte": "crear una cuenta"
+}
