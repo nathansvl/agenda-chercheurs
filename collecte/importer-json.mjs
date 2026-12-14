@@ -91,6 +91,23 @@ if (ESPACE) await c.query(`select set_config('app.espace', $1, false)`, [ESPACE]
 // comme après la migration.
 const avecFormation = (await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements'
     and column_name = 'formation_continue'`)).rowCount > 0;
+// Migration 062 (culture, 15/12/2026) : colonne « oeuvre », écrite seulement si elle existe.
+const avecOeuvre = (await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements'
+    and column_name = 'oeuvre'`)).rowCount > 0;
+const hote = (u) => { try { return new URL(String(u)).hostname.replace(/^www\./, ''); } catch { return ''; } };
+// Une œuvre (film, exposition, spectacle, ciné-débat) qui double un événement ordinaire d'une autre source : si les deux
+// viennent du même site, la fiche de la source culture (séances, œuvre) remplace l'ancienne, masquée ; sinon l'ancienne est
+// gardée et reçoit l'œuvre (jugée et rangée comme elle). Rend vrai si l'événement de la source culture doit être sauté.
+async function doublonOeuvre(e, autreId) {
+  const x = (await c.query('select lien, source_url from evenements where id = $1', [autreId])).rows[0];
+  if (x && [hote(x.lien), hote(x.source_url)].includes(hote(e.lien))) {
+    await c.query('update evenements set masque = true where id = $1', [autreId]);
+    console.log(`remplacé par la source culture (${e.id}) : ${autreId}`);
+    return false;
+  }
+  if (avecOeuvre) await c.query('update evenements set oeuvre = coalesce(oeuvre, $2) where id = $1', [autreId, e.oeuvre]);
+  return true;
+}
 let n = 0, doublons = 0, ecartes = 0;
 // Contrôles avant l'import : une date « 2026-02-30 », un titre ou un lien absent faisaient échouer tout le fichier.
 const dateValide = (v) => {
@@ -147,8 +164,9 @@ for (const e of liste) {
     if (!ancien) {
       const d = await c.query(`select id from evenements where id <> $1 and date_debut = $2::date
           and regexp_replace(lower(public.unaccent_immutable(titre)), '[^a-z0-9]+', '', 'g') = regexp_replace(lower(public.unaccent_immutable($3)), '[^a-z0-9]+', '', 'g')
-          and not exists (select 1 from evenements x where x.id = $1) limit 1`, [e.id, e.date, e.titre]);
-      if (d.rowCount) { doublons++; if (fichierDoublons) fs.appendFileSync(fichierDoublons, e.id + String.fromCharCode(10)); continue; }
+          and not exists (select 1 from evenements x where x.id = $1) ${e.oeuvre && avecOeuvre ? 'and oeuvre is null' : ''} limit 1`, [e.id, e.date, e.titre]);
+      if (d.rowCount && e.oeuvre && !(await doublonOeuvre(e, d.rows[0].id))) { /* la fiche culture prend la place */ }
+      else if (d.rowCount) { doublons++; if (fichierDoublons) fs.appendFileSync(fichierDoublons, e.id + String.fromCharCode(10)); continue; }
       // Passe 3 : même jour, lieu compatible (même ville, ou l'une inconnue), heure compatible et titre proche
       // (« Ritvo: Appropriating the Wild » et « Appropriating the Wild », « Actualité du droit du travail » et
       // « Rencontre du dialogue social, Actualité du droit du travail (Metz) ») : doublon d'une autre source.
@@ -170,11 +188,14 @@ for (const e of liste) {
         }
       }
       if (!['appel', 'financement'].includes(devinerType(e))) {
+        // Deux œuvres (le même film dans deux salles de la même ville) ne sont jamais des doublons : l'identifiant suffit.
         const p = await c.query(`select id, titre, ville, heure_debut from evenements where id <> $1 and date_debut = $2::date and not masque
-            and type not in ('appel', 'financement') and not exists (select 1 from evenements x where x.id = $1)`, [e.id, e.date]);
+            and type not in ('appel', 'financement') and not exists (select 1 from evenements x where x.id = $1)
+            ${e.oeuvre && avecOeuvre ? 'and oeuvre is null' : ''}`, [e.id, e.date]);
         const enLigneE = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
         const meme = p.rows.find(x => (enLigneE || villesCompatibles(x.ville, e.ville)) && heuresCompatibles(x.heure_debut, e.heure ?? e.heure_debut) && titresProches(x.titre, e.titre));
-        if (meme) { doublons++; console.log(`doublon de ${meme.id} : ${e.id}`); if (fichierDoublons) fs.appendFileSync(fichierDoublons, e.id + String.fromCharCode(10)); continue; }
+        if (meme && e.oeuvre && !(await doublonOeuvre(e, meme.id))) { /* la fiche culture prend la place */ }
+        else if (meme) { doublons++; console.log(`doublon de ${meme.id} : ${e.id}`); if (fichierDoublons) fs.appendFileSync(fichierDoublons, e.id + String.fromCharCode(10)); continue; }
       }
     }
     const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
@@ -197,6 +218,8 @@ for (const e of liste) {
           prix = coalesce(nullif($5,''), prix), gratuit = coalesce($6, gratuit), jauge = coalesce(nullif($7,''), jauge) where id = $1`,
         [e.id, (e.texte_source ?? '').slice(0, 8000), e.visio ?? null, e.visio_citation ?? '', e.prix ?? '', e.gratuit ?? null, e.jauge ?? '']);
     // Formation continue : seulement « vrai » quand la source le dit ; jamais remis à faux par une source muette.
+    if (avecOeuvre && (e.oeuvre || (e.source ?? '').startsWith('culture-')))
+      await c.query('update evenements set oeuvre = $2 where id = $1 and oeuvre is distinct from $2', [e.id, e.oeuvre || null]);
     if (avecFormation && (e.formation_continue === true || mentionFormationContinue(e.texte_source)))
       await c.query('update evenements set formation_continue = true where id = $1 and formation_continue is not true', [e.id]);
     n++;

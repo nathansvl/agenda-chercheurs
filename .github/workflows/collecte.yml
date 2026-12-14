@@ -147,6 +147,13 @@ jobs:
           r=0; node collecte/importer-json.mjs listes.json --doublons cache-http/doublons.txt || r=$?
           if [ $r -eq 0 ] || [ $r -eq 4 ] || [ $r -eq 5 ]; then node collecte/listes.mjs marquer listes-a-marquer.json; fi
           exit $r
+      # 15/12/2026 : cinéma, scènes et musées du repérage culture (collecte/culture/, décision « tout ajouter ») : ciné-débats,
+      # films par salle avec leurs jours de séance, expositions, conférences des musées ; sans IA, robots.txt et Crawl-delay
+      # respectés, faits et lien seulement ; le synopsis reste interne (texte_source, pour le juge). 25 min au plus.
+      - name: Cinéma, scènes et musées (repérage culture)
+        continue-on-error: true
+        timeout-minutes: 30
+        run: python collecte/culture_collecte.py culture.json --cache cache-http/culture.json --minutes 25 && node collecte/importer-json.mjs culture.json --doublons cache-http/doublons.txt
       # LOG08 (revue du 14/12/2026) : appels tirés des congrès déjà en base (gratuit, sans IA), importés avec les contrôles habituels.
       - name: Appels tirés des congrès déjà en base
         if: always()

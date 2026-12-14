@@ -48,7 +48,10 @@ console.log(`sujets : ${sujets.size} calculés, ${connusS.size} déjà connus`);
 // ---------- Événements à venir ----------
 if (!process.argv.includes('--sujets')) {
   const connusE = await deja('evenement');
-  const ev = (await c.query(`select id, titre, resume, themes, source from evenements where not masque
+  // 15/12/2026 (culture, 062) : une œuvre sans résumé affiché prend son synopsis (texte_source, interne) pour l'empreinte,
+  // seulement pour un événement culture-* (les autres sources gardent titre, résumé et étiquettes). Seul le vecteur sort.
+  const ev = (await c.query(`select id, titre, case when source like 'culture-%' and coalesce(resume, '') = '' then left(coalesce(texte_source, ''), 600) else resume end resume,
+      themes, source from evenements where not masque
       and (coalesce(date_fin, date_debut) >= current_date - 1 or (date_limite is not null and date_limite >= current_date - 1)) order by date_debut, id`)).rows;
   const aFaire = [];
   for (const e of ev) {

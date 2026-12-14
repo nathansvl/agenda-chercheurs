@@ -112,6 +112,14 @@ const ecrirePhrase = async (id, p, remplacer) => {
       and (phrase = '' or (phrase_origine = 'modele' and $3 = 'source') or ($4 and phrase_origine = $3))`, [id, p[0], p[1], remplacer]);
 };
 
+// Migration 062 (culture, 15/12/2026) : œuvre et synopsis des sources culture (collecte/culture), écrits seulement si la
+// colonne existe ; le synopsis va dans texte_source (jamais affiché ni dans l'instantané), pour le juge seulement.
+const aOeuvre = (await c.query(`select count(*)::int n from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'oeuvre'`)).rows[0].n > 0;
+const ecrireOeuvre = async (id, e, garder) => {
+  if (simulation || !aOeuvre || (!e.oeuvre && !e.synopsis)) return;
+  await c.query(`update evenements set oeuvre = ${garder ? 'coalesce(oeuvre, $2)' : '$2'}, texte_source = coalesce(nullif($3, ''), texte_source) where id = $1`,
+    [id, e.oeuvre || null, String(e.synopsis ?? '').slice(0, 2000)]);
+};
 let n = 0, fusions = 0, rejets = 0;
 const fusionsDetail = [];
 const geo = new Map();
@@ -163,6 +171,7 @@ for (const e of liste) {
       }
       noterPhrase(meme.id, phraseDe(e));
       await ecrirePhrase(meme.id, phraseDe(e), false);
+      await ecrireOeuvre(meme.id, e, true);
       if (!meme.cle_externe && e.cle_externe) meme.cle_externe = e.cle_externe;
       continue;
     }
@@ -188,6 +197,7 @@ for (const e of liste) {
         (e.resume ?? '').slice(0, 600), e.themes ?? [], e.lien, e.source, e.source_url ?? '', e.prix ?? '', e.gratuit ?? null, e.seances ?? [],
         e.familles, e.enfants ?? null, e.moment ?? '', e.week_end ?? null, e.producteur ?? '', e.source_maj || null, e.cle_externe ?? '', e.tags, !!e.en_ligne]);
     if (aResa) await c.query(`update evenements set reservation = $2, reservation_lien = $3, reservation_tel = $4 where id = $1`, [e.id, ...resaDe(e)]);
+    await ecrireOeuvre(e.id, e, false);
   }
   await ecrirePhrase(e.id, phraseDe(e), true);
   noterPhrase(e.id, phraseDe(e));

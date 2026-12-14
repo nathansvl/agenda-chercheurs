@@ -94,14 +94,21 @@ Un sujet court s'entend dans le sens où il est un champ de recherche (« épist
 Pour un DOMAINE : "P" si l'événement est un événement de recherche de cette discipline (ses chercheurs, ses objets, ses méthodes) ; "V" s'il en touche une sous-partie à la frontière d'une autre discipline ; "H" sinon, même si le nom de la discipline apparaît.
 Sois exigeant : dans le doute entre P et V, choisis V ; dans le doute entre V et H, choisis H. Juge sur le titre d'abord, puis le résumé ; les mots-clés du site sont souvent trop larges.
 
+Œuvres culturelles (champ "oeuvre" : film, exposition, spectacle, ciné-débat ; parfois un "synopsis" de la salle ou du musée) : une fiction, un film grand public, une exposition ou un spectacle grand public n'est "P" que si le sujet en est le cœur documenté (documentaire consacré au sujet, exposition consacrée au sujet, ciné-débat animé par un chercheur du domaine) ; sinon, au mieux "V" quand le sujet y tient une place réelle et identifiable. "H" quand le sujet n'est qu'un décor ou une toile de fond (« sur fond de guerre d'Algérie » dans une comédie), un mot du titre (« La Loi », « Le Procès », « Anatomie d'une chute »), un langage promotionnel (« une réflexion sur le pouvoir », « un film profondément politique »), des animaux d'un film d'animation pour enfants, ou une très grande exposition générale (« Napoléon », « Égypte ») face à un sujet précis. Une retransmission d'opéra ou de ballet au cinéma n'est jamais "P" hors musicologie ou histoire des arts du spectacle. Un ciné-débat est jugé sur le thème du débat et sur ses intervenants autant que sur le film.
+
 Pour chaque événement, une raison très courte (8 à 14 mots), concrète, qui dit ce que l'événement traite par rapport au sujet, sans répéter le verdict ; en français ("r") et en anglais ("e").
 Réponds UNIQUEMENT par un objet JSON {"j":[{"i":"<numéro>","v":"P|V|H","r":"...","e":"..."}, ...]}, un élément par événement, sans aucun autre texte.`;
 
+/** Synopsis des œuvres (texte_source, 062), lus dans Neon pour les seules œuvres à juger : jamais dans l'instantané. */
+export const SYNOPSIS = new Map<string, string>();
+const GENRE_OEUVRE: Record<string, string> = { film: 'film', expo: 'exposition', scene: 'spectacle', debat: 'ciné-débat ou séance spéciale' };
 export function message(texte: string, domaine: boolean, evs: Evenement[], disciplines = '') {
   const liste = evs.map((e, i) => ({
     i: String(i + 1), titre: e.titre, type: e.type,
     resume: String(e.resume ?? '').replace(/\s+/g, ' ').trim().slice(0, 450),
     mots_cles: (e.themes ?? []).slice(0, 8), disciplines: (e as any).disciplines ?? undefined,
+    ...(e.oeuvre ? { oeuvre: GENRE_OEUVRE[e.oeuvre.split(':')[0]] ?? 'œuvre', synopsis: SYNOPSIS.get(e.id)?.slice(0, 700) || undefined,
+      intervenants: (e.intervenants ?? '').trim() || undefined } : {}),
   }));
   const ctx = !domaine && disciplines.trim() ? `, pour un chercheur dont la discipline est : ${disciplines.trim()}. Le sujet s'entend dans le sens de cette discipline ; un événement d'une autre discipline est au mieux voisin` : '';
   return `${domaine ? 'DOMAINE' : 'SUJET'} : « ${texte} »${ctx}\n\nÉvénements :\n${JSON.stringify(liste)}`;
@@ -183,11 +190,29 @@ if (estPrincipal) {
   // Déjà jugés : ceux de l'instantané, plus ceux écrits depuis.
   const deja = new Set<string>((inst.jugements ?? []).map(j => j[0] + '\u0000' + j[1]));
   const depuis = inst.jugements_depuis;
-  const r0 = await c.query(depuis ? `select sujet, evenement_id from jugements where juge_le > $1::timestamptz` : `select sujet, evenement_id from jugements`, depuis ? [depuis] : []);
+  const r0 = await c.query(depuis ? `select sujet, evenement_id, verdict, raison, raison_en from jugements where juge_le > $1::timestamptz`
+    : `select sujet, evenement_id, verdict, raison, raison_en from jugements`, depuis ? [depuis] : []);
   for (const x of r0.rows) deja.add(x.sujet + '\u0000' + x.evenement_id);
+  // 15/12/2026 (culture, 062) : un seul jugement par œuvre. Les événements d'une même œuvre (même film dans plusieurs salles,
+  // ou d'une semaine à l'autre) reçoivent le verdict déjà rendu pour l'un d'eux, sans appel.
+  const oeuvreDe = new Map<string, string>(), parOeuvre = new Map<string, string[]>();
+  for (const x of d.prep) if (x.e.oeuvre) { oeuvreDe.set(x.e.id, x.e.oeuvre); parOeuvre.set(x.e.oeuvre, [...(parOeuvre.get(x.e.oeuvre) ?? []), x.e.id]); }
+  const V: Record<string, Verdict> = { P: 'pertinent', V: 'voisin', H: 'hors_sujet', pertinent: 'pertinent', voisin: 'voisin', hors_sujet: 'hors_sujet' };
+  const verdictOeuvre = new Map<string, { verdict: Verdict; raison: string; raison_en: string }>();
+  const noterOeuvre = (cle: string, id: string, v: string, r: string, re: string) => { const o = oeuvreDe.get(id); if (o && V[v]) verdictOeuvre.set(cle + '\u0000' + o, { verdict: V[v], raison: r ?? '', raison_en: re ?? '' }); };
+  for (const j of inst.jugements ?? []) noterOeuvre(j[0], j[1], j[2], j[3], j[4]);
+  for (const x of r0.rows) noterOeuvre(x.sujet, x.evenement_id, x.verdict, x.raison, x.raison_en);
   let ecrits = 0, cout = 0, appels = 0, echecs = 0, arret = '';
   const t0 = Date.now();
-  async function ecrire(cle: string, res: ReturnType<typeof lireReponse>) {
+  async function ecrire(cle: string, res0: ReturnType<typeof lireReponse>) {
+    // Même verdict pour tous les événements de la même œuvre.
+    const res = [...res0];
+    for (const x of res0) {
+      const o = oeuvreDe.get(x.id);
+      if (!o) continue;
+      verdictOeuvre.set(cle + '\u0000' + o, x);
+      for (const id of parOeuvre.get(o) ?? []) if (id !== x.id && !res.some(y => y.id === id)) { res.push({ ...x, id }); deja.add(cle + '\u0000' + id); }
+    }
     if (!res.length) return;
     await c.query(`insert into jugements (sujet, evenement_id, verdict, raison, raison_en, modele)
       select $1, x.id, x.verdict, x.raison, x.raison_en, $2 from jsonb_to_recordset($3::jsonb) as x(id text, verdict text, raison text, raison_en text)
@@ -249,15 +274,38 @@ if (estPrincipal) {
   // saisi depuis le dernier passage) ; les événements arrivés depuis restent à la tâche quotidienne.
   const nouveaux = process.argv.includes('--nouveaux');
   const clesJugees = nouveaux ? new Set([...deja].map(x => x.split('\u0000')[0])) : null;
+  const recopies: [string, { id: string; verdict: Verdict; raison: string; raison_en: string }][] = [];
   for (const [cle, s] of parCle) {
     if (clesJugees?.has(cle)) continue;
     if (!s.vec) sansEmpreinte++;
     // Un domaine est plus large qu'un sujet : plus de candidats par le sens.
-    const ids = candidats(d, s, s.domaine ? Math.round(N * 1.6) : N, R).filter(id => !deja.has(cle + '\u0000' + id));
+    const ids0 = candidats(d, s, s.domaine ? Math.round(N * 1.6) : N, R).filter(id => !deja.has(cle + '\u0000' + id));
+    // Une œuvre déjà jugée pour ce sujet : verdict recopié (sans appel) ; sinon un seul de ses événements part au juge.
+    const ids: string[] = [], vues = new Set<string>();
+    for (const id of ids0) {
+      const o = oeuvreDe.get(id);
+      if (!o) { ids.push(id); continue; }
+      const v = verdictOeuvre.get(cle + '\u0000' + o);
+      if (v) { recopies.push([cle, { id, ...v }]); deja.add(cle + '\u0000' + id); continue; }
+      if (!vues.has(o)) { vues.add(o); ids.push(id); }
+    }
     for (let i = 0; i < ids.length; i += LOT) { taches.push({ texte: s.texte, domaine: s.domaine, disciplines: s.disciplines ?? '', cle, ids: ids.slice(i, i + LOT) }); nPaires += Math.min(LOT, ids.length - i); }
   }
   console.log(`${parCle.size} sujets et domaines (${sansEmpreinte} sans empreinte : règles seules), ${d.prep.length} événements, ${deja.size} paires déjà jugées ; `
     + `${nPaires} paires à juger en ${taches.length} appels (${MAX ? 'forfait Max' : 'API'}, ${MODELE}) ; ${(octetsLus() / 1e3).toFixed(0)} Ko lus dans Neon.`);
+  // Recopies d'œuvres déjà jugées (gratuites), puis synopsis des œuvres qui partent au juge (Neon, quelques Ko).
+  if (!SIMULER && recopies.length) {
+    const parCle0 = new Map<string, { id: string; verdict: Verdict; raison: string; raison_en: string }[]>();
+    for (const [k, x] of recopies) parCle0.set(k, [...(parCle0.get(k) ?? []), x]);
+    for (const [k, xs] of parCle0) await ecrire(k, xs);
+    console.log(`${recopies.length} jugements recopiés d'une œuvre déjà jugée (aucun appel).`);
+  }
+  const aSynopsis = [...new Set(taches.flatMap(t => t.ids).filter(id => oeuvreDe.has(id)))];
+  if (aSynopsis.length) {
+    const r = await c.query(`select id, texte_source from evenements where id = any($1) and texte_source <> ''`, [aSynopsis]);
+    for (const x of r.rows) SYNOPSIS.set(x.id, String(x.texte_source).replace(/\s+/g, ' ').trim());
+    console.log(`${aSynopsis.length} œuvres à juger, ${r.rowCount} avec synopsis.`);
+  }
   // Nombre de jugements écrits, pour la tâche des 30 minutes (empreintes.yml) : elle ne republie l'instantané que s'il y en a.
   const sortieGithub = (n: number) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `ecrits=${n}\n`); };
   if (SIMULER || (!taches.length && !LOTS)) { sortieGithub(0); await c.end(); process.exit(0); }

@@ -12,7 +12,7 @@ import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions, garderLabosLocalises } from '../lib/profil';
 import { compterNoms } from '../lib/tri';
-import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, dansLeCalendrier, rubriquesListe, horsDAtteinte, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
+import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, dansLeCalendrier, rubriquesListe, aVoirAussi, estOeuvre, horsDAtteinte, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
 import EncartProfil from '../components/EncartProfil.astro';
 import { noter } from '../lib/usage';
@@ -142,7 +142,11 @@ const maintenantParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Par
 const [hP, mP] = maintenantParis.split(':').map(Number);
 // P7-04 (passe 7) : un événement du jour déjà fini ou hors d'atteinte (on arriverait plus d'une heure après son début) sort
 // de la page entière, compteurs compris.
-const tousEvenements1 = tousEvenements0.filter(e => !horsDAtteinte(e, ajd, hP * 60 + mP));
+// 15/12/2026 (culture, 062) : une œuvre (film, exposition, spectacle) n'est dans la page, compteurs, calendrier et carte
+// compris, que si elle est retenue dans « À voir aussi » (trois par semaine au plus) : jamais un film à chaque séance.
+const tousEvenements2 = tousEvenements0.filter(e => !horsDAtteinte(e, ajd, hP * 60 + mP));
+const oeuvresRetenues = new Set(aVoirAussi(tousEvenements2, ajd).map(e => e.id));
+const tousEvenements1 = tousEvenements2.filter(e => !estOeuvre(e) || oeuvresRetenues.has(e.id));
 // 02/12/2026 (après P8-01) : un événement retenu par le classement parce que la recherche libre d'un sujet l'a trouvé
 // (« histoire de la domestication » par « domestication ») n'avait aucune raison pour ce sujet : sa pastille restait à 0
 // alors qu'il était dans la liste. Il reçoit la raison du sujet qui le trouve, avec la même recherche (sujetsRecherche) :
@@ -280,7 +284,7 @@ const proches = base.filter(e => e.zone === 'proche');
 // Rubriques de la liste : une seule définition (rubriquesListe), reprise par les mesures de pertinence.
 // 02/12/2026 (jugement de pertinence, 036) : le corps (7 prochains jours, personnes suivies, mois) ne prend que les
 // événements pertinents ; les voisins ont leur rubrique, « Sujets voisins », tout en bas, par date.
-const { choixCoeur, semaine, suivies, principaux, coeur, echeances, ailleurs, sansLieu, labo: laboL, choixCote, voisins: voisinsL, autres } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP, ordre);
+const { choixCoeur, semaine, suivies, principaux, coeur, echeances, ailleurs, sansLieu, labo: laboL, choixCote, voisins: voisinsL, autres, aVoir } = rubriquesListe(base, profil.temps_max_min, ajd, hP * 60 + mP, ordre);
 const avecChoix = base.some(e => e.choix);
 // Lieux (11/12/2026, décision de Nathan) : l'encart « Où ont lieu tes événements » (K2) quittait le haut de la liste, peu
 // servi (ouvert 2 fois par 1 inscrit sur 6, aucun filtre par ville) ; ses villes deviennent un groupe « Lieux » de la
@@ -1032,6 +1036,15 @@ lap('fin');
             })}</div>}
         </section>
       )}
+      {/* 15/12/2026 (culture, migration 062) : films, expositions, spectacles et ciné-débats proches des sujets, dans leur
+          rubrique après le corps de l'agenda, trois par semaine au plus (aVoirAussi, src/lib/tri.ts). */}
+      {aVoir.length > 0 && (
+        <section class="mois section-a-voir" data-section-a-voir hidden={toutCache(aVoir)} aria-labelledby="titre-a-voir">
+          <h2 id="titre-a-voir" class="titre-bande">{t('culture.a_voir')}</h2>
+          <p class="intro-voisins">{t('culture.a_voir_intro')}</p>
+          <ol class="frise" id="liste-a-voir">{aVoir.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} raisonCourte />)}</ol>
+        </section>
+      )}
       {/* 02/12/2026 (tri A2) : la bande « À côté de tes sujets » après tout le corps de l'agenda, par date, avec la raison
           courte sous le titre, jamais repliée ; les choix d'Opus « à côté » en tête, dans leur ordre. */}
       {/* P4-11 (passe 4, 02/12/2026) : les voisins allaient jusqu'en mai puis repartaient au 2 décembre sans intertitre (deux
@@ -1266,7 +1279,7 @@ lap('fin');
 <style is:global>
   /* Bande « À côté de tes sujets » (02/12/2026) : un cran sous le corps de l'agenda (titres plus petits, raison courte en
      gris), jamais repliée (tri A2). */
-  .section-voisins { margin-block-start: 32px; }
+  .section-voisins, .section-a-voir { margin-block-start: 32px; }
   /* T3 (panel UX) : un seul corps sous le titre (16 px) ; T9 : le titre des fiches « À côté » n'a plus sa taille à part. */
   .intro-voisins { color: var(--gris); font-size: var(--c-3); margin: var(--e-3) 0 var(--e-2); max-inline-size: 72ch; }
   .raison-voisin { color: var(--gris); font-size: var(--c-3); line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; }

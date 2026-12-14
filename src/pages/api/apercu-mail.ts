@@ -7,7 +7,7 @@
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 import { lireProfil } from '../../lib/profil';
-import { trier, chargerDonnees, aujourdhui } from '../../lib/tri';
+import { trier, chargerDonnees, aujourdhui, estOeuvre } from '../../lib/tri';
 import { contenuMailSemaine, profilIncomplet } from '../../../envoi/contenu-semaine';
 import { rendreMailSemaine } from '../../../envoi/gabarit-semaine';
 import { COUTS_DONS } from '../../lib/couts-dons';
@@ -22,7 +22,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
     const profil = await lireProfil(c, user.id);
     if (!profil) return null;
     const donnees = await chargerDonnees(c, profil);
-    const tous = await trier(c, profil, {}, donnees);
+    const tous = (await trier(c, profil, {}, donnees)).filter(e => !estOeuvre(e));  // œuvres hors du mail (062)
     const ferme = (await c.query('select encart_profil from profils where user_id = $1', [user.id]).catch(() => ({ rows: [] as any[] }))).rows[0]?.encart_profil;
     return { profil, donnees, tous, ferme };
   });

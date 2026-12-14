@@ -3,7 +3,7 @@
 //   --essai : n'écrit qu'à cette adresse (doit être celle d'un compte existant) ; --sans-envoi : affiche sans envoyer.
 import pg from 'pg';
 import { lireProfil } from '../src/lib/profil';
-import { trier, chargerDonnees } from '../src/lib/tri';
+import { trier, chargerDonnees, estOeuvre } from '../src/lib/tri';
 import { contenuMailSemaine, profilIncomplet } from './contenu-semaine';
 import { type Langue } from '../src/i18n';
 import { envoyer } from '../src/lib/mail';
@@ -62,7 +62,8 @@ for (const { id, email } of comptes) {
     const deja = new Set((await c.query('select unnest(evenements) e from envois where user_id = $1 and envoye_le is not null', [id])).rows.map(r => r.e));
 
     const donnees = await chargerDonnees(c as any, profil);
-    const tous = await trier(c as any, profil, {}, donnees);
+    // 15/12/2026 (culture, 062) : films, expositions et spectacles restent dans « À voir aussi » du site, hors du mail.
+    const tous = (await trier(c as any, profil, {}, donnees)).filter(e => !estOeuvre(e));
     // LOG05 et LOG06 (revue du 14/12/2026) : rubriques et décision d'envoi dans envoi/contenu-semaine.ts, partagé avec l'aperçu.
     const contenu = contenuMailSemaine(tous, donnees, profil, deja, semaine, minutesParis);
     if (!contenu.part) {

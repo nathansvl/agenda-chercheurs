@@ -50,15 +50,21 @@ Verdicts :
 Pour un DOMAINE entier (premier niveau du catalogue, sans « › » dans sa place, ex. « Sport », « Concerts et musique ») : "P" si la sortie relève franchement de ce domaine (un match à regarder compte pour « Sport », tout concert pour « Concerts et musique ») ; "V" si elle n'en touche qu'une partie secondaire ; "H" sinon.
 Sois exigeant : dans le doute entre P et V, choisis V ; dans le doute entre V et H, choisis H. Juge sur le titre d'abord, puis la phrase et le résumé.
 
+Films, spectacles et expositions (champ "oeuvre", parfois un "synopsis" de la salle) : "P" si l'intérêt est le sujet, le genre ou la discipline au cœur de l'œuvre (un documentaire sur la mer pour un intérêt marin, une pièce de danse contemporaine pour « Danse contemporaine », une exposition de photographie pour « Photographie ») ; "V" s'il y tient une place réelle mais secondaire ; "H" s'il n'est qu'un décor, un mot du titre ou une formule publicitaire du synopsis.
+
 Pour chaque sortie, une raison très courte (6 à 12 mots), concrète, qui dit ce que la sortie propose par rapport à l'intérêt, sans répéter le verdict ni le nom de l'intérêt.
 Réponds UNIQUEMENT par un objet JSON {"j":[{"i":"<numéro>","v":"P|V|H","r":"..."}, ...]}, un élément par sortie, sans aucun autre texte.`;
 
-type SortieJ = SortieACandidater & { h: string };
+type SortieJ = SortieACandidater & { h: string; oeuvre?: string | null };
+/** Synopsis des œuvres (texte_source, migration 062), lus dans Neon pour les seules œuvres à juger. */
+export const SYNOPSIS = new Map<string, string>();
+const GENRE_OEUVRE: Record<string, string> = { film: 'film', expo: 'exposition', scene: 'spectacle', debat: 'ciné-débat ou séance spéciale' };
 export function message(code: string, lot: SortieJ[]) {
   const n = NOEUD.get(code)!;
   const syn = n.syn.filter(s => s !== n.nom).map(s => s.replace(/\*$/, '')).slice(0, 10);
   const liste = lot.map((s, k) => ({ i: String(k + 1), titre: s.titre, type: s.type,
-    phrase: s.phrase || undefined, resume: String(s.resume ?? '').replace(/\s+/g, ' ').trim().slice(0, 400) || undefined }));
+    phrase: s.phrase || undefined, resume: String(s.resume ?? '').replace(/\s+/g, ' ').trim().slice(0, 400) || undefined,
+    ...(s.oeuvre ? { oeuvre: GENRE_OEUVRE[s.oeuvre.split(':')[0]] ?? 'œuvre', synopsis: s.resume ? undefined : SYNOPSIS.get(s.id)?.slice(0, 600) || undefined } : {}) }));
   return `CENTRE D'INTÉRÊT : « ${n.nom} »\nPlace dans le catalogue : ${chemin(code)}${n.niveau === 1 ? ' (domaine entier)' : ''}\nMots qui le désignent : ${syn.join(', ') || n.nom}\n\nSorties :\n${JSON.stringify(liste)}`;
 }
 export type Jugement = { id: string; v: Verdict; r: string };
@@ -89,7 +95,7 @@ export function sortiesInstantane(f: string): { sorties: SortieJ[]; jugees: Set<
     const themes = x?.origine === 's' ? themesValides(x.themes, entree) : themesParRegles(entree);
     for (const t of e.etiquettes ?? []) if (t.startsWith('theme:pro') && NOEUD.has(t.slice(6)) && !themes.includes(t.slice(6))) themes.push(t.slice(6));
     const s = { id: e.id, titre: e.titre.trim(), type: e.type, resume: e.resume ?? '', phrase: x?.phrase ?? '', themes };
-    return { ...s, h: empreinte(s) };
+    return { ...s, h: empreinte(s), oeuvre: e.oeuvre ?? null };
   });
   return { sorties, jugees: new Set((inst.jugements ?? []).map(j => j[0] + '|' + j[1])) };
 }
@@ -180,6 +186,16 @@ if (estPrincipal) {
   const { sorties, jugees } = sortiesInstantane(INST);
   let memo: Memo = {};
   try { memo = JSON.parse(fs.readFileSync(MEMO_F, 'utf8')); } catch { /* premier passage */ }
+  // 15/12/2026 (culture, 062) : un seul jugement par œuvre (même film dans deux salles, même spectacle d'une semaine à
+  // l'autre) : un seul événement de l'œuvre part au juge, les autres reçoivent son verdict.
+  const oeuvreDe = new Map<string, string>(), parOeuvre = new Map<string, string[]>();
+  for (const x of sorties) if (x.oeuvre) { oeuvreDe.set(x.id, x.oeuvre); parOeuvre.set(x.oeuvre, [...(parOeuvre.get(x.oeuvre) ?? []), x.id]); }
+  const verdictOeuvre = new Map<string, { v: Verdict; r: string }>();
+  const LETTRE: Record<string, Verdict> = { P: 'P', V: 'V', H: 'H' };
+  for (const j of decoder(fs.readFileSync(INST)).jugements ?? []) { const o = oeuvreDe.get(j[1]); if (o && LETTRE[j[2]]) verdictOeuvre.set(j[0] + '|' + o, { v: LETTRE[j[2]], r: j[3] }); }
+  for (const [k, x] of Object.entries(memo)) { const i = k.indexOf('|'), o = oeuvreDe.get(k.slice(i + 1)); if (o) verdictOeuvre.set(k.slice(0, i) + '|' + o, { v: x.v, r: x.r }); }
+  const recopies: { code: string; id: string; v: Verdict; r: string }[] = [];
+  const garderMemo0 = () => { fs.mkdirSync(path.dirname(MEMO_F), { recursive: true }); fs.writeFileSync(MEMO_F + '.tmp', JSON.stringify(memo)); fs.renameSync(MEMO_F + '.tmp', MEMO_F); };
   // Paires déjà jugées : celles de l'instantané (base), plus, sur Max, celles du mémo au même texte.
   let c: import('pg').Client | null = null, table = false;
   if (API) {
@@ -187,14 +203,35 @@ if (estPrincipal) {
     table = await tableExiste(c);
     if (!table) { console.log('app.jugements_var absente (migration 055 non appliquée) : aucun jugement, la tâche continue.'); await c.end(); process.exit(0); }
   }
-  const groupes = pairesAJuger(sorties);
+  // Synopsis des œuvres (Neon, quelques centaines de Ko au plus ; jamais dans l'instantané) : ils servent à la présélection
+  // des centres d'intérêt et au juge, comme le résumé d'une sortie ordinaire.
+  const aSynopsis = sorties.filter(x => x.oeuvre).map(x => x.id);
+  if (aSynopsis.length) {
+    const cs = c ?? await relier();
+    try {
+      const r = await cs.query(`select id, texte_source from app.evenements where id = any($1) and texte_source <> ''`, [aSynopsis]);
+      for (const x of r.rows) SYNOPSIS.set(x.id, String(x.texte_source).replace(/\s+/g, ' ').trim());
+      console.log(`${aSynopsis.length} œuvres, ${r.rowCount} avec synopsis.`);
+    } catch (e) { console.log(`synopsis illisibles (${(e as Error).message.slice(0, 100)}) : œuvres jugées sur le titre.`); }
+    finally { if (!c) await cs.end(); }
+  }
+  const pourTri = sorties.map(x => x.oeuvre && !x.resume && SYNOPSIS.has(x.id) ? { ...x, resume: SYNOPSIS.get(x.id)!.slice(0, 600) } : x);
+  const groupes = pairesAJuger(pourTri);
   let total = 0;
   for (const l of groupes.values()) total += l.length;
   const aFaire: { code: string; lot: SortieJ[] }[] = [];
   let nPaires = 0;
   for (const [code, l0] of groupes) {
     if (FILTRE && !FILTRE.includes(code)) continue;
-    const l = (l0 as SortieJ[]).filter(s => !jugees.has(code + '|' + s.id) && !(memo[code + '|' + s.id]?.h === s.h));
+    const l1 = (l0 as SortieJ[]).filter(s => !jugees.has(code + '|' + s.id) && !(memo[code + '|' + s.id]?.h === s.h));
+    const l: SortieJ[] = [], vues = new Set<string>();
+    for (const s of l1) {
+      const o = s.oeuvre;
+      if (!o) { l.push(s); continue; }
+      const v = verdictOeuvre.get(code + '|' + o);
+      if (v) { recopies.push({ code, id: s.id, ...v }); continue; }
+      if (!vues.has(o)) { vues.add(o); l.push(s); }
+    }
     for (let k = 0; k < l.length; k += LOT) aFaire.push({ code, lot: l.slice(k, k + LOT) });
     nPaires += l.length;
   }
@@ -203,7 +240,13 @@ if (estPrincipal) {
   // sortie jugée (40 comptés, par prudence), sans réflexion (thinking between_tools).
   const estime = taches.reduce((x, t) => x + coutLot(t.lot.length), 0);
   console.log(`paires : ${total} présélectionnées pour ${groupes.size} intérêts et ${sorties.length} sorties ; ${nPaires} à juger en ${aFaire.length} appels${taches.length < aFaire.length ? ` (${taches.length} ce passage)` : ''} ; coût API estimé ${estime.toFixed(3)} $ (${MODELE}).`);
-  if (SIMULER || !taches.length) { if (c) await c.end(); process.exit(0); }
+  if (recopies.length) console.log(`${recopies.length} jugements recopiés d'une œuvre déjà jugée (aucun appel).`);
+  if (!SIMULER && recopies.length && (API || a.includes('--base-ecrire'))) {
+    if (!c) c = await relier();
+    if (await tableExiste(c)) await ecrire(c, recopies);
+  }
+  if (!SIMULER) for (const x of recopies) { const s = sorties.find(y => y.id === x.id); if (s) memo[x.code + '|' + x.id] = { v: x.v, r: x.r, h: s.h, le: new Date().toISOString().slice(0, 10) }; }
+  if (SIMULER || !taches.length) { if (MAX && recopies.length) garderMemo0(); if (c) await c.end(); process.exit(0); }
 
   let ia: import('@anthropic-ai/sdk').default | null = null;
   let budget: typeof import('./budget.mjs') | null = null;
@@ -249,6 +292,13 @@ if (estPrincipal) {
         memo[t.code + '|' + j.id] = { v: j.v, r: j.r, h: s.h, le };
         nouveaux.push({ code: t.code, id: j.id, v: j.v, r: j.r });
         comptes[j.v]++;
+        // Les autres événements de la même œuvre reçoivent le même verdict.
+        for (const id of (s.oeuvre ? parOeuvre.get(s.oeuvre) ?? [] : [])) {
+          if (id === j.id) continue;
+          const y = sorties.find(z => z.id === id);
+          if (y) memo[t.code + '|' + id] = { v: j.v, r: j.r, h: y.h, le };
+          nouveaux.push({ code: t.code, id, v: j.v, r: j.r });
+        }
       }
       faits++;
       if (MAX) garderMemo();

@@ -25,7 +25,13 @@ export type Evenement = {
   etiquettes: string[]; langue?: string; seances: string[]; prix: string; gratuit: boolean | null; jauge: string; visio: boolean | null; source: string;
   /** 14/12/2026 (migration 061) : la source dit l'événement ouvert ou validé en formation continue ; absent ou null : rien dit. */
   formation_continue?: boolean | null;
+  /** 15/12/2026 (migration 062) : œuvre (film, exposition, spectacle, ciné-débat) ; absent ou null : événement ordinaire. */
+  oeuvre?: string | null;
 };
+/** Œuvre culturelle (062) : rangée dans « À voir aussi », jamais dans les bandes des sujets. */
+export const estOeuvre = (e: { oeuvre?: string | null }) => !!e.oeuvre;
+/** Ciné-débat avec un intervenant nommé : passe devant dans « À voir aussi ». */
+export const debatNomme = (e: Evenement) => (e.oeuvre ?? '').startsWith('debat:') && !!(e.intervenants ?? '').trim();
 /** Un appel à contributions pour une revue (pas de colloque derrière). */
 export const estRevue = (e: Evenement) => (e.type === 'appel') && /(revue|journal|numéro|numero|dossier thématique|special issue|themed collection|varia|ouvrage collectif)/i.test(`${e.titre} ${e.resume}`);
 export type Zone = 'proche' | 'ailleurs' | 'loin' | 'sans_lieu';
@@ -318,8 +324,13 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // sa rubrique, « De ton laboratoire », les 10 prochains, dans le trajet ; il ne se mêle pas aux bandes des sujets.
   // LOG01 : le plafond de 10 est posé une seule fois, à la sortie du tri (marquerLaboHorsListe) ; un lointain de son
   // laboratoire retenu « au cœur » (choix d'Opus) n'est plus filtré : il va dans « Loin mais au cœur » comme les autres.
-  const labo = base2.filter(e => parLabo(e) && e.zone !== 'loin' && !e.horsListe).sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, LABO_MAX);
-  const base1 = base2.filter(e => !(parLabo(e) && e.zone !== 'loin') && !e.horsListe);
+  // 15/12/2026 (culture, migration 062) : films, expositions, spectacles et ciné-débats ne se mêlent jamais aux bandes des
+  // sujets ; ils ont leur rubrique, « À voir aussi » (aVoirAussi).
+  // Jamais seule : sans aucun événement ordinaire dans le trajet, la rubrique ne s'affiche pas.
+  const base3 = base2.filter(e => !estOeuvre(e));
+  const aVoir = base3.some(e => e.zone !== 'loin' && !e.horsListe) ? aVoirAussi(base2, ajd) : [];
+  const labo = base3.filter(e => parLabo(e) && e.zone !== 'loin' && !e.horsListe).sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, LABO_MAX);
+  const base1 = base3.filter(e => !(parLabo(e) && e.zone !== 'loin') && !e.horsListe);
   // P7-02 : un choix au-delà du trajet n'ouvre jamais une bande (il est dans « Loin mais au cœur », voir coeur).
   const enTete = (e: Trie) => ordre === 'interet' && !!e.choix && e.zone !== 'loin' && !appelMasque(e);
   const choixCoeur = base1.filter(e => enTete(e) && !e.voisin).sort(parRang);
@@ -351,14 +362,37 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // P7-01 : les événements vus par le classement sans être retenus, en dernier dans « À côté », par date.
   const voisins = tousVoisins.filter(e => !e.nonRetenu);
   const autres = tousVoisins.filter(e => e.nonRetenu).sort((a, b) => quand(a).localeCompare(quand(b)));
-  return { choixCoeur, semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, labo, choixCote, voisins, autres };
+  return { choixCoeur, semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, labo, choixCote, voisins, autres, aVoir };
+}
+/** Plafond de « À voir aussi » par semaine (lundi à dimanche de la prochaine date). */
+export const A_VOIR_PAR_SEMAINE = 3;
+/** « À voir aussi » (15/12/2026, repérage culture) : œuvres retenues par le tri (jugées pertinentes ou voisines), dans le
+ *  trajet, une carte par œuvre, 3 par semaine au plus ; un ciné-débat qui nomme un intervenant passe devant, puis le
+ *  pertinent avant le voisin. Une exposition ne remonte qu'autour de son ouverture (7 jours avant ou après) et dans ses deux
+ *  dernières semaines. */
+export function aVoirAussi(liste: Trie[], ajd: string): Trie[] {
+  const dans7 = jourPlus(ajd, 7), il7 = jourPlus(ajd, -7), dans14 = jourPlus(ajd, 14);
+  const ok = liste.filter(e => estOeuvre(e) && e.zone !== 'loin' && e.zone !== 'ailleurs' && !e.horsListe && !e.nonRetenu
+    && (e.type !== 'exposition' || (e.date_debut <= dans7 && (e.date_debut >= il7 || (e.date_fin ?? e.date_debut) <= dans14))));
+  const rang = (e: Trie) => (debatNomme(e) ? 0 : 2) + (e.voisin ? 1 : 0);
+  // Semaine : le lundi de la prochaine date (une exposition en cours compte pour la semaine de ce jour).
+  const lundi = (j: string) => { const d = new Date(j + 'T12:00:00Z'); return jourPlus(j, -((d.getUTCDay() + 6) % 7)); };
+  const semaineDe = (e: Trie) => lundi(e.prochaine < ajd ? ajd : e.prochaine);
+  const tries = [...ok].sort((a, b) => semaineDe(a).localeCompare(semaineDe(b)) || rang(a) - rang(b) || a.prochaine.localeCompare(b.prochaine));
+  const vues = new Set<string>(), parSemaine = new Map<string, number>(), sortie: Trie[] = [];
+  for (const e of tries) {
+    const o = e.oeuvre!, s = semaineDe(e);
+    if (vues.has(o) || (parSemaine.get(s) ?? 0) >= A_VOIR_PAR_SEMAINE) continue;
+    vues.add(o); parSemaine.set(s, (parSemaine.get(s) ?? 0) + 1); sortie.push(e);
+  }
+  return sortie;
 }
 /** Ordre d'affichage de la liste, rubrique par rubrique (comme la page Agenda). */
 export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
   const r = rubriquesListe(base, tempsMax, ajd, maintenantMin, ordre);
   // D6 (tests C1, 14/12/2026) : « De ton laboratoire » passe après « À côté de tes sujets » : un séminaire de son labo sans
   // aucun de ses sujets ne prend plus la place d'un événement de ses sujets (HDR et séances d'axe hors sujet en tête, Y6).
-  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres, ...r.labo];
+  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres, ...r.labo, ...r.aVoir];
 }
 
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
@@ -452,6 +486,12 @@ export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number;
 // Migration 061 (appliquée le 14/12/2026) : la colonne formation_continue n'est lue que si elle existe, pour
 // que le site et l'instantané marchent avant comme après la migration (une requête de catalogue par processus).
 let colonneFormation: Promise<boolean> | null = null;
+let colonneOeuvre: Promise<boolean> | null = null;
+async function avecOeuvre(c: pg.PoolClient): Promise<boolean> {
+  colonneOeuvre ??= c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'oeuvre'`)
+    .then(r => (r.rowCount ?? 0) > 0, () => { colonneOeuvre = null; return false; });
+  return colonneOeuvre;
+}
 async function avecFormation(c: pg.PoolClient): Promise<boolean> {
   colonneFormation ??= c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'formation_continue'`)
     .then(r => (r.rowCount ?? 0) > 0, () => { colonneFormation = null; return false; });
@@ -459,7 +499,7 @@ async function avecFormation(c: pg.PoolClient): Promise<boolean> {
 }
 
 export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui(), modifiesDepuis: string | null = null) {
-  const fc = (await avecFormation(c)) ? ', formation_continue' : '';
+  const fc = ((await avecFormation(c)) ? ', formation_continue' : '') + ((await avecOeuvre(c)) ? ', oeuvre' : '');
   // 033 (01/12/2026, alerte Neon à 84 % du transfert mensuel) : avec modifiesDepuis, on ne relit que les événements modifiés
   // depuis, masqués compris (avec leur état « retenu ») pour que l'appelant retire ceux qui ne doivent plus paraître.
   const filtre = `not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))

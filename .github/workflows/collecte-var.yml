@@ -80,7 +80,8 @@ jobs:
         env:
           DATATOURISME_API_KEY: ${{ secrets.DATATOURISME_API_KEY }}
           OPENAGENDA_KEY: ${{ secrets.OPENAGENDA_KEY }}
-        run: python collecte/var_collecte.py var.json --cache cache-http-var/pages.json --cache-fiches cache-http-var/fiches.json --minutes 110 --minutes-pro 10
+        # 15/12/2026 : source « cult » (scènes, centres d'art et cinémas du repérage culture, collecte/culture/), 15 min au plus.
+        run: python collecte/var_collecte.py var.json --cache cache-http-var/pages.json --cache-fiches cache-http-var/fiches.json --minutes 110 --minutes-pro 10 --minutes-culture 15
       # 10/12/2026 : phrase de présentation des sorties sans phrase dans le texte de leur source (collecte/var-phrases.ts).
       # Phrases déjà rédigées reprises du mémo (cache-http-var/phrases.json) ou de la base (054) : seules les sorties
       # nouvelles partent au modèle. Une panne ou le plafond atteint n'arrête pas la tâche (sorties sans phrase ce jour-là).

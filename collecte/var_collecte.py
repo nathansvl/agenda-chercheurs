@@ -4,6 +4,8 @@ Usage : python collecte/var_collecte.py sortie.json [--sources dt,pm,tec,rss,rep
         [--cache-fiches fiches.json] [--fiches 0] [--minutes M] [--minutes-pro M] [--hors-zone hors.json]
   --cache-fiches : cache des fiches lues (var_fiches.py, 09/12/2026) ; --fiches 0 : ne lire aucune fiche.
 Source « pro » (09/12/2026) : événements professionnels, collecte/var_pro/ (budget --minutes-pro, 10 par défaut).
+Source « cult » (15/12/2026) : cinéma, scènes et centres d'art du repérage culture, collecte/culture/ (--minutes-culture,
+  20 par défaut).
 Source « rep » (14/12/2026) : sources du repérage par goûts (RandoDate, Antarès, Amis du Vieux Toulon, Vins de Provence,
   TPM), collecte/var_reperage/.
 Ensuite : ESPACE=var node collecte/var-importer.mjs sortie.json, puis ESPACE=var npx tsx collecte/var-trajets.ts.
@@ -1093,7 +1095,7 @@ def main():
     def opt(nom, defaut=None):
         return a[a.index(nom) + 1] if nom in a else defaut
     global FICHES
-    sources = (opt('--sources', 'dt,pm,tec,rss,rep,mpm,pro') or '').split(',')
+    sources = (opt('--sources', 'dt,pm,tec,rss,rep,mpm,pro,cult') or '').split(',')
     MINUTES = float(opt('--minutes', '0'))
     web = Web(opt('--cache'))
     if opt('--fiches', '') != '0':
@@ -1135,6 +1137,13 @@ def main():
         # identifiant Apidae), qui complète ses champs vides
         import var_reperage
         x, n = var_reperage.collecter(web, journal, sys.modules[__name__])
+        tout += x
+        notes.update(n)
+    if 'cult' in sources:  # cinéma, scènes, centres d'art (15/12/2026, collecte/culture/__init__.py, collecter_var) ; après
+        # les offices et les villes : un spectacle déjà publié par l'office garde la fiche de l'office, qui reçoit l'œuvre
+        import culture
+        cache_c = os.path.join(os.path.dirname(os.path.abspath(opt('--cache'))), 'culture.json') if opt('--cache') else None
+        x, n = culture.collecter_var(journal, sys.modules[__name__], cache_c, float(opt('--minutes-culture', '20')))
         tout += x
         notes.update(n)
     if 'pro' in sources:  # événements professionnels, un seul point d'entrée (collecte/var_pro/__init__.py)
