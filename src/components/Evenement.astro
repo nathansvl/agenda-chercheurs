@@ -15,9 +15,9 @@ import type { Trouve } from '../lib/recherche';
 // premières fiches de cette rubrique, repliée tant qu'on n'a pas demandé la suite (avec JavaScript seulement).
 // trouve : résultat de la recherche libre, endroit où le mot a été trouvé s'il n'est pas dans le titre (P7-06, 02/12/2026).
 // tard (recherche libre, P9-01) : événement du jour déjà fini, ou qu'on n'atteindrait plus à temps ; il n'est pas dans l'agenda.
-interface Props { e: Trie; retour: string; cache?: boolean; rubriqueVoisins?: boolean; suite?: boolean; trouve?: Trouve; tard?: 'fini' | 'tard'; raisonCourte?: boolean; }
+interface Props { e: Trie; retour: string; cache?: boolean; rubriqueVoisins?: boolean; suite?: boolean; trouve?: Trouve; tard?: 'fini' | 'tard'; raisonCourte?: boolean; attente?: boolean; }
 // raisonCourte (P8-14) : fiche de la section des lointains, qui n'avait aucune raison quand le classement ne l'a pas choisie.
-const { e, retour, cache = false, rubriqueVoisins = false, suite = false, trouve, tard, raisonCourte = false } = Astro.props;
+const { e, retour, cache = false, rubriqueVoisins = false, suite = false, trouve, tard, raisonCourte = false, attente = false } = Astro.props;
 const { t, langue } = Astro.locals;
 // Noms suivis par la personne, posés par la page de l'agenda (F10) ; absents ailleurs.
 const suivies: string[] = (Astro.locals as any).suivies ?? [];
@@ -280,12 +280,23 @@ const ligneFaits = [
   e.gratuit === true ? t('epure.gratuit') : e.gratuit === false ? t('epure.payant') : '',
   nomLangueEvt ? t('epure.langue', { langue: nomLangueEvt }) : '',
 ].filter(Boolean).join(', ');
+// Page légère (14/12/2026) : au-delà des premières fiches de l'agenda, la fiche arrive « en attente » (data-attente) : mêmes
+// attributs (filtres, colonne, compteurs), date et titre seulement. public/suite-agenda.js la remplace par la fiche complète
+// avant qu'elle n'arrive à l'écran. Les attributs sont communs aux deux formes, pour que rien ne diffère entre elles.
+const classesLi = ['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins, 'evt-attente': attente }];
+const attrsLi = {
+  id: `e-${e.id}`, hidden: cache, 'data-type': e.type, 'data-zone': e.zone, 'data-visio': e.en_ligne || e.visio === true ? '' : undefined,
+  'data-min': e.minutesMax ?? e.minutes ?? undefined, 'data-date': appel && e.date_limite ? e.date_limite : e.prochaine,
+  'data-choix': e.choix ? e.choix.rang : undefined, 'data-ville': cleVilleEvt(e) || undefined, 'data-suite': suite ? '' : undefined,
+  'data-jour': quand, 'data-appel': appel && e.date_limite ? '1' : undefined, 'data-loin': e.zone === 'loin' ? '1' : undefined,
+  'data-format': e.en_ligne ? 'visio' : e.visio === true ? 'les_deux' : 'sur_place',
+  'data-interets': e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|'),
+};
 ---
-<li class:list={['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.score >= 6 && !rubriqueVoisins, 'evt-voisin': rubriqueVoisins }]} id={`e-${e.id}`} hidden={cache} data-type={e.type} data-zone={e.zone} data-visio={e.en_ligne || e.visio === true ? '' : undefined} data-min={e.minutesMax ?? e.minutes ?? undefined} data-date={appel && e.date_limite ? e.date_limite : e.prochaine} data-choix={e.choix ? e.choix.rang : undefined} data-ville={cleVilleEvt(e) || undefined} data-suite={suite ? '' : undefined}
-  data-jour={quand} data-appel={appel && e.date_limite ? '1' : undefined} data-loin={e.zone === 'loin' ? '1' : undefined}
-  data-format={e.en_ligne ? 'visio' : e.visio === true ? 'les_deux' : 'sur_place'}
-  data-detail={leger ? 'attente' : undefined}
-  data-interets={e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|')}>
+{attente ? (
+<li class:list={classesLi} {...attrsLi} data-attente=""><p class="titre-attente"><span class="date-attente">{dateTel}</span> {e.titre}</p></li>
+) : (
+<li class:list={classesLi} {...attrsLi} data-detail={leger ? 'attente' : undefined}>
   <div class="quand">
     {/* Recommandation du test d'affichage : la date est lue en entier, les chiffres d'affiche ne sont pas lus un à un. */}
     <span class="sr">{dateLue}</span>
@@ -456,3 +467,4 @@ const ligneFaits = [
     {leger && lien && <noscript><p class="liens-evt"><a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<Fragment set:html={picto('externe', 'externe')} /></a></p></noscript>}
   </div>
 </li>
+)}
