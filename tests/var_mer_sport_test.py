@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'collecte'))
 import var_collecte as vc  # noqa: E402
-from var_mer_sport import bormes, commun, kikourou, pierrefeu, utrail  # noqa: E402
+from var_mer_sport import bandol, bormes, commun, kikourou, pierrefeu, utrail  # noqa: E402
 
 ICS_KIKOUROU = """BEGIN:VCALENDAR
 VERSION:2.0
@@ -173,6 +173,28 @@ class Pierrefeu(unittest.TestCase):
         self.assertIn('Rugby', r['themes'])
         self.assertNotIn('Course \u00e0 pied', r['themes'])
         self.assertIn('ville-pierrefeu', vc.SANS_IA)
+
+
+FICHE_BANDOL = ('<div class="article-date"><span class="date date-from"><span class="date-day">7</span></span></div>'
+                '<span class="tag tag-place tag-place-renecros">Plage de R\u00e8necros</span>'
+                '<a href="http://www.google.com/calendar/event?action=TEMPLATE&#038;text=Nettoyage&#038;dates=20300407T093000Z%20UTC/20300408'
+                '&#038;details=Texte%20de%20la%20mairie">Google</a>')
+
+
+class Bandol(unittest.TestCase):
+    def test_titres(self):
+        self.assertTrue(bandol.retenu('Compétition de SURF « JONSEN ISLAND NENE MASTER »'))
+        self.assertTrue(bandol.retenu('Opération de nettoyage de la Plage de rènecros'))
+        self.assertFalse(bandol.retenu('ANNULE Promenade en mer'))
+        self.assertFalse(bandol.retenu('Concert de Noël'))
+
+    def test_fiche(self):
+        it = {'id': 5, 'link': 'https://www.bandol.fr/evenement/nettoyage/', 'modified': '2030-01-01T00:00:00',
+              'title': {'rendered': 'Op\u00e9ration de nettoyage de la Plage de r\u00e8necros'}}
+        e = bandol.sortie_de(it, FICHE_BANDOL, vc)
+        self.assertEqual((e['date'], e['date_fin'], e['heure'], e['lieu']), ('2030-04-07', None, '09:30', 'Plage de R\u00e8necros'))
+        self.assertEqual(e['resume'], '')
+        self.assertIn('Nettoyage de plage', e['themes'])
 
 
 if __name__ == '__main__':
