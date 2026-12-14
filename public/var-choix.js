@@ -99,8 +99,9 @@
     const annonce = boite.querySelector('[data-annonce]');
     const dire = (t) => { if (annonce) { annonce.textContent = ''; setTimeout(() => { annonce.textContent = t; }, 30); } };
     const deja = () => new Set([...pastilles.querySelectorAll('input')].map((i) => i.name + ':' + i.value.toLowerCase()));
-    const pastille = (nom, valeur, libelle) => {
+    const pastille = (nom, valeur, libelle, emoji) => {
       const li = el('li', { class: 'pastille' });
+      if (emoji) li.append(el('i', { class: 'ci-emoji', 'aria-hidden': 'true' }, emoji));
       li.append(el('span', {}, libelle));
       const h = el('input', { type: 'hidden', name: nom, value: valeur }); li.append(h);
       const b = el('button', { type: 'button', class: 'pastille-x', 'aria-label': 'Retirer ' + libelle }, '×');
@@ -114,7 +115,7 @@
       // Un grand domaine coché plus haut : sa case se coche au lieu d'ajouter une pastille.
       const caseDomaine = x.genre === 'theme' && document.querySelector('input[type=checkbox][name=interets][value="' + CSS.escape(valeur) + '"]');
       if (caseDomaine) { caseDomaine.checked = true; caseDomaine.dispatchEvent(new Event('change', { bubbles: true })); }
-      else pastilles.append(pastille(nom, valeur, x.t));
+      else pastilles.append(pastille(nom, valeur, x.t, x.emoji));
       input.value = '';
       // Rien à venir pour cet intérêt (rapports V2 et V4, 09/12/2026) : on le dit au lieu de laisser croire qu'il servira
       // tout de suite. La note reste visible sous le champ jusqu'au prochain ajout.
@@ -146,7 +147,7 @@
       texteLibre: libre,
       rendre: (li, x) => {
         if (x.genre === 'texte') { li.append(el('span', { class: 'sg-t' }, 'Ajouter « ' + x.t + ' »')); li.append(el('span', { class: 'sg-c' }, 'tel que vous l’avez écrit')); return; }
-        li.append(el('span', { class: 'sg-t' }, x.t));
+        li.append(el('span', { class: 'sg-t' }, (x.emoji ? x.emoji + ' ' : '') + x.t));
         const c = [x.n ? x.n + (x.n > 1 ? ' sorties à venir' : ' sortie à venir') : '', x.chemin && x.chemin !== x.t ? x.chemin : ''].filter(Boolean).join(', ');
         if (c) li.append(el('span', { class: 'sg-c' + (x.n ? ' sg-n' : '') }, c));
       },

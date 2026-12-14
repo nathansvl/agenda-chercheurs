@@ -14,6 +14,7 @@ import Picto from './Picto.astro';
 import { type SortieVue, quandDit, sourceDit, pratique, lienPageDit, resumeSansPhrase, faitsDit, dateLongue, dateCourte, horaireDit } from '../../lib/var-sorties';
 import { lienGoogle, lienOutlook, lienIcs, itineraire, creneau } from '../../lib/var-agenda';
 import type { Depart } from '../../lib/var-trajets';
+import { avecEmoji } from '../../lib/var-emojis';
 interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[]; quand?: string;
   /** Filtres du panneau auxquels la sortie répond (src/lib/var-pertinence.ts, Score.parCle) : « i:code » ou « t:passion », P ou V. */
   cles?: Record<string, 'P' | 'V'> }
@@ -62,7 +63,8 @@ const jourIcs = s.continu || s.jours.length > 1 ? c.jour : undefined;
     {lieu && <p class="s-lieu"><Picto nom="trajet" /><span>{lieu}</span></p>}
     {infos.length > 0 && <p class="s-pratique">{infos.join(', ')}</p>}
     {resume && <p class="s-resume">{resume}</p>}
-    {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).join(', ')}</p>}
+    {/* Émojis de repérage (14/12/2026) : ceux des intérêts, comme à l'accueil et dans les réglages. */}
+    {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).map(x => avecEmoji(x)).join(', ')}</p>}
     <p class="s-liens">
       {reserver
         ? <><a class="s-bouton" href={resa!.lien} target="_blank" rel="noopener"><Picto nom="billet" />Réserver<span class="sr"> (nouvel onglet)</span></a>

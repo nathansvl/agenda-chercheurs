@@ -4,7 +4,7 @@
 // Espace var seulement (404 ailleurs).
 import type { APIRoute } from 'astro';
 import { chercherInterets } from '../../lib/var-lexique';
-import { chemin, normaliser, sousDe } from '../../lib/var-themes';
+import { chemin, normaliser, sousDe, emojiDe, NOEUD } from '../../lib/var-themes';
 import { sortiesVar, type SortieVue } from '../../lib/var-sorties';
 import { lireProfil } from '../../lib/var-profil';
 
@@ -32,13 +32,14 @@ export const GET: APIRoute = ({ locals, url, cookies }) => {
   // Un terme du lexique se compte par son texte seul (mot entier dans le titre ou le descriptif) : compter par son nœud
   // de rattachement prêterait à « Jazz roots » toutes les sorties de danse.
   const nTerme = (t: string) => { const r = motif(t); return textes.filter(x => r.test(x)).length; };
-  type P = { t: string; genre: 'theme' | 'lexique'; code?: string; chemin: string; n: number; r: number };
+  // 14/12/2026 (accueil O3) : émoji, niveau (un domaine déclenche le refus doux) et codes d'un terme du lexique (aperçu).
+  type P = { t: string; genre: 'theme' | 'lexique'; code?: string; codes?: string[]; niveau?: number; emoji: string; chemin: string; n: number; r: number };
   const props: P[] = [];
   const vus = new Set<string>();
-  for (const x of noeuds) { vus.add(normaliser(x.nom)); props.push({ t: x.nom, genre: 'theme', code: x.code, chemin: chemin(x.code), n: nNoeud(x.code), r: x.r }); }
+  for (const x of noeuds) { vus.add(normaliser(x.nom)); props.push({ t: x.nom, genre: 'theme', code: x.code, niveau: NOEUD.get(x.code)?.niveau, emoji: emojiDe(x.code), chemin: chemin(x.code), n: nNoeud(x.code), r: x.r }); }
   for (const x of termes.slice(0, 60)) {
     if (vus.has(x.k)) continue; vus.add(x.k);
-    props.push({ t: x.t, genre: 'lexique', chemin: x.codes.map(chemin).join(' ; '), n: nTerme(x.t), r: x.r });
+    props.push({ t: x.t, genre: 'lexique', codes: x.codes, emoji: emojiDe(x.codes[0] ?? ''), chemin: x.codes.map(chemin).join(' ; '), n: nTerme(x.t), r: x.r });
   }
   const groupe = (p: P) => p.n > 0 ? 0 : p.genre === 'theme' ? 1 : 2;
   props.sort((a, b) => groupe(a) - groupe(b) || a.r - b.r || b.n - a.n);

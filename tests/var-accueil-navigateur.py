@@ -1,6 +1,6 @@
 """Accueil et panneau du Var dans un vrai navigateur (10/12/2026, P2 et P7 de la passe 2 à l'aveugle).
 
-Contrôles : (1) l'accueil pas à pas propose le temps de route sur l'écran du lieu de départ, sans écran de plus ; (2) les
+Contrôles : (0) la question 2 (mur d'intérêts, 14/12/2026) refuse Continuer sous cinq intérêts précis ; (1) l'accueil pas à pas propose le temps de route sur l'écran du lieu de départ, sans écran de plus ; (2) les
 jours et moments cochés à la question 4 (week-end et mercredi, journée et soirée ; puis week-end et semaine, journée) se
 retrouvent cochés dans les réglages, avec le temps de route ; (3) l'agenda ne montre aucune sortie au-delà du temps choisi
 (trajet connu) ; (4) toucher un intérêt dans le panneau ne cache aucune sortie et met en tête celles qui y répondent ;
@@ -34,11 +34,16 @@ def accueil(page, lieu, trajet, quand, interets=()):
     ok(q0.locator('input[name=trajetMax]').count() == 4, f'{lieu} : le temps de route est sur l\'écran du départ (4 choix)')
     q0.locator(f'input[name=trajetMax][value="{trajet}"]').check()
     q0.locator('[data-suivant]').click()
+    # Question 2 : le mur d'intérêts (14/12/2026) ; Continuer reste refusé sous cinq intérêts précis.
     q1 = page.locator('.bv-q[data-etape="1"]')
+    q1.locator('[data-mi-continuer]').click(force=True)
+    ok(q1.is_visible() and q1.locator('[data-mi-alerte]').inner_text().startswith('Encore 5'), f'{lieu} : Continuer refusé sans intérêt précis, avec ce qui manque')
     for nom in interets:
-        b = q1.get_by_text(nom, exact=True)
+        b = q1.locator('.mi-mur .mi-prop[aria-pressed=false]', has_text=nom)
         if b.count():
             b.first.click()
+    while page.evaluate('VarMurEtat.nombre()') < 5:
+        q1.locator('.mi-mur > .mi-prop[data-code][aria-pressed=false]').first.click()
     q1.locator('[data-suivant]').click()
     page.locator('.bv-q[data-etape="2"] [data-enfants-non]').check(force=True)
     page.locator('.bv-q[data-etape="2"] [data-suivant]').click()
