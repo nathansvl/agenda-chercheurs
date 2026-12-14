@@ -1,0 +1,104 @@
+"""Tests unitaires des sources mer et sport du Var (collecte/var_mer_sport), sans réseau.
+
+Lancer : python -X utf8 tests/var_mer_sport_test.py   (code de sortie 1 au premier échec)
+Les extraits témoins reprennent le format des vraies sources relevé le 14/12/2026, datés en 2030 pour rester « à venir ».
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'collecte'))
+import var_collecte as vc  # noqa: E402
+from var_mer_sport import commun, kikourou  # noqa: E402
+
+ICS_KIKOUROU = """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART:20300120T083000Z
+SUMMARY:Trail du Fenouillet - 14 km (La Crau - Var)
+DESCRIPTION:https://www.kikourou.net/calendrier/course-1-trail_du_fenouillet_-_14_km-2030.html
+UID:1
+LAST-MODIFIED:20301201T100000Z
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20300120T090000Z
+SUMMARY:Trail du Fenouillet - 8.5 km (La Crau - Var)
+DESCRIPTION:https://www.kikourou.net/calendrier/course-2-trail_du_fenouillet_-_8.5_km-2030.html
+UID:2
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20300710T070000Z
+SUMMARY:L'AyguadoÃ¯se - 10 km (Ayguade Ceinturon - Var)
+DESCRIPTION:https://www.kikourou.net/calendrier/course-3-l_ayguadoise-2030.html
+UID:3
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:19700101T000000Z
+SUMMARY:Course sans date (Hyeres - Var)
+DESCRIPTION:https://www.kikourou.net/calendrier/course-4.html
+UID:4
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20300301T080000Z
+SUMMARY:Course de Marseille - 10 km (Marseille - Bouches-du-Rhône)
+DESCRIPTION:https://www.kikourou.net/calendrier/course-5.html
+UID:5
+END:VEVENT
+END:VCALENDAR
+"""
+
+
+class Commun(unittest.TestCase):
+    def test_communes(self):
+        self.assertEqual(commun.commune('Ste Maxime')['ville'], 'Sainte-Maxime')
+        self.assertEqual(commun.commune('Ayguade Ceinturon')['ville'], 'Hyères')
+        self.assertEqual(commun.commune('La Londe Les Maures')['ville'], 'La Londe-les-Maures')
+        self.assertEqual(commun.commune('Puget Ville')['ville'], 'Puget-Ville')
+        self.assertIsNone(commun.commune('Marseille'))
+
+    def test_heure_de_paris(self):
+        import datetime as dt
+        self.assertEqual(commun.utc_vers_paris(dt.datetime(2030, 1, 20, 8, 30)).hour, 9)   # hiver : +1
+        self.assertEqual(commun.utc_vers_paris(dt.datetime(2030, 7, 10, 7, 0)).hour, 9)    # été : +2
+
+    def test_mojibake(self):
+        self.assertEqual(commun.demojibake('HyÃ¨res'), 'Hyères')
+        self.assertEqual(commun.demojibake('Hyères'), 'Hyères')
+
+
+class Kikourou(unittest.TestCase):
+    def setUp(self):
+        self.s = kikourou.lire(ICS_KIKOUROU, vc)
+
+    def test_une_sortie_par_epreuve(self):
+        self.assertEqual(len(self.s), 2)  # Fenouillet (2 distances) et L'Ayguadoise ; ni 1970, ni Marseille
+        f = self.s[0]
+        self.assertEqual(f['titre'], 'Trail du Fenouillet')
+        self.assertEqual((f['date'], f['heure'], f['ville']), ('2030-01-20', '09:30', 'La Crau'))
+        self.assertEqual(f['resume'], 'Distances : 14 km, 8,5 km.')
+        self.assertTrue(f['lien'].startswith('https://www.kikourou.net/calendrier/course-1-'))
+        self.assertEqual(f['source_maj'], '2030-12-01')
+
+    def test_classement_sport(self):
+        for e in self.s:
+            self.assertEqual(e['type'], 'sport')
+            self.assertIn('sport', e['familles'])
+            self.assertTrue(e['id'].startswith('var-kikourou-'))
+        self.assertIn('Trail', self.s[0]['themes'])
+
+    def test_lieu_dit_et_accents(self):
+        a = self.s[1]
+        self.assertEqual(a['titre'], "L'Ayguadoïse")
+        self.assertEqual((a['ville'], a['heure']), ('Hyères', '09:00'))
+
+    def test_aucun_texte_pour_un_modele(self):
+        self.assertIn('kikourou', vc.SANS_IA)
+        for e in self.s:
+            vc.poser_phrase(e)
+            self.assertEqual(e['phrase'], '')
+            self.assertNotIn('texte_page', e)
+
+
+if __name__ == '__main__':
+    r = unittest.main(exit=False, verbosity=1).result
+    sys.exit(0 if r.wasSuccessful() else 1)
