@@ -14,7 +14,16 @@
     var ul = fs.querySelector('.multi-lignes'), plus = fs.querySelector('.multi-plus'), sug = fs.querySelector('.multi-suggestions');
     var modele = ul.querySelector('.multi-ligne').cloneNode(true);
     var actif = null, tm = null, ctrl = null, choix = [];
-    function signaler(li) { var h = li.querySelector('input[type=hidden]'); h.dispatchEvent(new Event('change', { bubbles: true })); }
+    function signaler(li) { marquer(li); var h = li.querySelector('input[type=hidden]'); h.dispatchEvent(new Event('change', { bubbles: true })); }
+    // D9 (tests C1, 14/12/2026) : « LPL, Laboratoire PaLaboratoire Parolerole et Langage », « Max WeberCentre Max Weber » :
+    // le champ gardait la valeur enregistrée sans le montrer, et un clic ou une tabulation posait le curseur dedans ; la
+    // frappe s'insérait au milieu, puis partait à l'enregistrement. Reproduit au clavier (travail/corr-d2/test-frappe2.py).
+    // Une valeur retenue se voit (ligne « retenu ») et se sélectionne en entier quand on revient dans le champ : la frappe la
+    // remplace. Les flèches ou un second clic permettent toujours de la corriger à un endroit précis.
+    function marquer(li) {
+      var inp = li.querySelector('.multi-texte'), h = li.querySelector('input[type=hidden]'), t = inp.value.trim();
+      li.classList.toggle('retenu', !!t && !!h.value && h.dataset.texte === t);
+    }
     function majPlus() { plus.hidden = ul.children.length >= max; }
     function fermer() { sug.hidden = true; sug.textContent = ''; choix = []; }
     // La valeur cachée d'une ligne pour un texte tapé sans proposition choisie.
@@ -76,10 +85,17 @@
     function brancher(li) {
       var inp = li.querySelector('.multi-texte'), h = li.querySelector('input[type=hidden]'), x = li.querySelector('.multi-retirer');
       h.dataset.texte = inp.value.trim();
-      inp.addEventListener('input', function () { actif = li; chercher(li); });
-      inp.addEventListener('focus', function () { actif = li; });
+      marquer(li);
+      var clicPose = false;
+      inp.addEventListener('input', function () { actif = li; li.classList.remove('retenu'); chercher(li); });
+      inp.addEventListener('focus', function () {
+        actif = li;
+        if (li.classList.contains('retenu')) { inp.select(); clicPose = true; setTimeout(function () { clicPose = false; }, 400); }
+      });
+      // Le relâchement du clic qui a donné le focus déplacerait le curseur et perdrait la sélection : il est ignoré une fois.
+      inp.addEventListener('mouseup', function (e) { if (clicPose) { e.preventDefault(); clicPose = false; } });
       // Le texte validé (sortie du champ) met la valeur à jour AVANT que le formulaire ne voie le « change ».
-      inp.addEventListener('change', function () { libre(li); });
+      inp.addEventListener('change', function () { libre(li); marquer(li); });
       inp.addEventListener('blur', function () { setTimeout(function () { if (actif === li && document.activeElement !== inp) fermer(); }, 150); });
       inp.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { fermer(); return; }

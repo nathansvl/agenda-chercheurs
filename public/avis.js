@@ -768,7 +768,10 @@
     // L3 (panel UX) : « N avec ce filtre » dès qu'un sujet ou un type est choisi, « N dans ton agenda » sinon.
     if (nb && nb.dataset.nbN) {
       const f = cle || type, un = nb.getAttribute(f ? 'data-nbf-1' : 'data-nba-1'), plusieurs = nb.getAttribute(f ? 'data-nbf-n' : 'data-nba-n');
-      nb.dataset.n = String(n); nb.textContent = n === 0 ? nb.getAttribute('data-nb-0') : n === 1 ? (un || nb.getAttribute('data-nb-1')) : remplir(plusieurs || nb.dataset.nbN, { n });
+      // D21 : sans aucun filtre, le zéro ne parle pas de filtres.
+      let autresF = []; try { autresF = JSON.parse((fa && fa.dataset.faAutres) || '[]'); } catch (e) {}
+      const zero = nb.getAttribute(f || autresF.length ? 'data-nbf-0' : 'data-nba-0') || nb.getAttribute('data-nb-0');
+      nb.dataset.n = String(n); nb.textContent = n === 0 ? zero : n === 1 ? (un || nb.getAttribute('data-nb-1')) : remplir(plusieurs || nb.dataset.nbN, { n });
     }
     // Le type est rangé dans le panneau : la pastille du bouton « Menu » (filtres actifs du panneau) suit tout de suite.
     const badge = document.querySelector('.badge-menu');
@@ -850,6 +853,18 @@
   // l'on demande au lexique (sujet connu, même sans résultat) puis aux annuaires (nom exact, seulement s'il y a des résultats).
   const norm = (x) => String(x || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
   const zoneProp = () => document.querySelector('[data-proposition-zone]');
+  // D22 (tests C1, 14/12/2026) : « j'ai ajouté un sujet sans le vouloir en cliquant près du titre » (Y7). Le bouton
+  // « Ajouter « terme » à mes sujets » arrive après les résultats (vérification au lexique) et pousse la liste vers le bas
+  // juste sous le pointeur. Un clic dans les 700 ms qui suivent son apparition (ou un changement de son contenu) est ignoré.
+  (() => {
+    const z = zoneProp(); if (!z || !('MutationObserver' in window)) return;
+    const marquer = () => { if (!z.hidden) z.dataset.apparu = String(Date.now()); };
+    new MutationObserver(marquer).observe(z, { attributes: true, attributeFilter: ['hidden'], childList: true });
+    z.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('button');
+      if (b && e.detail > 0 && Date.now() - Number(z.dataset.apparu || 0) < 700) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  })();
   const jsonDe = (u) => fetch(u, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   function poserProposition(z, genre, libelle, aucun, ajouterAuxAutres) {
     const d = z.dataset;

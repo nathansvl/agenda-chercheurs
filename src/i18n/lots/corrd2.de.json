@@ -1,0 +1,15 @@
+{
+ "d2.trajet_n": "Mit dieser Reisezeit: {n} Veranstaltungen für dich.",
+ "d2.trajet_1": "Mit dieser Reisezeit: 1 Veranstaltung für dich.",
+ "d2.trajet_0": "Mit dieser Reisezeit: noch keine Veranstaltung für dich.",
+ "d2.trajet_plus": "{n} mehr als mit {avant}.",
+ "d2.trajet_moins": "{n} weniger als mit {avant}.",
+ "d2.trajet_pareil": "Genauso viele wie mit {avant}: keines deiner Themen hat eine Veranstaltung zwischen diesen beiden Zeiten.",
+ "d2.exception_revient": "Deine Ausnahme-Reisezeit geht auf {duree} zurück, deine letzte Wahl.",
+ "d2.exception_reste": "Deine Ausnahme-Reisezeit bleibt bei {duree}.",
+ "d2.nb_0_agenda": "Noch keine Veranstaltung in deinem Kalender.",
+ "d2.voir_0_agenda": "Noch keine Veranstaltung",
+ "d2.heure_paris": "{heure} in Paris",
+ "d2.heure_paris_jour": "{heure} in Paris am {jour}",
+ "d2.date_doute": "Der Titel nennt den {date}: prüfe das Datum auf der Seite der Veranstaltung."
+}

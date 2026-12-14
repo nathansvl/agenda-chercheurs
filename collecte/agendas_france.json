@@ -241,7 +241,9 @@
   "format": "fiches",
   "nature": "recherche",
   "droits": "reserves",
-  "langue": "fr"
+  "langue": "fr",
+  "lieu_complement": "Collège de France, 11 place Marcelin-Berthelot, 75005 Paris",
+  "note": "14/12/2026 (D2, Y7) : robots.txt du site (Drupal) n'interdit que /core/, /profiles/ et les pages d'administration ; mentions légales : droits réservés, donc faits et lien seulement. Les fiches de cours et de séminaires portent un JSON-LD CourseInstance (titulaire, salle, heure en UTC sans fuseau) désormais lu ; « lieu_complement » ajoute l'adresse du Collège."
  },
  {
   "nom": "ENS de Lyon, agenda",
@@ -1421,5 +1423,491 @@
   "ajoute": "2026-12-08 (sites protégés)",
   "note": "08/12/2026 : la page /evenements/liste répond 403 ; l'API The Events Calendar du même site est ouverte et permise par robots.txt.",
   "max": 40
+ },
+ {
+  "nom": "Toulouse School of Economics (TSE, IAST), séminaires, ateliers et conférences",
+  "url": "https://www.tse-fr.eu/fr/evenements?sort_by=field_start_date_asc&field_start_date={aujourdhui}",
+  "listes": [
+   "https://www.tse-fr.eu/fr/evenements?sort_by=field_start_date_asc&field_start_date={aujourdhui}&page=1",
+   "https://www.tse-fr.eu/fr/evenements?sort_by=field_start_date_asc&field_start_date={aujourdhui}&page=2",
+   "https://www.tse-fr.eu/fr/evenements?sort_by=field_start_date_asc&field_start_date={aujourdhui}&page=3",
+   "https://www.tse-fr.eu/fr/evenements?sort_by=field_start_date_asc&field_start_date={aujourdhui}&page=4"
+  ],
+  "motif": "tse-fr\\.eu/fr/[a-z0-9-]+$",
+  "ville": "Toulouse",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "en",
+  "disciplines": [
+   "Économie"
+  ],
+  "lieu_complement": "Toulouse School of Economics, 1 esplanade de l'Université, 31080 Toulouse",
+  "max": 40,
+  "ajoute": "2026-12-14 (tests C1, D2, Y4)",
+  "note": "14/12/2026 (D2, Y4) : robots.txt (Drupal) n'interdit que /core/, /profiles/ et des fichiers README ; aucune licence ouverte dans les mentions légales, donc droits réservés : faits et lien seulement. Liste filtrée à partir du jour (« {aujourdhui} »), triée par date croissante, 12 par page ; séminaires « To be announced » titrés par leur série et leur orateur. Liens cherchés seulement entre « N résultats sur M » et la pagination (zone_debut, zone_fin) : le menu du site porte 120 liens de même forme.",
+  "zone_debut": "résultats sur \\d+",
+  "zone_fin": "<footer|class=\"pager"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « adg »",
+  "url": "https://www.irif.fr/_media/ical/adg.ics",
+  "site": "https://www.irif.fr/seminaires/adg/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-adg",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF adg"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire Algorithmes et complexité",
+  "url": "https://www.irif.fr/_media/ical/algocomp.ics",
+  "site": "https://www.irif.fr/seminaires/algocomp/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-algocomp",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Algorithmes et complexité"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire Algorithmes et structures discrètes",
+  "url": "https://www.irif.fr/_media/ical/asd.ics",
+  "site": "https://www.irif.fr/seminaires/asd/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-asd",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Algorithmes et structures discrètes"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire Automates",
+  "url": "https://www.irif.fr/_media/ical/automates.ics",
+  "site": "https://www.irif.fr/seminaires/automates/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-automates",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Automates"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « cat »",
+  "url": "https://www.irif.fr/_media/ical/cat.ics",
+  "site": "https://www.irif.fr/seminaires/cat/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-cat",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF cat"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire Combinatoire énumérative et analytique",
+  "url": "https://www.irif.fr/_media/ical/combi.ics",
+  "site": "https://www.irif.fr/seminaires/combi/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-combi",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Combinatoire énumérative et analytique"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire séminaire des membres non permanents",
+  "url": "https://www.irif.fr/_media/ical/doctorants.ics",
+  "site": "https://www.irif.fr/seminaires/doctorants/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-doctorants",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Séminaire des membres non permanents"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « gel »",
+  "url": "https://www.irif.fr/_media/ical/gel.ics",
+  "site": "https://www.irif.fr/seminaires/gel/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-gel",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF gel"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « greta »",
+  "url": "https://www.irif.fr/_media/ical/greta.ics",
+  "site": "https://www.irif.fr/seminaires/greta/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-greta",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF greta"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire soutenances d'habilitation",
+  "url": "https://www.irif.fr/_media/ical/hdr.ics",
+  "site": "https://www.irif.fr/seminaires/hdr/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-hdr",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Soutenances d'habilitation"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « hott »",
+  "url": "https://www.irif.fr/_media/ical/hott.ics",
+  "site": "https://www.irif.fr/seminaires/hott/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-hott",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF hott"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « irif »",
+  "url": "https://www.irif.fr/_media/ical/irif.ics",
+  "site": "https://www.irif.fr/seminaires/irif/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-irif",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF irif"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « laag »",
+  "url": "https://www.irif.fr/_media/ical/laag.ics",
+  "site": "https://www.irif.fr/seminaires/laag/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-laag",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF laag"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire Numération",
+  "url": "https://www.irif.fr/_media/ical/numeration.ics",
+  "site": "https://www.irif.fr/seminaires/numeration/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-numeration",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Numération"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire équipe-projet Picube (Inria)",
+  "url": "https://www.irif.fr/_media/ical/picube.ics",
+  "site": "https://www.irif.fr/seminaires/picube/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-picube",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Picube"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire Preuves, programmes et systèmes",
+  "url": "https://www.irif.fr/_media/ical/pps.ics",
+  "site": "https://www.irif.fr/seminaires/pps/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-pps",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Preuves, programmes et systèmes"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « programmation »",
+  "url": "https://www.irif.fr/_media/ical/programmation.ics",
+  "site": "https://www.irif.fr/seminaires/programmation/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-programmation",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF programmation"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « semantique »",
+  "url": "https://www.irif.fr/_media/ical/semantique.ics",
+  "site": "https://www.irif.fr/seminaires/semantique/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-semantique",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF semantique"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « sms »",
+  "url": "https://www.irif.fr/_media/ical/sms.ics",
+  "site": "https://www.irif.fr/seminaires/sms/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-sms",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF sms"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire soutenances de thèse",
+  "url": "https://www.irif.fr/_media/ical/these.ics",
+  "site": "https://www.irif.fr/seminaires/these/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-these",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Soutenances de thèse"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « topos »",
+  "url": "https://www.irif.fr/_media/ical/topos.ics",
+  "site": "https://www.irif.fr/seminaires/topos/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-topos",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF topos"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire « types »",
+  "url": "https://www.irif.fr/_media/ical/types.ics",
+  "site": "https://www.irif.fr/seminaires/types/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-types",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF types"
+ },
+ {
+  "nom": "IRIF (Université Paris Cité, CNRS), séminaire Vérification",
+  "url": "https://www.irif.fr/_media/ical/verif.ics",
+  "site": "https://www.irif.fr/seminaires/verif/index",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "groupe": "irif-verif",
+  "ajoute": "2026-12-14 (tests C1, D2, Y7)",
+  "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
+  "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
+  "titre_orateur": "tiret",
+  "seminaire": "Séminaire IRIF Vérification"
  }
 ]

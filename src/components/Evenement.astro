@@ -83,7 +83,35 @@ const horaire = !appel && !!fuseau && hh(e.heure_debut);
 // L9 (panel UX, 02/12/2026) : l'heure collectée est celle du lieu. Hors du décalage de Paris, elle le dit (« heure de
 // Montréal ») ; fuseau inconnu, rien, pour ne jamais affirmer une heure fausse.
 const decalage = (tz: string) => { try { return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date(quand + 'T12:00:00Z')).find(x => x.type === 'timeZoneName')?.value ?? ''; } catch { return ''; } };
+// D21 (tests C1, 14/12/2026) : « Deuxième séance … (27/03/2027) » affichée le 12 mars (Y6). La page source se contredit
+// (titre au 27/03, texte « vendredi 12 mars 2027 ») ; la date lue dans le texte est gardée, et la fiche signale l'écart.
+const dateTitre = (() => {
+  if (appel) return '';
+  const m = e.titre.match(/\b(\d{1,2})[\/.](\d{1,2})[\/.](20\d{2})\b/);
+  if (!m) return '';
+  const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  // Écriture américaine (mois d'abord, « 10/1/2027 ») : acceptée aussi quand elle tombe sur une date connue.
+  const isoUs = `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  // Une date passée dans un titre (« la loi du 12/07/2010 ») n'est pas une date de séance : seulement une date à venir.
+  if (iso < ajd) return '';
+  const connues = [e.date_debut, e.date_fin, ...e.seances].filter(Boolean).map(x => String(x).slice(0, 10));
+  const dedans = (x: string) => connues.includes(x) || (!!e.date_fin && x > e.date_debut && x < String(e.date_fin));
+  return dedans(iso) || dedans(isoUs) ? '' : `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}/${m[3]}`;
+})();
 const horsParis = !!fuseau && fuseau !== 'Europe/Paris' && decalage(fuseau) !== decalage('Europe/Paris');
+// D21 (tests C1, 14/12/2026) : une visio à Lawrence (Kansas) donnait l'heure du lieu sans l'heure de Paris (Y1). L'heure de
+// début est aussi donnée à Paris, avec le jour quand il change.
+const heureParis = (() => {
+  if (!horsParis || !fuseau || !hh(e.heure_debut)) return '';
+  try {
+    const d = versUtc(quand, e.heure_debut!, fuseau);
+    const h = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+    const jourP = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(d);
+    if (jourP === quand.slice(0, 10)) return t('d2.heure_paris', { heure: h });
+    const j = new Intl.DateTimeFormat(langue, { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+    return t('d2.heure_paris_jour', { heure: h, jour: j });
+  } catch { return ''; }
+})();
 // P4-21 (passe 4, 02/12/2026) : le lieu d'un séminaire de la MSH (Lyon 7e) finissait par « Saint-Étienne » : la ville n'est
 // ajoutée que si le lieu n'en donne aucune (ni code postal, ni la ville elle-même), jamais par défaut.
 const lieuCal = e.en_ligne ? '' : lieuAgenda(e.lieu, e.ville);
@@ -322,7 +350,7 @@ const attrsLi = {
     {' '}<span class="date-tel" aria-hidden="true">{dateTel}</span>
     {' '}{plageTel && <span class="heure-tel" aria-hidden="true">{plageTel}</span>}
     {heure && <span class="heure" aria-hidden="true">{heure}</span>}
-    {' '}{heure && horsParis && <span class="fuseau-evt">{e.ville ? t('ux.heure_de', { ville: villeLangue(e.ville.split(',')[0].trim(), langue, e.pays) }) : t('ux.heure_locale')}</span>}
+    {' '}{heure && horsParis && <span class="fuseau-evt">{e.ville ? t('ux.heure_de', { ville: villeLangue(e.ville.split(',')[0].trim(), langue, e.pays) }) : t('ux.heure_locale')}{heureParis && `, ${heureParis}`}</span>}
     {' '}{relatif && <span class:list={['relatif', { urgent }]} title={urgent ? t('lot.inscription_titre') : undefined}>{relatif}</span>}
     {' '}{relatif && urgent && <span class="relatif relatif-inscription urgent">{t('lot.inscription')}</span>}
     {' '}{nouveau && <span class="pastille-nouveau">{t('lot.nouveau')}</span>}
@@ -367,6 +395,7 @@ const attrsLi = {
         l'agenda par surprise : la page de l'événement s'ouvre par son bouton, dans la fiche dépliée. */}
     <h3 class="titre-evt" id={idTitre}><span class="titre-texte" data-deplier-titre>{e.titre}</span></h3>
     {tard && <p class="trouve-dans tard-aujourdhui">{t(tard === 'fini' ? 'reste.deja_fini' : 'reste.trop_tard')}</p>}
+    {dateTitre && <p class="trouve-dans date-doute">{t('d2.date_doute', { date: dateTitre })}</p>}
     <p class="ligne-dit">{ligneDit}</p>
     {ligneFaits && <p class="ligne-faits" data-enregistre={t('epure.enregistre')}>{ligneFaits}</p>}
     {trouve && <p class="trouve-dans">{t('p7r.trouve.' + trouve.champ)} {trouve.avant}<mark>{trouve.mot}</mark>{trouve.apres}</p>}

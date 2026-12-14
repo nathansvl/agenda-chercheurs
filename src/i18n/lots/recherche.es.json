@@ -5,5 +5,8 @@
   "recherche.personne_suivie": "Sigues a {nom}. Sus intervenciones aparecen primero en tu agenda.",
   "recherche.en_cours": "Buscando…",
   "recherche.voir_sujet": "Es uno de tus temas:",
-  "recherche.mots_separes": "Palabra por palabra:"
+  "recherche.mots_separes": "Palabra por palabra:",
+  "recherche.sujet_n": "Es uno de tus temas: su etiqueta cuenta también traducciones y eventos cercanos por el sentido, {n} en tu lista.",
+  "recherche.sujet_1": "Es uno de tus temas: su etiqueta cuenta también traducciones y eventos cercanos por el sentido, 1 en tu lista.",
+  "recherche.sujet_lien": "Ver la etiqueta"
 }

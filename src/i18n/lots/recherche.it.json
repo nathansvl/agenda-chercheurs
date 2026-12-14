@@ -5,5 +5,8 @@
   "recherche.personne_suivie": "Segui {nom}. I suoi interventi compaiono per primi nella tua agenda.",
   "recherche.en_cours": "Ricerca in corso…",
   "recherche.voir_sujet": "È uno dei tuoi temi:",
-  "recherche.mots_separes": "Parola per parola:"
+  "recherche.mots_separes": "Parola per parola:",
+  "recherche.sujet_n": "È uno dei tuoi temi: la sua etichetta conta anche traduzioni ed eventi vicini per significato, {n} nella tua lista.",
+  "recherche.sujet_1": "È uno dei tuoi temi: la sua etichetta conta anche traduzioni ed eventi vicini per significato, 1 nella tua lista.",
+  "recherche.sujet_lien": "Vedi l'etichetta"
 }

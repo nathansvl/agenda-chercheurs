@@ -98,7 +98,11 @@ def _jsonld(h):
             if not isinstance(x, dict): continue
             if '@graph' in x: pile.extend(x['@graph'] if isinstance(x['@graph'], list) else [x['@graph']])
             t = x.get('@type')
-            if (t == 'Event' or (isinstance(t, list) and 'Event' in t) or str(t).endswith('Event')) and x.get('startDate'):
+            # 14/12/2026 (D2, Y7) : CourseInstance aussi (cours et séminaires du Collège de France, Drupal), qui porte la séance
+            # datée, le titulaire de la chaire (director, performer) et la salle ; avant, ces fiches étaient lues par la date
+            # écrite en français, sans intervenant ni lieu (« Logiques de programmes relationnelles » arrivait avec « Paris » seul).
+            if (t in ('Event', 'CourseInstance') or (isinstance(t, list) and ('Event' in t or 'CourseInstance' in t))
+                    or str(t).endswith('Event')) and x.get('startDate'):
                 out.append(x)
     return out
 
@@ -128,6 +132,34 @@ def _lieu_ld(loc):
         ville = adr.get('addressLocality') or ''
         adr = ', '.join(filter(None, [adr.get('streetAddress'), adr.get('postalCode'), adr.get('addressLocality')]))
     return ', '.join(filter(None, [loc.get('name') or '', adr])), ville
+
+
+def _personnes_ld(x):
+    """Noms des intervenants d'un événement JSON-LD (performer, puis director d'un cours), sans doublon : des faits."""
+    noms = []
+    for cle in ('performer', 'director'):
+        v = x.get(cle)
+        for p in (v if isinstance(v, list) else [v]):
+            n = html.unescape(str(p.get('name') or '') if isinstance(p, dict) else str(p or '')).strip()
+            # Le Collège de France range aussi dans performer la qualité de l'invité (« Directrice de la photographie »,
+            # « Historien, animateur… ») : on ne garde que des noms de personne (mots en capitale, hors particules).
+            n = n.split(',')[0].strip()   # « Agnès Godard, Directrice de la photographie » : le nom, sans la qualité
+            mots = re.findall(r"[\wÀ-ÿ'’.-]+", n)
+            minus = [m for m in mots if m[:1].islower() and m.lower() not in ('de', 'du', 'des', 'd', "d'", 'von', 'van', 'der', 'den', 'le', 'la', 'di', 'da', 'del', 'dos', 'y', 'ben', 'bin', 'al', 'el')]
+            if not n or len(n) > 60 or re.search(r'[,/;:()]', n) or minus or len(mots) < 2: continue
+            if n.lower() not in [m.lower() for m in noms]: noms.append(n)
+    return ', '.join(noms)[:300]
+
+
+def _naif_utc(h, brut, debut, fuseau):
+    """Heure JSON-LD sans fuseau qui est en fait de l'UTC (Collège de France : « 2026-12-17T08:30:00 » pour un cours à
+    9 h 30) : vrai si la page n'écrit pas l'heure lue mais écrit bien l'heure convertie de l'UTC vers le fuseau local."""
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?', str(brut or '').strip()): return False
+    u = dt.datetime.fromisoformat(str(brut).strip()).replace(tzinfo=dt.timezone.utc).astimezone(fuseau)
+    if u.hour == debut.hour and u.minute == debut.minute: return False
+    corps = _texte(h[h.find('<body'):] if '<body' in h else h)
+    def ecrite(d): return re.search(r'(?<!\d)0?%d\s*(?:h|:)\s*%02d(?!\d)' % (d.hour, d.minute), corps) is not None
+    return ecrite(u) and not ecrite(debut)
 
 
 # Villes universitaires nommées dans un lieu sans code postal (« Université Paris Nanterre », « Grenoble, Inrae »).
@@ -181,7 +213,37 @@ def ametys_complements(h):
     return sous, interv, expose
 
 
+TITRE_VIDE = re.compile(r'(?i)^\s*(to be (announced|confirmed|determined)|tba|tbc|titre (à venir|à préciser|à confirmer|non communiqué)|à venir|à préciser)\s*\.?\s*$')
+
+
+def entete_evenement(h):
+    """Fiche Drupal à en-tête d'événement (TSE, « heading-event ») : série du séminaire (étiquette) et orateur, des faits.
+    Renvoie (serie, orateur), chaînes vides si absents."""
+    def un(motif):
+        m = re.search(motif, h)
+        return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', m.group(1)))).strip() if m else ''
+    zone = h[h.find('heading-event'):] if 'heading-event' in h else ''
+    if not zone: return '', ''
+    serie = un(r'(?is)class="heading-event-tag".*?<a[^>]*>(.*?)</a>') if 'heading-event-tag' in zone else ''
+    orateur = un(r'(?is)class="heading-event-speaker[^"]*"[^>]*>(.*?)</p>')
+    return serie[:150], orateur[:300]
+
+
 def lire_fiche(h, url, fuseau):
+    e = _lire_fiche(h, url, fuseau)
+    if e:
+        # 14/12/2026 (D2, Y4) : séminaires de la TSE titrés « To be announced » ; la série et l'orateur, écrits en tête de la
+        # fiche, deviennent le titre (« Econometrics and Empirical Economics Seminar : Andres Santos (UCLA) ») et l'intervenant.
+        serie, orateur = entete_evenement(h)
+        if orateur and not e.get('intervenants'): e['intervenants'] = orateur
+        if TITRE_VIDE.search(e.get('titre') or ''):
+            titre = ' : '.join(filter(None, [serie, orateur]))
+            if not titre: return None
+            e['titre'] = titre
+    return e
+
+
+def _lire_fiche(h, url, fuseau):
     """Un événement lu dans une fiche (dict au format du connecteur), ou None si la page n'a pas de date reconnaissable."""
     # Plusieurs <h1> possibles (SPIP en cache un tronqué « (…) » pour la synthèse vocale) : le premier entier, sinon le premier.
     h1s = [re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', x))).strip() for x in re.findall(r'(?is)<h1[^>]*>(.*?)</h1>', h)]
@@ -218,6 +280,9 @@ def lire_fiche(h, url, fuseau):
         debut, journee = _iso(x.get('startDate'), fuseau)
         if not debut: continue
         fin, _ = _iso(x.get('endDate'), fuseau)
+        if not journee and _naif_utc(h, x.get('startDate'), debut, fuseau):
+            debut = _iso(x['startDate'] + 'Z', fuseau)[0]
+            if fin and x.get('endDate') and re.fullmatch(r'[\d-]+T[\d:.]+', str(x['endDate']).strip()): fin = _iso(str(x['endDate']).strip() + 'Z', fuseau)[0]
         lieu, ville = _lieu_ld(x.get('location'))
         mode = str(x.get('eventAttendanceMode') or '')
         en_ligne = True if 'OnlineEventAttendanceMode' in mode else (False if 'Offline' in mode else None)
@@ -225,7 +290,7 @@ def lire_fiche(h, url, fuseau):
         titre = html.unescape(str(x.get('name') or '')).strip() or titre_long or titre_h1 or titre_og
         return {'uid': url, 'titre': titre, 'debut': debut, 'fin': fin, 'journee': journee, 'url': x.get('url') if str(x.get('url') or '').startswith('http') else url,
                 'lieu': lieu, 'ville_lieu': ville or _ville(lieu), 'description': '', 'en_ligne': en_ligne,
-                'hybride': 'MixedEventAttendanceMode' in mode}
+                'hybride': 'MixedEventAttendanceMode' in mode, 'intervenants': _personnes_ld(x)}
     # 2. hCalendar (Ametys et autres)
     m = re.search(r'(?is)class="dtstart"[^>]*>\s*<span[^>]*title="([^"]+)"', h) or re.search(r'(?is)class="dtstart"[^>]*(?:title|datetime)="([^"]+)"', h)
     # 02/12/2026 (P7-05) : une page qui porte plusieurs dates hCalendar est une liste d'événements (« Actualités 2026-2027 »
@@ -359,10 +424,21 @@ def evenements_fiches(poli, f, fuseau, deja, cache):
     aujourdhui = dt.date.today().isoformat()
     candidats = []
     for liste in [f['url']] + list(f.get('listes') or []):
+        # 14/12/2026 (D2, TSE) : « {aujourdhui} » dans l'adresse d'une liste : filtre « à partir d'aujourd'hui » de la source
+        # (TSE trie 1 380 événements depuis 2003 ; filtrés sur la date du jour, il en reste 35, en trois pages).
+        liste = liste.replace('{aujourdhui}', aujourdhui)
         texte, _ = poli.lire(liste, conditionnel=False)
         if not texte: continue
+        # 14/12/2026 (D2, TSE) : « zone_debut » et « zone_fin » bornent la partie de la liste où chercher les fiches : le menu
+        # de la TSE porte 120 liens de même forme que ses fiches (/fr/<titre>), lus avant les résultats et ouverts pour rien.
+        if f.get('zone_debut'):
+            m = re.search(f['zone_debut'], texte)
+            texte = texte[m.end():] if m else ''
+        if f.get('zone_fin'):
+            m = re.search(f['zone_fin'], texte)
+            if m: texte = texte[:m.start()]
         for u in liens(texte, liste, f.get('motif') or re.escape(urllib.parse.urlsplit(liste).netloc)):
-            if u not in candidats and u != liste and u not in (f.get('listes') or []): candidats.append(u)
+            if u not in candidats and u != liste and u not in (f.get('listes') or []) and u != f['url']: candidats.append(u)
     out = []
     # 01/12/2026 (passe 3, P3-06) : « max » borne les fiches OUVERTES, et non plus les liens de la liste. Avant, une liste
     # plus longue que « max » (IRM Bordeaux : 41 liens, 30 lus) ne lisait jamais sa fin, où sont souvent les annonces

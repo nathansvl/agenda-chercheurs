@@ -9,6 +9,8 @@ Usage : python collecte/sciencesconf.py sortie.json [--deja ids.txt] [--cache fi
 """
 import json, re, sys, time, html
 from poli import Poli, TropDeRequetes, PAYS, MOIS, nettoyer, dans_un_an
+import agendas_france
+PAS_UNE_VILLE = re.compile(r'(?i)^(salle|room|amphi|amphith[ée][aâ]tre|auditorium|b[aâ]timent|b[aâ]t\.?|building|campus|site|espace|maison|universit[ée]|university|laboratoire|lab|institut|centre|center|h[oô]tel|\d)')
 
 LISTE = 'https://portal.sciencesconf.org/browse/list'
 FICHE = 'https://portal.sciencesconf.org/browse/conference/?confid='
@@ -69,6 +71,11 @@ def lire_fiche(poli, confid):
         lieu, ville = [x.strip() for x in lieu_brut.rsplit(' - ', 1)]
     else:
         lieu, ville = '', lieu_brut
+    # 14/12/2026 (tests C1, Y7) : « Salle 105, LIP6, 4 place Jussieu (France) », sans « - Ville » : la salle était prise pour
+    # la ville, puis géocodée en Gironde. Une salle, un bâtiment ou une adresse passent dans le lieu ; la ville n'est gardée
+    # que si le texte en nomme une (code postal ou ville universitaire connue), sinon le lieu reste à préciser.
+    if PAS_UNE_VILLE.match(ville.strip()):
+        lieu, ville = ', '.join(filter(None, [lieu, ville])), agendas_france._ville(lieu_brut)
     ville = re.sub(r'\s*,?\s*\b\d{4,5}\b\s*', ' ', ville).split(',')[0].strip()
     ville = re.sub(r'(?i)\s+cedex\b.*$', '', ville).strip()
     if ville.isupper() and len(ville) > 3: ville = ville.title()   # « REIMS » écrit en capitales

@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 // Passe 3 (01/12/2026, P3-17) : géocodage avec code postal et métropole d'abord, entités HTML décodées, langue lue dans le
 // titre et le résumé, doublons entre sources reconnus par date, lieu et titre proche.
 import { coordsFrance, codePostal, OUTRE_MER } from './geocoder-fr.mjs';
+import { appelDuCongres } from './appel-du-congres.mjs';
 import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles } from '../src/lib/nettoyage.ts';
 // P8-20 et P9-05 (passes 8 et 9) : un colloque de l'ENS de Lyon à « 01:00 », exporté pour 1 h du matin : une date sans
 // heure lue comme minuit UTC devient 01:00 ou 02:00 à Paris. Une heure de début avant 6 h sans heure de fin n'est pas gardée.
@@ -119,6 +120,9 @@ async function identifiant(e) {
   }
   throw new Error("identifiant déjà pris 20 fois par d'autres événements");
 }
+// D20 (14/12/2026) : l'appel annoncé dans une fiche de congrès devient aussi une fiche « appel » (collecte/appel-du-congres.mjs).
+const jourImport = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+if (!ancien) for (const e of [...liste]) { try { const a = defaut(e) ? null : appelDuCongres(e, devinerType(e), jourImport); if (a) liste.push({ ...a, _congres: e.titre }); } catch { /* fiche mal formée : rejetée plus bas */ } }
 let rejets = 0;
 for (const e of liste) {
   const pb = (() => { try { return defaut(e); } catch (err) { return err.message; } })();
@@ -140,6 +144,12 @@ for (const e of liste) {
       // Passe 3 : même jour, lieu compatible (même ville, ou l'une inconnue), heure compatible et titre proche
       // (« Ritvo: Appropriating the Wild » et « Appropriating the Wild », « Actualité du droit du travail » et
       // « Rencontre du dialogue social, Actualité du droit du travail (Metz) ») : doublon d'une autre source.
+      // Appel tiré d'un congrès : déjà présent comme appel d'une autre source (même date limite, titre proche), on le laisse.
+      if (e._congres) {
+        const p = await c.query(`select id, titre from evenements where id <> $1 and type = 'appel' and date_limite = $2::date and not masque`, [e.id, e.date_limite]);
+        const meme = p.rows.find(x => titresProches(x.titre, e._congres) || titresProches(x.titre, e.titre));
+        if (meme) { doublons++; console.log(`appel déjà connu (${meme.id}) : ${e.id}`); continue; }
+      }
       if (!['appel', 'financement'].includes(devinerType(e))) {
         const p = await c.query(`select id, titre, ville, heure_debut from evenements where id <> $1 and date_debut = $2::date and not masque
             and type not in ('appel', 'financement') and not exists (select 1 from evenements x where x.id = $1)`, [e.id, e.date]);

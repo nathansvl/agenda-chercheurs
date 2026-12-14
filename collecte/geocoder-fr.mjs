@@ -11,6 +11,9 @@ export const OUTRE_MER = /(r[ée]union|moufia|guadeloupe|martinique|guyane|mayot
 const PAYS = new Set(['france', 'french', 'frankreich', 'francia', 'metropole', 'en ligne', 'online', 'visio']);
 const norm = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/** Salle, bâtiment, amphithéâtre ou adresse écrits à la place d'une ville. */
+export const PAS_UNE_VILLE = /^(salle|room|amphi|amphith[ée][aâ]tre|auditorium|b[aâ]timent|b[aâ]t\.?|building|campus|site|espace|maison|universit[ée]|university|laboratoire|lab|institut|centre|center|h[oô]tel|\d)/i;
+
 /** Premier code postal français plausible du texte (5 chiffres isolés, département existant), ou ''. */
 export function codePostal(texte) {
   const m = String(texte ?? '').match(/(?<!\d|\d[.,])((?:0[1-9]|[1-8]\d|9[0-5]|97[1-6]|98[78])\d{3})(?!\d|[.,]\d)/);
@@ -39,10 +42,15 @@ export async function coordsFrance(ville, lieu = '', contexte = '') {
     if (f) return point(f);
   }
   if (!v || PAYS.has(norm(v)) || /en ligne/i.test(v)) return null;
+  // 14/12/2026 (tests C1, Y7) : une salle ou une adresse prise pour une ville (« Salle 105 », Sciencesconf) partait à la
+  // Base adresse nationale, qui rendait la commune la plus ressemblante (en Gironde, à 3 h 05 de Paris) ; ni salle ni
+  // numéro ne sont des communes, et une réponse dont le nom ne correspond pas doit être sûre (score de la BAN).
+  if (PAS_UNE_VILLE.test(v)) return null;
   const tous = await ban({ q: v, limit: '10' });
   if (!tous.length) return null;
   const exacts = tous.filter(f => norm(f.properties.city ?? f.properties.name) === norm(v));
-  const candidats = exacts.length ? exacts : tous;
+  const candidats = exacts.length ? exacts : tous.filter(f => (f.properties.score ?? 0) >= 0.8);
+  if (!candidats.length) return null;
   const dom = OUTRE_MER.test(`${v} ${lieu} ${contexte}`);
   candidats.sort((a, b) => (dom ? 0 : (estOutreMer(a) ? 1 : 0) - (estOutreMer(b) ? 1 : 0))
     || (exacts.length ? (b.properties.population ?? 0) - (a.properties.population ?? 0) : 0));

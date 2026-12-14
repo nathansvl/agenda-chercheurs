@@ -283,6 +283,11 @@ h1 .mot { display: inline-block; }
 .lien-evitement:focus { inset-block-start: 0; transform: none; }
 @media (prefers-reduced-motion: no-preference) { .lien-evitement { transition: transform 120ms cubic-bezier(.3,0,.2,1); } }
 
+/* D22 (tests C1, 14/12/2026) : le lien « Aller au pied de page » apparaissait au milieu de l'accueil et recouvrait une
+   pastille (focus revenu en tête de page après une pastille retirée, puis Tab). Il est placé en haut de la PAGE, pas de
+   l'écran : atteint au clavier, il fait remonter la page jusqu'à lui et ne recouvre jamais le formulaire. */
+.lien-evitement { position: absolute; }
+
 /* MO12 : le titre du mois reste accroché en haut pendant qu'on parcourt ses fiches ; rien n'apparaît au défilement. */
 .mois > h2.titre-mois, .cal-liste .mois > h3 { position: sticky; inset-block-start: 0; z-index: 2; background: var(--papier); padding-block-start: 8px; }
 .mois .evt, .cal-liste .mois { scroll-margin-block-start: 48px; }

@@ -42,6 +42,8 @@ const referentiel = genre === 'postes' ? POSTES.map(p => ({ c: p.code, l: libell
   .multi-lignes { list-style: none; padding: 0; margin: 0 0 .5rem; display: grid; gap: .5rem; }
   .multi-ligne { display: flex; gap: .5rem; align-items: center; }
   .multi-ligne .multi-texte { flex: 1; min-inline-size: 0; }
+  /* D9 : une valeur retenue se distingue d'un texte en cours de frappe (trait plein et gras, comme une pastille). */
+  .multi-ligne.retenu .multi-texte { border-color: var(--encre); font-weight: 600; }
   .multi-suggestions { margin-block-end: .5rem; }
   .multi-plus[hidden], .multi-suggestions[hidden] { display: none; }
 </style>

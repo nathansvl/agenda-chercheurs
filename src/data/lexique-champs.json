@@ -1,5 +1,5 @@
 {
-"source": "Champs entiers par discipline, ajoutés à la main après les tests à l'aveugle du 01/12/2026 (absents de HAL, OpenAlex et Wikidata en français). Vocabulaire des études animales, multispécifiques et de l'histoire rurale ajouté après les tests T8 et T9 (01/12/2026).",
+"source": "Champs entiers par discipline, ajoutés à la main après les tests à l'aveugle du 01/12/2026 (absents de HAL, OpenAlex et Wikidata en français). Vocabulaire des études animales, multispécifiques et de l'histoire rurale ajouté après les tests T8 et T9 (01/12/2026). Termes manquants des tests C1 du 14/12/2026 (D10 : histoire maritime et notariale, carrière ERC et MSCA, autorités administratives indépendantes, méthodes formelles, économie de l'environnement, linguistique de corpus, biologie cellulaire, ville).",
 "domaines": [
 [
 "Sciences de l'éducation",
@@ -1770,6 +1770,386 @@
 ],
 [
 "animal law",
+"en",
+9
+],
+[
+"corsaires",
+"fr",
+9
+],
+[
+"guerre de course",
+"fr",
+9
+],
+[
+"course en mer",
+"fr",
+9
+],
+[
+"Amirauté",
+"fr",
+9
+],
+[
+"prises maritimes",
+"fr",
+9
+],
+[
+"histoire maritime",
+"fr",
+9
+],
+[
+"commerce maritime",
+"fr",
+9
+],
+[
+"ports et commerce maritime",
+"fr",
+9
+],
+[
+"archives notariales",
+"fr",
+9
+],
+[
+"actes notariés",
+"fr",
+9
+],
+[
+"notariat",
+"fr",
+9
+],
+[
+"histoire du notariat",
+"fr",
+9
+],
+[
+"ERC (Conseil européen de la recherche)",
+"fr",
+9
+],
+[
+"financements ERC",
+"fr",
+9
+],
+[
+"MSCA (actions Marie Skłodowska-Curie)",
+"fr",
+9
+],
+[
+"actions Marie Skłodowska-Curie",
+"fr",
+9
+],
+[
+"bourses postdoctorales",
+"fr",
+9
+],
+[
+"financement de la recherche",
+"fr",
+9
+],
+[
+"autorités administratives indépendantes",
+"fr",
+9
+],
+[
+"autorités publiques indépendantes",
+"fr",
+9
+],
+[
+"autorités de régulation",
+"fr",
+9
+],
+[
+"contrôle juridictionnel",
+"fr",
+9
+],
+[
+"contentieux climatique",
+"fr",
+9
+],
+[
+"Coq (assistant de preuve)",
+"fr",
+9
+],
+[
+"Rocq (assistant de preuve)",
+"fr",
+9
+],
+[
+"Lean (assistant de preuve)",
+"fr",
+9
+],
+[
+"assistants de preuve",
+"fr",
+9
+],
+[
+"preuve formelle",
+"fr",
+9
+],
+[
+"vérification formelle",
+"fr",
+9
+],
+[
+"méthodes formelles",
+"fr",
+9
+],
+[
+"sémantique des langages de programmation",
+"fr",
+9
+],
+[
+"compilation vérifiée",
+"fr",
+9
+],
+[
+"sécurité logicielle",
+"fr",
+9
+],
+[
+"théorie des types",
+"fr",
+9
+],
+[
+"tarification du carbone",
+"fr",
+9
+],
+[
+"marché du carbone",
+"fr",
+9
+],
+[
+"taxe carbone",
+"fr",
+9
+],
+[
+"économie de l'eau",
+"fr",
+9
+],
+[
+"économie de l'environnement",
+"fr",
+9
+],
+[
+"économie des ressources naturelles",
+"fr",
+9
+],
+[
+"évaluation des politiques agricoles",
+"fr",
+9
+],
+[
+"corpus oraux",
+"fr",
+9
+],
+[
+"transcription de l'oral",
+"fr",
+9
+],
+[
+"annotation de corpus",
+"fr",
+9
+],
+[
+"phonétique expérimentale",
+"fr",
+9
+],
+[
+"contact des langues",
+"fr",
+9
+],
+[
+"sociolinguistique",
+"fr",
+9
+],
+[
+"dynamique mitochondriale",
+"fr",
+9
+],
+[
+"microscopie de super-résolution",
+"fr",
+9
+],
+[
+"autophagie",
+"fr",
+9
+],
+[
+"rénovation urbaine",
+"fr",
+9
+],
+[
+"quartiers populaires",
+"fr",
+9
+],
+[
+"politique de la ville",
+"fr",
+9
+],
+[
+"privateering",
+"en",
+9
+],
+[
+"corsairs",
+"en",
+9
+],
+[
+"notarial records",
+"en",
+9
+],
+[
+"European Research Council",
+"en",
+9
+],
+[
+"Marie Skłodowska-Curie Actions",
+"en",
+9
+],
+[
+"independent administrative authorities",
+"en",
+9
+],
+[
+"climate litigation",
+"en",
+9
+],
+[
+"proof assistants",
+"en",
+9
+],
+[
+"Coq proof assistant",
+"en",
+9
+],
+[
+"formal verification",
+"en",
+9
+],
+[
+"formal methods",
+"en",
+9
+],
+[
+"programming language semantics",
+"en",
+9
+],
+[
+"verified compilation",
+"en",
+9
+],
+[
+"software security",
+"en",
+9
+],
+[
+"carbon pricing",
+"en",
+9
+],
+[
+"carbon markets",
+"en",
+9
+],
+[
+"water economics",
+"en",
+9
+],
+[
+"environmental economics",
+"en",
+9
+],
+[
+"spoken corpora",
+"en",
+9
+],
+[
+"language contact",
+"en",
+9
+],
+[
+"mitochondrial dynamics",
+"en",
+9
+],
+[
+"super-resolution microscopy",
+"en",
+9
+],
+[
+"urban renewal",
 "en",
 9
 ]

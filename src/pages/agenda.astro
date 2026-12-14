@@ -470,6 +470,7 @@ const avecLesLoin = (f: (e: Trie) => boolean) => avecLoin ? (e: Trie) => f(e) ||
 const dansLaVue: (e: Trie) => boolean = vue === 'carte' ? surCarte
   : vue === 'calendrier' ? avecLesLoin(dansLeCalendrier) : avecLesLoin(dansLaListe);
 const compteVue = (liste: Trie[]) => liste.filter(dansLaVue).length;
+const nbSujetCherche = sujetDeRecherche ? nbInteret(sujetDeRecherche) : 0;
 // P8-10 (passe 8) : « 16 » en tête et « 10 » résultats visibles (P4) : un sujet ou un type choisi cache des résultats ; le
 // nombre est celui des résultats montrés, partout sur la page.
 const trouvesVus = trouves.filter(e => !horsSujet(e)).length;
@@ -478,7 +479,11 @@ const nbVue = q && vue === 'liste' ? trouvesVus : avecEnregistres && vue === 'li
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
 // L3 (panel UX) : « 38 dans ton agenda », « 12 avec ce filtre », « 5 résultats » : le nombre dit son périmètre (la carte garde le sien).
 const cleNbVue = vue === 'carte' ? cleNb : q && vue === 'liste' ? 'ux.nb_recherche' : (sujetFiltre || typeFiltre) && vue === 'liste' ? 'ux.nb_filtre' : avecEnregistres || avecEcartes ? cleNb : 'ux.nb_agenda';
-const texteNb = nbVue === 0 ? t('fiche.nb_0') : nbVue === 1 ? t(cleNbVue + '_1') : t(cleNbVue + '_n', { n: nbVue });
+// D21 (tests C1, 14/12/2026) : « Aucun événement avec ces filtres » s'affichait sans aucun filtre posé (Y4). Le message de
+// zéro dit les filtres seulement quand il y en a (recherche, sujet, type, format, sans les payants).
+const avecFiltre = !!(q || gratuit || format !== profil.format || typeFiltre || sujetFiltre);
+const zeroVue = avecFiltre || vue !== 'liste' || avecEnregistres || avecEcartes ? t('fiche.nb_0') : t('d2.nb_0_agenda');
+const texteNb = nbVue === 0 ? zeroVue : nbVue === 1 ? t(cleNbVue + '_1') : t(cleNbVue + '_n', { n: nbVue });
 // A33 : en montrant les écartés, ceux d'une autre vue étaient signalés avec un lien vers elle. Depuis la passe 2, la vue liste
 // des masqués les montre tous, lointains compris : plus rien n'est ailleurs.
 const ecartesAilleurs = 0;
@@ -541,7 +546,7 @@ const proposition = proposition0?.genre === 'verifier' && proposition0.resultats
 const propAjout = proposition && proposition.genre !== 'verifier' ? proposition : null;
 const propVerifier = proposition && proposition.genre === 'verifier' ? proposition : null;
 const icoPlus = picto('sujet');  // « Ajouter à mes sujets » porte l'icône Sujet (J1, F01)
-const texteVoir = nbVue === 0 ? t('menu.voir_0') : nbVue === 1 ? t('menu.voir_1') : t('menu.voir_n', { n: nbVue });
+const texteVoir = nbVue === 0 ? (avecFiltre ? t('menu.voir_0') : t('d2.voir_0_agenda')) : nbVue === 1 ? t('menu.voir_1') : t('menu.voir_n', { n: nbVue });
 lap('fin');
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
@@ -759,7 +764,7 @@ lap('fin');
       </ul>
     </nav>
     {/* P4-19 : data-en-cours remplace le nombre pendant qu'une recherche charge (avis.js) ; l'état vide attend la réponse. */}
-    <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={t('fiche.nb_0')} data-nb-1={t(cleNbVue + '_1')} data-nb-n={t(cleNbVue + '_n')} data-nbf-1={t('ux.nb_filtre_1')} data-nbf-n={t('ux.nb_filtre_n')} data-nba-1={t('ux.nb_agenda_1')} data-nba-n={t('ux.nb_agenda_n')} data-ville-1={t('lot.k2_nb_ville_1')} data-ville-n={t('lot.k2_nb_ville_n')} data-en-cours={t('recherche.en_cours')}>{texteNb}</p>
+    <p class="nb-resultats" id="nb-resultats" role="status" data-maj="nb" data-n={nbVue} data-nb-0={zeroVue} data-nbf-0={t('fiche.nb_0')} data-nba-0={t('d2.nb_0_agenda')} data-nb-1={t(cleNbVue + '_1')} data-nb-n={t(cleNbVue + '_n')} data-nbf-1={t('ux.nb_filtre_1')} data-nbf-n={t('ux.nb_filtre_n')} data-nba-1={t('ux.nb_agenda_1')} data-nba-n={t('ux.nb_agenda_n')} data-ville-1={t('lot.k2_nb_ville_1')} data-ville-n={t('lot.k2_nb_ville_n')} data-en-cours={t('recherche.en_cours')}>{texteNb}</p>
   </div>
   {/* Tests à l'aveugle du 01/12/2026 (T1 à T5) : le rappel ne citait pas le sujet choisi, employait un autre mot que la
       colonne (« Séminaires de recherche » pour « Séminaire »), et « Tout afficher » laissait le sujet actif. Il cite
@@ -859,9 +864,11 @@ lap('fin');
       <h2 class="avec-picto"><Fragment set:html={picto('chercher')} />{t('agenda2.resultats', { q })}</h2>
       <p class="note">{trouvesVus === 0 ? t('agenda2.resultats_0') : trouvesVus === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouvesVus })} <a href={lienAgenda({ q: null })}>{t('agenda2.effacer_recherche')}</a></p>
       {/* P7-06 : à 0 résultat, une piste (le mot connu le plus proche) et l'ajout aux sujets, en une phrase. */}
-      {trouves.length === 0 && sujetDeRecherche && (
-        <p class="piste-zero">{t('recherche.voir_sujet')} <a href={lienAgenda({ q: null, sujet: sujetDeRecherche.libelle })} data-nav-agenda>{sujetDeRecherche.libelle}</a></p>
-      )}
+      {/* D8 (tests C1, 14/12/2026) : « gentrification » : pastille à 7, recherche à 3. La pastille compte les traductions et le
+          sens, la recherche les mots écrits : la page le dit dès que le mot cherché est un sujet, avec le nombre de la pastille. */}
+      {sujetDeRecherche && (nbSujetCherche > 0
+        ? <p class="piste-zero">{t(nbSujetCherche === 1 ? 'recherche.sujet_1' : 'recherche.sujet_n', { n: nbSujetCherche })} <a href={lienAgenda({ q: null, sujet: sujetDeRecherche.libelle })} data-nav-agenda>{t('recherche.sujet_lien')}</a></p>
+        : trouves.length === 0 && <p class="piste-zero">{t('recherche.voir_sujet')} <a href={lienAgenda({ q: null, sujet: sujetDeRecherche.libelle })} data-nav-agenda>{sujetDeRecherche.libelle}</a></p>)}
       {trouves.length === 0 && pistes.length > 0 && (
         <p class="piste-zero">{t('recherche.mots_separes')} {pistes.map((x, i) => <>{i > 0 && ', '}<a href={lienAgenda({ q: x.mot })} data-nav-agenda>{x.mot}</a> ({x.n})</>)}</p>
       )}

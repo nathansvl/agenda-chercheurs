@@ -301,6 +301,14 @@ def resume(desc, retirer=''):
 
 def convertir(f, e, aujourdhui):
     titre = re.sub(r'\s+', ' ', nettoyer(e.get('titre', '')) if '<' in e.get('titre', '') else e.get('titre', '')).strip()
+    # 14/12/2026 (tests C1, D2, IRIF) : « titre_orateur »: « tiret » : la source écrit « Titre de l'exposé - Orateur, Affiliation »
+    # (iCal des séminaires de l'IRIF) ; l'orateur passe dans les intervenants, et un titre encore inconnu (« TBD ») prend le
+    # nom du séminaire.
+    if f.get('titre_orateur') == 'tiret' and ' - ' in titre and not e.get('intervenants'):
+        titre, orateur = (x.strip() for x in titre.rsplit(' - ', 1))
+        e = dict(e, intervenants=orateur)
+        if agendas_france.TITRE_VIDE.search(titre) or re.fullmatch(r'(?i)tbd|tba|tbc', titre):
+            titre = f"{f.get('seminaire') or f.get('nom', '')} : {orateur}"
     desc = nettoyer(e.get('description') or '') if '<' in (e.get('description') or '') else (e.get('description') or '').strip()
     cats = ' '.join(e.get('cat') or [])
     if not titre or e.get('statut') == 'CANCELLED': return None
@@ -314,6 +322,11 @@ def convertir(f, e, aujourdhui):
     if not (dans_un_an(date, aujourdhui) or (date_fin or '') >= aujourdhui >= date or (limite and dans_un_an(limite, aujourdhui))): return None
     if date_fin and (fin.date() - debut.date()).days > 60: return None   # « événement » de plusieurs mois : exposition ou semestre
     lieu = re.sub(r'\s+', ' ', e.get('lieu') or '').strip()
+    # 14/12/2026 (tests C1, D2, Y7) : « lieu_complement » : établissement et adresse de la source, ajoutés à une salle nommée
+    # sans adresse (« Salle 3052 » à l'IRIF, « Amphithéâtre Mireille-Delmas-Marty » au Collège de France) ; un lieu en ligne,
+    # vide ou qui porte déjà un code postal est gardé tel quel.
+    if f.get('lieu_complement') and lieu and not re.search(r'\b\d{5}\b', lieu) and not ENLIGNE.search(lieu):
+        lieu = f'{lieu}, {f["lieu_complement"]}'
     en_ligne = bool(ENLIGNE.search(lieu)) and not re.search(r'(?i)hybrid', lieu + ' ' + titre) or e.get('experience') == 'virtual'
     if e.get('en_ligne') is not None: en_ligne = bool(e['en_ligne'])   # le lecteur le sait (champ « online » de la source)
     lien = e.get('url') or ''

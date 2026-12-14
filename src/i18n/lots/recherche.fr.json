@@ -5,5 +5,8 @@
   "recherche.personne_suivie": "Tu suis {nom}. Ses interventions remontent en tête de ton agenda.",
   "recherche.en_cours": "Recherche en cours…",
   "recherche.voir_sujet": "C'est l'un de tes sujets :",
-  "recherche.mots_separes": "Mot par mot :"
+  "recherche.mots_separes": "Mot par mot :",
+  "recherche.sujet_n": "C'est l'un de tes sujets : sa pastille compte aussi ses traductions et les événements proches par le sens, {n} dans ta liste.",
+  "recherche.sujet_1": "C'est l'un de tes sujets : sa pastille compte aussi ses traductions et les événements proches par le sens, 1 dans ta liste.",
+  "recherche.sujet_lien": "Voir la pastille"
 }

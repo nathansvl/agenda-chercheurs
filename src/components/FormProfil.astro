@@ -24,8 +24,10 @@ interface Props {
   enregistre?: boolean; lieuRamene?: string;
   /** MO8 : le résultat d'un enregistrement qui apparaît plus bas (les ponts) est annoncé près du bouton, avec un lien qui y mène. */
   suite?: { href: string; texte: string };
+  /** D14 : nombre d'événements pour toi déjà calculé par la page (réglages), affiché sans nouvel appel au compteur. */
+  pourToi?: number;
 }
-const { profil: p, action, section, comptes, enregistre, lieuRamene, suite } = Astro.props;
+const { profil: p, action, section, comptes, enregistre, lieuRamene, suite, pourToi } = Astro.props;
 const { t, langue, user } = Astro.locals;
 const types = p?.types ?? TYPES_DEFAUT;
 const bienvenue = section === 'bienvenue';
@@ -66,7 +68,7 @@ const detailNom = (n: string) => {
 };
 const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.enregistrer_' + section);
 ---
-<form method="post" action={action} id={idForm} class="form-profil" data-profil={section} data-textes={JSON.stringify(textes)} data-auto={auto ? '1' : undefined} data-compte={user ? user.id.slice(-10) : undefined} novalidate>
+<form method="post" action={action} id={idForm} class="form-profil" data-profil={section} data-textes={JSON.stringify(textes)} data-auto={auto ? '1' : undefined} data-temps-max-initial={p?.temps_max_min} data-compte={user ? user.id.slice(-10) : undefined} novalidate>
   <input type="hidden" name="section" value={section}>
 
   {avec('sujets') && (
@@ -105,6 +107,10 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
           {DUREES.map(m => <label><input type="radio" name="temps_max" value={m} checked={proche(DUREES, p?.temps_max_min ?? 120) === m}><span>{dureeLisible(m, t)}</span></label>)}
         </div>
       </fieldset>
+      {/* D14 (tests C1, 14/12/2026) : passer de 3 h à 5 h « ne change rien », sans que le site dise pourquoi (Y3, Y6). Le nombre
+          d'événements suit chaque choix, avec l'écart et, s'il n'y en a pas, la raison. Réglages seulement (l'accueil a le sien). */}
+      {!bienvenue && <p class="compte trajet-effet" aria-live="polite" data-compteur data-trajet-effet data-n={t('d2.trajet_n')} data-un={t('d2.trajet_1')} data-zero={t('d2.trajet_0')}
+        data-plus={t('d2.trajet_plus')} data-moins={t('d2.trajet_moins')} data-pareil={t('d2.trajet_pareil')} data-initial={pourToi}>{pourToi == null ? '' : t(pourToi === 0 ? 'd2.trajet_0' : pourToi === 1 ? 'd2.trajet_1' : 'd2.trajet_n', { n: pourToi })}</p>}
     </>
   )}
 
@@ -173,7 +179,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
             </div>
             {/* P6-12 (passe 6) : le trajet exceptionnel suivait le trajet habituel sans un mot (P1, P3, P7, P9). La phrase le dit, à
                 une place réservée (rien ne bouge sous le doigt). */}
-            <p class="aide exception-suit" aria-live="polite" data-exception-suit data-modele={t('p6.exception_suit')}></p>
+            <p class="aide exception-suit" aria-live="polite" data-exception-suit data-modele={t('p6.exception_suit')} data-modele-revient={t('d2.exception_revient')} data-modele-reste={t('d2.exception_reste')}></p>
           </fieldset>
           <fieldset>
             <legend class="avec-picto"><Fragment set:html={picto('visio')} />{t('profil.format')}</legend>

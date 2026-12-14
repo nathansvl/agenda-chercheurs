@@ -85,7 +85,7 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
   <section class="section-reglages" aria-labelledby="trajet">
     <h2 id="trajet" class="avec-picto"><Fragment set:html={picto('trajet')} />{t('reglages.trajet')}</h2>
     {erreur && <p class="message erreur" role="alert" tabindex="-1" data-focus>{erreur}</p>}
-    <FormProfil profil={profil} action="/reglages#trajet" section="trajet" enregistre={ok === 'trajet'}
+    <FormProfil profil={profil} action="/reglages#trajet" section="trajet" enregistre={ok === 'trajet'} pourToi={comptes?.pour_toi}
       lieuRamene={ok === 'trajet' && Astro.url.searchParams.has('ramene') ? enBase?.depart_libelle : undefined} />
   </section>
 

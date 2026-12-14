@@ -1,0 +1,15 @@
+{
+ "d2.trajet_n": "Con questo tragitto: {n} eventi per te.",
+ "d2.trajet_1": "Con questo tragitto: 1 evento per te.",
+ "d2.trajet_0": "Con questo tragitto: nessun evento per te per ora.",
+ "d2.trajet_plus": "{n} in più che con {avant}.",
+ "d2.trajet_moins": "{n} in meno che con {avant}.",
+ "d2.trajet_pareil": "Come con {avant}: nessuno dei tuoi temi ha eventi tra queste due durate.",
+ "d2.exception_revient": "Il tuo tragitto eccezionale torna a {duree}, la tua ultima scelta.",
+ "d2.exception_reste": "Il tuo tragitto eccezionale resta a {duree}.",
+ "d2.nb_0_agenda": "Nessun evento nella tua agenda per ora.",
+ "d2.voir_0_agenda": "Nessun evento per ora",
+ "d2.heure_paris": "{heure} a Parigi",
+ "d2.heure_paris_jour": "{heure} a Parigi il {jour}",
+ "d2.date_doute": "Il titolo indica il {date}: verifica la data sulla pagina dell'evento."
+}

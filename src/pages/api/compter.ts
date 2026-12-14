@@ -6,7 +6,7 @@ import { commeUtilisateur } from '../../lib/db';
 import { lireProfil, profilVide, TEMPS, TYPES, lignes, exceptionPour } from '../../lib/profil';
 import { disciplinesDe, pontsProposes } from '../../lib/ponts';
 import { suggerer } from '../../lib/suggestions';
-import { chargerDonnees, compterDetail, compterNoms, construireSujet, voisins, normaliser, domainesDe, chargerEmpreintesSujets, nombreInteret, nombrePourToi } from '../../lib/tri';
+import { chargerDonnees, compterDetail, listeAffichee, compterNoms, construireSujet, voisins, normaliser, domainesDe, chargerEmpreintesSujets, nombreInteret, nombrePourToi } from '../../lib/tri';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
@@ -60,7 +60,10 @@ export const POST: APIRoute = async ({ locals, request }) => {
     // Tri par le sens : mêmes empreintes que l'agenda (un sujet tout neuf n'en a pas encore : règles seules).
     await chargerEmpreintesSujets(c, [...sujets, ...domaines]);
     // R20 (30/11/2026) : le classement de la liste sert aussi à « pour toi » (A7), au lieu d'un troisième classement.
-    const { comptes, base } = compterDetail(d, p, sujets, domaines);
+    // D8 (tests C1, 14/12/2026) : « rénovation urbaine 4 à venir » à l'accueil, puis 0 à la visite suivante ; pastille à 7 et
+    // réglages à un autre nombre. Les compteurs comptent désormais la liste que la page Agenda montrera (listeAffichee :
+    // classement par Opus compris, événements du jour finis retirés), comme les pastilles et les réglages.
+    const { comptes, base } = compterDetail(d, p, sujets, domaines, undefined, await listeAffichee(c, p, d, [...sujets, ...domaines]));
     // P4-05 : même calcul que la page Agenda et les réglages (nombrePourToi, nombreInteret).
     const pourToi = nombrePourToi(base);
     // C1 et C2 (11/12/2026) : suggestions de sujets pendant la saisie, tirées de l'agenda en mémoire (src/lib/suggestions.ts).
@@ -85,7 +88,8 @@ export const POST: APIRoute = async ({ locals, request }) => {
       // Sans point de départ, le compte est fait à toutes distances (l'écran le dit).
       avec_trajet: p.depart_lat != null && p.depart_lon != null,
       pour_toi: pourToi,
-      sujets: comptes.map((x, i) => ({ ...x, enregistre: connus.has(normaliser(x.mot)) && !manquants.includes(x.mot), voisins: x.liste + x.loin === 0 ? voisins(d, p, sujets[i], sujetsDemandes, domaines) : [] })),
+      // D8 : un sujet déjà enregistré mais pas encore traduit disait « ses traductions seront cherchées à l'enregistrement ».
+      sujets: comptes.map((x, i) => ({ ...x, enregistre: enregistres.some(r => normaliser(r.mot) === normaliser(x.mot)), voisins: x.liste + x.loin === 0 ? voisins(d, p, sujets[i], sujetsDemandes, domaines) : [] })),
       noms: (await compterNoms(c, nomsDemandes)).map(x => ({ ...x, liste: nombreInteret(base, { genre: 'personne', libelle: x.nom }) })),
     };
   });

@@ -247,6 +247,9 @@ export const dansLaListe = (e: Trie) => !appelMasque(e) && (e.zone !== 'loin' ||
  *  des sujets (A2 ou choix d'Opus) ou intervention d'une personne suivie, jamais un appel (il n'était montré nulle part mais
  *  compté dans la liste : « 5 événements » annoncés pour 1 montré, P10). Seule définition, reprise par la liste, la section et
  *  les compteurs ; tout autre lointain est l'un des « autres » qu'ajoute la commande unique. */
+/** Ce que la case « Inclure les événements à plus de N h » ajoute à la liste (agenda.astro, loinListe) ; même test pour le
+ *  nombre « plus loin » d'un sujet (D8). */
+export const estLointain = (e: Trie) => e.zone === 'loin' && !loinAuCoeur(e) && !appelMasque(e);
 export const loinAuCoeur = (e: Trie) => e.zone === 'loin' && !estEcheance(e) && (!!e.coeur || !!e.choix || e.raisons.some(r => r.genre === 'personne'));
 /** Passe 2 (choix de Nathan, 01/12/2026) : masqués d'office, un appel ou un financement qui ferme dans moins de 2 jours
  *  (P3 : deux appels clos le jour même en haut de page, « inutilisables »), et celui qui n'a ni lieu ni date limite. */
@@ -583,6 +586,17 @@ export function famillesDe(e: Evenement, ch: Champs): Map<string, TrouveFamille>
 
 export async function sujetsDe(c: pg.PoolClient, userId: string): Promise<Sujet[]> {
   const r = await c.query(`select mot, expansions, proches from mots_cles where user_id = $1 and liste = 'privilegier' order by id`, [userId]);
+  // D8 (tests C1, 14/12/2026) : « rénovation urbaine 4 à venir » à l'accueil puis 0 dans l'agenda. Le compteur de l'accueil
+  // reprenait les traductions déjà calculées pour le même sujet sur un autre compte (023), l'agenda attendait les siennes.
+  // Tant qu'un sujet n'a pas encore ses traductions, l'agenda reprend les mêmes, comme le compteur.
+  const sans = r.rows.filter(x => !x.expansions?.length).map(x => x.mot as string);
+  // Seulement pour un rôle qui a le droit d'appeler la fonction (role_app) : une erreur annulerait la transaction en cours.
+  if (sans.length && (await c.query(`select coalesce(has_function_privilege(to_regprocedure('app.expansions_connues(text[])'), 'execute'), false) ok`)).rows[0]?.ok) {
+    try {
+      for (const x of (await c.query('select mot, expansions, proches from app.expansions_connues($1)', [sans])).rows)
+        for (const row of r.rows) if (!row.expansions?.length && normaliser(row.mot) === normaliser(x.mot)) { row.expansions = x.expansions; if (!row.proches?.length) row.proches = x.proches; }
+    } catch (e) { console.error('expansions connues :', (e as Error).message); }
+  }
   return r.rows.map(x => construireSujet(x.mot, x.expansions, x.proches ?? []));
 }
 
@@ -734,11 +748,26 @@ function confirmeExact(s: Sujet, ch: Champs) {
 }
 /** D2 (tests C1, 14/12/2026) : le terme du sujet (expression, ou mot long et précis) écrit en entier dans les étiquettes tirées
  *  du contenu, ou null. Même exigence que confirmeExact, avec en plus l'exclusion des mots ambigus. */
+// D16 (tests C1, 14/12/2026) : « Calcul… » 14 s dans les réglages. Profil CPU du build de production : etiquetteExacte prenait
+// 2,4 s par appel de /api/compter (une recherche de texte par terme, par sujet et par événement, à chaque classement). Les
+// termes précis d'un sujet sont calculés une fois, les mots des étiquettes d'un événement aussi, et un terme dont un mot
+// manque aux étiquettes est écarté sans chercher la chaîne (même réponse : la chaîne contient forcément tous ses mots).
+const precisMemo = new WeakMap<Sujet, { t: Terme; mots: string[] }[]>();
+const motsEtiquettes = new WeakMap<Champs, Set<string>>();
 function etiquetteExacte(s: Sujet, ch: Champs): Terme | null {
   if (!ch.etiquettes.trim()) return null;
-  for (const t of s.termes) {
-    const precis = t.porteurs.length >= 2 || (t.porteurs.length === 1 && t.n.length >= 6 && !GENERIQUES.has(t.n) && !TROP_LARGES.has(t.n) && !motAmbigu(t.n));
-    if (precis && (ch.etiquettes.includes(' ' + t.n + ' ') || ch.etiquettes.includes(' ' + t.n + ' |') || ch.etiquettes.includes('| ' + t.n + ' '))) return t;
+  let precis = precisMemo.get(s);
+  if (!precis) {
+    precis = s.termes.filter(t => t.porteurs.length >= 2 || (t.porteurs.length === 1 && t.n.length >= 6 && !GENERIQUES.has(t.n) && !TROP_LARGES.has(t.n) && !motAmbigu(t.n)))
+      .map(t => ({ t, mots: t.n.split(' ').filter(Boolean) }));
+    precisMemo.set(s, precis);
+  }
+  if (!precis.length) return null;
+  let mots = motsEtiquettes.get(ch);
+  if (!mots) { mots = new Set(ch.etiquettes.split(/[\s|]+/).filter(Boolean)); motsEtiquettes.set(ch, mots); }
+  for (const { t, mots: m } of precis) {
+    if (!m.every(w => mots!.has(w))) continue;
+    if (ch.etiquettes.includes(' ' + t.n + ' ') || ch.etiquettes.includes(' ' + t.n + ' |') || ch.etiquettes.includes('| ' + t.n + ' ')) return t;
   }
   return null;
 }
@@ -2356,7 +2385,11 @@ export async function sujetsDuTri(c: pg.PoolClient, p: Profil) {
 export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?: Donnees, info?: { classement?: EtatClassement }) {
   const donnees = d ?? await chargerDonnees(c, p);
   const { sujets, domaines } = await sujetsDuTri(c, p);
-  const tous = [...sujets, ...domaines];
+  return trierAvec(c, p, [...sujets, ...domaines], opts, donnees, info);
+}
+/** Le tri de la page (A2 puis classement par Opus) sur des sujets donnés : ceux de la base (trier) ou ceux en cours de saisie
+ *  (compteurs de l'accueil et des réglages, D8). */
+export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts: Options, donnees: Donnees, info?: { classement?: EtatClassement }) {
   const classes = classer(donnees, p, tous, opts);
   // Classement par Opus (037) posé sur A2. CLASSEMENT=off sur Vercel l'ignore.
   // P7-01 (passe 7, 02/12/2026) : un classement fait sur un profil modifié depuis n'est plus jeté (la page revenait au tri
@@ -2432,16 +2465,21 @@ export function compterSujets(d: Donnees, p: Profil, sujets: Sujet[], domaines: 
 /** Comme compterSujets, et renvoie aussi le classement de la liste (le compteur en direct s'en sert pour « pour toi »
  *  sans refaire un classement). Les domaines entrent dans le classement comme dans l'agenda (R16), mais seuls les
  *  sujets demandés sont comptés. */
-export function compterDetail(d: Donnees, p: Profil, sujets: Sujet[], domaines: Sujet[] = [], generalConnu?: Map<string, boolean>) {
+export function compterDetail(d: Donnees, p: Profil, sujets: Sujet[], domaines: Sujet[] = [], generalConnu?: Map<string, boolean>, base0?: Trie[]) {
   const tous = [...sujets, ...domaines];
-  const base = classer(d, p, tous, {}, generalConnu);
+  // D8 (tests C1, 14/12/2026) : la liste comptée est, quand on la donne, celle que la page montre (listeAffichee : classement
+  // par Opus, événements hors d'atteinte retirés, raisons de la recherche) ; sinon le tri A2 seul, comme avant.
+  const base = base0 ?? classer(d, p, tous, {}, generalConnu);
   const visibles = new Set(base.map(e => e.id));
   const relache = classer(d, p, tous, { relache: true }, generalConnu);
   const comptes: CompteSujet[] = sujets.map(s => {
     const a = { mot: s.mot, liste: 0, loin: 0, masques: 0, motifs: {} as Partial<Record<Motif, number>> };
     const avec = toucheInteret({ genre: 'mot', libelle: s.mot });
     // Même répartition que la page Agenda (dansLaListe).
-    for (const e of base) if (avec(e)) dansLaListe(e) ? a.liste++ : a.loin++;
+    // D8 : « 1 plus loin » alors que la case des lointains n'en montrait aucun (Y2) : tout ce qui n'était pas dans la liste
+    // comptait « plus loin », y compris un appel masqué d'office (fermé dans 2 jours, ou sans lieu ni date limite). « Plus
+    // loin » compte désormais exactement ce que la case ajoute : au-delà du trajet, pas déjà « au cœur », pas masqué.
+    for (const e of base) if (avec(e)) { if (dansLaListe(e)) a.liste++; else if (estLointain(e)) a.loin++; }
     for (const e of relache) if (!visibles.has(e.id) && avec(e)) {
       a.masques++;
       for (const m of e.motifs ?? []) a.motifs[m] = (a.motifs[m] ?? 0) + 1;
@@ -2598,7 +2636,8 @@ const motsTexte = (ch: Champs) => { let m = motsTexteMemo.get(ch); if (!m) { m =
 export async function compteurs(c: pg.PoolClient, p: Profil) {
   const d = await chargerDonnees(c, p);
   const { sujets, domaines } = await sujetsDuTri(c, p);
-  const { comptes, base } = compterDetail(d, p, sujets, domaines);
+  // D8 : mêmes nombres que les pastilles de l'agenda (liste affichée, classement par Opus compris).
+  const { comptes, base } = compterDetail(d, p, sujets, domaines, undefined, await listeAffichee(c, p, d, [...sujets, ...domaines]));
   return {
     sujets: Object.fromEntries(comptes.map(x => [x.mot, x])),
     // P4-05 : même nombre que la colonne de l'agenda pour une personne suivie (événements de la liste qui la citent).
@@ -2635,3 +2674,14 @@ export function personnesDe(intervenants: string) {
   return res;
 }
 
+
+/** D8 (tests C1, 14/12/2026) : la liste telle que la page Agenda la montre, pour que les pastilles, les compteurs de l'accueil
+ *  et des réglages, la case des lointains et la recherche d'un sujet comptent la même chose : tri A2 puis classement par Opus
+ *  (trierAvec), événements du jour finis ou hors d'atteinte retirés, raisons ajoutées par la recherche libre des sujets. */
+export async function listeAffichee(c: pg.PoolClient, p: Profil, d: Donnees, tous: Sujet[], opts: Options = {}): Promise<Trie[]> {
+  const classes = await trierAvec(c, p, tous, opts, d);
+  const [h, m] = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':').map(Number);
+  const ajd = aujourdhui();
+  const { avecRaisonsRecherche } = await import('./raisons-recherche');
+  return avecRaisonsRecherche(d, { ...p, mots: tous.filter(s => !s.domaine).map(s => s.mot) }, classes.filter(e => !horsDAtteinte(e, ajd, h * 60 + m)));
+}

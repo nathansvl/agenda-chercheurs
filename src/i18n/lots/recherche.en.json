@@ -5,5 +5,8 @@
   "recherche.personne_suivie": "You follow {nom}. Their talks now come first in your agenda.",
   "recherche.en_cours": "Searching…",
   "recherche.voir_sujet": "This is one of your topics:",
-  "recherche.mots_separes": "Word by word:"
+  "recherche.mots_separes": "Word by word:",
+  "recherche.sujet_n": "This is one of your topics: its tag also counts translations and events close in meaning, {n} in your list.",
+  "recherche.sujet_1": "This is one of your topics: its tag also counts translations and events close in meaning, 1 in your list.",
+  "recherche.sujet_lien": "Show the tag"
 }

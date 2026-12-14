@@ -1,0 +1,15 @@
+{
+ "d2.trajet_n": "Avec ce trajet : {n} événements pour toi.",
+ "d2.trajet_1": "Avec ce trajet : 1 événement pour toi.",
+ "d2.trajet_0": "Avec ce trajet : aucun événement pour toi pour l'instant.",
+ "d2.trajet_plus": "{n} de plus qu'avec {avant}.",
+ "d2.trajet_moins": "{n} de moins qu'avec {avant}.",
+ "d2.trajet_pareil": "Autant qu'avec {avant} : aucun événement de tes sujets n'a lieu entre ces deux durées.",
+ "d2.exception_revient": "Ton trajet exceptionnel revient à {duree}, ton dernier choix.",
+ "d2.exception_reste": "Ton trajet exceptionnel reste à {duree}.",
+ "d2.nb_0_agenda": "Aucun événement dans ton agenda pour l'instant.",
+ "d2.voir_0_agenda": "Aucun événement pour l'instant",
+ "d2.heure_paris": "{heure} à Paris",
+ "d2.heure_paris_jour": "{heure} à Paris le {jour}",
+ "d2.date_doute": "Le titre annonce le {date} : vérifie la date sur la page de l'événement."
+}

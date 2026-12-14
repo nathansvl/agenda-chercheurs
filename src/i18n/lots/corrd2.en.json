@@ -1,0 +1,15 @@
+{
+ "d2.trajet_n": "With this travel time: {n} events for you.",
+ "d2.trajet_1": "With this travel time: 1 event for you.",
+ "d2.trajet_0": "With this travel time: no event for you yet.",
+ "d2.trajet_plus": "{n} more than with {avant}.",
+ "d2.trajet_moins": "{n} fewer than with {avant}.",
+ "d2.trajet_pareil": "Same as with {avant}: none of your topics has an event between these two durations.",
+ "d2.exception_revient": "Your exceptional travel time goes back to {duree}, your last choice.",
+ "d2.exception_reste": "Your exceptional travel time stays at {duree}.",
+ "d2.nb_0_agenda": "No events in your agenda yet.",
+ "d2.voir_0_agenda": "No events yet",
+ "d2.heure_paris": "{heure} in Paris",
+ "d2.heure_paris_jour": "{heure} in Paris on {jour}",
+ "d2.date_doute": "The title says {date}: check the date on the event page."
+}

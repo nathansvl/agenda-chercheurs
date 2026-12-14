@@ -186,7 +186,13 @@
       input.focus();
       quandChange();
     }
-    function vider() { var v = input.value; if (genre === 'noms' && v.trim() && !estNomPersonne(v)) return false; input.value = ''; return ajouter(v, false); }
+    // D9 (tests C1) : « sociologie urb » restait en pastille après Continuer (Y6). Le texte laissé dans le champ est complété
+    // comme par Entrée quand une proposition le prolonge (« sociologie urbaine »), sinon gardé tel quel.
+    function vider() {
+      var v = input.value; if (genre === 'noms' && v.trim() && !estNomPersonne(v)) return false;
+      var c = v.trim() && genre !== 'noms' ? completion(v) : null;
+      input.value = ''; return c ? ajouter(c, false, true) : ajouter(v, false);
+    }
     // P4-07 (passe 4, 02/12/2026) : un texte qui n'a pas la forme d'un nom n'est jamais suivi comme une personne ; on propose
     // de l'ajouter aux sujets (champ des sujets du même formulaire s'il existe, sinon /api/ajuster, comme l'agenda).
     function proposerSujet(q) {
@@ -308,8 +314,15 @@
     // Entrée sur un mot inachevé (« sociologie du trav ») complète par la première proposition qui le prolonge.
     function completion(q) {
       var mq = norm(q).split(' ');
-      var b = propositions().filter(function (x) { return x.dataset.terme; })[0];
+      var termes = propositions().filter(function (x) { return x.dataset.terme; });
+      var b = termes[0];
       if (!b) return null;
+      // D9 (tests C1, 14/12/2026) : « Coq » + Entrée devenait « coque (structure) ». Un mot court tapé seul (moins de 5
+      // lettres) n'est jamais complété, ni un mot qu'une proposition porte tel quel (« Coq (assistant de preuve) ») :
+      // le mot est fini, c'est lui qui est voulu.
+      var dernierMot = mq[mq.length - 1];
+      if (mq.length === 1 && dernierMot.length < 5) return null;
+      if (termes.some(function (x) { return norm(x.dataset.terme).split(' ')[mq.length - 1] === dernierMot; })) return null;
       var mt = norm(b.dataset.terme).split(' ');
       if (mt.length < mq.length) return null;
       for (var i = 0; i < mq.length - 1; i++) if (mq[i] !== mt[i]) return null;
@@ -842,6 +855,16 @@
             var partout = j.avec_trajet === false && d.nPartout;
             compteurEl.textContent = n === 0 ? (rempli && d.zeroAvec ? d.zeroAvec : d.zero) : n === 1 ? (partout ? d.unPartout : d.un) : fmt(partout ? d.nPartout : d.n, { n: n });
             compteurEl.classList.toggle('zero', n === 0);
+            // D14 (tests C1) : dans les réglages du trajet, l'écart avec la durée d'avant, et la raison quand il n'y en a pas.
+            if ('trajetEffet' in d) {
+              var duree = form.querySelector('input[name=temps_max]:checked');
+              var lib = duree ? String((duree.closest('label') || duree.parentNode).textContent || '').trim() : '';
+              if (typeof compteurEl.__n === 'number' && compteurEl.__duree && lib && compteurEl.__duree !== lib) {
+                var ecart = n - compteurEl.__n;
+                compteurEl.textContent += ' ' + fmt(ecart > 0 ? d.plus : ecart < 0 ? d.moins : d.pareil, { n: Math.abs(ecart), avant: compteurEl.__duree });
+              }
+              compteurEl.__n = n; compteurEl.__duree = lib;
+            }
             if (avant && avant !== compteurEl.textContent) anim(compteurEl, [{ opacity: .4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { d: 260 });
           }
           // Les compteurs allongent la section : la confirmation d'enregistrement reste sous les yeux.
@@ -849,7 +872,14 @@
           if (conf && !conf.dataset.vu && location.hash === '#enregistre') { conf.dataset.vu = '1'; conf.scrollIntoView({ block: 'center' }); }
         }).catch(function (e) { clearTimeout(garde); if (champs.mots && !(e && e.name === 'AbortError' && ctrl && !ctrl.signal.aborted)) champs.mots.finAttente(); });
     }
-    if (champs.mots || champs.suivies || compteurEl) compter();
+    // D16 (tests C1) : le nombre du trajet est déjà dans la page (réglages) : pas de second calcul à l'ouverture, il ne
+    // repart qu'au premier changement.
+    var dejaCompte = compteurEl && compteurEl.dataset.initial != null && compteurEl.dataset.initial !== '' && !champs.mots && !champs.suivies;
+    if (dejaCompte) {
+      var dd = form.querySelector('input[name=temps_max]:checked');
+      compteurEl.__n = Number(compteurEl.dataset.initial);
+      compteurEl.__duree = dd ? String((dd.closest('label') || dd.parentNode).textContent || '').trim() : '';
+    } else if (champs.mots || champs.suivies || compteurEl) compter();
     // Une requête en cours est annulée avant de quitter la page (sinon Safari la signale comme une erreur).
     window.addEventListener('pagehide', function () { clearTimeout(tmC); if (ctrl) ctrl.abort(); });
 
@@ -963,24 +993,41 @@
 
 // P5-13 (passe 5, 02/12/2026) : après le passage du trajet habituel à 3 h ou 5 h, le trajet exceptionnel restait à 2 h ou 3 h,
 // donc plus court, sans avertissement (5 testeurs). Il suit tout de suite : jamais moins que le trajet habituel.
+// D14 (tests C1, 14/12/2026) : il suivait à la hausse mais pas à la baisse, sans le dire (Y5), et la phrase « passe aussi à
+// 5 h » restait affichée après d'autres choix (Y2). Le choix de la personne est retenu : le trajet exceptionnel vaut ce choix,
+// ou le trajet habituel s'il est plus long ; la phrase dit chaque fois ce qui est retenu, et s'efface quand on le choisit soi-même.
 document.addEventListener('change', function (e) {
   var t = e.target;
-  if (!t || t.name !== 'temps_max' || !t.form) return;
+  if (!t || !t.form) return;
   var ex = t.form.elements.namedItem('temps_exception');
   if (!ex || !('value' in ex)) return;
-  if (Number(ex.value) >= Number(t.value)) return;
+  var dit = t.form.querySelector('[data-exception-suit]');
+  if (t.name === 'temps_exception') {
+    if (t.form.dataset.excAuto === '1') return;
+    t.form.dataset.excChoix = String(ex.value || t.value);
+    if (dit) dit.textContent = '';
+    return;
+  }
+  if (t.name !== 'temps_max') return;
+  var f = t.form;
+  if (!f.dataset.excChoix) f.dataset.excChoix = String(ex.value);
+  var avantMax = Number(f.dataset.tempsMaxAvant || f.dataset.tempsMaxInitial || 0);
+  t.form.dataset.tempsMaxAvant = t.value;
   // Liste déroulante (réglages) ou boutons radio (variante de l'accueil).
   var choix = ex.options ? Array.prototype.slice.call(ex.options) : Array.prototype.slice.call(ex);
-  var opt = choix.filter(function (o) { return Number(o.value) >= Number(t.value); }).sort(function (a, b) { return a.value - b.value; })[0];
+  var voulu = Math.max(Number(f.dataset.excChoix), Number(t.value));
+  var opt = choix.filter(function (o) { return Number(o.value) >= voulu; }).sort(function (a, b) { return a.value - b.value; })[0];
   if (!opt) return;
-  if (ex.options) ex.value = opt.value; else opt.checked = true;
-  (ex.options ? ex : opt).dispatchEvent(new Event('change', { bubbles: true }));
-  // P6-12 (passe 6, 02/12/2026) : le seuil exceptionnel bougeait en silence (P1, P3, P7, P9) : une phrase le dit.
-  var dit = t.form.querySelector('[data-exception-suit]');
-  if (dit) {
-    var lib = ex.options ? opt.textContent : ((opt.closest('label') || opt.parentNode).textContent || '');
-    dit.textContent = String(dit.getAttribute('data-modele') || '').replace('{duree}', lib.trim());
-  }
+  var lib = function (o) { return String(ex.options ? o.textContent : ((o.closest('label') || o.parentNode).textContent || '')).trim(); };
+  var modele = '';
+  if (String(opt.value) !== String(ex.value)) {
+    if (ex.options) ex.value = opt.value; else opt.checked = true;
+    f.dataset.excAuto = '1';
+    (ex.options ? ex : opt).dispatchEvent(new Event('change', { bubbles: true }));
+    f.dataset.excAuto = '';
+    modele = Number(opt.value) > Number(f.dataset.excChoix) ? 'data-modele' : 'data-modele-revient';
+  } else if (Number(t.value) < avantMax) modele = 'data-modele-reste';
+  if (dit) dit.textContent = modele ? String(dit.getAttribute(modele) || '').replace('{duree}', lib(opt)) : '';
 });
 // P8-20 (passe 8, 03/12/2026) : le jour du mail change dans la même page : les phrases qui le citent suivent aussitôt.
 document.addEventListener('change', function (ev) {

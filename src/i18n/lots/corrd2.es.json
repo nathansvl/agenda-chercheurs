@@ -1,0 +1,15 @@
+{
+ "d2.trajet_n": "Con este trayecto: {n} eventos para ti.",
+ "d2.trajet_1": "Con este trayecto: 1 evento para ti.",
+ "d2.trajet_0": "Con este trayecto: ningún evento para ti por ahora.",
+ "d2.trajet_plus": "{n} más que con {avant}.",
+ "d2.trajet_moins": "{n} menos que con {avant}.",
+ "d2.trajet_pareil": "Igual que con {avant}: ninguno de tus temas tiene eventos entre esas dos duraciones.",
+ "d2.exception_revient": "Tu trayecto excepcional vuelve a {duree}, tu última elección.",
+ "d2.exception_reste": "Tu trayecto excepcional se queda en {duree}.",
+ "d2.nb_0_agenda": "Ningún evento en tu agenda por ahora.",
+ "d2.voir_0_agenda": "Ningún evento por ahora",
+ "d2.heure_paris": "{heure} en París",
+ "d2.heure_paris_jour": "{heure} en París el {jour}",
+ "d2.date_doute": "El título anuncia el {date}: comprueba la fecha en la página del evento."
+}
