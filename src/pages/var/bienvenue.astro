@@ -13,49 +13,77 @@ import Logo from '../../components/Logo.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
 import MurInterets from '../../components/var/MurInterets.astro';
 import { lireProfil, ecrireProfil, nettoyer, depuisFormulaire, departDuTexte, departsProches, DEFAUT, AGES, TRAJETS, type ProfilVar } from '../../lib/var-profil';
+import { nombrePrecis, MIN_PRECIS } from '../../lib/var-accueil';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'no-store');
 // 14/12/2026 : ?completer=1 n'affiche que le mur d'intérêts, pour un profil qui a moins de cinq intérêts précis (ancien
-// profil à grands domaines, « Tout passer ») ; le reste du profil est gardé tel quel.
-const completer = Astro.url.searchParams.has('completer');
+// profil à grands domaines) ; le reste du profil est gardé tel quel.
+let completer = Astro.url.searchParams.has('completer');
 
 let erreur = '';
 let departTape = '';
 let proches: string[] = [];
 const avant = lireProfil(Astro.cookies);
+// Intérêts montrés dans le mur : ceux du profil, ou ceux envoyés quand le serveur refuse l'envoi.
+let vue: { interets: string[]; passions: string[] } = avant;
+// 14/12/2026 (choix de Nathan du 11/12) : le serveur refuse lui aussi un accueil terminé sous cinq intérêts précis, avec
+// la même règle que la page (nombrePrecis, src/lib/var-precis.js). Rien n'est écrit : la page revient sur le mur, avec ce
+// qui manque, que le script soit là ou non.
+let erreurInterets = '';
+const manque = (p: { interets: string[]; passions: string[] }) => Math.max(0, MIN_PRECIS - nombrePrecis(p));
+const direManque = (r: number) => `Il faut au moins ${MIN_PRECIS} intérêts précis, il en manque encore ${r} : un thème, un artiste, un sport, un lieu que vous aimez. Les grands domaines comme « Musique » ne comptent pas.`;
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   if (f.has('tout-passer')) {
     // Tests W1 à W7 (10/12/2026, P5) : le lieu déjà choisi est gardé (l'en-tête l'annonce), sinon Hyères.
+    // 14/12/2026 : « Tout passer » passe les autres questions, jamais celle des intérêts. La page y envoie ses choix du mur ;
+    // sous cinq, rien n'est enregistré et la page revient sur le mur.
     const d = departDuTexte(String(f.get('depart_texte') ?? '').trim());
-    ecrireProfil(Astro.cookies, { ...DEFAUT, ...(d ? { depart: d, commune: d.code } : {}), fait: true }, Astro.url.protocol === 'https:');
-    return Astro.redirect('/?bienvenue=1');
-  }
-  let p: ProfilVar = depuisFormulaire(f, avant);
-  if (f.has('completer')) {
-    ecrireProfil(Astro.cookies, nettoyer({ ...p, fait: true }), Astro.url.protocol === 'https:');
-    return Astro.redirect('/');
-  }
-  // « Vouliez-vous dire … ? » envoyé sans script : la proposition touchée remplace le texte tapé.
-  departTape = String(f.get('depart_propose') ?? f.get('depart_texte') ?? '').trim();
-  if (departTape) {
-    const d = departDuTexte(departTape);
-    if (d) p = { ...p, depart: d, commune: d.code };
-    else { erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`; proches = departsProches(departTape); }
-  }
-  // Plusieurs moments de la semaine au choix (V1 cochait le week-end ET la semaine, V5 le week-end ET le mercredi).
-  if (f.has('quand-envoye')) {
-    const q = new Set(f.getAll('quand').map(String));
-    const j = [...(q.has('we') ? [0, 6] : []), ...(q.has('mer') ? [3] : []), ...(q.has('semaine') ? [1, 2, 3, 4, 5] : [])];
-    // Gardés tels quels (10/12/2026, rapports W2 et W7) : les réglages doivent montrer cochés les jours et moments touchés
-    // ici. Avant, « tout » était réduit à « rien » (7 jours ou les deux moments), et les réglages n'en montraient aucun.
-    // Sept jours ou les deux moments valent « peu importe » pour le tri (src/lib/var-pertinence.ts).
-    p.jours = [...new Set(j)].sort((a, b) => a - b);
-    p.moments = ['journee', 'soir'].filter(m => q.has(m));
-  }
-  if (!erreur) {
-    ecrireProfil(Astro.cookies, nettoyer({ ...p, fait: true }), Astro.url.protocol === 'https:');
-    return Astro.redirect('/?bienvenue=1');
+    const p = { ...depuisFormulaire(f, { ...DEFAUT }), ...(d ? { depart: d, commune: d.code } : {}), fait: true };
+    const r = manque(p);
+    if (!r) {
+      ecrireProfil(Astro.cookies, p, Astro.url.protocol === 'https:');
+      return Astro.redirect('/?bienvenue=1');
+    }
+    departTape = d ? String(f.get('depart_texte')).trim() : '';
+    vue = p;
+    erreurInterets = `Vous pouvez passer les autres questions, pas celle-ci : c'est elle qui range votre agenda. ${direManque(r)}`;
+  } else {
+    let p: ProfilVar = depuisFormulaire(f, avant);
+    if (f.has('completer')) {
+      completer = true;
+      const r = manque(p);
+      if (!r) {
+        ecrireProfil(Astro.cookies, nettoyer({ ...p, fait: true }), Astro.url.protocol === 'https:');
+        return Astro.redirect('/');
+      }
+      vue = p;
+      erreurInterets = direManque(r);
+    } else {
+    // « Vouliez-vous dire … ? » envoyé sans script : la proposition touchée remplace le texte tapé.
+    departTape = String(f.get('depart_propose') ?? f.get('depart_texte') ?? '').trim();
+      if (departTape) {
+        const d = departDuTexte(departTape);
+        if (d) p = { ...p, depart: d, commune: d.code };
+        else { erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`; proches = departsProches(departTape); }
+      }
+      // Plusieurs moments de la semaine au choix (V1 cochait le week-end ET la semaine, V5 le week-end ET le mercredi).
+      if (f.has('quand-envoye')) {
+        const q = new Set(f.getAll('quand').map(String));
+        const j = [...(q.has('we') ? [0, 6] : []), ...(q.has('mer') ? [3] : []), ...(q.has('semaine') ? [1, 2, 3, 4, 5] : [])];
+        // Gardés tels quels (10/12/2026, rapports W2 et W7) : les réglages doivent montrer cochés les jours et moments touchés
+        // ici. Avant, « tout » était réduit à « rien » (7 jours ou les deux moments), et les réglages n'en montraient aucun.
+        // Sept jours ou les deux moments valent « peu importe » pour le tri (src/lib/var-pertinence.ts).
+        p.jours = [...new Set(j)].sort((a, b) => a - b);
+        p.moments = ['journee', 'soir'].filter(m => q.has(m));
+      }
+      const r = manque(p);
+      if (r) { vue = p; erreurInterets = direManque(r); }
+      if (!erreur && !r) {
+        ecrireProfil(Astro.cookies, nettoyer({ ...p, fait: true }), Astro.url.protocol === 'https:');
+        return Astro.redirect('/?bienvenue=1');
+      }
+    }
   }
 }
 const QUAND = [['we', 'Le week-end'], ['mer', 'Le mercredi'], ['semaine', 'En semaine']] as const;
@@ -72,6 +100,8 @@ const total = 4;
     <p class="bv-intro">{completer
       ? 'Dites-nous au moins cinq choses précises qui vous plaisent : votre agenda se range autour, avec des sorties qui relient vos goûts.'
       : 'Concerts, spectacles, marchés, balades, salons : les sorties autour de chez vous, rangées selon ce qui vous plaît. Quatre questions, la deuxième compte le plus.'}</p>
+    {/* Sans script, les questions s'affichent toutes et la page revient en haut : un renvoi mène au message du mur. */}
+    {erreurInterets && !completer && <noscript><p class="mi-message bv-renvoi"><a href="#mi-texte">Il manque encore des intérêts précis, voir la question 2.</a></p></noscript>}
     <form class="bv-form" method="post" action="/var/bienvenue" data-pas-a-pas>
       {!completer && <fieldset class="bv-q" data-etape="0">
         <legend><span class="bv-pas"><Picto nom="depart" />Question 1 sur {total}</span><span class="bv-titre">D'où partez-vous ?</span></legend>
@@ -88,10 +118,11 @@ const total = 4;
       </fieldset>}
       {/* Question 2 (14/12/2026, choix de Nathan du 11/12) : le mur d'intérêts O3, cinq intérêts précis au moins, les grands
           domaines en portes qui ne comptent pas, l'aperçu des sorties (src/components/var/MurInterets.astro). Pas de
-          « Passer » ici : c'est la question qui fait l'agenda ; « Tout passer » reste en tête de page. */}
+          « Passer » ici : c'est la question qui fait l'agenda. « Tout passer » passe les autres questions et s'arrête ici
+          tant qu'il manque des intérêts précis (14/12/2026). */}
       <fieldset class="bv-q bv-q-mur" data-etape="1">
         <legend><span class="bv-pas"><Picto nom="sujet" />{completer ? 'Vos centres d\'intérêt' : `Question 2 sur ${total}`}</span><span class="bv-titre">Qu'est-ce qui vous plaît, précisément ?</span></legend>
-        <MurInterets interets={avant.interets} passions={avant.passions} depart={avant.depart} mode={completer ? 'completer' : 'accueil'} />
+        <MurInterets interets={vue.interets} passions={vue.passions} depart={avant.depart} mode={completer ? 'completer' : 'accueil'} erreur={erreurInterets} />
       </fieldset>
       {!completer && <fieldset class="bv-q" data-etape="2">
         <legend><span class="bv-pas"><Picto nom="enfants" />Question 3 sur {total}</span><span class="bv-titre">Sortez-vous avec des enfants ?</span></legend>
@@ -137,10 +168,13 @@ const total = 4;
     // Une question à la fois. Rien n'avance tout seul : chaque écran a son bouton Continuer (la dernière, « Voir mes
     // sorties »). « Passer » efface la réponse de l'écran et avance. Après la dernière, le formulaire part.
     const form = document.querySelector('[data-pas-a-pas]');
+    const MIN = Number(form.querySelector('[data-mur-interets]')?.dataset.min) || 5;
     const etapes = [...form.querySelectorAll('.bv-q')];
     const envoi = form.querySelector('.bv-envoi') || document.createElement('div');
     const completer = !!form.querySelector('input[name=completer]');
-    let etape = etapes.findIndex((e) => e.querySelector('[data-erreur-lieu]')); if (etape < 0) etape = 0;
+    let etape = etapes.findIndex((e) => e.querySelector('[data-erreur-lieu]'));
+    if (etape < 0) etape = etapes.findIndex((e) => e.querySelector('[data-erreur-interets]'));
+    if (etape < 0) etape = 0;
     form.classList.add('un-a-un');
     const montrer = (k, focus = true) => {
       if (k >= etapes.length) { form.requestSubmit ? form.requestSubmit() : form.submit(); return; }
@@ -155,7 +189,43 @@ const total = 4;
     });
     form.querySelector('[data-enfants-oui]')?.addEventListener('change', () => { form.querySelector('[data-ages]').hidden = false; });
     // Le mur d'intérêts (question 2) garde son bouton désactivé sous cinq intérêts précis ; il dit lui-même ce qui manque.
-    form.querySelectorAll('[data-suivant]').forEach((b) => b.addEventListener('click', () => { if (b.getAttribute('aria-disabled') !== 'true') montrer(etape + 1); }));
+    // « Tout passer » (14/12/2026, choix de Nathan : cinq intérêts précis au moins) : les autres questions se passent, pas
+    // le mur. Sous cinq, la page s'arrête sur le mur et le dit ; une fois les cinq atteints, son bouton devient « Voir mes
+    // sorties » et envoie « Tout passer » avec les choix du mur. Le serveur refuse de toute façon un envoi sous cinq.
+    const passerTout = document.querySelector('[data-passer-tout]');
+    const etapeMur = etapes.findIndex((e) => e.querySelector('[data-mur-interets]'));
+    const boutonMur = etapeMur >= 0 ? etapes[etapeMur].querySelector('[data-mi-continuer]') : null;
+    const messageMur = etapeMur >= 0 ? etapes[etapeMur].querySelector('[data-mi-message]') : null;
+    const retourMur = etapeMur >= 0 ? etapes[etapeMur].querySelector('[data-retour]') : null;
+    let toutPasser = false;
+    const envoyerToutPasser = () => {
+      passerTout.querySelectorAll('[data-copie-mur]').forEach((x) => x.remove());
+      const ajout = (nom, valeur) => { const h = document.createElement('input'); h.type = 'hidden'; h.name = nom; h.value = valeur; h.dataset.copieMur = ''; passerTout.append(h); };
+      ajout('tout-passer', '1'); ajout('interets-envoyes', '1'); ajout('passions-envoyees', '1');
+      form.querySelectorAll('[data-mi-envoi] input').forEach((x) => ajout(x.name, x.value));
+      oublier(); try { localStorage.removeItem('aa_var_mur'); } catch (e) { /* rien */ }
+      HTMLFormElement.prototype.submit.call(passerTout);
+    };
+    const quitterToutPasser = () => {
+      toutPasser = false;
+      if (boutonMur) boutonMur.textContent = 'Continuer';
+      if (messageMur) messageMur.textContent = '';
+    };
+    passerTout?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const n = window.VarMurEtat ? window.VarMurEtat.nombre() : 0;
+      if (n >= MIN || etapeMur < 0) { envoyerToutPasser(); return; }
+      toutPasser = true;
+      if (messageMur) messageMur.textContent = 'Les autres questions sont passées, vous les réglerez quand vous voudrez dans « Réglages ». Celle-ci, on la garde : c\'est elle qui range votre agenda. Choisissez au moins ' + MIN + ' choses précises qui vous plaisent.';
+      if (boutonMur) boutonMur.textContent = 'Voir mes sorties';
+      montrer(etapeMur);
+    });
+    retourMur?.addEventListener('click', quitterToutPasser, true);
+    form.querySelectorAll('[data-suivant]').forEach((b) => b.addEventListener('click', () => {
+      if (b.getAttribute('aria-disabled') === 'true') return;
+      if (toutPasser && b === boutonMur) { envoyerToutPasser(); return; }
+      montrer(etape + 1);
+    }));
     // Choisir une suggestion de lieu remplit le champ et met le focus sur Continuer, sans avancer ; Entrée dans un champ
     // texte n'envoie jamais le formulaire.
     form.addEventListener('lieu-choisi', () => { const c = etapes[etape].querySelector('[data-suivant]'); if (c) c.focus(); });
@@ -182,7 +252,11 @@ const total = 4;
     form.addEventListener('lieu-choisi', (e) => { const x = e.detail || {}; annoncerDepart(x.genre === 'l' ? x.nom : (x.nom || (x.libelle || '').split(',')[0]), x.libelle); });
     const CLE = 'aa_var_bienvenue';
     const lire = () => { try { return JSON.parse(localStorage.getItem(CLE) || 'null'); } catch (e) { return null; } };
+    // Une fois l'accueil parti, plus rien n'est gardé : le clic qui envoie programmait encore une sauvegarde après
+    // l'effacement, et la visite suivante reprenait au milieu.
+    let parti = false;
     const sauver = () => {
+      if (parti) return;
       try {
         localStorage.setItem(CLE, JSON.stringify({
           etape, depart: champLieu ? champLieu.value : '', departNom: dit ? dit.textContent : '',
@@ -191,7 +265,7 @@ const total = 4;
         }));
       } catch (e) { /* navigation privée : rien de gardé, l'accueil marche quand même */ }
     };
-    const oublier = () => { try { localStorage.removeItem(CLE); } catch (e) { /* rien */ } };
+    const oublier = () => { parti = true; try { localStorage.removeItem(CLE); } catch (e) { /* rien */ } };
     const avant = completer ? null : lire();
     if (avant && !form.querySelector('[data-erreur-lieu]')) {
       if (champLieu && avant.depart && !champLieu.value) champLieu.value = avant.depart;
@@ -219,7 +293,6 @@ const total = 4;
       form.addEventListener('click', () => setTimeout(sauver, 0));
     }
     form.addEventListener('submit', oublier);
-    document.querySelector('[data-passer-tout]')?.addEventListener('submit', oublier);
     montrer(etape, false);
   </script>
   <style is:global>

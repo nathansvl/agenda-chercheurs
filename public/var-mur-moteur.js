@@ -19,8 +19,10 @@
     const fils = (c) => enfants[c] || [];
     const MIN = D.min || 5;
 
-    // Un choix compte s'il est précis : tout sauf un des 24 domaines.
-    const compte = (ch) => !(ch.code && niveau(ch.code) === 1);
+    // Un choix compte s'il est précis : tout sauf un des 24 domaines. Règle unique, partagée avec le serveur
+    // (src/lib/var-precis.js, embarqué dans la page avant ce moteur).
+    if (!racine.VarPrecis) throw new Error('var-precis.js manquant : la règle du comptage est absente');
+    const compte = racine.VarPrecis.compte;
     const nombre = (choix) => choix.filter(compte).length;
 
     /** Terme trop général (« Musique », « sport ») : code du domaine, sinon null. */

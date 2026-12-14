@@ -12,10 +12,14 @@
 // Tout se calcule dans la page (public/var-mur-moteur.js, données de src/lib/var-accueil.ts) ; seule l'autocomplétion
 // du lexique interroge le serveur. Les choix partent dans le formulaire en « interets » (codes) et « passions » (textes).
 // Sans script : les intérêts du profil restent, et un champ texte reçoit des passions séparées par des virgules.
-import { donneesMur, choixDuProfil, MIN_PRECIS } from '../../lib/var-accueil';
+// Le serveur refuse un accueil terminé sous cinq intérêts précis (14/12/2026) : son message arrive par `erreur` et
+// s'affiche en tête du mur, avec ou sans script. La règle du comptage (src/lib/var-precis.js) est embarquée telle quelle.
+import { donneesMur, choixDuProfil, nombrePrecis, MIN_PRECIS } from '../../lib/var-accueil';
+import reglePrecis from '../../lib/var-precis.js?raw';
 import type { Depart } from '../../lib/var-trajets';
-interface Props { interets: string[]; passions: string[]; depart?: Depart; mode?: 'accueil' | 'completer' }
-const { interets, passions, depart, mode = 'accueil' } = Astro.props;
+interface Props { interets: string[]; passions: string[]; depart?: Depart; mode?: 'accueil' | 'completer'; erreur?: string }
+const { interets, passions, depart, mode = 'accueil', erreur = '' } = Astro.props;
+const n = nombrePrecis({ interets, passions });
 const json = (o: unknown) => JSON.stringify(o).replace(/</g, '\\u003c');
 const donnees = donneesMur(depart);
 const choix = choixDuProfil({ interets, passions });
@@ -30,7 +34,11 @@ const choix = choixDuProfil({ interets, passions });
   <div class="mi-grille">
     <div class="mi-principal">
       <p class="bv-aide mi-aide">Cinq choses au moins, et autant que vous voulez. Mêlez du large et du précis : le jazz et Brassens, la randonnée et les oiseaux. C'est en croisant vos goûts qu'on trouve les sorties auxquelles vous n'auriez pas pensé.</p>
+      {/* « Tout passer » (script) écrit ici que les autres questions sont passées ; le serveur, ce qui manque. */}
+      <p class="mi-message" role="status" data-mi-message></p>
+      {erreur && <p class="mi-message mi-erreur" role="alert" data-erreur-interets>{erreur}</p>}
       <noscript>
+        {n > 0 && <p class="mi-deja">Déjà retenus : {choixDuProfil({ interets, passions }).filter(c => !c.domaine).map(c => c.t).join(', ')} ({Math.min(n, MIN_PRECIS)} sur {MIN_PRECIS}).</p>}
         <label class="ci-label" for="mi-texte">Ce qui vous plaît, séparé par des virgules</label>
         <input type="text" id="mi-texte" name="passion_texte" class="ci-texte" />
       </noscript>
@@ -63,10 +71,14 @@ const choix = choixDuProfil({ interets, passions });
   <script type="application/json" data-mi-donnees set:html={json(donnees)} />
   <script type="application/json" data-mi-depart set:html={json(choix)} />
 </div>
+<script is:inline set:html={reglePrecis} />
 <script src="/var-mur-moteur.js" defer is:inline></script>
 <script src="/var-mur.js" defer is:inline></script>
 <style is:global>
   .mi-aide { margin-top: var(--e-4); }
+  .mi-message { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); background: var(--surligneur); color: var(--sur-surligneur, var(--encre)); font-weight: 600; max-width: 40em; }
+  .mi-message:empty { display: none; }
+  .mi-deja { margin-top: var(--e-4); color: var(--gris); }
   .mi-legende { margin-top: var(--e-2); color: var(--gris); }
   .mi-legende::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: var(--e-2); vertical-align: -1px; background: var(--surligneur); border: 2px solid var(--encre); }
   .mi-portes { display: flex; gap: var(--e-2); overflow-x: auto; scrollbar-width: none; margin: var(--e-5) calc(-1 * var(--e-4)) 0; padding: 0 var(--e-4) var(--e-1); }

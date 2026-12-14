@@ -15,6 +15,13 @@ ok(nombrePrecis({ interets: ['musique', 'mer'], passions: [] }) === 0, 'deux dom
 ok(nombrePrecis({ interets: ['musique.jazz', 'mer'], passions: ['Brassens'] }) === 2, 'un thème, un domaine, un texte : 2');
 ok(aCompleter({ interets: ['musique.jazz'], passions: [] }), 'un seul intérêt précis : à compléter');
 ok(!aCompleter({ interets: ['musique.jazz', 'mer.plongee'], passions: ['Brassens', 'kitesurf', 'vigne'] }), 'cinq : rien à compléter');
+// Une seule règle de comptage (14/12/2026) : src/lib/var-precis.js, embarquée dans la page et importée par le serveur.
+const VP = (globalThis as any).VarPrecis;
+ok(!!VP && VP.MIN === MIN_PRECIS, 'var-precis.js chargé côté serveur, même minimum');
+ok(nombrePrecis({ interets: ['musique.jazz', 'pas.un.code', 'mer'], passions: ['vigne'] }) === 2, 'un code inconnu ne compte pas');
+for (const p of [{ interets: ['musique', 'musique.jazz', 'mer.plongee'], passions: ['Brassens'] }, { interets: ['sport', 'mer'], passions: [] }])
+  ok(nombrePrecis(p) === VP.nombre(p.interets, p.passions), `serveur et page comptent pareil (${p.interets.join(', ')})`);
+ok(readFileSync('src/components/var/MurInterets.astro', 'utf8').includes("var-precis.js?raw"), 'la page embarque var-precis.js');
 
 // Refus doux : les mots trop généraux mènent à leur domaine, jamais un thème précis.
 const G = termesGeneraux();
@@ -41,6 +48,7 @@ ok(json.length < 200_000, `données embarquées : ${Math.round(json.length / 102
 // eslint-disable-next-line no-new-func
 new Function(readFileSync('public/var-mur-moteur.js', 'utf8'))();
 const M = (globalThis as any).VarMur.creer(JSON.parse(json));
+ok(M.compte === VP.compte, 'moteur du mur : même fonction de comptage que le serveur');
 ok(M.nombre([{ t: 'Musique', code: 'musique', domaine: true }, { t: 'Jazz', code: 'musique.jazz' }]) === 1, 'moteur : un domaine ne compte pas');
 ok(M.general('Musique') === 'musique' && !M.general('jazz'), 'moteur : refus doux de « Musique », pas de « jazz »');
 ok(M.precisDe('mer', 8).length > 0, 'moteur : une porte ouvre des thèmes précis');

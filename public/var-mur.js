@@ -134,7 +134,10 @@
     const b = $('[data-mi-continuer]');
     b.setAttribute('aria-disabled', String(reste > 0));
     $('[data-mi-alerte]').textContent = reste ? alerte : '';
+    // Le refus du serveur (moins de cinq à l'envoi) n'a plus lieu d'être une fois les cinq atteints.
+    if (!reste) $('[data-erreur-interets]')?.remove();
     rendreEnvoi();
+    boite.dispatchEvent(new CustomEvent('mur-change', { bubbles: true, detail: { nombre: n, reste } }));
   }
 
   // ---------------------------------------------------------------- refus doux et champ
@@ -233,7 +236,8 @@
   // L'accueil part : le brouillon du mur est effacé.
   const form = boite.closest('form');
   if (form) form.addEventListener('submit', () => { try { localStorage.removeItem(CLE); } catch (e) { /* rien */ } });
-  document.querySelector('[data-passer-tout]')?.addEventListener('submit', () => { try { localStorage.removeItem(CLE); } catch (e) { /* rien */ } });
+  // « Tout passer » retenu sur le mur (moins de cinq) : la page reste, le brouillon aussi.
+  document.querySelector('[data-passer-tout]')?.addEventListener('submit', (e) => { if (e.defaultPrevented) return; try { localStorage.removeItem(CLE); } catch (x) { /* rien */ } });
 
   // Choix déjà faits : ils montent en tête du mur.
   choix.filter((c) => c.code && !c.domaine && !mur.includes(c.code)).reverse().forEach((c) => mur.unshift(c.code));

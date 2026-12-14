@@ -9,14 +9,18 @@ import { sortiesVar, aujourdhuiParis } from './var-sorties';
 import { instantane } from './instantane';
 import { themesDePassion } from './var-pertinence';
 import type { Depart } from './var-trajets';
+// Règle du comptage partagée avec la page (14/12/2026) : le même fichier est embarqué tel quel dans le mur d'intérêts.
+import './var-precis.js';
+const VarPrecis = (globalThis as unknown as { VarPrecis: { MIN: number; nombre: (i: string[], p: string[]) => number } }).VarPrecis;
 
 /** Minimum d'intérêts précis (décision de Nathan du 11/12/2026). Un minimum, pas un plafond : le profil en garde 70. */
-export const MIN_PRECIS = 5;
+export const MIN_PRECIS: number = VarPrecis.MIN;
 
-/** Un intérêt compte s'il est précis : thème ou sous-thème, terme du lexique, texte libre. Les 24 domaines ne comptent pas. */
+/** Un intérêt compte s'il est précis : thème ou sous-thème, terme du lexique, texte libre. Les 24 domaines ne comptent pas.
+ *  Le comptage lui-même vient de var-precis.js, la fonction qu'emploie aussi la page. */
 export const estDomaine = (code: string) => NOEUD.get(code)?.niveau === 1;
 export const nombrePrecis = (p: { interets: string[]; passions: string[] }) =>
-  p.interets.filter(c => NOEUD.has(c) && !estDomaine(c)).length + p.passions.length;
+  VarPrecis.nombre(p.interets.filter(c => NOEUD.has(c)), p.passions);
 /** Profil à compléter (ancien profil, « Tout passer », domaines seuls) : moins de cinq intérêts précis. */
 export const aCompleter = (p: { interets: string[]; passions: string[] }) => nombrePrecis(p) < MIN_PRECIS;
 
