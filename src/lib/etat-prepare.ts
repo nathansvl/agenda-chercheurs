@@ -26,7 +26,7 @@ import crypto from 'node:crypto';
 import type { Champs, Evenement, Jugements } from './tri';
 import { cheminInstantane, instantaneEncoreValable } from './instantane';
 
-export const VERSION_ETAT = 3;
+export const VERSION_ETAT = 4;
 const ZSTD = Buffer.from('AGZ1'), GZIP = Buffer.from('AGE1');
 
 export type EtatPrepare = {
@@ -51,6 +51,12 @@ export type EtatPrepare = {
   modele: string;
   vecteurs_depuis: string;
   vecteurs: Map<string, Int8Array>;
+  /** Version 4 (14/12/2026, premier tri d'un profil) : fréquences des racines des champs (frequencesRacines de tri.ts) et
+   *  préfiltre des noms (PrefiltreNoms de tri.ts, type opaque ici). */
+  frequences: Map<string, number>;
+  noms: unknown;
+  /** Sous-champs de chaque événement (sousChampsEvenement de proximite.ts), dans l'ordre de prep. */
+  sous_champs: number[][];
 };
 
 export const DOSSIER_ETAT = 'instantane';
@@ -66,12 +72,22 @@ export function decoderEtat(b: Buffer): EtatPrepare {
   const tete = b.subarray(0, 4);
   const brut = tete.equals(ZSTD) ? zlib.zstdDecompressSync(b.subarray(4)) : tete.equals(GZIP) ? zlib.gunzipSync(b.subarray(4)) : null;
   if (!brut) throw new Error('signature absente');
+  return lireBrut(brut);
+}
+/** Même décompression que decoderEtat, sur le fil de libuv (le fil principal reste libre pour la base et les requêtes). */
+async function decompresser(b: Buffer): Promise<Buffer> {
+  const tete = b.subarray(0, 4);
+  const f = tete.equals(ZSTD) ? zlib.zstdDecompress : tete.equals(GZIP) ? zlib.gunzip : null;
+  if (!f) throw new Error('signature absente');
+  return new Promise((ok, ko) => f(b.subarray(4), (e: Error | null, r: Buffer) => e ? ko(e) : ok(r)));
+}
+function lireBrut(brut: Buffer): EtatPrepare {
   // La version majeure de Node est écrite en clair avant les données : un état d'un autre Node n'est même pas désérialisé.
   const node = brut.readUInt8(0), ici = Number(process.versions.node.split('.')[0]);
   if (node !== ici) throw new Error(`écrit par Node ${node}, lu par Node ${ici}`);
   const e = v8.deserialize(brut.subarray(1)) as EtatPrepare;
   if (!e || e.version !== VERSION_ETAT) throw new Error(`version ${e?.version} (attendue ${VERSION_ETAT})`);
-  if (!Array.isArray(e.prep) || !Array.isArray(e.ids) || e.prep.length !== e.ids.length || !Array.isArray(e.jours) || !(e.vecteurs instanceof Map)) throw new Error('état mal formé');
+  if (!Array.isArray(e.prep) || !Array.isArray(e.ids) || e.prep.length !== e.ids.length || !Array.isArray(e.jours) || !(e.vecteurs instanceof Map) || !(e.frequences instanceof Map) || !e.noms) throw new Error('état mal formé');
   return e;
 }
 export const empreinteFichier = (b: Buffer) => crypto.createHash('sha1').update(b).digest('hex');
@@ -88,13 +104,53 @@ export const indexFournis = new WeakMap<object, unknown>();
 const dossier = () => process.env.ETAT_DOSSIER || path.join(process.cwd(), DOSSIER_ETAT);
 let manifeste: Record<string, string> | null | undefined;
 const lus = new Map<string, { etat: EtatPrepare | null; raison: string; ms: number }>();
-let instantaneVu: { sha1: string; octets: number } | null | undefined;
+let instantaneVu: { sha1: string; octets: number } | null | undefined | Promise<unknown>;
 let dernier = '';
 function noter(ok: boolean, texte: string) {
   if (texte === dernier) return;
   dernier = texte;
   if (ok) console.log(`[etat] ${texte}`); else console.warn(`[etat] ${texte} : préparation à la volée`);
 }
+
+// Lecture d'avance (14/12/2026, relecture de l'état : 1,5 s mesurée en production sur une instance neuve). La lecture du
+// fichier et sa décompression (0,2 à 0,5 s) partent sur le fil de libuv dès l'arrivée d'une requête de l'agenda
+// (middleware), pendant que le fil principal lit le profil dans la base ; l'empreinte de l'instantané embarqué aussi.
+// Il ne reste à faire sur le chemin de la page que la désérialisation. Résultat identique : mêmes octets, même lecture.
+const bruts = new Map<string, Buffer>();
+const enLecture = new Map<string, Promise<void>>();
+const JOUR_PARIS_ETAT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+function nomPour(jour: string): string | null {
+  if (manifeste === undefined) {
+    try { manifeste = JSON.parse(fs.readFileSync(path.join(dossier(), MANIFESTE_ETAT), 'utf8')); }
+    catch { manifeste = null; }
+  }
+  const nom = manifeste?.[jour];
+  return nom && /^etat-[\w-]+\.bin$/.test(nom) ? nom : null;
+}
+/** Lance la lecture et la décompression de l'état de ce jour (par défaut aujourd'hui à Paris) sans bloquer, une fois par
+ *  instance. La promesse ne rejette jamais. */
+export function prechargerEtat(jour = JOUR_PARIS_ETAT.format(new Date())): Promise<void> {
+  try {
+    if (process.env.ETAT_PREPARE === 'off' || process.env.INSTANTANE === 'off' || !codeConstruit()) return Promise.resolve();
+    const nom = nomPour(jour);
+    if (!nom || lus.has(nom)) return Promise.resolve();
+    let p = enLecture.get(nom);
+    if (!p) {
+      const inst = instantaneVu === undefined
+        ? (instantaneVu = fs.promises.readFile(cheminInstantane('chercheurs')).then(async b => {
+            const h = Buffer.from(await crypto.subtle.digest('SHA-1', b)).toString('hex');
+            instantaneVu = { sha1: h, octets: b.length };
+          }, () => { instantaneVu = null; }))
+        : Promise.resolve();
+      const fichier = fs.promises.readFile(path.join(dossier(), nom)).then(decompresser).then(b => { bruts.set(nom, b); }, () => { /* relu de façon synchrone, avec sa raison */ });
+      p = Promise.all([inst, fichier]).then(() => {});
+      enLecture.set(nom, p);
+    }
+    return p;
+  } catch { return Promise.resolve(); }
+}
+/** À attendre avant etatPrepare(jour) : la lecture d'avance de ce jour, lancée ici si personne ne l'a fait. */
+export const attendreEtat = (jour: string) => prechargerEtat(jour);
 
 /** L'état préparé valable pour ce jour, ou null (raison dans les journaux, une fois par changement). Chaque fichier est lu
  *  une fois par instance. champsDe : la fonction du site, pour le contrôle de 32 champs. */
@@ -103,16 +159,15 @@ export function etatPrepare(jour: string, champsDe: (e: Evenement) => Champs): E
   if (process.env.INSTANTANE === 'off') { noter(false, 'instantané coupé (INSTANTANE=off)'); return null; }
   const code = codeConstruit();
   if (!code) { noter(false, 'empreinte du code construit inconnue'); return null; }
-  if (manifeste === undefined) {
-    try { manifeste = JSON.parse(fs.readFileSync(path.join(dossier(), MANIFESTE_ETAT), 'utf8')); }
-    catch { manifeste = null; }
-  }
-  const nom = manifeste?.[jour];
-  if (!nom || !/^etat-[\w-]+\.bin$/.test(nom)) { noter(false, `aucun état préparé pour le ${jour}`); return null; }
+  const nom = nomPour(jour);
+  if (!nom) { noter(false, `aucun état préparé pour le ${jour}`); return null; }
   let lu = lus.get(nom);
   if (!lu) {
     const t0 = performance.now();
-    try { lu = { etat: decoderEtat(fs.readFileSync(path.join(dossier(), nom))), raison: '', ms: Math.round(performance.now() - t0) }; }
+    // Décompressé d'avance par prechargerEtat (sinon, ou s'il a échoué, lu et décompressé ici, comme avant).
+    const brut = bruts.get(nom);
+    bruts.delete(nom);
+    try { lu = { etat: brut ? lireBrut(brut) : decoderEtat(fs.readFileSync(path.join(dossier(), nom))), raison: '', ms: Math.round(performance.now() - t0) }; }
     catch (e) { lu = { etat: null, raison: `${nom} illisible (${(e as Error).message})`, ms: 0 }; }
     lus.set(nom, lu);
   }
@@ -122,7 +177,8 @@ export function etatPrepare(jour: string, champsDe: (e: Evenement) => Champs): E
   if (e.node !== node) { noter(false, `écrit par Node ${e.node}, lu par Node ${node}`); return null; }
   if (e.code !== code) { noter(false, `préparé par le code ${e.code}, code construit ${code}`); return null; }
   if (!e.jours.includes(jour)) { noter(false, `${nom} ne vaut pas pour le ${jour}`); return null; }
-  if (instantaneVu === undefined) {
+  // Encore en lecture d'avance (etatPrepare appelé sans attendreEtat) : lu ici, comme avant.
+  if (instantaneVu === undefined || instantaneVu instanceof Promise) {
     try { const b = fs.readFileSync(cheminInstantane('chercheurs')); instantaneVu = { sha1: empreinteFichier(b), octets: b.length }; }
     catch { instantaneVu = null; }
   }

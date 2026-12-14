@@ -10,6 +10,7 @@
 // ETAT_PREPARE=off au build : rien n'est préparé.
 import fs from 'node:fs';
 import path from 'node:path';
+import v8 from 'node:v8';
 
 const t0 = performance.now();
 const DOSSIER = 'instantane';
@@ -19,6 +20,7 @@ try {
   if (process.env.ETAT_PREPARE === 'off') { console.log('[etat] coupé (ETAT_PREPARE=off) : rien de préparé'); process.exit(0); }
   const [{ empreinteEtat }, tri, rech, inst, et] = await Promise.all([
     import('./empreinte-code.mjs'), import('../src/lib/tri'), import('../src/lib/recherche'), import('../src/lib/instantane'), import('../src/lib/etat-prepare')]);
+  const prox = await import('../src/lib/proximite');
   const i = inst.instantane('chercheurs');
   if (!i) { console.log('[etat] pas d\'instantané valable : rien de préparé (le site préparera à la volée)'); process.exit(0); }
   const code = empreinteEtat();
@@ -46,7 +48,9 @@ try {
     // Sans l'empreinte sémantique : le site la reprend des vecteurs rangés à côté (chargerEmpreintesEvenements).
     const prep = p.prep.map(x => ({ e: x.e, champs: x.champs }));
     const b = et.encoderEtat({ version: et.VERSION_ETAT, code, node: Number(process.versions.node.split('.')[0]), genere_le: i.genere_le, instantane: empreinteInst, jours: js, ids, prep,
-      jugements: p.jugements ?? null, traductions: p.traductions, index, modele: i.modele, vecteurs_depuis: i.vecteurs_depuis, vecteurs: i.vecteurs });
+      jugements: p.jugements ?? null, traductions: p.traductions, index: v8.serialize(index), modele: i.modele, vecteurs_depuis: i.vecteurs_depuis, vecteurs: i.vecteurs,
+      frequences: tri.frequencesRacines(p.prep), noms: tri._prefiltreNomsPourEtat(p.prep.map(x => x.e)),
+      sous_champs: p.prep.map(x => prox.sousChampsEvenement(x.e)) });
     // Relu avant d'être écrit.
     const relu = et.decoderEtat(b);
     if (relu.prep.length !== ids.length) throw new Error('relecture incohérente');

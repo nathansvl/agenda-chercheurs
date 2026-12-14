@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { auth } from './lib/auth';
 import { etatInstance } from './lib/chaud';
+import { prechargerEtat } from './lib/etat-prepare';
 import { langueDepuis, traduire, type Langue } from './i18n';
 import { estPassagere, pool } from './lib/db';
 import { pageIndisponible } from './lib/indisponible';
@@ -53,6 +54,10 @@ export const onRequest = defineMiddleware((ctx, next) => {
 });
 
 const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
+  // 14/12/2026 (relecture de l'état d'une instance neuve) : l'agenda préparé au build est lu et décompressé en tâche de fond
+  // dès maintenant, pendant la session et la lecture du profil ; le tri n'aura plus qu'à le désérialiser.
+  if (!etatInstance.agendaPret && ctx.locals.espace === 'chercheurs'
+    && (ctx.url.pathname === '/agenda' || ctx.url.pathname === '/api/reveil' || ctx.url.pathname.startsWith('/api/cron/'))) void prechargerEtat();
   // Déclencheur Vercel Cron (01/12/2026) et réveil de l'instance (07/12/2026) : ni session ni langue, aucune lecture de la base.
   if (ctx.url.pathname.startsWith('/api/cron/') || ctx.url.pathname === '/api/reveil') {
     ctx.locals.user = null; ctx.locals.session = null;
