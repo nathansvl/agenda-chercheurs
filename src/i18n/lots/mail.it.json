@@ -7,7 +7,7 @@
   "mail.semaine.avant": "Entro il {date}",
   "mail.semaine.ou_visio": "{lieu} o online",
   "mail.semaine.bouton": "Vedi tutto nell’agenda",
-  "mail.semaine.dons": "{nom} è gratuito e vive di donazioni.",
+  "mail.semaine.dons": "{nom} è gratuito. Le donazioni aiutano a mantenerlo tale.",
   "mail.semaine.reglages": "Modifica questa email o annulla l’iscrizione",
   "mail.semaine.pre_rdv_1": "1 appuntamento",
   "mail.semaine.pre_rdv_n": "{n} appuntamenti",

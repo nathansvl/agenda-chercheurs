@@ -7,7 +7,7 @@
   "mail.semaine.avant": "Bis {date}",
   "mail.semaine.ou_visio": "{lieu} oder online",
   "mail.semaine.bouton": "Alles im Kalender ansehen",
-  "mail.semaine.dons": "{nom} ist kostenlos und lebt von Spenden.",
+  "mail.semaine.dons": "{nom} ist kostenlos. Spenden helfen, dass es so bleibt.",
   "mail.semaine.reglages": "Diese E-Mail anpassen oder abbestellen",
   "mail.semaine.pre_rdv_1": "1 Termin",
   "mail.semaine.pre_rdv_n": "{n} Termine",

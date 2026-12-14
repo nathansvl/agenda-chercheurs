@@ -7,7 +7,7 @@
   "mail.semaine.avant": "Before {date}",
   "mail.semaine.ou_visio": "{lieu} or online",
   "mail.semaine.bouton": "See everything in the agenda",
-  "mail.semaine.dons": "{nom} is free and runs on donations.",
+  "mail.semaine.dons": "{nom} is free. Donations help keep it that way.",
   "mail.semaine.reglages": "Change this email or unsubscribe",
   "mail.semaine.pre_rdv_1": "1 event",
   "mail.semaine.pre_rdv_n": "{n} events",

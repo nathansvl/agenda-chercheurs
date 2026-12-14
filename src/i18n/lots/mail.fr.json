@@ -7,7 +7,7 @@
   "mail.semaine.avant": "Avant le {date}",
   "mail.semaine.ou_visio": "{lieu} ou en visio",
   "mail.semaine.bouton": "Voir tout dans l’agenda",
-  "mail.semaine.dons": "{nom} est gratuit et vit de dons.",
+  "mail.semaine.dons": "{nom} est gratuit. Les dons l'aident à le rester.",
   "mail.semaine.reglages": "Régler ce mail ou se désinscrire",
   "mail.semaine.pre_rdv_1": "1 rendez-vous",
   "mail.semaine.pre_rdv_n": "{n} rendez-vous",
