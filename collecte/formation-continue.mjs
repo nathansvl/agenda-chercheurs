@@ -1,4 +1,4 @@
-// Mention « formation continue » (14/12/2026, idée de Gilles Dumont, univ-droit ; migration 061). Fait dit par la source,
+// Mention « formation continue » (14/12/2026, idée du responsable d'univ-droit ; migration 061). Fait dit par la source,
 // jamais déduit : seulement une phrase où la source déclare l'événement validé, homologué, éligible, ouvert ou pris en compte
 // au titre de la formation continue (« validé au titre de la formation continue des avocats », « 6 heures de formation
 // continue »). « Hors formation continue », « service de formation continue » ou un tarif « en formation continue » ne

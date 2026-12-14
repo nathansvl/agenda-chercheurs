@@ -1,4 +1,4 @@
--- 061 (14/12/2026, idée de Gilles Dumont, responsable du Portail universitaire du droit) : NON APPLIQUÉE.
+-- 061 (14/12/2026, idée de retour du responsable du Portail universitaire du droit) : NON APPLIQUÉE.
 -- Rejouable, n'efface rien (ajout de colonne seulement, « if not exists »).
 --
 -- La source dit qu'un événement est ouvert ou validé au titre de la formation continue (univ-droit l'affiche par une

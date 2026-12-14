@@ -1,6 +1,6 @@
 """SP14 Métropole Toulon Provence Méditerranée : concertations et réunions publiques de l'agenda de metropoletpm.fr.
 
-Accord écrit de la Métropole, reçu le 14/12/2026 (Sandrine Moulinas, en réponse à la demande DA02 du 09/12/2026) :
+Accord écrit de la Métropole, reçu le 14/12/2026 (service de la Métropole, en réponse à la demande DA02 du 09/12/2026) :
 « vous pouvez sans problème récupérer les informations pour les concertations et réunions publiques. Nous ne disposons pas
 de flux RSS. » Périmètre tenu ici : ces deux natures et rien d'autre. Spectacles, expositions, dons du sang, séances du
 conseil métropolitain (rangées « Congrès » par la Métropole) restent hors de l'accord et ne sont jamais repris.

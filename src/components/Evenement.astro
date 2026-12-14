@@ -161,7 +161,7 @@ const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? prixCourt(e.prix
 // T3 (01/12/2026) : « En ligne » puis « En ligne seulement » se répétaient ; le lieu le dit déjà.
 const visio = e.en_ligne ? '' : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : '';
 const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge }) : '';
-// 14/12/2026 (idée de Gilles Dumont, univ-droit) : la source dit l'événement ouvert ou validé en formation continue (fait
+// 14/12/2026 (idée du responsable d'univ-droit) : la source dit l'événement ouvert ou validé en formation continue (fait
 // relevé à la collecte, jamais déduit ; migration 061). Mention discrète parmi les accès.
 const formation = e.formation_continue === true ? t('acces.formation_continue') : '';
 // F19 : une journée d'étude n'est pas un colloque ; on le lit dans le titre recopié de la source.

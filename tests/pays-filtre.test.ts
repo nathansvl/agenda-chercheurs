@@ -1,4 +1,4 @@
-// 14/12/2026 : filtre « En France » ou « À l'étranger » (idée de Gilles Dumont). Une visio suit le pays de l'événement ;
+// 14/12/2026 : filtre « En France » ou « À l'étranger » (idée du responsable d'univ-droit). Une visio suit le pays de l'événement ;
 // un pays inconnu n'est d'aucun côté.   npx tsx tests/pays-filtre.test.ts
 import { cotePays } from '../src/lib/lieux';
 const cas: [{ pays?: string | null; en_ligne?: boolean }, string][] = [

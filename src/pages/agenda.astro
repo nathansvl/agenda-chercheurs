@@ -169,7 +169,7 @@ if (profil.mots.length) relancerTraductions(user.id);
 const typeParam = Astro.url.searchParams.get('type') ?? '';
 const typesPresents = [...new Set(tousEvenements.map(e => e.type))];
 const typeFiltre = typesPresents.includes(typeParam) ? typeParam : '';
-// En France ou à l'étranger (14/12/2026, idée de Gilles Dumont, responsable d'univ-droit : « pour certains, la distance compte
+// En France ou à l'étranger (14/12/2026, idée du responsable d'univ-droit : « pour certains, la distance compte
 // moins que France ou étranger »). Même grammaire que le type : paramètre pays=france|etranger gardé dans l'adresse, fiches hors
 // filtre seulement masquées (filtre instantané de public/avis.js, data-pays), nombres qui suivent le sujet et le type. Une
 // visio suit le pays de l'événement (cotePays, src/lib/lieux.ts).
