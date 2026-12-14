@@ -83,3 +83,17 @@ def themes_sport(titre):
     if not th or re.search(r'course|foulee|marathon|corrida|10km|cross|running|run\b|boucle|classic', t):
         th.append('Course à pied')
     return th
+
+
+BAIN = re.compile(r"\bbains?\b.{0,30}\b(mer|jour de l.an|1er janvier|premier janvier|nouvel an|noel|givres?|an neuf)\b|\b(bain|plouf)\b.{0,15}\b(plage|favieres?)\b")
+
+
+def marquer_mer(e):
+    """Un bain de mer (jour de l'An, Noël) est aussi une sortie sportive : famille sport ajoutée, catégorie « Bain de mer »
+    pour la taxonomie (mer.baignade)."""
+    t = ''.join(c for c in unicodedata.normalize('NFD', e.get('titre', '')) if unicodedata.category(c) != 'Mn').lower()
+    if BAIN.search(t):
+        if 'sport' not in e['familles']:
+            e['familles'] = [f for f in e['familles'] if f != 'marches'] + ['sport']
+        e['themes'] = sorted(set(e.get('themes') or []) | {'Bain de mer'})[:6]
+    return e

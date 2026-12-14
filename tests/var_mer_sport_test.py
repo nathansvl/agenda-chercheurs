@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'collecte'))
 import var_collecte as vc  # noqa: E402
-from var_mer_sport import commun, kikourou, utrail  # noqa: E402
+from var_mer_sport import bormes, commun, kikourou, utrail  # noqa: E402
 
 ICS_KIKOUROU = """BEGIN:VCALENDAR
 VERSION:2.0
@@ -122,6 +122,30 @@ class UTrail(unittest.TestCase):
         self.assertNotIn('rédigé', a['resume'])
         self.assertEqual((w['date'], w['date_fin']), ('2030-04-23', '2030-04-25'))
         self.assertEqual(a['type'], 'sport')
+
+
+FICHE_BORMES = """<main><script>console.log( {"type":"FETE_ET_MANIFESTATION","nom":{"libelleFr":"Bain du jour de L'An"},"identifier":"SITRA2_EVE_8049204","localisation":{"adresse":{"adresse1":"la Favi\\u00e8re","adresse2":"Plage de la Favi\\u00e8re","commune":{"nom":"Bormes-les-Mimosas","codePostal":"83230"}},"geolocalisation":[]},"ouverture":{"periodesOuvertures":[{"dateDebut":"2030-01-01","dateFin":"2030-01-01","horaireOuverture":"15:00:00","horaireFermeture":"18:00:00"}]},"descriptionTarif":{"indicationTarif":"GRATUIT","gratuit":true},"informationsFeteEtManifestation":{"typesManifestation":[{"libelleFr":"Traditions et folklore"}],"categories":[{"libelleFr":"F\\u00eate locale"}]}} );</script><h1>Bain</h1>"""
+ITEM_BORMES = {'id': 21311, 'link': 'https://www.ville-bormes.fr/agenda/bain-du-jour-de-lan/', 'modified': '2030-12-12T06:10:10',
+               'title': {'rendered': 'Bain du jour de L&rsquo;An'}, 'class_list': ['event', 'event_theme-fete-locale']}
+
+
+class Bormes(unittest.TestCase):
+    def test_fiche(self):
+        o = bormes.apidae_de(FICHE_BORMES)
+        e = bormes.sortie_de(ITEM_BORMES, o, vc)
+        self.assertEqual((e['titre'], e['date'], e['heure'], e['ville']), ("Bain du jour de L\u2019An", '2030-01-01', '15:00', 'Bormes-les-Mimosas'))
+        self.assertEqual((e['lieu'], e['gratuit'], e['cle_externe']), ('Plage de la Favi\u00e8re', True, 'apidae:8049204'))
+        self.assertEqual(e['resume'], '')  # faits et lien seulement
+        self.assertIn('sport', e['familles'])
+        self.assertIn('Bain de mer', e['themes'])
+
+    def test_ccas_ecarte(self):
+        o = bormes.apidae_de(FICHE_BORMES)
+        it = dict(ITEM_BORMES, title={'rendered': 'Programme séjours et sorties CCAS 2030'})
+        self.assertIsNone(bormes.sortie_de(it, o, vc))
+
+    def test_sans_objet(self):
+        self.assertIsNone(bormes.apidae_de('<html>rien</html>'))
 
 
 if __name__ == '__main__':
