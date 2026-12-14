@@ -190,6 +190,56 @@ POLEMER = '''<article class="event is-logo"><a href="https://polemermediterranee
 POLEMER_FICHE = '<p>Rendez-vous le 14 décembre 2030 de 9h30 à 13h, Boulevard de Dunkerque à Marseille.</p>'
 
 
+def _ev_semaine(uid, titre, desc='Découverte des métiers.'):
+    return {'uid': uid, 'state': 2, 'status': 1, 'title': {'fr': titre}, 'slug': f's{uid}', 'attendanceMode': 1,
+            'description': {'fr': desc}, 'timings': [{'begin': '2030-03-10T09:00:00+01:00', 'end': '2030-03-10T12:00:00+01:00'}],
+            'location': {'name': 'Forum du Casino', 'city': 'Hyères', 'latitude': 43.12, 'longitude': 6.13, 'department': 'Var'},
+            'rights': {'license': {'name': 'Licence Ouverte 2.0'}}}
+
+
+class Semaines(unittest.TestCase):
+    """SP12 Semaine de l'industrie et SP13 Semaine des métiers du tourisme (14/12/2026) : un agenda par édition."""
+
+    def test_job_datings_et_scolaires_ecartes(self):
+        corps = json.dumps({'events': [
+            _ev_semaine(1, 'Forum des métiers du tourisme'),
+            _ev_semaine(2, 'Job dating hôtellerie de plein air'),
+            _ev_semaine(3, 'Zannier Île de Bendor recrute'),
+            _ev_semaine(4, 'Forum emploi saisonniers et recrutement'),
+            _ev_semaine(5, 'FORINDUSTRIE', 'Il est dédié **aux collégiens et aux lycéens** pour les accompagner.'),
+            _ev_semaine(6, "VISITE D'ENTREPRISE – CNIM", "Visite des ateliers."),
+        ]})
+        x, _ = openagenda.lire('sp13', corps, journal=lambda *a: None, slug='semaine-des-metiers-du-tourisme-2030')
+        self.assertEqual([e['id'] for e in x], ['var-pro-sp13-1', 'var-pro-sp13-4', 'var-pro-sp13-6'])
+        self.assertIn('semaine-des-metiers-du-tourisme-2030', x[0]['source_url'])
+        y, _ = openagenda.lire('sp12', corps, journal=lambda *a: None, slug='semaine-industrie-2030')
+        self.assertEqual({e['id']: e['type'] for e in y}['var-pro-sp12-6'], 'visite')
+
+    def test_uid_de_page(self):
+        page = '{"agenda":{"uid":111,"slug":"autre"},"x":{"uid":6703377,"title":"SMT","slug":"semaine-des-metiers-du-tourisme-2027"}}'
+        self.assertEqual(openagenda.uid_de_page(page, 'semaine-des-metiers-du-tourisme-2027'), 6703377)
+        self.assertIsNone(openagenda.uid_de_page(page, 'semaine-des-metiers-du-tourisme-2028'))
+
+    def test_collecter_annee_et_suivante(self):
+        vus = []
+
+        class Web:
+            def get(self, url, entetes=None, garder=False):
+                vus.append(url)
+                if '/fr/' in url:  # page publique : seule l'édition 2030 existe
+                    return '{"uid":42,"slug":"semaine-industrie-2030"}' if url.endswith('2030') else '<html></html>'
+                return json.dumps({'events': [_ev_semaine(7, 'Visite usine')]})
+        ancien = commun.AUJ
+        commun.AUJ = commun.dt.date(2030, 1, 1)
+        try:
+            x, n = openagenda.collecter(Web(), 'sp12', journal=lambda *a: None)
+        finally:
+            commun.AUJ = ancien
+        self.assertEqual(n, {})
+        self.assertTrue(any('/agendas/42/events.v2.json' in u for u in vus))
+        self.assertEqual(len(x), 1)
+
+
 class HtmlSimple(unittest.TestCase):
     def test_cma(self):
         x = html_simple.cma_fiche('https://www.cmar-paca.fr/detail-offre/2h', CMA, GEO)

@@ -3,7 +3,8 @@ grand-public/sources-pro/decisions.json, appelées par collecte/var_collecte.py 
 
 Seul point d'entrée : collecter(web, journal, minutes=0, cache_geo=None) -> (sorties, notes).
 Un module par famille de format :
-  openagenda.py  SP01 France Travail et SP02 Chambres d'agriculture (JSON public, clé OPENAGENDA_KEY en option pour SP01) : contenu complet
+  openagenda.py  SP01 France Travail, SP02 Chambres d'agriculture, SP12 Semaine de l'industrie et SP13 Semaine des métiers du
+                 tourisme (JSON public, clé OPENAGENDA_KEY en option pour SP01) : contenu complet
   html_simple.py SP03 CMA, SP04 INPACT, SP05 Université de Toulon, SP06 CAUE, SP08 Orientation, SP10 CRESS, SP11 Pôle Mer
   ical.py        SP07 La Seyne-sur-Mer, réunions publiques (export iCal The Events Calendar, dit « Tribe »)
   rss.py         SP09 CFA du Bâtiment (flux d'actualités)
@@ -20,6 +21,8 @@ from . import commun, html_simple, ical, openagenda, rss
 SOURCES = [
     ('sp01', lambda w, g, j: openagenda.collecter(w, 'sp01', j)),
     ('sp02', lambda w, g, j: openagenda.collecter(w, 'sp02', j)),
+    ('sp12', lambda w, g, j: openagenda.collecter(w, 'sp12', j)),  # Semaine de l'industrie (repérage S02, 14/12/2026)
+    ('sp13', lambda w, g, j: openagenda.collecter(w, 'sp13', j)),  # Semaine des métiers du tourisme (repérage S03)
     ('sp07', ical.seyne),
     ('sp05', html_simple.utln),
     ('sp06', html_simple.caue),
