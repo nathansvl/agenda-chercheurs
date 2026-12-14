@@ -19,7 +19,7 @@ import time
 from . import commun, html_simple, ical, openagenda, rss
 
 SOURCES = [
-    ('sp01', lambda w, g, j: openagenda.collecter(w, 'sp01', j)),
+    # ('sp01', ...) France Travail coupée le 14/12/2026 à la demande de Nathan (ni France Travail ni job datings) ; fiches masquées en base.
     ('sp02', lambda w, g, j: openagenda.collecter(w, 'sp02', j)),
     ('sp12', lambda w, g, j: openagenda.collecter(w, 'sp12', j)),  # Semaine de l'industrie (repérage S02, 14/12/2026)
     ('sp13', lambda w, g, j: openagenda.collecter(w, 'sp13', j)),  # Semaine des métiers du tourisme (repérage S03)
