@@ -74,7 +74,10 @@
     /** Suggestions qui inspirent, avec leur provenance : chacune dit pourquoi elle est là. */
     function inspirer(choix) {
       const codes = choix.filter((c) => c.code && compte(c)).map((c) => c.code);
-      const pris = new Set(codes); const vus = new Set();
+      // C9 (14/12/2026) : un thème pris sous son nom par le champ (« Vie marine » en texte) compte comme choisi : il n'est
+      // plus reproposé en tête des suggestions (Julien se voyait reproposer Vie marine déjà choisie).
+      const textes = new Set(choix.filter((c) => !c.code).map((c) => norm(c.t)));
+      const pris = new Set([...codes, ...choix.filter((c) => c.code).map((c) => c.code), ...Object.keys(N).filter((c) => textes.has(norm(nom(c))))]); const vus = new Set();
       const voisins = (c) => [...(D.co[l2(c)] || []), ...(D.sens[c] || [])];
       const prend = (l, n) => l.filter((c) => bon(c, pris) && !vus.has(c)).slice(0, n).map((c) => { vus.add(c); return c; });
       const G = [];

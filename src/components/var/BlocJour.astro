@@ -11,14 +11,18 @@ const { j, l, trie, commune, deuxJours, niveau = 'h2' } = Astro.props;
 const Titre = niveau;
 const carteNiveau = niveau === 'h2' ? 'h3' : 'h4';
 const mois = dateLongue(j).split(' ').pop()!;
+// C2 (passe 3, 14/12/2026) : le titre ne promet une correspondance que si la liste commence par une sortie pour vous ;
+// sinon il dit franchement qu'il y a peu de choses pour ces goûts ce jour-là. Le script de la page le tient à jour avec les
+// filtres (src/pages/var/index.astro, titres()).
+const ordre = !l.length ? '' : l[0].score.classe === 'pour' ? "Ce qui vous ressemble d'abord" : 'Peu de choses pour vos goûts ce jour-là. Voici le reste.';
 ---
 <section class="ag-jour bloc" aria-labelledby={`we-t-${j}`} data-bloc-jour={j} id={`we-${j}`}>
   <header class="affiche-jour">
     <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
     <Titre id={`we-t-${j}`} class="jour-nom">{nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{mois}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></Titre>
-    {trie && <p class="jour-ordre" data-ordre>Ce qui vous ressemble d'abord</p>}
+    {trie && <p class="jour-ordre" data-ordre>{ordre}</p>}
   </header>
-  <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau={carteNiveau} commune={commune} pourquoi={s.score.pourquoi} cles={s.score.parCle}
+  <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau={carteNiveau} commune={commune} pourquoi={s.score.pourquoi} cles={s.score.parCle} classe={s.score.classe}
     quand={deuxJours.has(s.id) ? 'Samedi et dimanche' : undefined} />)}</div>
   <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
   <button class="bouton-var ag-plus" type="button" data-plus data-de={`du ${nomJour(j)}`} hidden>Voir les autres</button>

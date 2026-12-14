@@ -1,7 +1,8 @@
 """Accueil et panneau du Var dans un vrai navigateur (10/12/2026, P2 et P7 de la passe 2 à l'aveugle).
 
 Contrôles : (0) la question 2 (mur d'intérêts, 14/12/2026) refuse Continuer sous cinq intérêts précis ; (1) l'accueil pas à pas propose le temps de route sur l'écran du lieu de départ, sans écran de plus ; (2) les
-jours et moments cochés à la question 4 (week-end et mercredi, journée et soirée ; puis week-end et semaine, journée) se
+jours et moments cochés à la question 4 (week-end et mercredi, journée et soirée en semaine, journée le week-end ; puis
+week-end et semaine, soirée en semaine seulement) se
 retrouvent cochés dans les réglages, avec le temps de route ; (3) l'agenda ne montre aucune sortie au-delà du temps choisi
 (trajet connu) ; (4) toucher un intérêt dans le panneau ne cache aucune sortie et met en tête celles qui y répondent ;
 (5) « Voir la sortie » / « Voir les N sorties » accordé ; (6) « Tout passer » (14/12/2026) s'arrête sur le mur
@@ -136,9 +137,10 @@ with sync_playwright() as p:
         ok(urllib.parse.urlparse(page.url).path == '/', f'{largeur} px sans script : accepté à cinq (les deux premiers gardés)')
         ctx.close()
 
-    for lieu, trajet, quand, jours_attendus, moments_attendus in (
-        ('Le Lavandou', 45, ('we', 'mer', 'journee', 'soir'), {'0', '3', '6'}, {'journee', 'soir'}),
-        ('Bormes-les-Mimosas', 20, ('we', 'semaine', 'journee'), {'0', '1', '2', '3', '4', '5', '6'}, {'journee'}),
+    # 14/12/2026 (C6 de la passe 3) : un créneau pour la semaine (sem-...) et un pour le week-end (we-...).
+    for lieu, trajet, quand, jours_attendus, moments_attendus, we_attendus in (
+        ('Le Lavandou', 45, ('we', 'mer', 'sem-journee', 'sem-soir', 'we-journee'), {'0', '3', '6'}, {'journee', 'soir'}, {'journee'}),
+        ('Bormes-les-Mimosas', 20, ('we', 'semaine', 'sem-soir'), {'0', '1', '2', '3', '4', '5', '6'}, {'soir'}, set()),
     ):
         ctx = nav.new_context(viewport={'width': 390, 'height': 844})
         page = ctx.new_page()
@@ -150,7 +152,9 @@ with sync_playwright() as p:
         moments = set(page.locator('input[name=moments]:checked').evaluate_all('l => l.map(x => x.value)'))
         t = page.locator('input[name=trajetMax]:checked').evaluate_all('l => l.map(x => x.value)')
         ok(jours == jours_attendus, f'{lieu} : jours cochés dans les réglages {sorted(jours)} (attendu {sorted(jours_attendus)})')
-        ok(moments == moments_attendus, f'{lieu} : moments cochés {sorted(moments)} (attendu {sorted(moments_attendus)})')
+        ok(moments == moments_attendus, f'{lieu} : moments de la semaine cochés {sorted(moments)} (attendu {sorted(moments_attendus)})')
+        we = set(page.locator('input[name=moments_we]:checked').evaluate_all('l => l.map(x => x.value)'))
+        ok(we == we_attendus, f'{lieu} : moments du week-end cochés {sorted(we)} (attendu {sorted(we_attendus)})')
         ok(t == [str(trajet)], f'{lieu} : temps de route coché {t} (attendu {trajet})')
         page.goto(BASE + '/')
         trajets = page.locator('.sortie').evaluate_all('l => l.map(x => x.dataset.trajet).filter(Boolean).map(Number)')

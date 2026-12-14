@@ -7,7 +7,7 @@ import { instantane, sortiesDe } from './instantane';
 import { configEspace } from './espace';
 import { themesParRegles, themesValides, NOEUD, epreuveAdulte } from './var-themes';
 import { jugementsDuSite, type JugementsSortie } from './var-jugements';
-import { trajetDepuis, communeDe, departDeCommune, depuisNom, nomCourt, HYERES, DEPART_DEFAUT, type Depart } from './var-trajets';
+import { trajetDepuis, trajetParVille, communeDe, departDeCommune, depuisNom, nomCourt, HYERES, DEPART_DEFAUT, type Depart } from './var-trajets';
 
 export type SortieVue = {
   id: string; titre: string; type: string; typeNom: string; famille: string; familleNom: string; familles: string[];
@@ -143,7 +143,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
     if (!continu && !jours.length) continue;
     // Plus de filtre par durée de trajet (retour de Nathan R2, 09/12/2026) : le trajet s'affiche et entre dans le tri
     // (src/lib/var-pertinence.ts), une sortie lointaine descend mais n'est jamais cachée.
-    const tr = trajetDepuis(depart(commune), e.lat, e.lon);
+    const tr = trajetDepuis(depart(commune), e.lat, e.lon) ?? trajetParVille(depart(commune), e.ville);
     const fams = x?.familles?.length ? x.familles : (e.etiquettes ?? []).filter(t => t.startsWith('famille:')).map(t => t.slice(8));
     const famille = fams.find(f => f !== 'enfants') ?? fams[0] ?? '';
     const maj = x?.source_maj ?? '';
@@ -168,17 +168,22 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
     const h0 = heureBrute(e.heure_debut);
     const h1b = heureBrute(e.heure_fin);
     const h1 = h0 && h1b && h1b > h0 ? h1b : '';
+    // C3 (passe 3 du Var, 14/12/2026) : « Le Père Noël est une ordure » à 20 h, une Christmas party de 21 h à 23 h 30 et une
+    // soirée DJ étaient marqués « avec les enfants » (le mot Noël ou la patinoire suffisaient). Une sortie qui commence à
+    // 20 h ou après, ou qui dure au-delà de 22 h, n'est pas une sortie pour les enfants, sauf âges annoncés par la source.
+    const tard = !!h0 && (h0 >= '20:00' || (!!h1 && h1 >= '22:00' && h0 >= '17:00'));
+    const pasEnfants = adulte || (tard && !x?.ages);
     liste.push({
       id: e.id, titre: e.titre.trim(), type, typeNom: TYPES[type] ?? 'Sortie', famille: familleVue, familleNom: FAMILLES[familleVue] ?? '',
-      familles: adulte ? famsVues.filter(f => f !== 'enfants') : famsVues, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 310), lien: e.lien,
+      familles: pasEnfants ? famsVues.filter(f => f !== 'enfants') : famsVues, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 310), lien: e.lien,
       debut: e.date_debut, fin, jours, continu, heure: heureDite(h0), heureFin: heureDite(h1), h0, h1,
       lat: e.lat ?? null, lon: e.lon ?? null, adresse: (e.lieu ?? '').replace(/\s+/g, ' ').trim(),
       trajet: tr?.min ?? null, trajetEstime: !!tr?.estime, gratuit: e.gratuit, prix: (e.prix ?? '').trim(),
-      enfants: !adulte && (!!x?.enfants || fams.includes('enfants') || x?.public === 'enfants'), moment: x?.moment ?? '', weekEnd: !!x?.week_end,
+      enfants: !pasEnfants && (!!x?.enfants || fams.includes('enfants') || x?.public === 'enfants'), moment: x?.moment ?? '', weekEnd: !!x?.week_end,
       producteur: x?.producteur || e.source, maj: maj || e.verifie_le || '',
       majDit: maj ? `fiche mise à jour le ${dateMaj(maj)}` : e.verifie_le ? `relevée le ${dateMaj(e.verifie_le)}` : '',
       ancienne: !!maj && maj < ajouter(jour, -365),
-      source: e.source, themes, public: adulte && x?.public === 'enfants' ? 'tout' : x?.public ?? 'tout', ages: adulte ? null : x?.ages ?? null,
+      source: e.source, themes, public: pasEnfants && x?.public === 'enfants' ? 'tout' : x?.public ?? 'tout', ages: adulte ? null : x?.ages ?? null,
       lieuPrecis: lieuPrecis(e.lieu ?? '', e.ville ?? ''),
       reservation: x?.reservation && x.reservation.some(Boolean) ? { etat: x.reservation[0] ?? '', lien: x.reservation[1] ?? '', tel: x.reservation[2] ?? '' } : null,
       phrase: x?.phrase ?? '', phraseOrigine: x?.phraseOrigine ?? '',
@@ -279,7 +284,9 @@ export function faitsDit(s: SortieVue, o: { quand?: string; commune?: Depart | s
   const type = s.typeNom && s.typeNom !== 'Sortie' && !(s.phrase ?? '').trim()
     && !sans(s.titre).includes(sans(s.typeNom).slice(0, 5)) ? s.typeNom.toLowerCase() : '';
   const age = s.ages?.[0] ? `dès ${s.ages[0]} ans` : s.enfants ? 'avec les enfants' : '';
-  const t = [o.quand ?? '', horaireDit(s), s.ville || s.lieu, trajetCourt(s, o.commune), type, s.gratuit === true ? 'gratuit' : '', age]
+  // C8 (14/12/2026) : un temps de route inconnu se dit, au lieu d'un blanc qui laissait croire la sortie sous la limite.
+  const route = trajetCourt(s, o.commune) || (o.commune && s.trajet == null ? 'temps de route inconnu' : '');
+  const t = [o.quand ?? '', horaireDit(s), s.ville || s.lieu, route, type, s.gratuit === true ? 'gratuit' : '', age]
     .filter(Boolean).join(', ');
   return t.replace(/^./, x => x.toUpperCase());
 }
