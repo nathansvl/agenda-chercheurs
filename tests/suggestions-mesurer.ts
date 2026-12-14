@@ -1,12 +1,13 @@
 // Mesure des suggestions de sujets (C1, C2) sur les profils réels, hors ligne : instantané local et profils lus en lecture
-// seule (travail hors dépôt). Usage : npx tsx tests/suggestions-mesurer.ts <profils.json> [--detail] [--json sortie.json]
+// seule (travail hors dépôt). Usage : npx tsx tests/suggestions-mesurer.ts <profils.json> [--detail] [--json sortie.json] [--sens avant|hors|voisins]
 import fs from 'node:fs';
 import { decoder } from '../src/lib/instantane';
 import { champsDe, construireSujet, domainesDe, normaliser, cleSujet, type Donnees, type Jugements } from '../src/lib/tri';
 import { disciplinesDe } from '../src/lib/ponts';
-import { suggerer } from '../src/lib/suggestions';
+import { suggerer, regler } from '../src/lib/suggestions';
 
 const [fichier] = process.argv.slice(2).filter(a => !a.startsWith('--'));
+if (process.argv.includes('--sens')) regler(process.argv[process.argv.indexOf('--sens') + 1] as any);
 const sortie = process.argv.includes('--json') ? process.argv[process.argv.indexOf('--json') + 1] : '';
 const inst = decoder(fs.readFileSync('instantane/agenda.bin.gz'));
 const t0 = performance.now();

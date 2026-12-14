@@ -37,7 +37,11 @@
   .etq { flex-wrap: nowrap; }
   .etq-texte { flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
   .etq-compte { flex: 0 0 auto; white-space: nowrap; }
-  .etq-compte::before { content: "·"; margin-inline-end: 6px; color: var(--gris); }
+  /* Retouche du 14/12/2026 (vérificateur de mise en page) : sujet et compte se lisent comme deux colonnes, la gouttière doit
+     faire au moins un corps (15 px avant, 17 px avec 8 px après le point) ; la croix tombait 1,25 px sous le milieu de la bande
+     des capitales du sujet (règle : 1 px au plus), remontée d'un pixel par un retrait bas de 2 px dans sa grille. */
+  .etq-compte::before { content: "·"; margin-inline-end: 8px; color: var(--gris); }
+  .etq-retirer { padding: 0 0 2px; }
   .etq-compte:empty::before { content: none; }
   .etq-aides { display: grid; gap: 6px 8px; margin-block-start: 10px; max-width: 640px; }
   .etq-aides:empty { display: none; }
@@ -60,7 +64,16 @@
   .etq-inspi-titre { margin: 0 0 -2px; font: 700 .875rem/1.2 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--encre); }
   .etq-inspi-groupe { display: grid; gap: 6px; }
   .etq-inspi-src { margin: 0; font-size: .875rem; color: var(--gris); text-wrap: balance; }
-  .etq-voisins .etq-inspi-terme { background: var(--surligneur); color: var(--sur-surligneur); text-align: start; line-height: 1.2; padding: 6px 16.5px; text-wrap: balance; }
+  /* P1 « jaune franc » (retouche du 14/12/2026, retour de Nathan sur S3 : « ce jaune fade est moche et ne donne pas envie »).
+     Le surligneur pâle (#f3e7a4) disait « déjà retenu pour toi » ; une suggestion est une chose à toucher : aplat jaune franc
+     (#ffd400, déjà le repli du surligneur dans fiche.css), contour d'encre, encre au survol. Noir sur ce jaune : 13,6:1.
+     Les pastilles des sujets choisis restent blanches : ce qu'on propose et ce qu'on a pris ne se confondent pas.
+     Variantes P2 (encre) et P3 (contour et disque jaune) montrées dans cadrage/suggestions-chercheurs/resultat.html. */
+  .etq-inspi { --jaune-franc: #ffd400; --sur-jaune-franc: #151515; }
+  .etq-voisins .etq-inspi-terme { background: var(--jaune-franc); color: var(--sur-jaune-franc); border-color: var(--sur-jaune-franc); text-align: start; line-height: 1.2; padding: 6px 16.5px; text-wrap: balance; }
+  .etq-voisins .etq-inspi-terme::before { content: "+"; font-weight: 700; }   /* l’écart de 6 px vient du gap du bouton */
+  @media (hover: hover) { .etq-voisins .etq-inspi-terme:hover { background: var(--sur-jaune-franc); color: var(--jaune-franc); } }
+  .etq-voisins .etq-inspi-terme:focus-visible { outline-color: var(--encre); }
   @media (prefers-reduced-motion: no-preference) { .etq-inspi:not([hidden]) { animation: etq-fondu 220ms cubic-bezier(.3,0,.2,1); } }
   .etq-saisie { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; max-width: 560px; }
   .etq-saisie input { flex: 1 1 220px; }

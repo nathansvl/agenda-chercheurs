@@ -13,6 +13,7 @@
 // Ce fichier ne modifie pas src/lib/tri.ts : l'empreinte de son code garde la préparation rangée dans l'instantané.
 import { correspond, construireSujet, normaliser, motTropGeneral, motAmbigu, clesDeRepli, contexteDisciplines, traductionsConnues,
   type Donnees, type Sujet } from './tri';
+import LEXIQUE_FR from '../data/lexique-fr.json';
 
 export type Provenance = 'plusieurs' | 'souvent' | 'sens' | 'large' | 'precis' | 'pont' | 'partage';
 export type Suggestion = { t: string; n: number; note?: string };
@@ -67,6 +68,69 @@ const TROP_LARGES = new Set(['france', 'etat', 'etats', 'europe', 'monde', 'worl
 const FORMAT_DEDANS = /\b(seminaire|seminaires|seminar|seminars|seminario|session|sessions|speaker|speakers|lecture|lectures|conference|conferences|colloque|workshop|webinaire|webinar|journee|journees|soiree|master|masters|licence|doctorat|doctoral|doctorale|phd|hdr|soutenance|appel|call|cfp|cycle|programme|program|inscription|registration|edition|numero|issue|volume|revue|hybride|hybrid|online|visio|keynote|meeting|rencontre|rencontres|exposition|exhibition|projection|festival|visite|atelier|ateliers|prix|award|bourse|fellowship|challenge|challenges|regards croises)\b/;
 const INSTITUTION = /^(centre|center|centro|institut|institute|istituto|instituto|universite|university|universitat|universita|universidad|laboratoire|laboratory|lab|ecole|school|society|societe|societa|sociedad|association|associazione|musee|museum|museo|fondation|foundation|fondazione|fundacion|departement|department|dipartimento|faculte|faculty|maison des|msh|cnrs|ehess|umr|equipe|groupe de recherche|research group|chaire|chair|programme|program|projet|project|network|reseau|bibliotheque|library|archives nationales|college de france)\b/;
 const MAX_MOTS = 5;
+// Retouche du 14/12/2026 : ce qui date un événement n'est pas un sujet de recherche (un anniversaire, un rang ordinal).
+const ANECDOTE = /\b(anniversaire|anniversaires|anniversary|centenaire|centenary|centennial|bicentenaire|bicentenary|tricentenaire|cinquantenaire|jubile|jubilee|commemoration|commemorations|\d+(e|er|eme|th|st|nd|rd))\b/;
+const INSTITUTION_DEDANS = /\b(college|university|universite|universitat|universita|universidad|institute)\b/;
+
+// Formes françaises du lexique et vocabulaire français mot par mot (src/data/lexique-fr.json, tiré de lexique.json par
+// collecte/lexique/formes-francaises.ts, qui dit comment un mot y entre).
+let lexiqueFr: Map<string, string> | null = null, motsFr: Map<string, string> | null = null;
+const formesFr = () => {
+  if (!lexiqueFr) { const L = LEXIQUE_FR as unknown as { formes: [string, string][]; mots: [string, string][] }; lexiqueFr = new Map(L.formes); motsFr = new Map(L.mots); }
+  return lexiqueFr;
+};
+// Marques d'un terme écrit en français : un accent, un mot outil.
+const MARQUES_FR = /[éèêàâîôûùçœ]|\b(de|des|du|la|le|les|et|en|aux|au|d|l)\b/i;
+/** Forme française d'un terme, ou null s'il n'est pas français : le lexique le connaît en français, il porte une marque du
+ *  français, ou chacun de ses mots est un mot français du lexique (« ocean » devient « océan » ; « Forced Migration », non). */
+function formeFrancaise(k: string, f: { t: string }): string | null {
+  const lex = formesFr();
+  if (MARQUES_FR.test(f.t.replace(/['’]/g, ' '))) return f.t;
+  // Un mot seul que le lexique connaît en français (« migration », « gentrification ») ; un terme de plusieurs mots doit en
+  // plus n'avoir que des mots français (« Global History » est un libellé français de Wikidata).
+  if (lex.has(k) && !k.includes(' ')) return lex.get(k)!;
+  if (/\b(and|of|the|for|with|to|on)\b/.test(k)) return null;
+  nomsDeLieux(); if (lieuxFr!.has(k)) return f.t;
+  const mots = k.split(' ');
+  if (!mots.every(m => motsFr!.has(m))) return null;
+  const refait = mots.map(m => motsFr!.get(m)!).join(' ');
+  return /[éèêàâîôûùçœ]/i.test(refait) ? refait : f.t;
+}
+
+// Noms de lieux (pays dans les cinq langues de l'interface, grandes régions du monde, régions françaises) : un lieu n'est
+// proposé que s'il touche un des sujets choisis (même début de mot : « Algérie » pour « guerre d'Algérie », « États-Unis »
+// pour « droit américain »). Mesuré le 14/12/2026 : « amérique centrale » pour « mobilités urbaines », « Hongrie » pour
+// « Victor Hugo », « Nouvelle-Aquitaine » pour « risques naturels ».
+const REGIONS = ['afrique', 'afrique subsaharienne', 'afrique du nord', 'afrique de l ouest', 'amerique', 'amerique latine', 'amerique centrale',
+  'amerique du nord', 'amerique du sud', 'ameriques', 'asie', 'asie du sud est', 'asie centrale', 'europe', 'europe de l est', 'europe centrale',
+  'europe du nord', 'europe du sud', 'moyen orient', 'proche orient', 'maghreb', 'machrek', 'balkans', 'caraibes', 'caribbean', 'oceanie',
+  'pacifique', 'mediterranee', 'mediterranean', 'sahel', 'scandinavie', 'scandinavia', 'latin america', 'central america', 'north america',
+  'south america', 'africa', 'asia', 'middle east', 'east asia', 'south asia', 'southeast asia', 'eastern europe', 'indo pacific', 'arctique', 'arctic',
+  'auvergne rhone alpes', 'bourgogne franche comte', 'bretagne', 'centre val de loire', 'corse', 'grand est', 'hauts de france', 'ile de france',
+  'normandie', 'nouvelle aquitaine', 'occitanie', 'pays de la loire', 'provence alpes cote d azur', 'catalogne', 'catalonia', 'martinique',
+  'guadeloupe', 'guyane', 'la reunion', 'mayotte', 'nouvelle caledonie', 'polynesie francaise', 'quebec', 'wallonie', 'flandre',
+  'flandres', 'californie', 'california', 'baviere', 'bavaria', 'ecosse', 'scotland', 'pays de galles', 'wales', 'andalousie', 'toscane', 'sicile'];
+const ALIAS_LIEU: Record<string, string[]> = { 'etats unis': ['americ', 'usa'], 'united states': ['americ', 'usa'], 'royaume uni': ['brit', 'angl'],
+  'united kingdom': ['brit', 'engl'], 'pays bas': ['neerl', 'holl'], 'allemagne': ['allem', 'germ'], 'germany': ['germ', 'allem'] };
+let lieux: Set<string> | null = null, lieuxFr: Set<string> | null = null;
+function nomsDeLieux() {
+  if (lieux) return lieux;
+  lieux = new Set(REGIONS); lieuxFr = new Set(REGIONS.filter(r => !/\b(america|africa|asia|middle|east|south|eastern|caribbean|mediterranean|scandinavia|arctic|catalonia)\b/.test(r)));
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (const l of ['fr', 'en', 'de', 'es', 'it']) {
+    let dn: Intl.DisplayNames; try { dn = new Intl.DisplayNames([l], { type: 'region', fallback: 'none' }); } catch { continue; }
+    for (const a of A) for (const b of A) { const n = dn.of(a + b); if (n) { const k = normaliser(n); if (k) { lieux.add(k); if (l === 'fr') lieuxFr!.add(k); } } }
+  }
+  return lieux;
+}
+const debuts = (k: string) => k.split(' ').filter(m => m.length >= 4).map(m => m.slice(0, 4));
+/** Un lieu qu'aucun sujet choisi n'évoque. */
+function lieuSansRapport(k: string, sujets: string[]) {
+  if (!nomsDeLieux().has(k)) return false;
+  const miens = new Set(sujets.flatMap(debuts));
+  const siens = [...debuts(k), ...(ALIAS_LIEU[k] ?? []).map(a => a.slice(0, 4))];
+  return !siens.some(m => miens.has(m));
+}
 
 export function indexer(d: Donnees): Index {
   let x = index.get(d.prep);
@@ -111,6 +175,8 @@ function proposable(k: string) {
   if (FORMATS.has(k) || TROP_LARGES.has(k) || INSTITUTION.test(k) || FORMAT_DEDANS.test(k)) return false;
   if (/\d/.test(k) && !/[a-z]{4}/.test(k)) return false;                 // années, numéros
   if (/\b(19|20)\d\d\b/.test(k)) return false;                           // « colloque 2027 »
+  if (ANECDOTE.test(k)) return false;                                       // « 550e anniversaire », « centenaire »
+  if (INSTITUTION_DEDANS.test(k)) return false;                             // « Trinity College Dublin »
   const porteurs = mots.filter(m => m.length > 2 && !motTropGeneral(m));
   if (!porteurs.length) return false;
   if (mots.length === 1 && (motAmbigu(k) || k.length < 5)) return false;
@@ -166,12 +232,19 @@ function formeEcrite(d: Donnees, ix: Index, k: string): { t: string; langue: str
   return null;
 }
 
+/** Verdicts du jugement IA mis en commun pour ce sujet (table jugements), ou rien s'il n'a pas encore été jugé. */
+function verdictsDe(d: Donnees, s: Sujet, contexte: string): Map<string, { v: string }> | undefined {
+  const jug = d.jugements;
+  if (jug) for (const k of clesDeRepli(jug, s, s.domaine ? '' : contexte)) { const m = jug.get(k); if (m?.size) return m; }
+  return undefined;
+}
+// Pour la mesure seulement (tests/suggestions-mesurer.ts --sens avant|hors|voisins) : « avant » rejoue le réglage du 11/12.
+export let MODE_SENS: 'avant' | 'hors' | 'voisins' = 'voisins';
+export const regler = (m: typeof MODE_SENS) => { MODE_SENS = m; };
 /** Événements que le sujet ramène : correspondance de la liste, plus les jugés pertinents, moins les jugés hors sujet. */
 export function evenementsDe(d: Donnees, s: Sujet, contexte: string): Set<Prep> {
   const r = new Set<Prep>();
-  const jug = d.jugements;
-  let verdicts: Map<string, { v: string }> | undefined;
-  if (jug) for (const k of clesDeRepli(jug, s, s.domaine ? '' : contexte)) { const m = jug.get(k); if (m?.size) { verdicts = m; break; } }
+  const verdicts = verdictsDe(d, s, contexte);
   for (const x of d.prep) {
     const v = verdicts?.get(x.e.id)?.v;
     if (v === 'H') continue;
@@ -249,6 +322,9 @@ export function centrer(a: Float32Array, moyen: Float32Array | null): Float32Arr
  *  paires sur 16 gardées, 5 mauvaises sur 16 (contre 16 sur 16 sans seuil). */
 export const COHERENCE = 0.2;
 export const SENS_MIN = 0.25;
+/** Sujet pas encore jugé (le jugement IA passe chaque jour) : barre plus haute. Mesuré le 14/12/2026 sur les 24 paires « par le
+ *  sens » des sujets sans jugement, jugées à la main : 9 bonnes sur 15 à 0,30 et plus, 3 sur 9 en dessous. */
+export const SENS_MIN_SANS_JUGEMENT = 0.3;
 
 /** Ce que chaque sujet fait remonter, gardé d'un appel à l'autre (la saisie ajoute un sujet à la fois). */
 type Analyse = { evs: Set<Prep>; souvent: string[]; sens: string[]; vec: Float32Array | null };
@@ -269,7 +345,9 @@ function analyser(d: Donnees, ix: Index, s: Sujet, contexte: string): Analyse {
   // Les mêmes événements : seulement si le sujet en ramène assez pour qu'un voisinage veuille dire quelque chose.
   const souvent = evs.size >= 3 ? termesDe(ix, evs, evs.size, total).map(t => t.k).filter(coherent) : [];
   // Par le sens, sans événement commun : barre plus haute (SENS_MIN), le terme n'a que l'empreinte pour lui.
-  const sens = vec ? parLeSens(d, ix, s, evs, vec, total).filter(k => { const v = empreinteTerme(d, ix, k); return !!v && cos(vec, v) >= SENS_MIN; }) : [];
+  const juge = MODE_SENS === 'avant' || !!verdictsDe(d, s, contexte);
+  const barre = juge ? SENS_MIN : SENS_MIN_SANS_JUGEMENT;
+  const sens = vec ? parLeSens(d, ix, s, evs, vec, total, contexte).filter(k => { const v = empreinteTerme(d, ix, k); return !!v && cos(vec, v) >= barre; }) : [];
   a = { evs, souvent, sens, vec };
   if (m.size > 3000) m.clear();
   m.set(cle, a);
@@ -320,8 +398,10 @@ export function suggerer(d: Donnees, x: Entree, max = 12): Groupe[] {
   for (const s of tous) ensembles.push(ramene(d, s.mot));
   const memes = (r: Set<Prep>) => ensembles.some(e => e.size === r.size && [...r].every(x => e.has(x)));
   // Un terme et sa traduction : un seul des deux, de préférence celui dont la forme écrite vient de la langue de l'interface.
+  const motsChoisis = tous.map(s => normaliser(s.mot));
   const garder = (k: string): Suggestion | null => {
     if (vus.has(k) || pris.has(k) || !proposable(k) || (ix.sources.get(k) ?? 0) < 2) return null;
+    if (lieuSansRapport(k, motsChoisis)) return null;
     const j = trad.get(k);
     if (j && (vus.has(j) || pris.has(j))) return null;
     let cle = k, f = forme(k);
@@ -330,6 +410,20 @@ export function suggerer(d: Donnees, x: Entree, max = 12): Groupe[] {
       if (fj && (!f || (fj.langue === x.langue && f.langue !== x.langue))) { cle = j; f = fj; }
     }
     if (!f) return null;
+    // Retouche du 14/12/2026 : dans l'interface française, un terme anglais (« Climate Crisis », « ocean », « Territory ») prend
+    // la forme française que le lexique connaît (« océan »), sinon sa traduction tirée des étiquettes de l'agenda ; à défaut il
+    // n'est pas proposé (il reste proposé dans l'interface anglaise).
+    if (x.langue === 'fr') {
+      let t = formeFrancaise(cle, f);
+      if (!t) {
+        const autre = cle === k ? j : k;
+        const fa = autre && proposable(autre) && !lieuSansRapport(autre, motsChoisis) ? forme(autre) : null;
+        t = fa ? formeFrancaise(autre!, fa) : null;
+        if (!t) return null;
+        cle = autre!;
+      }
+      f = { t, langue: 'fr' };
+    }
     const r = ramene(d, f.t);
     if (!r.size || memes(r)) return null;
     vus.add(k); vus.add(cle); if (j) vus.add(j);
@@ -351,6 +445,8 @@ export function suggerer(d: Donnees, x: Entree, max = 12): Groupe[] {
   const libre = (t: string, note?: string): Suggestion | null => {
     const k = normaliser(t);
     if (vus.has(k) || pris.has(k)) return null;
+    // Même règle de langue que les termes de l'agenda (un pont « law and society » n'est pas proposé en français).
+    if (x.langue === 'fr') { const fr = formeFrancaise(k, { t }); if (!fr) return null; t = fr; }
     const r = ramene(d, t);
     if (!r.size || memes(r)) return null;
     vus.add(k); ensembles.push(r);
@@ -433,10 +529,15 @@ export function suggerer(d: Donnees, x: Entree, max = 12): Groupe[] {
 
 /** Termes des 40 événements les plus proches du sujet par le sens qu'il ne ramène pas lui-même, sans mot porteur commun
  *  avec lui (l'autre sphère). */
-function parLeSens(d: Donnees, ix: Index, s: Sujet, siens: Set<Prep>, vec: Float32Array, total: number): string[] {
+function parLeSens(d: Donnees, ix: Index, s: Sujet, siens: Set<Prep>, vec: Float32Array, total: number, contexte: string): string[] {
+  // Retouche du 14/12/2026 (E12, sujets rares) : le jugement IA mis en commun (table jugements, voir evenementsDe) a déjà classé
+  // les voisins par le sens de chaque sujet. Un événement jugé hors sujet ne prête plus ses termes ; quand le sujet a des
+  // jugements, seuls les événements jugés « voisin » en prêtent, et sans voisin jugé la rangée reste vide.
+  const verdicts = verdictsDe(d, s, contexte);
   const proches: { x: Prep; sim: number }[] = [];
   for (const x of d.prep) {
     if (!x.vec || siens.has(x)) continue;
+    if (verdicts && MODE_SENS !== 'avant') { const v = verdicts.get(x.e.id)?.v; if (MODE_SENS === 'hors' ? v === 'H' : v !== 'V') continue; }
     let sim = 0; for (let i = 0; i < x.vec.length; i++) sim += x.vec[i] * vec[i];   // vec centré : rang par le sens propre
     proches.push({ x, sim });
   }

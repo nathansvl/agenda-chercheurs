@@ -24,6 +24,8 @@ for (let i = 0; i < 40; i++) evs.push(ev('Histoire médiévale ' + i, ['histoire
 const mots = ['botanique', 'numismatique', 'papyrologie', 'cartographie', 'phonologie', 'sismologie', 'héraldique', 'épigraphie', 'ornithologie', 'glaciologie'];
 for (let i = 0; i < 400; i++) evs.push(ev('Séance ' + mots[i % 10] + ' ' + i, [mots[i % 10] + ' comparée', 'comparative ' + mots[i % 10], mots[(i + 3) % 10], mots[(i + 3) % 10] + ' studies']));
 for (let i = 0; i < 3; i++) evs.push(ev('Un terme d\'une seule source ' + i, ['droit de l\'eau', 'cycle Hydros'], [], 'unique'));
+// Retouches du 14/12/2026 : un anniversaire, un lieu sans rapport et un terme anglais posés sur les mêmes événements.
+for (let i = 0; i < 4; i++) evs.push(ev('Droit de l\'eau et crise ' + i, ['droit de l\'eau', 'water law', '550e anniversaire', 'Climate Crisis', 'amérique centrale']));
 const prep = evs.map(e => ({ e, champs: champsDe(e), vec: null }));
 const d: Donnees = { prep, avis: new Map(), ponts: [], trains: null, jugements: new Map() };
 
@@ -61,5 +63,14 @@ ok(suggerer(d, { sujets, domaines: [], disciplines: '', langue: 'fr' }, 3).flatM
 
 const a = new Float32Array([1, 0, 0]), b = new Float32Array([0.9, 0.1, 0]), m = new Float32Array([0.95, 0.05, 0]);
 ok(cos(centrer(a, m), centrer(b, m)) < cos(a, b), 'le centrage écarte deux empreintes que la moyenne rapprochait');
+
+const fr = suggerer(d, { sujets, domaines: [], disciplines: 'droit public', langue: 'fr' }).flatMap(x => x.items);
+const en = suggerer(d, { sujets, domaines: [], disciplines: 'droit public', langue: 'en' }).flatMap(x => x.items);
+ok(!fr.concat(en).some(i => /anniversaire/i.test(i.t)), 'un anniversaire n\'est jamais proposé');
+ok(!fr.concat(en).some(i => /amérique centrale/i.test(i.t)), 'un lieu qu\'aucun sujet n\'évoque n\'est pas proposé');
+ok(!fr.some(i => /climate crisis/i.test(i.t)), 'un terme anglais sans forme française n\'est pas proposé en français');
+ok(en.some(i => /climate crisis/i.test(i.t)), 'il reste proposé dans l\'interface anglaise');
+const g5 = suggerer(d, { sujets: [construireSujet('Amérique centrale et droit de l\'eau')], domaines: [], disciplines: '', langue: 'fr' }).flatMap(x => x.items);
+ok(!g5.some(i => /anniversaire/i.test(i.t)), 'pas d\'anniversaire non plus quand le sujet nomme un lieu');
 
 process.exit(echecs ? 1 : 0);

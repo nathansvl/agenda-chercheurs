@@ -496,9 +496,10 @@
         var box = el('div', 'etq-voisins etq-inspi-termes'); box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', id);
         x.items.forEach(function (it) {
           var b = el('button', 'etq-inspi-terme'); b.type = 'button';
-          // Un seul texte (terme, discipline d'un pont, nombre) : pas d'élément collé contre un autre dans le bouton.
+          // Un seul texte (terme, discipline d'un pont, nombre) : pas d'élément collé contre un autre dans le bouton. Le « + »
+          // est dessiné par le CSS (.etq-inspi-terme::before, retouche du 14/12/2026).
           b.dataset.terme = it.t;
-          b.textContent = '+ ' + it.t + (it.note && g.cle === 'pont' ? fmt(T.inspi_vers || ', {x}', { x: it.note }) : '') + ' (' + it.n + ')';
+          b.textContent = it.t + (it.note && g.cle === 'pont' ? fmt(T.inspi_vers || ', {x}', { x: it.note }) : '') + ' (' + it.n + ')';
           b.setAttribute('aria-label', fmt(T.inspi_ajouter || '{terme}', { terme: it.t, n: it.n }));
           if (it.note && g.cle === 'plusieurs') b.title = it.note;
           b.addEventListener('click', function () { ajouter(it.t, true, true); });
