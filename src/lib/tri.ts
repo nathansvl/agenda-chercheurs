@@ -10,7 +10,8 @@ import { distanceKm, tempsEstime, cercle } from './lieux';
 import { langueEvenement } from './nettoyage';
 // Tests à l'aveugle T8 et T9 (01/12/2026) : familles de sujets écrites à la main (études animales, histoire rurale).
 import FAMILLES from '../data/familles-sujets.json';
-import { instantane, aVenir, type Instantane } from './instantane';
+import { instantane, aVenir, instantaneEncoreValable, type Instantane } from './instantane';
+import { etatPrepare, indexFournis, type EtatPrepare } from './etat-prepare';
 import { espaceCourant } from './espace';
 import { proximiteEntre, sousChampsProfil, sousChampsEvenement, PALIERS } from './proximite';
 import { rapprocheur } from './labo';
@@ -493,7 +494,7 @@ export async function sujetsDe(c: pg.PoolClient, userId: string): Promise<Sujet[
   return r.rows.map(x => construireSujet(x.mot, x.expansions, x.proches ?? []));
 }
 
-type Champs = { titre: string; resume: string; mots_cles: string; themes: string[]; etiquettes: string; tout: Set<string>; propres: Set<string>;
+export type Champs = { titre: string; resume: string; mots_cles: string; themes: string[]; etiquettes: string; tout: Set<string>; propres: Set<string>;
   /** Mots-clés que le site de l'événement pose sur la plupart de ses annonces (rubrique, pas information). */
   rubriques?: Set<string>;
   r: { titre: string[]; resume: string[]; themes: string[][] } };
@@ -889,7 +890,22 @@ async function jugementsNeon(c: pg.PoolClient): Promise<Jugements | null> {
 // Les événements publics changent une fois par jour (collecte) : textes préparés gardés 2 minutes ; temps de train par
 // point de départ gardés 10 minutes. Aucune donnée personnelle dans ces caches.
 // source : date de l'instantané embarqué dont viennent les événements, ou null s'ils ont été lus dans Neon.
-type CacheEv = { le: number; jour: string; source: string | null; prep: Donnees['prep']; brut: Map<string, { cle: string; x: Donnees['prep'][number] }>; jugements: Jugements | null };
+// brut : copie brute de chaque événement (clé JSON) pour reprendre ses champs au rechargement suivant. Avec l'agenda préparé
+// au build (etat-prepare.ts), l'instantané n'est pas décodé : la clé n'est calculée qu'au rechargement suivant, à partir de
+// l'événement de l'instantané (vide s'il n'est plus valable : les champs sont alors recalculés).
+type Brut = { cle?: string; x: Donnees['prep'][number] };
+let brutsInstantane: { genere_le: string; m: Map<string, Evenement> } | null = null;
+function cleDe(v: Brut) {
+  if (v.cle === undefined) {
+    const inst = instantane();
+    if (inst && brutsInstantane?.genere_le !== inst.genere_le) brutsInstantane = { genere_le: inst.genere_le, m: new Map(inst.evenements.map(e => [e.id, e])) };
+    const src = inst ? brutsInstantane!.m.get(v.x.e.id) : undefined;
+    v.cle = src ? JSON.stringify(src) : '';
+  }
+  return v.cle;
+}
+// etat : événements repris de l'agenda préparé au build (l'instantané n'a pas été décodé).
+type CacheEv = { le: number; jour: string; source: string | null; prep: Donnees['prep']; brut: Map<string, Brut>; jugements: Jugements | null; etat?: boolean };
 // 049 (espaces, 08/12/2026) : les événements gardés en mémoire, leur repère de relecture et le rechargement en cours sont
 // tenus par espace (src/lib/espace.ts) : une page du Var ne relit ni ne remplace jamais ceux des chercheurs, et inversement.
 type EtatEspace = { cacheEv: CacheEv | null; modifDepuis: string | null; rechargement: Promise<unknown> | null;
@@ -1066,11 +1082,11 @@ async function colonneModifiee(c: pg.PoolClient) {
 }
 /** Liste brute à jour : relecture complète au premier passage et chaque jour, sinon seuls les événements modifiés depuis
  *  la dernière lecture (0033). Les événements inchangés sont repris de leur copie brute gardée en cache (clé JSON). */
-async function evenementsAJour(c: pg.PoolClient, inst: Instantane | null): Promise<Evenement[]> {
+async function evenementsAJour(c: pg.PoolClient, inst: Instantane | null, jour = aujourdhui()): Promise<Evenement[]> {
   const s_ = E();
   // Instantané embarqué (01/12/2026) : les événements à venir viennent du disque de la fonction, bornés au jour présent ;
   // des copies, parce que preparer() les modifie. Neon ne sert que si l'instantané manque, est invalide ou périmé.
-  if (inst) { s_.modifDepuis = null; return inst.evenements.filter(e => aVenir(e, aujourdhui())).map(e => structuredClone(e)); }
+  if (inst) { s_.modifDepuis = null; return inst.evenements.filter(e => aVenir(e, jour)).map(e => structuredClone(e)); }
   const complet = !s_.cacheEv || s_.cacheEv.jour !== aujourdhui() || !s_.modifDepuis || !(await colonneModifiee(c));
   if (complet) {
     const debut = (await c.query(`select to_char(now() - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`)).rows[0].t as string;
@@ -1079,8 +1095,8 @@ async function evenementsAJour(c: pg.PoolClient, inst: Instantane | null): Promi
     return tout;
   }
   const modifies = await chargerEvenements(c, aujourdhui(), s_.modifDepuis);
-  if (!modifies.length) return [...s_.cacheEv!.brut.values()].map(v => JSON.parse(v.cle) as Evenement);
-  const parId = new Map([...s_.cacheEv!.brut.entries()].map(([id, v]) => [id, JSON.parse(v.cle) as Evenement]));
+  if (!modifies.length) return [...s_.cacheEv!.brut.values()].map(v => JSON.parse(cleDe(v)) as Evenement);
+  const parId = new Map([...s_.cacheEv!.brut.entries()].map(([id, v]) => [id, JSON.parse(cleDe(v)) as Evenement]));
   for (const m of modifies) {
     const { retenu, modifie_le, ...e } = m;
     if (retenu) parId.set(e.id, e as Evenement); else parId.delete(e.id);
@@ -1090,19 +1106,25 @@ async function evenementsAJour(c: pg.PoolClient, inst: Instantane | null): Promi
   s_.modifDepuis = (await c.query(`select to_char($1::timestamptz - interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS.USOF') t`, [dernier])).rows[0].t;
   return [...parId.values()].sort((a, b) => (a.date_debut ?? '').localeCompare(b.date_debut ?? '') || (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''));
 }
-async function rechargerEvenements(c: pg.PoolClient) {
+async function rechargerEvenements(c: pg.PoolClient, jour = aujourdhui(), avecEtat = true) {
   const s_ = E();
+  // Agenda préparé au build (14/12/2026, etat-prepare.ts) : chez les chercheurs, si l'état a été préparé par ce code, pour
+  // l'instantané embarqué et pour ce jour. Sinon, préparation à la volée ci-dessous, comme avant.
+  if (avecEtat && espaceCourant() === 'chercheurs') {
+    const et = etatPrepare(jour, champsDe);
+    if (et) { await reprendreEtat(c, et, jour); return; }
+  }
   const inst = instantane();
-  const brut = await evenementsAJour(c, inst);
-  const avant = s_.cacheEv?.brut ?? new Map<string, { cle: string; x: Donnees['prep'][number] }>();
-  const apres = new Map<string, { cle: string; x: Donnees['prep'][number] }>();
+  const brut = await evenementsAJour(c, inst, jour);
+  const avant = s_.cacheEv?.brut ?? new Map<string, Brut>();
+  const apres = new Map<string, Brut>();
   const cles = brut.map(e => JSON.stringify(e));
   preparer(brut);   // langue et coordonnées : calculées sur tout l'agenda
   // Avec l'instantané, les événements en sont tous tirés : leurs champs rangés servent (preDe), sinon champsDe.
   const pre = inst ? preDe(inst) : null;
   const prep = brut.map((e, i) => {
     const v = avant.get(e.id);
-    const x = v && v.cle === cles[i] ? v.x : { e, champs: pre?.champs(e) ?? champsDe(e) };
+    const x = v && cleDe(v) === cles[i] ? v.x : { e, champs: pre?.champs(e) ?? champsDe(e) };
     apres.set(e.id, { cle: cles[i], x });
     return x;
   });
@@ -1112,16 +1134,43 @@ async function rechargerEvenements(c: pg.PoolClient) {
     try { jugements = inst ? (inst.jugements ? versJugements(inst.jugements) : null) : await jugementsNeon(c); }
     catch (e) { console.error('jugements de pertinence :', (e as Error).message); }
   }
-  s_.cacheEv = { le: Date.now(), jour: aujourdhui(), source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres, jugements };
+  s_.cacheEv = { le: Date.now(), jour, source: inst?.genere_le ?? null, prep: marquerRubriques(prep), brut: apres, jugements };
   // Même liste, même ordre que l'instantané (aucun événement passé depuis) : même table des traductions.
   if (pre && inst && brut.length === inst.evenements.length) traductionsCache = { prep: s_.cacheEv.prep, t: pre.traductions() };
   etatInstance.agendaPret = true;
+}
+/** Reprend l'agenda préparé au build : mêmes objets que ceux que rechargerEvenements aurait construits (événements préparés,
+ *  champs et rubriques, jugements, traductions, index de la recherche), empreintes sémantiques reprises de l'instantané. */
+async function reprendreEtat(c: pg.PoolClient, et: EtatPrepare, jour: string) {
+  const s_ = E();
+  s_.modifDepuis = null;
+  const prep = et.prep as Donnees['prep'];
+  const brut = new Map<string, Brut>();
+  for (const x of prep) brut.set(x.e.id, { x });
+  // Empreintes : les mêmes que celles de l'instantané, rangées dans l'état.
+  await chargerEmpreintesEvenements(c, prep, { genere_le: et.genere_le, modele: et.modele, vecteurs: et.vecteurs, vecteurs_depuis: et.vecteurs_depuis } as Instantane);
+  const jugements = process.env.TRI_JUGEMENTS !== 'off' ? et.jugements : null;
+  s_.cacheEv = { le: Date.now(), jour, source: et.genere_le, prep, brut, jugements, etat: true };
+  traductionsCache = { prep, t: et.traductions };
+  if (et.index) indexFournis.set(prep, et.index);
+  etatInstance.agendaPret = true;
+}
+/** Pour collecte/etat-prepare.ts (build) : prépare l'agenda d'un jour exactement comme une instance neuve, à partir de
+ *  l'instantané, sans base (c ne doit pas servir) et sans reprendre un état déjà préparé. */
+export async function _preparerPourEtat(c: pg.PoolClient, jour: string) {
+  // Comme une instance neuve : rien de repris d'une préparation précédente (un autre jour).
+  const s_ = E();
+  s_.cacheEv = null; s_.modifDepuis = null; traductionsCache = null;
+  await rechargerEvenements(c, jour, false);
+  const d = { prep: s_.cacheEv!.prep, jugements: s_.cacheEv!.jugements } as Donnees;
+  return { prep: s_.cacheEv!.prep, jugements: s_.cacheEv!.jugements, traductions: traductionsConnues(d) };
 }
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
   const s_ = E();
   const maintenant = Date.now();
   if (!s_.cacheEv || s_.cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
-  else if (maintenant - s_.cacheEv.le > 600_000 && s_.cacheEv.source && instantane()?.genere_le === s_.cacheEv.source) {
+  else if (maintenant - s_.cacheEv.le > 600_000 && s_.cacheEv.source
+    && (s_.cacheEv.etat ? instantaneEncoreValable(s_.cacheEv.source) : instantane()?.genere_le === s_.cacheEv.source)) {
     // Instantané toujours valable : rien à relire (il ne change qu'avec un nouveau déploiement).
     s_.cacheEv.le = maintenant;
   } else if (maintenant - s_.cacheEv.le > 600_000 && !s_.rechargement) {
@@ -2379,4 +2428,4 @@ export function personnesDe(intervenants: string) {
   }
   return res;
 }
-
+
