@@ -112,7 +112,8 @@ function appelMax(contenu: string, lot: SortieJ[]): Promise<Reponse> {
       '--strict-mcp-config', '--no-session-persistence', '--setting-sources', 'project', '--system-prompt', CONSIGNE], { env, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', err = '';
     p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
-    const minuterie = setTimeout(() => p.kill(), 300_000);
+    // 15/12/2026 : sous Windows, tuer bash laisse claude.exe tenir les tuyaux et l'appel ne se ferme jamais : arbre entier.
+    const minuterie = setTimeout(() => { if (process.platform === 'win32' && p.pid) spawn('taskkill', ['/T', '/F', '/PID', String(p.pid)]); else p.kill(); }, 300_000);
     p.on('close', () => {
       clearTimeout(minuterie);
       try {

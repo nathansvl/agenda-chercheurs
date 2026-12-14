@@ -140,7 +140,8 @@ export function appelMax(modele: string, contenu: string, evs: Evenement[]): Pro
       '--strict-mcp-config', '--no-session-persistence', '--setting-sources', 'project', '--system-prompt', CONSIGNE], { env, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', err = '';
     p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
-    const minuterie = setTimeout(() => p.kill(), 300_000);
+    // 15/12/2026 : sous Windows, tuer bash laisse claude.exe tenir les tuyaux et l'appel ne se ferme jamais : arbre entier.
+    const minuterie = setTimeout(() => { if (process.platform === 'win32' && p.pid) spawn('taskkill', ['/T', '/F', '/PID', String(p.pid)]); else p.kill(); }, 300_000);
     p.on('close', () => {
       clearTimeout(minuterie);
       try {
@@ -158,6 +159,7 @@ const estPrincipal = process.argv[1] && path.resolve(process.argv[1]) === fileUR
 if (estPrincipal) {
   const opt = (n: string, d?: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
   const MAX = process.argv.includes('--max'), API = process.argv.includes('--api'), SIMULER = process.argv.includes('--simuler');
+  const SEULES_OEUVRES = process.argv.includes('--oeuvres');
   if (MAX === API) { console.error('usage : juger.ts --max|--api [options]'); process.exit(1); }
   const N = Number(opt('--n', String(N_CANDIDATS))), R = Number(opt('--regles', '150')), LOT = Number(opt('--lot', MAX ? '40' : '30'));
   const PARALLELES = Number(opt('--paralleles', MAX ? '4' : '2')), PLAFOND = Number(opt('--plafond', process.env.JUGER_PLAFOND_USD ?? '1'));
@@ -279,7 +281,8 @@ if (estPrincipal) {
     if (clesJugees?.has(cle)) continue;
     if (!s.vec) sansEmpreinte++;
     // Un domaine est plus large qu'un sujet : plus de candidats par le sens.
-    const ids0 = candidats(d, s, s.domaine ? Math.round(N * 1.6) : N, R).filter(id => !deja.has(cle + '\u0000' + id));
+    // --oeuvres (15/12/2026) : seulement les films, expositions et spectacles (première passe de la culture sur Max).
+    const ids0 = candidats(d, s, s.domaine ? Math.round(N * 1.6) : N, R).filter(id => !deja.has(cle + '\u0000' + id) && (!SEULES_OEUVRES || oeuvreDe.has(id)));
     // Une œuvre déjà jugée pour ce sujet : verdict recopié (sans appel) ; sinon un seul de ses événements part au juge.
     const ids: string[] = [], vues = new Set<string>();
     for (const id of ids0) {
