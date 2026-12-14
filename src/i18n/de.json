@@ -249,7 +249,7 @@
   "agenda.carte_sans_lieu_1": "1 Veranstaltung ohne bekannten Ort erscheint nicht auf der Karte.",
   "agenda.carte_en_ligne": "Reine Online-Veranstaltungen sind nicht auf der Karte.",
   "agenda.carte_legende": "",
-  "profil.couverture_courte": "Während der Testphase liest der Kalender vor allem die Geistes- und Sozialwissenschaften, in Lyon, Saint-Étienne, Grenoble, Clermont-Ferrand und Paris. Die genaue Liste der gelesenen Quellen ist öffentlich: Wenn deine Themen noch nichts finden, liegt es an der Abdeckung, nicht an dir.",
+  "profil.couverture_courte": "Der Kalender liest vor allem die Geistes- und Sozialwissenschaften. Die genaue Liste der gelesenen Quellen ist öffentlich: Wenn deine Themen noch nichts finden, liegt es an der Abdeckung, nicht an dir.",
   "agenda.ailleurs_vide_n": "Deine {n} Brücken haben bisher nichts gefunden.",
   "type.appel_revue": "Call for Articles (Zeitschrift)",
   "agenda.appel_limite_titre": "Frist: {date}",

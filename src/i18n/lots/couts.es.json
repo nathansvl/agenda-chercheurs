@@ -1,0 +1,6 @@
+{
+  "couts.mois_en_cours": "En {mois}, la herramienta ha costado {couts} hasta ahora (IA, alojamiento, dominio). Donaciones recibidas: {dons}.",
+  "couts.mois_complet": "En {mois} costó {couts}, con {dons} en donaciones recibidas.",
+  "couts.maj": "Actualizado cada día.",
+  "couts.sans_chiffres": "Cada mes, la herramienta paga la IA, el alojamiento y su dominio. Las cifras del mes no se han podido calcular hoy: volverán en el próximo cálculo diario."
+}

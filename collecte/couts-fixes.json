@@ -1,0 +1,8 @@
+{
+  "_note": "Abonnements fixes de l'outil, ajoutés chaque mois aux dépenses d'IA (app.depenses_ia) par collecte/couts-dons.mjs pour la rubrique « Les coûts et les dons » de la page Qui est derrière. Montants en dollars, tels que facturés ; un abonnement annuel compte pour un douzième chaque mois. Mis à jour le 14/12/2026.",
+  "abonnements": [
+    { "nom": "Vercel Pro (hébergement du site)", "usd_par_mois": 20 },
+    { "nom": "Domaine auxaguets.org", "usd_par_an": 10.99 },
+    { "nom": "Neon (base de données, offre gratuite)", "usd_par_mois": 0 }
+  ]
+}

@@ -10,11 +10,14 @@ import { envoyer } from '../src/lib/mail';
 import { rendreMailSemaine } from './gabarit-semaine';
 import { lienDesabo } from '../src/lib/desabo';
 import { espaceCourant } from '../src/lib/espace';
+import { lireCoutsDons } from '../collecte/couts-dons.mjs';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const essai = arg('--essai');
 const sansEnvoi = process.argv.includes('--sans-envoi');
 const SITE = process.env.SITE_URL ?? process.env.BETTER_AUTH_URL ?? 'https://auxaguets.org';
+// 14/12/2026 : coûts et dons du mois, lus une fois par passage (Blob, ou fichier local), jamais un appel Stripe par mail.
+const coutsDons = lireCoutsDons();
 
 const c = new pg.Client({ connectionString: `postgresql://role_envoi:${encodeURIComponent(process.env.ROLE_ENVOI_MDP!)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
@@ -75,7 +78,7 @@ for (const { id, email } of comptes) {
     const incomplet = profilIncomplet(profil);
     const fermeOuRempli = (await c.query('select encart_profil from profils where user_id = $1', [id]).catch(() => ({ rows: [] as any[] }))).rows[0]?.encart_profil;
     const mail = rendreMailSemaine({ langue: l, semaine, site: SITE, rendezVous: contenu.rendezVous, nouveaux: contenu.nouveaux, aPreparer: contenu.aPreparer,
-      lot: semaine, completer: incomplet && !fermeOuRempli });
+      lot: semaine, completer: incomplet && !fermeOuRempli, coutsDons: await coutsDons });
     if (!mail) continue;
     const { objet, texte, html } = mail;
 

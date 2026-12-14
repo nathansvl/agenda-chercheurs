@@ -31,6 +31,13 @@ jobs:
           DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
           DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
         run: node collecte/reveil-base.mjs
+      # 14/12/2026 : coûts et dons du mois pour la page Qui est derrière (collecte/couts-dons.mjs), une fois par jour, embarqués
+      # au build du redéploiement qui suit. Un échec ne bloque rien : la page dit alors la phrase sans chiffre.
+      - name: Coûts et dons du mois
+        continue-on-error: true
+        env:
+          STRIPE_LECTURE: ${{ secrets.STRIPE_AUX_AGUETS_LECTURE }}
+        run: node collecte/couts-dons.mjs --envoyer
       # 10/12/2026 : instantané du Var aussi, pour embarquer ce qui a été écrit en base hors de sa collecte (phrases rédigées sur Max).
       # LOG11 (14/12/2026) : un échec du Var ne bloque plus l'instantané des chercheurs ni le redéploiement du soir.
       - name: Instantané du Var
