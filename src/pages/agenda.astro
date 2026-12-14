@@ -308,6 +308,24 @@ const sectionLoin = coeur.length > 0 || nLoin > 0 || avecLoin;
 // de l'agenda sans explication (Daston à Munich, 40 000 px plus bas pour P3). Le lien porte ?e=<id> : un événement qui n'est
 // pas dans la liste affichée vient en tête, dans « Depuis ton mail » ; un événement passé le dit. focus.js le déplie.
 const cibleId = (Astro.url.searchParams.get('e') ?? '').slice(0, 200);
+// Page légère (14/12/2026, inscrit au profil très large : 133 fiches, 1 Mo de HTML décodé, que le service worker fait compter
+// en entier dans le poids transféré) : à l'arrivée sur l'agenda (navigation, sec-fetch-dest « document »), seules les
+// FICHES_PLEINES premières fiches visibles, dans l'ordre de la page, arrivent complètes ; les autres arrivent « en attente »
+// (Evenement.astro : mêmes attributs, date et titre), à leur place et dans le même ordre. public/suite-agenda.js recharge la
+// page en arrière-plan (fetch : sec-fetch-dest « empty », donc rendue complète, comme les navigations internes de avis.js)
+// dès qu'une fiche en attente approche de l'écran ou qu'un filtre est touché, et y reprend les fiches complètes.
+// Le compteur suit l'ordre du rendu : les expressions du gabarit sont évaluées dans l'ordre du document.
+// ?complet (lien sans JavaScript) ou PAGE_LEGERE=off (Vercel) rendent tout ; la fiche visée par un lien du mail (?e=) est
+// toujours complète, pour s'ouvrir dépliée.
+const FICHES_PLEINES = 15;
+const pageLegere = vue === 'liste' && !q && !avecEnregistres && !avecEcartes && process.env.PAGE_LEGERE !== 'off'
+  && Astro.request.headers.get('sec-fetch-dest') === 'document' && !Astro.url.searchParams.has('complet');
+let fichesPleines = 0;
+const attente = (e: Trie) => {
+  if (!pageLegere || e.id === cibleId) return false;
+  if (!horsSujet(e) && fichesPleines < FICHES_PLEINES) { fichesPleines++; return false; }
+  return true;
+};
 // Détail des fiches chargé au clic (03/12/2026, page de 1,1 Mo) : les fiches de l'agenda arrivent fermées, sans leurs volets
 // ni leurs menus de calendrier, que public/interactions.js va chercher dans /api/fiche/<id> (préchargés au survol). La fiche
 // visée par un lien du mail (?e=) arrive complète, pour s'ouvrir dépliée sans attendre.
@@ -847,7 +865,7 @@ lap('fin');
       {/* P9-01 et P8-01 (passes 8 et 9, 03/12/2026) : quatre des « événements centraux absents de l'agenda » (le séminaire de
           Strasbourg pour P7, Raphaëlle Branche pour P1, la soutenance de Besançon pour P10, celle de Pessac pour P5) avaient lieu
           le jour même et n'étaient plus atteignables : le tri les retire (P7-04), la recherche les montrait sans le dire. */}
-      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} trouve={e.trouve} tard={horsDAtteinte(e as Trie, ajd, hP * 60 + mP) ? (finiAujourdhui(e as Trie, ajd, hP * 60 + mP) ? 'fini' : 'tard') : undefined} />)}</ol>}
+      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} trouve={e.trouve} tard={horsDAtteinte(e as Trie, ajd, hP * 60 + mP) ? (finiAujourdhui(e as Trie, ajd, hP * 60 + mP) ? 'fini' : 'tard') : undefined} />)}</ol>}
     </section>
   )}
   {vue === 'liste' && !q && avecEnregistres && (
@@ -901,24 +919,26 @@ lap('fin');
         </section>
       )}
       {cibleAbsente && <p class="message" role="status">{t('p9.mail_passe')}</p>}
+      {/* Page légère : sans JavaScript, les fiches en attente ne se complètent pas ; ce lien rend la page entière. */}
+      {pageLegere && <noscript><p class="note"><a href={lienAgenda({ complet: '1' })}>{t('legere.tout_afficher')}</a></p></noscript>}
       {[...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu].length > 0 && (
         <h2 class="titre-bande" data-bande="coeur">{t('agenda.bande_coeur')}</h2>
       )}
       {choixCoeur.length > 0 && (
         <section class="mois section-choix" data-section-choix hidden={toutCache(choixCoeur)} aria-label={t('agenda.bande_coeur')}>
-          <ol class="frise">{choixCoeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+          <ol class="frise">{choixCoeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       )}
       {semaine.length > 0 && (
         <section class="mois section-semaine" data-section-semaine hidden={toutCache(semaine)}>
           <h2>{t('p5.semaine')}</h2>
-          <ol class="frise">{semaine.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+          <ol class="frise">{semaine.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       )}
       {profil.suivies.length > 0 && (
         <section class="mois" data-section-suivies hidden={toutCache(suivies) || (!suivies.length && !!sujetFiltre)}>
           <h2 class="avec-picto"><Fragment set:html={picto('personne')} />{t('agenda.suivies')}</h2>
-          {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
+          {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
         </section>
       )}
       {/* Tests à l'aveugle du 01/12/2026 (T3) : un sujet sans événement grisait la liste sans un mot (l'agenda vide de tous
@@ -933,24 +953,24 @@ lap('fin');
       {parMois(principaux).map(([k, liste]) => (
         <section class="mois" aria-label={nomMois(k)} hidden={toutCache(liste)}>
           <h2 class="titre-mois">{nomMois(k)}</h2>
-          <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+          <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       ))}
       <section class="mois" hidden={toutCache(ailleurs) || (!ailleurs.length && !!sujetFiltre)}>
         <h2>{t('agenda.ailleurs')}</h2>
-        {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
+        {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
       </section>
       {echeances.length > 0 && (
         <section class="mois" data-section-echeances hidden={toutCache(echeances)}>
           <h2 class="avec-picto"><Fragment set:html={picto('date_limite')} />{t('agenda.a_preparer')}</h2>
-          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+          <ol class="frise">{echeances.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       )}
       {sansLieu.length > 0 && (
         <section class="mois" hidden={toutCache(sansLieu)}>
           {/* Tests à l'aveugle du 01/12/2026 (T2) : « Lieu à préciser » au-dessus de fiches qui affichaient « Budapest ». */}
           <h2>{sansLieu.some(e => e.ville) ? t('agenda.sans_trajet') : t('agenda.sans_lieu')}</h2>
-          <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+          <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       )}
       {/* P9-04 (passe 9) : les prochains événements de son laboratoire, même hors de ses sujets. */}
@@ -958,7 +978,7 @@ lap('fin');
         <section class="mois section-labo" data-section-labo hidden={toutCache(laboL)} aria-labelledby="titre-labo">
           <h2 id="titre-labo">{t('p9.labo_titre')}</h2>
           <p class="intro-voisins">{t('p9.labo_intro')}</p>
-          <ol class="frise">{laboL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} />)}</ol>
+          <ol class="frise">{laboL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       )}
       {/* P9-07 et P8-05 (passes 8 et 9, 03/12/2026) : une seule section des lointains, toujours à la même place (entre « Au
@@ -969,7 +989,7 @@ lap('fin');
           <h2 id="titre-loin" class="titre-bande avec-picto" data-bande="loin"><Fragment set:html={picto('plus_loin')} />{t('reste.loin_titre', { h: dureeMax })}</h2>
           {coeur.length > 0 && <div data-loin-coeur hidden={toutCache(coeur)}>
             <p class="intro-voisins">{t('reste.loin_intro_coeur', { h: dureeMax })}</p>
-            <ol class="frise">{coeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} raisonCourte />)}</ol></div>}
+            <ol class="frise">{coeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} raisonCourte />)}</ol></div>}
           <p class="note commande-loin" data-maj="commande-loin" data-commande-loin>{avecLoin
             ? (nLoin > 0 ? <a href={lienAgenda({ loin: '0' })} data-nav-agenda data-vers-loin data-t-1={t('reste.loin_retirer_1', { h: dureeMax })} data-t-n={t('reste.loin_retirer_n', { h: dureeMax })}>{t(nLoin === 1 ? 'reste.loin_retirer_1' : 'reste.loin_retirer_n', { n: nLoin, h: dureeMax })}</a>
               : <><span>{t('reste.loin_aucun_filtre', { h: dureeMax })}</span> <a href={lienAgenda({ loin: '0' })} data-nav-agenda data-vers-loin>{t('reste.loin_retirer_0')}</a></>)
@@ -981,7 +1001,7 @@ lap('fin');
               const liste = loinListe.filter(e => e.cercle === cl).sort((a, b) => a.prochaine.localeCompare(b.prochaine));
               return liste.length > 0 && (<>
                 <h3 class="sous-cercle" hidden={toutCache(liste)}>{t('agenda.cercle.' + cl)}</h3>
-                <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} raisonCourte />)}</ol>
+                <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} raisonCourte />)}</ol>
               </>);
             })}</div>}
         </section>
@@ -1007,7 +1027,7 @@ lap('fin');
             <p class="intro-voisins">{t('agenda.voisins_intro')}</p>
             {groupes.map(g => (<>
               {(groupes.length > 1 || g.cle === 'autres') && g.cle !== 'choix' && <h3 class="sous-voisins" hidden={toutCache(g.liste)} data-t-autres={g.cle === 'autres' ? t('p7.autres_titre') : undefined}>{g.cle === 'autres' ? t('p7.autres_titre', { n: g.liste.filter(e => !horsSujet(e)).length }) : t('p4a.voisins_' + g.cle)}</h3>}
-              <ol class="frise" id={`liste-voisins-${g.cle}`}>{g.liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} rubriqueVoisins />)}</ol>
+              <ol class="frise" id={`liste-voisins-${g.cle}`}>{g.liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} rubriqueVoisins />)}</ol>
             </>))}
           </section>
         );
@@ -1022,6 +1042,7 @@ lap('fin');
   </div>
   <Question fonction={`agenda-${vue}`} libelle={t('fiche.question_agenda')} />
   <script is:inline src="/avis.js" defer></script>
+  {pageLegere && <script is:inline src="/suite-agenda.js" defer data-chargement={t('legere.chargement')}></script>}
   <script is:inline src="/lieu.js" defer></script>
   <script is:inline src="/colonne.js" defer></script>
   <script is:inline src="/interactions.js" defer data-langue={langue} data-annuler={t('lot.annuler')} data-plus-suivi={t('lot.plus_suivi')} data-de-nouveau-suivi={t('lot.de_nouveau_suivi')}

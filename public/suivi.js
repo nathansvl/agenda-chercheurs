@@ -128,7 +128,10 @@
   function mesurer() {
     var n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
     if (!n) return;
-    pousser('perf', page, { ttfb: Math.round(n.responseStart), dom: Math.round(n.domContentLoadedEventEnd), charge: Math.round(n.loadEventEnd || performance.now()), lcp: Math.round(lcp) || undefined, ko: Math.round((n.transferSize || 0) / 1024) || undefined, type: n.type });
+    pousser('perf', page, { ttfb: Math.round(n.responseStart), dom: Math.round(n.domContentLoadedEventEnd), charge: Math.round(n.loadEventEnd || performance.now()), lcp: Math.round(lcp) || undefined, ko: Math.round((n.transferSize || 0) / 1024) || undefined, type: n.type,
+      // 14/12/2026 : servie par le service worker (sw.js, préchargement de navigation), la page arrive décodée et transferSize
+      // compte le HTML entier, pas les octets compressés du réseau (mesuré : 1 029 Ko contre 64 Ko). sw=1 le signale.
+      sw: n.workerStart > 0 ? 1 : undefined });
   }
   addEventListener('load', function () { setTimeout(function () { mesurer(); plusTard(); }, 3000); });
 

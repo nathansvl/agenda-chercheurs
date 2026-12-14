@@ -458,3 +458,11 @@ body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: n
   .js #resultats[data-disposition="compacte"] .frise > .evt > .quand > .relatif.urgent { display: inline; }
 }
 
+
+/* Page légère (14/12/2026) : fiche « en attente » (au-delà des premières fiches de l'agenda), complétée par
+   public/suite-agenda.js avant d'arriver à l'écran. Même hauteur qu'une fiche fermée (mesurée : médiane 186 px à 1440,
+   209 px à 390), pour que la page ne saute pas quand elle se complète ; date et titre en gris, lisibles si on y arrive avant. */
+.evt.evt-attente { min-height: 184px; }
+.evt-attente .titre-attente { grid-column: 1 / -1; margin: 0; color: var(--gris); font: inherit; }
+.evt-attente .date-attente { font-weight: 600; margin-inline-end: .5em; }
+@media (max-width: 600px) { .evt.evt-attente { min-height: 208px; } }
