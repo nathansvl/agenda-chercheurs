@@ -29,8 +29,11 @@
   let neuves = new Set();
   let alerte = '';
   const cle = (c) => (c.code ? 'c:' + c.code : 't:' + norm(c.t));
-  const a = (code) => choix.some((c) => c.code === code);
-  const aTexte = (t) => choix.some((c) => !c.code && norm(c.t) === norm(t));
+  // C9 (passe 3, 14/12/2026) : un thème est « déjà choisi » aussi quand on l'a pris sous son nom par le champ (« vie marine »
+  // du lexique pour le thème Vie marine) : le mur ne le repropose plus comme s'il ne l'était pas.
+  const prisCode = (code) => choix.find((c) => c.code === code) || choix.find((c) => !c.code && norm(c.t) === norm(nom(code)));
+  const a = (code) => !!prisCode(code);
+  const aTexte = (t) => choix.some((c) => norm(c.t) === norm(t));
 
   function sauver() {
     if (mode !== 'accueil') return;
@@ -106,7 +109,8 @@
     // Portes : « Tout » et les 24 domaines.
     $('[data-mi-portes]').innerHTML = [['', 'Tout', ''], ...D.dom.map((c) => [c, nom(c).split(/[ ,]/)[0], emoji(c)])]
       .map(([c, t, e]) => `<button type="button" class="mi-porte" data-porte="${c}" aria-pressed="${(porte || '') === c}">${e ? `<span aria-hidden="true">${e}</span>` : ''}${esc(t)}</button>`).join('');
-    $('[data-mi-porte-dit]').textContent = porte ? `« ${nom(porte)} », c'est vaste : voici ce qu'on y trouve de précis. Un grand domaine ne compte pas dans les cinq.` : '';
+    // C9 : ouvrir une porte ne choisit rien ; la phrase le dit en clair, sur fond surligneur, juste au-dessus du mur.
+    $('[data-mi-porte-dit]').textContent = porte ? `« ${nom(porte)} » n'est pas ajouté : c'est un grand domaine, il ne compte pas. Touchez plus bas ce qui vous plaît dedans.` : '';
     // Vos choix
     $('[data-mi-choix]').innerHTML = choix.length ? `<p class="mi-choix-t">Vos choix</p><ul class="pastilles">${choix.map((c) => {
       const e = c.code ? emoji(c.code) : (c.codes && c.codes[0] ? emoji(c.codes[0]) : '');
@@ -137,15 +141,22 @@
     // Le refus du serveur (moins de cinq à l'envoi) n'a plus lieu d'être une fois les cinq atteints.
     if (!reste) $('[data-erreur-interets]')?.remove();
     rendreEnvoi();
+    if (refusOuvert) dessinerRefus();
     boite.dispatchEvent(new CustomEvent('mur-change', { bubbles: true, detail: { nombre: n, reste } }));
   }
 
   // ---------------------------------------------------------------- refus doux et champ
   const zr = $('[data-mi-refus]');
-  const refus = (dom, tape) => {
-    zr.innerHTML = `<div class="mi-refus" role="status"><p class="mi-refus-t">« ${esc(tape || nom(dom))} », c'est vaste. Qu'est-ce qui vous plaît dedans ?</p><p>Un grand domaine ne compte pas dans les cinq.</p><div class="mi-mur">${M.precisDe(dom, 8).map(prop).join('')}</div></div>`;
-    zr.scrollIntoView({ block: 'nearest' });
+  let refusOuvert = null;
+  const dessinerRefus = () => {
+    if (!refusOuvert) { zr.innerHTML = ''; return; }
+    const { dom, tape } = refusOuvert;
+    zr.innerHTML = `<div class="mi-refus" role="status"><p class="mi-refus-t">« ${esc(tape || nom(dom))} », c'est vaste. Qu'est-ce qui vous plaît dedans ?</p><p>Un grand domaine ne compte pas dans les cinq : touchez-en autant que vous voulez ci-dessous.</p><div class="mi-mur">${M.precisDe(dom, 10).map(prop).join('')}</div><p><button type="button" class="lien-var" data-refus-fermer>Fermer</button></p></div>`;
   };
+  const refus = (dom, tape) => { refusOuvert = { dom, tape }; dessinerRefus(); zr.scrollIntoView({ block: 'nearest' }); };
+  const fermerRefus = () => { refusOuvert = null; zr.innerHTML = ''; };
+  // Déjà choisi, tapé dans le champ : on le dit à l'écran (avant, toucher la ligne ne faisait rien, sans un mot).
+  const direDeja = (t) => { refusOuvert = null; zr.innerHTML = `<p class="mi-message" role="status">« ${esc(t)} » est déjà dans vos choix.</p>`; };
   const inp = $('[data-mi-saisie]');
   const ul = $('[data-mi-sugg]');
   ul.id = 'mi-sugg'; ul.setAttribute('role', 'listbox'); ul.hidden = true;
@@ -169,8 +180,9 @@
   };
   const marquer = (i) => { actif = i; [...ul.children].forEach((li, j) => li.setAttribute('aria-selected', String(j === i))); if (i >= 0) inp.setAttribute('aria-activedescendant', 'mi-sugg-' + i); };
   function prendre(x) {
-    fermer(); inp.value = ''; zr.innerHTML = '';
+    fermer(); inp.value = ''; fermerRefus();
     if (x.genre === 'theme' && x.niveau === 1) { refus(x.code, x.t); return; }
+    if (x.genre === 'theme' ? a(x.code) : aTexte(x.t)) { direDeja(x.t); return; }
     if (x.genre === 'theme') ajouter({ code: x.code, t: x.t });
     else if (x.genre === 'lexique') ajouter({ t: x.t, passion: true, codes: x.codes || [] });
     else ajouter({ t: x.t, passion: true, libre: true });
@@ -181,16 +193,21 @@
     clearTimeout(minuterie);
     const g = M.general(q);
     if (g) { fermer(); refus(g, q); return; }
-    zr.innerHTML = '';
+    fermerRefus();
     if (q.length < 2) { fermer(); return; }
     const n0 = ++demande;
     minuterie = setTimeout(async () => {
       try {
         const r = await (await fetch('/var/interets?q=' + encodeURIComponent(q))).json();
         if (n0 !== demande) return;
-        const l = r.propositions.slice(0, 8);
-        if (!l.some((x) => norm(x.t) === norm(q))) l.push(libre(q));
+        // C9 : ce qui est déjà choisi n'est plus proposé (« techno » proposait d'abord Électro et DJ, déjà pris) ; les grands
+        // domaines passent après les thèmes précis, puisqu'ils ne comptent pas.
+        const pris = (x) => (x.genre === 'theme' ? a(x.code) : aTexte(x.t));
+        const deja = r.propositions.filter(pris);
+        const l = r.propositions.filter((x) => !pris(x)).sort((x, y) => (x.niveau === 1) - (y.niveau === 1)).slice(0, 8);
+        if (!l.some((x) => norm(x.t) === norm(q)) && !aTexte(q)) l.push(libre(q));
         montrer(l);
+        if (deja.length && deja.some((x) => norm(x.t) === norm(q) || !l.length)) direDeja(deja[0].t);
       } catch (e) { if (n0 === demande) montrer([libre(q)]); }
     }, 120);
   });
@@ -210,14 +227,16 @@
   boite.addEventListener('click', (ev) => {
     const p = ev.target.closest('[data-porte]');
     if (p) { porte = p.dataset.porte || null; mur = M.murDe(porte); neuves = new Set(); rendre(); return; }
+    if (ev.target.closest('[data-refus-fermer]')) { fermerRefus(); return; }
     const x = ev.target.closest('[data-retirer]');
     if (x) { retirer(x.dataset.retirer); return; }
     const b = ev.target.closest('.mi-prop[data-code]');
     if (b) {
       const code = b.dataset.code;
       const dansRefus = !!b.closest('[data-mi-refus]');
-      if (a(code)) { retirer('c:' + code); return; }
-      if (dansRefus) { zr.innerHTML = ''; inp.value = ''; if (!mur.includes(code)) mur.unshift(code); }
+      if (a(code)) { retirer(cle(prisCode(code))); return; }
+      // C9 : le refus doux reste ouvert après un choix (Gérard devait retaper « patrimoine » pour chaque sous-thème).
+      if (dansRefus) { inp.value = ''; if (!mur.includes(code)) mur.unshift(code); }
       if (b.closest('.mi-pont-avec') && !mur.includes(code)) mur.splice(mur.length ? Math.max(0, ...[...neuves].map((n) => mur.indexOf(n))) + 1 : 0, 0, code);
       ajouter({ code, t: nom(code) });
       return;

@@ -64,7 +64,7 @@ if (Astro.request.method === 'POST') {
     departTape = String(f.get('depart_propose') ?? f.get('depart_texte') ?? '').trim();
       if (departTape) {
         const d = departDuTexte(departTape);
-        if (d) p = { ...p, depart: d, commune: d.code };
+        if (d) p = { ...p, depart: d, commune: d.code, maison: null };
         else { erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`; proches = departsProches(departTape); }
       }
       // Plusieurs moments de la semaine au choix (V1 cochait le week-end ET la semaine, V5 le week-end ET le mercredi).
@@ -75,7 +75,10 @@ if (Astro.request.method === 'POST') {
         // ici. Avant, « tout » était réduit à « rien » (7 jours ou les deux moments), et les réglages n'en montraient aucun.
         // Sept jours ou les deux moments valent « peu importe » pour le tri (src/lib/var-pertinence.ts).
         p.jours = [...new Set(j)].sort((a, b) => a - b);
-        p.moments = ['journee', 'soir'].filter(m => q.has(m));
+        // C6 (passe 3, 14/12/2026) : un créneau pour la semaine, un pour le week-end (« en soirée » coché parce qu'on travaille
+        // la journée ne doit pas écarter le trail du dimanche matin). Les anciennes valeurs (journee, soir) valent pour les deux.
+        p.moments = ['journee', 'soir'].filter(m => q.has('sem-' + m) || q.has(m));
+        p.momentsWe = ['journee', 'soir'].filter(m => q.has('we-' + m) || q.has(m));
       }
       const r = manque(p);
       if (r) { vue = p; erreurInterets = direManque(r); }
@@ -88,6 +91,7 @@ if (Astro.request.method === 'POST') {
 }
 const QUAND = [['we', 'Le week-end'], ['mer', 'Le mercredi'], ['semaine', 'En semaine']] as const;
 const MOMENTS = [['journee', 'En journée'], ['soir', 'En soirée']] as const;
+const PERIODES = [['sem', 'En semaine, plutôt'], ['we', 'Le week-end, plutôt']] as const;
 const total = 4;
 ---
 <CoqueVar titre="Aux aguets Var, bienvenue" classe="bv" page="bienvenue">
@@ -146,14 +150,16 @@ const total = 4;
       </fieldset>}
       {!completer && <fieldset class="bv-q" data-etape="3">
         <legend><span class="bv-pas"><Picto nom="calendrier" />Question 4 sur {total}</span><span class="bv-titre">Quand êtes-vous libres ?</span></legend>
-        <p class="bv-aide">Cochez tout ce qui vous va, ou rien. Le week-end reste en tête de l’agenda.</p>
+        <p class="bv-aide">Cochez tout ce qui vous va, ou rien. Le week-end reste en tête de l’agenda. Un seul moment coché : l’autre passe après.</p>
         <input type="hidden" name="quand-envoye" value="1" />
         <div class="bv-choix" role="group" aria-label="Jours">
           {QUAND.map(([v, t]) => <label class="bv-carte"><input type="checkbox" name="quand" value={v} /><span>{t}</span></label>)}
         </div>
-        <div class="bv-choix petits bv-moments" role="group" aria-label="Moment de la journée">
-          {MOMENTS.map(([v, t]) => <label class="bv-carte"><input type="checkbox" name="quand" value={v} /><span>{t}</span></label>)}
-        </div>
+        {PERIODES.map(([per, titre]) => <>
+          <p class="ci-label bv-moments-t" id={`bv-m-${per}`}>{titre}</p>
+          <div class="bv-choix petits bv-moments" role="group" aria-labelledby={`bv-m-${per}`}>
+            {MOMENTS.map(([v, t]) => <label class="bv-carte"><input type="checkbox" name="quand" value={`${per}-${v}`} /><span>{t}</span></label>)}
+          </div></>)}
         <div class="bv-bas">
           <button type="button" class="lien-var" data-retour>Retour</button>
           <button type="button" class="lien-var" data-passer>Passer cette question</button>
@@ -300,7 +306,8 @@ const total = 4;
     .bv-haut { display: flex; justify-content: space-between; align-items: center; gap: var(--e-4); padding-bottom: var(--e-3); border-bottom: 2px solid var(--encre); }
     .bv-passer-tout { display: grid; justify-items: end; text-align: right; }
     .bv-passer-dit { color: var(--gris); font-size: 1rem; }
-    .bv-moments { margin-top: var(--e-3); }
+    .bv-moments-t { margin-top: var(--e-5); }
+    .bv-moments { margin-top: var(--e-2); grid-template-columns: 1fr 1fr; }
     .bv-trajet-t { margin-top: var(--e-5); }
     .bv-choix.bv-trajets { grid-template-columns: repeat(4, 1fr); gap: var(--e-2); }
     .bv-trajets .bv-carte { min-height: 52px; padding: var(--e-2); justify-content: center; font-size: 1.125rem; }

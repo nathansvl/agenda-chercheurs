@@ -86,7 +86,7 @@ const choix = choixDuProfil({ interets, passions });
   .mi-porte { flex: none; display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; padding: 8px 14px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre); font: 600 1rem/1.2 var(--sans); cursor: pointer; }
   .mi-porte:hover { text-decoration: underline; text-underline-offset: 4px; }
   .mi-porte[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
-  .mi-porte-dit { margin-top: var(--e-3); color: var(--gris); }
+  .mi-porte-dit { margin-top: var(--e-3); padding: var(--e-3) var(--e-4); background: var(--surligneur); color: var(--sur-surligneur, var(--encre)); font-weight: 600; max-width: 40em; }
   .mi-porte-dit:empty { display: none; }
   .mi-champ { margin-top: var(--e-5); }
   .mi-champ .suggestions li { display: grid; gap: 2px; }

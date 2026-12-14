@@ -32,6 +32,8 @@
       });
       liste.hidden = !l.length; input.setAttribute('aria-expanded', String(!!l.length)); actif = -1;
     };
+    // Rouvre la liste avec d'autres propositions (sous-thèmes d'un grand domaine, C9) sans attendre une frappe.
+    const rouvrir = (l) => setTimeout(() => montrer(l), 0);
     const lancer = attendre(async () => {
       const q = input.value.trim();
       const n = ++demande;
@@ -52,7 +54,7 @@
       }
     });
     input.addEventListener('blur', () => setTimeout(fermer, 150));
-    return { fermer };
+    return { fermer, rouvrir };
   }
 
   // 1. Lieu de départ
@@ -60,9 +62,23 @@
     const input = boite.querySelector('input[type=text], input:not([type])');
     const liste = boite.querySelector('[data-suggestions]');
     const apres = boite.dataset.lieu === 'avance' ? boite.closest('form') : null;
+    // C8 (passe 3, 14/12/2026) : le champ gardait l'ancien texte et le nouveau s'écrivait au bout (« AyguadeAyguadeAyguade »).
+    // Au toucher, tout le texte est sélectionné (la frappe le remplace) ; une croix vide le champ d'un geste.
+    // Sélection immédiate (différée, elle tombait au milieu d'une frappe rapide) ; le relâché du clic qui a donné le focus
+    // ne doit pas la défaire.
+    let vientDuFocus = false;
+    input.addEventListener('focus', () => { if (input.value) input.select(); vientDuFocus = true; });
+    input.addEventListener('mouseup', (e) => { if (vientDuFocus) e.preventDefault(); vientDuFocus = false; });
+    input.addEventListener('keydown', () => { vientDuFocus = false; });
+    const vider = el('button', { type: 'button', class: 'champ-vider', 'aria-label': 'Effacer le lieu' }, '×');
+    const enveloppe = el('div', { class: 'champ-lieu-boite' });
+    input.replaceWith(enveloppe); enveloppe.append(input, vider);
+    const majVider = () => { vider.hidden = !input.value; };
+    vider.addEventListener('click', () => { input.value = ''; majVider(); input.focus(); input.dispatchEvent(new Event('input', { bubbles: true })); });
+    input.addEventListener('input', majVider); majVider();
     // Rien ne commence par le texte tapé : la route renvoie des noms proches, proposés en « Vouliez-vous dire … ? ».
     const choisir = (x) => {
-      input.value = x.libelle;
+      input.value = x.libelle; vider.hidden = !input.value;
       // Une proposition choisie efface le refus affiché par le serveur (« Nous ne trouvons pas… »).
       const err = boite.querySelector('[data-erreur-lieu]');
       if (err) { err.remove(); input.removeAttribute('aria-invalid'); input.setAttribute('aria-describedby', input.id + '-aide'); }
@@ -108,10 +124,37 @@
       li.append(b);
       return li;
     };
+    // Note visible sous le champ (C9 : « déjà choisi » n'était dit qu'aux lecteurs d'écran, un toucher semblait sans effet).
+    const noter = (t) => {
+      let note = boite.querySelector('[data-rien]');
+      if (!note) { note = el('p', { class: 'ci-rien', 'data-rien': '' }, ''); liste.after(note); }
+      note.textContent = t; note.hidden = !t;
+    };
+    // Déjà choisi : même code, même mot, ou même nom affiché (un thème pris par son nom).
+    const dejaNoms = () => new Set([...pastilles.querySelectorAll('.pastille span')].map((s) => s.textContent.trim().toLowerCase())
+      .concat([...document.querySelectorAll('input[type=checkbox][name=interets]:checked')].map((c) => c.closest('label')?.textContent.trim().toLowerCase() || '')));
+    const sansAccent = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    // « électro » est pris quand « Électro et DJ » l'est : même mot en tête du nom d'un thème déjà choisi.
+    const estPris = (x) => {
+      if (deja().has((x.genre === 'theme' ? 'interets:' + x.code : 'passions:' + x.t).toLowerCase())) return true;
+      const t = sansAccent(x.t);
+      return [...dejaNoms()].some((d) => { const n = sansAccent(d); return n === t || n.startsWith(t + ' '); });
+    };
+    let liste2 = null;
     const ajouter = (x) => {
       const nom = x.genre === 'theme' ? 'interets' : 'passions';
       const valeur = x.genre === 'theme' ? x.code : x.t;
-      if (deja().has(nom + ':' + valeur.toLowerCase())) { dire(x.t + ' est déjà dans vos centres d’intérêt.'); input.value = ''; return; }
+      if (estPris(x)) { noter('« ' + x.t + ' » est déjà dans vos centres d’intérêt.'); dire(x.t + ' est déjà dans vos centres d’intérêt.'); input.value = ''; return; }
+      // C9 : un grand domaine ne compte pas ; le choisir dans la liste ouvre ses thèmes précis au lieu de le cocher.
+      if (x.genre === 'theme' && x.niveau === 1 && !x.ouvrir) {
+        input.value = '';
+        noter('« ' + x.t + ' » est un grand domaine, il ne compte pas : choisissez ce qui vous plaît dedans.');
+        fetch('/var/interets?sous=' + encodeURIComponent(x.code)).then((r) => r.json()).then((r) => {
+          const l = r.propositions.filter((y) => !estPris(y));
+          if (liste2 && l.length) { input.focus(); liste2.rouvrir(l); }
+        }).catch(() => {});
+        return;
+      }
       // Un grand domaine coché plus haut : sa case se coche au lieu d'ajouter une pastille.
       const caseDomaine = x.genre === 'theme' && document.querySelector('input[type=checkbox][name=interets][value="' + CSS.escape(valeur) + '"]');
       if (caseDomaine) { caseDomaine.checked = true; caseDomaine.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -119,11 +162,7 @@
       input.value = '';
       // Rien à venir pour cet intérêt (rapports V2 et V4, 09/12/2026) : on le dit au lieu de laisser croire qu'il servira
       // tout de suite. La note reste visible sous le champ jusqu'au prochain ajout.
-      let note = boite.querySelector('[data-rien]');
-      if (!note) { note = el('p', { class: 'ci-rien', 'data-rien': '' }, ''); liste.after(note); }
-      const rien = x.n === 0;
-      note.textContent = !rien ? '' : '« ' + x.t + ' » : rien pour l’instant dans l’agenda, on vous le signalera dès qu’une sortie arrive.';
-      note.hidden = !rien;
+      noter(x.n === 0 ? '« ' + x.t + ' » : rien pour l’instant dans l’agenda, on vous le signalera dès qu’une sortie arrive.' : '');
       // Tests W1 à W7 (10/12/2026, P6) : la phrase « rien pour l'instant » se lisait deux fois (la note visible et la zone
       // annoncée aux lecteurs d'écran, toutes deux dans la page). La note visible suffit : l'annonce dit seulement l'ajout.
       dire(x.t + ' ajouté.');
@@ -137,18 +176,21 @@
       boite.dispatchEvent(new Event('change', { bubbles: true }));
     });
     const libre = (q) => ({ t: q, genre: 'texte' });
-    combo(input, liste, {
+    liste2 = combo(input, liste, {
       chercher: async (q) => {
         const r = await (await fetch('/var/interets?q=' + encodeURIComponent(q))).json();
-        const l = r.propositions.slice(0, 10);
-        if (!l.some((x) => x.t.toLowerCase() === q.toLowerCase())) l.push(libre(q));
+        // C9 : ce qui est déjà choisi n'est plus proposé ; les grands domaines viennent après les thèmes précis.
+        const l = r.propositions.filter((x) => !estPris(x)).sort((x, y) => (x.niveau === 1) - (y.niveau === 1)).slice(0, 10);
+        if (!l.some((x) => x.t.toLowerCase() === q.toLowerCase()) && !estPris({ genre: 'texte', t: q })) l.push(libre(q));
+        const pris = r.propositions.find((x) => estPris(x) && x.t.toLowerCase() === q.toLowerCase());
+        noter(pris ? '« ' + pris.t + ' » est déjà dans vos centres d’intérêt.' : '');
         return l;
       },
       texteLibre: libre,
       rendre: (li, x) => {
         if (x.genre === 'texte') { li.append(el('span', { class: 'sg-t' }, 'Ajouter « ' + x.t + ' »')); li.append(el('span', { class: 'sg-c' }, 'tel que vous l’avez écrit')); return; }
         li.append(el('span', { class: 'sg-t' }, (x.emoji ? x.emoji + ' ' : '') + x.t));
-        const c = [x.n ? x.n + (x.n > 1 ? ' sorties à venir' : ' sortie à venir') : '', x.chemin && x.chemin !== x.t ? x.chemin : ''].filter(Boolean).join(', ');
+        const c = [x.niveau === 1 ? 'grand domaine, voir ce qu’il contient' : '', x.n ? x.n + (x.n > 1 ? ' sorties à venir' : ' sortie à venir') : '', x.chemin && x.chemin !== x.t ? x.chemin : ''].filter(Boolean).join(', ');
         if (c) li.append(el('span', { class: 'sg-c' + (x.n ? ' sg-n' : '') }, c));
       },
       choisir: ajouter,

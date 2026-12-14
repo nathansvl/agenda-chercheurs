@@ -26,7 +26,7 @@ if (Astro.request.method === 'POST') {
   const d = departTape ? departDuTexte(departTape) : p.depart;
   if (!d) { erreur = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`; proches = departsProches(departTape); }
   else {
-    p = { ...depuisFormulaire(f, { ...p, fait: true }), depart: d, commune: d.code };
+    p = { ...depuisFormulaire(f, { ...p, fait: true }), depart: d, commune: d.code, maison: null };
     ecrireProfil(Astro.cookies, p, Astro.url.protocol === 'https:');
     // Mail du jeudi (09/12/2026) : le navigateur qui a confirmé l'abonnement garde un cookie signé ; ses réglages suivent.
     const abo = lireCookie(Astro.cookies.get(COOKIE_ABO)?.value);
@@ -70,11 +70,19 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
       <fieldset id="moments">
         <legend><Picto nom="heure" />Moment de la journée</legend>
         <input type="hidden" name="moments-envoyes" value="1" />
-        <div class="rg-boutons">
+        <input type="hidden" name="moments-we-envoyes" value="1" />
+        {/* C6 (passe 3, 14/12/2026) : un créneau pour la semaine, un pour le week-end. */}
+        <p class="rg-label rg-ages-t" id="rg-m-sem">En semaine</p>
+        <div class="rg-boutons" role="group" aria-labelledby="rg-m-sem">
           <label class="rg-bouton"><input type="checkbox" name="moments" value="journee" checked={p.moments.includes('journee')} /><span>En journée</span></label>
           <label class="rg-bouton"><input type="checkbox" name="moments" value="soir" checked={p.moments.includes('soir')} /><span>En soirée</span></label>
         </div>
-        <p class="rg-aide">Un seul coché : les sorties à l'autre moment passent après. Aucun coché : peu importe.</p>
+        <p class="rg-label rg-ages-t" id="rg-m-we">Le week-end</p>
+        <div class="rg-boutons" role="group" aria-labelledby="rg-m-we">
+          <label class="rg-bouton"><input type="checkbox" name="moments_we" value="journee" checked={p.momentsWe.includes('journee')} /><span>En journée</span></label>
+          <label class="rg-bouton"><input type="checkbox" name="moments_we" value="soir" checked={p.momentsWe.includes('soir')} /><span>En soirée</span></label>
+        </div>
+        <p class="rg-aide">Un seul coché : les sorties à l'autre moment passent après (en journée : aussi ce qui finit tard le soir). Aucun coché : peu importe.</p>
       </fieldset>
       <fieldset id="enfants">
         <legend><Picto nom="enfants" />Avec des enfants ?</legend>

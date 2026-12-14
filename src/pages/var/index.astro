@@ -24,7 +24,7 @@ import ChampLieu from '../../components/var/ChampLieu.astro';
 import BlocJour from '../../components/var/BlocJour.astro';
 import { nomJour, dateCourte, dateLongue, jourSemaine } from '../../lib/var-sorties';
 import { selectionVar, SEUIL_MAIGRE } from '../../lib/var-selection';
-import { lireProfil, aUnProfil, ecrireProfil, departDuTexte, departsProches } from '../../lib/var-profil';
+import { lireProfil, aUnProfil, ecrireProfil, departDuTexte, departsProches, libelleDepart } from '../../lib/var-profil';
 import { aDesInterets, PLAFOND_TRAJET } from '../../lib/var-pertinence';
 import { NOEUD } from '../../lib/var-themes';
 import { emojiInteret } from '../../lib/var-emojis';
@@ -47,7 +47,9 @@ if (Astro.request.method === 'POST') {
   const d = departTape ? departDuTexte(departTape) : null;
   if (!d) { erreurDepart = `Nous ne trouvons pas « ${departTape} ». Tapez quelques lettres et choisissez dans la liste, ou essayez le code postal.`; prochesDepart = departsProches(departTape); }
   else {
-    ecrireProfil(Astro.cookies, { ...p, depart: d, commune: d.code }, Astro.url.protocol === 'https:');
+    // C8 (passe 3, 14/12/2026) : partir d'ailleurs garde la commune habituelle (« maison »), pour y revenir d'un geste ;
+    // revenir chez soi l'efface (nettoyer retire une maison égale au départ).
+    ecrireProfil(Astro.cookies, { ...p, depart: d, commune: d.code, maison: p.maison ?? p.depart }, Astro.url.protocol === 'https:');
     return Astro.redirect('/');
   }
 }
@@ -73,6 +75,10 @@ const enCeMoment = sel.enCeMoment;
 const proches = [...samL, ...dimL].filter(s => s.trajet != null && s.trajet <= 30).length;
 const faible = proches < 20;
 const D = p.depart.genre === 'l' ? `${p.depart.nom} (${p.depart.commune})` : p.depart.nom;
+// C8 (passe 3, 14/12/2026) : parti d'ailleurs le temps d'une visite, on revient chez soi d'un seul toucher.
+const maison = p.maison ? { texte: libelleDepart(p.maison), nom: p.maison.nom } : null;
+// Sorties gardées sous la limite de route sans temps connu (ni coordonnées ni commune reconnue) : dites en bas de page.
+const inconnues = p.trajetMax < PLAFOND_TRAJET && [...samL, ...dimL].some(s => s.trajet == null);
 const trie = aDesInterets(p);
 // Pastilles de filtre : un intérêt par pastille (les passions aussi), plus Gratuit et, pour qui vient avec des enfants,
 // Pour les enfants. Un toucher filtre la page, un second retire le filtre.
@@ -129,12 +135,16 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       </div>
       <p class="ag-cherche-n" id="ag-q-aide" role="status" aria-live="polite" data-cherche-n>Un mot ou un début de mot : kite, orgue, Ollioules.</p>
     </div>
-    {faible && <p class="ag-couverture" role="note">Peu de sorties près {depuisNom(p.depart.nom)} ce week-end : nous couvrons surtout le littoral autour d'Hyères et de Toulon pour l'instant. Les plus proches de vous viennent d'abord, celles à plus d'une heure de route ensuite.</p>}
+    {maison && <form method="post" action="/var/" class="ag-retour"><input type="hidden" name="depart_texte" value={maison.texte} /><button class="lien-var" type="submit"><Picto nom="depart" />Revenir à {maison.nom}</button></form>}
+    {/* C12 (passe 3, 14/12/2026) : au téléphone, ce message et l'encart du mail occupaient tout le premier écran. Une phrase. */}
+    {faible && <p class="ag-couverture" role="note">Peu de sorties près {depuisNom(p.depart.nom)} : nous couvrons surtout le littoral, d'Hyères à Toulon.</p>}
     {completer && <aside class="ag-completer" data-completer>
       <p><strong>{nPrecis ? `Encore ${MIN_PRECIS - nPrecis} ${MIN_PRECIS - nPrecis > 1 ? 'intérêts précis' : 'intérêt précis'}` : 'Cinq intérêts précis'}</strong> et l'agenda se range autour de vos goûts, avec des sorties qui les relient.</p>
       <p class="ag-completer-a"><a class="bouton-var plein" href="/bienvenue?completer=1">Compléter mes intérêts</a><button type="button" class="lien-var" data-completer-plus-tard>Plus tard</button></p>
     </aside>}
-    {apresAccueil && !gererAbo && <InscriptionJeudi titre="C'est prêt. Recevoir ce programme chaque jeudi ?" id="ij-accueil" />}
+    {/* C12 : juste après l'accueil, une ligne qui mène à l'inscription, posée après le week-end (avant : un encadré qui
+        cachait la première sortie au téléphone). */}
+    {apresAccueil && !gererAbo && <p class="ag-pret">C'est prêt. <a class="lien-var" href="#ij-accueil-mail">Recevoir ce programme chaque jeudi</a></p>}
     <nav class="ag-onglets" aria-label="Quand">
       <Picto nom="calendrier" />
       <a href="#we" data-onglet="we" aria-current="true">Ce week-end</a>
@@ -150,7 +160,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     <div class="ag-we" id="we">
       {weJours.map(({ j, l }) => <BlocJour j={j} l={l} trie={trie} commune={p.depart} deuxJours={deuxJours} />)}
     </div>
-    {!apresAccueil && <InscriptionJeudi abonne={gererAbo} />}
+    {apresAccueil && !gererAbo ? <InscriptionJeudi titre="Recevoir ce programme chaque jeudi ?" id="ij-accueil" /> : <InscriptionJeudi abonne={gererAbo} />}
 
     <section class="ag-suivant" aria-labelledby="suivant-t" id="we-suivant">
       <h2 id="suivant-t" class="ag-titre">Le week-end suivant</h2>
@@ -203,9 +213,10 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       <div class="ag-p-groupe">
         <h3 class="ag-p-h"><Picto nom="depart" />Lieu de départ</h3>
         <form method="post" action="/var/" class="ag-depart-form">
-          <ChampLieu valeur={departTape} erreur={erreurDepart} proches={prochesDepart} id="depart-accueil" label={`Depuis ${D}. Partir d'ailleurs :`} aide="Une ville, un village ou un lieu-dit du Var. Le reste est gardé." />
+          <ChampLieu valeur={departTape} erreur={erreurDepart} proches={prochesDepart} id="depart-accueil" label={`Depuis ${D}. Partir d'ailleurs :`} aide={maison ? `Une ville, un village ou un lieu-dit du Var. Votre commune habituelle, ${maison.nom}, est gardée.` : "Une ville, un village ou un lieu-dit du Var. Votre commune habituelle est gardée."} />
           <button class="bouton-var" type="submit">Partir d'ici</button>
         </form>
+        {maison && <form method="post" action="/var/" class="ag-retour"><input type="hidden" name="depart_texte" value={maison.texte} /><button class="lien-var" type="submit"><Picto nom="depart" />Revenir à {maison.nom}</button></form>}
       </div>
       <div class="ag-p-groupe" role="group" aria-labelledby="ag-p-i">
         <h3 class="ag-p-h" id="ag-p-i"><Picto nom="sujet" />Vos intérêts</h3>
@@ -238,7 +249,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       <div class="ag-p-pied" hidden data-panneau-pied><button class="bouton-var plein" type="button" data-panneau-fermer><span data-p-texte>{samL.length + dimL.length === 1 ? 'Voir la sortie du week-end' : `Voir les ${samL.length + dimL.length} sorties du week-end`}</span></button></div>
     </section>
 
-    <p class="ag-ordre">{trie ? 'Dans chaque jour : ce qui vous plaît d’abord, puis le plus proche.' : 'Dans chaque jour : du plus proche au plus loin.'} {p.trajetMax < PLAFOND_TRAJET ? `Seulement les sorties à ${p.trajetMax} min de route au plus (réglable dans les réglages).` : `Les sorties à plus d'une heure de route (${PLAFOND_TRAJET} min) viennent après les autres.`}</p>
+    <p class="ag-ordre">{trie ? 'Dans chaque jour : ce qui vous plaît d’abord, puis le plus proche.' : 'Dans chaque jour : du plus proche au plus loin.'} {p.trajetMax < PLAFOND_TRAJET ? `Seulement les sorties à ${p.trajetMax} min de route au plus (réglable dans les réglages)${inconnues ? ', et celles dont le temps de route est inconnu, signalées' : ''}.` : `Les sorties à plus d'une heure de route (${PLAFOND_TRAJET} min) viennent après les autres.`}</p>
   </main>
 
   <script src="/var-choix.js" defer is:inline></script>
@@ -259,14 +270,34 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     // intérêt et le rangement par temps de route ne valent que pour la page.
     const etat = { seulEnfants: profilClient.seulEnfants, gratuit: profilClient.gratuit, interets: new Set(), proche: false, q: [], qTexte: '' };
     const ouverts = new WeakSet();
+    // C7 (passe 3 du Var, 14/12/2026) : un seul état fait foi pour Gratuit et Pour les enfants, le cookie aa_var. Le serveur
+    // l'écrit encodé deux fois (encodeURIComponent, puis Astro) : la page le lisait encodé une fois, ne le comprenait pas, et
+    // n'écrivait rien. Le bouton du panneau n'était donc jamais retenu, et le panneau et les réglages pouvaient dire deux
+    // choses différentes. Désormais : lecture qui décode jusqu'au JSON, écriture au même format que le serveur, et relecture
+    // quand la page revient du cache du navigateur (bouton Retour après les réglages).
+    const lireCookie = () => {
+      const m = /(?:^|; )aa_var=([^;]*)/.exec(document.cookie);
+      if (!m) return null;
+      let v = m[1];
+      for (let i = 0; i < 3 && v && v[0] !== '{'; i++) v = decodeURIComponent(v);
+      return JSON.parse(v);
+    };
     const garder = () => {
       try {
-        const m = /(?:^|; )aa_var=([^;]*)/.exec(document.cookie);
-        const p = m ? JSON.parse(decodeURIComponent(m[1])) : {};
+        const p = lireCookie() || {};
         Object.assign(p, { seulEnfants: etat.seulEnfants, gratuit: etat.gratuit, fait: true });
-        document.cookie = 'aa_var=' + encodeURIComponent(JSON.stringify(p)) + '; path=/; max-age=34560000; samesite=lax' + (location.protocol === 'https:' ? '; secure' : '');
+        document.cookie = 'aa_var=' + encodeURIComponent(encodeURIComponent(JSON.stringify(p))) + '; path=/; max-age=34560000; samesite=lax' + (location.protocol === 'https:' ? '; secure' : '');
       } catch (e) { /* le filtre marche quand même, il ne sera simplement pas retenu */ }
     };
+    const relire = () => {
+      try {
+        const p = lireCookie(); if (!p) return;
+        etat.gratuit = p.gratuit === true; etat.seulEnfants = p.enfants === true && p.seulEnfants === true;
+        document.querySelectorAll('[data-filtre]').forEach((b) => b.setAttribute('aria-pressed', String(!!etat[b.dataset.filtre])));
+        const note = document.querySelector('[data-note-gratuit]'); if (note) note.hidden = !etat.gratuit;
+      } catch (e) { /* on garde l'état rendu par le serveur */ }
+    };
+    relire();
     const simple = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const sousDe = (t, c) => t === c || t.startsWith(c + '.');
     // Intérêts touchés dans le panneau (P7 du Var, 10/12/2026) : ils ne cachent plus rien ; les sorties qui y répondent
@@ -337,12 +368,35 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
           : b.dataset.blocJour ? document.querySelector('[data-n-we="' + b.dataset.blocJour + '"]') : null;
         if (a) a.textContent = String(bonnes.length);
       });
+      titres();
       // Une rubrique dont tous les blocs sont vides pendant la recherche se cache avec son titre.
       document.querySelectorAll('.ag-suivant, .ag-continu').forEach((sec) => { sec.hidden = cherche && ![...sec.querySelectorAll('.bloc')].some((b) => !b.hidden); });
       const n = document.querySelector('[data-cherche-n]');
       if (n) n.textContent = !cherche ? 'Un mot ou un début de mot : kite, orgue, Ollioules.'
         : trouvees ? (trouvees > 1 ? trouvees + ' sorties' : 'Une sortie') + ' pour « ' + etat.qTexte + ' » dans les trois semaines à venir.'
         : 'Aucune sortie pour « ' + etat.qTexte + ' » dans les trois semaines à venir. Essayez un autre mot, ou retirez un filtre.';
+    }
+    // C2 (passe 3 du Var, 14/12/2026) : « Ce qui vous ressemble d'abord » coiffait un bingo et des tubas de Noël quand rien
+    // ne touchait le profil. Le titre de chaque jour suit désormais la première sortie visible : s'il y a des sorties pour
+    // vous, il les annonce et un filet « Puis le reste du jour » les sépare des autres ; sinon il le dit franchement.
+    // Avec un intérêt touché dans le panneau, même règle pour ce choix ; au plus près, rien n'est promis.
+    function titres() {
+      document.querySelectorAll('.bloc').forEach((b) => {
+        const o = b.querySelector('[data-ordre]');
+        const vis = [...b.querySelectorAll('.sortie')].filter((c) => !c.hidden);
+        vis.forEach((c) => c.removeAttribute('data-reste'));
+        b.querySelectorAll('.sortie[data-reste]').forEach((c) => c.removeAttribute('data-reste'));
+        if (!o) return;
+        const choix = etat.interets.size > 0;
+        const bon = (c) => choix ? niveauInteret(c) === 0 : c.dataset.classe === 'pour';
+        if (etat.proche) { o.textContent = 'Les plus proches d\'abord'; return; }
+        if (etat.q.length) { o.textContent = ''; return; }
+        const i = vis.findIndex((c) => !bon(c));
+        if (vis.length && bon(vis[0])) {
+          o.textContent = choix ? 'Ce qui touche vos choix d\'abord' : 'Ce qui vous ressemble d\'abord';
+          if (i > 0) vis[i].setAttribute('data-reste', '');
+        } else o.textContent = vis.length ? (choix ? 'Rien pour ce choix ce jour-là. Voici le reste.' : 'Peu de choses pour vos goûts ce jour-là. Voici le reste.') : '';
+      });
     }
     // Ligne de contexte (« Depuis Hyères, pour vous, gratuit ») et bouton « Voir les N sorties » du panneau, à jour.
     const aDesInterets = !!document.querySelector('[data-tri]');
@@ -351,7 +405,6 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       const suite = (noms.length ? ', ' + noms.join(', ') : '') + (aDesInterets && !etat.proche && !noms.length ? ', pour vous' : '')
         + (etat.proche || !aDesInterets ? ', au plus près' : '') + (etat.gratuit ? ', gratuit' : '') + (etat.seulEnfants ? ', avec enfants' : '');
       const c = document.querySelector('[data-ctx-suite]'); if (c) c.textContent = suite;
-      document.querySelectorAll('[data-ordre]').forEach((o) => { o.textContent = etat.proche ? 'Les plus proches d\'abord' : 'Ce qui vous ressemble d\'abord'; });
       const n = [...document.querySelectorAll('#we .sortie')].filter(passe).length;
       const v = document.querySelector('[data-p-texte]');
       if (v) v.textContent = n === 0 ? 'Aucune sortie ce week-end avec ces filtres' : n === 1 ? 'Voir la sortie du week-end' : 'Voir les ' + n + ' sorties du week-end';
@@ -455,6 +508,10 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       });
       if (effacer) effacer.addEventListener('click', () => { champ.value = ''; chercher(); champ.focus(); });
     }
+    // Retour du cache du navigateur (C7) : le profil a pu changer dans les réglages entre-temps.
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { relire(); appliquer(); compter(); } });
+    // C8 : choisir une commune dans la liste du panneau suffit (avant, il fallait encore « Partir d'ici »).
+    document.querySelector('.ag-depart-form')?.addEventListener('lieu-choisi', (e) => { e.currentTarget.requestSubmit ? e.currentTarget.requestSubmit() : e.currentTarget.submit(); });
     appliquer(); compter();
   </script>
   <style is:global>
@@ -483,6 +540,12 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     .ag-ctx svg.ico { flex: none; width: 20px; height: 20px; color: var(--encre); }
     .ag-ctx:hover .ag-ctx-t { text-decoration: underline; text-underline-offset: 4px; }
     .ag-couverture { font-weight: 600; max-width: 46em; }
+    .ag-pret { font-weight: 600; }
+    .ag-retour .lien-var { display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; }
+    .ag-retour svg.ico { flex: none; }
+    /* C2 : filet entre les sorties pour vous et le reste du jour. */
+    .sortie[data-reste]::before { content: "Puis le reste du jour"; display: block; margin: var(--e-4) 0 0; padding: var(--e-3) 0 var(--e-2);
+      border-top: 2px solid var(--encre); color: var(--gris); font-weight: 600; font-size: 1rem; }
     .ag-completer { margin-top: var(--e-4); padding: var(--e-4); background: var(--surligneur); color: var(--sur-surligneur, var(--encre)); max-width: 46em; }
     .ag-completer-a { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-5); margin-top: var(--e-3); }
     .ag-emoji { margin-right: var(--e-2); }
