@@ -23,7 +23,7 @@ import { jetonAgenda } from '../lib/agenda-ics';
 import { disciplinesDe } from '../lib/ponts';
 import { proposer } from '../lib/proposition';
 // P7-06 (02/12/2026) : recherche par mots entiers, racines et traductions (l'ancienne reste pour la présélection d'Opus).
-import { rechercher, suggererRecherche, prechaufferRecherche, type TrieRecherche } from '../lib/recherche';
+import { rechercher, suggererRecherche, prechaufferRecherche, pistesMots, type TrieRecherche } from '../lib/recherche';
 import { waitUntil } from '@vercel/functions';
 import { estNomPersonne } from '../lib/nom-personne';
 import { cleVilleEvt } from '../lib/villes';
@@ -176,6 +176,8 @@ if (q) (Astro.locals as any).suiviInfo.resultats = trouves.length;
 lap('recherche');
 // P7-06 : à 0 résultat, le mot connu le plus proche par l'orthographe, s'il donne des résultats.
 const suggestion = q && trouves.length === 0 ? suggererRecherche(donnees, profil, q, optsRecherche) : null;
+// D7 (tests C1) : à 0 résultat, les mots pris un par un, et le sujet du même nom s'il en est un (sa pastille en annonce).
+const pistes = q && trouves.length === 0 && !suggestion ? pistesMots(donnees, profil, q, optsRecherche) : [];
 // Sans recherche, l'index de la recherche se prépare après l'envoi de la page s'il manque (agenda rechargé). 08/12/2026 :
 // vraiment après, par le middleware (locals.apresEnvoi) ; le minuteur seul le faisait tourner pendant la page (2,9 s à froid).
 if (!q) {
@@ -196,6 +198,7 @@ const interets = [
   ...[...new Map((donnees?.ponts ?? []).map(p => [normaliser(p.equivalent), p.equivalent])).values()].map(libelle => ({ genre: 'pont' as const, libelle })),
 ];
 const sujetFiltre = interets.find(i => normaliser(i.libelle) === sujetParam) ?? null;
+const sujetDeRecherche = q ? interets.find(i => i.genre !== 'personne' && normaliser(i.libelle) === normaliser(q)) ?? null : null;
 // P4-05 : même test que les réglages et l'accueil (toucheInteret, src/lib/tri.ts).
 const touche = toucheInteret;
 const evenements = sujetFiltre ? parType.filter(touche(sujetFiltre)) : parType;
@@ -856,6 +859,12 @@ lap('fin');
       <h2 class="avec-picto"><Fragment set:html={picto('chercher')} />{t('agenda2.resultats', { q })}</h2>
       <p class="note">{trouvesVus === 0 ? t('agenda2.resultats_0') : trouvesVus === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouvesVus })} <a href={lienAgenda({ q: null })}>{t('agenda2.effacer_recherche')}</a></p>
       {/* P7-06 : à 0 résultat, une piste (le mot connu le plus proche) et l'ajout aux sujets, en une phrase. */}
+      {trouves.length === 0 && sujetDeRecherche && (
+        <p class="piste-zero">{t('recherche.voir_sujet')} <a href={lienAgenda({ q: null, sujet: sujetDeRecherche.libelle })} data-nav-agenda>{sujetDeRecherche.libelle}</a></p>
+      )}
+      {trouves.length === 0 && pistes.length > 0 && (
+        <p class="piste-zero">{t('recherche.mots_separes')} {pistes.map((x, i) => <>{i > 0 && ', '}<a href={lienAgenda({ q: x.mot })} data-nav-agenda>{x.mot}</a> ({x.n})</>)}</p>
+      )}
       {trouves.length === 0 && (suggestion || propAjout?.genre === 'sujet') && (
         <p class="piste-zero">
           {suggestion && <>{t('p7r.essaie')} <a href={lienAgenda({ q: suggestion })} data-nav-agenda>{suggestion}</a>{propAjout?.genre === 'sujet' ? ' ' : ''}</>}
@@ -973,20 +982,14 @@ lap('fin');
           <ol class="frise">{sansLieu.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       )}
-      {/* P9-04 (passe 9) : les prochains événements de son laboratoire, même hors de ses sujets. */}
-      {laboL.length > 0 && (
-        <section class="mois section-labo" data-section-labo hidden={toutCache(laboL)} aria-labelledby="titre-labo">
-          <h2 id="titre-labo">{t('p9.labo_titre')}</h2>
-          <p class="intro-voisins">{t('p9.labo_intro')}</p>
-          <ol class="frise">{laboL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
-        </section>
-      )}
       {/* P9-07 et P8-05 (passes 8 et 9, 03/12/2026) : une seule section des lointains, toujours à la même place (entre « Au
           cœur » et « À côté »), et une seule commande, sous ses fiches au cœur. D'office elle montre les lointains au cœur des sujets (et les
           personnes suivies) ; la commande y ajoute, sur place, les autres, avec leur nombre exact (nLoin), et les retire. */}
       {sectionLoin && (
-        <section class="mois section-loin" id="lointains" data-section-loin aria-labelledby="titre-loin" data-annonce={t('reste.loin_ajoutes', { h: dureeMax })}>
-          <h2 id="titre-loin" class="titre-bande avec-picto" data-bande="loin"><Fragment set:html={picto('plus_loin')} />{t('reste.loin_titre', { h: dureeMax })}</h2>
+        <section class="mois section-loin" id="lointains" data-section-loin aria-labelledby="titre-loin" data-annonce={t('reste.loin_ajoutes', { h: dureeMax, n: nLoin })}>
+          {/* D17 (tests C1, 14/12/2026) : un grand titre « À plus de 5 h de trajet » sans aucune fiche dessous, en haut d'une liste
+              presque vide, faisait croire que l'agenda était vide. Le titre ne vient qu'avec des fiches ; sinon la commande seule. */}
+          <h2 id="titre-loin" class="titre-bande avec-picto" data-bande="loin" hidden={!(coeur.length > 0 && !toutCache(coeur)) && !(avecLoin && nLoin > 0)}><Fragment set:html={picto('plus_loin')} />{t('reste.loin_titre', { h: dureeMax })}</h2>
           {coeur.length > 0 && <div data-loin-coeur hidden={toutCache(coeur)}>
             <p class="intro-voisins">{t('reste.loin_intro_coeur', { h: dureeMax })}</p>
             <ol class="frise">{coeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} raisonCourte />)}</ol></div>}
@@ -1032,6 +1035,14 @@ lap('fin');
           </section>
         );
       })()}
+      {/* P9-04 (passe 9) : les prochains événements de son laboratoire, même hors de ses sujets ; D6 (tests C1) : après « À côté ». */}
+      {laboL.length > 0 && (
+        <section class="mois section-labo" data-section-labo hidden={toutCache(laboL)} aria-labelledby="titre-labo">
+          <h2 id="titre-labo">{t('p9.labo_titre')}</h2>
+          <p class="intro-voisins">{t('p9.labo_intro')}</p>
+          <ol class="frise">{laboL.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
+        </section>
+      )}
     </>
   )}
 

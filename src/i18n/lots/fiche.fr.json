@@ -24,6 +24,7 @@
   "fiche.avis_aide_lien": "l'ajouter à mon calendrier",
   "fiche.plus_loin_1": "1 autre événement pour toi à plus de {h} de trajet",
   "fiche.plus_loin_n": "{n} autres événements pour toi à plus de {h} de trajet",
+  "fiche.plus_loin_n_un": "{n} autre événement pour toi à plus de {h} de trajet",
   "fiche.question_agenda": "Une question sur l'agenda en général ?",
   "fiche.cal_titre": "Ton agenda dans ton calendrier",
   "fiche.cal_bouton": "Ajouter à mon calendrier",

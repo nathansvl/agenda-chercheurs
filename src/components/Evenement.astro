@@ -59,6 +59,10 @@ const pont = e.raisons.find(r => r.genre === 'pont');
 const ecarte = e.avis === 'pas_pour_moi';
 // R14 (30/11/2026) : le lien de la source n'est cliquable que s'il est en http(s) ; sinon le titre reste du texte.
 const lien = lienHttp(e.lien);
+// D12 (tests C1, 14/12/2026) : « Page de l'événement » ouvrait parfois directement une salle BigBlueButton, Zoom ou Teams.
+// Le bouton dit alors ce qu'il ouvre.
+const lienVisio = !!lien && /(bigbluebutton|\/b\/[a-z0-9]{3}-[a-z0-9]{3}-|zoom\.us\/(j|my|w)\/|meet\.google\.com\/|teams\.(microsoft|live)\.com\/(l\/meetup-join|meet)|webex\.com\/(meet|join|.*\/j\.php)|meet\.jit\.si\/|visio\.|rendez-vous\.renater\.fr\/)/i.test(lien);
+const texteLien = t(lienVisio ? 'agenda.source_visio' : 'agenda.source');
 // Actions d'une fiche (30/11/2026, retour de Nathan : « J'y vais » n'apporte rien) : un signet pour enregistrer, comme sur
 // Instagram, l'ajout à son propre agenda, et l'œil fermé pour masquer. Un ancien « J'y vais » compte comme enregistré.
 const enregistre = e.avis === 'interesse' || e.avis === 'jyvais';
@@ -83,7 +87,10 @@ const horsParis = !!fuseau && fuseau !== 'Europe/Paris' && decalage(fuseau) !== 
 // P4-21 (passe 4, 02/12/2026) : le lieu d'un séminaire de la MSH (Lyon 7e) finissait par « Saint-Étienne » : la ville n'est
 // ajoutée que si le lieu n'en donne aucune (ni code postal, ni la ville elle-même), jamais par défaut.
 const lieuCal = e.en_ligne ? '' : lieuAgenda(e.lieu, e.ville);
-const detailsCal = [e.intervenants, lien].filter(Boolean).join(String.fromCharCode(10, 10));
+// D12 (tests C1, 14/12/2026) : la fin posée à « début plus une heure » faute d'heure de fin passait pour une vraie durée ;
+// l'événement ajouté à l'agenda le dit.
+const finInconnue = horaire && !(/^\d{2}:\d{2}$/.test(hh(e.heure_fin)) && hh(e.heure_fin) > hh(e.heure_debut));
+const detailsCal = [finInconnue ? t('fiche.fin_inconnue') : '', e.intervenants, lien].filter(Boolean).join(String.fromCharCode(10, 10));
 const compact = (d: string) => d.replace(/-/g, '');
 // P4-21 : sans heure de fin, Google créait un événement de 09:30 à 09:30 ; la fin vaut alors le début plus une heure.
 const finH = horaire ? finParDefaut(finCal, hh(e.heure_debut), hh(e.heure_fin), debutCal) : null;
@@ -210,12 +217,19 @@ const extrait = (texte: string, terme: string) => {
   while (b < texte.length && !/\s/.test(texte[b])) b++;
   return (a > 0 ? '… ' : '') + texte.slice(a, b).trim() + (b < texte.length ? ' …' : '');
 };
+// D5 (tests C1, 14/12/2026) : une raison du jugement qui finit par ce que l'événement n'est pas (« …, sans volet
+// sociolinguistique », « … mais pas de gentrification ») justifiait la fiche par une absence. On garde la partie positive ;
+// si elle est trop courte pour dire quelque chose, la raison n'est pas affichée.
+const sansNegation = (x: string) => {
+  const c = x.replace(/\s*[,;:–-]\s*(sans|mais|hors|pas|non|ni|plutôt que|plutot que|without|but|not|rather than|no)\b.*$/i, '').replace(/\s+(sans|without)\s+\S.*$/i, '').trim();
+  return c.length >= 20 ? c : '';
+};
 const ouTrouve = (r: typeof raisonsMot[number]) => {
-  // Tri par le sens : aucun mot commun, l'empreinte du sujet et celle de l'événement sont proches.
-  if (r.ou === 'sens') return t('agenda.trouve.sens');
+  // Tri par le sens : aucun mot commun, l'empreinte du sujet et celle de l'événement sont proches. D5 : le sujet est nommé.
+  if (r.ou === 'sens') return t('agenda.trouve.sens', { sujet: r.libelle });
   // Jugement de pertinence mis en commun (036) : sa raison courte, à la place de « trouvé dans… » (anglais hors français).
   if (r.ou === 'juge') {
-    const raison = (langue === 'fr' ? r.juge : r.juge_en || r.juge) ?? '';
+    const raison = sansNegation((langue === 'fr' ? r.juge : r.juge_en || r.juge) ?? '');
     if (!raison) return '';
     return r.voisin ? t('agenda.trouve.voisin', { raison }) : raison;
   }
@@ -227,8 +241,8 @@ const ouTrouve = (r: typeof raisonsMot[number]) => {
 // humains-animaux »), sinon l'endroit où le sujet a été trouvé ; sans le préfixe « Sujet voisin », que le titre de la
 // rubrique dit déjà.
 const raisonVoisin = rubriqueVoisins || raisonCourte ? (() => {
-  const j = raisonsMot.find(r => r.ou === 'juge' && (langue === 'fr' ? r.juge : r.juge_en || r.juge));
-  if (j) return (langue === 'fr' ? j.juge : j.juge_en || j.juge) ?? '';
+  const j = raisonsMot.find(r => r.ou === 'juge' && sansNegation((langue === 'fr' ? r.juge : r.juge_en || r.juge) ?? ''));
+  if (j) return sansNegation((langue === 'fr' ? j.juge : j.juge_en || j.juge) ?? '');
   for (const r of raisonsMot) { const x = ouTrouve(r); if (x) return x; }
   return '';
 })() : '';
@@ -365,7 +379,8 @@ const attrsLi = {
     </div>
     {/* Classement par Opus (02/12/2026) : sa ligne « pourquoi pour toi », écrite à partir du titre, des intervenants et de
         la description seulement (contrôlé dans l'essai A1 : 26 raisons fondées sur 30). Elle remplace la raison courte. */}
-    {e.choix?.pourquoi ? <p class="pourquoi-toi"><b>{t('fiche.pourquoi_toi')}</b> {e.choix.pourquoi}</p> : raisonVoisin && <p class="raison-voisin">{raisonVoisin}</p>}
+    {/* D5 (tests C1) : la raison déjà dite dans la ligne sous le titre n'est pas répétée dans la fiche dépliée. */}
+    {e.choix?.pourquoi ? !ligneDit.includes(e.choix.pourquoi.trim()) && <p class="pourquoi-toi"><b>{t('fiche.pourquoi_toi')}</b> {e.choix.pourquoi}</p> : raisonVoisin && !ligneDit.includes(raisonVoisin) && <p class="raison-voisin">{raisonVoisin}</p>}
     <div class="volet" id={vid('lieu')}>{!leger && <>
     <ul class="meta" role="list">
       {heure && <li class="heure-m">{heure}</li>}
@@ -458,13 +473,13 @@ const attrsLi = {
     </form>
     <div class="volet" id={vid('liens')}>{!leger && <>
     <p class="liens-evt">
-      {lien && <a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<Fragment set:html={picto('externe', 'externe')} /></a>}
+      {lien && <a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{texteLien}<Fragment set:html={picto('externe', 'externe')} /></a>}
       <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
         data-lieu={lieu} data-lien={lien} data-copie={t('fiche.partage_copie')}><Fragment set:html={picto('partager')} />{t('fiche.partager')}</button>
     </p>
     </>}</div>
     {/* Sans JavaScript, le détail ne se charge pas : le lien vers la page de l'événement reste dans la fiche fermée. */}
-    {leger && lien && <noscript><p class="liens-evt"><a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{t('agenda.source')}<Fragment set:html={picto('externe', 'externe')} /></a></p></noscript>}
+    {leger && lien && <noscript><p class="liens-evt"><a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{texteLien}<Fragment set:html={picto('externe', 'externe')} /></a></p></noscript>}
   </div>
 </li>
 )}

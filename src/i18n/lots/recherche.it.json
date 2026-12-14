@@ -3,5 +3,7 @@
   "recherche.suivre": "Segui {nom}",
   "recherche.sujet_ajoute": "«{terme}» è stato aggiunto ai tuoi temi.",
   "recherche.personne_suivie": "Segui {nom}. I suoi interventi compaiono per primi nella tua agenda.",
-  "recherche.en_cours": "Ricerca in corso…"
+  "recherche.en_cours": "Ricerca in corso…",
+  "recherche.voir_sujet": "È uno dei tuoi temi:",
+  "recherche.mots_separes": "Parola per parola:"
 }

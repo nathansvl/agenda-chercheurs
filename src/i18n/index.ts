@@ -49,7 +49,10 @@ export function typoFrHtml(html: string) {
 
 export function traduire(l: Langue) {
   return (cle: string, vars: Record<string, string | number> = {}) => {
-    let s = dicos[l]?.[cle] ?? dicos.fr[cle] ?? cle;
+    // D21 (tests C1, 14/12/2026) : « Ton agenda est prêt : 1 événements pour toi ». Avec n = 1, la forme au singulier
+    // (clé suivie de « _un ») est prise quand elle existe.
+    const un = vars.n === 1 || vars.n === '1' ? (dicos[l]?.[cle + '_un'] ?? (dicos[l]?.[cle] ? undefined : dicos.fr[cle + '_un'])) : undefined;
+    let s = un ?? dicos[l]?.[cle] ?? dicos.fr[cle] ?? cle;
     if (l === 'fr') s = typoFr(s);
     for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
     return s;

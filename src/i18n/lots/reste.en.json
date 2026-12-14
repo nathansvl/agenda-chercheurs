@@ -2,7 +2,7 @@
  "reste.loin_aller": "See also events more than {h} from home",
  "reste.loin_titre": "More than {h} away",
  "reste.loin_intro_coeur": "Beyond your usual travel time, but at the heart of your topics: always shown.",
- "reste.loin_ajoutes": "The other events more than {h} away are shown below the button.",
+ "reste.loin_ajoutes": "{n} more, over {h} away, just below.",
  "reste.loin_autres_titre": "Other distant events",
  "reste.loin_ajouter_1": "Also show the other event more than {h} away",
  "reste.loin_ajouter_n": "Also show the {n} other events more than {h} away",

@@ -24,6 +24,7 @@
   "fiche.avis_aide_lien": "aggiungerlo al mio calendario",
   "fiche.plus_loin_1": "1 altro evento per te, a più di {h} di viaggio",
   "fiche.plus_loin_n": "{n} altri eventi per te, a più di {h} di viaggio",
+  "fiche.plus_loin_n_un": "{n} altro evento per te, a più di {h} di viaggio",
   "fiche.question_agenda": "Una domanda sull'agenda in generale?",
   "fiche.cal_titre": "La tua agenda nel tuo calendario",
   "fiche.cal_bouton": "Aggiungi al mio calendario",

@@ -2,7 +2,7 @@
  "reste.loin_aller": "Ver también los eventos a más de {h} de tu casa",
  "reste.loin_titre": "A más de {h} de trayecto",
  "reste.loin_intro_coeur": "Más allá de tu trayecto habitual, pero en el centro de tus temas: siempre se muestran.",
- "reste.loin_ajoutes": "Los demás eventos a más de {h} se muestran bajo el botón.",
+ "reste.loin_ajoutes": "{n} más, a más de {h}, justo debajo.",
  "reste.loin_autres_titre": "Los demás eventos lejanos",
  "reste.loin_ajouter_1": "Mostrar también el otro evento a más de {h}",
  "reste.loin_ajouter_n": "Mostrar también los {n} otros eventos a más de {h}",

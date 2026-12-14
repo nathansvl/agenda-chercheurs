@@ -196,6 +196,8 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
           <select id="jour_mail" name="jour_mail">
             {[1, 2, 3, 4, 5, 6, 7].map(j => <option value={j} selected={(p?.jour_mail ?? 1) === j}>{new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, j)))}</option>)}
           </select>
+          {/* D13 (tests C1, 14/12/2026) : l'aperçu du mail, tel qu'il partirait aujourd'hui (rien n'est envoyé). */}
+          {p && <p class="aide"><a href="/api/apercu-mail" target="_blank" rel="noopener" class="lien-picto"><Fragment set:html={picto('mail')} />{t('apercu.lien')}</a></p>}
         </>
       )}
       {section === 'compte' && (

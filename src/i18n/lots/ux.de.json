@@ -9,6 +9,7 @@
  "ux.ecartes_0": "Ausgeblendet",
  "ux.nb_titre_1": "1 kommende Veranstaltung in deiner Liste",
  "ux.nb_titre_n": "{n} kommende Veranstaltungen in deiner Liste",
+ "ux.nb_titre_n_un": "{n} kommende Veranstaltung in deiner Liste",
  "ux.a_venir": "kommend",
  "ux.nb_agenda_1": "1 in deinem Kalender",
  "ux.nb_agenda_n": "{n} in deinem Kalender",

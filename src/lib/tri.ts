@@ -17,7 +17,7 @@ import { proximiteEntre, sousChampsProfil, sousChampsEvenement, amorcerSousChamp
 import { rapprocheur } from './labo';
 
 /** ou 'juge' : jugement de pertinence mis en commun (036) ; juge et juge_en portent sa raison courte, voisin le dit « voisin ». */
-export type Raison = { genre: 'mot' | 'personne' | 'pont' | 'labo'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
+export type Raison = { genre: 'mot' | 'personne' | 'pont' | 'labo'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge' | 'etiquettes'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
 export type Evenement = {
   id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; date_fin: string | null;
   date_limite: string | null; lieu: string; ville: string; pays: string; lat: number | null; lon: number | null; en_ligne: boolean;
@@ -334,7 +334,9 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
 /** Ordre d'affichage de la liste, rubrique par rubrique (comme la page Agenda). */
 export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
   const r = rubriquesListe(base, tempsMax, ajd, maintenantMin, ordre);
-  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.labo, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres];
+  // D6 (tests C1, 14/12/2026) : « De ton laboratoire » passe après « À côté de tes sujets » : un séminaire de son labo sans
+  // aucun de ses sujets ne prend plus la place d'un événement de ses sujets (HDR et séances d'axe hors sujet en tête, Y6).
+  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres, ...r.labo];
 }
 
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
@@ -729,6 +731,30 @@ function confirmeExact(s: Sujet, ch: Champs) {
   if (!ch.etiquettes.trim()) return false;
   return s.termes.some(t => (t.porteurs.length >= 2 || (t.porteurs.length === 1 && t.n.length >= 6 && !GENERIQUES.has(t.n) && !TROP_LARGES.has(t.n)))
     && (ch.etiquettes.includes(' ' + t.n + ' ') || ch.etiquettes.includes(' ' + t.n + ' |') || ch.etiquettes.includes('| ' + t.n + ' ')));
+}
+/** D2 (tests C1, 14/12/2026) : le terme du sujet (expression, ou mot long et précis) écrit en entier dans les étiquettes tirées
+ *  du contenu, ou null. Même exigence que confirmeExact, avec en plus l'exclusion des mots ambigus. */
+function etiquetteExacte(s: Sujet, ch: Champs): Terme | null {
+  if (!ch.etiquettes.trim()) return null;
+  for (const t of s.termes) {
+    const precis = t.porteurs.length >= 2 || (t.porteurs.length === 1 && t.n.length >= 6 && !GENERIQUES.has(t.n) && !TROP_LARGES.has(t.n) && !motAmbigu(t.n));
+    if (precis && (ch.etiquettes.includes(' ' + t.n + ' ') || ch.etiquettes.includes(' ' + t.n + ' |') || ch.etiquettes.includes('| ' + t.n + ' '))) return t;
+  }
+  return null;
+}
+/** D2 : le mot le plus rare d'une expression du sujet (deux mots forts au moins), présent par sa racine dans le titre, le
+ *  résumé ou les mots-clés de l'événement. Sert seulement à confirmer un rapprochement par le sens très serré. Mesuré sur les
+ *  profils C1 : un mot fort quelconque laissait passer « archives » pour « archives notariales » et « carbone » pour
+ *  « tarification du carbone » ; le plus rare (« notariales », « tarification ») est celui qui porte le sujet. */
+function motFortPartage(d: Donnees, s: Sujet, ch: Champs) {
+  if (!freqCache || freqCache.prep !== d.prep) freqCache = { prep: d.prep, f: frequencesRacines(d.prep) };
+  const f = freqCache.f;
+  return s.termes.some(t => {
+    const forts = t.forts.filter(m => m.length >= 4);
+    if (forts.length < 2) return false;
+    const rare = forts.map(racine).sort((a, b) => (f.get(a) ?? 0) - (f.get(b) ?? 0))[0];
+    return ch.tout.has(rare) && !GENERIQUES.has(rare) && !TROP_LARGES.has(rare);
+  });
 }
 /** P4-02 (passe 4, 02/12/2026) : le sujet, un de ses équivalents ou un de ses termes proches figure en entier dans le titre
  *  ou dans les étiquettes tirées du contenu. Sert à la présélection des paires à juger (collecte/juger.ts) : le séminaire
@@ -1878,8 +1904,13 @@ function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: O
   // fois (l'un suivi de « (online, 12 Mar 27) »), le webinaire du GRRIS deux fois (en ligne et à Saint-Étienne), quatre
   // séances du séminaire d'histoire du travail (« séance de février », « de mars »…) dans les 20 premiers. Un titre se
   // compare sans sa précision finale entre parenthèses ni sa mention de séance ; on garde la séance la plus proche.
-  const titreBase = (t: string) => normaliser(t.replace(/\s*[,:–-]\s*(s[ée]ance|session|sitzung|sesi[óo]n).*$/i, '').replace(/\s*\([^()]*\)\s*$/, ''));
-  const seance = (t: string) => /[,:–-]\s*(s[ée]ance|session|sitzung|sesi[óo]n)/i.test(t);
+  // D15 (tests C1, 14/12/2026) : « Deuxième séance … de l'axe transversal », « … (6) », « … | 4 » : le rang de la séance ne
+  // distingue pas un événement d'un autre. (La ligne d'avant portait un caractère de contrôle à la place de \b : la mention
+  // de séance n'était jamais retirée.)
+  const titreBase = (t: string) => normaliser(t.replace(/\s*[,:–-]\s*(s[ée]ance|session|sitzung|sesi[óo]n)\b.*$/i, '').replace(/\s*\([^()]*\)\s*$/, '')
+    .replace(/^\s*(premi[èe]re|deuxi[èe]me|troisi[èe]me|quatri[èe]me|cinqui[èe]me|sixi[èe]me|septi[èe]me|huiti[èe]me|neuvi[èe]me|dixi[èe]me|derni[èe]re|\d+(e|er|re|[èe]me)?)\s+s[ée]ance\s+/i, '')
+    .replace(/\s*[|│]\s*\d+\s*$/, '').replace(/\(\s*\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}\s*\)/g, ''));
+  const seance = (t: string) => /[,:–-]\s*(s[ée]ance|session|sitzung|sesi[óo]n)\b/i.test(t);
   const vusBase = new Set<string>();
   const parDate = [...resultat].sort((a, b) => a.prochaine.localeCompare(b.prochaine));
   const gardes = new Set(parDate.filter(r => {
@@ -1892,16 +1923,35 @@ function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: O
     // P5-02 (passe 5, P8) : cinq séances du « Séminaire Histoire environnementale des mondes islamiques pré-modernes : … »
     // dans les 20 premiers. Un séminaire ou un cycle dont seul le thème de la séance change après « : » est regroupé sous sa
     // prochaine séance (même début de titre, 4 mots porteurs au moins, même endroit).
-    const cyc = /^(s[ée]minaire|cycle|seminar|webinaire|webinar)/i.test(r.titre) && r.titre.includes(':') ? normaliser(r.titre.split(':')[0]) : '';
-    const cles = [...jour, ...(seance(r.titre) ? [`c|${b}|${ouEst(r)}`] : []), ...(cyc && porteursDe(cyc).length >= 4 ? [`y|${cyc}|${ouEst(r)}`] : [])];
+    const cyc0 = /^(s[ée]minaire|cycle|seminar|webinaire|webinar)\b/i.test(r.titre) && r.titre.includes(':') ? normaliser(r.titre.split(':')[0]) : '';
+    // D15 : « Penser le maritime | 4 : Santé en mer » puis « | 5 : Les rites de mort… » : un cycle numéroté après « | ».
+    const cycBarre = /^(.{6,}?)\s*[|│]\s*\d+\b/.exec(r.titre);
+    const cyc = cyc0 && porteursDe(cyc0).length >= 4 ? cyc0 : cycBarre && porteursDe(normaliser(cycBarre[1])).length >= 2 ? normaliser(cycBarre[1]) : '';
+    // D15 : le même titre (3 mots porteurs au moins) au même endroit à d'autres dates est une séance d'un même cycle
+    // (« Histoire sociale, culturelle et politique de l'économie » quatre fois dans les 8 premiers, Y4).
+    const memeTitre = porteursDe(b).length >= 3;
+    const cles = [...jour, ...(seance(r.titre) || memeTitre ? [`c|${b}|${ouEst(r)}`] : []), ...(cyc ? [`y|${cyc}|${ouEst(r)}`] : [])];
     if (cles.some(k => vusBase.has(k))) return false;
     if (estEcheance(r)) vusBase.add(jour[0]);
     else if (r.en_ligne) vusBase.add(`jo|${b}|${r.date_debut}`);
     else { vusBase.add(jour[0]); vusBase.add(`jp|${b}|${r.date_debut}`); }
     vusBase.add(`c|${b}|${ouEst(r)}`);
-    if (cyc && porteursDe(cyc).length >= 4) vusBase.add(`y|${cyc}|${ouEst(r)}`);
+    if (cyc) vusBase.add(`y|${cyc}|${ouEst(r)}`);
     return true;
   }).map(r => r.id));
+  // D15 (tests C1) : « Penser le maritime » (sans horaire) et « Penser le maritime | 4 : Santé en mer » le même jour au même
+  // endroit : les mots porteurs du titre le plus court (2 au moins) tous dans le plus long, l'un des deux sans horaire. On
+  // garde celui qui a l'horaire, sinon le titre le plus long.
+  const parJourLieu = new Map<string, Trie[]>();
+  for (const r of resultat) if (gardes.has(r.id) && !estEcheance(r)) { const k = r.prochaine + '|' + ouEst(r); const l = parJourLieu.get(k) ?? []; l.push(r); parJourLieu.set(k, l); }
+  for (const l of parJourLieu.values()) if (l.length > 1) for (const a of l) for (const c of l) {
+    if (a === c || !gardes.has(a.id) || !gardes.has(c.id) || (a.heure_debut && c.heure_debut)) continue;
+    const na = normaliser(a.titre), nc = normaliser(c.titre);
+    const ma = new Set(porteursDe(na)), mc = new Set(porteursDe(nc));
+    const debut = na.split(' ').length >= 2 && nc.startsWith(na + ' ');
+    if (!debut && (ma.size < 2 || ma.size > mc.size || ![...ma].every(m => mc.has(m)))) continue;
+      gardes.delete(!a.heure_debut ? a.id : c.id);
+  }
   const sansDoublon = resultat.filter(r => {
     if (!gardes.has(r.id)) return false;
     const k = r.date_debut + '|' + normaliser(r.titre) + '|' + ouEst(r);
@@ -1950,6 +2000,8 @@ export const A2 = {
 };
 // A2_REGLAGE (JSON, mesures seulement) : essai d'autres valeurs sans toucher au code.
 if (process.env.A2_REGLAGE) Object.assign(A2, JSON.parse(process.env.A2_REGLAGE));
+/** D3 (tests C1, 14/12/2026) : entrées par le seul domaine déclaré, au plus. */
+export const DOMAINE_SEUL_MAX = 30;
 export const triA2Actif = () => process.env.TRI_A2 !== 'off';
 export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: OptionsA2 = {}, generalConnu?: Map<string, boolean>, nombresConnus?: Map<string, number>): Trie[] {
   return triA2Actif() ? classerA2(d, p, sujets0, opts, generalConnu, nombresConnus) : classerAncien(d, p, sujets0, opts, generalConnu, nombresConnus);
@@ -2005,7 +2057,10 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     // Un terme proche qui est un des domaines déclarés n'est pas ce sujet (« histoire environnementale », domaine de P8,
     // faisait passer cinq séances d'histoire environnementale islamique pour de l'« histoire animale »).
     if (m && !(m.proche && ((siens.get(normaliser(m.terme)) ?? s) !== s || domaines.some(dm => normaliser(dm.mot) === normaliser(m!.terme))))) {
-      enEntier = m.ou === 'titre' && !m.partiel && !m.proche && normaliser(m.terme) === normaliser(s.mot);
+      // D4 (tests C1, 14/12/2026) : « autophagie » en entier dans le titre d'une soutenance, pour le sujet « Autophagy », restait
+      // « À côté » (0,8). Le sujet écrit en entier dans le titre par lui-même ou par une de ses traductions (équivalents stricts,
+      // jamais un terme proche) compte en entier.
+      enEntier = m.ou === 'titre' && !m.partiel && !m.proche && (normaliser(m.terme) === normaliser(s.mot) || s.affichage.has(normaliser(m.terme)));
       let v = m.ou === 'titre' ? (enEntier ? 1 : m.partiel ? 0.5 : 0.8) : m.ou === 'resume' ? 0.45 : (confirme(s, champs) ? 0.4 : 0.2);
       if (m.proche) v *= 0.6;
       if (general.get(s.mot)) v *= 0.5;
@@ -2020,6 +2075,19 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
       if (ambigu && prox < PALIERS.champ && !(enEntier && !unMot)) v = 0;
       if (v > 0) indices.push({ v, ou: m.ou, terme: m.terme, proche: m.proche });
     }
+    // D2 (tests C1, 14/12/2026) : la recherche libre trouvait « Penser le maritime » ou MARHIS par les étiquettes tirées du
+    // contenu (« histoire maritime »), que le tri n'acceptait jamais. Le sujet écrit en entier dans les étiquettes (une
+    // expression, ou un mot long, précis et non ambigu : confirmeExact) vaut un indice moyen ; un mot seul, seulement dans
+    // une discipline proche.
+    if (!m) {
+      const t = etiquetteExacte(s, champs);
+      if (t) {
+        let v = 0.55;
+        if (general.get(s.mot)) v *= 0.5;
+        if (t.porteurs.length < 2 && prox < PALIERS.champ) v = 0;
+        if (v > 0) indices.push({ v, ou: 'etiquettes', terme: s.affichage.get(t.n) ?? t.n });
+      }
+    }
     // Jugement mis en commun.
     const jg = jugementDe(s, x.e.id);
     if (jg && jg.v !== 'H') indices.push({ v: jg.v === 'P' ? 0.85 : 0.45, ou: 'juge', terme: '', jg });
@@ -2029,7 +2097,11 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     // séminaires de droit ; le sens seul n'y vaut qu'un appui (0,15), jamais une entrée.
     if (rang != null && sim != null) {
       const v = rang < 0.004 ? 0.55 : rang < SENS.entreeRang ? 0.4 : rang < 0.03 ? 0.25 : rang < 0.06 ? 0.12 : 0;
-      if (v > 0) indices.push({ v: confirmeExact(s, champs) ? v : Math.min(v, 0.15), ou: 'sens', terme: '' });
+      // D2 (tests C1) : « commerce maritime » et « Penser le maritime » (rang 0,04 % pour ce sujet, « maritime » dans le titre)
+      // restaient à 0,15. Parmi les 0,4 % les plus proches de tout l'agenda, un mot fort du sujet présent dans le texte de
+      // l'événement suffit à confirmer le sens : il vaut une entrée « À côté », jamais « Au cœur ».
+      const fortPartage = rang < 0.004 && motFortPartage(d, s, champs);
+      if (v > 0) indices.push({ v: confirmeExact(s, champs) ? v : fortPartage ? Math.max(Math.min(v, 0.4), 0.4) : Math.min(v, 0.15), ou: 'sens', terme: '' });
     }
     if (!indices.length) return null;
     indices.sort((a, b) => b.v - a.v);
@@ -2038,7 +2110,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     return { ...indices[0], v: Math.min(1.2, v), jg: jg ?? indices[0].jg };
   };
 
-  const resultat: Trie[] = [], candidatsRelais: Trie[] = [];
+  const resultat: Trie[] = [], candidatsRelais: Trie[] = [], parDomaine: Trie[] = [];
   for (const x of d.prep) {
     const { e, champs } = x;
     const motifs: Motif[] = [];
@@ -2082,11 +2154,17 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     }
     forces.sort((a, b) => b.i.v - a.i.v);
     // Domaines déclarés trouvés dans l'événement (titre, mots-clés confirmés, jugement) : un petit appui, jamais seul.
-    let appuiDomaine = 0;
+    let appuiDomaine = 0, domaineFranc = false;
     for (const s of domaines) {
       const jg = jugementDe(s, e.id), m = correspond(s, champs);
-      const v = jg ? (jg.v === 'P' ? 1 : jg.v === 'V' ? 0.5 : 0) : m ? (m.ou === 'titre' ? 1 : m.ou === 'mots_cles' && confirme(s, champs) ? 0.7 : 0.4) : 0;
-      if (v > 0) { appuiDomaine = Math.max(appuiDomaine, v); raisons.push({ genre: 'mot', libelle: s.mot, terme: m?.terme ?? '', ou: jg ? 'juge' : m!.ou, domaine: true, ...(jg ? { juge: jg.r, juge_en: jg.re } : {}) }); }
+      // D3 (tests C1) : le domaine écrit en entier dans les étiquettes tirées du contenu (« biologie cellulaire » sur les
+      // séminaires du LBMC) compte comme un mot-clé de source confirmé.
+      const et = !jg && !m ? etiquetteExacte(s, champs) : null;
+      const v = jg ? (jg.v === 'P' ? 1 : jg.v === 'V' ? 0.5 : 0) : m ? (m.ou === 'titre' ? 1 : m.ou === 'mots_cles' && confirme(s, champs) ? 0.7 : 0.4) : et ? 0.7 : 0;
+      // Domaine trouvé franchement (seul cas où il peut faire entrer un événement à lui seul) : en entier dans le titre ou
+      // dans un mot-clé de source confirmé, dans les étiquettes, ou jugé pertinent.
+      if (jg ? jg.v === 'P' : m ? !m.partiel && (m.ou === 'titre' || (m.ou === 'mots_cles' && confirme(s, champs))) : !!et) domaineFranc = true;
+      if (v > 0) { appuiDomaine = Math.max(appuiDomaine, v); raisons.push({ genre: 'mot', libelle: s.mot, terme: m?.terme ?? (et ? s.affichage.get(et.n) ?? et.n : ''), ou: jg ? 'juge' : m ? m.ou : 'etiquettes', domaine: true, ...(jg ? { juge: jg.r, juge_en: jg.re } : {}) }); }
     }
     // La proximité tirée des étiquettes est bruitée pour un événement seul (fiable en agrégé : ETAT-DE-L-ART.md) ; un sujet
     // que le jugement IA, qui connaît les disciplines déclarées, dit pertinent ne descend pas sous le palier « connexe ».
@@ -2104,11 +2182,27 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     const personne = suiviesIci.length > 0;
     if (personne) note = Math.max(note, 1.2);
     // P9-04 : un événement de son laboratoire entre, même sans aucun de ses sujets, dans sa propre rubrique (rubriquesListe).
-    if (deSonLabo) {
-      const nomLabo = rapParLabo.find(x => x.rap!(e) === 'labo')?.nom ?? p.labos![0].libelle;
-      raisons.push({ genre: 'labo', libelle: nomLabo });
-      if (note < plancher) note = plancher;
+    // D6 (tests C1, 14/12/2026) : une doctorante qui indique l'UJM voyait toute l'université (dauphins, flamenco, hébreu
+    // biblique) prendre 7 de ses 10 premières places. Sans aucun de ses sujets, un événement de sa structure n'entre que s'il
+    // est d'une discipline voisine de la sienne : connexe pour un laboratoire, même champ pour un établissement ou un organisme
+    // (une université couvre toutes les disciplines). Sans discipline déclarée, seul un laboratoire fait entrer.
+        if (deSonLabo) {
+      const x0 = rapParLabo.find(x => x.rap!(e) === 'labo');
+      const nomLabo = x0?.nom ?? p.labos![0].libelle;
+      const struct = (p.labos ?? []).find(l => (l.sigle || l.libelle) === nomLabo) ?? p.labos![0];
+      const large = struct?.genre === 'etab' || struct?.genre === 'organisme';
+      const voisinDisc = scProfil.length ? prox >= (large ? PALIERS.champ : PALIERS.connexe) || appuiDomaine > 0 : !large;
+      if (meilleur > 0 || voisinDisc) {
+        raisons.push({ genre: 'labo', libelle: nomLabo });
+        if (note < plancher) note = plancher;
+      }
     }
+    // D3 (tests C1) : « aucun dans ton domaine » pour un historien moderniste, une biologiste cellulaire et un économiste, alors
+    // que des événements portaient ces mots. Le domaine déclaré, trouvé franchement (titre, mot-clé de source confirmé,
+    // étiquettes, jugement pertinent) dans un événement de sa discipline, le fait entrer seul « À côté de tes sujets », sous
+    // l'intertitre du domaine, après les voisins de ses sujets ; 30 au plus (les plus proches dans le temps), dans le trajet.
+    let parDomaineSeul = false;
+    if (note < plancher && meilleur === 0 && !suiviesIci.length && domaineFranc && prox >= PALIERS.champ) { note = plancher; parDomaineSeul = true; }
     const raisonsSujets: Raison[] = [];
     for (const f of forces) {
       if (f.i.v < 0.2 && raisonsSujets.length) continue;
@@ -2123,7 +2217,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
       const n = pt ? parPontVu.get(pt.equivalent) ?? 0 : 0;
       if (pt && n < 3) { parPontVu.set(pt.equivalent, n + 1); raisons.splice(0, raisons.length, { genre: 'pont', libelle: pt.equivalent, source: pt.mot_source, discipline: pt.discipline }); note = A2.cote; parPont = true; }
     }
-    if (note < plancher || !raisons.some(r => r.genre !== 'mot' || !r.domaine)) continue;
+    if (note < plancher || (!parDomaineSeul && !raisons.some(r => r.genre !== 'mot' || !r.domaine))) continue;
     opts.detailA2?.set(e.id, { note: +note.toFixed(3), prox, sujets: forces.map(f => ({ mot: f.s.mot, v: +f.i.v.toFixed(2), ou: f.i.ou, terme: f.i.terme, ...(f.i.jg ? { juge: f.i.jg.v } : {}) })) });
 
     const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
@@ -2132,6 +2226,12 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     let zone: Zone, exceptionnel = false;
     const langueEtrangere = !!e.langue && !lues.has(e.langue);
     const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || (minutesMax ?? minutes) > p.temps_max_min);
+    // D3 (tests C1) : une entrée par le seul domaine se tient sur place, dans le trajet habituel, et porte un vrai titre (des
+    // visios lointaines « TBA » ou en japonais entraient pour « Économie »).
+    if (parDomaineSeul && (e.en_ligne || minutes == null || (minutesMax ?? minutes) > p.temps_max_min || porteursDe(normaliser(e.titre)).length < 2)) continue;
+    // D2 (tests C1) : un voisin en ligne dans une langue que la personne ne lit pas (symposium en japonais pour « marché du
+    // carbone ») ne vaut pas sa place dans la liste.
+    if (langueEtrangere && voisin && e.en_ligne && format !== 'visio') continue;
     if (langueEtrangere && visioLointaine && !tresPertinent && format !== 'visio') zone = 'loin';
     else if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
     else if (minutes == null) zone = 'sans_lieu';
@@ -2145,6 +2245,14 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     resultat.push({ ...e, score: +(note * 5).toFixed(2), raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine,
       ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}), ...(coeur ? { coeur } : {}) });
     if (zone === 'loin' && exceptionnel && !avion && !parPont && !voisin) candidatsRelais.push(resultat[resultat.length - 1]);
+    if (parDomaineSeul) parDomaine.push(resultat[resultat.length - 1]);
+  }
+  // D3 : 30 entrées par le seul domaine au plus, les plus proches dans le temps (un domaine large, « droit public », en
+  // trouverait des centaines).
+  if (parDomaine.length > DOMAINE_SEUL_MAX) {
+    const garder = new Set(parDomaine.sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, DOMAINE_SEUL_MAX));
+    const trop = new Set(parDomaine.filter(r => !garder.has(r)));
+    resultat.splice(0, resultat.length, ...resultat.filter(r => !trop.has(r)));
   }
   return finaliser(resultat, candidatsRelais, p, opts);
 }

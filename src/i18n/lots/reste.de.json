@@ -2,7 +2,7 @@
  "reste.loin_aller": "Auch Veranstaltungen mehr als {h} von dir entfernt ansehen",
  "reste.loin_titre": "Mehr als {h} entfernt",
  "reste.loin_intro_coeur": "Jenseits deiner üblichen Reisezeit, aber mitten in deinen Themen: immer angezeigt.",
- "reste.loin_ajoutes": "Die übrigen Veranstaltungen mehr als {h} entfernt stehen unter der Schaltfläche.",
+ "reste.loin_ajoutes": "{n} weitere, mehr als {h} entfernt, direkt darunter.",
  "reste.loin_autres_titre": "Weitere entfernte Veranstaltungen",
  "reste.loin_ajouter_1": "Auch die weitere Veranstaltung mehr als {h} entfernt zeigen",
  "reste.loin_ajouter_n": "Auch die {n} weiteren Veranstaltungen mehr als {h} entfernt zeigen",

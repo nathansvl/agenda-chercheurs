@@ -883,7 +883,10 @@
     if (n.split(' ').length <= 4) {
       const r = await jsonDe('/api/noms?q=' + enc);
       if (!encore()) return;
-      const noms = (r.noms || []).filter((x) => !/\d/.test(x.nom));
+      // D7 (tests C1, 14/12/2026) : « carbone » proposait de suivre une personne nommée Carbone, « cell biology » de suivre
+      // « Cell Biology ». Un terme tapé tout en minuscules ne désigne une personne que si elle intervient dans l'agenda.
+      const minuscules = terme === terme.toLowerCase();
+      const noms = (r.noms || []).filter((x) => !/\d/.test(x.nom) && (!minuscules || x.source === 'agenda'));
       let nom = noms.find((x) => norm(x.nom) === n);
       if (!nom && n.split(' ').length === 1) {
         const memeFamille = noms.filter((x) => norm(x.nom).split(' ').pop() === n);

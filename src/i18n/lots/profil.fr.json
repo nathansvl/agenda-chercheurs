@@ -49,6 +49,7 @@
   "reglages.compte": "Mon compte",
   "reglages.supprimer_titre": "Supprimer mon compte",
   "agenda.bienvenue": "Ton agenda est prêt : {n} événements pour toi.",
+  "agenda.bienvenue_un": "Ton agenda est prêt : {n} événement pour toi.",
   "agenda.format.les_deux": "Dans mon trajet ou en visio",
   "vide.titre": "Rien dans ta liste pour l'instant, mais voici ce qui existe sur tes sujets",
   "vide.visio_inconnue": "Peu d'organisateurs précisent la visio. Événements sur tes sujets qui ne disent pas s'ils sont retransmis : {n}.",

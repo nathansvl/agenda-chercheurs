@@ -9,6 +9,7 @@
  "ux.ecartes_0": "Masqués",
  "ux.nb_titre_1": "1 événement à venir dans ta liste",
  "ux.nb_titre_n": "{n} événements à venir dans ta liste",
+ "ux.nb_titre_n_un": "{n} événement à venir dans ta liste",
  "ux.a_venir": "à venir",
  "ux.nb_agenda_1": "1 dans ton agenda",
  "ux.nb_agenda_n": "{n} dans ton agenda",

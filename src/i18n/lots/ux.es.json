@@ -9,6 +9,7 @@
  "ux.ecartes_0": "Ocultos",
  "ux.nb_titre_1": "1 evento próximo en tu lista",
  "ux.nb_titre_n": "{n} eventos próximos en tu lista",
+ "ux.nb_titre_n_un": "{n} evento próximo en tu lista",
  "ux.a_venir": "próximos",
  "ux.nb_agenda_1": "1 en tu agenda",
  "ux.nb_agenda_n": "{n} en tu agenda",

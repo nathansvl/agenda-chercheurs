@@ -49,6 +49,7 @@
   "reglages.compte": "My account",
   "reglages.supprimer_titre": "Delete my account",
   "agenda.bienvenue": "Your agenda is ready: {n} events for you.",
+  "agenda.bienvenue_un": "Your agenda is ready: {n} event for you.",
   "agenda.format.les_deux": "Within my travel time or online",
   "vide.titre": "Nothing in your list yet, but here is what exists on your topics",
   "vide.visio_inconnue": "Few organisers say whether there is a video link. Events on your topics that do not say if they are streamed: {n}.",

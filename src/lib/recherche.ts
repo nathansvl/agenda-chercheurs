@@ -431,6 +431,22 @@ export function suggererRecherche(d: Donnees, p: Profil, q: string, opts: Option
   return chercher(d, p, s, opts).res.length ? s : null;
 }
 
+/** D7 (tests C1, 14/12/2026) : « contentieux climatique », « marché du carbone », « assistant de preuve » donnaient 0 sans
+ *  aucune piste. À 0 résultat d'une recherche de plusieurs mots, chaque mot porteur qui trouve seul quelque chose, avec son
+ *  nombre de résultats (3 au plus, les plus précis d'abord : le moins de résultats). */
+export function pistesMots(d: Donnees, p: Profil, q: string, opts: OptionsRecherche = {}): { mot: string; n: number }[] {
+  const bruts = (q.normalize('NFC').match(MOT) ?? []).filter(b => { const n = sansAccents(minuscule(b)); return n.length >= 3 && !VIDES.has(n); });
+  if (bruts.length < 2 || bruts.length > 6) return [];
+  const vus = new Set<string>();
+  const res: { mot: string; n: number }[] = [];
+  for (const b of bruts) {
+    const k = sansAccents(minuscule(b)); if (vus.has(k)) continue; vus.add(k);
+    const n = chercher(d, p, b, opts).res.length;
+    if (n > 0) res.push({ mot: b, n });
+  }
+  return res.sort((a, b) => a.n - b.n).slice(0, 3);
+}
+
 /** Prépare l'index de la recherche en tâche de fond (après l'envoi de la page) quand l'agenda vient d'être rechargé :
  *  sa construction prend 0,7 à 1,1 s sur 10 000 événements (mesuré le 02/12/2026), qu'on évite ainsi à la première
  *  recherche qui suit. Ne fait rien si l'index de cet agenda existe déjà. */

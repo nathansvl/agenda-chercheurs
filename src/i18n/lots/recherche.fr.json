@@ -3,5 +3,7 @@
   "recherche.suivre": "Suivre {nom}",
   "recherche.sujet_ajoute": "« {terme} » est ajouté à tes sujets.",
   "recherche.personne_suivie": "Tu suis {nom}. Ses interventions remontent en tête de ton agenda.",
-  "recherche.en_cours": "Recherche en cours…"
+  "recherche.en_cours": "Recherche en cours…",
+  "recherche.voir_sujet": "C'est l'un de tes sujets :",
+  "recherche.mots_separes": "Mot par mot :"
 }
