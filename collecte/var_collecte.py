@@ -1,9 +1,11 @@
 """Collecte des sorties grand public autour d'Hyères (espace « var », étape V3 de grand-public/PLAN.md, 08/12/2026).
 
-Usage : python collecte/var_collecte.py sortie.json [--sources dt,pm,tec,rss,mpm,pro] [--cache cache.json]
+Usage : python collecte/var_collecte.py sortie.json [--sources dt,pm,tec,rss,rep,mpm,pro] [--cache cache.json]
         [--cache-fiches fiches.json] [--fiches 0] [--minutes M] [--minutes-pro M] [--hors-zone hors.json]
   --cache-fiches : cache des fiches lues (var_fiches.py, 09/12/2026) ; --fiches 0 : ne lire aucune fiche.
 Source « pro » (09/12/2026) : événements professionnels, collecte/var_pro/ (budget --minutes-pro, 10 par défaut).
+Source « rep » (14/12/2026) : sources du repérage par goûts (RandoDate, Antarès, Amis du Vieux Toulon, Vins de Provence,
+  TPM), collecte/var_reperage/.
 Ensuite : ESPACE=var node collecte/var-importer.mjs sortie.json, puis ESPACE=var npx tsx collecte/var-trajets.ts.
 
 Règles (grand-public/PLAN.md et consignes de l'étape V3) :
@@ -1069,7 +1071,7 @@ def main():
     def opt(nom, defaut=None):
         return a[a.index(nom) + 1] if nom in a else defaut
     global FICHES
-    sources = (opt('--sources', 'dt,pm,tec,rss,mpm,pro') or '').split(',')
+    sources = (opt('--sources', 'dt,pm,tec,rss,rep,mpm,pro') or '').split(',')
     MINUTES = float(opt('--minutes', '0'))
     web = Web(opt('--cache'))
     if opt('--fiches', '') != '0':
@@ -1098,6 +1100,13 @@ def main():
         notes.update(n)
     if 'pm' in sources:
         x, n = provencemed(web)
+        tout += x
+        notes.update(n)
+    if 'rep' in sources:  # sources du repérage par goûts du 14/12/2026 (collecte/var_reperage/__init__.py) ;
+        # après les offices : une sortie de Vins de Provence que l'office publie aussi garde la fiche de l'office (même
+        # identifiant Apidae), qui complète ses champs vides
+        import var_reperage
+        x, n = var_reperage.collecter(web, journal, sys.modules[__name__])
         tout += x
         notes.update(n)
     if 'pro' in sources:  # événements professionnels, un seul point d'entrée (collecte/var_pro/__init__.py)
