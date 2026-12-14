@@ -6,6 +6,7 @@ import { traduire, typoFr, locale, heureCourte, type Langue } from '../src/i18n'
 import { NOM } from '../src/lib/marque';
 import { lieuLisible, dureeTrajet } from '../src/lib/lieux';
 import { urlPictoMail, type PictoMail } from './pictos-mail-liste';
+import { ligneCoutsDons, type CoutsDons } from '../src/lib/couts-dons';
 
 export type EvtMail = {
   id: string; titre: string; type: string; prochaine: string; heure_debut?: string | null;
@@ -77,6 +78,9 @@ export function rendreMailSemaine(o: {
   lot?: string;
   /** Profil incomplet (laboratoire, poste ou point de départ manquant) : une ligne qui ouvre l'agenda sur l'encart. */
   completer?: boolean;
+  /** 14/12/2026 (demande de Nathan) : coûts et dons du mois, mêmes chiffres que la page Qui est derrière, lus une fois par
+   *  passage (collecte/couts-dons.mjs, lireCoutsDons) ; en tout petit sous l'invitation au don. Sans chiffres, pas de ligne. */
+  coutsDons?: CoutsDons | null;
 }): MailSemaine | null {
   const { langue: l, semaine, site } = o;
   const lot = o.lot && /^[0-9a-z-]{4,40}$/.test(o.lot) ? o.lot : '';
@@ -132,6 +136,7 @@ export function rendreMailSemaine(o: {
   const bouton = t('mail.semaine.bouton');
   const dons = t('mail.semaine.dons', { nom: NOM });
   const don = t('mail.lundi.don');
+  const couts = ligneCoutsDons(t, l, o.coutsDons ?? null);
   const reglages = t('mail.semaine.reglages');
 
   // 02/12/2026 : pictos J1 en PNG 2x (Gmail ne lit pas le SVG) ; décoratifs (alt vide), le texte voisin dit tout.
@@ -160,7 +165,8 @@ export function rendreMailSemaine(o: {
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0"><tr><td class="m-btn" bgcolor="${ENCRE}" style="background:${ENCRE};padding:14px 24px"><a href="${echapper(m(`${SITE}/agenda`))}" style="color:#ffffff;font-family:${FONT};font-size:15px;font-weight:700;line-height:20px;text-decoration:none;display:inline-block">${echapper(bouton)}</a></td></tr></table>` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:72px 0 0"><tr><td class="m-gris m-filet" style="border-top:1px solid ${FILET};padding:16px 0 0;font-size:12px;line-height:20px;color:${GRIS}">
 ${echapper(dons)} <a href="${echapper(m(`${SITE}/soutenir`))}" style="color:${GRIS};display:inline-block;padding:10px 0">${echapper(don)}</a><br>
-${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${echapper(m(`${SITE}/reglages#mail`))}" style="color:${GRIS};display:inline-block;padding:10px 0">${echapper(reglages)}</a></td></tr></table>` +
+${couts ? `<span style="display:inline-block;padding:0 0 10px">${echapper(couts)}</span><br>
+` : ''}${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${echapper(m(`${SITE}/reglages#mail`))}" style="color:${GRIS};display:inline-block;padding:10px 0">${echapper(reglages)}</a></td></tr></table>` +
     `</td></tr></table></td></tr></table>${lot ? `<img src="${SITE}/api/o/${lot}.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">` : ''}</body></html>`;
 
   // Version texte : même ordre, mêmes trois informations, le lien de chaque événement sous son titre.
@@ -172,6 +178,7 @@ ${ico('reglages', 12, 'gris', 'gris-clair')}<a href="${echapper(m(`${SITE}/regla
     ...(o.completer ? [`${t('encart.mail_ligne')} ${t('encart.mail_lien')}${dp}${m(`${SITE}/agenda?completer=1#encart-profil`)}`, ''] : []),
     `${bouton}${dp}${m(`${SITE}/agenda`)}`, '', '---',
     `${dons} ${don}${dp}${m(`${SITE}/soutenir`)}`,
+    ...(couts ? [couts] : []),
     `${reglages}${dp}${m(`${SITE}/reglages#mail`)}`, '',
   ].join(L);
   return { objet, preheader, html, texte };

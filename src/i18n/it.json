@@ -249,7 +249,7 @@
   "agenda.carte_sans_lieu_1": "1 evento senza luogo noto non compare sulla mappa.",
   "agenda.carte_en_ligne": "Gli eventi solo online non sono sulla mappa.",
   "agenda.carte_legende": "",
-  "profil.couverture_courte": "Durante il test, l'agenda legge soprattutto le scienze umane e sociali, a Lione, Saint-Étienne, Grenoble, Clermont-Ferrand e Parigi. L'elenco esatto delle fonti lette è pubblico: se i tuoi temi non trovano ancora nulla, dipende dalla copertura, non da te.",
+  "profil.couverture_courte": "L'agenda legge soprattutto le scienze umane e sociali. L'elenco esatto delle fonti lette è pubblico: se i tuoi temi non trovano ancora nulla, dipende dalla copertura, non da te.",
   "agenda.ailleurs_vide_n": "I tuoi {n} ponti non hanno ancora trovato nulla.",
   "type.appel_revue": "Call for articles (rivista)",
   "agenda.appel_limite_titre": "Scadenza: {date}",

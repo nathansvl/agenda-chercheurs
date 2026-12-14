@@ -43,3 +43,18 @@ try {
   console.warn(`[instantane] ${espace} : non téléchargé (${e.message}) : le site relira l'agenda dans Neon`);
 }
 }
+// 14/12/2026 : coûts et dons du mois (collecte/couts-dons.mjs), embarqués par src/lib/couts-dons.ts. Sans eux, la page
+// Qui est derrière dit la phrase sans chiffre.
+try {
+  const { get } = await import('@vercel/blob');
+  const r = await get('instantane/couts-dons.json', { access: 'private', useCache: false });
+  if (r?.statusCode !== 200) throw new Error(`réponse ${r?.statusCode ?? 'vide'}`);
+  const texte = await new Response(r.stream).text();
+  const d = JSON.parse(texte);
+  if (!d.genere_le || !Array.isArray(d.mois)) throw new Error('format inattendu');
+  fs.mkdirSync('instantane', { recursive: true });
+  fs.writeFileSync('instantane/couts-dons.json', texte);
+  console.log(`[couts-dons] calculés le ${d.genere_le}`);
+} catch (e) {
+  console.warn(`[couts-dons] non téléchargés (${e.message}) : phrase sans chiffre`);
+}

@@ -24,6 +24,8 @@ jobs:
       # 07/12/2026 : désinscription en un clic (List-Unsubscribe signé) et nom « Aux aguets » affiché comme expéditeur.
       DESABO_SECRET: ${{ secrets.DESABO_SECRET }}
       MAIL_EXPEDITEUR: ${{ secrets.MAIL_EXPEDITEUR }}
+      # 14/12/2026 : lecture seule de instantane/couts-dons.json (ligne coûts et dons sous l'invitation au don).
+      BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

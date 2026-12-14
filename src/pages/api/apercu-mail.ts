@@ -10,6 +10,7 @@ import { lireProfil } from '../../lib/profil';
 import { trier, chargerDonnees, aujourdhui } from '../../lib/tri';
 import { contenuMailSemaine, profilIncomplet } from '../../../envoi/contenu-semaine';
 import { rendreMailSemaine } from '../../../envoi/gabarit-semaine';
+import { COUTS_DONS } from '../../lib/couts-dons';
 import { traduire, type Langue } from '../../i18n';
 
 const echappe = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -35,7 +36,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
   const minutesParis = hP * 60 + mP;
   const contenu = contenuMailSemaine(tous, donnees, profil, new Set(), jour, minutesParis);
   const mail = contenu.part ? rendreMailSemaine({ langue: l, semaine: jour, site: url.origin, rendezVous: contenu.rendezVous,
-    nouveaux: contenu.nouveaux, aPreparer: contenu.aPreparer, completer: profilIncomplet(profil) && !ferme }) : null;
+    nouveaux: contenu.nouveaux, aPreparer: contenu.aPreparer, completer: profilIncomplet(profil) && !ferme, coutsDons: COUTS_DONS }) : null;
   const bandeau = `<div style="font:15px/1.45 system-ui,sans-serif;background:#fff3b0;color:#111;padding:12px 16px;border-bottom:2px solid #111">
 <b>${echappe(t('apercu.titre'))}</b> ${echappe(t('apercu.texte'))} <a href="/reglages#mail" style="color:#111">${echappe(t('apercu.retour'))}</a></div>`;
   const corps = mail ? mail.html.replace(/<body([^>]*)>/i, `<body$1>${bandeau}`) : `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${echappe(t('apercu.titre'))}</title><body style="margin:0;background:#fff">${bandeau}<p style="font:16px/1.5 system-ui,sans-serif;padding:16px">${echappe(t('apercu.vide'))}</p></body>`;
