@@ -12,5 +12,9 @@ export const textesProfil = (t: T, sujets: boolean) => ({
   suivre_libre: t('etiq_saisie.suivre_libre'), nom_libre: t('compte.nom_libre'), dans_agenda: t('etiq_saisie.dans_agenda'), zero_court: t('compte.zero_court'), deux_points: t('ponct.deux_points'),
   masques_court: t('compte.masques_court'), masques_aide: t('compte.masques_aide'), tel_quel: t('etiq_saisie.tel_quel'),
   lieu_choix: t('profil.lieu_choix'), lieu_a_choisir: t('profil.lieu_a_choisir'),
+  // C1 et C2 (11/12/2026) : suggestions de sujets avec leur provenance.
+  inspi_conseil: t('inspi.conseil'), inspi_titre: t('inspi.titre'), inspi_plusieurs: t('inspi.plusieurs'), inspi_souvent: t('inspi.souvent'),
+  inspi_sens: t('inspi.sens'), inspi_large: t('inspi.large'), inspi_precis: t('inspi.precis'), inspi_pont: t('inspi.pont'), inspi_partage: t('inspi.partage'),
+  inspi_vers: t('inspi.vers'), inspi_ajouter: t('inspi.ajouter'),
   auto_en_cours: t('profil.auto_en_cours'), auto_ok: t('profil.auto_ok'), auto_echec: t('profil.auto_echec'), depart_requis: t('profil.depart_requis'), nom_cite: t('compte.nom_cite'),
 });

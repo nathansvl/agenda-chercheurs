@@ -1,0 +1,13 @@
+{
+  "inspi.conseil": "Mêle un ou deux sujets larges et quelques sujets précis : les larges t'apportent du choix, les précis font remonter ce qui te concerne vraiment, et ensemble ils créent des ponts.",
+  "inspi.titre": "Pour t'inspirer",
+  "inspi.plusieurs": "Va avec plusieurs de tes sujets",
+  "inspi.souvent": "Souvent dans les mêmes événements que « {x} »",
+  "inspi.sens": "Proche de « {x} » par le sens, avec d'autres mots",
+  "inspi.large": "Plus large que « {x} »",
+  "inspi.precis": "Plus précis que « {x} »",
+  "inspi.pont": "Un pont depuis « {x} » vers une autre discipline",
+  "inspi.partage": "D'autres chercheurs qui suivent « {x} » suivent aussi",
+  "inspi.vers": ", en {x}",
+  "inspi.ajouter": "Ajouter {terme} à tes sujets ({n} événements à venir)"
+}
