@@ -11,8 +11,10 @@ import { chargerDonnees, compterDetail, listeAffichee, compterNoms, construireSu
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-// 058 (sujets suivis ensemble par au moins 3 comptes) n'est appliquée qu'après accord : on vérifie une fois par instance.
-let avecPartages: boolean | null = null;
+// 058 (sujets suivis ensemble par au moins 3 comptes, appliquée le 14/12/2026) : on vérifie qu'elle existe. Une présence est
+// gardée pour toute la vie de l'instance ; une absence n'est gardée que 10 minutes (avant, une instance démarrée avant
+// l'application de la migration s'en passait jusqu'à son arrêt).
+let avecPartages: boolean | null = null, partagesVuLe = 0;
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const user = locals.user;
@@ -84,7 +86,10 @@ export const POST: APIRoute = async ({ locals, request }) => {
     if (b.inspirer === true && locals.espace !== 'var' && (sujets.length || domaines.length)) {
       const dernier = typeof b.dernier === 'string' ? b.dernier.slice(0, 200) : '';
       const ponts = sujetsDemandes.length ? await pontsProposes(c, user.id, sujetsDemandes, p.discipline) : [];
-      if (avecPartages === null) avecPartages = !!(await c.query(`select to_regprocedure('app.sujets_suivis_avec(text[])') f`)).rows[0].f;
+      if (avecPartages === null || (!avecPartages && Date.now() - partagesVuLe > 600_000)) {
+        avecPartages = !!(await c.query(`select to_regprocedure('app.sujets_suivis_avec(text[])') f`)).rows[0].f;
+        partagesVuLe = Date.now();
+      }
       const partages = avecPartages && sujetsDemandes.length ? (await c.query('select avec, mot from app.sujets_suivis_avec($1)', [sujetsDemandes])).rows : [];
       suggestions = suggerer(d, {
         sujets, domaines, langue: locals.langue,

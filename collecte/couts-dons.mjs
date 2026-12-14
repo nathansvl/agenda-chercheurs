@@ -15,10 +15,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { connexion } from './budget.mjs';
 
-// Taux fixe dollar vers euro (14/12/2026) : ordre de grandeur de la BCE en 2025-2026, arrondi. Les montants en jeu
-// (quelques dizaines de dollars) ne bougent pas d'un euro pour un écart de quelques centimes ; à revoir si le cours
-// s'écarte de plus de 5 %.
-export const EUR_PAR_USD = 0.86;
+// Taux fixe dollar vers euro, vérifié le 14/12/2026 sur le cours de référence de la BCE du même jour (1 € = 1,0754 $,
+// soit 1 $ = 0,930 €). Le 0,86 posé le matin même s'écartait de 7,5 %. Les montants en jeu (quelques dizaines de
+// dollars) ne bougent pas d'un euro pour un écart de quelques centimes ; à revoir si le cours s'écarte de plus de 2 %
+// (https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml).
+export const EUR_PAR_USD = 0.93;
 export const FICHIER = 'instantane/couts-dons.json';
 const opt = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 

@@ -10,8 +10,13 @@ spécialités) et les deux premières phrases du résumé, avec un lien vers la 
 Les liens ouvrent la page du portail (pas d'affichage imbriqué), comme le demandent les mentions légales.
 Politesse : robots.txt lu et respecté (rien n'interdit /recherche), User-Agent générique, une requête par seconde au plus.
 Usage : python collecte/univdroit.py sortie.json [--deja ids.txt] [--cache fichier.json] [--max 400]
+                                    [--formation-vues etat.txt] [--formation-max 60]
+--formation-vues (14/12/2026) : les fiches déjà en base (--deja) ne sont jamais rouvertes ; la pastille « Formation continue »,
+relevée depuis la migration 061, ne leur arrivait donc jamais. Chaque fiche connue et à venir est rouverte UNE fois (état
+gardé dans ce fichier, d'un passage à l'autre), --formation-max au plus par passage ; les identifiants qui portent la
+pastille partent dans la clé « formation_continue » de la sortie, que importer-json.mjs écrit sans toucher au reste.
 """
-import html, json, re, sys, time, urllib.parse, urllib.request
+import html, json, os, re, sys, time, urllib.parse, urllib.request
 from poli import Poli, UA, PAYS, MOIS, TropDeRequetes, nettoyer, dans_un_an, deux_phrases
 
 BASE = 'https://univ-droit.fr'
@@ -174,10 +179,26 @@ def main():
     poli = Poli(cache=arg('--cache'), delai=1.0)
     aujourdhui = time.strftime('%Y-%m-%d')
     resultats, ouvertes, arret = [], 0, ''
+    connus = set(deja)
+    fichier_vues = arg('--formation-vues')
+    vues = set(open(fichier_vues, encoding='utf-8').read().split()) if fichier_vues and os.path.exists(fichier_vues) else set()
+    relire_max = int(arg('--formation-max', '60'))
+    formation, relues = [], 0
     try:
         for rubrique in LISTES:
             for chemin in liste(poli, rubrique):
                 ident = 'univ-droit-' + re.search(r'/(\d+)-', chemin).group(1)
+                if fichier_vues and ident in connus and ident not in vues and relues < relire_max:
+                    relues += 1
+                    try:
+                        h, _ = poli.lire(BASE + chemin, conditionnel=False)
+                    except TropDeRequetes: raise
+                    except Exception as err:
+                        print('échec', chemin, err, file=sys.stderr); continue
+                    if h:
+                        vues.add(ident)
+                        if formation_continue(h): formation.append(ident)
+                    continue
                 if ident in deja or ouvertes >= maxi: continue
                 deja.add(ident); ouvertes += 1
                 try:
@@ -194,7 +215,13 @@ def main():
     poli.garder()
     # Mentions légales d'univ-droit : tous droits réservés. On ne garde que les faits et le lien, jamais le texte (choix du 30/11/2026).
     for e in resultats: e['resume'] = ''; e['texte_source'] = ''
-    json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    sortie_json = {'evenements': resultats}
+    if formation: sortie_json['formation_continue'] = formation
+    json.dump(sortie_json, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if fichier_vues:
+        os.makedirs(os.path.dirname(fichier_vues) or '.', exist_ok=True)
+        open(fichier_vues, 'w', encoding='utf-8').write('\n'.join(sorted(vues)))
+        print(f'univ-droit : {relues} fiches connues relues pour la formation continue, {len(formation)} avec la pastille.')
     print(f'univ-droit : {ouvertes} fiches nouvelles ouvertes, {len(resultats)} événements à venir ({poli.requetes} requêtes).{arret}')
 
 

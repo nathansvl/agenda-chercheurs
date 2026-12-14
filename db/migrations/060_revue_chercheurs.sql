@@ -1,4 +1,4 @@
--- 060 (14/12/2026, revue de code, constat SEC05) : NON APPLIQUÉE. Rejouable, n'efface rien (create or replace seulement).
+-- 060 (14/12/2026, revue de code, constat SEC05) : APPLIQUÉE le 14/12/2026. Rejouable, n'efface rien (create or replace seulement).
 --
 -- app.expansions_connues (023, 029, 049) rend les traductions d'un sujet quand au moins 3 AUTRES comptes le suivent. Le
 -- seuil se complétait avec deux comptes d'essai créés pour l'occasion (connexion par code, adresses libres) : la réponse

@@ -37,7 +37,8 @@ const m = moisAConsiderer(new Date('2027-01-01T00:30:00Z'));
 ok(m[0].mois === '2027-01' && m[1].mois === '2026-12', 'le 1er janvier à 1 h 30 de Paris : janvier en cours, décembre précédent');
 const config = JSON.parse(fs.readFileSync('collecte/couts-fixes.json', 'utf8'));
 ok(Math.abs(fixesUsd(config) - (20 + 10.99 / 12)) < 1e-9, 'abonnements fixes : Vercel 20 $ + domaine 10,99 $ / 12');
-ok(versEuros(104.45 + fixesUsd(config)) === 108, 'décembre : 104,45 $ d\'IA + fixes = 108 €');
+// Taux de la BCE du 14/12/2026 (0,93 € pour 1 $) : 125,37 $ en tout.
+ok(versEuros(104.45 + fixesUsd(config)) === 117, 'décembre : 104,45 $ d\'IA + fixes = 117 €');
 
 console.log(echecs ? `${echecs} écart(s)` : 'tout est bon');
 process.exit(echecs ? 1 : 0);

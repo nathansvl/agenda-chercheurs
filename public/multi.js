@@ -114,6 +114,11 @@
       });
     }
     [].forEach.call(ul.children, brancher);
+    // D9, cas Y3 (tests C1) : un texte tapé sans « + Ajouter » ni Entrée doit partir avec « Continuer ». La sortie du champ
+    // (change) le fait d'ordinaire ; à l'envoi, chaque ligne est relue une dernière fois, au cas où l'événement n'est pas
+    // venu (clavier de téléphone, saisie automatique). Écoute en capture : la valeur est posée avant tout autre envoi.
+    var form = fs.closest('form');
+    if (form) form.addEventListener('submit', function () { [].forEach.call(ul.children, function (li) { libre(li); marquer(li); }); }, true);
     plus.addEventListener('click', function () {
       if (ul.children.length >= max) return;
       var li = modele.cloneNode(true);

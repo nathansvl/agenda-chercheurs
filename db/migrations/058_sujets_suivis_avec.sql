@@ -1,5 +1,5 @@
 -- 058 (14/12/2026) : suggestions de sujets pendant la saisie (C1, « D'autres chercheurs suivent aussi »).
--- NON APPLIQUÉE : à appliquer seulement après l'accord de Nathan sur la confidentialité (voir plus bas).
+-- APPLIQUÉE le 14/12/2026 au soir, après l'accord de Nathan sur la confidentialité (voir plus bas).
 -- Sans elle, le site fonctionne : src/pages/api/compter.ts vérifie que la fonction existe (to_regprocedure) et s'en passe.
 --
 -- Pour chaque sujet donné, les AUTRES sujets que suivent aussi les comptes qui le suivent. Mêmes garde-fous que

@@ -449,7 +449,7 @@ export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number;
   return v;
 }
 
-// Migration 061 (14/12/2026, NON APPLIQUÉE à l'écriture) : la colonne formation_continue n'est lue que si elle existe, pour
+// Migration 061 (appliquée le 14/12/2026) : la colonne formation_continue n'est lue que si elle existe, pour
 // que le site et l'instantané marchent avant comme après la migration (une requête de catalogue par processus).
 let colonneFormation: Promise<boolean> | null = null;
 async function avecFormation(c: pg.PoolClient): Promise<boolean> {

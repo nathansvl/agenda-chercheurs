@@ -202,6 +202,13 @@ for (const e of liste) {
     n++;
   } catch (err) { rejets++; console.error(`rejeté à l'import (${err.message}) : ${e.id}`); }
 }
+// Formation continue sur des fiches déjà en base (14/12/2026) : un collecteur qui relit une fiche connue sans la réimporter
+// (univ-droit, --formation-vues) donne seulement la liste des identifiants dont la source porte la mention.
+if (avecFormation && Array.isArray(brut?.formation_continue) && brut.formation_continue.length) {
+  const r = await c.query('update evenements set formation_continue = true where id = any($1::text[]) and formation_continue is not true',
+    [brut.formation_continue.map(String)]);
+  console.log(`formation continue : ${r.rowCount} fiches déjà connues marquées (${brut.formation_continue.length} relevées).`);
+}
 // 01/12/2026 (diagnostic de couverture) : sources.evenements_trouves n'était jamais mis à jour (0 partout). Recompté ici à
 // chaque import, par l'adresse d'origine des événements (source_url), seulement pour les lignes qui changent.
 try {
