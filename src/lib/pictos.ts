@@ -58,6 +58,10 @@ export const PICTOS = {
   train: '<path d="M3.75 1.75h8.5v9.5h-8.5zM3.75 7h8.5M5.25 13.75l1.25-2.5M10.75 13.75l-1.25-2.5"/><path class="p" d="M5.25 8.75h1.5v1h-1.5zM9.25 8.75h1.5v1h-1.5z"/>',
   compte: '<path d="M1.75 3.25h12.5v9.5H1.75z"/><circle cx="5.5" cy="6.75" r="1.5"/><path d="M3.5 10.75 4 9.25h3l.5 1.5zM9.5 6.5h3M9.5 9h3"/>',
   billet: '<path d="M1.75 4h12.5v2.25a1.75 1.75 0 0 0 0 3.5V12H1.75V9.75a1.75 1.75 0 0 0 0-3.5z"/><path d="M10 4.75v1.5M10 7.25v1.5M10 9.75v1.5"/>',
+  // 14/12/2026 (idée de Gilles Dumont, univ-droit) : filtre « En France ou à l'étranger » (drapeau ; le globe reste à la langue)
+  // et mention « formation continue » dans les accès d'une fiche (mortier).
+  pays: '<path d="M3 14.75V1.5M3 2.25h10l-2.25 3.25L13 8.75H3"/>',
+  formation: '<path d="M.75 6 8 2.75 15.25 6 8 9.25z"/><path d="M4 7.75v3.5q4 2.5 8 0v-3.5M14.25 6.5v4.25"/>',
 } as const;
 
 export type NomPicto = keyof typeof PICTOS;

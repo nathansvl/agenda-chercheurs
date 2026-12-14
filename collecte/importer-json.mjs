@@ -17,6 +17,7 @@ import crypto from 'node:crypto';
 import { coordsFrance, codePostal, OUTRE_MER } from './geocoder-fr.mjs';
 import { appelDuCongres } from './appel-du-congres.mjs';
 import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles, nettoyerTitreBrut, fermerParentheses } from '../src/lib/nettoyage.ts';
+import { mentionFormationContinue } from './formation-continue.mjs';
 // P8-20 et P9-05 (passes 8 et 9) : un colloque de l'ENS de Lyon à « 01:00 », exporté pour 1 h du matin : une date sans
 // heure lue comme minuit UTC devient 01:00 ou 02:00 à Paris. Une heure de début avant 6 h sans heure de fin n'est pas gardée.
 const heures = (h, fin) => { const x = String(h ?? ''), f = String(fin ?? ''); return /^0[0-5]:\d{2}$/.test(x) && !/^\d{2}:\d{2}$/.test(f) ? ['', ''] : [x, f]; };
@@ -86,6 +87,10 @@ await c.connect();
 // app.espace() vaut « chercheurs » par défaut.
 const ESPACE = (process.env.ESPACE ?? '').trim();
 if (ESPACE) await c.query(`select set_config('app.espace', $1, false)`, [ESPACE]);
+// Migration 061 (formation continue, 14/12/2026) : la colonne n'est écrite que si elle existe, pour que l'import marche avant
+// comme après la migration.
+const avecFormation = (await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements'
+    and column_name = 'formation_continue'`)).rowCount > 0;
 let n = 0, doublons = 0, ecartes = 0;
 // Contrôles avant l'import : une date « 2026-02-30 », un titre ou un lien absent faisaient échouer tout le fichier.
 const dateValide = (v) => {
@@ -191,6 +196,9 @@ for (const e of liste) {
       await c.query(`update evenements set texte_source = coalesce(nullif($2,''), texte_source), visio = coalesce($3, visio), visio_citation = coalesce(nullif($4,''), visio_citation),
           prix = coalesce(nullif($5,''), prix), gratuit = coalesce($6, gratuit), jauge = coalesce(nullif($7,''), jauge) where id = $1`,
         [e.id, (e.texte_source ?? '').slice(0, 8000), e.visio ?? null, e.visio_citation ?? '', e.prix ?? '', e.gratuit ?? null, e.jauge ?? '']);
+    // Formation continue : seulement « vrai » quand la source le dit ; jamais remis à faux par une source muette.
+    if (avecFormation && (e.formation_continue === true || mentionFormationContinue(e.texte_source)))
+      await c.query('update evenements set formation_continue = true where id = $1 and formation_continue is not true', [e.id]);
     n++;
   } catch (err) { rejets++; console.error(`rejeté à l'import (${err.message}) : ${e.id}`); }
 }

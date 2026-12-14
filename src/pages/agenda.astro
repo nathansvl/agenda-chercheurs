@@ -17,7 +17,7 @@ import { programmerClassement, classementDirectPossible } from '../lib/classer-d
 import EncartProfil from '../components/EncartProfil.astro';
 import { noter } from '../lib/usage';
 import { sujetsRecherche } from '../lib/classement';
-import { dureeLisible } from '../lib/lieux';
+import { dureeLisible, cotePays } from '../lib/lieux';
 import { dateLongue, nomMois as nomMoisI18n } from '../i18n';
 import { jetonAgenda } from '../lib/agenda-ics';
 import { disciplinesDe } from '../lib/ponts';
@@ -169,8 +169,15 @@ if (profil.mots.length) relancerTraductions(user.id);
 const typeParam = Astro.url.searchParams.get('type') ?? '';
 const typesPresents = [...new Set(tousEvenements.map(e => e.type))];
 const typeFiltre = typesPresents.includes(typeParam) ? typeParam : '';
+// En France ou à l'étranger (14/12/2026, idée de Gilles Dumont, responsable d'univ-droit : « pour certains, la distance compte
+// moins que France ou étranger »). Même grammaire que le type : paramètre pays=france|etranger gardé dans l'adresse, fiches hors
+// filtre seulement masquées (filtre instantané de public/avis.js, data-pays), nombres qui suivent le sujet et le type. Une
+// visio suit le pays de l'événement (cotePays, src/lib/lieux.ts).
+const paysParam = Astro.url.searchParams.get('pays') ?? '';
+const paysFiltre = paysParam === 'france' || paysParam === 'etranger' ? paysParam : '';
+const dansPays = (e: Trie) => !paysFiltre || cotePays(e) === paysFiltre;
 // R33 (30/11/2026) : la recherche libre respecte les filtres affichés comme actifs (format, sans les payants, type, écartés).
-const optsRecherche = { format: formatTri, gratuit, type: typeFiltre || undefined, avecEcartes };
+const optsRecherche = { format: formatTri, gratuit, type: typeFiltre || undefined, avecEcartes, pays: paysFiltre || undefined };
 const trouves: TrieRecherche[] = q ? rechercher(donnees, profil, q, optsRecherche) : [];
 // Suivi (07/12/2026) : le nombre de résultats d'une recherche part dans le journal avec la page (middleware).
 if (q) (Astro.locals as any).suiviInfo.resultats = trouves.length;
@@ -186,7 +193,7 @@ if (!q) {
   else { const p = prechaufferRecherche(donnees); if (p) { try { waitUntil(p); } catch { /* hors Vercel */ } } }
 }
 if (abandonnee()) return new Response(null, { status: 499 });
-const parType = typeFiltre ? tousEvenements.filter(e => e.type === typeFiltre) : tousEvenements;
+const parType = typeFiltre || paysFiltre ? tousEvenements.filter(e => (!typeFiltre || e.type === typeFiltre) && dansPays(e)) : tousEvenements;
 // Tri par sujet ou personne suivie (30/11/2026, demande de Nathan : « comme c'était le cas avant pour Agathe ») : une rangée
 // de pastilles au-dessus des vues, chacune avec son nombre ; on y ajoute aussi un sujet sans passer par les réglages.
 const sujetParam = normaliser(Astro.url.searchParams.get('sujet') ?? '');
@@ -220,12 +227,20 @@ const lienSujet = (s: string) => lienAgenda({ sujet: s || null, q: null });
 const lienType = (x: string) => lienAgenda({ type: x || null, q: null });
 // Types présents dans la liste (pour le sujet choisi), du plus fréquent au moins fréquent.
 const parSujet = sujetFiltre ? tousEvenements.filter(touche(sujetFiltre)) : tousEvenements;
+const parSujetPays = paysFiltre ? parSujet.filter(dansPays) : parSujet;
 // P4-20 (passe 4, 02/12/2026) : choisir un sujet retirait sans le dire les types absents, et la rangée se recomposait sous le
 // curseur (on cliquait à côté). La liste des types est celle de tout l'agenda, dans un ordre fixe (fréquence sur tout
 // l'agenda) ; le nombre suit le sujet, et un type à 0 reste à sa place, grisé et désactivé.
 const dansLesTypes = (e: Trie) => dansLaListe(e) || (avecLoin && e.zone === 'loin' && !appelMasque(e));
 const compterTypes = (l: Trie[]) => l.filter(dansLesTypes).reduce((m: Record<string, number>, e) => (m[e.type] = (m[e.type] ?? 0) + 1, m), {});
-const typesTous = compterTypes(tousEvenements), typesSujet = compterTypes(parSujet);
+const typesTous = compterTypes(tousEvenements), typesSujet = compterTypes(parSujetPays);
+// Pays : mêmes règles que les types (liste fixe, nombre qui suit le sujet et le type, côté à 0 grisé et désactivé). Le groupe
+// ne s'affiche que si l'agenda a des événements des deux côtés (ou qu'un côté est choisi).
+const compterPays = (l: Trie[]) => l.filter(dansLesTypes).reduce((m: Record<string, number>, e) => { const k = cotePays(e); if (k) m[k] = (m[k] ?? 0) + 1; return m; }, {});
+const paysTous = compterPays(tousEvenements);
+const paysVus = compterPays(typeFiltre ? parSujet.filter(e => e.type === typeFiltre) : parSujet);
+const avecPays = (!!paysTous.france && !!paysTous.etranger) || !!paysFiltre;
+const lienPays = (x: string) => lienAgenda({ pays: x || null, q: null });
 const typesListe = Object.entries(typesTous).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   .map(([x]) => [x, typesSujet[x] ?? 0]) as [string, number][];
 // R32 et R35 (30/11/2026) : changer de vue garde le sujet, le type et la recherche (seul le mois du calendrier tombe).
@@ -259,7 +274,7 @@ const listeComplete = vue === 'liste' && !q && !avecEnregistres && (!sujetFiltre
 const base = (listeComplete ? tousEvenements : evenements).filter(e => !appelMasque(e));
 // Type d'événement en pastilles (30/11/2026, Nathan : « pouvoir facilement trier le type d'événements, comme pour les
 // intérêts ») : même principe que le sujet, la fiche hors filtre est seulement masquée.
-const horsSujet = (e: Trie) => listeComplete && ((!!sujetFiltre && !touche(sujetFiltre)(e)) || (!!typeFiltre && e.type !== typeFiltre));
+const horsSujet = (e: Trie) => listeComplete && ((!!sujetFiltre && !touche(sujetFiltre)(e)) || (!!typeFiltre && e.type !== typeFiltre) || !dansPays(e));
 const toutCache = (l: Trie[]) => l.length > 0 && l.every(horsSujet);
 const proches = base.filter(e => e.zone === 'proche');
 // Rubriques de la liste : une seule définition (rubriquesListe), reprise par les mesures de pertinence.
@@ -356,7 +371,7 @@ if ((Astro.locals as any).ficheLegere) retenirFiches(user.id, versionFiche,
 // quand l'agenda entier en a moins de 5, partent en file pour l'IA. Seulement sans filtre, sinon on compterait trop peu.
 // La file ne reçoit que les mots et la commune de départ, jamais qui les a demandés.
 const SEUIL_SUJET = 3, SEUIL_DOMAINE = 5;
-const sansFiltre = !gratuit && format === profil.format && !avecEcartes && !typeFiltre && !sujetFiltre;
+const sansFiltre = !gratuit && format === profil.format && !avecEcartes && !typeFiltre && !sujetFiltre && !paysFiltre;
 const parMot = (m: string) => evenements.filter(e => e.raisons.some(r => r.genre === 'mot' && r.libelle === m)).length;
 const pourToi = evenements.filter(e => e.raisons.length > 0).length;
 const aChercher = sansFiltre ? [
@@ -479,10 +494,10 @@ const nbVue = q && vue === 'liste' ? trouvesVus : avecEnregistres && vue === 'li
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
 // L3 (panel UX) : « 38 dans ton agenda », « 12 avec ce filtre », « 5 résultats » : le nombre dit son périmètre (la carte garde le sien).
-const cleNbVue = vue === 'carte' ? cleNb : q && vue === 'liste' ? 'ux.nb_recherche' : (sujetFiltre || typeFiltre) && vue === 'liste' ? 'ux.nb_filtre' : avecEnregistres || avecEcartes ? cleNb : 'ux.nb_agenda';
+const cleNbVue = vue === 'carte' ? cleNb : q && vue === 'liste' ? 'ux.nb_recherche' : (sujetFiltre || typeFiltre || paysFiltre) && vue === 'liste' ? 'ux.nb_filtre' : avecEnregistres || avecEcartes ? cleNb : 'ux.nb_agenda';
 // D21 (tests C1, 14/12/2026) : « Aucun événement avec ces filtres » s'affichait sans aucun filtre posé (Y4). Le message de
 // zéro dit les filtres seulement quand il y en a (recherche, sujet, type, format, sans les payants).
-const avecFiltre = !!(q || gratuit || format !== profil.format || typeFiltre || sujetFiltre);
+const avecFiltre = !!(q || gratuit || format !== profil.format || typeFiltre || sujetFiltre || paysFiltre);
 const zeroVue = avecFiltre || vue !== 'liste' || avecEnregistres || avecEcartes ? t('fiche.nb_0') : t('d2.nb_0_agenda');
 const texteNb = nbVue === 0 ? zeroVue : nbVue === 1 ? t(cleNbVue + '_1') : t(cleNbVue + '_n', { n: nbVue });
 // A33 : en montrant les écartés, ceux d'une autre vue étaient signalés avec un lien vers elle. Depuis la passe 2, la vue liste
@@ -491,7 +506,7 @@ const ecartesAilleurs = 0;
 const VUES = [['liste', t('agenda.vue.liste')], ['calendrier', t('agenda.vue.calendrier')]];
 // Mise en page L2, L5 à L7 (30/11/2026) : les filtres rangés dans le panneau et actifs sont comptés sur le bouton « Menu ».
 // T5 (01/12/2026) : « 1 filtre actif » alors que sujet et type l'étaient ; le sujet compte aussi.
-(Astro.locals as any).filtresPanneau = [format !== profil.format, gratuit, !!typeFiltre, !!sujetFiltre, loinDurable].filter(Boolean).length;
+(Astro.locals as any).filtresPanneau = [format !== profil.format, gratuit, !!typeFiltre, !!sujetFiltre, !!paysFiltre, loinDurable].filter(Boolean).length;
 // Les sujets et personnes suivies : liste dans le panneau, et sur téléphone et tablette rangée au-dessus de la liste.
 const pastilles = [
   { cle: '', libelle: t('sujets_agenda.tous'), lien: lienSujet(''), personne: false, n: null as number | null, actif: !sujetFiltre, retrait: '' },
@@ -775,10 +790,10 @@ lap('fin');
   {/* 11/12/2026 (décision de Nathan) : sans départ choisi, les trajets partent de la ville du laboratoire ; une ligne discrète
       le dit, avec le lien vers le réglage du départ. */}
   {profil.depart_origine === 'labo' && <p class="depart-labo" data-depart-labo>{t('depart_labo.ligne', { ville: departNom })}{' '}<a href="/reglages#trajet" aria-label={t('depart_labo.modifier_aria')}>{t('depart_labo.modifier')}</a></p>}
-  <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre || sujetFiltre)}
+  <p class="filtres-actifs" data-maj="filtres-actifs" hidden={!(gratuit || format !== profil.format || typeFiltre || sujetFiltre || paysFiltre)}
     data-fa-autres={JSON.stringify([format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean))}>
-    {t('agenda2.filtres_actifs', { liste: '{liste}' }).split('{liste}').map((x, i) => <>{i > 0 && <span data-fa-liste>{[sujetFiltre ? sujetFiltre.libelle : '', typeFiltre ? t('etiq.' + typeFiltre) : '', format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean).join(', ')}</span>}{x}</>)}
-    {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null, sujet: null, q: null, loin: loinDurable ? '1' : null })} data-nav-agenda>{t('agenda2.retirer_filtres')}</a>
+    {t('agenda2.filtres_actifs', { liste: '{liste}' }).split('{liste}').map((x, i) => <>{i > 0 && <span data-fa-liste>{[sujetFiltre ? sujetFiltre.libelle : '', typeFiltre ? t('etiq.' + typeFiltre) : '', paysFiltre ? t('pays.' + paysFiltre) : '', format !== profil.format ? t('agenda.format.' + format) : '', gratuit ? t('agenda.gratuit_seulement') : ''].filter(Boolean).join(', ')}</span>}{x}</>)}
+    {' '}<a href={lienAgenda({ f: '1', format: profil.format, gratuit: null, type: null, pays: null, sujet: null, q: null, loin: loinDurable ? '1' : null })} data-nav-agenda>{t('agenda2.retirer_filtres')}</a>
   </p>
   {/* Proposition d'ajout du mot cherché (sujet ou personne). Toujours rendue, cachée si rien à proposer, pour que la
       synchro sans rechargement (avis.js, data-maj) la fasse apparaître ou disparaître. Le formulaire marche sans JavaScript. */}
@@ -1160,6 +1175,16 @@ lap('fin');
         </ul>
       </details>
     )}
+    {/* En France ou à l'étranger (14/12/2026) : construit comme les types (liens data-pays-cle, filtre instantané de avis.js,
+        synchro par data-maj), toujours rendu et caché quand l'agenda n'a des événements que d'un côté. */}
+    <details class="panneau-groupe pli" id="pli-pays" open data-maj="groupe-pays" hidden={!avecPays}>
+      <summary class="panneau-titre-groupe" id="g-pays"><span class="avec-picto"><Fragment set:html={picto('pays')} />{t('pays.g_pays')}</span><span class="pli-valeur" data-pli-valeur>{paysFiltre ? t('pays.' + paysFiltre) : ''}</span></summary>
+      <ul class="filtres-liste pays-agenda" role="list" data-maj="pays-agenda">
+        <li><a href={lienPays('')} data-nav-agenda data-pays-cle="" aria-current={!paysFiltre ? 'true' : undefined}><span class="lib"><span>{t('pays.partout')}</span></span></a></li>
+        {(['france', 'etranger'] as const).map(x => { const n = paysVus[x] ?? 0, zero = n === 0 && paysFiltre !== x; return <li><a href={lienPays(x)} data-nav-agenda data-pays-cle={x} aria-current={paysFiltre === x ? 'true' : undefined}
+          class={zero ? 'sans-resultat' : undefined} aria-disabled={zero ? 'true' : undefined}><span class="lib"><span>{t('pays.' + x)}</span></span> <span class="nb-sujet">{n}</span></a></li>; })}
+      </ul>
+    </details>
     {/* Lieux (11/12/2026, décision de Nathan) : les villes de l'ancien encart K2, construites comme les types. Toujours rendu
         (caché hors de la liste ou avec moins de deux villes) pour que la synchro le fasse revenir. Un clic filtre la liste
         sur place (public/interactions.js : data-filtre-ville, aria-current comme les types), un second clic ou « Tous les
@@ -1189,6 +1214,7 @@ lap('fin');
       <input type="hidden" name="sujet" value={sujetFiltre?.libelle ?? ''} disabled={!sujetFiltre} data-maj="filtre-sujet">
       <input type="hidden" name="ecartes" value="1" disabled={!avecEcartes} data-maj="filtre-ecartes">
       <input type="hidden" name="type" value={typeFiltre} disabled={!typeFiltre} data-maj="filtre-type">
+      <input type="hidden" name="pays" value={paysFiltre} disabled={!paysFiltre} data-maj="filtre-pays">
       {/* Passe 3 à l'aveugle (P3-07) : la case était un lien qui imitait une case à cocher (Espace sans effet). C'est un vrai
           champ du formulaire : Espace la coche, Entrée aussi (avis.js), et sans JavaScript « Appliquer » l'envoie.
           P5-05 (passe 5) : elle était cachée dans le volet replié « Options » (P2 et P4 ne l'ont pas trouvée) ; elle est

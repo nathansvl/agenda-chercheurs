@@ -81,7 +81,7 @@
   // Filtres, liens vers le bas de la page, clic sur une fiche en attente : tout se complète sans attendre le défilement.
   document.addEventListener('click', function (ev) {
     var t = ev.target;
-    if (t && t.closest && t.closest('[data-cle], [data-type-cle], [data-filtre-ville], [data-aller-loin], [data-aller], a[href^="#"], li.evt[data-attente]')) completer();
+    if (t && t.closest && t.closest('[data-cle], [data-type-cle], [data-pays-cle], [data-filtre-ville], [data-aller-loin], [data-aller], a[href^="#"], li.evt[data-attente]')) completer();
   }, true);
   window.addEventListener('hashchange', completer);
   document.addEventListener('keydown', function (ev) {

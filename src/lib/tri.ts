@@ -6,7 +6,7 @@
 import type pg from 'pg';
 import { etatInstance } from './chaud';
 import type { Profil } from './profil';
-import { distanceKm, tempsEstime, cercle } from './lieux';
+import { distanceKm, tempsEstime, cercle, cotePays } from './lieux';
 import { langueEvenement } from './nettoyage';
 // Tests à l'aveugle T8 et T9 (01/12/2026) : familles de sujets écrites à la main (études animales, histoire rurale).
 import FAMILLES from '../data/familles-sujets.json';
@@ -23,6 +23,8 @@ export type Evenement = {
   date_limite: string | null; lieu: string; ville: string; pays: string; lat: number | null; lon: number | null; en_ligne: boolean;
   intervenants: string; resume: string; themes: string[]; disciplines: string[]; acces: string; lien: string; verifie_le: string | null;
   etiquettes: string[]; langue?: string; seances: string[]; prix: string; gratuit: boolean | null; jauge: string; visio: boolean | null; source: string;
+  /** 14/12/2026 (migration 061) : la source dit l'événement ouvert ou validé en formation continue ; absent ou null : rien dit. */
+  formation_continue?: boolean | null;
 };
 /** Un appel à contributions pour une revue (pas de colloque derrière). */
 export const estRevue = (e: Evenement) => (e.type === 'appel') && /(revue|journal|numéro|numero|dossier thématique|special issue|themed collection|varia|ouvrage collectif)/i.test(`${e.titre} ${e.resume}`);
@@ -447,7 +449,17 @@ export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number;
   return v;
 }
 
+// Migration 061 (14/12/2026, NON APPLIQUÉE à l'écriture) : la colonne formation_continue n'est lue que si elle existe, pour
+// que le site et l'instantané marchent avant comme après la migration (une requête de catalogue par processus).
+let colonneFormation: Promise<boolean> | null = null;
+async function avecFormation(c: pg.PoolClient): Promise<boolean> {
+  colonneFormation ??= c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'formation_continue'`)
+    .then(r => (r.rowCount ?? 0) > 0, () => { colonneFormation = null; return false; });
+  return colonneFormation;
+}
+
 export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui(), modifiesDepuis: string | null = null) {
+  const fc = (await avecFormation(c)) ? ', formation_continue' : '';
   // 033 (01/12/2026, alerte Neon à 84 % du transfert mensuel) : avec modifiesDepuis, on ne relit que les événements modifiés
   // depuis, masqués compris (avec leur état « retenu ») pour que l'appelant retire ceux qui ne doivent plus paraître.
   const filtre = `not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
@@ -455,14 +467,14 @@ export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui(),
   if (modifiesDepuis) return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
       case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
-      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances,
+      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source${fc}, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances,
       (${filtre}) as retenu, to_char(modifie_le, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') as modifie_le
     from evenements where modifie_le > $2::timestamptz and espace = app.espace() order by modifie_le`, [depuis, modifiesDepuis])).rows as (Evenement & { retenu: boolean; modifie_le: string })[];
   return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
       -- Résumés de l'ancien agenda rédigés par un modèle : ni affichés ni utilisés pour le tri (règle des faits recopiés).
       case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
-      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
+      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source${fc}, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
     from evenements where espace = app.espace() and not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
       -- R15 (30/11/2026) : un appel ou un financement dont la date limite est passée n'est plus « à préparer » ni urgent,
       -- même si le colloque qu'il annonce est à venir. Écarté ici, il disparaît partout (liste, calendrier, recherche, compteurs).
@@ -1475,7 +1487,8 @@ export function trajetEntre(trains: Donnees['trains'], transport: Profil['transp
 /** Format : en visio, seuls les événements qu'on peut suivre à distance ; sur place, pas ceux uniquement en ligne. */
 const horsFormat = (e: Evenement, format: Format) => (format === 'visio' && !(e.en_ligne || e.visio === true)) || (format === 'sur_place' && e.en_ligne);
 
-export type OptionsRecherche = { format?: Format; gratuit?: boolean; type?: string; avecEcartes?: boolean };
+// pays (14/12/2026) : filtre « En France » ou « À l'étranger » de l'agenda (cotePays, src/lib/lieux.ts), que la recherche respecte.
+export type OptionsRecherche = { format?: Format; gratuit?: boolean; type?: string; avecEcartes?: boolean; pays?: 'france' | 'etranger' };
 /** Recherche libre (demandée par 6 personas sur 8, 29/11/2026) : dans TOUS les événements à venir, pas seulement ceux du tri.
  *  Chaque mot tapé doit commencer un mot du titre, des intervenants, du lieu, de la ville, du résumé ou des mots-clés.
  *  R33 (30/11/2026) : les filtres affichés comme actifs (format, « Sans les payants », type) et les événements écartés
@@ -1526,6 +1539,7 @@ export function rechercherPreselection(d: Donnees, p: Profil, q: string, opts: O
   const vus = new Set<string>();
   for (const { e, champs } of d.prep) {
     if (opts.type && e.type !== opts.type) continue;
+    if (opts.pays && cotePays(e) !== opts.pays) continue;
     if (horsFormat(e, format)) continue;
     if (opts.gratuit && e.gratuit === false) continue;
     if (d.avis.get(e.id) === 'pas_pour_moi' && !opts.avecEcartes) continue;

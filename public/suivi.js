@@ -53,7 +53,7 @@
         var ici = new URLSearchParams(location.search), change = function (k) { return u.searchParams.get(k) !== ici.get(k); };
         var q = PARAMS.filter(function (k) { return change(k) && u.searchParams.has(k); }).map(function (k) { return k + '=' + (u.searchParams.get(k) || '').slice(0, 20); });
         PARAMS.forEach(function (k) { if (change(k) && !u.searchParams.has(k)) q.push('-' + k); });
-        ['sujet', 'type', 'e', 'q'].forEach(function (k) { if (change(k)) q.push(u.searchParams.has(k) ? k : '-' + k); });
+        ['sujet', 'type', 'pays', 'e', 'q'].forEach(function (k) { if (change(k)) q.push(u.searchParams.has(k) ? k : '-' + k); });
         return (cl ? cl + ':' : 'lien:') + chemin(u) + (q.length ? '?' + q.join('&') : '') + (u.hash && u.pathname === location.pathname && !/\d/.test(u.hash) ? u.hash : '');
       } catch (e) {}
     }

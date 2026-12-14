@@ -121,6 +121,13 @@
       const v = t.querySelector('[data-pli-valeur]'), txt = a ? a.textContent.trim() : '';
       if (v && v.textContent !== txt) v.textContent = txt;
     }
+    // France ou étranger (14/12/2026) : repliée, la rubrique dit le côté choisi, comme les types.
+    const py = panneau.querySelector('#pli-pays');
+    if (py) {
+      const a = py.querySelector('.pays-agenda a[aria-current="true"]:not([data-pays-cle=""]) .lib');
+      const v = py.querySelector('[data-pli-valeur]'), txt = a ? a.textContent.trim() : '';
+      if (v && v.textContent !== txt) v.textContent = txt;
+    }
     // Lieux (11/12/2026) : repliée, la rubrique dit la ville choisie, comme les types.
     const l = panneau.querySelector('#pli-lieux');
     if (l) {
@@ -135,7 +142,8 @@
   // Tables refaites à la demande : sujets par clé, types par clé, jours du mois, choix de format.
   let tables = null, joursCal = null;
   function lire() {
-    tables = { sujets: new Map(), types: new Map(), villes: new Map(), formats: new Map() };
+    tables = { sujets: new Map(), types: new Map(), pays: new Map(), villes: new Map(), formats: new Map() };
+    for (const a of panneau.querySelectorAll('.pays-agenda a[data-pays-cle]')) if (a.getAttribute('data-pays-cle')) tables.pays.set(a.getAttribute('data-pays-cle'), a);
     for (const a of panneau.querySelectorAll('.lieux-agenda a[data-filtre-ville]')) if (a.dataset.filtreVille) tables.villes.set(a.dataset.filtreVille, a);
     for (const a of panneau.querySelectorAll('.sujets-agenda a[data-cle]')) if (a.dataset.cle) tables.sujets.set(a.dataset.cle, a);
     for (const a of panneau.querySelectorAll('.types-agenda a[data-type-cle]')) if (a.getAttribute('data-type-cle')) tables.types.set(a.getAttribute('data-type-cle'), a);
@@ -180,6 +188,7 @@
     const lies = new Set();
     for (const c of (evt.dataset.interets || '').split('|')) { const a = c && tables.sujets.get(c); if (a) lies.add(a); }
     const ty = evt.dataset.type && tables.types.get(evt.dataset.type); if (ty) lies.add(visible(ty));
+    const pa = evt.dataset.pays && tables.pays.get(evt.dataset.pays); if (pa) lies.add(visible(pa));
     // La ville de la fiche (groupe Lieux) ; rangée derrière « + N autres », c'est ce bouton qui s'allume.
     // Seulement pour une fiche de la liste principale, la seule que le filtre par ville garde.
     const vi = evt.dataset.ville && !evt.closest('.section-voisins, .section-coeur, .section-loin, [data-section-echeances]') && tables.villes.get(evt.dataset.ville);

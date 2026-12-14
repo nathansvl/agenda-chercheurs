@@ -2,7 +2,7 @@
 import '../styles/fiche.css';
 import '../styles/interactions.css';
 import { estRevue, nomPresent, normaliser, type Trie, aujourdhui, memeNom, langueDuTitre } from '../lib/tri';
-import { dureeLisible, dureeTrajet, lieuLisible, prixCourt } from '../lib/lieux';
+import { dureeLisible, dureeTrajet, lieuLisible, prixCourt, cotePays } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
 import { langueEvenement } from '../lib/nettoyage';
 import { jourMois, dateLongue, nomDiscipline, jourCourt, plageHoraire } from '../i18n';
@@ -161,6 +161,9 @@ const prix = e.gratuit === true ? t('acces.gratuit') : e.prix ? prixCourt(e.prix
 // T3 (01/12/2026) : « En ligne » puis « En ligne seulement » se répétaient ; le lieu le dit déjà.
 const visio = e.en_ligne ? '' : e.visio === true ? t('acces.visio') : e.visio === false ? t('acces.sur_place') : '';
 const jauge = e.jauge && e.jauge !== e.prix ? t('acces.jauge', { jauge: e.jauge }) : '';
+// 14/12/2026 (idée de Gilles Dumont, univ-droit) : la source dit l'événement ouvert ou validé en formation continue (fait
+// relevé à la collecte, jamais déduit ; migration 061). Mention discrète parmi les accès.
+const formation = e.formation_continue === true ? t('acces.formation_continue') : '';
 // F19 : une journée d'étude n'est pas un colloque ; on le lit dans le titre recopié de la source.
 const journee = e.type === 'colloque' && /journ[ée]e?s?\s+d[’']\s?[ée]tudes?/i.test(e.titre);
 const etiquette = revue ? t('etiq.revue') : journee ? t('fiche.etiq_journee') : t('etiq.' + e.type);
@@ -335,7 +338,7 @@ const classesLi = ['evt', { ecarte, suivie: raisonsPers.length > 0, fort: e.scor
 const attrsLi = {
   id: `e-${e.id}`, hidden: cache, 'data-type': e.type, 'data-zone': e.zone, 'data-visio': e.en_ligne || e.visio === true ? '' : undefined,
   'data-min': e.minutesMax ?? e.minutes ?? undefined, 'data-date': appel && e.date_limite ? e.date_limite : e.prochaine,
-  'data-choix': e.choix ? e.choix.rang : undefined, 'data-ville': cleVilleEvt(e) || undefined, 'data-suite': suite ? '' : undefined,
+  'data-choix': e.choix ? e.choix.rang : undefined, 'data-ville': cleVilleEvt(e) || undefined, 'data-pays': cotePays(e) || undefined, 'data-suite': suite ? '' : undefined,
   'data-jour': quand, 'data-appel': appel && e.date_limite ? '1' : undefined, 'data-loin': e.zone === 'loin' ? '1' : undefined,
   'data-format': e.en_ligne ? 'visio' : e.visio === true ? 'les_deux' : 'sur_place',
   'data-interets': e.raisons.filter(r => r.genre === 'mot' || r.genre === 'personne').map(r => `${r.genre}:${normaliser(r.libelle)}`).join('|'),
@@ -449,10 +452,11 @@ const attrsLi = {
     )}
     </>}</div>
     <div class="volet" id={vid('acces')}>{!leger && <>
-    {(prix || visio || jauge) && <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
+    {(prix || visio || jauge || formation) && <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
       {prix && <li class:list={{ 'acces-long': prix.length > 40 }}>{prix}</li>}
       {visio && <li><Fragment set:html={picto('visio')} />{visio}</li>}
       {jauge && <li>{jauge}</li>}
+      {formation && <li class="acces-formation"><Fragment set:html={picto('formation')} />{formation}</li>}
     </ul>}
     </>}</div>
     <div class="volet" id={vid('qui')}>{!leger && <>

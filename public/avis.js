@@ -721,22 +721,24 @@
   });
   // montre les fiches sur place, tout de suite, puis la page se resynchronise sans bruit avec le serveur (compteurs exacts).
   document.addEventListener('click', (ev) => {
-    // Pastilles de sujet (data-cle) et de type (data-type-cle, 30/11/2026) : les deux filtres se combinent.
+    // Pastilles de sujet (data-cle), de type (data-type-cle, 30/11/2026) et de pays (data-pays-cle, 14/12/2026 : En France,
+    // À l'étranger) : les trois filtres se combinent.
     // 30/11/2026 (mise en page L2, L5) : les sujets sont à la fois dans le panneau et, sur téléphone, en rangée sur la page.
-    const a = ev.target.closest && ev.target.closest('.sujets-agenda a[data-cle], .sujets-rangee a[data-cle], .types-agenda a[data-type-cle]');
+    const a = ev.target.closest && ev.target.closest('.sujets-agenda a[data-cle], .sujets-rangee a[data-cle], .types-agenda a[data-type-cle], .pays-agenda a[data-pays-cle]');
     if (!a || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     const zone = document.getElementById('resultats');
     const fiches = zone ? zone.querySelectorAll('.evt[data-interets]') : [];
     if (!fiches.length || a.classList.contains('sans-resultat')) return;   // agenda vide ou sujet sans résultat : le serveur s'en charge
     ev.preventDefault();
-    const estType = a.hasAttribute('data-type-cle');
+    const estType = a.hasAttribute('data-type-cle'), estPays = a.hasAttribute('data-pays-cle'), estSujet = !estType && !estPays;
     const actif = (sel, attr) => { const x = document.querySelector(sel + ' a[aria-current="true"]'); return x ? x.getAttribute(attr) || '' : ''; };
     // Lot des micro-interactions : un second clic sur le sujet actif montre tout (son lien mène déjà à « tous »).
-    const deselection = !estType && !!a.dataset.cle && a.getAttribute('aria-current') === 'true';
-    const cle = estType ? actif('.sujets-agenda', 'data-cle') : deselection ? '' : a.dataset.cle;
+    const deselection = estSujet && !!a.dataset.cle && a.getAttribute('aria-current') === 'true';
+    const cle = !estSujet ? actif('.sujets-agenda', 'data-cle') : deselection ? '' : a.dataset.cle;
     const type = estType ? a.getAttribute('data-type-cle') : actif('.types-agenda', 'data-type-cle');
+    const pays = estPays ? a.getAttribute('data-pays-cle') : actif('.pays-agenda', 'data-pays-cle');
     for (const f of fiches) {
-      const garde = (!cle || f.dataset.interets.split('|').includes(cle)) && (!type || f.dataset.type === type);
+      const garde = (!cle || f.dataset.interets.split('|').includes(cle)) && (!type || f.dataset.type === type) && (!pays || f.dataset.pays === pays);
       f.hidden = !garde;
     }
     for (const s of zone.querySelectorAll('.mois')) {
@@ -751,7 +753,7 @@
       }
       const ev2 = s.querySelectorAll('.evt[data-interets]');
       if (ev2.length) s.hidden = ![...ev2].some(f => !f.hidden);
-      else if (s.querySelector('p.vide')) s.hidden = !!(cle || type);
+      else if (s.querySelector('p.vide')) s.hidden = !!(cle || type || pays);
     }
     replierVoisins(zone);
     // P9-13 : bandeau « Filtres actifs » recomposé tout de suite (sujet, type, puis format et gratuit inchangés).
@@ -759,7 +761,8 @@
     if (fa && faL) {
       const lib = (x) => x ? ((x.querySelector('span:not(.nb-sujet):not(.lib)') || x).textContent || '').trim() : '';
       let autres = []; try { autres = JSON.parse(fa.dataset.faAutres || '[]'); } catch (e) {}
-      const liste = [cle ? lib(document.querySelector(`.sujets-agenda a[data-cle="${CSS.escape(cle)}"]`)) : '', type ? lib(document.querySelector(`.types-agenda a[data-type-cle="${CSS.escape(type)}"]`)) : '', ...autres].filter(Boolean);
+      const liste = [cle ? lib(document.querySelector(`.sujets-agenda a[data-cle="${CSS.escape(cle)}"]`)) : '', type ? lib(document.querySelector(`.types-agenda a[data-type-cle="${CSS.escape(type)}"]`)) : '',
+        pays ? lib(document.querySelector(`.pays-agenda a[data-pays-cle="${CSS.escape(pays)}"]`)) : '', ...autres].filter(Boolean);
       faL.textContent = liste.join(', '); fa.hidden = liste.length === 0;
     }
     const vus = new Set(); for (const f of fiches) if (!f.hidden) vus.add(f.id);
@@ -767,7 +770,7 @@
     const nb = document.getElementById('nb-resultats');
     // L3 (panel UX) : « N avec ce filtre » dès qu'un sujet ou un type est choisi, « N dans ton agenda » sinon.
     if (nb && nb.dataset.nbN) {
-      const f = cle || type, un = nb.getAttribute(f ? 'data-nbf-1' : 'data-nba-1'), plusieurs = nb.getAttribute(f ? 'data-nbf-n' : 'data-nba-n');
+      const f = cle || type || pays, un = nb.getAttribute(f ? 'data-nbf-1' : 'data-nba-1'), plusieurs = nb.getAttribute(f ? 'data-nbf-n' : 'data-nba-n');
       // D21 : sans aucun filtre, le zéro ne parle pas de filtres.
       let autresF = []; try { autresF = JSON.parse((fa && fa.dataset.faAutres) || '[]'); } catch (e) {}
       const zero = nb.getAttribute(f || autresF.length ? 'data-nbf-0' : 'data-nba-0') || nb.getAttribute('data-nb-0');
@@ -775,25 +778,28 @@
     }
     // Le type est rangé dans le panneau : la pastille du bouton « Menu » (filtres actifs du panneau) suit tout de suite.
     const badge = document.querySelector('.badge-menu');
-    if (estType && badge) {
-      const avant = actif('.types-agenda', 'data-type-cle'), apres = a.getAttribute('data-type-cle');
+    if ((estType || estPays) && badge) {
+      const avant = estType ? actif('.types-agenda', 'data-type-cle') : actif('.pays-agenda', 'data-pays-cle'), apres = a.getAttribute(estType ? 'data-type-cle' : 'data-pays-cle');
       const n = Math.max(0, (badge.hidden ? 0 : Number(badge.textContent || 0)) - (avant ? 1 : 0) + (apres ? 1 : 0));
       badge.textContent = String(n); badge.hidden = n === 0;
       // Lieux (11/12/2026) : la ville choisie (interactions.js) reste comptée dans le nombre ainsi recalculé.
       if (badge.dataset.ville === '1') badge.dataset.villeVu = String(n);
     }
-    const memes = estType ? document.querySelectorAll('.types-agenda a[data-type-cle]') : document.querySelectorAll('.sujets-agenda a[data-cle], .sujets-rangee a[data-cle]');
-    const val0 = estType ? a.getAttribute('data-type-cle') : cle;
-    for (const x of memes) { if ((estType ? x.getAttribute('data-type-cle') : x.dataset.cle) === val0) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }
+    const attrCle = estType ? 'data-type-cle' : estPays ? 'data-pays-cle' : 'data-cle';
+    const memes = estType ? document.querySelectorAll('.types-agenda a[data-type-cle]') : estPays ? document.querySelectorAll('.pays-agenda a[data-pays-cle]') : document.querySelectorAll('.sujets-agenda a[data-cle], .sujets-rangee a[data-cle]');
+    const val0 = estType ? type : estPays ? pays : cle;
+    for (const x of memes) { if ((x.getAttribute(attrCle) || '') === val0) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }
+    // La valeur rappelée en bout de titre du groupe replié (pli-valeur) suit le choix du pays tout de suite.
+    if (estPays) { const pv = document.querySelector('#pli-pays [data-pli-valeur]'); if (pv) pv.textContent = pays ? (a.querySelector('.lib') || a).textContent.trim() : ''; }
     // L'adresse part de l'état affiché (et non du lien, qui peut dater d'avant la dernière synchro) : seul le filtre touché change.
     const url = new URL(location.href);
     for (const k of ['q', 'ecarte', 'ajuste', 'bienvenue', 'passe']) url.searchParams.delete(k);
-    const dim = estType ? 'type' : 'sujet', val = deselection ? null : new URL(a.getAttribute('href'), location.href).searchParams.get(dim);
+    const dim = estType ? 'type' : estPays ? 'pays' : 'sujet', val = deselection ? null : new URL(a.getAttribute('href'), location.href).searchParams.get(dim);
     if (val) url.searchParams.set(dim, val); else url.searchParams.delete(dim);
     // Les onglets de vue et le formulaire des filtres gardent sujet et type tout de suite, sans attendre la synchro.
-    const garder = (u) => { for (const k of ['sujet', 'type']) { const v = url.searchParams.get(k); if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); } return u; };
+    const garder = (u) => { for (const k of ['sujet', 'type', 'pays']) { const v = url.searchParams.get(k); if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); } return u; };
     for (const v of document.querySelectorAll('.vues a[href]')) { const u = garder(new URL(v.getAttribute('href'), location.href)); v.setAttribute('href', u.pathname + u.search); }
-    for (const k of ['sujet', 'type']) {
+    for (const k of ['sujet', 'type', 'pays']) {
       const champ = filtres && filtres.elements.namedItem(k);
       if (champ) { const v = url.searchParams.get(k) || ''; champ.value = v; champ.disabled = !v; }
     }

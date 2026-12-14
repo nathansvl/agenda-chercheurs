@@ -184,6 +184,14 @@ export function prixCourt(p: string) {
 
 const VOISINS_FR = ['BE', 'CH', 'DE', 'IT', 'ES', 'LU', 'MC', 'AD', 'GB', 'NL'];
 const EUROPE = ['AT', 'PT', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'SK', 'HU', 'SI', 'HR', 'GR', 'RO', 'BG', 'EE', 'LV', 'LT', 'MT', 'CY', 'IS'];
+/** Filtre « En France » ou « À l'étranger » de l'agenda (14/12/2026, idée de Gilles Dumont, univ-droit) : le pays de
+ *  l'événement, même en visio (une visio organisée à Montréal est « à l'étranger »). Un événement sans pays connu n'est
+ *  dans aucun des deux côtés : il ne reste visible qu'avec « Partout ». */
+export type CotePays = 'france' | 'etranger';
+export function cotePays(e: { pays?: string | null }): CotePays | '' {
+  const p = (e.pays ?? '').trim().toUpperCase();
+  return !p ? '' : p === 'FR' ? 'france' : 'etranger';
+}
 export function cercle(pays: string): 'france' | 'voisins' | 'europe' | 'monde' {
   if (pays === 'FR') return 'france';
   if (VOISINS_FR.includes(pays)) return 'voisins';

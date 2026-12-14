@@ -94,6 +94,15 @@ def bloc(h, motif):
     return m.group(1) if m else ''
 
 
+def formation_continue(h):
+    """Vrai si la notice porte la pastille « Formation continue » du portail (vue le 14/12/2026 sur un colloque de l'IRDP de
+    Nantes : <span class="manif-chip" ...><i class="fa fa-briefcase"></i> Formation continue</span>). Un fait affiché par la
+    source, jamais déduit du texte : une phrase comme « professionnels hors formation continue : 150 € » ne compte pas."""
+    for puce in re.findall(r'<span[^>]*class="manif-chip\b[^"]*"[^>]*>(.*?)</span>', h, re.S):
+        if re.fullmatch(r'formation continue', nettoyer(puce).strip().lower()): return True
+    return False
+
+
 def lire_fiche(poli, chemin):
     h, _ = poli.lire(BASE + chemin, conditionnel=False)
     if not h: return None
@@ -118,6 +127,7 @@ def lire_fiche(poli, chemin):
     specialites = [nettoyer(x) for x in re.findall(r'href="/specialites/[^"]*"[^>]*>(.*?)</a>', h)]
     themes = [nettoyer(x) for x in re.findall(r'href="/theme-de-recherche/[^"]*"[^>]*>(.*?)</a>', h)]
     externe = bloc(h, r'<a href="([^"]+)"[^>]*class="manif-btn"')
+    formation = formation_continue(h)
     texte = nettoyer(corps)
     en_ligne = 'fa-laptop' in chip_lieu or badge.lower() in ('en ligne', 'uniquement en ligne', 'exclusivement en ligne')
     # 30/11/2026 (C9) : ville et en_ligne viennent de la même condition (une adresse écrite). En ligne avec une adresse :
@@ -135,6 +145,7 @@ def lire_fiche(poli, chemin):
     for nom, code in PAYS.items():
         if (adresse.endswith(nom) or ville.endswith(', ' + nom)) and code != 'FR': e['pays'] = code
     e['ville'] = '' if en_ligne else ville_propre(adresse, ville)
+    if formation: e['formation_continue'] = True
     if 'sur place et en ligne' in badge.lower(): e['visio'] = True; e['visio_citation'] = badge
     elif hybride: e['visio'] = True
     if debut:

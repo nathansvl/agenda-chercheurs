@@ -20,6 +20,7 @@
 //    pas tous les mots dans son titre, l'endroit où ils ont été trouvés (intervenants, mots-clés, résumé, lieu).
 // L'ancienne fonction (début de mot, sans racines) reste dans tri.ts sous le nom rechercherPreselection : elle sert à la
 // présélection du classement par Opus (classement.ts), qui ne doit pas changer.
+import { cotePays } from './lieux';
 import { normaliser, aujourdhui, trieBrut, traductionsConnues, type Donnees, type Trie, type Format, type OptionsRecherche } from './tri';
 import type { Profil } from './profil';
 import { racinesDe, racineFr, racineLarge } from './racines';
@@ -315,6 +316,7 @@ function chercher(d: Donnees, p: Profil, q: string, opts: OptionsRecherche): { i
     if (!ok) continue;
     const { e } = d.prep[i];
     if (opts.type && e.type !== opts.type) continue;
+    if (opts.pays && cotePays(e) !== opts.pays) continue;
     if (horsFormat(e, format)) continue;
     if (opts.gratuit && e.gratuit === false) continue;
     if (d.avis.get(e.id) === 'pas_pour_moi' && !opts.avecEcartes) continue;

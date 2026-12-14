@@ -11,7 +11,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'collecte'))
 import var_collecte as vc  # noqa: E402
-from var_pro import commun, html_simple, ical, jsonld, openagenda, rss  # noqa: E402
+from var_pro import commun, html_simple, ical, jsonld, openagenda, rss, tpm  # noqa: E402
 
 
 class GeoHorsLigne(commun.Geocodeur):
@@ -343,6 +343,53 @@ class Ical(unittest.TestCase):
         self.assertEqual(len(x), 1)  # seulement la réunion publique (le concert reste à ical_seyne de var_collecte.py)
         e = x[0]
         self.assertEqual((e['date'], e['heure'], e['fin'], e['themes_codes'][0]), ('2030-12-02', '18:30', '20:30', 'pro.institutions'))
+
+
+def _fiche_tpm(titre, quand, natures, commune, horaires, lieu):
+    """Extrait réduit d'une fiche /agenda/<nom> de metropoletpm.fr relevée le 14/12/2026 (même balisage Drupal)."""
+    tete = ''.join(f'<div class="x"> <p>{n}</p> </div>' for n in natures + [commune])
+    bloc = lambda nom, txt: (f'<div class="flex"><div class="shrink-0"><svg class="svg" aria-hidden="true"><use '
+                             f'xlink:href="/themes/images/spritemap.svg#{nom}"></use></svg></div><div class="t"><p>{txt}</p></div></div>')
+    return (f'<html><body><main><h1 class="t"><span>{titre}</span> </h1> <div class="d">{quand}</div> {tete} </div></section>'
+            + (bloc('time', horaires) if horaires else '') + bloc('marker', lieu)
+            + '<div><p>Texte de présentation qui ne doit pas être repris : réunion publique à 18h à la mairie.</p></div></main></body></html>')
+
+
+PLAN_TPM = '''<urlset><url><loc>https://metropoletpm.fr/agenda/reunion-publique-pdm</loc><lastmod>2030-01-02T10:00:00+01:00</lastmod></url>
+<url><loc>https://metropoletpm.fr/actualites/x</loc></url><url><loc>javascript:alert(1)</loc></url>
+<url><loc>https://metropoletpm.fr/agenda/conseil-metropolitain</loc></url></urlset>'''
+
+
+class Tpm(unittest.TestCase):
+    def test_plan(self):
+        self.assertEqual(tpm.plan_agenda(PLAN_TPM), [('https://metropoletpm.fr/agenda/reunion-publique-pdm', '2030-01-02T10:00:00+01:00'),
+                                                     ('https://metropoletpm.fr/agenda/conseil-metropolitain', '')])
+
+    def test_reunion_publique_retenue(self):
+        u = 'https://metropoletpm.fr/agenda/reunion-publique-pdm'
+        f = tpm.lire_fiche(u, _fiche_tpm('Plan de mobilité : réunion d’information', 'Mardi 15 janvier 2030', ['Réunion publique'],
+                                         'La Garde', 'Mardi 15 janvier<br>De 18h à 20h', 'Salle Gérard-Philipe – La Garde'))
+        self.assertEqual(f['lieu'], 'Salle Gérard-Philipe – La Garde')
+        e = tpm.sortie_de(u, f)
+        self.assertEqual((e['id'], e['date'], e['heure'], e['fin'], e['ville'], e['lien'], e['resume'], e['themes_codes'][0]),
+                         ('var-pro-sp14-reunion-publique-pdm', '2030-01-15', '18:00', '20:00', 'La Garde', u, '', 'pro.institutions'))
+
+    def test_concertation_par_le_titre(self):
+        f = tpm.lire_fiche('u', _fiche_tpm('Atelier de concertation sur le PLU', 'Jeudi 7 février 2030', ['Conférence / Débat / Rencontre'],
+                                           'Toulon', '', 'Hôtel de la Métropole, Toulon'))
+        self.assertTrue(tpm.retenue(f))
+        self.assertEqual(tpm.sortie_de('https://metropoletpm.fr/agenda/plu', f)['heure'], '')  # pas d'heure inventée
+
+    def test_hors_accord_ecarte(self):
+        for natures, titre in [(['Congrès'], 'Conseil Métropolitain'), (['Théâtre'], 'L’Abolition des privilèges'),
+                               (['Don du sang'], 'Don de sang')]:
+            f = tpm.lire_fiche('u', _fiche_tpm(titre, 'Jeudi 17 janvier 2030', natures, 'Toulon', 'à 9h', 'Préfecture du Var Toulon'))
+            self.assertFalse(tpm.retenue(f), titre)
+            self.assertIsNone(tpm.sortie_de('https://metropoletpm.fr/agenda/x', f))
+
+    def test_lien_http_seulement(self):
+        f = tpm.lire_fiche('u', _fiche_tpm('Réunion publique', 'Jeudi 17 janvier 2030', ['Réunion publique'], 'Toulon', '', 'Toulon'))
+        self.assertIsNone(tpm.sortie_de('javascript:alert(1)', f))
 
 
 if __name__ == '__main__':

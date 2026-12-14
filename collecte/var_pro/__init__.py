@@ -8,6 +8,8 @@ Un module par famille de format :
   html_simple.py SP03 CMA, SP04 INPACT, SP05 Université de Toulon, SP06 CAUE, SP08 Orientation, SP10 CRESS, SP11 Pôle Mer
   ical.py        SP07 La Seyne-sur-Mer, réunions publiques (export iCal The Events Calendar, dit « Tribe »)
   rss.py         SP09 CFA du Bâtiment (flux d'actualités)
+  tpm.py         SP14 Métropole TPM : concertations et réunions publiques seulement (accord écrit du 14/12/2026), plan du
+                 site puis fiches /agenda/<nom>
   jsonld.py      extracteur Event schema.org, en repli des fiches HTML
   commun.py      dates en toutes lettres, zone, thèmes de la branche Professionnel, fabrication d'une sortie
 Toutes les sorties portent le domaine Professionnel (familles ['expos'], la famille la plus neutre du Var, et les codes
@@ -16,7 +18,7 @@ Toutes les sorties portent le domaine Professionnel (familles ['expos'], la fami
 import os
 import time
 
-from . import commun, html_simple, ical, openagenda, rss
+from . import commun, html_simple, ical, openagenda, rss, tpm
 
 SOURCES = [
     # ('sp01', ...) France Travail coupée le 14/12/2026 à la demande de Nathan (ni France Travail ni job datings) ; fiches masquées en base.
@@ -24,6 +26,7 @@ SOURCES = [
     ('sp12', lambda w, g, j: openagenda.collecter(w, 'sp12', j)),  # Semaine de l'industrie (repérage S02, 14/12/2026)
     ('sp13', lambda w, g, j: openagenda.collecter(w, 'sp13', j)),  # Semaine des métiers du tourisme (repérage S03)
     ('sp07', ical.seyne),
+    ('sp14', tpm.collecter),  # Métropole TPM : concertations et réunions publiques seulement (accord écrit du 14/12/2026)
     ('sp05', html_simple.utln),
     ('sp06', html_simple.caue),
     ('sp08', html_simple.orientation),

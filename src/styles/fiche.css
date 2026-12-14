@@ -48,6 +48,8 @@ svg.externe { display: inline-block; inline-size: .55em; block-size: .55em; marg
 }
 /* A04 : un prix recopié long reste lisible, sans gras. */
 .meta.acces li.acces-long { font-weight: 400; max-inline-size: 60ch; }
+/* 14/12/2026 : mention « formation continue » relevée sur la source, discrète parmi les accès (poids normal, sans couleur). */
+.meta.acces li.acces-formation { font-weight: 400; }
 
 /* F10 : un nom d'intervenant se suit d'un geste */
 form.qui { margin: 0; font-weight: 600; line-height: 1.6; }
