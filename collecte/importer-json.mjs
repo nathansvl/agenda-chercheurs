@@ -16,7 +16,7 @@ import crypto from 'node:crypto';
 // titre et le résumé, doublons entre sources reconnus par date, lieu et titre proche.
 import { coordsFrance, codePostal, OUTRE_MER } from './geocoder-fr.mjs';
 import { appelDuCongres } from './appel-du-congres.mjs';
-import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles } from '../src/lib/nettoyage.ts';
+import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles, nettoyerTitreBrut, fermerParentheses } from '../src/lib/nettoyage.ts';
 // P8-20 et P9-05 (passes 8 et 9) : un colloque de l'ENS de Lyon à « 01:00 », exporté pour 1 h du matin : une date sans
 // heure lue comme minuit UTC devient 01:00 ou 02:00 à Paris. Une heure de début avant 6 h sans heure de fin n'est pas gardée.
 const heures = (h, fin) => { const x = String(h ?? ''), f = String(fin ?? ''); return /^0[0-5]:\d{2}$/.test(x) && !/^\d{2}:\d{2}$/.test(f) ? ['', ''] : [x, f]; };
@@ -129,6 +129,9 @@ for (const e of liste) {
   if (pb) { rejets++; console.error(`rejeté (${pb}) : ${e?.id ?? JSON.stringify(e)?.slice(0, 120)}`); continue; }
   try {
     for (const k of ['titre', 'resume', 'lieu', 'ville', 'intervenants']) if (typeof e[k] === 'string') e[k] = decoderEntites(e[k]).trim();
+    // AFF23 (revue du 14/12/2026) : titre d'emploi du temps et parenthèse orpheline du lieu.
+    e.titre = nettoyerTitreBrut(e.titre);
+    if (typeof e.lieu === 'string') e.lieu = fermerParentheses(e.lieu);
     // Langue lue dans le titre et le résumé (sauf résumé rédigé par notre recherche) ; sans indice net, celle de la source.
     e.langue = langueDuTexte(e.titre, e.resume ?? '', !resumeRedige(e.source, e.id)) ?? e.langue;
     e.id = await identifiant(e);

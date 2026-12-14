@@ -101,7 +101,7 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
   </section>
 
   <section class="section-reglages" aria-labelledby="compte">
-    <h2 id="compte">{t('reglages.compte')}</h2>
+    <h2 id="compte" class="avec-picto"><Fragment set:html={picto('compte')} />{t('reglages.compte')}</h2>
     <FormProfil profil={profil} action="/reglages#compte" section="compte" enregistre={ok === 'compte'} />
     <h3 id="donnees">{t('profil.donnees_titre')}</h3>
     <p class="lien-seul"><a href="/api/export">{t('profil.exporter')}</a></p>

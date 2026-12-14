@@ -103,7 +103,7 @@ ol.frise { list-style: none; margin: 0; padding: 0; }
 .quoi h4 a { color: var(--encre); text-decoration: none; }
 .quoi h4 a:hover { text-decoration: underline; }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--gris); margin: 0; }
-.meta svg { inline-size: 16px; block-size: 16px; vertical-align: -3px; margin-inline-end: 6px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
+.meta svg { inline-size: 1rem; block-size: 1rem; vertical-align: -3px; margin-inline-end: 6px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
 .qui { margin: 0; font-weight: 500; }
 .resume { margin: 0; max-width: 62ch; }
 .pourquoi { margin: 0; font-size: .875rem; }
@@ -197,14 +197,21 @@ footer.pied .partage .bouton { margin: 0; min-height: 40px; }
 
 /* Pictogrammes J1 « le trait » (02/12/2026, choix de Nathan ; dessins dans src/lib/pictos.ts, seule source) : 16 px, trait de
    1,5, bouts et angles carrés, couleur du texte voisin. Le trait est imposé ici pour qu'aucune règle locale ne le change. */
-svg.ico { flex: none; inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; }
+svg.ico { flex: none; inline-size: 1rem; block-size: 1rem; fill: none; stroke: currentColor; }
 svg.ico, svg.ico * { stroke-width: 1.5 !important; stroke-linecap: square !important; stroke-linejoin: miter !important; }
 svg.ico .p { fill: currentColor; stroke: none; }
 svg.ico .ps { fill: currentColor; }
 /* Icône posée devant un titre (accueil, réglages, colonne) : alignée sur la hauteur de capitale. */
 .avec-picto { display: flex; align-items: center; gap: 10px; }
-.avec-picto > svg.ico { inline-size: .85em; block-size: .85em; min-inline-size: 16px; min-block-size: 16px; }
+.avec-picto > svg.ico { inline-size: .85em; block-size: .85em; min-inline-size: 1rem; min-block-size: 1rem; }
 .l-etape svg.ico { display: inline-block; vertical-align: -3px; margin-inline-end: 8px; }
 .lien-picto { display: inline-flex; align-items: center; gap: 6px; }
 label.champ.avec-picto, legend.avec-picto, p.note.avec-picto { display: flex; align-items: center; gap: 8px; }
-label.champ.avec-picto > svg.ico, legend.avec-picto > svg.ico { inline-size: 16px; block-size: 16px; }
+label.champ.avec-picto > svg.ico, legend.avec-picto > svg.ico { inline-size: 1rem; block-size: 1rem; }
+/* AFF19 (revue du 14/12/2026) : sur un titre de deux lignes, l'icône centrée tombait entre les deux ; elle se cale sur la
+   première ligne (1lh : hauteur de ligne ; sans lui, elle reste en haut). */
+.avec-picto, label.champ.avec-picto, legend.avec-picto, p.note.avec-picto { align-items: flex-start; }
+.avec-picto > svg.ico { margin-block-start: calc((1lh - max(16px, .85em)) / 2); }
+label.champ.avec-picto > svg.ico, legend.avec-picto > svg.ico { margin-block-start: calc((1lh - 16px) / 2); }
+/* AFF12 (revue du 14/12/2026) : avec le texte agrandi (200 %), les pictos suivent la taille de base au lieu de rester en
+   pixels : leurs tailles sont en rem (1rem = 16 px par défaut, rendu inchangé). */

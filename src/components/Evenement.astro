@@ -284,7 +284,10 @@ const raisonVoisin = rubriqueVoisins || raisonCourte ? (() => {
 const motsAffiches = (() => { const forts = raisonsMot.filter(r => !r.voisin); return forts.length ? forts : raisonsMot; })();
 const persAutres = raisonsPers.filter(r => r.libelle !== pPourquoi);
 const motsAutres = [...new Set(motsAffiches.map(r => r.libelle))].filter(l => l !== pPourquoi);
-const lignesTrouve = [...new Set(motsAffiches.filter(r => !(e.choix?.pourquoi && r.ou === 'juge')).map(r => ouTrouve(r)).filter(Boolean))].slice(0, 2);
+// AFF05 (revue du 14/12/2026) : « …Laghouat, 1852 » et « …Laghouat (1852) » sortaient en deux lignes ; on dédoublonne sur la
+// forme sans casse, accents ni ponctuation.
+const cleLigne = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const lignesTrouve = [...new Map(motsAffiches.filter(r => !(e.choix?.pourquoi && r.ou === 'juge')).map(r => ouTrouve(r)).filter(Boolean).map(l => [cleLigne(String(l)), l] as const)).values()].slice(0, 2);
 // Lot des micro-interactions (02/12/2026, choix de Nathan) ----------------------------------------------------------------
 // Retour « Plus comme ça » / « Pas pour moi » déjà donné, et événement arrivé depuis la visite d'avant : posés par la page.
 const gout: string | undefined = (Astro.locals as any).gouts?.get?.(e.id);
@@ -415,7 +418,8 @@ const attrsLi = {
     {e.choix?.pourquoi ? !ligneDit.includes(e.choix.pourquoi.trim()) && <p class="pourquoi-toi"><b>{t('fiche.pourquoi_toi')}</b> {e.choix.pourquoi}</p> : raisonVoisin && !ligneDit.includes(raisonVoisin) && <p class="raison-voisin">{raisonVoisin}</p>}
     <div class="volet" id={vid('lieu')}>{!leger && <>
     <ul class="meta" role="list">
-      {heure && <li class="heure-m">{heure}</li>}
+      {/* AFF07 (revue du 14/12/2026) : au téléphone, la ligne de date dit déjà l'heure (« 18 h 15 ») ; elle n'est plus répétée ici. */}
+      {heure && !plageTel && <li class="heure-m">{heure}</li>}
       {/* P4-16 (passe 4, 02/12/2026) : « En ligne » portait l'icône de lieu ; il prend celle de la visio. */}
       {lieu && !revue && <li><Fragment set:html={picto(e.en_ligne ? 'visio' : 'trajet')} />{lieu}</li>}
       {/* L6 et I5 (panel UX) : le temps de trajet est déjà dans la puce ; il ne revient ici que sans puce. */}
@@ -454,11 +458,13 @@ const attrsLi = {
     <div class="volet" id={vid('qui')}>{!leger && <>
     {e.intervenants && (aDesNoms ? (
       <form class="qui" method="post" action="/api/suivre" data-suivre>
-        <input type="hidden" name="retour" value={retour}><Fragment set:html={picto('intervenants', 'ico-qui')} />
+        <input type="hidden" name="retour" value={retour}>
+        {/* AFF04 (revue du 14/12/2026) : le picto restait seul sur sa ligne quand le premier nom passait à la ligne ; grille picto | noms. */}
+        <Fragment set:html={picto('intervenants', 'ico-qui')} /><span class="qui-noms">
         {lignesQui.map(l => <span class:list={['ligne-qui', { 'en-ligne': enLignes }]}>{grouperQui(l).map(m => m.nom ? (
           <span class="nom-et-suivre">{/* P7-09 (passe 7) : le nom lui-même se touche pour suivre (« le nom ne réagit pas », P10 ; « pas de bouton Suivre », P1, P4, P8) ; la pastille porte la silhouette des personnes suivies. */}<button type="submit" name="nom" value={m.nom} class="nom-suivre" aria-pressed={String(estSuivi(m.nom))}
-            aria-label={t('fiche.suivre_nom', { nom: casseNom(m.nom) })} data-nom={normaliser(m.nom)}><span class="nom-texte">{casseNom(m.texte)}</span><span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}><Fragment set:html={picto('ajouter', 'si-non') + picto('personne', 'si-oui')} /><span class="pastille-texte">{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></span></button>{m.suite && <span class="qui-suite">{casseNom(m.suite)}</span>}</span>
-        ) : casseNom(m.texte))}</span>)}
+            aria-label={t('fiche.suivre_nom', { nom: casseNom(m.nom) })} data-nom={normaliser(m.nom)}><span class="nom-texte">{casseNom(m.texte)}</span><span class="pastille" aria-hidden="true" data-oui={t('fiche.suivi_court')} data-non={t('fiche.suivre_court')}><Fragment set:html={picto('ajouter', 'si-non') + picto('personne', 'si-oui')} /><span class="pastille-texte">{estSuivi(m.nom) ? t('fiche.suivi_court') : t('fiche.suivre_court')}</span></span></button>{m.suite && <span class:list={['qui-suite', { 'qui-suite-ecart': !/^\s*[,;.:)]/.test(m.suite) }]}>{casseNom(m.suite)}</span>}</span>
+        ) : casseNom(m.texte))}</span>)}</span>
       </form>
     ) : <p class="qui"><Fragment set:html={picto('intervenants', 'ico-qui')} />{enLignes ? segmentsQui.map(s => <span class="ligne-qui en-ligne">{casseNom(s)}</span>) : casseNom(e.intervenants)}</p>)}
     </>}</div>

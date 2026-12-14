@@ -93,7 +93,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
       </p>
 
       <fieldset>
-        <legend class="avec-picto"><Fragment set:html={picto('trajet')} />{t('profil.transport')}</legend>
+        <legend class="avec-picto"><Fragment set:html={picto('train')} />{t('profil.transport')}</legend>
         <div class="choix-pastilles">
           {(['train', 'voiture', 'les_deux'] as const).map(x => (
             <label><input type="radio" name="transport" value={x} checked={(p?.transport ?? 'train') === x}><span>{t('profil.transport.' + x)}</span></label>

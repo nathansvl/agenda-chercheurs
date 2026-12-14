@@ -54,7 +54,13 @@ if (!envoye) {
     // Hors du français, les événements dont le titre est dans la langue de l'interface passent devant (ordre gardé sinon).
     // Passe 3 (P3-17) : détection complétée (hongrois, mots savants anglais), src/lib/nettoyage.ts.
     const dansLaLangue = (e: Ex & { langue: string }) => (langueDuTexte(e.titre) ?? e.langue) === langue;
-    const r = langue === 'fr' ? r0 : [...r0.filter(dansLaLangue), ...r0.filter(e => !dansLaLangue(e))];
+    // AFF21 (revue du 14/12/2026) : à 18 h, les trois exemples étaient des événements du jour déjà finis. Un événement du jour
+    // n'est gardé que s'il n'est pas fini (heure de fin, ou début plus 2 h, à l'heure de Paris).
+    const [hP, mP] = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+    const minutes = (h: string) => { const m = /^(\d{2}):(\d{2})$/.exec(h ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+    const pasFini = (e: Ex) => { if (e.date_debut > j) return true; const d = minutes(e.heure_debut); const f = minutes(e.heure_fin) ?? (d == null ? null : d + 120); return f == null || f > hP * 60 + mP; };
+    const r1 = r0.filter(pasFini);
+    const r = langue === 'fr' ? r1 : [...r1.filter(dansLaLangue), ...r1.filter(e => !dansLaLangue(e))];
     // Passe 3 à l'aveugle (P3-25) : les deux exemples (pollutions marines à La Rochelle, plateformes de chimie à Rennes)
     // faisaient croire à un agenda de sciences dures. Un exemple par discipline des sciences humaines et sociales, dans
     // l'ordre histoire, droit, sociologie, lu dans le titre, les disciplines et les étiquettes ; jamais un sujet de

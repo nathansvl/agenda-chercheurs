@@ -55,6 +55,9 @@ const semaines = Array.from({ length: cases.length / 7 }, (_, i) => cases.slice(
 const joursSemaine = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(langue, { weekday: 'short' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
 const joursLongs = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(langue, { weekday: 'long' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
 const nomMois = (k: string) => nomMoisI18n(langue, k);
+// AFF11 (revue du 14/12/2026) : « Tout Décembre 2026, en liste » ; dans une phrase, le mois reprend sa minuscule là où la
+// langue l'écrit ainsi (français, espagnol, italien), l'anglais et l'allemand gardent la majuscule.
+const moisPhrase = (k: string) => ['fr', 'es', 'it'].includes(String(langue)) ? nomMois(k).toLocaleLowerCase(String(langue)) : nomMois(k);
 const moisVoisin = (d: number) => { const x = new Date(Date.UTC(an, mo - 1 + d, 1)); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };
 
 // Ce mois-ci : chaque événement une seule fois, rangé à son premier jour dans le mois (à partir d'aujourd'hui si on y est).
@@ -87,7 +90,7 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
     <a href={lienMois(moisVoisin(1))} rel="next"><span class="long">{t('agenda.mois_suiv')}</span><span class="court" aria-hidden="true">{moisCourt(langue, moisVoisin(1))}</span><span aria-hidden="true">{INSEC}→</span></a>
   </div>
   {ouvertAilleurs && prochainJour && (
-    <p class="message">{t('agenda.cal.ouvert_sur', { mois_actuel: nomMois(moisAjd), mois: nomMois(base), date: dateLongue(langue, prochainJour) })}</p>
+    <p class="message">{t('agenda.cal.ouvert_sur', { mois_actuel: moisPhrase(moisAjd), mois: moisPhrase(base), date: dateLongue(langue, prochainJour) })}</p>
   )}
   {!ouvertAilleurs && prochainJour && !moisParam && <p class="note">{t('agenda.prochain_evt', { date: dateLongue(langue, prochainJour) })}</p>}
   {duMois.length === 0 && (
@@ -148,7 +151,7 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
 
   {duMois.length > 0 && (
     <section class="cal-liste" aria-labelledby="cal-liste-titre">
-      <h2 id="cal-liste-titre">{t('agenda.cal.liste', { mois: nomMois(base) })}</h2>
+      <h2 id="cal-liste-titre">{t('agenda.cal.liste', { mois: moisPhrase(base) })}</h2>
       {longs.length > 0 && (
         <section class="mois">
           <h3>{t('agenda.cal.longs')}</h3>

@@ -58,3 +58,12 @@ const ev = (id: string, x: Partial<Trie> = {}): Trie => ({
   const c3 = contenuMailSemaine([garde], d2, p, new Set(), ajd, 8 * 60);
   ok(!c3.part, 'LOG06 : seulement des enregistrés : aucun mail ne part (l\'aperçu le dira)');
 }
+
+// ---------- AFF23 : données brutes nettoyées à l'import ----------
+{
+  const { nettoyerTitreBrut, fermerParentheses } = await import('../src/lib/nettoyage');
+  const t = nettoyerTitreBrut('Histoire des institutions coloniales _ BLOC_COMMUN_Pr E. Gasparini _ 10h12h _ SALLE BRY');
+  ok(t === 'Histoire des institutions coloniales - Pr E. Gasparini', 'AFF23 : titre d\'emploi du temps nettoyé', t);
+  ok(nettoyerTitreBrut('Droit_public et société') === 'Droit_public et société', 'AFF23 : un titre sans séparateur « _ » est gardé');
+  ok(fermerParentheses("Punaauia, Polynésie Française (98702 Faa'a ou en visio") === "Punaauia, Polynésie Française (98702 Faa'a ou en visio)", 'AFF23 : parenthèse du lieu refermée');
+}

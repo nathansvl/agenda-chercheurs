@@ -54,6 +54,9 @@ export const PICTOS = {
   enfants: '<circle cx="5" cy="4.5" r="2"/><path d="M1.75 11.5 2.75 8h4.5l1 3.5z"/><circle cx="11.5" cy="7.75" r="1.5"/><path d="M9.25 13.75l.75-3h3l.75 3z"/>',
   trier: '<path d="M4.5 2.25v11.5M1.75 11 4.5 13.75 7.25 11M11.5 13.75V2.25M8.75 5 11.5 2.25 14.25 5"/>',
   filtre: '<path d="M1.75 2.75h12.5L9.5 8.5v4.75l-3 1.5V8.5z"/>',
+  // AFF19 (revue du 14/12/2026) : « Pour te déplacer » reprenait l'épingle de « Mon trajet », et « Mon compte » n'avait aucun picto.
+  train: '<path d="M3.75 1.75h8.5v9.5h-8.5zM3.75 7h8.5M5.25 13.75l1.25-2.5M10.75 13.75l-1.25-2.5"/><path class="p" d="M5.25 8.75h1.5v1h-1.5zM9.25 8.75h1.5v1h-1.5z"/>',
+  compte: '<path d="M1.75 3.25h12.5v9.5H1.75z"/><circle cx="5.5" cy="6.75" r="1.5"/><path d="M3.5 10.75 4 9.25h3l.5 1.5zM9.5 6.5h3M9.5 9h3"/>',
   billet: '<path d="M1.75 4h12.5v2.25a1.75 1.75 0 0 0 0 3.5V12H1.75V9.75a1.75 1.75 0 0 0 0-3.5z"/><path d="M10 4.75v1.5M10 7.25v1.5M10 9.75v1.5"/>',
 } as const;
 
