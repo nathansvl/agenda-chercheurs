@@ -22,5 +22,6 @@ env_min=()
 for v in "${garder[@]}"; do
   [ -n "${!v+x}" ] && env_min+=("$v=${!v}")
 done
-# Et l'agent ne lit pas non plus l'environnement des autres processus par /proc (risque restant signalé à la correction de C1).
-exec env -i "${env_min[@]}" claude --disallowedTools "Read(//proc/**)" "$@"
+# Et l'agent ne lit pas non plus l'environnement des autres processus par /proc (risque restant signalé à la correction de C1),
+# ni le dossier .git du dépôt (SEC08, 14/12/2026 : jeton GitHub éventuel dans .git/config).
+exec env -i "${env_min[@]}" claude --disallowedTools "Read(//proc/**)" "Read(//**/.git/**)" "$@"

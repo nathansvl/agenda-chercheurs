@@ -32,6 +32,8 @@ jobs:
           DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
         run: node collecte/reveil-base.mjs
       # 10/12/2026 : instantané du Var aussi, pour embarquer ce qui a été écrit en base hors de sa collecte (phrases rédigées sur Max).
+      # LOG11 (14/12/2026) : un échec du Var ne bloque plus l'instantané des chercheurs ni le redéploiement du soir.
       - name: Instantané du Var
+        continue-on-error: true
         run: ESPACE=var npx tsx collecte/instantane.ts --envoyer
       - run: npx tsx collecte/instantane.ts --envoyer $COMPLET && curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null && echo "redéploiement demandé"

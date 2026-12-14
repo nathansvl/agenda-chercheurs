@@ -14,7 +14,7 @@ try {
   await c.query(fs.readFileSync(new URL('../db/migrations/048_plafond_classement_inscrits.sql', import.meta.url), 'utf8'));
   ok(true, 'migration appliquée deux fois sans erreur');
   for (const [e, t] of [['a@exemple.org', true], ['x@example.com', true], ['pas6-t3@gmail.com', true], ['reveilqa01@gmail.com', true],
-    ['inscrit.a@exemple.org', false], ['nathan.srvl@gmail.com', false], ['inscrite.b@exemple.org', false]])
+    ['prenom.nom@univ-st-etienne.fr', false], ['nathan.srvl@gmail.com', false], ['prenom.nom@icloud.com', false]])
     ok((await q('select app.est_compte_test($1) t', [e]))[0].t === t, `est_compte_test(${e}) = ${t}`);
   // Comportement de classement_reserver (paye = true) sur des dépenses factices, avant tout inscrit factice.
   const reserver = async () => {

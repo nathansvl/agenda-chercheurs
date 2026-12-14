@@ -8,26 +8,10 @@ import { pageIndisponible } from './lib/indisponible';
 import { noter, paramsSurs } from './lib/usage';
 import { waitUntil } from '@vercel/functions';
 import { dansEspace, espaceDeHote } from './lib/espace';
+import { ENTETES } from './lib/entetes';
 
-// En-têtes de sécurité (S7) posés sur chaque réponse.
-const ENTETES: Record<string, string> = {
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'X-Frame-Options': 'DENY',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
-  'Content-Security-Policy': [
-    "default-src 'self'",
-    "img-src 'self' data: https://tiles.openfreemap.org",
-    "style-src 'self' 'unsafe-inline'",
-    "script-src 'self' 'unsafe-inline'",
-    "connect-src 'self' https://tiles.openfreemap.org",
-    "worker-src 'self' blob:",
-    "font-src 'self' https://tiles.openfreemap.org",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join('; '),
-};
+// En-têtes de sécurité (S7) posés sur chaque réponse : src/lib/entetes.ts (SEC06, 14/12/2026 : les mêmes valeurs sont
+// posées par vercel.json sur les fichiers statiques et la coque prérendue, que le middleware ne voit pas).
 
 // Coque de l'agenda (07/12/2026, pages/coque-agenda) : le document statique de la langue, coupé au repère #fin-coque, gardé
 // en mémoire par instance (servi par le CDN, environ 10 Ko). Un échec n'est pas gardé : le prochain appel réessaie.

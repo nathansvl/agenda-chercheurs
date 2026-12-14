@@ -31,9 +31,12 @@ export function valeurSure(v: unknown): unknown {
 }
 
 /** Écrit des événements pour ce compte (ou sans compte). La garde du refus est dans la base (politique de 043). */
-export async function ecrire(userId: string | null, evts: Evt[]): Promise<number> {
+export type Limite = { cle: string; maxi: number; fenetre: string };
+export async function ecrire(userId: string | null, evts: Evt[], limite?: Limite): Promise<number> {
   if (!evts.length) return 0;
   return commeUtilisateur(userId, async c => {
+    // SEC03 (14/12/2026) : limite commune à toutes les instances pour un visiteur sans compte (app.autoriser, 026).
+    if (limite && !(await c.query('select app.autoriser($1, $2, $3::interval) ok', [limite.cle, limite.maxi, limite.fenetre])).rows[0].ok) return 0;
     const vals: unknown[] = [];
     // Hors Vercel (serveur local de test branché sur la même base), chaque ligne porte local=1 : le rapport l'écarte.
     const local = !process.env.VERCEL && process.env.SUIVI_LOCAL !== 'prod';
@@ -56,9 +59,9 @@ export async function ecrire(userId: string | null, evts: Evt[]): Promise<number
 }
 
 /** Note un événement sans attendre. Hors Vercel (local), la promesse tourne seule. */
-export function noter(userId: string | null, e: Evt | Evt[]) {
+export function noter(userId: string | null, e: Evt | Evt[], limite?: Limite) {
   if (process.env.SUIVI === 'off') return;
-  const p = ecrire(userId, Array.isArray(e) ? e : [e]).catch(err => { console.error('[suivi]', (err as Error).message); return 0; });
+  const p = ecrire(userId, Array.isArray(e) ? e : [e], limite).catch(err => { console.error('[suivi]', (err as Error).message); return 0; });
   try { waitUntil(p); } catch { /* hors Vercel */ }
 }
 

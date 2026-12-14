@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { auth } from '../lib/auth';
 import { pool } from '../lib/db';
 import { autoriserConnexion, ipDe, nouveauJetonAppareil } from '../lib/code-connexion';
+import { retenirAdresse } from '../lib/adresse-code';
 
 // R06 (30/11/2026) : % refusé dans l'adresse (il n'a rien à y faire et servait de joker).
 const ADRESSE = /^[^\s@%]+@[^\s@%]+\.[^\s@%]+$/;
@@ -19,7 +20,9 @@ export const POST: APIRoute = async (ctx) => {
   try { ip = ctx.clientAddress; } catch {}
   if (!(await autoriserConnexion('mail', email, ipDe(ctx.request, ip)))) {
     // « Recevoir un nouveau code » refusé : on reste sur l'écran du code, le précédent est encore valable.
-    return ctx.redirect(f.get('depuis') === 'code' ? '/?envoye=' + encodeURIComponent(email) + '&code-trop' : '/?trop');
+    if (f.get('depuis') !== 'code') return ctx.redirect('/?trop');
+    retenirAdresse(ctx.cookies, email, ctx.url.protocol === 'https:');
+    return ctx.redirect('/?envoye=1&code-trop');
   }
   // Un nouveau code annule les liens internes encore valides pour cette adresse.
   // R06 : comparaison exacte de l'adresse dans le JSON, plus aucun LIKE (une adresse « %@%.% » effaçait ceux de tout le monde).
@@ -37,5 +40,7 @@ export const POST: APIRoute = async (ctx) => {
     console.error('code de connexion :', (e as Error).message);
     return ctx.redirect('/?erreur');
   }
-  return ctx.redirect('/?envoye=' + encodeURIComponent(email));
+  // SEC07 (14/12/2026) : l'adresse reste dans un cookie de 20 minutes, jamais dans l'adresse de la page.
+  retenirAdresse(ctx.cookies, email, ctx.url.protocol === 'https:');
+  return ctx.redirect('/?envoye=1');
 };
