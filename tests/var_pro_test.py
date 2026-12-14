@@ -208,6 +208,8 @@ class Semaines(unittest.TestCase):
             _ev_semaine(4, 'Forum emploi saisonniers et recrutement'),
             _ev_semaine(5, 'FORINDUSTRIE', 'Il est dédié **aux collégiens et aux lycéens** pour les accompagner.'),
             _ev_semaine(6, "VISITE D'ENTREPRISE – CNIM", "Visite des ateliers."),
+            {**_ev_semaine(8, 'Visite centrale de Bois-Rouge'), 'location': {'city': 'Saint-André', 'postalCode': '97440',
+                                                                            'latitude': 43.13, 'longitude': 5.90, 'department': 'Var'}},
         ]})
         x, _ = openagenda.lire('sp13', corps, journal=lambda *a: None, slug='semaine-des-metiers-du-tourisme-2030')
         self.assertEqual([e['id'] for e in x], ['var-pro-sp13-1', 'var-pro-sp13-4', 'var-pro-sp13-6'])

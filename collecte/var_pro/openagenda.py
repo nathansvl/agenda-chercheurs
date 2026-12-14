@@ -108,6 +108,8 @@ def lire(code, corps, journal=print, slug=None):
         loc = ev.get('location') or {}
         mode = ev.get('attendanceMode') or 1  # 1 sur place, 2 en ligne, 3 les deux
         lat, lon = loc.get('latitude'), loc.get('longitude')
+        if str(loc.get('postalCode') or '').startswith('97'):
+            continue  # outre-mer avec des coordonnées fausses dans le Var (Albioma, Saint-André 97440, Semaine de l'industrie 2026)
         en_ligne = mode == 2
         dep = (loc.get('department') or loc.get('adminLevel2') or '').strip().lower()
         if en_ligne:
