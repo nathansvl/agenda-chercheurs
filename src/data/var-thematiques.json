@@ -1,9 +1,10 @@
 {
- "_note": "Taxonomie des sorties du Var (09/12/2026, demande de Nathan : beaucoup de catégories, professionnelles comprises). Trois niveaux : domaine > thème > sous-thème. code complet = domaine.thème.sous-thème. syn : mots et expressions qui désignent l'entrée dans un titre, une catégorie de source ou un descriptif, et que l'autocomplétion du profil reconnaît ; accents et majuscules ignorés, pluriel simple accepté ; « mot* » = tout mot qui commence ainsi. contexte : true = thème qui ne s'accorde que s'il est dans le titre ou les catégories (un descriptif cite souvent Noël ou l'histoire sans que ce soit le sujet). types : types de sorties de la collecte qui relèvent du domaine. On enrichit ce fichier sans toucher au code ; src/lib/var-themes.ts le lit, tests/var-themes.test.ts le contrôle.",
+ "_note": "Taxonomie des sorties du Var (09/12/2026, demande de Nathan : beaucoup de catégories, professionnelles comprises). Trois niveaux : domaine > thème > sous-thème. code complet = domaine.thème.sous-thème. syn : mots et expressions qui désignent l'entrée dans un titre, une catégorie de source ou un descriptif, et que l'autocomplétion du profil reconnaît ; accents et majuscules ignorés, pluriel simple accepté ; « mot* » = tout mot qui commence ainsi. contexte : true = thème qui ne s'accorde que s'il est dans le titre ou les catégories (un descriptif cite souvent Noël ou l'histoire sans que ce soit le sujet). types : types de sorties de la collecte qui relèvent du domaine. emoji : émoji natif du domaine ou du thème (11/12/2026), un par entrée, choisi à la main ; un sous-thème prend celui de son thème. On enrichit ce fichier sans toucher au code ; src/lib/var-themes.ts le lit, tests/var-themes.test.ts le contrôle.",
  "domaines": [
   {
    "code": "musique",
    "nom": "Concerts et musique",
+   "emoji": "🎵",
    "syn": [
     "concert",
     "musique",
@@ -18,6 +19,7 @@
     {
      "code": "jazz",
      "nom": "Jazz",
+     "emoji": "🎷",
      "syn": [
       "jazz",
       "swing",
@@ -57,6 +59,7 @@
     {
      "code": "classique",
      "nom": "Musique classique",
+     "emoji": "🎻",
      "syn": [
       "musique classique",
       "orchestre",
@@ -132,6 +135,7 @@
     {
      "code": "lyrique",
      "nom": "Opéra et art lyrique",
+     "emoji": "🎼",
      "syn": [
       "opéra",
       "opéras",
@@ -163,6 +167,7 @@
     {
      "code": "chant",
      "nom": "Chorales et chant",
+     "emoji": "🎤",
      "syn": [
       "chorale",
       "choeur",
@@ -204,6 +209,7 @@
     {
      "code": "sacree",
      "nom": "Orgue et musique sacrée",
+     "emoji": "🎹",
      "syn": [
       "orgue",
       "musique sacrée",
@@ -225,6 +231,7 @@
     {
      "code": "chanson",
      "nom": "Chanson française",
+     "emoji": "🎙️",
      "syn": [
       "chanson française",
       "chansons françaises",
@@ -263,6 +270,7 @@
     {
      "code": "rock",
      "nom": "Rock et pop",
+     "emoji": "🎸",
      "syn": [
       "rock",
       "pop",
@@ -316,6 +324,7 @@
     {
      "code": "electro",
      "nom": "Électro et DJ",
+     "emoji": "🎧",
      "syn": [
       "électro",
       "dj",
@@ -351,6 +360,7 @@
     {
      "code": "monde",
      "nom": "Musiques du monde",
+     "emoji": "🪘",
      "syn": [
       "musiques du monde",
       "musique du monde",
@@ -421,6 +431,7 @@
     {
      "code": "blues",
      "nom": "Blues, soul et funk",
+     "emoji": "🪕",
      "syn": [
       "blues",
       "soul",
@@ -450,6 +461,7 @@
     {
      "code": "rap",
      "nom": "Rap et hip-hop",
+     "emoji": "🧢",
      "syn": [
       "rap",
       "hip-hop",
@@ -461,6 +473,7 @@
     {
      "code": "provencale",
      "nom": "Musique provençale",
+     "emoji": "🥁",
      "syn": [
       "galoubet",
       "tambourin",
@@ -472,6 +485,7 @@
     {
      "code": "fanfare",
      "nom": "Fanfares et harmonies",
+     "emoji": "📯",
      "syn": [
       "fanfare",
       "harmonie municipale",
@@ -484,6 +498,7 @@
     {
      "code": "fete-musique",
      "nom": "Fête de la musique",
+     "emoji": "🔊",
      "syn": [
       "fête de la musique"
      ],
@@ -492,6 +507,7 @@
     {
      "code": "ecoles",
      "nom": "Concerts d'élèves et conservatoires",
+     "emoji": "🏫",
      "syn": [
       "conservatoire",
       "école de musique",
@@ -503,6 +519,7 @@
     {
      "code": "festival",
      "nom": "Festivals de musique",
+     "emoji": "🎪",
      "syn": [
       "festival de musique",
       "festival de jazz",
@@ -515,6 +532,7 @@
   {
    "code": "scene",
    "nom": "Théâtre, danse et spectacles",
+   "emoji": "🎟️",
    "syn": [
     "spectacle",
     "spectacles",
@@ -528,6 +546,7 @@
     {
      "code": "theatre",
      "nom": "Théâtre",
+     "emoji": "🎭",
      "syn": [
       "théâtre",
       "comédie",
@@ -602,6 +621,7 @@
     {
      "code": "humour",
      "nom": "Humour",
+     "emoji": "😂",
      "syn": [
       "humour",
       "humoriste",
@@ -642,6 +662,7 @@
     {
      "code": "danse",
      "nom": "Danse",
+     "emoji": "💃",
      "syn": [
       "spectacle de danse",
       "ballet",
@@ -694,6 +715,7 @@
     {
      "code": "cirque",
      "nom": "Cirque",
+     "emoji": "🤹",
      "syn": [
       "cirque",
       "acrobat*",
@@ -718,6 +740,7 @@
     {
      "code": "magie",
      "nom": "Magie et mentalisme",
+     "emoji": "🪄",
      "syn": [
       "magie",
       "magicien*",
@@ -729,6 +752,7 @@
     {
      "code": "conte",
      "nom": "Contes et marionnettes",
+     "emoji": "🧚",
      "syn": [
       "conte",
       "contes",
@@ -764,6 +788,7 @@
     {
      "code": "cabaret",
      "nom": "Cabaret et music-hall",
+     "emoji": "🎩",
      "syn": [
       "cabaret",
       "revue",
@@ -779,6 +804,7 @@
     {
      "code": "comedie-musicale",
      "nom": "Comédie musicale",
+     "emoji": "🎶",
      "syn": [
       "comédie musicale",
       "spectacle musical"
@@ -788,6 +814,7 @@
     {
      "code": "rue",
      "nom": "Arts de la rue",
+     "emoji": "🤡",
      "syn": [
       "arts de la rue",
       "spectacle de rue",
@@ -799,6 +826,7 @@
     {
      "code": "jeune-public",
      "nom": "Spectacles jeune public",
+     "emoji": "🧒",
      "syn": [
       "jeune public",
       "spectacle pour enfants",
@@ -817,6 +845,7 @@
     {
      "code": "lecture",
      "nom": "Lectures et théâtre lu",
+     "emoji": "📖",
      "syn": [
       "lecture théâtralisée",
       "lecture spectacle",
@@ -827,6 +856,7 @@
     {
      "code": "son-lumiere",
      "nom": "Sons et lumières",
+     "emoji": "💡",
      "syn": [
       "son et lumière",
       "spectacle lumière",
@@ -840,6 +870,7 @@
   {
    "code": "arts",
    "nom": "Expos et arts",
+   "emoji": "🎨",
    "syn": [
     "exposition",
     "expo",
@@ -854,6 +885,7 @@
     {
      "code": "peinture",
      "nom": "Peinture et dessin",
+     "emoji": "🖌️",
      "syn": [
       "peinture",
       "peintre*",
@@ -895,6 +927,7 @@
     {
      "code": "photo",
      "nom": "Photographie",
+     "emoji": "📷",
      "syn": [
       "photograph*",
       "photo",
@@ -933,6 +966,7 @@
     {
      "code": "sculpture",
      "nom": "Sculpture et installation",
+     "emoji": "🗿",
      "syn": [
       "sculpt*",
       "bronze",
@@ -944,6 +978,7 @@
     {
      "code": "metiers-art",
      "nom": "Céramique et métiers d'art",
+     "emoji": "🏺",
      "syn": [
       "céramique*",
       "céramiste*",
@@ -1017,6 +1052,7 @@
     {
      "code": "contemporain",
      "nom": "Art contemporain",
+     "emoji": "🌀",
      "syn": [
       "art contemporain",
       "arts plastiques",
@@ -1057,6 +1093,7 @@
     {
      "code": "bd",
      "nom": "BD et illustration",
+     "emoji": "🦸",
      "syn": [
       "bande dessinée",
       "bd",
@@ -1080,6 +1117,7 @@
     {
      "code": "design",
      "nom": "Design et architecture",
+     "emoji": "📐",
      "syn": [
       "design",
       "designer*",
@@ -1091,6 +1129,7 @@
     {
      "code": "artisans-art",
      "nom": "Salons et marchés d'artistes",
+     "emoji": "🛍️",
      "syn": [
       "salon des artistes",
       "exposition-vente",
@@ -1105,6 +1144,7 @@
   {
    "code": "patrimoine",
    "nom": "Patrimoine et histoire",
+   "emoji": "📜",
    "syn": [
     "patrimoine",
     "historique"
@@ -1116,6 +1156,7 @@
     {
      "code": "histoire",
      "nom": "Histoire locale",
+     "emoji": "🕰️",
      "syn": [
       "histoire",
       "archives",
@@ -1187,6 +1228,7 @@
     {
      "code": "visites",
      "nom": "Visites guidées",
+     "emoji": "🚶",
      "syn": [
       "visite guidée",
       "visite commentée",
@@ -1239,6 +1281,7 @@
     {
      "code": "monuments",
      "nom": "Monuments et architecture",
+     "emoji": "🏰",
      "syn": [
       "château",
       "abbaye",
@@ -1308,6 +1351,7 @@
     {
      "code": "musees",
      "nom": "Musées",
+     "emoji": "🖼️",
      "syn": [
       "musée",
       "museum",
@@ -1345,6 +1389,7 @@
     {
      "code": "archeologie",
      "nom": "Archéologie",
+     "emoji": "⛏️",
      "syn": [
       "archéolog*",
       "fouille*",
@@ -1359,6 +1404,7 @@
     {
      "code": "provence",
      "nom": "Traditions provençales",
+     "emoji": "🫒",
      "syn": [
       "pastorale",
       "santon*",
@@ -1408,6 +1454,7 @@
     {
      "code": "journees-patrimoine",
      "nom": "Journées du patrimoine",
+     "emoji": "🗝️",
      "syn": [
       "journées européennes du patrimoine",
       "journées du patrimoine"
@@ -1417,6 +1464,7 @@
     {
      "code": "genealogie",
      "nom": "Généalogie",
+     "emoji": "🌳",
      "syn": [
       "généalog*",
       "arbre généalogique"
@@ -1428,6 +1476,7 @@
   {
    "code": "cinema",
    "nom": "Cinéma et audiovisuel",
+   "emoji": "🎬",
    "syn": [
     "cinéma",
     "film",
@@ -1443,6 +1492,7 @@
     {
      "code": "films",
      "nom": "Films à l'affiche",
+     "emoji": "🍿",
      "syn": [
       "séance de cinéma",
       "avant-première",
@@ -1473,6 +1523,7 @@
     {
      "code": "documentaire",
      "nom": "Documentaires",
+     "emoji": "🎥",
      "syn": [
       "documentaire*",
       "ciné-conférence",
@@ -1484,6 +1535,7 @@
     {
      "code": "cine-debat",
      "nom": "Ciné-débats et ciné-clubs",
+     "emoji": "💭",
      "syn": [
       "ciné-débat",
       "ciné-club",
@@ -1495,6 +1547,7 @@
     {
      "code": "court-metrage",
      "nom": "Courts métrages",
+     "emoji": "⏱️",
      "syn": [
       "court métrage",
       "courts métrages",
@@ -1505,6 +1558,7 @@
     {
      "code": "plein-air",
      "nom": "Cinéma en plein air",
+     "emoji": "🌌",
      "syn": [
       "cinéma en plein air",
       "ciné plein air",
@@ -1515,6 +1569,7 @@
     {
      "code": "festival",
      "nom": "Festivals de cinéma",
+     "emoji": "🏆",
      "syn": [
       "festival du film",
       "festival de cinéma",
@@ -1525,6 +1580,7 @@
     {
      "code": "vo",
      "nom": "Films en version originale",
+     "emoji": "🔤",
      "syn": [
       "version originale",
       "vost*",
@@ -1537,6 +1593,7 @@
   {
    "code": "idees",
    "nom": "Conférences, livres et savoirs",
+   "emoji": "📚",
    "syn": [
     "conférence",
     "rencontre",
@@ -1550,6 +1607,7 @@
     {
      "code": "conferences",
      "nom": "Conférences et débats",
+     "emoji": "🗣️",
      "syn": [
       "conférence",
       "débat",
@@ -1592,6 +1650,7 @@
     {
      "code": "livres",
      "nom": "Livres et lecture",
+     "emoji": "📕",
      "syn": [
       "livre",
       "livres",
@@ -1647,6 +1706,7 @@
     {
      "code": "poesie",
      "nom": "Poésie et slam",
+     "emoji": "✒️",
      "syn": [
       "poésie",
       "poète*",
@@ -1659,6 +1719,7 @@
     {
      "code": "philo",
      "nom": "Philosophie",
+     "emoji": "🤔",
      "syn": [
       "philosoph*",
       "café-philo",
@@ -1669,6 +1730,7 @@
     {
      "code": "ecriture",
      "nom": "Écriture",
+     "emoji": "✍️",
      "syn": [
       "atelier d'écriture",
       "écriture créative",
@@ -1679,6 +1741,7 @@
     {
      "code": "voyage",
      "nom": "Récits de voyage",
+     "emoji": "🧳",
      "syn": [
       "récit de voyage",
       "carnet de voyage",
@@ -1692,6 +1755,7 @@
   {
    "code": "sciences",
    "nom": "Sciences et techniques",
+   "emoji": "🔬",
    "syn": [
     "science*",
     "scientifique*"
@@ -1701,6 +1765,7 @@
     {
      "code": "astronomie",
      "nom": "Astronomie",
+     "emoji": "🔭",
      "syn": [
       "astronom*",
       "planétari*",
@@ -1731,6 +1796,7 @@
     {
      "code": "fete-science",
      "nom": "Fête de la science",
+     "emoji": "🧪",
      "syn": [
       "fête de la science"
      ],
@@ -1739,6 +1805,7 @@
     {
      "code": "numerique",
      "nom": "Numérique et robotique",
+     "emoji": "🤖",
      "syn": [
       "numérique",
       "robot*",
@@ -1770,6 +1837,7 @@
     {
      "code": "medecine",
      "nom": "Médecine et santé",
+     "emoji": "🩺",
      "syn": [
       "médecine",
       "santé",
@@ -1783,6 +1851,7 @@
     {
      "code": "environnement",
      "nom": "Climat et environnement",
+     "emoji": "🌡️",
      "syn": [
       "climat*",
       "écolog*",
@@ -1797,6 +1866,7 @@
     {
      "code": "sciences-mer",
      "nom": "Sciences de la mer",
+     "emoji": "🐋",
      "syn": [
       "océanograph*",
       "biologie marine",
@@ -1809,6 +1879,7 @@
     {
      "code": "geologie",
      "nom": "Géologie",
+     "emoji": "🪨",
      "syn": [
       "géolog*",
       "minéra*",
@@ -1822,6 +1893,7 @@
   {
    "code": "nature",
    "nom": "Nature et randonnée",
+   "emoji": "🌿",
    "syn": [
     "nature",
     "plein air"
@@ -1833,6 +1905,7 @@
     {
      "code": "randonnee",
      "nom": "Randonnée",
+     "emoji": "🥾",
      "syn": [
       "randonn*",
       "rando",
@@ -1904,6 +1977,7 @@
     {
      "code": "faune",
      "nom": "Oiseaux et faune sauvage",
+     "emoji": "🦉",
      "syn": [
       "oiseau*",
       "ornitho*",
@@ -1946,6 +2020,7 @@
     {
      "code": "botanique",
      "nom": "Plantes et jardins",
+     "emoji": "🌸",
      "syn": [
       "botani*",
       "jardin*",
@@ -2002,6 +2077,7 @@
     {
      "code": "environnement",
      "nom": "Écologie et nettoyage de la nature",
+     "emoji": "♻️",
      "syn": [
       "écolog*",
       "environnement*",
@@ -2039,6 +2115,7 @@
     {
      "code": "iles",
      "nom": "Îles d'Or",
+     "emoji": "🏝️",
      "syn": [
       "porquerolles",
       "port-cros",
@@ -2052,6 +2129,7 @@
     {
      "code": "parcs",
      "nom": "Parcs naturels",
+     "emoji": "🌲",
      "syn": [
       "parc national",
       "parc naturel",
@@ -2066,6 +2144,7 @@
   {
    "code": "mer",
    "nom": "Mer et nautisme",
+   "emoji": "🌊",
    "syn": [
     "mer",
     "marin",
@@ -2079,6 +2158,7 @@
     {
      "code": "plongee",
      "nom": "Plongée et monde sous-marin",
+     "emoji": "🤿",
      "syn": [
       "plongée",
       "plongeu*",
@@ -2102,6 +2182,7 @@
     {
      "code": "voile",
      "nom": "Voile et régates",
+     "emoji": "⛵",
      "syn": [
       "voile",
       "régate*",
@@ -2135,6 +2216,7 @@
     {
      "code": "glisse",
      "nom": "Kayak, paddle et glisse",
+     "emoji": "🛶",
      "syn": [
       "kayak",
       "paddle",
@@ -2149,6 +2231,7 @@
     {
      "code": "peche",
      "nom": "Pêche",
+     "emoji": "🎣",
      "syn": [
       "pêche",
       "pêcheur*",
@@ -2160,6 +2243,7 @@
     {
      "code": "littoral",
      "nom": "Littoral et plages",
+     "emoji": "🏖️",
      "syn": [
       "littoral",
       "plage*",
@@ -2172,6 +2256,7 @@
     {
      "code": "vie-marine",
      "nom": "Vie marine",
+     "emoji": "🐠",
      "syn": [
       "cétacé*",
       "dauphin*",
@@ -2191,6 +2276,7 @@
     {
      "code": "ports",
      "nom": "Ports et bateaux",
+     "emoji": "⚓",
      "syn": [
       "bateau*",
       "navire*",
@@ -2205,6 +2291,7 @@
     {
      "code": "baignade",
      "nom": "Bains et baignades",
+     "emoji": "🏊",
      "syn": [
       "bain du nouvel an",
       "bain de noël",
@@ -2218,6 +2305,7 @@
   {
    "code": "sport",
    "nom": "Sport",
+   "emoji": "🏅",
    "syn": [
     "sport*",
     "compétition sportive",
@@ -2230,6 +2318,7 @@
     {
      "code": "course",
      "nom": "Course à pied et trail",
+     "emoji": "🏃",
      "syn": [
       "trail",
       "course à pied",
@@ -2277,6 +2366,7 @@
     {
      "code": "velo",
      "nom": "Vélo",
+     "emoji": "🚴",
      "syn": [
       "vélo*",
       "cyclis*",
@@ -2311,6 +2401,7 @@
     {
      "code": "nautique",
      "nom": "Sports nautiques",
+     "emoji": "🚣",
      "syn": [
       "aviron",
       "natation",
@@ -2326,6 +2417,7 @@
     {
      "code": "collectifs",
      "nom": "Matchs et sports collectifs",
+     "emoji": "⚽",
      "syn": [
       "match",
       "football",
@@ -2385,6 +2477,7 @@
     {
      "code": "petanque",
      "nom": "Pétanque et jeu provençal",
+     "emoji": "🎯",
      "syn": [
       "pétanque",
       "boules",
@@ -2396,6 +2489,7 @@
     {
      "code": "combat",
      "nom": "Arts martiaux et sports de combat",
+     "emoji": "🥋",
      "syn": [
       "judo",
       "karaté",
@@ -2415,6 +2509,7 @@
     {
      "code": "tennis",
      "nom": "Tennis et raquettes",
+     "emoji": "🎾",
      "syn": [
       "tennis",
       "padel",
@@ -2428,6 +2523,7 @@
     {
      "code": "golf",
      "nom": "Golf",
+     "emoji": "⛳",
      "syn": [
       "golf",
       "minigolf"
@@ -2437,6 +2533,7 @@
     {
      "code": "equitation",
      "nom": "Équitation",
+     "emoji": "🏇",
      "syn": [
       "équitation",
       "équestre",
@@ -2450,6 +2547,7 @@
     {
      "code": "escalade",
      "nom": "Escalade",
+     "emoji": "🧗",
      "syn": [
       "escalade",
       "grimpe",
@@ -2463,6 +2561,7 @@
     {
      "code": "glisse-hiver",
      "nom": "Patinoire et glisse",
+     "emoji": "⛸️",
      "syn": [
       "patinoire",
       "patin*",
@@ -2476,6 +2575,7 @@
     {
      "code": "athletisme",
      "nom": "Athlétisme et multisports",
+     "emoji": "🏟️",
      "syn": [
       "athlétisme",
       "triathlon",
@@ -2488,6 +2588,7 @@
     {
      "code": "decouverte",
      "nom": "Initiations et portes ouvertes sportives",
+     "emoji": "👟",
      "syn": [
       "forum des associations",
       "essai gratuit",
@@ -2502,6 +2603,7 @@
   {
    "code": "bienetre",
    "nom": "Bien-être et santé",
+   "emoji": "💆",
    "syn": [
     "bien-être",
     "bien être",
@@ -2512,6 +2614,7 @@
     {
      "code": "yoga",
      "nom": "Yoga",
+     "emoji": "🧘",
      "syn": [
       "yoga",
       "hatha",
@@ -2533,6 +2636,7 @@
     {
      "code": "meditation",
      "nom": "Méditation et relaxation",
+     "emoji": "😌",
      "syn": [
       "méditation",
       "relaxation",
@@ -2546,6 +2650,7 @@
     {
      "code": "gym-douce",
      "nom": "Gym douce, qi gong et tai-chi",
+     "emoji": "🤸",
      "syn": [
       "qi gong",
       "qigong",
@@ -2560,6 +2665,7 @@
     {
      "code": "naturo",
      "nom": "Médecines douces",
+     "emoji": "🍃",
      "syn": [
       "naturopath*",
       "réflexolog*",
@@ -2573,6 +2679,7 @@
     {
      "code": "sante",
      "nom": "Prévention santé",
+     "emoji": "❤️",
      "syn": [
       "dépistage",
       "prévention",
@@ -2605,6 +2712,7 @@
     {
      "code": "cycles",
      "nom": "Cycles et féminin",
+     "emoji": "🌙",
      "syn": [
       "cycles lunaires",
       "féminin sacré",
@@ -2617,6 +2725,7 @@
   {
    "code": "spiritualite",
    "nom": "Spiritualité et religions",
+   "emoji": "🕊️",
    "syn": [
     "spiritu*",
     "religi*"
@@ -2626,6 +2735,7 @@
     {
      "code": "celebrations",
      "nom": "Messes et célébrations",
+     "emoji": "⛪",
      "syn": [
       "messe*",
       "veillée",
@@ -2660,6 +2770,7 @@
     {
      "code": "bouddhisme",
      "nom": "Bouddhisme et sagesses d'Orient",
+     "emoji": "☸️",
      "syn": [
       "bouddhis*",
       "zen",
@@ -2671,6 +2782,7 @@
     {
      "code": "dialogue",
      "nom": "Dialogue interreligieux",
+     "emoji": "🤲",
      "syn": [
       "interreligieux",
       "interconvictionnel",
@@ -2681,6 +2793,7 @@
     {
      "code": "esoterisme",
      "nom": "Ésotérisme et développement personnel",
+     "emoji": "🔮",
      "syn": [
       "développement personnel",
       "astrologie",
@@ -2695,6 +2808,7 @@
   {
    "code": "terroir",
    "nom": "Marchés, gastronomie et terroir",
+   "emoji": "🧺",
    "syn": [
     "marché",
     "marchés",
@@ -2707,6 +2821,7 @@
     {
      "code": "producteurs",
      "nom": "Marchés de producteurs",
+     "emoji": "🥕",
      "syn": [
       "producteur*",
       "marché paysan",
@@ -2776,6 +2891,7 @@
     {
      "code": "brocante",
      "nom": "Brocantes et vide-greniers",
+     "emoji": "🏷️",
      "syn": [
       "brocante*",
       "vide-grenier*",
@@ -2827,6 +2943,7 @@
     {
      "code": "artisanat",
      "nom": "Artisanat et créateurs",
+     "emoji": "🧶",
      "syn": [
       "artisan*",
       "créateurs",
@@ -2842,6 +2959,7 @@
     {
      "code": "noel",
      "nom": "Marchés de Noël",
+     "emoji": "🎁",
      "syn": [
       "marché de noël",
       "marchés de noël",
@@ -2856,6 +2974,7 @@
     {
      "code": "gastronomie",
      "nom": "Gastronomie",
+     "emoji": "🍽️",
      "syn": [
       "gastronom*",
       "cuisine",
@@ -2949,6 +3068,7 @@
     {
      "code": "vin",
      "nom": "Vin et œnologie",
+     "emoji": "🍷",
      "syn": [
       "vin",
       "vins",
@@ -3001,6 +3121,7 @@
     {
      "code": "foires",
      "nom": "Foires et salons grand public",
+     "emoji": "🏬",
      "syn": [
       "foire",
       "salon",
@@ -3013,6 +3134,7 @@
     {
      "code": "apiculture",
      "nom": "Miel et apiculture",
+     "emoji": "🍯",
      "syn": [
       "miel",
       "apicult*",
@@ -3026,6 +3148,7 @@
   {
    "code": "ateliers",
    "nom": "Ateliers, loisirs créatifs et bricolage",
+   "emoji": "✂️",
    "syn": [
     "atelier",
     "ateliers",
@@ -3038,6 +3161,7 @@
     {
      "code": "creatif",
      "nom": "Ateliers créatifs",
+     "emoji": "🧵",
      "syn": [
       "atelier créatif",
       "créatif",
@@ -3107,6 +3231,7 @@
     {
      "code": "cuisine",
      "nom": "Ateliers cuisine",
+     "emoji": "🧑‍🍳",
      "syn": [
       "atelier cuisine",
       "atelier culinaire",
@@ -3119,6 +3244,7 @@
     {
      "code": "bricolage",
      "nom": "Bricolage et réparation",
+     "emoji": "🔧",
      "syn": [
       "bricolage",
       "repair café",
@@ -3132,6 +3258,7 @@
     {
      "code": "arts-plastiques",
      "nom": "Cours de dessin et de peinture",
+     "emoji": "🖍️",
      "syn": [
       "cours de dessin",
       "atelier peinture",
@@ -3144,6 +3271,7 @@
     {
      "code": "photo",
      "nom": "Ateliers photo et vidéo",
+     "emoji": "📸",
      "syn": [
       "atelier photo",
       "stage photo",
@@ -3155,6 +3283,7 @@
     {
      "code": "musique",
      "nom": "Ateliers de musique et de chant",
+     "emoji": "🪗",
      "syn": [
       "atelier chant",
       "éveil musical",
@@ -3167,6 +3296,7 @@
     {
      "code": "danse",
      "nom": "Cours et stages de danse",
+     "emoji": "🩰",
      "syn": [
       "cours de danse",
       "stage de danse",
@@ -3183,6 +3313,7 @@
     {
      "code": "theatre",
      "nom": "Ateliers théâtre",
+     "emoji": "🪞",
      "syn": [
       "atelier théâtre",
       "stage de théâtre",
@@ -3193,6 +3324,7 @@
     {
      "code": "numerique",
      "nom": "Ateliers numériques",
+     "emoji": "💻",
      "syn": [
       "atelier numérique",
       "initiation informatique",
@@ -3207,6 +3339,7 @@
   {
    "code": "jeux",
    "nom": "Jeux",
+   "emoji": "🎲",
    "syn": [
     "jeu",
     "jeux",
@@ -3217,6 +3350,7 @@
     {
      "code": "societe",
      "nom": "Jeux de société",
+     "emoji": "🧩",
      "syn": [
       "jeux de société",
       "jeu de société",
@@ -3229,6 +3363,7 @@
     {
      "code": "enquete",
      "nom": "Escape games et enquêtes",
+     "emoji": "🔍",
      "syn": [
       "escape game",
       "jeu de piste",
@@ -3242,6 +3377,7 @@
     {
      "code": "video",
      "nom": "Jeux vidéo",
+     "emoji": "🎮",
      "syn": [
       "jeux vidéo",
       "jeu vidéo",
@@ -3257,6 +3393,7 @@
     {
      "code": "echecs",
      "nom": "Échecs et jeux de réflexion",
+     "emoji": "♟️",
      "syn": [
       "échecs",
       "bridge",
@@ -3268,6 +3405,7 @@
     {
      "code": "quiz",
      "nom": "Quiz et blind tests",
+     "emoji": "❓",
      "syn": [
       "quiz",
       "blind test",
@@ -3278,6 +3416,7 @@
     {
      "code": "loto",
      "nom": "Lotos et quines",
+     "emoji": "🔢",
      "syn": [
       "loto",
       "lotos",
@@ -3289,6 +3428,7 @@
     {
      "code": "jeux-role",
      "nom": "Jeux de rôle et figurines",
+     "emoji": "🐲",
      "syn": [
       "jeu de rôle",
       "jeux de rôle",
@@ -3303,6 +3443,7 @@
   {
    "code": "fetes",
    "nom": "Fêtes et traditions",
+   "emoji": "🎉",
    "syn": [
     "fête",
     "fêtes",
@@ -3317,6 +3458,7 @@
     {
      "code": "noel",
      "nom": "Noël",
+     "emoji": "🎄",
      "syn": [
       "noël",
       "père noël",
@@ -3364,6 +3506,7 @@
     {
      "code": "village",
      "nom": "Fêtes de village",
+     "emoji": "🏘️",
      "syn": [
       "fête locale",
       "fête votive",
@@ -3404,6 +3547,7 @@
     {
      "code": "foraine",
      "nom": "Fêtes foraines",
+     "emoji": "🎠",
      "syn": [
       "fête foraine",
       "vogue",
@@ -3415,6 +3559,7 @@
     {
      "code": "defiles",
      "nom": "Défilés, corsos et carnavals",
+     "emoji": "🥳",
      "syn": [
       "défilé*",
       "parade*",
@@ -3430,6 +3575,7 @@
     {
      "code": "feux",
      "nom": "Feux d'artifice",
+     "emoji": "🎆",
      "syn": [
       "feu d'artifice",
       "feux d'artifice",
@@ -3440,6 +3586,7 @@
     {
      "code": "commemorations",
      "nom": "Commémorations",
+     "emoji": "🎖️",
      "syn": [
       "commémoration*",
       "cérémonie",
@@ -3455,6 +3602,7 @@
     {
      "code": "nouvel-an",
      "nom": "Réveillons et nouvel an",
+     "emoji": "🍾",
      "syn": [
       "réveillon",
       "nouvel an",
@@ -3467,6 +3615,7 @@
     {
      "code": "medievales",
      "nom": "Fêtes médiévales et historiques",
+     "emoji": "⚔️",
      "syn": [
       "médiéval*",
       "fête médiévale",
@@ -3479,6 +3628,7 @@
     {
      "code": "festival",
      "nom": "Festivals pluridisciplinaires",
+     "emoji": "🎊",
      "syn": [
       "festival"
      ],
@@ -3487,6 +3637,7 @@
     {
      "code": "soirees",
      "nom": "Soirées et sorties nocturnes",
+     "emoji": "🌃",
      "syn": [
       "soirée",
       "soirées",
@@ -3501,6 +3652,7 @@
   {
    "code": "famille",
    "nom": "Enfants et famille",
+   "emoji": "👨‍👩‍👧",
    "syn": [
     "enfant*",
     "famille",
@@ -3512,6 +3664,7 @@
     {
      "code": "tout-petits",
      "nom": "Tout-petits",
+     "emoji": "👶",
      "syn": [
       "tout-petits",
       "bébé*",
@@ -3524,6 +3677,7 @@
     {
      "code": "ateliers-enfants",
      "nom": "Ateliers pour enfants",
+     "emoji": "✏️",
      "syn": [
       "atelier enfant*",
       "atelier pour les enfants",
@@ -3535,6 +3689,7 @@
     {
      "code": "vacances",
      "nom": "Vacances scolaires",
+     "emoji": "☀️",
      "syn": [
       "vacances scolaires",
       "pendant les vacances",
@@ -3546,6 +3701,7 @@
     {
      "code": "ados",
      "nom": "Ados",
+     "emoji": "🛹",
      "syn": [
       "ados",
       "adolescent*",
@@ -3557,6 +3713,7 @@
     {
      "code": "parcs-loisirs",
      "nom": "Parcs de loisirs",
+     "emoji": "🎢",
      "syn": [
       "parc de loisirs",
       "parc d'attractions",
@@ -3570,6 +3727,7 @@
     {
      "code": "parentalite",
      "nom": "Parentalité",
+     "emoji": "🤱",
      "syn": [
       "parentalité",
       "maison des familles",
@@ -3582,6 +3740,7 @@
   {
    "code": "animaux",
    "nom": "Animaux",
+   "emoji": "🐾",
    "syn": [
     "animal",
     "animaux"
@@ -3591,6 +3750,7 @@
     {
      "code": "chiens-chats",
      "nom": "Chiens et chats",
+     "emoji": "🐕",
      "syn": [
       "chien*",
       "canin*",
@@ -3605,6 +3765,7 @@
     {
      "code": "ferme",
      "nom": "Animaux de la ferme",
+     "emoji": "🐄",
      "syn": [
       "ferme pédagogique",
       "ferme",
@@ -3619,6 +3780,7 @@
     {
      "code": "chevaux",
      "nom": "Chevaux",
+     "emoji": "🐴",
      "syn": [
       "cheval",
       "chevaux",
@@ -3631,6 +3793,7 @@
     {
      "code": "protection",
      "nom": "Protection animale",
+     "emoji": "🫶",
      "syn": [
       "spa",
       "refuge",
@@ -3642,6 +3805,7 @@
     {
      "code": "sauvages",
      "nom": "Faune sauvage",
+     "emoji": "🦊",
      "syn": [
       "faune sauvage",
       "tortue*",
@@ -3656,6 +3820,7 @@
   {
    "code": "langues",
    "nom": "Langues et cultures du monde",
+   "emoji": "🌍",
    "syn": [
     "langue*"
    ],
@@ -3664,6 +3829,7 @@
     {
      "code": "anglais",
      "nom": "Anglais",
+     "emoji": "💂",
      "syn": [
       "anglais",
       "english",
@@ -3674,6 +3840,7 @@
     {
      "code": "italien",
      "nom": "Italien",
+     "emoji": "🍕",
      "syn": [
       "italien*",
       "italie",
@@ -3684,6 +3851,7 @@
     {
      "code": "espagnol",
      "nom": "Espagnol",
+     "emoji": "🥘",
      "syn": [
       "espagnol*",
       "espagne",
@@ -3694,6 +3862,7 @@
     {
      "code": "allemand",
      "nom": "Allemand",
+     "emoji": "🥨",
      "syn": [
       "allemand*",
       "allemagne"
@@ -3703,6 +3872,7 @@
     {
      "code": "provencal",
      "nom": "Provençal et occitan",
+     "emoji": "💬",
      "syn": [
       "occitan",
       "lengo",
@@ -3714,6 +3884,7 @@
     {
      "code": "cafes-langues",
      "nom": "Cafés des langues",
+     "emoji": "☕",
      "syn": [
       "café des langues",
       "café linguistique",
@@ -3725,6 +3896,7 @@
     {
      "code": "cultures",
      "nom": "Cultures du monde",
+     "emoji": "🌏",
      "syn": [
       "cultures du monde",
       "japon*",
@@ -3741,6 +3913,7 @@
     {
      "code": "jumelage",
      "nom": "Jumelages",
+     "emoji": "🔗",
      "syn": [
       "jumelage",
       "comité de jumelage",
@@ -3753,6 +3926,7 @@
   {
    "code": "mode",
    "nom": "Mode et beauté",
+   "emoji": "👗",
    "syn": [
     "mode",
     "beauté"
@@ -3762,6 +3936,7 @@
     {
      "code": "defiles",
      "nom": "Défilés de mode",
+     "emoji": "👠",
      "syn": [
       "défilé de mode",
       "fashion",
@@ -3773,6 +3948,7 @@
     {
      "code": "vintage",
      "nom": "Vintage et seconde main",
+     "emoji": "🧥",
      "syn": [
       "vintage",
       "friperie",
@@ -3785,6 +3961,7 @@
     {
      "code": "beaute",
      "nom": "Beauté et coiffure",
+     "emoji": "💄",
      "syn": [
       "coiffure",
       "maquillage",
@@ -3795,6 +3972,7 @@
     {
      "code": "createurs",
      "nom": "Créateurs de mode",
+     "emoji": "🪡",
      "syn": [
       "créateur de mode",
       "créatrice de mode",
@@ -3808,6 +3986,7 @@
   {
    "code": "auto",
    "nom": "Auto, moto et véhicules",
+   "emoji": "🚗",
    "syn": [
     "auto*",
     "moto*",
@@ -3818,6 +3997,7 @@
     {
      "code": "anciennes",
      "nom": "Voitures anciennes",
+     "emoji": "🚙",
      "syn": [
       "voitures anciennes",
       "véhicules anciens",
@@ -3832,6 +4012,7 @@
     {
      "code": "moto",
      "nom": "Moto",
+     "emoji": "🏍️",
      "syn": [
       "moto*",
       "motard*",
@@ -3843,6 +4024,7 @@
     {
      "code": "sport-auto",
      "nom": "Sport automobile",
+     "emoji": "🏎️",
      "syn": [
       "rallye",
       "circuit",
@@ -3856,6 +4038,7 @@
     {
      "code": "salons",
      "nom": "Salons de l'auto et du camping-car",
+     "emoji": "🚐",
      "syn": [
       "salon de l'auto",
       "camping-car",
@@ -3866,6 +4049,7 @@
     {
      "code": "mobilite",
      "nom": "Mobilités douces",
+     "emoji": "🛴",
      "syn": [
       "mobilité*",
       "vélo électrique",
@@ -3879,6 +4063,7 @@
   {
    "code": "solidarite",
    "nom": "Solidarité et engagement",
+   "emoji": "🤝",
    "syn": [
     "solidari*",
     "caritati*",
@@ -3889,6 +4074,7 @@
     {
      "code": "telethon",
      "nom": "Téléthon",
+     "emoji": "📞",
      "syn": [
       "téléthon"
      ],
@@ -3897,6 +4083,7 @@
     {
      "code": "collectes",
      "nom": "Collectes et dons",
+     "emoji": "📦",
      "syn": [
       "collecte de",
       "au profit de",
@@ -3914,6 +4101,7 @@
     {
      "code": "benevolat",
      "nom": "Bénévolat",
+     "emoji": "🙋",
      "syn": [
       "bénévol*",
       "appel aux bénévoles",
@@ -3924,6 +4112,7 @@
     {
      "code": "inclusion",
      "nom": "Handicap et inclusion",
+     "emoji": "♿",
      "syn": [
       "handicap*",
       "inclusi*",
@@ -3937,6 +4126,7 @@
     {
      "code": "seniors",
      "nom": "Seniors et lien social",
+     "emoji": "👵",
      "syn": [
       "seniors",
       "aînés",
@@ -3950,6 +4140,7 @@
     {
      "code": "egalite",
      "nom": "Droits des femmes et égalité",
+     "emoji": "⚖️",
      "syn": [
       "droits des femmes",
       "8 mars",
@@ -3964,6 +4155,7 @@
   {
    "code": "citoyen",
    "nom": "Politique et citoyenneté",
+   "emoji": "🏛️",
    "syn": [
     "citoyen*",
     "citoyenneté"
@@ -3973,6 +4165,7 @@
     {
      "code": "reunions",
      "nom": "Réunions publiques et conseils municipaux",
+     "emoji": "📣",
      "syn": [
       "réunion publique",
       "conseil municipal",
@@ -3986,6 +4179,7 @@
     {
      "code": "debats",
      "nom": "Débats de société",
+     "emoji": "🗯️",
      "syn": [
       "débat citoyen",
       "démocratie",
@@ -3998,6 +4192,7 @@
     {
      "code": "elections",
      "nom": "Élections",
+     "emoji": "🗳️",
      "syn": [
       "élection*",
       "municipales",
@@ -4010,6 +4205,7 @@
     {
      "code": "voeux",
      "nom": "Vœux et cérémonies officielles",
+     "emoji": "🥂",
      "syn": [
       "vœux du maire",
       "voeux du maire",
@@ -4022,6 +4218,7 @@
     {
      "code": "jeunesse",
      "nom": "Conseils de jeunes et engagement",
+     "emoji": "✊",
      "syn": [
       "conseil municipal des jeunes",
       "service civique",
@@ -4032,6 +4229,7 @@
     {
      "code": "defense",
      "nom": "Défense et Marine nationale",
+     "emoji": "🚢",
      "syn": [
       "marine nationale",
       "armée",
@@ -4047,6 +4245,7 @@
   {
    "code": "pro",
    "nom": "Professionnel",
+   "emoji": "💼",
    "syn": [
     "professionnel*",
     "entreprise*"
@@ -4056,6 +4255,7 @@
     {
      "code": "salons",
      "nom": "Salons professionnels",
+     "emoji": "🗂️",
      "syn": [
       "salon professionnel",
       "salons professionnels",
@@ -4099,6 +4299,7 @@
     {
      "code": "reseautage",
      "nom": "Réseautage",
+     "emoji": "📇",
      "syn": [
       "réseautage",
       "networking",
@@ -4144,6 +4345,7 @@
     {
      "code": "conferences",
      "nom": "Conférences métier",
+     "emoji": "🧑‍🏫",
      "syn": [
       "conférence métier",
       "matinale",
@@ -4159,6 +4361,7 @@
     {
      "code": "formation",
      "nom": "Formation",
+     "emoji": "🎓",
      "syn": [
       "formation",
       "atelier pro",
@@ -4196,6 +4399,7 @@
     {
      "code": "emploi",
      "nom": "Emploi et recrutement",
+     "emoji": "📋",
      "syn": [
       "emploi",
       "recrutement",
@@ -4242,6 +4446,7 @@
     {
      "code": "entrepreneuriat",
      "nom": "Entrepreneuriat et start-up",
+     "emoji": "🚀",
      "syn": [
       "entrepreneur*",
       "start-up",
@@ -4295,6 +4500,7 @@
     {
      "code": "numerique",
      "nom": "Numérique et tech",
+     "emoji": "🖥️",
      "syn": [
       "numérique",
       "digital",
@@ -4338,6 +4544,7 @@
     {
      "code": "agriculture",
      "nom": "Agriculture et viticulture",
+     "emoji": "🚜",
      "syn": [
       "agricult*",
       "agricole",
@@ -4386,6 +4593,7 @@
     {
      "code": "btp",
      "nom": "BTP et immobilier",
+     "emoji": "🏗️",
      "syn": [
       "btp",
       "bâtiment",
@@ -4402,6 +4610,7 @@
     {
      "code": "tourisme",
      "nom": "Tourisme et hôtellerie",
+     "emoji": "🏨",
      "syn": [
       "hôtellerie",
       "professionnels du tourisme",
@@ -4414,6 +4623,7 @@
     {
      "code": "sante-social",
      "nom": "Santé et social",
+     "emoji": "🏥",
      "syn": [
       "professionnels de santé",
       "médico-social",
@@ -4428,6 +4638,7 @@
     {
      "code": "artisanat",
      "nom": "Artisanat et métiers",
+     "emoji": "🛠️",
      "syn": [
       "chambre de métiers",
       "métiers de l'artisanat",
@@ -4439,6 +4650,7 @@
     {
      "code": "commerce",
      "nom": "Commerce",
+     "emoji": "🏪",
      "syn": [
       "union des commerçants",
       "franchise",
@@ -4450,6 +4662,7 @@
     {
      "code": "associations",
      "nom": "Vie associative",
+     "emoji": "👥",
      "syn": [
       "forum des associations",
       "vie associative",
@@ -4463,6 +4676,7 @@
     {
      "code": "institutions",
      "nom": "Institutions et réunions publiques",
+     "emoji": "🏢",
      "syn": [
       "cci",
       "chambre de commerce",
@@ -4479,6 +4693,7 @@
     {
      "code": "maritime",
      "nom": "Économie maritime et défense",
+     "emoji": "🛳️",
      "syn": [
       "économie bleue",
       "naval",
@@ -4494,6 +4709,7 @@
     {
      "code": "industrie",
      "nom": "Industrie et énergie",
+     "emoji": "🏭",
      "syn": [
       "industrie",
       "industriel*",
@@ -4508,6 +4724,7 @@
     {
      "code": "rse",
      "nom": "RSE et économie sociale",
+     "emoji": "🌱",
      "syn": [
       "rse",
       "économie sociale et solidaire",
@@ -4520,6 +4737,7 @@
     {
      "code": "finance",
      "nom": "Finance, droit et gestion",
+     "emoji": "💶",
      "syn": [
       "finance*",
       "comptab*",

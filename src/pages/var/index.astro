@@ -27,6 +27,8 @@ import { selectionVar, SEUIL_MAIGRE } from '../../lib/var-selection';
 import { lireProfil, aUnProfil, ecrireProfil, departDuTexte, departsProches } from '../../lib/var-profil';
 import { aDesInterets, PLAFOND_TRAJET } from '../../lib/var-pertinence';
 import { NOEUD } from '../../lib/var-themes';
+import { emojiInteret } from '../../lib/var-emojis';
+import { aCompleter, nombrePrecis, MIN_PRECIS } from '../../lib/var-accueil';
 import { depuisNom } from '../../lib/var-trajets';
 import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
 import Picto from '../../components/var/Picto.astro';
@@ -75,12 +77,16 @@ const trie = aDesInterets(p);
 // Pastilles de filtre : un intérêt par pastille (les passions aussi), plus Gratuit et, pour qui vient avec des enfants,
 // Pour les enfants. Un toucher filtre la page, un second retire le filtre.
 const filtres = [
-  ...p.interets.map(c => ({ cle: 'i:' + c, nom: NOEUD.get(c)!.nom })),
-  ...p.passions.map(t => ({ cle: 't:' + t.toLowerCase(), nom: t })),
+  ...p.interets.map(c => ({ cle: 'i:' + c, nom: NOEUD.get(c)!.nom, emoji: emojiInteret(c) })),
+  ...p.passions.map(t => ({ cle: 't:' + t.toLowerCase(), nom: t, emoji: emojiInteret(t) })),
 ];
 // Panneau (épure du 09/12/2026, H17) : intérêts en bascules (cinq visibles, les autres derrière « + N autres »), puis
 // Gratuit et Pour les enfants (qui vient avec des enfants) ; chacune avec le picto de sa fonction.
-const basculesInterets = filtres.map(f => ({ nom: f.nom, interet: f.cle }));
+const basculesInterets = filtres.map(f => ({ nom: f.nom, interet: f.cle, emoji: f.emoji }));
+// Profil à compléter (14/12/2026, accueil à intérêts précis) : moins de cinq intérêts précis (grands domaines seuls, ancien
+// accueil, « Tout passer »). Une invitation discrète en tête mène au mur d'intérêts ; « Plus tard » la cache 30 jours.
+const completer = aCompleter(p);
+const nPrecis = nombrePrecis(p);
 const basculesSeul: { nom: string; picto: NomPicto; actif: boolean; filtre: string }[] = [
   { nom: 'Gratuit', picto: 'gratuit', actif: !!p.gratuit, filtre: 'gratuit' },
   ...(p.enfants === true ? [{ nom: 'Pour les enfants', picto: 'enfants' as NomPicto, actif: !!p.seulEnfants, filtre: 'seulEnfants' }] : []),
@@ -124,6 +130,10 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       <p class="ag-cherche-n" id="ag-q-aide" role="status" aria-live="polite" data-cherche-n>Un mot ou un début de mot : kite, orgue, Ollioules.</p>
     </div>
     {faible && <p class="ag-couverture" role="note">Peu de sorties près {depuisNom(p.depart.nom)} ce week-end : nous couvrons surtout le littoral autour d'Hyères et de Toulon pour l'instant. Les plus proches de vous viennent d'abord, celles à plus d'une heure de route ensuite.</p>}
+    {completer && <aside class="ag-completer" data-completer>
+      <p><strong>{nPrecis ? `Encore ${MIN_PRECIS - nPrecis} ${MIN_PRECIS - nPrecis > 1 ? 'intérêts précis' : 'intérêt précis'}` : 'Cinq intérêts précis'}</strong> et l'agenda se range autour de vos goûts, avec des sorties qui les relient.</p>
+      <p class="ag-completer-a"><a class="bouton-var plein" href="/bienvenue?completer=1">Compléter mes intérêts</a><button type="button" class="lien-var" data-completer-plus-tard>Plus tard</button></p>
+    </aside>}
     {apresAccueil && !gererAbo && <InscriptionJeudi titre="C'est prêt. Recevoir ce programme chaque jeudi ?" id="ij-accueil" />}
     <nav class="ag-onglets" aria-label="Quand">
       <Picto nom="calendrier" />
@@ -202,7 +212,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
         {basculesInterets.length > 0
           ? <><p class="ag-p-aide">Touchez-en un ou plusieurs pour ne garder qu'eux.</p>
               <div class="ag-bascules">
-                {basculesInterets.map((b, i) => <button class="bascule" type="button" aria-pressed="false" hidden={i >= 5 || undefined} data-en-plus={i >= 5 ? '' : undefined} data-interet={b.interet}>{b.nom}</button>)}
+                {basculesInterets.map((b, i) => <button class="bascule" type="button" aria-pressed="false" hidden={i >= 5 || undefined} data-en-plus={i >= 5 ? '' : undefined} data-interet={b.interet} data-nom={b.nom}>{b.emoji && <span class="ag-emoji" aria-hidden="true">{b.emoji}</span>}{b.nom}</button>)}
                 {basculesInterets.length > 5 && <button class="ag-f-plus" type="button" aria-expanded="false" data-f-plus>+ {basculesInterets.length - 5} {basculesInterets.length - 5 > 1 ? 'autres' : 'autre'}</button>}
               </div></>
           : <p>Aucun centre d'intérêt choisi : les plus proches viennent d'abord. <a class="lien-var" href="/reglages#interets">Dire ce qui me plaît</a></p>}
@@ -232,6 +242,18 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
   </main>
 
   <script src="/var-choix.js" defer is:inline></script>
+  <script is:inline>
+    // Invitation à compléter les intérêts : « Plus tard » la cache 30 jours dans ce navigateur (essai protégé).
+    (() => {
+      const a = document.querySelector('[data-completer]'); if (!a) return;
+      const CLE = 'aa_var_completer_plus_tard';
+      try { if (Number(localStorage.getItem(CLE) || 0) > Date.now()) a.hidden = true; } catch (e) { /* rien */ }
+      a.querySelector('[data-completer-plus-tard]')?.addEventListener('click', () => {
+        a.hidden = true;
+        try { localStorage.setItem(CLE, String(Date.now() + 30 * 864e5)); } catch (e) { /* rien */ }
+      });
+    })();
+  </script>
   <script is:inline define:vars={{ profilClient }}>
     // Filtres d'un toucher. Gratuit et Pour les enfants partent du profil et y restent (cookie aa_var) ; le filtre par
     // intérêt et le rangement par temps de route ne valent que pour la page.
@@ -325,7 +347,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     // Ligne de contexte (« Depuis Hyères, pour vous, gratuit ») et bouton « Voir les N sorties » du panneau, à jour.
     const aDesInterets = !!document.querySelector('[data-tri]');
     const compter = () => {
-      const noms = [...document.querySelectorAll('[data-interet][aria-pressed="true"]')].map((b) => b.textContent.trim().toLowerCase());
+      const noms = [...document.querySelectorAll('[data-interet][aria-pressed="true"]')].map((b) => (b.dataset.nom || b.textContent).trim().toLowerCase());
       const suite = (noms.length ? ', ' + noms.join(', ') : '') + (aDesInterets && !etat.proche && !noms.length ? ', pour vous' : '')
         + (etat.proche || !aDesInterets ? ', au plus près' : '') + (etat.gratuit ? ', gratuit' : '') + (etat.seulEnfants ? ', avec enfants' : '');
       const c = document.querySelector('[data-ctx-suite]'); if (c) c.textContent = suite;
@@ -461,6 +483,9 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     .ag-ctx svg.ico { flex: none; width: 20px; height: 20px; color: var(--encre); }
     .ag-ctx:hover .ag-ctx-t { text-decoration: underline; text-underline-offset: 4px; }
     .ag-couverture { font-weight: 600; max-width: 46em; }
+    .ag-completer { margin-top: var(--e-4); padding: var(--e-4); background: var(--surligneur); color: var(--sur-surligneur, var(--encre)); max-width: 46em; }
+    .ag-completer-a { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-5); margin-top: var(--e-3); }
+    .ag-emoji { margin-right: var(--e-2); }
     /* Temps : des onglets, la seule commande visible ; l'actif marqué d'un trait d'encre. */
     .ag-onglets { display: flex; align-items: center; gap: var(--e-1); min-width: 0; border-bottom: 2px solid var(--encre); }
     .ag-onglets > svg.ico { margin-right: var(--e-2); color: var(--gris); }

@@ -6,7 +6,7 @@
 // Envoi le jeudi matin par envoi/var-jeudi.ts (09/12/2026), aux abonnés confirmés (migration 052) ; /var/mail rend le même
 // HTML pour relecture, avec le profil du visiteur.
 import type { ProfilVar } from './var-profil';
-import { interetsDits } from './var-profil';
+import { interetsAvecEmojis } from './var-emojis';
 import { type SortieVue, ajouter, nomJour, dateLongue, dateCourte, h, faitsDit } from './var-sorties';
 import { classer, aDesInterets } from './var-pertinence';
 import { selectionVar, passeProfil, unique, type Rangee } from './var-selection';
@@ -84,7 +84,7 @@ ${reste.length > u.length ? `<tr><td style="padding:16px 0 0;font-size:18px;"><a
   const corps = `${o.enTete ? `
 <tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="m-filet-fort" style="padding:12px 16px;border:2px solid ${C.encre};font-size:16px;line-height:1.5;">${h(o.enTete)}</td></tr></table></td></tr>` : ''}
 <tr><td class="m-ink m-h1" style="padding:32px 0 12px;font-size:48px;line-height:1;font-weight:700;letter-spacing:-.04em;color:${C.encre};">${h(titre)}</td></tr>
-<tr><td class="m-gris" style="padding:0 0 32px;font-size:18px;line-height:1.5;color:${C.doux};">${tout.length} sorties samedi et dimanche autour de ${h(nomDepart)}, ${trie ? `rangées selon ce qui vous plaît (${h(interetsDits(p) || 'avec des enfants')}), puis du plus proche au plus loin` : `du plus proche au plus loin. Pour un programme à votre goût, dites ce qui vous plaît dans <a href="${SITE}/reglages#interets" class="m-ink" style="color:${C.encre};font-weight:700;">vos réglages</a>`}.</td></tr>
+<tr><td class="m-gris" style="padding:0 0 32px;font-size:18px;line-height:1.5;color:${C.doux};">${tout.length} sorties samedi et dimanche autour de ${h(nomDepart)}, ${trie ? `rangées selon ce qui vous plaît (${h(interetsAvecEmojis(p) || 'avec des enfants')}), puis du plus proche au plus loin` : `du plus proche au plus loin. Pour un programme à votre goût, dites ce qui vous plaît dans <a href="${SITE}/reglages#interets" class="m-ink" style="color:${C.encre};font-weight:700;">vos réglages</a>`}.</td></tr>
 ${phare ? `<tr><td class="m-surl" style="padding:24px;background:${C.surligneur};color:${C.encre};">
 <p style="margin:0 0 8px;font-size:16px;font-weight:700;">${pourVous ? 'Votre coup de cœur' : 'Notre coup de cœur'}</p>
 ${titreLien(phare, 28)}${phrase(phare, 'm-ink', 18)}${faits(phare, nomJour(jourDe(phare)), 'm-gris-surl')}</td></tr>` : ''}

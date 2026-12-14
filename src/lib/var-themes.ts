@@ -11,8 +11,8 @@
 import taxo from '../data/var-thematiques.json' with { type: 'json' }; // attribut exigé par Node, qui importe ce fichier depuis collecte/var-importer.mjs
 import communesJson from '../data/communes-var.json' with { type: 'json' };
 
-type Brut = { code: string; nom: string; syn: string[]; contexte?: boolean; types?: string[]; themes?: Brut[]; sous?: Brut[] };
-export type Noeud = { code: string; nom: string; niveau: 1 | 2 | 3; parent: string | null; domaine: string; contexte: boolean;
+type Brut = { code: string; nom: string; emoji?: string; syn: string[]; contexte?: boolean; types?: string[]; themes?: Brut[]; sous?: Brut[] };
+export type Noeud = { code: string; nom: string; /** Émoji natif (11/12/2026) : celui du domaine ou du thème, hérité par un sous-thème. */ emoji: string; niveau: 1 | 2 | 3; parent: string | null; domaine: string; contexte: boolean;
   i: number; syn: string[]; motifs: RegExp[]; types: string[]; /** Tous les motifs en un seul, pour écarter vite un nœud absent. */ un: RegExp };
 
 /** Texte sans accents, en minuscules, ponctuation réduite à des espaces (l'apostrophe et le tiret aussi). */
@@ -30,17 +30,17 @@ export function motifDe(s: string): RegExp | null {
 
 export const NOEUDS: Noeud[] = [];
 for (const d of (taxo as unknown as { domaines: Brut[] }).domaines) {
-  const ajouter = (b: Brut, code: string, niveau: 1 | 2 | 3, parent: string | null, contexte: boolean) => {
+  const ajouter = (b: Brut, code: string, niveau: 1 | 2 | 3, parent: string | null, contexte: boolean, emoji = b.emoji ?? '') => {
     const syn = [b.nom, ...b.syn];
     const motifs = syn.map(motifDe).filter((r): r is RegExp => !!r);
-    NOEUDS.push({ i: NOEUDS.length, code, nom: b.nom, niveau, parent, domaine: d.code, contexte: !!b.contexte || contexte, syn,
+    NOEUDS.push({ i: NOEUDS.length, code, nom: b.nom, emoji, niveau, parent, domaine: d.code, contexte: !!b.contexte || contexte, syn,
       motifs, types: d.types ?? [], un: new RegExp(motifs.map(r => r.source).join('|')) });
   };
   ajouter(d, d.code, 1, null, false);
   for (const t of d.themes ?? []) {
     const ct = `${d.code}.${t.code}`;
     ajouter(t, ct, 2, d.code, false);
-    for (const s of t.sous ?? []) ajouter(s, `${ct}.${s.code}`, 3, ct, !!t.contexte);
+    for (const s of t.sous ?? []) ajouter(s, `${ct}.${s.code}`, 3, ct, !!t.contexte, s.emoji ?? t.emoji ?? '');
   }
 }
 export const NOEUD = new Map(NOEUDS.map(n => [n.code, n]));
@@ -65,6 +65,8 @@ function candidats(t: string): Set<Noeud> {
   return r;
 }
 export const DOMAINES = NOEUDS.filter(n => n.niveau === 1);
+/** Émoji d'un code (le sien, sinon celui de son parent le plus proche qui en a un). */
+export const emojiDe = (code: string) => { for (let c = code; c; c = c.split('.').slice(0, -1).join('.')) { const e = NOEUD.get(c)?.emoji; if (e) return e; } return ''; };
 export const enfantsDe = (code: string) => NOEUDS.filter(n => n.parent === code);
 /** « musique.jazz.manouche » -> [« musique », « musique.jazz », « musique.jazz.manouche »] */
 export const ancetres = (code: string) => code.split('.').map((_, i, a) => a.slice(0, i + 1).join('.'));

@@ -22,6 +22,7 @@ import { chargerEvenements, aujourdhui, MODELE_SENS, preCalculer, type Evenement
 import { empreinteCode } from './empreinte-code.mjs';
 import { encoder, decoder, aVenir, fichierInstantane, chargerSorties, sortiesDe, type Instantane, type Reservation, type PhraseSortie } from '../src/lib/instantane';
 import { etiqueterSorties } from './var-themes';
+import { calculerSuggestions } from './var-suggestions';
 import { espaceCourant } from '../src/lib/espace';
 
 const opt = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -113,6 +114,14 @@ if (!AUTRE_ESPACE && (await c.query(`select to_regclass('app.jugements') t`)).ro
   for (const x of r.rows) jugements.set(x.interet + '|' + x.evenement_id, [x.interet, x.evenement_id, L[x.verdict] ?? 'H', x.raison, '']);
   nJug = r.rows.length;
   jugementsDepuis = r.rows.length ? r.rows[r.rows.length - 1].le : (tous ? maintenant : prec!.jugements_depuis);
+  // 11/12/2026 : intérêts libres jugés par Opus dès la saisie (057, src/lib/var-libres.ts), relus en entier (quelques Ko),
+  // rangés sous la clé « t:texte normalisé ». Rien tant que la table n'existe pas.
+  if ((await c.query(`select to_regclass('app.libres_var') t`)).rows[0].t) {
+    for (const k of [...jugements.keys()]) if (k.startsWith('t:')) jugements.delete(k);
+    const ids = new Set(evenements.map(e => e.id));
+    const l = await c.query(`select cle, resultats from app.libres_var where etat = 'fait'`);
+    for (const x of l.rows) for (const [id, v, raison] of x.resultats as [string, string, string][]) if (ids.has(id)) jugements.set('t:' + x.cle + '|' + id, ['t:' + x.cle, id, v, raison, '']);
+  }
 }
 // 09/12/2026 (V4) : un espace grand public embarque le trajet depuis son centre, le producteur et la date de mise à jour
 // de chaque sortie (chargerSorties, src/lib/instantane.ts). Relus en entier à chaque passage (environ 600 lignes courtes) :
@@ -128,6 +137,8 @@ for (const [k, j] of jugements) if (!ids.has(j[1])) jugements.delete(k);
 const resaBase = sorties ? sorties.map(l => l[11] ?? null) : [];
 const phraseBase = sorties ? sorties.map(l => l[12] ?? null) : [];
 if (sorties) await etiqueterSorties(evenements, sorties, prec as Instantane | null);
+// 11/12/2026 : suggestions de l'accueil du Var, recalculées à chaque collecte (voisins par le sens repris du précédent sans modèle).
+const suggestions = sorties ? await calculerSuggestions(evenements, sorties, (prec as Instantane | null)?.suggestions) : undefined;
 // 09/12/2026 : réservation de chaque sortie [état, lien, téléphone]. La base d'abord (migration 053), sinon le fichier de
 // l'importeur de ce passage, sinon l'instantané précédent (une sortie que la collecte du jour n'a pas revue garde la sienne).
 if (sorties) {
@@ -158,7 +169,7 @@ const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : p
   vecteurs_depuis: vecteursDepuis, jour, modele: MODELE_SENS, evenements,
   ...(jugementsDepuis ? { jugements: [...jugements.values()], jugements_depuis: jugementsDepuis } : {}),
   // 08/12/2026 : préparation du tri (textes normalisés, traductions), calculée par les fonctions du site (src/lib/tri.ts).
-  pre: preCalculer(evenements, empreinteCode()), ...(sorties ? { sorties } : {}) }, vecteurs);
+  pre: preCalculer(evenements, empreinteCode()), ...(sorties ? { sorties } : {}), ...(suggestions ? { suggestions } : {}) }, vecteurs);
 if (!evenements.length) { console.log(`espace ${ESPACE} : aucun événement à venir, aucun instantané écrit.`); process.exit(0); }
 const verif = decoder(gz);   // relu avant d'être écrit
 if (verif.evenements.length !== evenements.length) throw new Error('relecture de l\'instantané incohérente');

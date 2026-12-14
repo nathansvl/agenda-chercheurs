@@ -5,7 +5,9 @@
 // `replie` : la recherche s'ouvre par « Ajouter d'autres centres d'intérêt » (premier passage court) ; elle s'ouvre
 // d'office si la personne a déjà des intérêts précis. Sans script, la recherche n'existe pas, mais un champ texte reçoit
 // des passions séparées par des virgules.
-import { DOMAINES, NOEUD } from '../../lib/var-themes';
+import { DOMAINES, NOEUD, emojiDe } from '../../lib/var-themes';
+import { emojiInteret } from '../../lib/var-emojis';
+// 14/12/2026 : émoji de repérage devant chaque domaine et chaque pastille (<i>, hors du texte annoncé).
 interface Props { interets: string[]; passions: string[]; replie?: boolean; id?: string }
 const { interets, passions, replie = false, id = 'interets' } = Astro.props;
 // 10/12/2026 (tests W1 à W7, P6) : « Enfants et famille » parmi les grands domaines visibles (il était retiré, on ne le
@@ -18,7 +20,7 @@ const ouvert = !replie || precis.length > 0 || passions.length > 0;
   <input type="hidden" name="interets-envoyes" value="1" />
   <input type="hidden" name="passions-envoyees" value="1" />
   <div class="domaines" role="group" aria-label="Grands domaines">
-    {domaines.map(d => <label class="domaine"><input type="checkbox" name="interets" value={d.code} checked={interets.includes(d.code)} /><span>{d.nom}</span></label>)}
+    {domaines.map(d => <label class="domaine"><input type="checkbox" name="interets" value={d.code} checked={interets.includes(d.code)} /><span><i class="ci-emoji" aria-hidden="true">{d.emoji}</i>{d.nom}</span></label>)}
   </div>
   <button type="button" class="lien-var ci-ouvrir" data-ci-ouvrir hidden={ouvert} aria-expanded="false" aria-controls={`${id}-plus`}>Ajouter d'autres centres d'intérêt</button>
   <div class="ci-plus" id={`${id}-plus`} data-ci-plus hidden={!ouvert}>
@@ -26,8 +28,8 @@ const ouvert = !replie || precis.length > 0 || passions.length > 0;
       <label class="ci-label" for={`${id}-saisie`}>Un sport, une musique, une passion…</label>
       <p class="ci-aide" id={`${id}-aide`}>Tapez quelques lettres : « jazz », « céram », « kite », « vigne ». Touchez une proposition, ou Entrée pour garder votre mot.</p>
       <ul class="pastilles" data-pastilles aria-label="Vos centres d'intérêt">
-        {precis.map(c => <li class="pastille"><span>{NOEUD.get(c)!.nom}</span><input type="hidden" name="interets" value={c} /><button type="button" class="pastille-x" aria-label={`Retirer ${NOEUD.get(c)!.nom}`}>×</button></li>)}
-        {passions.map(t => <li class="pastille"><span>{t}</span><input type="hidden" name="passions" value={t} /><button type="button" class="pastille-x" aria-label={`Retirer ${t}`}>×</button></li>)}
+        {precis.map(c => <li class="pastille"><i class="ci-emoji" aria-hidden="true">{emojiDe(c)}</i><span>{NOEUD.get(c)!.nom}</span><input type="hidden" name="interets" value={c} /><button type="button" class="pastille-x" aria-label={`Retirer ${NOEUD.get(c)!.nom}`}>×</button></li>)}
+        {passions.map(t => <li class="pastille">{emojiInteret(t) && <i class="ci-emoji" aria-hidden="true">{emojiInteret(t)}</i>}<span>{t}</span><input type="hidden" name="passions" value={t} /><button type="button" class="pastille-x" aria-label={`Retirer ${t}`}>×</button></li>)}
       </ul>
       <input type="text" id={`${id}-saisie`} data-saisie autocomplete="off" aria-describedby={`${id}-aide`} enterkeyhint="done" />
       <ul class="suggestions" data-suggestions></ul>
@@ -44,6 +46,7 @@ const ouvert = !replie || precis.length > 0 || passions.length > 0;
 </script>
 <style is:global>
   .ci-ouvrir { margin-top: var(--e-3); }
+  .ci-emoji { font-style: normal; margin-right: var(--e-2); }
   .ci-plus { margin-top: var(--e-5); }
   .ci-label { display: block; font-weight: 700; margin-bottom: var(--e-1); }
   .ci-aide { color: var(--gris); margin-bottom: var(--e-3); }

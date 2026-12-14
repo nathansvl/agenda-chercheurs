@@ -100,6 +100,11 @@ jobs:
         run: node collecte/var-importer.mjs var.json
       - name: Temps de trajet depuis Hyères (voiture et train, masque au-delà d'une heure)
         run: npx tsx collecte/var-trajets.ts
+      # 11/12/2026 : modèle local du sens (gratuit, sans API) pour l'étiquetage et les suggestions de l'accueil
+      # (collecte/var-suggestions.ts) ; facultatif : sans lui, les voisins par le sens de l'instantané précédent sont repris.
+      - name: Modèle local du sens (suggestions de l'accueil)
+        continue-on-error: true
+        run: npm ci --prefix collecte/empreintes --no-audit --no-fund
       # Instantané local d'abord : le juge lit les sorties du jour et les jugements déjà en base dans ce fichier (aucun
       # événement relu dans Neon), puis l'instantané envoyé reprend les jugements écrits entre-temps.
       - name: Instantané local (pour le jugement)

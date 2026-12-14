@@ -1,0 +1,154 @@
+---
+// Mur d'intérêts de l'accueil du Var (14/12/2026 ; choix de Nathan du 11/12 : O3 « Le mur qui s'enchaîne », avec les
+// portes de O1, le champ de O2, les ponts de O4 et O5, l'aperçu de O6 ; maquettes dans cadrage/var-accueil-precis/).
+//  - Le mur : des thèmes précis à toucher ; chaque choix en fait apparaître d'autres juste à côté, en jaune, avec leur
+//    raison (mêmes sorties, proche par le sens, plus précis, à l'affiche, va avec plusieurs choix) ; « Un pont avec… »
+//    propose une sortie réelle qui mène vers une autre sphère.
+//  - Les 24 domaines sont des portes : ils ouvrent leurs thèmes précis et ne comptent pas.
+//  - Cinq intérêts précis au moins (thèmes, sous-thèmes, termes du lexique, texte libre), sans plafond. Un terme trop
+//    général tapé dans le champ reçoit un refus doux qui propose ce qu'il contient.
+//  - Un texte libre part au jugement d'Opus en tâche de fond (/var/libre) : « en cours d'examen », la page n'attend pas.
+//  - Aperçu : les sorties réelles qui relient deux choix, en bande sur téléphone, en agenda à droite sur ordinateur.
+// Tout se calcule dans la page (public/var-mur-moteur.js, données de src/lib/var-accueil.ts) ; seule l'autocomplétion
+// du lexique interroge le serveur. Les choix partent dans le formulaire en « interets » (codes) et « passions » (textes).
+// Sans script : les intérêts du profil restent, et un champ texte reçoit des passions séparées par des virgules.
+// Le serveur refuse un accueil terminé sous cinq intérêts précis (14/12/2026) : son message arrive par `erreur` et
+// s'affiche en tête du mur, avec ou sans script. La règle du comptage (src/lib/var-precis.js) est embarquée telle quelle.
+import { donneesMur, choixDuProfil, nombrePrecis, MIN_PRECIS } from '../../lib/var-accueil';
+import reglePrecis from '../../lib/var-precis.js?raw';
+import type { Depart } from '../../lib/var-trajets';
+interface Props { interets: string[]; passions: string[]; depart?: Depart; mode?: 'accueil' | 'completer'; erreur?: string }
+const { interets, passions, depart, mode = 'accueil', erreur = '' } = Astro.props;
+const n = nombrePrecis({ interets, passions });
+const json = (o: unknown) => JSON.stringify(o).replace(/</g, '\\u003c');
+const donnees = donneesMur(depart);
+const choix = choixDuProfil({ interets, passions });
+---
+<div class="mi" data-mur-interets data-mode={mode} data-min={MIN_PRECIS}>
+  <input type="hidden" name="interets-envoyes" value="1" />
+  <input type="hidden" name="passions-envoyees" value="1" />
+  <div data-mi-envoi>
+    {interets.map(c => <input type="hidden" name="interets" value={c} />)}
+    {passions.map(t => <input type="hidden" name="passions" value={t} />)}
+  </div>
+  <div class="mi-grille">
+    <div class="mi-principal">
+      <p class="bv-aide mi-aide">Cinq choses au moins, et autant que vous voulez. Mêlez du large et du précis : le jazz et Brassens, la randonnée et les oiseaux. C'est en croisant vos goûts qu'on trouve les sorties auxquelles vous n'auriez pas pensé.</p>
+      {/* « Tout passer » (script) écrit ici que les autres questions sont passées ; le serveur, ce qui manque. */}
+      <p class="mi-message" role="status" data-mi-message></p>
+      {erreur && <p class="mi-message mi-erreur" role="alert" data-erreur-interets>{erreur}</p>}
+      <noscript>
+        {n > 0 && <p class="mi-deja">Déjà retenus : {choixDuProfil({ interets, passions }).filter(c => !c.domaine).map(c => c.t).join(', ')} ({Math.min(n, MIN_PRECIS)} sur {MIN_PRECIS}).</p>}
+        <label class="ci-label" for="mi-texte">Ce qui vous plaît, séparé par des virgules</label>
+        <input type="text" id="mi-texte" name="passion_texte" class="ci-texte" />
+      </noscript>
+      <div class="mi-vivant" data-mi-vivant hidden>
+        <p class="mi-legende">Chaque choix en fait apparaître d'autres en jaune, avec leur raison.</p>
+        <div class="mi-portes" role="group" aria-label="Ouvrir un grand domaine" data-mi-portes></div>
+        <p class="mi-porte-dit" data-mi-porte-dit role="status"></p>
+        <div class="mi-champ champ-var">
+          <label class="ci-label" for="mi-saisie">Pas dans le mur ? Tapez-le</label>
+          <p class="ci-aide" id="mi-saisie-aide">Un artiste, un sport, une cause, un métier : « Brassens », « kitesurf », « vigne ».</p>
+          <input type="text" id="mi-saisie" autocomplete="off" enterkeyhint="done" aria-describedby="mi-saisie-aide" data-mi-saisie />
+          <ul class="suggestions" data-mi-sugg></ul>
+          <div data-mi-refus></div>
+        </div>
+        <div class="mi-choix" data-mi-choix></div>
+        <div class="mi-mur" data-mi-mur></div>
+        <div class="mi-ponts" data-mi-ponts></div>
+      </div>
+    </div>
+    <aside class="mi-apercu" aria-label="Aperçu de vos sorties" data-mi-apercu hidden></aside>
+  </div>
+  <div class="mi-bas" data-mi-bas>
+    <div class="mi-compte" role="status" aria-live="polite" data-mi-compte></div>
+    <p class="mi-alerte" role="alert" data-mi-alerte></p>
+    <div class="bv-bas mi-actions">
+      {mode === 'accueil' && <button type="button" class="lien-var" data-retour>Retour</button>}
+      <button type="button" class="bouton-var plein mi-continuer" data-suivant data-mi-continuer>{mode === 'completer' ? 'Enregistrer' : 'Continuer'}</button>
+    </div>
+  </div>
+  <script type="application/json" data-mi-donnees set:html={json(donnees)} />
+  <script type="application/json" data-mi-depart set:html={json(choix)} />
+</div>
+<script is:inline set:html={reglePrecis} />
+<script src="/var-mur-moteur.js" defer is:inline></script>
+<script src="/var-mur.js" defer is:inline></script>
+<style is:global>
+  .mi-aide { margin-top: var(--e-4); }
+  .mi-message { margin-top: var(--e-4); padding: var(--e-3) var(--e-4); background: var(--surligneur); color: var(--sur-surligneur, var(--encre)); font-weight: 600; max-width: 40em; }
+  .mi-message:empty { display: none; }
+  .mi-deja { margin-top: var(--e-4); color: var(--gris); }
+  .mi-legende { margin-top: var(--e-2); color: var(--gris); }
+  .mi-legende::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: var(--e-2); vertical-align: -1px; background: var(--surligneur); border: 2px solid var(--encre); }
+  .mi-portes { display: flex; gap: var(--e-2); overflow-x: auto; scrollbar-width: none; margin: var(--e-5) calc(-1 * var(--e-4)) 0; padding: 0 var(--e-4) var(--e-1); }
+  .mi-portes::-webkit-scrollbar { display: none; }
+  .mi-porte { flex: none; display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; padding: 8px 14px; border: 2px solid var(--encre); background: var(--papier); color: var(--encre); font: 600 1rem/1.2 var(--sans); cursor: pointer; }
+  .mi-porte:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .mi-porte[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+  .mi-porte-dit { margin-top: var(--e-3); color: var(--gris); }
+  .mi-porte-dit:empty { display: none; }
+  .mi-champ { margin-top: var(--e-5); }
+  .mi-champ .suggestions li { display: grid; gap: 2px; }
+  .mi-champ .sg-c { color: var(--gris); font-size: 1rem; }
+  .mi-e { font-style: normal; margin-right: var(--e-2); }
+  .mi-choix { margin-top: var(--e-5); }
+  .mi-choix:empty { display: none; }
+  .mi-choix-t, .mi-section-t { font-weight: 700; margin-bottom: var(--e-2); }
+  .mi-choix .pastilles { margin: 0; }
+  .mi-choix .pastille em { margin-left: var(--e-2); font-style: normal; font-weight: 400; color: var(--gris); font-size: 1rem; }
+  .mi-choix .pastille.libre { border-style: dashed; }
+  .mi-choix .pastille.domaine { border-style: dotted; }
+  .mi-mur { margin-top: var(--e-5); display: flex; flex-wrap: wrap; gap: var(--e-2); }
+  .mi-prop { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--e-5); row-gap: 2px; min-height: 48px; padding: 10px 14px; background: var(--papier); color: var(--encre); border: 2px solid var(--encre); font: 600 1.125rem/1.2 var(--sans); cursor: pointer; text-align: left; }
+  .mi-prop small { font-weight: 400; color: var(--gris); font-size: 1rem; }
+  .mi-prop:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .mi-prop.neuve { background: var(--surligneur); color: var(--sur-surligneur, var(--encre)); }
+  .mi-prop.neuve small { color: var(--sur-surligneur, var(--encre)); }
+  .mi-prop[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+  .mi-prop[aria-pressed="true"] small { color: var(--papier); }
+  .mi-prop.arrive { animation: mi-arrive .24s ease-out; }
+  @keyframes mi-arrive { from { transform: translateY(6px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .mi-prop.arrive { animation: none; } }
+  .mi-pont-avec { flex: 1 1 100%; margin: var(--e-2) 0; padding: var(--e-4); border: 2px solid var(--encre); }
+  .mi-pont-avec .mi-section-t { margin-bottom: var(--e-1); }
+  .mi-pont-avec .mi-prop { margin-top: var(--e-3); }
+  .mi-refus { margin-top: var(--e-3); padding: var(--e-4); background: var(--surligneur); color: var(--sur-surligneur, var(--encre)); }
+  .mi-refus-t { font-weight: 700; font-size: 1.25rem; }
+  .mi-refus p + p { margin-top: var(--e-1); }
+  .mi-refus .mi-mur { margin-top: var(--e-3); }
+  .mi-ponts { margin-top: var(--e-6); }
+  .mi-ponts:empty { display: none; }
+  .mi-ponts .mi-section-t, .mi-apercu-t { font-size: 1.375rem; font-weight: 700; padding-bottom: var(--e-2); border-bottom: 2px solid var(--encre); margin-bottom: 0; }
+  /* L'aperçu en agenda n'existe que sur ordinateur ; au téléphone, la bande du bas compte et les ponts suivent le mur. */
+  .mi-apercu { display: none; }
+  .mi-ligne { padding: var(--e-3) 0; border-bottom: 1px solid var(--filet); }
+  .mi-ligne-t { font-weight: 700; line-height: 1.25; }
+  .mi-ligne-f { margin-top: 2px; color: var(--gris); font-size: 1rem; }
+  .mi-relie { display: inline-block; margin-top: var(--e-2); padding: 2px 8px; background: var(--surligneur); color: var(--sur-surligneur, var(--encre)); font-weight: 600; font-size: 1rem; }
+  .mi-vide { margin-top: var(--e-3); color: var(--gris); }
+  .mi-bas { position: sticky; bottom: 0; z-index: 3; margin: var(--e-6) calc(-1 * var(--e-4)) 0; padding: var(--e-3) var(--e-4) var(--e-4); background: var(--papier); border-top: 2px solid var(--encre); }
+  .mi-compte { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-3); }
+  .mi-cases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; width: 140px; flex: none; }
+  .mi-cases i { height: 12px; border: 2px solid var(--encre); }
+  .mi-cases i.plein { background: var(--encre); }
+  .mi-compte-t { font-weight: 700; }
+  .mi-compte-s { flex: 1 1 100%; color: var(--gris); font-size: 1rem; }
+  .mi-compte-s:empty { display: none; }
+  .mi-alerte { margin-top: var(--e-2); font-weight: 600; }
+  .mi-alerte:empty { display: none; }
+  .mi-actions { margin-top: var(--e-3); }
+  .mi-actions .mi-continuer { margin-left: auto; }
+  .mi-continuer[aria-disabled="true"] { background: var(--papier); color: var(--encre); }
+  .mi-continuer[aria-disabled="true"]:hover { text-decoration: none; }
+  /* Téléphone : Retour et Continuer sur la même ligne, pour que la bande du bas reste basse (moins d'un quart d'écran). */
+  @media (max-width: 479px) { .bv-bas.mi-actions { flex-wrap: nowrap; margin-top: var(--e-2); } .bv-bas.mi-actions .mi-continuer { width: auto; order: 0; flex: 1; min-width: 0; } .mi-bas { padding-bottom: var(--e-3); } }
+  @media (min-width: 1000px) {
+    .bv-corps:has(.bv-q-mur:not([hidden])) { width: min(1240px, 100%); }
+    .mi-grille { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--e-7); align-items: start; }
+    .mi-apercu:not([hidden]) { display: block; position: sticky; top: var(--e-5); margin-top: var(--e-5); }
+    .mi-ponts { display: none; }
+    .mi-compte-s { display: none; }
+    .mi-portes { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+  }
+</style>
