@@ -23,6 +23,7 @@
 import { normaliser, aujourdhui, trieBrut, traductionsConnues, type Donnees, type Trie, type Format, type OptionsRecherche } from './tri';
 import type { Profil } from './profil';
 import { racinesDe, racineFr, racineLarge } from './racines';
+import { indexFournis } from './etat-prepare';
 
 const sansAccents = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '');
 const MOT = /[\p{L}\p{N}]+/gu;
@@ -73,6 +74,14 @@ const pousser = <K>(m: Map<K, number[]>, k: K, v: number) => { const l = m.get(k
 function indexDe(d: Donnees): Index {
   const deja = indexMemo.get(d.prep);
   if (deja) return deja;
+  // Index préparé au build avec l'agenda (src/lib/etat-prepare.ts) : même calcul, fait une fois pour toutes.
+  const fourni = indexFournis.get(d.prep) as Index | undefined;
+  if (fourni) { indexMemo.set(d.prep, fourni); return fourni; }
+  return construireIndex(d);
+}
+/** Pour collecte/etat-prepare.ts (build) : l'index de la recherche d'un agenda préparé. */
+export const _indexPourEtat = (d: Donnees) => construireIndex(d);
+function construireIndex(d: Donnees): Index {
   const parCle = new Map<string, number>(), cles: string[] = [];
   let paires = new Int32Array(1 << 20), np = 0;
   const ajouter = (id: number, v: number) => {
@@ -419,6 +428,6 @@ export function suggererRecherche(d: Donnees, p: Profil, q: string, opts: Option
  *  sa construction prend 0,7 à 1,1 s sur 10 000 événements (mesuré le 02/12/2026), qu'on évite ainsi à la première
  *  recherche qui suit. Ne fait rien si l'index de cet agenda existe déjà. */
 export function prechaufferRecherche(d: Donnees): Promise<void> | null {
-  if (indexMemo.has(d.prep)) return null;
+  if (indexMemo.has(d.prep) || indexFournis.has(d.prep)) return null;
   return new Promise(ok => setTimeout(() => { try { indexDe(d); } catch (e) { console.error('index de la recherche :', (e as Error).message); } ok(); }, 50));
 }

@@ -7,9 +7,9 @@
 // Les filtres d'un toucher du profil (Gratuit, Pour les enfants) s'appliquent APRÈS la sélection : la page les applique dans
 // le navigateur (on les retire d'un toucher), le mail avec passeProfil. Les deux voient donc exactement les mêmes sorties,
 // dans le même ordre (filtrer une liste rangée garde son ordre).
-import { type SortieVue, type Sorties, sortiesVar, duJour, weekEnd, ajouter } from './var-sorties';
+import { type SortieVue, type Sorties, sortiesVar, duJour, weekEnd, ajouter, jourSemaine } from './var-sorties';
 import { classer, PLAFOND_TRAJET, type Score } from './var-pertinence';
-import type { ProfilVar } from './var-profil';
+import { momentsDuJour, type ProfilVar } from './var-profil';
 
 export type Rangee = SortieVue & { score: Score };
 /** Horizon de l'agenda (jours) : la page et le mail lisent le même, sinon une sortie longue change de rubrique. */
@@ -40,7 +40,9 @@ export type Selection = {
 /** Toute la sélection de l'agenda pour un profil. `r` : sorties déjà lues (sinon lues ici, depuis le départ du profil). */
 export function selectionVar(p: ProfilVar, r: Sorties = sortiesVar(HORIZON, p.depart)): Selection {
   const jour = r.jour;
-  const range = (l: SortieVue[]) => classer(l, p) as Rangee[];
+  // C6 (passe 3, 14/12/2026) : les moments se lisent pour le jour de la liste (« en soirée » coché pour la semaine ne vaut
+  // plus le samedi) ; les sorties étalées sur plusieurs jours (expos, marchés) n'ont pas de créneau.
+  const range = (l: SortieVue[], j?: string) => classer(l, { ...p, moments: j ? momentsDuJour(p, jourSemaine(j)) : [] }) as Rangee[];
   // Temps de route choisi (P2) : en deçà d'une heure, les sorties plus loin ne sont pas montrées (trajet inconnu gardé),
   // dans la page comme dans le mail ; à une heure (défaut), rien n'est caché, les plus lointaines viennent après.
   const max = (p as { trajetMax?: number }).trajetMax ?? PLAFOND_TRAJET;
@@ -48,10 +50,10 @@ export function selectionVar(p: ProfilVar, r: Sorties = sortiesVar(HORIZON, p.de
   const datees = liste.filter(s => !etalee(s));
   const weekEndDe = (sam: string): WeekEndVar => {
     const dim = ajouter(sam, 1);
-    const samL = sam >= jour ? unique(range(duJour(datees, sam))) : [];
+    const samL = sam >= jour ? unique(range(duJour(datees, sam), sam)) : [];
     const deja = new Set(samL.map(s => s.titre.toLowerCase()));
     // Une sortie du samedi et du dimanche n'apparaît que le samedi, « samedi et dimanche ».
-    const dimL = unique(range(duJour(datees, dim))).filter(s => !deja.has(s.titre.toLowerCase()));
+    const dimL = unique(range(duJour(datees, dim), dim)).filter(s => !deja.has(s.titre.toLowerCase()));
     const deuxJours = new Set(samL.filter(s => s.jours.includes(dim)).map(s => s.id));
     return { sam, dim, samL, dimL, deuxJours, total: samL.length + dimL.length };
   };
@@ -61,7 +63,7 @@ export function selectionVar(p: ProfilVar, r: Sorties = sortiesVar(HORIZON, p.de
   const quelWe = (j: string): '' | 'courant' | 'suivant' => j === we.sam || j === we.dim ? 'courant' : j === suivant.sam || j === suivant.dim ? 'suivant' : '';
   const parJour = Array.from({ length: 16 }, (_, k) => ajouter(jour, k)).map(j => {
     const w = quelWe(j);
-    return { j, we: w, l: w ? [] : unique(range(duJour(datees, j))) };
+    return { j, we: w, l: w ? [] : unique(range(duJour(datees, j), j)) };
   });
   const enCeMoment = unique(range(liste.filter(etalee)));
   return { r, jour, we, suivant, parJour, enCeMoment };

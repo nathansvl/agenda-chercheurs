@@ -84,6 +84,7 @@ export function parSortie(lignes: Iterable<LigneJugement>): Map<string, Jugement
   const m = new Map<string, JugementsSortie>();
   for (const [code, id, v, r] of lignes) {
     const verdict = L[v];
+    if (verdict && code.startsWith('t:')) { const k = code.slice(2); if (!LIBRES.has(k)) LIBRES.set(k, new Map()); LIBRES.get(k)!.set(id, [verdict, r ?? '']); continue; }
     if (!verdict || !NOEUD.has(code)) continue;
     const j = m.get(id) ?? {};
     j[code] = [verdict, r ?? ''];
@@ -95,6 +96,10 @@ export function parSortie(lignes: Iterable<LigneJugement>): Map<string, Jugement
 export function lignesDuMemo(memo: Record<string, { v: string; r: string }>): LigneJugement[] {
   return Object.entries(memo).map(([k, x]) => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1), x.v, x.r, '']; });
 }
+/** Intérêts libres jugés (11/12/2026, src/lib/var-libres.ts, migration 057) : clé normalisée -> (id de sortie ->
+ *  [verdict, raison]). Remplie par l'instantané (lignes « t:clé ») et, pour les textes jugés depuis, par la base. */
+export const LIBRES = new Map<string, Map<string, [Verdict, string]>>();
+export function poserLibre(cle: string, res: Iterable<[string, Verdict, string]>) { LIBRES.set(cle, new Map([...res].map(([id, v, r]) => [id, [v, r]]))); }
 let memoLu: { f: string; m: Map<string, JugementsSortie> } | null = null;
 /** Jugements à appliquer : ceux de l'instantané, sinon (développement, migration non appliquée) le mémo désigné par
  *  VAR_JUGEMENTS_FICHIER. Vide si VAR_JUGEMENTS=off. */

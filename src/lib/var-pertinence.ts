@@ -42,6 +42,7 @@
 // ici ce sont des mots courants qu'une taxonomie et un lexique couvrent. Correspondance simple et lisible.
 import { NOEUD, normaliser, sousDe, domainesDuType, chercherNoeuds } from './var-themes';
 import { codesDuTerme } from './var-lexique';
+import { LIBRES } from './var-jugements';
 
 export const POINTS = { passionTitre: 3, passionTheme: 3, passionTexte: 2, interetFin: 3, interetDomaine: 2, interetGenerique: 1, interetParent: 1, domaineType: 1, enfants: 1, voisin: 1,
   sansEnfants: -2, toutPetit: -1, autreMoment: -1 } as const;
@@ -54,8 +55,10 @@ export const POIDS_PERTINENCE = 20;
 export const TRAJET_INCONNU = 30;
 
 export type Personne = { interets: string[]; passions: string[]; enfants: boolean | null; ages?: string[]; moments?: string[]; trajetMax?: number };
-export type SortiePourScore = { titre: string; resume?: string; type?: string; themes: string[]; public?: string; ages?: [number | null, number | null] | null; trajet: number | null;
-  heure?: string; prix?: string; gratuit?: boolean | null; moment?: string; jug?: Record<string, [string, string]> };
+export type SortiePourScore = { id?: string; titre: string; resume?: string; type?: string; themes: string[]; public?: string; ages?: [number | null, number | null] | null; trajet: number | null;
+  heure?: string; prix?: string; gratuit?: boolean | null; moment?: string; jug?: Record<string, [string, string]>;
+  /** Heure de fin « HH:MM » quand la source la donne (C6, 14/12/2026) ; sortie marquée pour les familles (C3). */
+  h1?: string; enfants?: boolean };
 export type Classe = 'pour' | 'voisin' | '';
 /** p : points ; cle : clé de tri ; pourquoi : raisons dites ; classe : « pour vous », voisin ou rien ; bas : rang du bas
  *  (écarté à l'accueil) ; parCle : pour chaque filtre du panneau (« i:code », « t:passion »), P ou V (P7 du Var). */
@@ -100,14 +103,30 @@ const nomDe = (code: string) => (NOEUD.get(code)?.nom ?? code).toLowerCase();
 
 /** Heure de début en heures (« 20 h 30 » -> 20), NaN si inconnue. */
 const heureDe = (h?: string) => Number(/^(\d{1,2})/.exec(h ?? '')?.[1] ?? NaN);
+/** Fin en heures (« 23:30 » -> 23,5), NaN si inconnue. */
+const finDe = (h1?: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(h1 ?? ''); return m ? Number(m[1]) + Number(m[2]) / 60 : NaN; };
+/** Sortie pour les enfants ou les familles (public « enfants », ou marquée « avec les enfants » par sa source). */
+export const pourEnfants = (s: SortiePourScore) => s.public === 'enfants' || s.enfants === true;
 /** Rang du bas (10/12/2026, P2 de la passe 2 à l'aveugle) : ce que la personne a écarté à l'accueil descend sous tout le
- *  reste, sans être caché. « Pas d'enfants » : les sorties pour les enfants ; « en journée » seulement : ce qui commence à
- *  18 h ou après (ou dit « en soirée » quand l'heure manque). */
-export function auRangDuBas(s: SortiePourScore, q: Personne): boolean {
-  if (q.enfants === false && s.public === 'enfants') return true;
-  if (q.moments?.length === 1 && q.moments[0] === 'journee') {
-    const h = heureDe(s.heure);
-    if (Number.isFinite(h) ? h >= 18 : s.moment === 'soir') return true;
+ *  reste, sans être caché.
+ *  - « Pas d'enfants » : les sorties pour les enfants, et (C3 de la passe 3, 14/12/2026) celles pour les familles qui ne
+ *    touchent aucun intérêt (« Journée d'animations à La Crau, maquillage et jeux » passait en tête du samedi).
+ *  - Enfants d'un âge donné (C3) : une sortie pour enfants dont les âges ne recoupent pas les leurs (« dès 6 ans » pour un
+ *    parent d'une enfant de 3 ans).
+ *  - « En journée » seulement : ce qui commence à 18 h ou après, et (C6) ce qui commence l'après-midi et finit à 20 h ou
+ *    plus tard (YA DEGUN, 17 h à 23 h 30, était 6e) ; un marché de 10 h à 20 h reste, on peut y aller à 14 h.
+ *  - « En soirée » seulement (C6) : ce qui commence avant 17 h et finit avant 19 h (marché du lundi à 8 h).
+ *  Les moments reçus sont ceux du jour de la sortie (src/lib/var-selection.ts : semaine ou week-end). */
+export function auRangDuBas(s: SortiePourScore, q: Personne, pour = false): boolean {
+  if (q.enfants === false && (s.public === 'enfants' || (s.enfants === true && !pour))) return true;
+  if (q.enfants === true && q.ages?.length && pourEnfants(s) && s.ages && !agesRecoupent(q.ages, s.ages)) return true;
+  const seul = q.moments?.length === 1 ? q.moments[0] : '';
+  const h = heureDe(s.heure), f = finDe(s.h1);
+  if (seul === 'journee') {
+    if (Number.isFinite(h) ? h >= 18 || (h >= 16 && f >= 20) : s.moment === 'soir') return true;
+  }
+  if (seul === 'soir') {
+    if (Number.isFinite(h) ? h < 17 && (!Number.isFinite(f) || f < 19) : s.moment === 'journee') return true;
   }
   return false;
 }
@@ -126,7 +145,9 @@ export function scoreSortie(s: SortiePourScore, q: Personne): Score {
     const cle = 't:' + passion.toLowerCase();
     const r = motif(passion);
     const codes = themesDePassion(passion);
-    const juges = s.jug ? codes.map(c => s.jug![c]?.[0]).filter(Boolean) : [];
+    // Intérêt libre jugé par Opus (11/12/2026, src/lib/var-libres.ts) : son verdict passe avant les mots.
+    const libre = codes.length ? undefined : LIBRES.get(normaliser(passion).slice(0, 60).trim());
+    const juges = libre ? [libre.get(s.id ?? '')?.[0] ?? 'H'] : s.jug ? codes.map(c => s.jug![c]?.[0]).filter(Boolean) : [];
     let pts = 0, v: 'P' | 'V' | '' = '';
     if (r && r.test(titre)) { pts = POINTS.passionTitre; v = 'P'; }
     else if (juges.length) {
@@ -173,7 +194,7 @@ export function scoreSortie(s: SortiePourScore, q: Personne): Score {
     else if (n.niveau === 1 && !s.themes.length && domainesDuType(s.type).includes(i)) { p += POINTS.domaineType; voisin = true; marquer(cle, 'V'); }
   }
   if (q.enfants && s.public === 'enfants' && agesRecoupent(q.ages, s.ages)) { p += POINTS.enfants; pourquoi.push('avec vos enfants'); pour = true; }
-  if (q.enfants === false && s.public === 'enfants') p += POINTS.sansEnfants;
+  if (q.enfants === false && pourEnfants(s)) p += POINTS.sansEnfants;
   // Libre seulement le soir (ou seulement en journée) : une sortie à l'autre moment descend d'un point (rapport V4).
   if (q.moments?.length === 1 && s.moment && s.moment !== q.moments[0]) p += POINTS.autreMoment;
   if (q.enfants && q.ages?.includes('0-3')) {
@@ -185,7 +206,7 @@ export function scoreSortie(s: SortiePourScore, q: Personne): Score {
   }
   const vus = new Set<string>();
   const raisons = pourquoi.filter(x => !vus.has(x) && !!vus.add(x));
-  const bas = auRangDuBas(s, q);
+  const bas = auRangDuBas(s, q, pour);
   return { p, cle: POIDS_PERTINENCE * p - (s.trajet ?? TRAJET_INCONNU), pourquoi: raisons,
     classe: bas ? '' : pour ? 'pour' : voisin ? 'voisin' : '', bas, parCle };
 }

@@ -20,5 +20,10 @@ const { valeur, erreur = '', proches = [], id = 'depart', aide = 'Une ville, un 
 <style is:global>
   .erreur-var { margin-top: var(--e-2); color: var(--erreur); font-weight: 600; }
   .proches-var { margin-top: var(--e-1, 4px); color: var(--encre); font-weight: 400; }
+  /* C8 (14/12/2026) : croix qui vide le champ du lieu (posée par public/var-choix.js). */
+  .champ-lieu-boite { position: relative; }
+  .champ-var .champ-lieu-boite input[type=text] { padding-right: 52px; }
+  .champ-vider { position: absolute; top: 0; right: 0; width: 48px; height: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: var(--encre); font: 400 1.75rem/1 var(--sans); cursor: pointer; }
+  .champ-vider[hidden] { display: none; }
   .proches-var .lien-var { display: inline; min-height: 44px; padding-block: 10px; font-size: inherit; font-weight: 700; text-align: left; }
 </style>

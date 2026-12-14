@@ -47,6 +47,17 @@ export function trajetDepuis(dep: Depart | string, lat: number | null | undefine
   return { min: tempsEstime(distanceKm(d, { lat, lon }), 'voiture'), estime: true };
 }
 
+/** Trajet d'une sortie sans coordonnées (14/12/2026, C8 de la passe 3 du Var) : depuis Draguignan ou Brignoles, le Bain de
+ *  Noël de Saint-Mandrier s'affichait sans temps de route et passait sous la limite de 45 min (un trajet inconnu n'était
+ *  jamais filtré). On l'estime désormais depuis le centre de sa commune (« environ »). Rien si la commune est inconnue. */
+export function trajetParVille(dep: Depart | string, ville: string | null | undefined): Trajet {
+  const c = ville ? communeDuNom(ville.replace(/\s*\(.*\)\s*$/, '')) : null;
+  if (!c) return null;
+  const d = typeof dep === 'string' ? departDeCommune(communeDe(dep)) : dep;
+  if (c.code === d.code) return { min: 0, estime: true };
+  return { min: tempsEstime(distanceKm(d, c), 'voiture'), estime: true };
+}
+
 /** « La Seyne » pour « La Seyne-sur-Mer » dans une phrase courte : le nom entier reste dans les réglages. */
 export const nomCourt = (nom: string) => nom.replace(/-(sur|les|lès|du|de|en)-.*$/i, '').replace(/-/g, ' ');
 /** « de La Seyne », « du Lavandou », « des Arcs », « d'Hyères » */

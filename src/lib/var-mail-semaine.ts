@@ -6,7 +6,7 @@
 // Envoi le jeudi matin par envoi/var-jeudi.ts (09/12/2026), aux abonnés confirmés (migration 052) ; /var/mail rend le même
 // HTML pour relecture, avec le profil du visiteur.
 import type { ProfilVar } from './var-profil';
-import { interetsDits } from './var-profil';
+import { interetsAvecEmojis } from './var-emojis';
 import { type SortieVue, ajouter, nomJour, dateLongue, dateCourte, h, faitsDit } from './var-sorties';
 import { classer, aDesInterets } from './var-pertinence';
 import { selectionVar, passeProfil, unique, type Rangee } from './var-selection';
@@ -32,17 +32,25 @@ export function contenuSemaine(p: ProfilVar) {
   // Jamais une sortie pour les enfants à qui a dit ne pas en avoir (rapport V1, 09/12/2026).
   const candidats = p.enfants === false ? tout.filter(s => !s.enfants) : tout;
   // Les « pour vous » du week-end, rangés ensemble par la fonction de tri (samedi et dimanche mêlés).
-  const pourVous = trie ? (classer(candidats.filter(s => s.score.pourquoi.length > 0), p) as Rangee[]) : [];
+  // C2 : seulement la classe « pour » (un intérêt touché), jamais un voisin ni le rang du bas : un bingo « voisin » d'un
+  // intérêt passait avant comme coup de cœur, parce qu'il suffisait d'une raison quelconque.
+  const pourVous = trie ? (classer(candidats.filter(s => s.score.classe === 'pour' && !s.score.bas), p) as Rangee[]) : [];
+  // C2 (passe 3, 14/12/2026) : à qui a dit ses goûts, le coup de cœur n'est qu'une sortie qui les touche vraiment (un bingo
+  // était « Notre coup de cœur » de Lucas). Sans aucune, pas de coup de cœur : le mail le dit franchement (peuPourVous).
+  // Sans goûts dits, programme général : la sortie décrite la plus proche, hors rang du bas.
+  const ouvertes = candidats.filter(s => !s.score.bas);
   const phare = pourVous.find(decrite) ?? pourVous[0]
-    ?? candidats.find(s => decrite(s) && s.trajet != null && s.trajet <= 30) ?? candidats.find(decrite) ?? candidats[0] ?? null;
+    ?? (trie ? null : ouvertes.find(s => decrite(s) && s.trajet != null && s.trajet <= 30) ?? ouvertes.find(decrite) ?? ouvertes[0] ?? null);
+  const peuPourVous = trie && !pourVous.length;
   // En semaine : du lundi au vendredi qui suivent le week-end (les jours du profil s'il en a), deux sorties par jour au plus,
   // prises dans les listes des jours de la page, dans leur ordre.
   const semaineJours = [1, 2, 3, 4, 5].map(k => ajouter(dim, k)).filter(j => !p.jours.length || p.jours.includes(new Date(j + 'T12:00:00Z').getUTCDay()));
   // 09/12/2026 : une sortie déjà proposée pour le week-end ne revient pas « en semaine ».
   const dejaWe = new Set(tout.map(s => s.titre.toLowerCase()));
   const listeDu = (j: string) => sel.parJour.find(x => x.j === j)?.l ?? [];
-  const enSemaine = unique(semaineJours.flatMap(j => listeDu(j).filter(passe).filter(s => !dejaWe.has(s.titre.toLowerCase())).slice(0, 2))).slice(0, 5);
-  return { d: p.depart, sam, dim, samL, dimL, tout, phare, pourVous: !!phare && pourVous.includes(phare), semaineJours, enSemaine, trie };
+  // C6 (passe 3) : « En semaine » ne propose rien du rang du bas (un marché du lundi à 8 h à qui ne sort que le soir).
+  const enSemaine = unique(semaineJours.flatMap(j => listeDu(j).filter(passe).filter(s => !s.score.bas && !dejaWe.has(s.titre.toLowerCase())).slice(0, 2))).slice(0, 5);
+  return { d: p.depart, sam, dim, samL, dimL, tout, phare, pourVous: !!phare && pourVous.includes(phare), peuPourVous, semaineJours, enSemaine, trie };
 }
 
 /** Options d'envoi : lien de gestion de l'abonné (pied et « Ne plus recevoir »), ligne en tête (mail de test). */
@@ -55,7 +63,7 @@ export type OptionsMail = { gerer?: string; enTete?: string };
 // à 20 min, gratuit »). Plus d'étiquette de couleur, de picto, de « Pour vous » ni de ligne pratique dans la liste ; la
 // Licence Ouverte est servie par une ligne « Sources » qui nomme chaque producteur cité, avant le pied.
 export function mailSemaine(p: ProfilVar, o: OptionsMail = {}) {
-  const { d, sam, dim, samL, dimL, tout, phare, pourVous, semaineJours, enSemaine, trie } = contenuSemaine(p);
+  const { d, sam, dim, samL, dimL, tout, phare, pourVous, peuPourVous, semaineJours, enSemaine, trie } = contenuSemaine(p);
   const nomDepart = d.genre === 'l' ? `${d.nom} (${d.commune})` : d.nom;
   const jourDe = (s: SortieVue) => s.jours.includes(sam) ? sam : dim;
   const jourSemaineDe = (s: SortieVue) => semaineJours.find(j => s.jours.includes(j)) ?? s.jours[0];
@@ -71,7 +79,9 @@ export function mailSemaine(p: ProfilVar, o: OptionsMail = {}) {
   const jour = (j: string, l: Rangee[]) => {
     // 09/12/2026 : comparaison par identifiant (classer rend des copies : le coup de cœur revenait dans la liste du jour).
     const reste = l.filter(s => s.id !== phare?.id);
-    const u = reste.slice(0, MAX);
+    // C3 et C6 (passe 3) : le mail montre huit sorties par jour au plus, jamais prises dans le rang du bas (le Pitchouns
+    // « dès 6 ans » revenait pour un parent d'une enfant de 3 ans, au 7e rang que la page ne montrait pas d'emblée).
+    const u = reste.filter(s => !s.score.bas).slice(0, MAX);
     if (!u.length) return '';
     const nom = nomJour(j).replace(/^./, x => x.toUpperCase());
     return `${affiche(String(Number(j.slice(8))), nom, `${dateLongue(j).split(' ').pop()}, ${reste.length} ${reste.length > 1 ? 'sorties' : 'sortie'}`)}
@@ -84,7 +94,7 @@ ${reste.length > u.length ? `<tr><td style="padding:16px 0 0;font-size:18px;"><a
   const corps = `${o.enTete ? `
 <tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="m-filet-fort" style="padding:12px 16px;border:2px solid ${C.encre};font-size:16px;line-height:1.5;">${h(o.enTete)}</td></tr></table></td></tr>` : ''}
 <tr><td class="m-ink m-h1" style="padding:32px 0 12px;font-size:48px;line-height:1;font-weight:700;letter-spacing:-.04em;color:${C.encre};">${h(titre)}</td></tr>
-<tr><td class="m-gris" style="padding:0 0 32px;font-size:18px;line-height:1.5;color:${C.doux};">${tout.length} sorties samedi et dimanche autour de ${h(nomDepart)}, ${trie ? `rangées selon ce qui vous plaît (${h(interetsDits(p) || 'avec des enfants')}), puis du plus proche au plus loin` : `du plus proche au plus loin. Pour un programme à votre goût, dites ce qui vous plaît dans <a href="${SITE}/reglages#interets" class="m-ink" style="color:${C.encre};font-weight:700;">vos réglages</a>`}.</td></tr>
+<tr><td class="m-gris" style="padding:0 0 32px;font-size:18px;line-height:1.5;color:${C.doux};">${tout.length} sorties samedi et dimanche autour de ${h(nomDepart)}, ${peuPourVous ? `mais peu de choses pour vos goûts (${h(interetsAvecEmojis(p) || 'avec des enfants')}) ce week-end. Voici le reste du programme` : trie ? `rangées selon ce qui vous plaît (${h(interetsAvecEmojis(p) || 'avec des enfants')}), puis du plus proche au plus loin` : `du plus proche au plus loin. Pour un programme à votre goût, dites ce qui vous plaît dans <a href="${SITE}/reglages#interets" class="m-ink" style="color:${C.encre};font-weight:700;">vos réglages</a>`}.</td></tr>
 ${phare ? `<tr><td class="m-surl" style="padding:24px;background:${C.surligneur};color:${C.encre};">
 <p style="margin:0 0 8px;font-size:16px;font-weight:700;">${pourVous ? 'Votre coup de cœur' : 'Notre coup de cœur'}</p>
 ${titreLien(phare, 28)}${phrase(phare, 'm-ink', 18)}${faits(phare, nomJour(jourDe(phare)), 'm-gris-surl')}</td></tr>` : ''}
@@ -113,7 +123,7 @@ export function mailJeudi(p: ProfilVar, o: OptionsMail = {}) {
   const vus: SortieVue[] = [];
   const ligne = (s: SortieVue, quand: string) => { vus.push(s); return `- ${s.titre}${(s.phrase ?? '').trim() ? `\n  ${(s.phrase ?? '').trim()}` : ''}\n  ${faitsDit(s, { quand, commune: d })}\n  ${s.lien}`; };
   const jourDe = (s: SortieVue) => s.jours.includes(sam) ? sam : dim;
-  const bloc = (j: string, l: Rangee[]) => { const u = l.filter(s => s.id !== phare?.id).slice(0, 8); return u.length ? `\n${dateLongue(j).replace(/^./, x => x.toUpperCase())}\n${u.map(s => ligne(s, '')).join('\n')}\n` : ''; };
+  const bloc = (j: string, l: Rangee[]) => { const u = l.filter(s => s.id !== phare?.id && !s.score.bas).slice(0, 8); return u.length ? `\n${dateLongue(j).replace(/^./, x => x.toUpperCase())}\n${u.map(s => ligne(s, '')).join('\n')}\n` : ''; };
   const texte = [
     o.enTete ?? '',
     `Aux aguets Var : le week-end du ${dateCourte(sam)} autour de ${nomDepart}`,

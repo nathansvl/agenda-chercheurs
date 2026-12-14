@@ -43,6 +43,9 @@ export type Entete = {
    *  jour chez la source, familles, enfants, moment, week-end]. Absent chez les chercheurs (et d'un instantané plus ancien du
    *  Var) : rien ne change pour eux. Le producteur et la date sont ceux que la Licence Ouverte Etalab demande d'afficher. */
   sorties?: LigneSortie[];
+  /** Suggestions de l'accueil du Var (11/12/2026, collecte/var-suggestions.ts, src/lib/var-suggestions.ts) : thèmes des
+   *  mêmes sorties, voisins par le sens, noms réels à l'affiche. Calculées hors ligne à chaque collecte du Var. */
+  suggestions?: import('./var-suggestions').Suggestions;
 };
 // Depuis le 09/12/2026, quatre champs facultatifs en fin de ligne (collecte/var-themes.ts) : thèmes fins, public
 // ('enfants' | 'tout' | 'adultes'), âges [min, max] si la source les donne, origine des thèmes ('r' règles, 's' sens, '').
@@ -131,7 +134,7 @@ export const FICHIER_INSTANTANE = 'instantane/agenda.bin.gz';
 /** 049 (espaces, 08/12/2026) : un instantané par espace. Celui des chercheurs garde son nom ; les autres
  *  s'appellent agenda-<espace>.bin.gz (même nom dans le Blob, collecte/instantane.ts avec ESPACE). */
 export const fichierInstantane = (espace: string) => espace === 'chercheurs' ? FICHIER_INSTANTANE : `instantane/agenda-${espace}.bin.gz`;
-const chemin = (espace: string) => (espace === 'chercheurs' && process.env.INSTANTANE_FICHIER) || path.join(process.cwd(), fichierInstantane(espace));
+export const cheminInstantane = (espace: string) => (espace === 'chercheurs' && process.env.INSTANTANE_FICHIER) || path.join(process.cwd(), fichierInstantane(espace));
 
 const lus = new Map<string, { inst: Instantane | null; raison: string; ms: number }>();
 const derniersEtats = new Map<string, string>();
@@ -143,7 +146,7 @@ export function instantane(espace: string = espaceCourant()): Instantane | null 
   if (!lu) {
     const t0 = performance.now();
     try {
-      const inst = decoder(fs.readFileSync(chemin(espace)));
+      const inst = decoder(fs.readFileSync(cheminInstantane(espace)));
       lu = { inst, raison: '', ms: Math.round(performance.now() - t0) };
     } catch (e) {
       const err = e as NodeJS.ErrnoException;
@@ -166,5 +169,9 @@ function etat(espace: string, inst: Instantane | null, texte: string) {
   }
   return inst;
 }
+/** Même règle que instantane() pour un instantané déjà contrôlé (agenda préparé au build, src/lib/etat-prepare.ts) : coupé
+ *  par INSTANTANE=off ou plus vieux que AGE_MAX_H heures, il ne vaut plus et l'agenda est relu dans Neon. */
+export const instantaneEncoreValable = (genere_le: string) =>
+  process.env.INSTANTANE !== 'off' && (Date.now() - Date.parse(genere_le)) / 3600_000 <= AGE_MAX_H;
 /** Pour l'en-tête de diagnostic : « instantane <date> » ou « neon ». */
 export const sourceAgenda = () => { const i = instantane(); return i ? `instantane ${i.genere_le}` : 'neon'; };
