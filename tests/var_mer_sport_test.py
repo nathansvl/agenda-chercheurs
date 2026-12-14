@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'collecte'))
 import var_collecte as vc  # noqa: E402
-from var_mer_sport import commun, kikourou  # noqa: E402
+from var_mer_sport import commun, kikourou, utrail  # noqa: E402
 
 ICS_KIKOUROU = """BEGIN:VCALENDAR
 VERSION:2.0
@@ -97,6 +97,31 @@ class Kikourou(unittest.TestCase):
             vc.poser_phrase(e)
             self.assertEqual(e['phrase'], '')
             self.assertNotIn('texte_page', e)
+
+
+PAGE_UTRAIL = """<article class="race-card no-photo "><div class="card-body"><div class="card-copy"><div class="card-meta"><p class="card-date"><svg></svg><span>10 janvier 2030</span></p></div><h3><a class="card-main-link" href="/agenda/courses/297-l-ayguadoise/">L&#39;Ayguadoise</a></h3><p class="card-location"><svg><path d="M20"/></svg>Hyères (83)</p><div class="card-distances"><a href="#" aria-label="L&#39;Ayguadoise : parcours et préparation 5 km">5 <small>km</small></a><a href="#" aria-label="L&#39;Ayguadoise : parcours et préparation 10 km">10</a></div><p class="card-excerpt">Texte rédigé par le site.</p></div></div></article>
+<article class="race-card "><div class="card-body"><p class="card-date"><svg></svg><span>12 janvier 2030 (à confirmer)</span></p><h3><a class="card-main-link" href="/agenda/courses/1-x/">Course incertaine</a></h3><p class="card-location"><svg></svg>Toulon (83)</p></div></article>
+<article class="race-card "><div class="card-body"><p class="card-date"><svg></svg><span>23 au 25 avril 2030</span></p><h3><a class="card-main-link" href="/agenda/courses/892-la-western-azureenne/">La Western Azuréenne</a></h3><p class="card-location"><svg></svg>Grimaud (83)</p></div></article>"""
+
+
+class UTrail(unittest.TestCase):
+    def test_dates(self):
+        import datetime as dt
+        self.assertEqual(utrail.dates_de('10 janvier 2030'), (dt.date(2030, 1, 10), dt.date(2030, 1, 10)))
+        self.assertEqual(utrail.dates_de('3 et 4 avril 2030'), (dt.date(2030, 4, 3), dt.date(2030, 4, 4)))
+        self.assertEqual(utrail.dates_de('28 avril au 2 mai 2030'), (dt.date(2030, 4, 28), dt.date(2030, 5, 2)))
+        self.assertEqual(utrail.dates_de('13 Décembre 2030'), (dt.date(2030, 12, 13), dt.date(2030, 12, 13)))
+        self.assertIsNone(utrail.dates_de('12 janvier 2030 (à confirmer)'))
+
+    def test_cartes(self):
+        s = utrail.lire([PAGE_UTRAIL], vc)
+        self.assertEqual([e['titre'] for e in s], ["L'Ayguadoise", 'La Western Azuréenne'])
+        a, w = s
+        self.assertEqual((a['ville'], a['date'], a['resume']), ('Hyères', '2030-01-10', 'Distances : 10 km, 5 km.'))
+        self.assertEqual(a['lien'], 'https://www2.u-trail.com/agenda/courses/297-l-ayguadoise/')
+        self.assertNotIn('rédigé', a['resume'])
+        self.assertEqual((w['date'], w['date_fin']), ('2030-04-23', '2030-04-25'))
+        self.assertEqual(a['type'], 'sport')
 
 
 if __name__ == '__main__':
