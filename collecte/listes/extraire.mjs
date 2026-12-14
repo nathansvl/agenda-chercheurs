@@ -65,7 +65,7 @@ export function decouper(texte, envoi) {
 }
 
 // --- 3. Liens -------------------------------------------------------------------------------------------------------
-const LIEN_INUTILE = /(unsubscribe|d[ée]sabonn|d[ée]sinscri|optout|opt-out|\/sympa\/(info|signoff|subscribe|arc|sigrequest)|\/wws\/|\/mailman\/(listinfo|options)|lists?\.[^/]+\/(cgi-bin|wa\.exe)|groups\.google\.com|facebook\.com|twitter\.com|x\.com\/|linkedin\.com|instagram\.com|youtube\.com\/(channel|user|@)|bsky\.app|mastodon|\.(png|jpe?g|gif|svg)(\?|$)|mailto:|\/preferences|manage.*subscription|view.*(browser|online)|voir.*(navigateur|en ligne)|privacy|confidentialit)/i;
+const LIEN_INUTILE = /(unsubscribe|d[ée]sabonn|d[ée]sinscri|optout|opt-out|\/sympa\/(info|signoff|subscribe|arc|sigrequest)|\/wws\/|\/mailman\/(listinfo|options)|lists?\.[^/]+\/(cgi-bin|wa\.exe)|groups\.google\.com|facebook\.com|twitter\.com|x\.com\/|linkedin\.com|instagram\.com|youtube\.com\/(channel|user|@)|bsky\.app|mastodon|\.(png|jpe?g|gif|svg)(\?|$)|mailto:|\/preferences|manage.*subscription|view.*(browser|online)|voir.*(navigateur|en ligne)|privacy|confidentialit|zoom\.us\/[jw]\/|teams\.microsoft\.com\/l\/meetup|meet\.google\.com\/[a-z]|visio\.[^/]+\.gouv\.fr\/|webex\.com\/(meet|join)|bbb\.[^/]+\/)/i;
 const TRAQUEUR = /(list-manage\.com|mailchi\.mp|sendibt\d*\.com|r\.sp1-brevo|sibforms|mjt\.lu|clicks?\.|click\.|track(ing)?\.|links?\.mail|ct\.sendgrid|email\.mg\.|e\.newsletter|lnk\d*\.|urldefense|safelinks\.protection)/i;
 
 export const lienUtile = (u) => /^https?:\/\//i.test(u) && !LIEN_INUTILE.test(u) && !pageFermee(u);
@@ -314,7 +314,7 @@ export function controler(e, c, texteMsg, { aujourdhui, dansUnAn }) {
   if (fin < aujourdhui) pb.push('passé');
   if (e.date > dansUnAn) pb.push('à plus d\'un an');
   // 14/12/2026 : jamais une page réservée aux abonnés ; sans lien public, l'annonce de la liste suffit (c.annonce).
-  if (pageFermee(e.lien)) e.lien = '';
+  if (e.lien && !lienUtile(e.lien)) e.lien = '';   // page fermée, salle de visio, désabonnement
   if (e.lien && !(liens.has(e.lien) || [...liens].some(u => u.startsWith(e.lien) || e.lien.startsWith(u)))) pb.push('lien absent du message');
   else if (!e.lien && !c.annonce) pb.push('aucun lien');
   if (pb.length) return pb.join(', ');
@@ -344,7 +344,7 @@ export function formater(e, c, liste, { aujourdhui, par }) {
     // l'annonce. Le résumé (une ou deux phrases recopiées, 500 caractères au plus, sans adresse ni numéro) est gardé pour
     // toutes les listes ; le texte entier, lui, n'est gardé (pour le tri, jamais affiché) que pour les listes « libres ».
     intervenants: sansContacts(e.intervenants), resume: sansContacts(e.resume), langue: e.langue || 'fr',
-    themes: (e.themes ?? []).slice(0, 4), disciplines: liste?.disciplines ?? [], lien: pageFermee(e.lien) ? '' : (e.lien || ''),
+    themes: (e.themes ?? []).slice(0, 4), disciplines: liste?.disciplines ?? [], lien: e.lien && lienUtile(e.lien) ? e.lien : '',
     source: 'listes-diffusion', source_url: '', visio: e.visio ?? null, visio_citation: '',
     ...(c.annonce ?? {}),
     texte_source: reserve ? '' : sansContacts(String(e.texte_bloc ?? '')).slice(0, 8000),

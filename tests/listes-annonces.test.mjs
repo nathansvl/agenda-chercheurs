@@ -4,7 +4,7 @@
 //   node tests/listes-annonces.test.mjs
 import fs from 'node:fs';
 import { lireCourriel } from '../collecte/listes/mime.mjs';
-import { nettoyer, decouper, parRegles, controler, formater, annonceDe, pageFermee, sansContacts } from '../collecte/listes/extraire.mjs';
+import { nettoyer, decouper, parRegles, controler, formater, annonceDe, pageFermee, sansContacts, lienUtile } from '../collecte/listes/extraire.mjs';
 import { ressemblance } from '../collecte/listes/public.mjs';
 
 const CONF = JSON.parse(fs.readFileSync(new URL('../collecte/listes.json', import.meta.url), 'utf8')).listes;
@@ -63,6 +63,9 @@ for (const u of ['https://groupes.renater.fr/sympa/info/ases', 'https://listes.s
   ok(pageFermee(u), 'page fermée : ' + u);
 for (const u of ['https://theses.fr/s308599', 'https://groups.google.com/g/sts_sverige/c/b5BbwDhGQCE', 'https://listserv.linguistlist.org/pipermail/linguist/2026-May/123728.html', 'https://www.ehess.fr/fr/soutenance'])
   ok(!pageFermee(u), 'page publique : ' + u);
+for (const u of ['https://visio.numerique.gouv.fr/abc-defg-hij', 'https://univ.zoom.us/j/123456789', 'https://meet.google.com/abc-defg-hij'])
+  ok(!lienUtile(u), 'salle de visio, pas une page : ' + u);
+ok(lienUtile('https://esrea.org/'), 'page publique gardée');
 ok(sansContacts('Écrire à x.y@exemple.org ou au 06 12 34 56 78, +33 1 23 45 67 89.') === 'Écrire à ou au,.' || !/@|\d{2} \d{2}/.test(sansContacts('Écrire à x.y@exemple.org ou au 06 12 34 56 78, +33 1 23 45 67 89.')), 'contacts retirés');
 ok(ressemblance('Soutenance de thèse - Sociohistoire des philosophies environnementales francophones',
   'Des philosophies dans la nature : contribution à une sociohistoire des philosophies environnementales francophones (1992-2026)') >= 0.8, 'theses.fr : même thèse reconnue');
