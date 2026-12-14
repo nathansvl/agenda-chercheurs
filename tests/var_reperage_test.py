@@ -164,6 +164,21 @@ class Tpm(unittest.TestCase):
         self.assertTrue(d['pdf'].startswith('https://metropoletpm.fr/') and d['pdf_date'] and d['sorties'])
 
 
+class ForumsMetiers(unittest.TestCase):
+    """Choix de Nathan du 14/12/2026 : forums des métiers gardés (domaine Professionnel), job datings écartés."""
+
+    def test_regle(self):
+        for t in ["Forum de l'orientation, des métiers et de l'apprentissage", 'Trouve un job 2030', 'JOB IN HYERES',
+                  "Salon de l'Étudiant de Toulon", 'Forum emploi saisonniers Belambra']:
+            self.assertFalse(vc.a_exclure(t), t)
+            self.assertTrue(vc.forum_metiers(t), t)
+        for t in ['Job dating Naval Group', 'Recrutement agents de plage']:
+            self.assertTrue(vc.a_exclure(t), t)
+        self.assertFalse(vc.forum_metiers('Forum des associations'))
+        e = vc.finir({'titre': "Forum de l'orientation et des métiers", 'date': '2030-02-04'}, 'dt')
+        self.assertEqual((e['type'], e['themes_codes']), ('rencontre', ['pro.emploi.forums', 'pro.formation.orientation']))
+
+
 if __name__ == '__main__':
     r = unittest.main(exit=False, verbosity=1).result
     sys.exit(0 if r.wasSuccessful() else 1)

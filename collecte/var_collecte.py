@@ -303,7 +303,7 @@ RX = {
 # Ce qui n'est pas une sortie (démarches, réunions, services) : écarté.
 EXCLURE = re.compile('|'.join([r'enquete publique', r'reunion publique', r'conseil municipal', r'permanence', r'agence mobile',
                                r'collecte (animaliere|de sang|alimentaire|de jouets|de vetements)', r'don (du|de) sang', r'inscriptions?\b',
-                               r'recrutement', r'job ?dating', r'forum (de l.emploi|des metiers|emploi)', r'fermeture', r'travaux',
+                               r'recrutement', r'job ?dating', r'fermeture', r'travaux',
                                r'vaccination', r'plan de mobilite', r'boutique solid', r'^sortie atl$', r'consultation', r'elections?\b',
                                r'distribution de', r'deratisation', r'ramassage']))
 # Fêtes nettes : avant tout le reste (« Loto de Noël du Carqueiranne Var Basket » est un loto, pas un match).
@@ -473,7 +473,23 @@ def moment(h):
     return 'soir' if int(m.group(1)) >= 18 else 'journee'
 
 
+# Forums des métiers, de l'emploi et de l'orientation (choix de Nathan du 14/12/2026) : gardés, rangés dans le domaine
+# Professionnel (pro.emploi.forums, pro.formation.orientation) au lieu d'être écartés comme démarches. Les job datings et
+# les séances de recrutement d'un employeur restent écartés (EXCLURE).
+FORUM = re.compile(r'\bforum (de l.?emploi|des metiers|emploi|metiers|de l.?orientation|de l.?apprentissage|des formations|'
+                   r'des jobs?|jobs?|de l.?alternance|alternance|des saisonniers|saisonniers?)|\bsalon (de l.?etudiant|des formations|'
+                   r'de l.?orientation|de l.?apprentissage|de l.?alternance|de l.?emploi|des metiers)|\bjob in hyeres\b|'
+                   r'\btrouve un job\b|\bsummer jobs? forum\b')
+
+
+def forum_metiers(titre):
+    t = sans_accents(titre)
+    return bool(FORUM.search(t)) and not re.search(r'job ?dating', t)
+
+
 def a_exclure(titre, categories=()):
+    if forum_metiers(titre):
+        return False
     return bool(EXCLURE.search(sans_accents(titre)) or any(EXCLURE.search(sans_accents(c)) for c in categories if c))
 
 
@@ -499,6 +515,12 @@ def finir(e, source, categories=(), description='', public=()):
     if not e.get('reservation_tel') and e.get('reservation') == 'reservation':
         e['reservation_tel'] = tel_de(' '.join(l for l in (description or '').split('\n') if re.search(r'r[ée]serv|inscri|billet', l, re.I)))
     e['themes'] = sorted({c.strip() for c in categories if c and len(c) < 60})[:6]
+    if forum_metiers(e['titre']):
+        e['type'], e['familles'], e['enfants'] = 'rencontre', ['expos'], False
+        codes = ['pro.emploi.forums']
+        if re.search(r'orientation|etudiant|formations?|apprentissage|alternance', sans_accents(e['titre'])):
+            codes.append('pro.formation.orientation')
+        e['themes_codes'] = codes
     return e
 
 
