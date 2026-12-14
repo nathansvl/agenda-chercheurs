@@ -11,9 +11,9 @@ import { langueEvenement } from './nettoyage';
 // Tests à l'aveugle T8 et T9 (01/12/2026) : familles de sujets écrites à la main (études animales, histoire rurale).
 import FAMILLES from '../data/familles-sujets.json';
 import { instantane, aVenir, instantaneEncoreValable, type Instantane } from './instantane';
-import { etatPrepare, indexFournis, type EtatPrepare } from './etat-prepare';
+import { etatPrepare, attendreEtat, indexFournis, type EtatPrepare } from './etat-prepare';
 import { espaceCourant } from './espace';
-import { proximiteEntre, sousChampsProfil, sousChampsEvenement, PALIERS } from './proximite';
+import { proximiteEntre, sousChampsProfil, sousChampsEvenement, amorcerSousChamps, PALIERS } from './proximite';
 import { rapprocheur } from './labo';
 
 /** ou 'juge' : jugement de pertinence mis en commun (036) ; juge et juge_en portent sa raison courte, voisin le dit « voisin ». */
@@ -118,6 +118,15 @@ function presentDans(m: Mots, nom: string) {
 /** nomPresent sur les intervenants d'un événement et, avec avecTexte, aussi sur son titre et son résumé (même réponse que
  *  nomPresent(e.intervenants, nom) || nomPresent(`${e.titre} ${e.resume}`, nom)), les mots gardés par événement. */
 export function personneDans(e: Evenement, nom: string, avecTexte = false) {
+  // 14/12/2026 : préfiltre rangé dans l'agenda préparé au build (prefiltreNoms) ; un événement dont aucun mot n'est proche
+  // du nom de famille ne peut pas citer la personne (même condition que presentDans), sans normaliser ses textes.
+  const rang = prefiltre?.rang.get(e);
+  if (rang !== undefined) {
+    const cherche = chercheDe(nom);
+    if (cherche.length < 2) return false;
+    const c = candidatsNoms(cherche[cherche.length - 1]);
+    if (c.inter[rang] === 0 && !(avecTexte && c.texte[rang] === 1)) return false;
+  }
   let m = motsEvenements.get(e);
   if (!m) {
     // Si la mémoire des mots a été vidée entre les deux lectures, les mots des intervenants ne sont plus dans le vocabulaire.
@@ -125,6 +134,74 @@ export function personneDans(e: Evenement, nom: string, avecTexte = false) {
     motsEvenements.set(e, m);
   }
   return presentDans(m.inter, nom) || (avecTexte && presentDans(m.texte, nom));
+}
+/** Préfiltre des noms (14/12/2026, premier tri d'une instance ; ETAT-DE-L-ART.md, « Premier tri d'un profil ») : au premier
+ *  tri, personneDans normalisait le titre, le résumé et les intervenants des 9 500 événements (2,8 s sur 7,6 du premier
+ *  classement sur un PC chargé). Le build range, pour chaque mot de ces textes (même découpage que motsDe), les événements
+ *  qui le contiennent ; l'instance relève les mots proches d'un nom de famille (procheFamille, comme prochesDe) et ne lit en
+ *  entier que les événements qui en contiennent un. Réponse identique : sans mot proche, presentDans répond déjà non. */
+export type PrefiltreNoms = { vocab: string[]; inter: { debut: Int32Array; post: Int32Array }; texte: { debut: Int32Array; post: Int32Array } };
+let prefiltre: { pf: PrefiltreNoms; rang: WeakMap<Evenement, number>; n: number; parLongueur: Map<number, number[]> | null;
+  memo: Map<string, { inter: Uint8Array; texte: Uint8Array }> } | null = null;
+const textesNoms = (e: Evenement) => [e.intervenants, `${e.titre} ${e.resume}`];
+/** Pour collecte/etat-prepare.ts (build). */
+export function _prefiltreNomsPourEtat(evs: Evenement[]): PrefiltreNoms {
+  const parMot = new Map<string, number>(), vocab: string[] = [];
+  const csr = (k: number) => {
+    const listes: number[][] = [];
+    evs.forEach((e, i) => {
+      for (const w of new Set(normaliser(textesNoms(e)[k]).split(' '))) {
+        let id = parMot.get(w); if (id === undefined) { id = vocab.length; vocab.push(w); parMot.set(w, id); }
+        (listes[id] ??= []).push(i);
+      }
+    });
+    return listes;
+  };
+  const li = csr(0), lt = csr(1);
+  const plat = (l: number[][]) => {
+    const debut = new Int32Array(vocab.length + 1);
+    for (let id = 0; id < vocab.length; id++) debut[id + 1] = debut[id] + (l[id]?.length ?? 0);
+    const post = new Int32Array(debut[vocab.length]);
+    for (let id = 0; id < vocab.length; id++) if (l[id]) post.set(l[id], debut[id]);
+    return { debut, post };
+  };
+  return { vocab, inter: plat(li), texte: plat(lt) };
+}
+function poserPrefiltreNoms(evs: Evenement[], pf: PrefiltreNoms | undefined) {
+  if (!pf) { prefiltre = null; return; }
+  const rang = new WeakMap<Evenement, number>();
+  evs.forEach((e, i) => rang.set(e, i));
+  prefiltre = { pf, rang, n: evs.length, parLongueur: null, memo: new Map() };
+}
+function candidatsNoms(famille: string) {
+  const x = prefiltre!;
+  let c = x.memo.get(famille);
+  if (c) return c;
+  if (!x.parLongueur) {
+    x.parLongueur = new Map();
+    x.pf.vocab.forEach((w, id) => { const l = x.parLongueur!.get(w.length); if (l) l.push(id); else x.parLongueur!.set(w.length, [id]); });
+  }
+  c = { inter: new Uint8Array(x.n), texte: new Uint8Array(x.n) };
+  // procheFamille : égalité stricte jusqu'à 6 lettres, une faute (donc une lettre d'écart de longueur au plus) jusqu'à 8,
+  // deux au-delà. Et une distance d'édition d'au plus k laisse au plus 2k lettres de différence entre les deux mots
+  // (comptées sans ordre) : un mot plus éloigné est écarté sans calculer la distance. Mêmes mots retenus.
+  const k = famille.length > 8 ? 2 : famille.length > 6 ? 1 : 0;
+  const compte = new Int16Array(65536);
+  for (let i = 0; i < famille.length; i++) compte[famille.charCodeAt(i)]++;
+  const ecart = (w: string) => {
+    let n = 0;
+    for (let i = 0; i < w.length; i++) { if (--compte[w.charCodeAt(i)] < 0) n++; }
+    for (let i = 0; i < w.length; i++) compte[w.charCodeAt(i)]++;
+    return n + (famille.length - (w.length - n));   // lettres de w en trop + lettres de famille sans pendant
+  };
+  for (let L = famille.length - k; L <= famille.length + k; L++) for (const id of x.parLongueur.get(L) ?? []) {
+    const w = x.pf.vocab[id];
+    if (k === 0 ? w !== famille : ecart(w) > 2 * k || !procheFamille(w, famille)) continue;
+    for (const [t, cible] of [[x.pf.inter, c.inter], [x.pf.texte, c.texte]] as const) for (let k = t.debut[id]; k < t.debut[id + 1]; k++) cible[t.post[k]] = 1;
+  }
+  if (x.memo.size > 2000) x.memo.clear();
+  x.memo.set(famille, c);
+  return c;
 }
 /** U7 (30/11/2026) : même personne, au sens strict, pour le bouton Suivre : nom de famille identique, et chaque prénom identique
  *  ou réduit à son initiale (« C. Pelluchon »). La tolérance d'une lettre de nomPresent sert au tri, pas à suivre ou ne plus
@@ -269,16 +346,29 @@ export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; 
   // 3 gares les plus proches de chaque bout comptaient : au centre de Paris ce sont des haltes de RER, et la gare de Lyon,
   // à 2 km, était ignorée ; à Saint-Étienne, Châteaucreux n'est que la 4e. Toutes les gares à moins de 20 km comptent
   // désormais, le trajet d'accès (10 min + 2 min par km) départageant naturellement les plus lointaines.
-  const proches = (lat: number, lon: number) => gares.map(g => ({ g, km: distanceKm({ lat, lon }, g) })).filter(x => x.km < 20);
+  // 14/12/2026 (premier tri d'une instance) : chaque appel mesurait la distance aux 1 500 gares (0,9 s pour un profil).
+  // Une gare à plus de 0,2 degré de latitude est à plus de 22 km : écartée sans calcul, mêmes gares retenues, même ordre.
+  const proches = (lat: number, lon: number) => {
+    const r: { g: (typeof gares)[number]; km: number }[] = [];
+    for (const g of gares) { if (Math.abs(g.lat - lat) > 0.2) continue; const km = distanceKm({ lat, lon }, g); if (km < 20) r.push({ g, km }); }
+    return r;
+  };
   const departs = proches(depart.lat, depart.lon);
   if (!departs.length) return null;
   const table = await tableTrains(c, departs);
   for (const d of departs) table.set(d.g.id, Math.min(table.get(d.g.id) ?? Infinity, accesGare(d.km)));
   // P8-18 : la liste des gares accompagne la fonction (ville sans gare : on passe par la plus proche desservie).
+  // Même réponse pour les mêmes coordonnées (beaucoup d'événements partagent celles de leur ville) : gardée en mémoire.
+  const memo = new Map<string, number | undefined>();
   return Object.assign((lat: number, lon: number) => {
+    const cle = `${lat},${lon}`;
+    if (memo.has(cle)) return memo.get(cle);
     let mieux: number | undefined;
     for (const a of proches(lat, lon)) { const t = table.get(a.g.id); if (t != null) { const total = t + accesGare(a.km); if (mieux == null || total < mieux) mieux = total; } }
-    return mieux == null ? undefined : Math.round(mieux / 5) * 5;
+    const r = mieux == null ? undefined : Math.round(mieux / 5) * 5;
+    if (memo.size > 50_000) memo.clear();
+    memo.set(cle, r);
+    return r;
   }, { gares });
 }
 
@@ -1111,9 +1201,11 @@ async function rechargerEvenements(c: pg.PoolClient, jour = aujourdhui(), avecEt
   // Agenda préparé au build (14/12/2026, etat-prepare.ts) : chez les chercheurs, si l'état a été préparé par ce code, pour
   // l'instantané embarqué et pour ce jour. Sinon, préparation à la volée ci-dessous, comme avant.
   if (avecEtat && espaceCourant() === 'chercheurs') {
+    await attendreEtat(jour);
     const et = etatPrepare(jour, champsDe);
     if (et) { await reprendreEtat(c, et, jour); return; }
   }
+  prefiltre = null;
   const inst = instantane();
   const brut = await evenementsAJour(c, inst, jour);
   const avant = s_.cacheEv?.brut ?? new Map<string, Brut>();
@@ -1153,6 +1245,10 @@ async function reprendreEtat(c: pg.PoolClient, et: EtatPrepare, jour: string) {
   s_.cacheEv = { le: Date.now(), jour, source: et.genere_le, prep, brut, jugements, etat: true };
   traductionsCache = { prep, t: et.traductions };
   if (et.index) indexFournis.set(prep, et.index);
+  // 14/12/2026 : fréquences des racines (motsRares) et préfiltre des noms (personneDans), calculés au build.
+  freqCache = et.frequences ? { prep, f: et.frequences } : null;
+  poserPrefiltreNoms(prep.map(x => x.e), et.noms as PrefiltreNoms | undefined);
+  if (Array.isArray(et.sous_champs) && et.sous_champs.length === prep.length) amorcerSousChamps(prep.map(x => x.e), et.sous_champs);
   etatInstance.agendaPret = true;
 }
 /** Pour collecte/etat-prepare.ts (build) : prépare l'agenda d'un jour exactement comme une instance neuve, à partir de
@@ -2102,12 +2198,14 @@ let freqCache: { prep: Donnees['prep']; f: Map<string, number> } | null = null;
 const PAS_INDICES = new Set(['milieu', 'milieux', 'vers', 'versus', 'monde', 'mondes', 'vivant', 'vivants', 'societe', 'societes', 'society']);
 /** Racines des mots porteurs des sujets (et de leurs équivalents) présentes dans moins de 1 % des événements, hors mots
  *  de l'équivalent du pont lui-même. */
+/** Nombre d'événements dont les champs contiennent chaque racine (motsRares ; aussi calculé au build, etat-prepare.ts). */
+export function frequencesRacines(prep: Donnees['prep']) {
+  const f = new Map<string, number>();
+  for (const { champs } of prep) for (const r of champs.tout) f.set(r, (f.get(r) ?? 0) + 1);
+  return f;
+}
 function motsRares(d: Donnees, sujets: Sujet[], equivalent: string) {
-  if (!freqCache || freqCache.prep !== d.prep) {
-    const f = new Map<string, number>();
-    for (const { champs } of d.prep) for (const r of champs.tout) f.set(r, (f.get(r) ?? 0) + 1);
-    freqCache = { prep: d.prep, f };
-  }
+  if (!freqCache || freqCache.prep !== d.prep) freqCache = { prep: d.prep, f: frequencesRacines(d.prep) };
   // Ni les mots de l'équivalent ni leurs cousins (« ecology » pour « écologie politique », « environment » pour « histoire
   // environnementale »), ni les mots qui qualifient sans porter le sujet (« nature », « milieu »).
   const eq = equivalent.split(' ').filter(m => m.length > 3);

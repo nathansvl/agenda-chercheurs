@@ -24,6 +24,7 @@ import { normaliser, aujourdhui, trieBrut, traductionsConnues, type Donnees, typ
 import type { Profil } from './profil';
 import { racinesDe, racineFr, racineLarge } from './racines';
 import { indexFournis } from './etat-prepare';
+import v8 from 'node:v8';
 
 const sansAccents = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '');
 const MOT = /[\p{L}\p{N}]+/gu;
@@ -75,8 +76,14 @@ function indexDe(d: Donnees): Index {
   const deja = indexMemo.get(d.prep);
   if (deja) return deja;
   // Index préparé au build avec l'agenda (src/lib/etat-prepare.ts) : même calcul, fait une fois pour toutes.
-  const fourni = indexFournis.get(d.prep) as Index | undefined;
-  if (fourni) { indexMemo.set(d.prep, fourni); return fourni; }
+  // 14/12/2026 : l'index est rangé sérialisé à part dans l'état (0,3 à 0,5 s de relecture) et n'est relu qu'ici, au premier
+  // besoin ; sans recherche ni raison à compléter, c'est après l'envoi de la page (prechaufferRecherche).
+  const fourni = indexFournis.get(d.prep);
+  if (fourni) {
+    const ix = (fourni instanceof Uint8Array ? v8.deserialize(fourni) : fourni) as Index;
+    indexMemo.set(d.prep, ix); indexFournis.delete(d.prep);
+    return ix;
+  }
   return construireIndex(d);
 }
 /** Pour collecte/etat-prepare.ts (build) : l'index de la recherche d'un agenda préparé. */
@@ -428,6 +435,6 @@ export function suggererRecherche(d: Donnees, p: Profil, q: string, opts: Option
  *  sa construction prend 0,7 à 1,1 s sur 10 000 événements (mesuré le 02/12/2026), qu'on évite ainsi à la première
  *  recherche qui suit. Ne fait rien si l'index de cet agenda existe déjà. */
 export function prechaufferRecherche(d: Donnees): Promise<void> | null {
-  if (indexMemo.has(d.prep) || indexFournis.has(d.prep)) return null;
+  if (indexMemo.has(d.prep)) return null;
   return new Promise(ok => setTimeout(() => { try { indexDe(d); } catch (e) { console.error('index de la recherche :', (e as Error).message); } ok(); }, 50));
 }

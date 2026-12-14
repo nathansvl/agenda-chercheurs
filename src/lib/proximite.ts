@@ -88,12 +88,22 @@ export function sousChampsProfil(disciplines: string): number[] {
 /** Sous-champs d'un événement : ses étiquettes (tirées du contenu), disciplines et mots-clés de la source reconnus tels
  *  quels dans la table. Une rubrique générale (« Sciences humaines ») compte comme les autres. */
 const memoEv = new WeakMap<Evenement, number[]>();
+// 14/12/2026 (premier tri d'une instance, cadrage/lenteur-agenda) : les mêmes étiquettes reviennent sur des milliers
+// d'événements ; chaque texte n'est normalisé et cherché dans la table qu'une fois (2,3 s sur 7,6 du premier classement).
+const memoCle = new Map<string, number[] | null>();
+const cleTable = (x: string) => {
+  let v = memoCle.get(x);
+  if (v === undefined) { if (memoCle.size > 50_000) memoCle.clear(); v = TABLE.get(normaliser(x)) ?? null; memoCle.set(x, v); }
+  return v;
+};
+/** Sous-champs calculés au build (agenda préparé, etat-prepare.ts) : posés tels quels pour ces événements. */
+export function amorcerSousChamps(evs: Evenement[], r: number[][]) { evs.forEach((e, i) => memoEv.set(e, r[i])); }
 export function sousChampsEvenement(e: Evenement): number[] {
   let r = memoEv.get(e);
   if (r) return r;
   const s = new Set<number>();
   for (const x of [...(e.etiquettes ?? []), ...(e.disciplines ?? []), ...(e.themes ?? [])]) {
-    const v = TABLE.get(normaliser(x));
+    const v = cleTable(x);
     if (v) v.forEach(y => s.add(y));
   }
   r = [...s];
