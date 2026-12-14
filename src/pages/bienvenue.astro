@@ -66,7 +66,9 @@ if (Astro.request.method === 'GET' && url.searchParams.has('finir')) return awai
 if (Astro.request.method === 'GET' && !url.searchParams.has('etape') && enBase0 && !enBase0.onboarding_fini) {
   if (enBase0.depart_libelle) return await finir(passes);
   if (enBase0.suivies.length) return Astro.redirect(lienEtape('trajet', passes));
-  if (enBase0.mots.length || enBase0.discipline) return Astro.redirect(lienEtape('personnes', passes));
+  // 15/12/2026 : un domaine sans sujet ne compte plus comme écran fait (l'agenda se remplit par les sujets) : on revient
+  // à l'écran des sujets, où le domaine est proposé comme sujet.
+  if (enBase0.mots.length) return Astro.redirect(lienEtape('personnes', passes));
 }
 // Passe 3 (P3-03) : l'écran 1 a toujours son adresse (?etape=sujets). Les sujets étant désormais enregistrés dès la saisie,
 // un rechargement de « /bienvenue » aurait mené à l'écran 2 par la règle de reprise ci-dessus.
@@ -91,6 +93,11 @@ if (Astro.request.method === 'POST') {
   const departVide = etape === 'trajet' && f.has('depart') && !String(f.get('depart') ?? '').trim() && !enBase0?.depart_libelle;
   const r = departVide ? null : await enregistrerProfil(user.id, f, { fini: false });
   if (!r) { erreur = t('profil.depart_requis'); brouillon = enBase0; }
+  else if (r.ok && etape === 'sujets' && !(await profilDe(user.id))?.mots.length) {
+    // 15/12/2026 : l'écran des sujets n'est pas validé sans au moins un sujet (un inscrit avec son seul domaine avait un
+    // agenda vide). Le domaine est enregistré ; « Passer cet écran » reste le moyen d'avancer sans sujet.
+    erreur = t('onb2.sans_sujet');
+  }
   else if (r.ok) {
     const p = await profilDe(user.id);
     const etapes = etapesDe((await pontsDe(p)).length);
@@ -131,7 +138,9 @@ const principales = etapes;
 // 07/12/2026 : finir l'accueil sans sujet ni domaine laissait un agenda vide sans le dire. « Tout passer », et sur le dernier
 // écran « Terminer » ou « Passer cet écran », montrent d'abord une phrase dans la page (pas une fenêtre) avec deux choix.
 // Sur l'écran des sujets, la saisie en cours compte (champs mis à jour par profil.js) ; ailleurs, ce qui est en base.
-const sansSujet = !(enBase?.mots?.length) && !(enBase?.discipline ?? '').trim();
+// 15/12/2026 : le domaine seul ne suffit plus (inscrits avec « Economic history » ou « Droit » en domaine, aucun sujet,
+// agenda vide) : seuls les sujets comptent. Le domaine est proposé comme sujet sur l'écran des sujets (public/profil.js).
+const sansSujet = !(enBase?.mots?.length);
 const lienSujets = lienEtape('sujets', passes) + '#mots-saisie';
 const rangPrincipal = rang;
 ---
@@ -234,13 +243,13 @@ const rangPrincipal = rang;
         <p class="onb-compteur" aria-live="polite" data-compteur data-n={compteur.n} data-un={compteur.un} data-zero={compteur.zero} data-zero-avec={compteur.zeroAvec} data-n-partout={compteur.nPartout} data-un-partout={compteur.unPartout}></p>
         <p class="etat-auto" role="status" aria-live="polite" data-etat-auto></p>
         <div class="onb-actions envoi-profil">
-          <button class="bouton" type="submit" data-fin-accueil={dernier ? '' : undefined}>{boutonSuite}</button>
+          <button class="bouton" type="submit" data-fin-accueil={dernier ? '' : undefined} data-exige-sujet={etape === 'sujets' ? '' : undefined}>{boutonSuite}</button>
           <a class="onb-passer" href={lienPasser} data-fin-accueil={dernier ? '' : undefined}>{t('onb.passer')}</a>
         </div>
       </form>
     )}
   </div>
-  <div class="onb-garde" data-garde-sujet data-etape={etape} data-sans-sujet={sansSujet ? '1' : '0'} role="alert" hidden>
+  <div class="onb-garde" data-garde-sujet data-etape={etape} data-sans-sujet={sansSujet ? '1' : '0'} data-passer={lienPasser} role="alert" hidden>
     <p>{t('onb2.sans_sujet')}</p>
     <p class="onb-garde-actions"><a class="bouton" href={lienSujets} data-ajouter-sujet>{t('onb2.ajouter_sujet')}</a><button type="button" class="bouton discret" data-passer-quand-meme>{t('onb2.passer_quand_meme')}</button></p>
   </div>
@@ -248,10 +257,12 @@ const rangPrincipal = rang;
     var g = document.querySelector('[data-garde-sujet]'); if (!g) return;
     var cible = null, ok = false;
     var vide = function (id) { var ta = document.getElementById(id); return !ta || !ta.value.trim(); };
-    var sansSujet = function () { return g.getAttribute('data-etape') === 'sujets' ? vide('mots') && vide('discipline') : g.getAttribute('data-sans-sujet') === '1'; };
+    // 15/12/2026 : seuls les sujets comptent (le domaine est proposé comme sujet par profil.js) ; « Continuer » sur l'écran
+    // des sujets est retenu aussi (data-exige-sujet), et « Passer quand même » y passe l'écran au lieu de l'envoyer.
+    var sansSujet = function () { return g.getAttribute('data-etape') === 'sujets' ? vide('mots') : g.getAttribute('data-sans-sujet') === '1'; };
     // Phase de capture : avant profil.js et chargement.js, qui suivent l'envoi du formulaire.
     document.addEventListener('click', function (e) {
-      var el = e.target.closest && e.target.closest('[data-fin-accueil]');
+      var el = e.target.closest && e.target.closest('[data-fin-accueil], [data-exige-sujet]');
       if (!el || ok || !sansSujet()) return;
       e.preventDefault(); e.stopPropagation();
       cible = el;
@@ -259,7 +270,10 @@ const rangPrincipal = rang;
       g.hidden = false;
       g.querySelector('[data-ajouter-sujet]').focus();
     }, true);
-    g.querySelector('[data-passer-quand-meme]').addEventListener('click', function () { ok = true; g.hidden = true; if (cible) cible.click(); });
+    g.querySelector('[data-passer-quand-meme]').addEventListener('click', function () {
+      ok = true; g.hidden = true;
+      if (cible && cible.hasAttribute('data-exige-sujet')) location.href = g.getAttribute('data-passer'); else if (cible) cible.click();
+    });
     g.querySelector('[data-ajouter-sujet]').addEventListener('click', function (e) {
       var s = document.getElementById('mots-saisie');
       if (s && g.getAttribute('data-etape') === 'sujets') { e.preventDefault(); g.hidden = true; s.scrollIntoView({ block: 'center' }); s.focus(); }

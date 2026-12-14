@@ -61,6 +61,10 @@
      plus avant le champ suivant ; texte des boutons ferré sur celui des pastilles (322 px à 1440). */
   .etq-inspi { display: grid; gap: 12px; margin-block: 24px 16px; max-width: 680px; }
   .etq-inspi[hidden] { display: none; }
+  /* 15/12/2026 : domaine repris comme sujet (public/profil.js). Encadré à gauche comme une note, sous les sujets qu'il commente. */
+  .prop-domaines { display: grid; gap: 8px; margin-block: 12px;  max-width: 640px; padding-inline-start: 12px; border-inline-start: 3px solid var(--encre); }
+  .prop-domaines[hidden] { display: none; }
+  .prop-domaines-texte { margin: 0; font-size: .9375rem; text-wrap: pretty; }
   .etq-inspi-titre { margin: 0 0 -2px; font: 700 .875rem/1.2 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--encre); }
   .etq-inspi-groupe { display: grid; gap: 6px; }
   .etq-inspi-src { margin: 0; font-size: .875rem; color: var(--gris); text-wrap: balance; }

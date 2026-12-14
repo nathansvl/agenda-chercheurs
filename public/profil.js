@@ -676,8 +676,56 @@
     }
     function marquer() { form.__modifie = true; if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
     form.__preparer = function () { Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); }); };
-    function changement() { marquer(); majCompteurVide(); planifier(); sauverPlus(true); }
+    function changement() { if (majDomaines) majDomaines(); marquer(); majCompteurVide(); planifier(); sauverPlus(true); }
+    var majDomaines = null;
     form.querySelectorAll('.champ-etiquettes').forEach(function (div) { champs[div.getAttribute('data-champ')] = etiquettes(div, T, changement, function () { return champs; }); });
+    // 15/12/2026 : domaine repris comme sujet. Des inscrits avaient rempli leur domaine (« Economic history », « Droit ») et
+    // aucun sujet : agenda vide, puisqu'il se remplit par les sujets. Tant que la personne n'a saisi aucun sujet elle-même,
+    // chaque domaine précis est ajouté aux sujets (pastille retirable d'un clic) avec une phrase qui dit pourquoi ; un
+    // domaine trop large (src/lib/discipline-large.ts, liste dans T.dom_larges) est seulement proposé, avec une invite à
+    // le préciser. Un domaine retiré des sujets n'y est jamais remis d'office.
+    if (champs.discipline && champs.mots && T.dom_pourquoi) (function () {
+      var D = champs.discipline, M = champs.mots, LARGES = T.dom_larges || [];
+      var large = function (v) { return LARGES.indexOf(norm(v)) >= 0; };
+      var repris = {}, ecartes = {}, occupe = false;
+      var bloc = el('div', 'prop-domaines'); bloc.hidden = true; bloc.setAttribute('data-prop-domaines', '');
+      // Juste sous les pastilles des sujets qu'il commente (placé après le champ, il tombait sous les suggestions, loin des pastilles).
+      var divMots = form.querySelector('.champ-etiquettes[data-champ=mots]');
+      var ulMots = divMots.querySelector('ul.etiquettes');
+      if (ulMots) ulMots.after(bloc); else divMots.after(bloc);
+      var reprendre = function (d) { repris[norm(d)] = d; delete ecartes[norm(d)]; if (!M.ajouterDepuis(d)) delete repris[norm(d)]; };
+      function rendreBloc(ds) {
+        bloc.textContent = '';
+        var cles = M.valeurs().map(norm);
+        if (Object.keys(repris).some(function (k) { return cles.indexOf(k) >= 0; })) bloc.appendChild(el('p', 'prop-domaines-texte', T.dom_pourquoi));
+        var aProposer = ds.filter(function (d) { return cles.indexOf(norm(d)) < 0; });
+        aProposer.forEach(function (d) { if (large(d)) bloc.appendChild(el('p', 'prop-domaines-texte', fmt(T.dom_large, { x: d }))); });
+        if (aProposer.length) {
+          var box = el('div', 'etq-voisins prop-domaines-choix'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', T.dom_reprendre || '');
+          aProposer.forEach(function (d) {
+            var b = el('button', '', '+ ' + d); b.type = 'button'; b.setAttribute('data-domaine', d);
+            b.setAttribute('aria-label', fmt(T.dom_ajouter, { x: d }));
+            b.addEventListener('click', function () { reprendre(d); var s = document.getElementById('mots-saisie'); if (s) s.focus(); });
+            box.appendChild(b);
+          });
+          bloc.appendChild(box);
+        }
+        bloc.hidden = !bloc.childNodes.length;
+      }
+      majDomaines = function () {
+        if (occupe) return;
+        occupe = true;
+        try {
+          var ds = D.valeurs(), cles = M.valeurs().map(norm);
+          Object.keys(repris).forEach(function (k) { if (cles.indexOf(k) < 0) { ecartes[k] = 1; delete repris[k]; } });
+          var propres = M.valeurs().filter(function (v) { return !repris[norm(v)]; });
+          if (propres.length || !ds.length) { bloc.hidden = true; bloc.textContent = ''; return; }
+          ds.forEach(function (d) { var k = norm(d); if (!large(d) && !ecartes[k] && !repris[k] && cles.indexOf(k) < 0) reprendre(d); });
+          rendreBloc(ds);
+        } finally { occupe = false; }
+      };
+      setTimeout(majDomaines, 0);
+    })();
     // Une saisie retrouvée (rechargement, retour arrière) compte comme une modification non enregistrée.
     if (Object.keys(champs).some(function (k) { return champs[k].restaure; })) setTimeout(changement, 0);
     form.addEventListener('change', function (e) { if (!e.target.closest('.etq-saisie')) changement(); });

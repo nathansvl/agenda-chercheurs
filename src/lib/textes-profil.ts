@@ -1,4 +1,5 @@
 // Textes lus par public/profil.js (étiquettes, compteurs, commune retenue), partagés par les réglages et l'accueil pas à pas.
+import { domainesLarges } from './discipline-large';
 type T = (cle: string, vars?: Record<string, string | number>) => string;
 
 export const textesProfil = (t: T, sujets: boolean) => ({
@@ -17,4 +18,6 @@ export const textesProfil = (t: T, sujets: boolean) => ({
   inspi_sens: t('inspi.sens'), inspi_large: t('inspi.large'), inspi_precis: t('inspi.precis'), inspi_pont: t('inspi.pont'), inspi_partage: t('inspi.partage'),
   inspi_vers: t('inspi.vers'), inspi_ajouter: t('inspi.ajouter'),
   auto_en_cours: t('profil.auto_en_cours'), auto_ok: t('profil.auto_ok'), auto_echec: t('profil.auto_echec'), depart_requis: t('profil.depart_requis'), nom_cite: t('compte.nom_cite'),
+  // 15/12/2026 : domaine repris comme sujet quand les sujets sont vides (src/lib/discipline-large.ts, public/profil.js).
+  ...(sujets ? { dom_pourquoi: t('dom.pourquoi'), dom_large: t('dom.large'), dom_reprendre: t('dom.reprendre'), dom_ajouter: t('dom.ajouter'), dom_larges: domainesLarges() } : {}),
 });
