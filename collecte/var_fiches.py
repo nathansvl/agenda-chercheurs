@@ -408,7 +408,9 @@ def depuis_jsonld(page, url=''):
         if h:
             r['heure'] = h
             f = _heure_iso(o.get('endDate'))
-            if f and str(o.get('endDate', ''))[:10] == str(o.get('startDate', ''))[:10]:
+            # 23:59 n'est pas une heure de fin mais « jusqu'au bout de la journée » (Apidae, relevé le 14/12/2026 sur
+            # Destinations Vins de Provence) : la fiche aurait affiché « jusqu'à 23 h 59 ».
+            if f and f != '23:59' and str(o.get('endDate', ''))[:10] == str(o.get('startDate', ''))[:10]:
                 r['fin'] = f
         loc = _premier(o.get('location'))
         if isinstance(loc, dict) and not any('Virtual' in t for t in _types(loc)):

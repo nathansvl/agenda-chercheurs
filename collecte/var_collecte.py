@@ -1,9 +1,11 @@
 """Collecte des sorties grand public autour d'Hyères (espace « var », étape V3 de grand-public/PLAN.md, 08/12/2026).
 
-Usage : python collecte/var_collecte.py sortie.json [--sources dt,pm,tec,rss,mpm,pro] [--cache cache.json]
+Usage : python collecte/var_collecte.py sortie.json [--sources dt,pm,tec,rss,rep,mpm,pro] [--cache cache.json]
         [--cache-fiches fiches.json] [--fiches 0] [--minutes M] [--minutes-pro M] [--hors-zone hors.json]
   --cache-fiches : cache des fiches lues (var_fiches.py, 09/12/2026) ; --fiches 0 : ne lire aucune fiche.
 Source « pro » (09/12/2026) : événements professionnels, collecte/var_pro/ (budget --minutes-pro, 10 par défaut).
+Source « rep » (14/12/2026) : sources du repérage par goûts (RandoDate, Antarès, Amis du Vieux Toulon, Vins de Provence,
+  TPM), collecte/var_reperage/.
 Ensuite : ESPACE=var node collecte/var-importer.mjs sortie.json, puis ESPACE=var npx tsx collecte/var-trajets.ts.
 
 Règles (grand-public/PLAN.md et consignes de l'étape V3) :
@@ -301,7 +303,7 @@ RX = {
 # Ce qui n'est pas une sortie (démarches, réunions, services) : écarté.
 EXCLURE = re.compile('|'.join([r'enquete publique', r'reunion publique', r'conseil municipal', r'permanence', r'agence mobile',
                                r'collecte (animaliere|de sang|alimentaire|de jouets|de vetements)', r'don (du|de) sang', r'inscriptions?\b',
-                               r'recrutement', r'job ?dating', r'forum (de l.emploi|des metiers|emploi)', r'fermeture', r'travaux',
+                               r'recrutement', r'job ?dating', r'fermeture', r'travaux',
                                r'vaccination', r'plan de mobilite', r'boutique solid', r'^sortie atl$', r'consultation', r'elections?\b',
                                r'distribution de', r'deratisation', r'ramassage']))
 # Fêtes nettes : avant tout le reste (« Loto de Noël du Carqueiranne Var Basket » est un loto, pas un match).
@@ -471,7 +473,23 @@ def moment(h):
     return 'soir' if int(m.group(1)) >= 18 else 'journee'
 
 
+# Forums des métiers, de l'emploi et de l'orientation (choix de Nathan du 14/12/2026) : gardés, rangés dans le domaine
+# Professionnel (pro.emploi.forums, pro.formation.orientation) au lieu d'être écartés comme démarches. Les job datings et
+# les séances de recrutement d'un employeur restent écartés (EXCLURE).
+FORUM = re.compile(r'\bforum (de l.?emploi|des metiers|emploi|metiers|de l.?orientation|de l.?apprentissage|des formations|'
+                   r'des jobs?|jobs?|de l.?alternance|alternance|des saisonniers|saisonniers?)|\bsalon (de l.?etudiant|des formations|'
+                   r'de l.?orientation|de l.?apprentissage|de l.?alternance|de l.?emploi|des metiers)|\bjob in hyeres\b|'
+                   r'\btrouve un job\b|\bsummer jobs? forum\b')
+
+
+def forum_metiers(titre):
+    t = sans_accents(titre)
+    return bool(FORUM.search(t)) and not re.search(r'job ?dating', t)
+
+
 def a_exclure(titre, categories=()):
+    if forum_metiers(titre):
+        return False
     return bool(EXCLURE.search(sans_accents(titre)) or any(EXCLURE.search(sans_accents(c)) for c in categories if c))
 
 
@@ -497,6 +515,12 @@ def finir(e, source, categories=(), description='', public=()):
     if not e.get('reservation_tel') and e.get('reservation') == 'reservation':
         e['reservation_tel'] = tel_de(' '.join(l for l in (description or '').split('\n') if re.search(r'r[ée]serv|inscri|billet', l, re.I)))
     e['themes'] = sorted({c.strip() for c in categories if c and len(c) < 60})[:6]
+    if forum_metiers(e['titre']):
+        e['type'], e['familles'], e['enfants'] = 'rencontre', ['expos'], False
+        codes = ['pro.emploi.forums']
+        if re.search(r'orientation|etudiant|formations?|apprentissage|alternance', sans_accents(e['titre'])):
+            codes.append('pro.formation.orientation')
+        e['themes_codes'] = codes
     return e
 
 
@@ -1069,7 +1093,7 @@ def main():
     def opt(nom, defaut=None):
         return a[a.index(nom) + 1] if nom in a else defaut
     global FICHES
-    sources = (opt('--sources', 'dt,pm,tec,rss,mpm,pro') or '').split(',')
+    sources = (opt('--sources', 'dt,pm,tec,rss,rep,mpm,pro') or '').split(',')
     MINUTES = float(opt('--minutes', '0'))
     web = Web(opt('--cache'))
     if opt('--fiches', '') != '0':
@@ -1098,6 +1122,13 @@ def main():
         notes.update(n)
     if 'pm' in sources:
         x, n = provencemed(web)
+        tout += x
+        notes.update(n)
+    if 'rep' in sources:  # sources du repérage par goûts du 14/12/2026 (collecte/var_reperage/__init__.py) ;
+        # après les offices : une sortie de Vins de Provence que l'office publie aussi garde la fiche de l'office (même
+        # identifiant Apidae), qui complète ses champs vides
+        import var_reperage
+        x, n = var_reperage.collecter(web, journal, sys.modules[__name__])
         tout += x
         notes.update(n)
     if 'pro' in sources:  # événements professionnels, un seul point d'entrée (collecte/var_pro/__init__.py)
