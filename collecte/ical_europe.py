@@ -299,13 +299,60 @@ def resume(desc, retirer=''):
     return r if len(r) <= 400 else r[:400].rsplit(' ', 1)[0] + '…'
 
 
+# LOG10 (revue du 14/12/2026) : « Titre - Eric Finster, Inria - Nantes » se coupait au dernier tiret (intervenant « Nantes »).
+# On coupe au premier « - » suivi d'un nom de personne (deux mots ou plus à majuscule, puis une virgule, une parenthèse ou
+# la fin), à défaut au dernier tiret comme avant.
+NOM_ORATEUR = re.compile(r"[A-ZÀ-ÝŁŠŽ][\w'’.-]*(?:\s+(?:(?:de|du|des|van|von|der|den|da|di|del|le|la|el|al|ben)\s+)?[A-ZÀ-ÝŁŠŽ][\w'’.-]*){1,3}\s*(?:,|\(|$)")
+
+
+def couper_orateur(titre):
+    for m in re.finditer(r' - ', titre):
+        droite = titre[m.end():].strip()
+        if NOM_ORATEUR.match(droite):
+            return titre[:m.start()].strip(), droite
+    gauche, droite = titre.rsplit(' - ', 1)
+    return gauche.strip(), droite.strip()
+
+
+# LOG13 (revue du 14/12/2026) : flux en DokuWiki (IRIF) : « **gras** », « {{fichier.pdf|texte}} », « [[adresse|texte]] » restaient
+# dans les titres et les lieux. Les liens de visio du lieu passent dans visio_citation.
+VISIO_URL = re.compile(r'(?i)https?://[^\s|\[\]]*(?:zoom|teams|meet|webex|bbb|visio|jitsi|renater)[^\s|\[\]]*')
+VISIO_LIEN = re.compile(r'(?i)\[\[\s*https?://[^\]|]*(?:zoom|teams|meet|webex|bbb|visio|jitsi|renater)[^\]]*\]\]')
+
+
+def sans_dokuwiki(t):
+    t = re.sub(r'\{\{[^{}]*\}\}', '', t)
+    t = re.sub(r'\[\[([^\]|]*)\|([^\]]*)\]\]', lambda m: m.group(2).strip(), t)
+    t = re.sub(r'\[\[([^\]]*)\]\]', lambda m: m.group(1).strip(), t)
+    t = t.replace('**', '')
+    t = re.sub(r'\(\s*\)', '', t)
+    return re.sub(r'\s+', ' ', t).strip(' ,;')
+
+
+# LOG13 : le complément d'adresse n'est ajouté qu'à une salle ; un lieu qui nomme un autre établissement ou une ville
+# (« ENS Lyon », « Inria Saclay ») est gardé tel quel.
+AUTRE_LIEU = re.compile(r'(?i)\b(?:ENS|Inria|CNRS|Universit\w*|Univ\.?|IHP|IHES|LIX|LSV|LIP|LaBRI|Coll[eè]ge|Campus|Institut|Ecole|École|Lyon|Paris|Saclay|Marseille|Grenoble|Bordeaux|Toulouse|Lille|Nantes|Rennes|Strasbourg|Nancy|Montpellier|Orsay|Cachan)\b')
+
+
+def autre_lieu(lieu, complement):
+    m = AUTRE_LIEU.search(lieu)
+    return bool(m) and m.group(0).lower() not in complement.lower()
+
+
 def convertir(f, e, aujourdhui):
     titre = re.sub(r'\s+', ' ', nettoyer(e.get('titre', '')) if '<' in e.get('titre', '') else e.get('titre', '')).strip()
     # 14/12/2026 (tests C1, D2, IRIF) : « titre_orateur »: « tiret » : la source écrit « Titre de l'exposé - Orateur, Affiliation »
     # (iCal des séminaires de l'IRIF) ; l'orateur passe dans les intervenants, et un titre encore inconnu (« TBD ») prend le
     # nom du séminaire.
+    dokuwiki = bool(f.get('dokuwiki')) or 'irif.fr' in (f.get('url') or '')
+    visio_lieu = ''
+    if dokuwiki:
+        titre = sans_dokuwiki(titre)
+        m = VISIO_URL.search(e.get('lieu') or '')
+        if m: visio_lieu = m.group(0)
+        e = dict(e, lieu=sans_dokuwiki(VISIO_URL.sub('', VISIO_LIEN.sub('', e.get('lieu') or ''))))
     if f.get('titre_orateur') == 'tiret' and ' - ' in titre and not e.get('intervenants'):
-        titre, orateur = (x.strip() for x in titre.rsplit(' - ', 1))
+        titre, orateur = couper_orateur(titre)
         e = dict(e, intervenants=orateur)
         if agendas_france.TITRE_VIDE.search(titre) or re.fullmatch(r'(?i)tbd|tba|tbc', titre):
             titre = f"{f.get('seminaire') or f.get('nom', '')} : {orateur}"
@@ -325,7 +372,8 @@ def convertir(f, e, aujourdhui):
     # 14/12/2026 (tests C1, D2, Y7) : « lieu_complement » : établissement et adresse de la source, ajoutés à une salle nommée
     # sans adresse (« Salle 3052 » à l'IRIF, « Amphithéâtre Mireille-Delmas-Marty » au Collège de France) ; un lieu en ligne,
     # vide ou qui porte déjà un code postal est gardé tel quel.
-    if f.get('lieu_complement') and lieu and not re.search(r'\b\d{5}\b', lieu) and not ENLIGNE.search(lieu):
+    if f.get('lieu_complement') and lieu and not re.search(r'\b\d{5}\b', lieu) and not ENLIGNE.search(lieu) \
+            and not autre_lieu(lieu, f['lieu_complement']):
         lieu = f'{lieu}, {f["lieu_complement"]}'
     en_ligne = bool(ENLIGNE.search(lieu)) and not re.search(r'(?i)hybrid', lieu + ' ' + titre) or e.get('experience') == 'virtual'
     if e.get('en_ligne') is not None: en_ligne = bool(e['en_ligne'])   # le lecteur le sait (champ « online » de la source)
@@ -358,6 +406,8 @@ def convertir(f, e, aujourdhui):
     if f.get('droits') == 'reserves': r['resume'] = ''; r['texte_source'] = ''   # mentions légales : droits réservés, faits et lien seulement
     if date_fin: r['date_fin'] = date_fin
     if limite: r['date_limite'] = limite
+    if visio_lieu:
+        r['visio'] = True; r['visio_citation'] = visio_lieu
     if e.get('experience') == 'hybrid' or re.search(r'(?i)hybrid', lieu):
         r['visio'] = True; r['visio_citation'] = lieu or 'hybrid'
     elif en_ligne:

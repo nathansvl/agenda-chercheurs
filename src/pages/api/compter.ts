@@ -3,7 +3,8 @@
 // Les sujets pas encore enregistrés sont cherchés tels qu'écrits ; leurs traductions viennent à l'enregistrement.
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
-import { lireProfil, profilVide, TEMPS, TYPES, lignes, exceptionPour } from '../../lib/profil';
+import { lireProfil, profilVide, TEMPS, TYPES, lignes, exceptionPour, avecDepartLabo } from '../../lib/profil';
+import { labosDe } from '../../lib/labo';
 import { disciplinesDe, pontsProposes } from '../../lib/ponts';
 import { suggerer } from '../../lib/suggestions';
 import { chargerDonnees, compterDetail, listeAffichee, compterNoms, construireSujet, voisins, normaliser, domainesDe, chargerEmpreintesSujets, nombreInteret, nombrePourToi } from '../../lib/tri';
@@ -38,6 +39,16 @@ export const POST: APIRoute = async ({ locals, request }) => {
     if (Number.isFinite(b.lat) && Number.isFinite(b.lon) && Math.abs(b.lat) <= 90 && Math.abs(b.lon) <= 180) {
       p.depart_lat = Math.round(b.lat * 100) / 100; p.depart_lon = Math.round(b.lon * 100) / 100;
     }
+    // LOG02 (revue du 14/12/2026) : les domaines et laboratoires saisis sur le même écran comptent comme une fois enregistrés.
+    // La discipline servait aux domaines (b.disciplines) mais le tri lisait l'ancienne (p.discipline, vide à l'accueil) pour
+    // la proximité, les jugements et la règle du domaine seul, et les labos n'étaient pas envoyés : « 4 à venir » à l'accueil,
+    // autre chose dans l'agenda. Même construction que l'enregistrement (fusionner : disciplines jointes par « ; »).
+    if (Array.isArray(b.disciplines)) p.discipline = [...new Set(disciplinesDe(b.disciplines.slice(0, 6).map(String).join('\n')))].join(' ; ').slice(0, 300);
+    if (Array.isArray(b.labos)) {
+      const departLabo = (enBase as any)?.depart_origine === 'labo';
+      p.labos = labosDe(b.labos.slice(0, 12).map((x: unknown) => { try { return typeof x === 'string' ? JSON.parse(x) : x; } catch { return null; } }));
+      if (departLabo) Object.assign(p, avecDepartLabo({ ...p, depart_libelle: '', depart_lat: null, depart_lon: null, depart_origine: undefined } as any));
+    }
     const sujetsDemandes = avecSujets ? sujetsDemandes0 : p.mots;
     const nomsDemandes = avecNoms ? nomsDemandes0 : p.suivies;
     p.suivies = nomsDemandes;
@@ -56,7 +67,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     // Le domaine compte comme dans l'agenda (sujet léger), pour que le compteur annonce ce que la liste montrera.
     // R16 (30/11/2026) : même construction que l'agenda (domainesDe), et les domaines entrent aussi dans le compte de
     // chaque sujet et de ses voisins, sinon un sujet trouvé en partie plus le domaine était annoncé à 0.
-    const domaines = domainesDe(Array.isArray(b.disciplines) ? b.disciplines.map(String).slice(0, 6) : disciplinesDe(p.discipline), sujetsDemandes);
+    const domaines = domainesDe(disciplinesDe(p.discipline), sujetsDemandes);
     // Tri par le sens : mêmes empreintes que l'agenda (un sujet tout neuf n'en a pas encore : règles seules).
     await chargerEmpreintesSujets(c, [...sujets, ...domaines]);
     // R20 (30/11/2026) : le classement de la liste sert aussi à « pour toi » (A7), au lieu d'un troisième classement.
@@ -72,12 +83,12 @@ export const POST: APIRoute = async ({ locals, request }) => {
     let suggestions: ReturnType<typeof suggerer> = [];
     if (b.inspirer === true && locals.espace !== 'var' && (sujets.length || domaines.length)) {
       const dernier = typeof b.dernier === 'string' ? b.dernier.slice(0, 200) : '';
-      const ponts = sujetsDemandes.length ? await pontsProposes(c, user.id, sujetsDemandes, Array.isArray(b.disciplines) ? b.disciplines.map(String).join(' ; ') : p.discipline) : [];
+      const ponts = sujetsDemandes.length ? await pontsProposes(c, user.id, sujetsDemandes, p.discipline) : [];
       if (avecPartages === null) avecPartages = !!(await c.query(`select to_regprocedure('app.sujets_suivis_avec(text[])') f`)).rows[0].f;
       const partages = avecPartages && sujetsDemandes.length ? (await c.query('select avec, mot from app.sujets_suivis_avec($1)', [sujetsDemandes])).rows : [];
       suggestions = suggerer(d, {
         sujets, domaines, langue: locals.langue,
-        disciplines: Array.isArray(b.disciplines) ? b.disciplines.map(String).join(' ; ') : p.discipline,
+        disciplines: p.discipline,
         refuses: Array.isArray(b.refuses) ? b.refuses.map(String).slice(0, 40) : [],
         dernier, ponts, partages,
       });

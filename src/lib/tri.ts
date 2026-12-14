@@ -34,7 +34,10 @@ export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: numb
   /** Choix du classement par Opus (A1, src/lib/classement.ts) : rang dans sa bande et ligne « pourquoi pour toi ». */
   choix?: { rang: number; pourquoi: string };
   /** P7-01 : vu par le classement sans être retenu ; gardé dans la bande « À côté » (« Autres événements de tes sujets »). */
-  nonRetenu?: boolean };
+  nonRetenu?: boolean;
+  /** LOG01 (revue du 14/12/2026) : événement de son laboratoire, sans aucun de ses sujets, au-delà des 10 prochains montrés
+   *  dans « De ton laboratoire » : hors de la liste, donc hors de tous les compteurs (marquerLaboHorsListe). */
+  horsListe?: boolean };
 
 export const normaliser = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 /** normaliser() gardé en mémoire, pour les textes courts relus à chaque événement (équivalents des ponts). */
@@ -242,7 +245,7 @@ export const jourPlus = (iso: string, n: number) => { const d = new Date(iso + '
 export const estEcheance = (e: Evenement) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
 /** Ce que la LISTE montre : tout sauf la zone « loin », plus les interventions des personnes suivies où qu'elles soient
  *  (hors échéances). Seule définition, reprise par la page Agenda, les pastilles et les compteurs (F02). */
-export const dansLaListe = (e: Trie) => !appelMasque(e) && (e.zone !== 'loin' || loinAuCoeur(e));
+export const dansLaListe = (e: Trie) => !appelMasque(e) && !e.horsListe && (e.zone !== 'loin' || loinAuCoeur(e));
 /** P9-07 (passe 9, 03/12/2026) : un lointain montré d'office, dans la section « À plus de N h », sans rien cocher : au cœur
  *  des sujets (A2 ou choix d'Opus) ou intervention d'une personne suivie, jamais un appel (il n'était montré nulle part mais
  *  compté dans la liste : « 5 événements » annoncés pour 1 montré, P10). Seule définition, reprise par la liste, la section et
@@ -283,6 +286,19 @@ export function horsDAtteinte(e: Trie, ajd: string, maintenantMin: number) {
   const d = enMinutes(e.heure_debut);
   return d != null && maintenantMin + (e.minutes ?? 0) > d + 60;
 }
+/** P9-04 : événement de son laboratoire qui ne touche aucun de ses sujets (rubrique « De ton laboratoire »). */
+export const parLabo = (e: Trie) => e.raisons.some(r => r.genre === 'labo') && !e.raisons.some(r => r.genre === 'personne' || r.genre === 'pont' || (r.genre === 'mot' && !r.domaine));
+export const LABO_MAX = 10;
+const minutesParis = () => { const [h, m] = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':').map(Number); return h * 60 + m; };
+/** LOG01 (revue du 14/12/2026) : « De ton laboratoire » ne montrait que les 10 prochains, mais dansLaListe, les pastilles,
+ *  « N pour toi » et les compteurs de l'accueil comptaient tous les autres (36 comptés pour 10 montrés). Seule règle, posée à la
+ *  sortie du tri : au-delà des LABO_MAX prochains dans le trajet (ceux qu'on peut encore atteindre aujourd'hui), un événement
+ *  de laboratoire sans sujet est marqué horsListe, et dansLaListe l'écarte. Les objets marqués sont des copies. */
+export function marquerLaboHorsListe<T extends Trie>(liste: T[], ajd = aujourdhui(), maintenantMin = minutesParis()): T[] {
+  const garde = new Set(liste.filter(e => parLabo(e) && e.zone !== 'loin' && !appelMasque(e) && !horsDAtteinte(e, ajd, maintenantMin))
+    .sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, LABO_MAX).map(e => e.id));
+  return liste.map(e => parLabo(e) && e.zone !== 'loin' && !garde.has(e.id) ? { ...e, horsListe: true } : e.horsListe ? { ...e, horsListe: false } : e);
+}
 export type OrdreListe = 'date' | 'interet';
 export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
   // Tri A2 et classement par Opus (02/12/2026) : deux bandes visibles, « Au cœur de tes sujets » puis « À côté de tes
@@ -298,9 +314,10 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // P9-04 (passe 9, 03/12/2026) : les dix testeurs ont déclaré leur laboratoire et ne le retrouvaient pas (LARHRA : 36
   // événements à venir rattachés, 3 visibles, hors sujet). Un événement de son laboratoire qui ne touche aucun de ses sujets a
   // sa rubrique, « De ton laboratoire », les 10 prochains, dans le trajet ; il ne se mêle pas aux bandes des sujets.
-  const parLabo = (e: Trie) => e.raisons.some(r => r.genre === 'labo') && !e.raisons.some(r => r.genre === 'personne' || r.genre === 'pont' || (r.genre === 'mot' && !r.domaine));
-  const labo = base2.filter(e => parLabo(e) && e.zone !== 'loin').sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, 10);
-  const base1 = base2.filter(e => !parLabo(e));
+  // LOG01 : le plafond de 10 est posé une seule fois, à la sortie du tri (marquerLaboHorsListe) ; un lointain de son
+  // laboratoire retenu « au cœur » (choix d'Opus) n'est plus filtré : il va dans « Loin mais au cœur » comme les autres.
+  const labo = base2.filter(e => parLabo(e) && e.zone !== 'loin' && !e.horsListe).sort((a, b) => a.prochaine.localeCompare(b.prochaine)).slice(0, LABO_MAX);
+  const base1 = base2.filter(e => !(parLabo(e) && e.zone !== 'loin') && !e.horsListe);
   // P7-02 : un choix au-delà du trajet n'ouvre jamais une bande (il est dans « Loin mais au cœur », voir coeur).
   const enTete = (e: Trie) => ordre === 'interet' && !!e.choix && e.zone !== 'loin' && !appelMasque(e);
   const choixCoeur = base1.filter(e => enTete(e) && !e.voisin).sort(parRang);
@@ -2033,7 +2050,7 @@ if (process.env.A2_REGLAGE) Object.assign(A2, JSON.parse(process.env.A2_REGLAGE)
 export const DOMAINE_SEUL_MAX = 30;
 export const triA2Actif = () => process.env.TRI_A2 !== 'off';
 export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: OptionsA2 = {}, generalConnu?: Map<string, boolean>, nombresConnus?: Map<string, number>): Trie[] {
-  return triA2Actif() ? classerA2(d, p, sujets0, opts, generalConnu, nombresConnus) : classerAncien(d, p, sujets0, opts, generalConnu, nombresConnus);
+  return marquerLaboHorsListe(triA2Actif() ? classerA2(d, p, sujets0, opts, generalConnu, nombresConnus) : classerAncien(d, p, sujets0, opts, generalConnu, nombresConnus));
 }
 
 type IndiceA2 = { v: number; ou: NonNullable<Raison['ou']>; terme: string; proche?: boolean; jg?: Jugement };
@@ -2410,11 +2427,12 @@ export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts
   // laboratoire est à l'UCA. Une ligne du classement qui parle de son laboratoire ou de son établissement n'est gardée que si
   // l'événement est vraiment rattaché à l'une de ses structures ; sinon ce membre de phrase est retiré.
   const rap = rapprocheur((p as any).labos);
-  return res.map(e => {
+  // LOG01 : le classement par Opus peut ajouter ou retirer des événements de laboratoire : plafond reposé sur la liste finale.
+  return marquerLaboHorsListe(res.map(e => {
     if (!e.choix?.pourquoi || !MON_ETAB.test(e.choix.pourquoi) || (rap && rap(e))) return e;
     const x = sansMonEtab(e.choix.pourquoi);
     return { ...e, choix: { ...e.choix, pourquoi: x } };
-  });
+  }));
 }
 const MON_ETAB = /\b(?:ton|ta|tes)\s+(?:propre\s+)?(?:établissement|laboratoire|labo|université|équipe|unité|institution)s?\b/iu;
 /** Retire le membre de phrase qui prête à l'événement un lien avec la structure de la personne. */

@@ -42,7 +42,8 @@
     if (enCours || !enAttente().length) return enCours;
     var u = new URL(location.href); u.hash = '';
     dire(S && S.dataset.chargement);
-    enCours = fetch(u.toString(), { credentials: 'same-origin', headers: { Accept: 'text/html' } })
+    // LOG07 (revue du 14/12/2026) : marquée, cette requête n'est comptée ni comme une page ni comme un encart vu.
+    enCours = fetch(u.toString(), { credentials: 'same-origin', headers: { Accept: 'text/html', 'X-Suite-Agenda': '1' } })
       .then(function (r) { if (!r.ok || r.redirected) throw new Error('page ' + r.status); return r.text(); })
       .then(function (html) {
         var n = remplacer(new DOMParser().parseFromString(html, 'text/html'));

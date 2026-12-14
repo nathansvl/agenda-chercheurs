@@ -10,7 +10,8 @@ Usage : python collecte/sciencesconf.py sortie.json [--deja ids.txt] [--cache fi
 import json, re, sys, time, html
 from poli import Poli, TropDeRequetes, PAYS, MOIS, nettoyer, dans_un_an
 import agendas_france
-PAS_UNE_VILLE = re.compile(r'(?i)^(salle|room|amphi|amphith[ée][aâ]tre|auditorium|b[aâ]timent|b[aâ]t\.?|building|campus|site|espace|maison|universit[ée]|university|laboratoire|lab|institut|centre|center|h[oô]tel|\d)')
+# LOG12 (revue du 14/12/2026) : même limite de mot que collecte/geocoder-fr.mjs (« Maisons-Alfort », « Labège » sont des communes).
+PAS_UNE_VILLE = re.compile(r'(?i)^(?:(?:salle|room|amphi|amphith[ée][aâ]tre|auditorium|b[aâ]timent|b[aâ]t|building|campus|site|espace|maison|universit[ée]|university|laboratoire|lab|institut|centre|center|h[oô]tel)(?![^\W\d_]|-)|\d)')
 
 LISTE = 'https://portal.sciencesconf.org/browse/list'
 FICHE = 'https://portal.sciencesconf.org/browse/conference/?confid='

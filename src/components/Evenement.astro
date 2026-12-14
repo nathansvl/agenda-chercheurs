@@ -73,9 +73,12 @@ const titreCal = appel && e.date_limite ? t('fiche.cal_limite', { titre: e.titre
 // Tests à l'aveugle du 01/12/2026 (T1) : un séminaire en plusieurs séances s'ajoutait comme un bloc d'une journée
 // entière du 26/11 au 16/04. Google et Outlook reçoivent la prochaine séance (avec ses heures), le fichier .ics toutes les
 // séances à venir, chacune à son jour ; le menu le dit.
-const seancesCal = !appel && futures.length > 1;
-const debutCal = appel && e.date_limite ? e.date_limite : seancesCal ? futures[0] : e.date_debut;
-const finCal = appel && e.date_limite ? e.date_limite : seancesCal ? futures[0] : (e.date_fin ?? e.date_debut);
+// LOG03 (revue du 14/12/2026) : avec une seule séance restante, le bloc allait de la première séance (passée) à la dernière ;
+// toute liste de séances donne désormais la prochaine, seule.
+const enSeances = !appel && e.seances.length > 1 && futures.length >= 1;
+const seancesCal = enSeances && futures.length > 1;
+const debutCal = appel && e.date_limite ? e.date_limite : enSeances ? futures[0] : e.date_debut;
+const finCal = appel && e.date_limite ? e.date_limite : enSeances ? futures[0] : (e.date_fin ?? e.date_debut);
 // R04 (30/11/2026) : l'heure collectée est l'heure locale du lieu ; elle part avec le fuseau du lieu, pas celui de Paris.
 // Fuseau introuvable (États-Unis sans ville reconnue) : l'événement s'ajoute sur la journée, sans heure fausse.
 const fuseau = fuseauDe(e);

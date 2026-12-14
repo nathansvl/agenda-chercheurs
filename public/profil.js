@@ -832,6 +832,8 @@
       if (champs.mots) { corps.inspirer = true; corps.dernier = dernierAjout; corps.refuses = champs.mots.refuses(); }
       if (champs.suivies) corps.suivies = champs.suivies.valeurs();
       if (champs.discipline) corps.disciplines = champs.discipline.valeurs();
+      // LOG02 (revue du 14/12/2026) : les laboratoires saisis sur le même écran comptent aussi (rubrique « De ton laboratoire »).
+      if (fd.has('labos_presents')) corps.labos = fd.getAll('labos_json').filter(function (x) { return x; });
       ['transport', 'temps_max', 'temps_exception', 'format'].forEach(function (k) { if (fd.has(k)) corps[k] = fd.get(k); });
       if (corps.temps_max && corps.temps_exception && Number(corps.temps_exception) < Number(corps.temps_max)) corps.temps_exception = corps.temps_max;
       if (form.querySelector('[name=types_presents]')) corps.types = fd.getAll('types');

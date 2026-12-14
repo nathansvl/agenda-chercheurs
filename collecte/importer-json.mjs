@@ -150,6 +150,17 @@ for (const e of liste) {
         const meme = p.rows.find(x => titresProches(x.titre, e._congres) || titresProches(x.titre, e.titre));
         if (meme) { doublons++; console.log(`appel déjà connu (${meme.id}) : ${e.id}`); continue; }
       }
+      // LOG09 (revue du 14/12/2026) : un vrai appel (Calenda, listes...) arrivé après la fiche tirée d'un congrès faisait
+      // doublon (même congrès, même date limite) : il est gardé, et la fiche tirée (identifiant en « -appel ») est masquée.
+      if (!e._congres && ['appel', 'financement'].includes(devinerType(e)) && e.date_limite) {
+        const p = await c.query(`select id, titre from evenements where id <> $1 and type = 'appel' and date_limite = $2::date and not masque
+            and id ~ '(^appel-|-appel($|-))'`, [e.id, e.date_limite]);
+        const sansPrefixe = (t) => String(t).replace(/^(appel à communications|call for papers)\s*:\s*/i, '');
+        for (const x of p.rows) if (titresProches(sansPrefixe(x.titre), sansPrefixe(e.titre))) {
+          await c.query('update evenements set masque = true where id = $1', [x.id]);
+          console.log(`appel tiré masqué (${x.id}), remplacé par ${e.id}`);
+        }
+      }
       if (!['appel', 'financement'].includes(devinerType(e))) {
         const p = await c.query(`select id, titre, ville, heure_debut from evenements where id <> $1 and date_debut = $2::date and not masque
             and type not in ('appel', 'financement') and not exists (select 1 from evenements x where x.id = $1)`, [e.id, e.date]);

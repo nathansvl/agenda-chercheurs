@@ -12,7 +12,9 @@ const PAYS = new Set(['france', 'french', 'frankreich', 'francia', 'metropole', 
 const norm = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Salle, bâtiment, amphithéâtre ou adresse écrits à la place d'une ville. */
-export const PAS_UNE_VILLE = /^(salle|room|amphi|amphith[ée][aâ]tre|auditorium|b[aâ]timent|b[aâ]t\.?|building|campus|site|espace|maison|universit[ée]|university|laboratoire|lab|institut|centre|center|h[oô]tel|\d)/i;
+// LOG12 (revue du 14/12/2026) : sans limite de mot, « Maisons-Alfort », « Labège » ou « Maison-Rouge » étaient pris pour
+// des salles. Le terme doit être suivi d'autre chose qu'une lettre ou un trait d'union (« Bât. A », « Salle 3 », « Amphi »).
+export const PAS_UNE_VILLE = /^(?:(?:salle|room|amphi|amphith[ée][aâ]tre|auditorium|b[aâ]timent|b[aâ]t|building|campus|site|espace|maison|universit[ée]|university|laboratoire|lab|institut|centre|center|h[oô]tel)(?![\p{L}-])|\d)/iu;
 
 /** Premier code postal français plausible du texte (5 chiffres isolés, département existant), ou ''. */
 export function codePostal(texte) {
