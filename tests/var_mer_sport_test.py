@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'collecte'))
 import var_collecte as vc  # noqa: E402
-from var_mer_sport import bormes, commun, kikourou, utrail  # noqa: E402
+from var_mer_sport import bormes, commun, kikourou, pierrefeu, utrail  # noqa: E402
 
 ICS_KIKOUROU = """BEGIN:VCALENDAR
 VERSION:2.0
@@ -146,6 +146,33 @@ class Bormes(unittest.TestCase):
 
     def test_sans_objet(self):
         self.assertIsNone(bormes.apidae_de('<html>rien</html>'))
+
+
+def _item_pf(n, titre, debut, fin):
+    return (f'<item><title>{titre}</title><link>https://www.pierrefeu-du-var.fr/evenement/x-{n}/</link>'
+            f'<guid isPermaLink="false">event-{n}-20300101</guid><description><![CDATA[<p>Texte de la mairie.</p>]]></description>'
+            f'<ev:startdate>{debut}</ev:startdate><ev:enddate>{fin}</ev:enddate></item>')
+
+
+RSS_PIERREFEU = '<rss><channel>' + ''.join([
+    _item_pf(1, 'Rugby face au RC Le Rocher', 'Sun, 13 Jan 2030 15:00:00 +0100', 'Sun, 13 Jan 2030 17:00:00 +0100'),
+    _item_pf(2, 'Loto du handball', 'Sun, 20 Jan 2030 13:00:00 +0100', 'Sun, 20 Jan 2030 19:00:00 +0100'),
+    _item_pf(3, 'Cin\u00e9ma &#171; Demain &#187;', 'Fri, 18 Jan 2030 17:00:00 +0100', 'Fri, 18 Jan 2030 18:50:00 +0100'),
+    _item_pf(4, 'Concours Jeu Proven\u00e7al National', 'Wed, 15 May 2030 09:00:00 +0200', 'Fri, 17 May 2030 20:00:00 +0200'),
+]) + '</channel></rss>'
+
+
+class Pierrefeu(unittest.TestCase):
+    def test_sport_seulement(self):
+        s = pierrefeu.lire(RSS_PIERREFEU, vc)
+        self.assertEqual([e['titre'] for e in s], ['Rugby face au RC Le Rocher', 'Concours Jeu Proven\u00e7al National'])
+        r, p = s
+        self.assertEqual((r['date'], r['heure'], r['fin'], r['ville']), ('2030-01-13', '15:00', '17:00', 'Pierrefeu-du-Var'))
+        self.assertEqual((p['date'], p['date_fin'], p['heure']), ('2030-05-15', '2030-05-17', '09:00'))
+        self.assertEqual(r['resume'], '')
+        self.assertIn('Rugby', r['themes'])
+        self.assertNotIn('Course \u00e0 pied', r['themes'])
+        self.assertIn('ville-pierrefeu', vc.SANS_IA)
 
 
 if __name__ == '__main__':

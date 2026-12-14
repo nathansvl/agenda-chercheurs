@@ -1,8 +1,9 @@
 """Inscription des lecteurs dans SOURCES (ordre de lecture ; la plus longue en dernier)."""
-from . import SOURCES, bormes, kikourou, utrail
+from . import SOURCES, bormes, kikourou, pierrefeu, utrail
 
 SOURCES[:] = [
     ('kikourou', kikourou.collecter),
     ('utrail', utrail.collecter),
+    ('ville-pierrefeu', pierrefeu.collecter),
     ('ville-bormes', bormes.collecter),  # une fiche par sortie
 ]

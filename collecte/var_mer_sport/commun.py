@@ -9,6 +9,10 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 _COMMUNES = json.load(open(os.path.join(ICI, '..', '..', 'src', 'data', 'communes-var.json'), encoding='utf-8'))['communes']
 
 
+def sans_accents(s):
+    return ''.join(c for c in unicodedata.normalize('NFD', s or '') if unicodedata.category(c) != 'Mn')
+
+
 def cle(s):
     """« Ste Maxime », « Sainte-Maxime », « STE-MAXIME » -> « saintemaxime »."""
     s = ''.join(c for c in unicodedata.normalize('NFD', s or '') if unicodedata.category(c) != 'Mn').lower()
@@ -66,8 +70,9 @@ def plus_accentue(titres):
     return max(titres, key=lambda t: (sum(1 for c in t if ord(c) > 127), -len(t)))
 
 
-def themes_sport(titre):
-    """Catégories posées dans « themes » pour que la taxonomie du Var range l'épreuve (sport.course, sport.velo...)."""
+def themes_sport(titre, defaut=True):
+    """Catégories posées dans « themes » pour que la taxonomie du Var range l'épreuve (sport.course, sport.velo...).
+    defaut : une épreuve sans autre indice est une course à pied (vrai pour Kikourou et u-Trail, pas pour un agenda municipal)."""
     t = cle(titre)
     th = []
     if re.search(r'swimrun', t):
@@ -80,7 +85,7 @@ def themes_sport(titre):
         th.append('Trail')
     if re.search(r'marche(?!de)|randonnee|rando', t) and not re.search(r'trail', t):
         th.append('Randonnée')
-    if not th or re.search(r'course|foulee|marathon|corrida|10km|cross|running|run\b|boucle|classic', t):
+    if (defaut and not th) or re.search(r'course|foulee|marathon|semi(des|de|du|$)|corrida|10km|cross|running|run\b|boucle|classic', t):
         th.append('Course à pied')
     return th
 
