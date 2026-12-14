@@ -107,9 +107,10 @@ def lire(corps, vc):
              'gratuit': None if resto else True, 'reservation': 'reservation', 'reservation_lien': lien,
              'producteur': PRODUCTEUR, 'source_url': 'https://openagenda.com/randodate',
              'source_maj': (ev.get('updatedAt') or '')[:10] or None, 'pays': 'FR'}
-        # Catégories : « randonnée » et « marche » rangent la sortie dans nature.randonnee (var-thematiques.json) ;
+        # Catégories : « randonnée » range la sortie dans nature.randonnee (var-thematiques.json) ; pas « marche », que la
+        # taxonomie lit sans accent comme « marché » (terroir) ;
         # « entre célibataires » dit à qui elle s'adresse (pas « rencontre » : le classement en ferait une conférence).
-        cats = ['Randonnée pédestre', 'Marche', 'Entre célibataires'] + (['Restaurant'] if resto else [])
+        cats = ['Randonnée pédestre', 'Entre célibataires'] + (['Restaurant'] if resto else [])
         vc.finir(e, SOURCE, cats, desc)
         e['type'], e['familles'], e['enfants'] = 'nature', ['nature'], False
         sortie.append(e)
