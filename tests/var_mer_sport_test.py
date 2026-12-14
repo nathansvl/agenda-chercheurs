@@ -197,6 +197,29 @@ class Bandol(unittest.TestCase):
         self.assertIn('Nettoyage de plage', e['themes'])
 
 
+class ThemesSport(unittest.TestCase):
+    """LOG20 (revue du 14/12/2026) : motifs cherchés mot à mot, plus de faux positifs dans le titre collé."""
+
+    def test_faux_positifs(self):
+        self.assertEqual(commun.themes_sport('Atelier développement durable', defaut=False), [])
+        self.assertEqual(commun.themes_sport('Marchés de Noël', defaut=False), [])
+        self.assertEqual(commun.themes_sport('Course aux œufs de Pâques', defaut=False), [])
+        self.assertEqual(commun.themes_sport('Course de caisses à savon', defaut=False), [])
+        self.assertEqual(commun.themes_sport('Course des garçons de café', defaut=False), [])
+        self.assertNotIn('Course à pied', commun.themes_sport('Course aux œufs de Pâques'))
+
+    def test_vraies_epreuves(self):
+        self.assertEqual(commun.themes_sport('Trail du Fenouillet - 14 km'), ['Trail'])
+        self.assertEqual(commun.themes_sport('Semi-marathon de Toulon', defaut=False), ['Course à pied'])
+        self.assertEqual(commun.themes_sport('Marche nordique', defaut=False), ['Randonnée'])
+        self.assertEqual(commun.themes_sport('Bike and Run de Hyères', defaut=False), ['Triathlon et multisports'])
+        self.assertEqual(commun.themes_sport('Randonnée VTT', defaut=False), ['Vélo', 'Randonnée'])
+        self.assertEqual(commun.themes_sport('Swimrun des îles', defaut=False), ['Swimrun', 'Nage en eau libre'])
+        self.assertEqual(commun.themes_sport('Corrida de Noël', defaut=False), ['Course à pied'])
+        self.assertEqual(commun.themes_sport('Les Foulées du Pradet'), ['Course à pied'])
+        self.assertEqual(commun.themes_sport('Cyclotourisme : sortie du dimanche', defaut=False), ['Vélo'])
+
+
 if __name__ == '__main__':
     r = unittest.main(exit=False, verbosity=1).result
     sys.exit(0 if r.wasSuccessful() else 1)

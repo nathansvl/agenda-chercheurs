@@ -23,7 +23,7 @@ import CarteSortie from '../../components/var/CarteSortie.astro';
 import ChampLieu from '../../components/var/ChampLieu.astro';
 import BlocJour from '../../components/var/BlocJour.astro';
 import { nomJour, dateCourte, dateLongue, jourSemaine } from '../../lib/var-sorties';
-import { selectionVar, SEUIL_MAIGRE } from '../../lib/var-selection';
+import { selectionVar, SEUIL_MAIGRE, etatBloc } from '../../lib/var-selection';
 import { lireProfil, aUnProfil, ecrireProfil, departDuTexte, departsProches, libelleDepart } from '../../lib/var-profil';
 import { aDesInterets, PLAFOND_TRAJET } from '../../lib/var-pertinence';
 import { NOEUD } from '../../lib/var-themes';
@@ -104,11 +104,16 @@ const profilClient = { seulEnfants: p.seulEnfants, gratuit: p.gratuit };
 const jourLong = (j: string) => `${nomJour(j)} ${dateCourte(j)}`;
 // Affiche du jour (V1) : le mois en toutes lettres sous le nom du jour (« décembre, 78 sorties »).
 const mois = (j: string) => dateLongue(j).split(' ').pop()!;
-const nWe = (j: string) => j === sam ? samL.length : j === dim ? dimL.length : j === suivant.sam ? suivant.samL.length : suivant.dimL.length;
+const nWe = (j: string) => etatBloc(j === sam ? samL : j === dim ? dimL : j === suivant.sam ? suivant.samL : suivant.dimL, p).n;
 // Mail du jeudi (09/12/2026) : proposé en tête juste après le premier passage (?bienvenue=1), sinon après le week-end.
 const idAbo = lireCookie(Astro.cookies.get(COOKIE_ABO)?.value);
 const gererAbo = idAbo ? lienGerer('', idAbo) : null;
 const apresAccueil = Astro.url.searchParams.has('bienvenue');
+// AFF02 (revue du 14/12/2026) : chaque bloc arrive dans l'état que le script lui donnera (sorties au-delà de 6, ou de 4 pour
+// « Expos et + », cachées dès le HTML ; compteurs et « Voir les N autres » à jour), d'où aucun saut au premier affichage.
+const dePlus = (j: string) => j === jour ? "d'aujourd'hui" : `du ${nomJour(j)}`;
+const etatJour = new Map(parJour.filter(x => !x.we).map(({ j, l }) => [j, etatBloc(l, p, { de: dePlus(j) })]));
+const etatContinu = etatBloc(enCeMoment, p, { limite: 4 });
 ---
 <CoqueVar titre="Aux aguets Var, les sorties autour de chez vous" classe="ag" genereLe={genereLe} page="agenda">
   {/* Épure du 09/12/2026 (retour de Nathan, GOUT-NATHAN H17 ; après la barre rangée par nature, H16) : l'écran montre les
@@ -125,7 +130,7 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
       {/* Recherche par mot (10/12/2026, tests W1 à W7, P9 ; comme côté chercheurs : dans le navigateur, sans accents, par
           début de mot). Discrète (H17) : une loupe, le champ ne s'ouvre qu'à la demande. Sans script, rien (la loupe reste
           cachée). */}
-      <button class="ag-loupe" type="button" aria-expanded="false" aria-controls="ag-cherche" data-loupe hidden><Picto nom="chercher" /><span class="sr">Chercher une sortie par un mot</span></button>
+      <button class="ag-loupe" type="button" aria-expanded="false" aria-controls="ag-cherche" data-loupe><Picto nom="chercher" /><span class="sr">Chercher une sortie par un mot</span></button>
     </div>
     <div class="ag-cherche" id="ag-cherche" role="search" data-cherche-boite hidden>
       <label class="ci-label" for="ag-q">Chercher une sortie</label>
@@ -158,23 +163,23 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
 
   <main class="ag-corps cadre-var">
     <div class="ag-we" id="we">
-      {weJours.map(({ j, l }) => <BlocJour j={j} l={l} trie={trie} commune={p.depart} deuxJours={deuxJours} />)}
+      {weJours.map(({ j, l }) => <BlocJour j={j} l={l} trie={trie} commune={p.depart} deuxJours={deuxJours} filtres={p} />)}
     </div>
     {apresAccueil && !gererAbo ? <InscriptionJeudi titre="Recevoir ce programme chaque jeudi ?" id="ij-accueil" /> : <InscriptionJeudi abonne={gererAbo} />}
 
     <section class="ag-suivant" aria-labelledby="suivant-t" id="we-suivant">
       <h2 id="suivant-t" class="ag-titre">Le week-end suivant</h2>
       {maigre && <p class="ag-maigre">Le programme se remplit au fil de la semaine.</p>}
-      <div class="ag-we">{suivJours.map(({ j, l }) => <BlocJour j={j} l={l} trie={trie} commune={p.depart} deuxJours={suivant.deuxJours} niveau="h3" />)}</div>
+      <div class="ag-we">{suivJours.map(({ j, l }) => <BlocJour j={j} l={l} trie={trie} commune={p.depart} deuxJours={suivant.deuxJours} niveau="h3" filtres={p} />)}</div>
     </section>
 
     {enCeMoment.length > 0 && <section class="ag-continu" aria-labelledby="continu-t" id="continu">
       <h2 id="continu-t" class="ag-titre">Expos et +</h2>
       <p class="ag-ordre">Expositions, marchés et illuminations qui durent plusieurs jours.</p>
       <p class="ag-chapeau">Marchés de Noël, expositions, patinoires : ouverts plusieurs jours, à aller voir quand vous voulez.</p>
-      <div class="ag-jour bloc petit"><div class="ag-liste">{enCeMoment.map(s => <CarteSortie s={s} titreNiveau="h3" commune={p.depart} pourquoi={s.score.pourquoi} cles={s.score.parCle} />)}</div>
-        <p class="ag-vide" data-vide hidden>Rien avec ces filtres.</p>
-        <button class="bouton-var ag-plus" type="button" data-plus hidden>Voir les autres</button></div>
+      <div class="ag-jour bloc petit"><div class="ag-liste">{enCeMoment.map(s => <CarteSortie s={s} titreNiveau="h3" commune={p.depart} pourquoi={s.score.pourquoi} cles={s.score.parCle} cachee={etatContinu.cachees.has(s.id)} />)}</div>
+        <p class="ag-vide" data-vide hidden={etatContinu.n > 0}>Rien avec ces filtres.</p>
+        <button class="bouton-var ag-plus" type="button" data-plus hidden={!etatContinu.plus}>{etatContinu.plus || 'Voir les autres'}</button></div>
     </section>}
 
     <section class="ag-semaine" aria-labelledby="semaine-t" id="semaine">
@@ -186,22 +191,22 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
               aria-current={j === premier ? 'true' : undefined} aria-label={`${j === jour ? "Aujourd'hui, " : ''}${jourLong(j)}${we === 'courant' ? ', ce week-end, en haut de la page' : we === 'suivant' ? ', le week-end suivant' : ''}`}>
               <span class="ag-jn">{j === jour ? 'auj.' : nomJour(j).slice(0, 3) + '.'}</span>
               <span class="ag-jc">{Number(j.slice(8))}</span>
-              <span class="ag-jx" data-n-jour={we ? undefined : ''} data-n-we={we ? j : undefined}>{we ? nWe(j) : l.length}</span>
+              <span class="ag-jx" data-n-jour={we ? undefined : ''} data-n-we={we ? j : undefined}>{we ? nWe(j) : etatJour.get(j)?.n ?? l.length}</span>
             </a></li>
           ))}
         </ol>
       </nav>
-      {parJour.filter(x => !x.we).map(({ j, l }) => (
+      {parJour.filter(x => !x.we).map(({ j, l }) => { const e = etatJour.get(j)!; return (
         <section id={`jour-${j}`} class="ag-jour ag-du-jour bloc" data-jour={j} hidden={j !== premier} aria-labelledby={`t-${j}`}>
           <header class="affiche-jour petite">
             <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
-            <h3 id={`t-${j}`} class="jour-nom">{j === jour ? "Aujourd'hui" : nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{j === jour ? `${nomJour(j)} ${Number(j.slice(8))} ${mois(j)}` : mois(j)}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></h3>
+            <h3 id={`t-${j}`} class="jour-nom">{j === jour ? "Aujourd'hui" : nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{j === jour ? `${nomJour(j)} ${Number(j.slice(8))} ${mois(j)}` : mois(j)}, <span data-compte>{e.n}</span> <span data-mot>{e.n > 1 ? 'sorties' : 'sortie'}</span></span></h3>
           </header>
-          <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" commune={p.depart} pourquoi={s.score.pourquoi} cles={s.score.parCle} />)}</div>
-          <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
-          <button class="bouton-var ag-plus" type="button" data-plus data-de={j === jour ? "d'aujourd'hui" : `du ${nomJour(j)}`} hidden>Voir les autres</button>
+          <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau="h4" commune={p.depart} pourquoi={s.score.pourquoi} cles={s.score.parCle} cachee={e.cachees.has(s.id)} />)}</div>
+          <p class="ag-vide" data-vide hidden={e.n > 0}>Rien ce jour-là avec ces filtres.</p>
+          <button class="bouton-var ag-plus" type="button" data-plus data-de={dePlus(j)} hidden={!e.plus}>{e.plus || 'Voir les autres'}</button>
         </section>
-      ))}
+      ); })}
     </section>
     {/* Le panneau : tout ce qui règle la liste, chaque groupe avec le picto de sa fonction. Le script le met dans un <dialog>
         (tiroir du bas au téléphone, de droite à l'ordinateur ; Échap, croix, fond, focus rendu à la ligne de contexte). */}
@@ -526,6 +531,9 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
     .ag-loupe { flex: none; display: inline-grid; place-items: center; width: 48px; height: 48px; margin-right: -12px; padding: 0; background: none;
       border: 0; border-left: 1px solid var(--filet); color: var(--encre); cursor: pointer; }
     .ag-loupe svg.ico { width: 20px; height: 20px; }
+    /* AFF02 : la loupe est là dès le premier affichage quand le script tourne (avant, il la montrait et la ligne de contexte
+       passait sur deux lignes, d'où un saut) ; sans script, elle reste cachée. */
+    html:not(.js) .ag-loupe { display: none; }
     .ag-loupe[aria-expanded="true"] { background: var(--encre); color: var(--papier); }
     .ag-cherche { display: grid; gap: var(--e-2); max-width: 34em; }
     .ag-cherche-champ { position: relative; }

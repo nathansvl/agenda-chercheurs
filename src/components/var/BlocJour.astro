@@ -4,26 +4,31 @@
 // 10/12/2026 (tests W1 à W7, P3), au week-end suivant, montré de la même façon au lieu d'un seul samedi dans la bande.
 import CarteSortie from './CarteSortie.astro';
 import { nomJour, dateLongue } from '../../lib/var-sorties';
-import type { Rangee } from '../../lib/var-selection';
+import { etatBloc, type Rangee } from '../../lib/var-selection';
+import type { ProfilVar } from '../../lib/var-profil';
 import type { Depart } from '../../lib/var-trajets';
-interface Props { j: string; l: Rangee[]; trie: boolean; commune: Depart; deuxJours: Set<string>; niveau?: 'h2' | 'h3' }
-const { j, l, trie, commune, deuxJours, niveau = 'h2' } = Astro.props;
+interface Props { j: string; l: Rangee[]; trie: boolean; commune: Depart; deuxJours: Set<string>; niveau?: 'h2' | 'h3';
+  /** Filtres du profil (Gratuit, Pour les enfants) : l'état initial du bloc est celui que le script appliquera (AFF02). */
+  filtres: Pick<ProfilVar, 'gratuit' | 'enfants' | 'seulEnfants'> }
+const { j, l, trie, commune, deuxJours, niveau = 'h2', filtres } = Astro.props;
 const Titre = niveau;
 const carteNiveau = niveau === 'h2' ? 'h3' : 'h4';
 const mois = dateLongue(j).split(' ').pop()!;
 // C2 (passe 3, 14/12/2026) : le titre ne promet une correspondance que si la liste commence par une sortie pour vous ;
 // sinon il dit franchement qu'il y a peu de choses pour ces goûts ce jour-là. Le script de la page le tient à jour avec les
 // filtres (src/pages/var/index.astro, titres()).
-const ordre = !l.length ? '' : l[0].score.classe === 'pour' ? "Ce qui vous ressemble d'abord" : 'Peu de choses pour vos goûts ce jour-là. Voici le reste.';
+// AFF02 (revue du 14/12/2026) : titre, sorties visibles, filet et bouton « Voir les autres » calculés comme le script.
+const e = etatBloc(l, filtres, { trie, de: `du ${nomJour(j)}` });
+const ordre = e.ordre;
 ---
 <section class="ag-jour bloc" aria-labelledby={`we-t-${j}`} data-bloc-jour={j} id={`we-${j}`}>
   <header class="affiche-jour">
     <span class="chiffre" aria-hidden="true" data-chiffre={Number(j.slice(8))}></span>
-    <Titre id={`we-t-${j}`} class="jour-nom">{nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{mois}, <span data-compte>{l.length}</span> <span data-mot>{l.length > 1 ? 'sorties' : 'sortie'}</span></span></Titre>
+    <Titre id={`we-t-${j}`} class="jour-nom">{nomJour(j)}<span class="sr"> {Number(j.slice(8))}</span> <span class="jour-sous">{mois}, <span data-compte>{e.n}</span> <span data-mot>{e.n > 1 ? 'sorties' : 'sortie'}</span></span></Titre>
     {trie && <p class="jour-ordre" data-ordre>{ordre}</p>}
   </header>
   <div class="ag-liste">{l.map(s => <CarteSortie s={s} jour={j} sansQuand titreNiveau={carteNiveau} commune={commune} pourquoi={s.score.pourquoi} cles={s.score.parCle} classe={s.score.classe}
-    quand={deuxJours.has(s.id) ? 'Samedi et dimanche' : undefined} />)}</div>
-  <p class="ag-vide" data-vide hidden>Rien ce jour-là avec ces filtres.</p>
-  <button class="bouton-var ag-plus" type="button" data-plus data-de={`du ${nomJour(j)}`} hidden>Voir les autres</button>
+    quand={deuxJours.has(s.id) ? 'Samedi et dimanche' : undefined} cachee={e.cachees.has(s.id)} reste={e.reste === s.id} />)}</div>
+  <p class="ag-vide" data-vide hidden={e.n > 0}>Rien ce jour-là avec ces filtres.</p>
+  <button class="bouton-var ag-plus" type="button" data-plus data-de={`du ${nomJour(j)}`} hidden={!e.plus}>{e.plus || 'Voir les autres'}</button>
 </section>

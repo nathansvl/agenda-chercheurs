@@ -23,6 +23,9 @@ const maj = genereLe ? new Date(genereLe).toLocaleDateString('fr-FR', { day: 'nu
   <meta name="description" content={description}>
   <meta name="robots" content="noindex">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  {/* AFF02 (revue du 14/12/2026) : la classe « js » est posée avant le premier affichage ; les feuilles de style cachent
+      d'emblée ce que les scripts (différés) cacheraient ensuite, sans quoi la page sautait au chargement. */}
+  <script is:inline>document.documentElement.classList.add('js');</script>
 </head>
 <body class={`var ${classe}`}>
   <a class="evitement" href="#contenu">Aller au contenu</a>

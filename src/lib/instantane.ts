@@ -159,13 +159,19 @@ export function instantane(espace: string = espaceCourant()): Instantane | null 
   if (ageH > AGE_MAX_H) return etat(espace, null, `périmé (${Math.round(ageH)} h, généré le ${lu.inst.genere_le})`);
   return etat(espace, lu.inst, `lu en ${lu.ms} ms : ${lu.inst.evenements.length} événements, ${lu.inst.vecteurs.size} empreintes, généré le ${lu.inst.genere_le}`);
 }
+/** LOG16 (revue du 14/12/2026, espaces grand public) : l'instantané lu sur le disque, même périmé (null s'il manque, est
+ *  invalide ou coupé). Le Var n'a pas de repli Neon : deux redéploiements du soir ratés vidaient var.auxaguets.org. Il garde
+ *  donc le dernier instantané valide, dont les sorties passées sont écartées au jour près, et affiche sa date. */
+export function instantaneMemePerime(espace: string): Instantane | null {
+  return instantane(espace) ?? (process.env.INSTANTANE === 'off' ? null : lus.get(espace)?.inst ?? null);
+}
 function etat(espace: string, inst: Instantane | null, texte: string) {
   const cle = (inst ? 'ok ' : 'neon ') + texte.replace(/\d+ h,/, '');
   if (cle !== derniersEtats.get(espace)) {
     derniersEtats.set(espace, cle);
     const qui = espace === 'chercheurs' ? '' : ` ${espace}`;
     if (inst) console.log(`[instantane${qui}] ${texte}`);
-    else console.warn(`[instantane${qui}] ${texte} : l'agenda est relu dans Neon`);
+    else console.warn(`[instantane${qui}] ${texte} : ${espace === 'chercheurs' ? "l'agenda est relu dans Neon" : texte.startsWith('périmé') ? 'le dernier instantané reste affiché, avec sa date' : 'aucune sortie à afficher'}`);
   }
   return inst;
 }

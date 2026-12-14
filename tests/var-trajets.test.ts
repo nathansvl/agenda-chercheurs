@@ -89,8 +89,11 @@ ok(passeProfil({ ...tout, gratuit: true })(s({ gratuit: true })) && !passeProfil
 ok(passeProfil(tout)(s({ trajet: 75 })), 'aucun filtre de trajet : une sortie à 75 min passe');
 
 // 5. Sorties réelles (instantané du Var)
-if (fs.existsSync('instantane/agenda-var.bin.gz')) {
-  const h = sortiesVar(31, HYERES), l = sortiesVar(31, LAVANDOU), sy = sortiesVar(31, SEYNE);
+// LOG18 (revue du 14/12/2026) : un instantané présent mais sans sortie à venir (ESSAI_JOUR trop tard) saute au lieu d'échouer.
+const h = sortiesVar(31, HYERES);
+if (!h.liste.length) console.log("saut  aucune sortie dans l'instantané local du Var : contrôles sur données réelles non testés");
+else {
+  const l = sortiesVar(31, LAVANDOU), sy = sortiesVar(31, SEYNE);
   ok(h.liste.length > 100, `sorties depuis Hyères : ${h.liste.length}`);
   ok(l.liste.length >= h.liste.length - 5 && sy.liste.length >= h.liste.length - 5, `aucune sortie cachée pour son trajet (Hyères ${h.liste.length}, Lavandou ${l.liste.length}, La Seyne ${sy.liste.length})`);
   const toulonL = l.liste.find(x => x.ville === 'Toulon'), toulonS = sy.liste.find(x => x.ville === 'Toulon');
@@ -106,7 +109,7 @@ if (fs.existsSync('instantane/agenda-var.bin.gz')) {
   ok(!c.phare || c.phare.score.pourquoi.length > 0 || !c.tout.some(x => x.score.pourquoi.length > 0), `mail : coup de cœur « pour vous » (${c.phare?.titre} : ${c.phare?.score.pourquoi.join(', ')})`);
   const g = contenuSemaine({ ...DEFAUT, fait: true });
   ok(!g.trie && (!g.phare || g.phare.score.pourquoi.length === 0), 'mail sans centre d\'intérêt : programme général, sans « pourquoi »');
-} else console.log('—     instantané du Var absent : partie 5 sautée');
+}
 
 console.log(echecs ? `\n${echecs} ÉCHEC(S)` : '\nTout est bon.');
 process.exit(echecs ? 1 : 0);

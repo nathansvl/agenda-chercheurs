@@ -19,8 +19,10 @@ interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?
   /** Filtres du panneau auxquels la sortie répond (src/lib/var-pertinence.ts, Score.parCle) : « i:code » ou « t:passion », P ou V. */
   cles?: Record<string, 'P' | 'V'>;
   /** Classe de la sortie pour la personne (« pour », « voisin » ou rien) : le titre du jour et son filet en dépendent (C2). */
-  classe?: string }
-const { s, jour, sansQuand = false, titreNiveau = 'h3', commune, pourquoi = [], quand: quandImpose, cles = {}, classe = '' } = Astro.props;
+  classe?: string;
+  /** AFF02 : état initial posé par le serveur (src/lib/var-selection.ts, etatBloc), le même que celui du script de la page. */
+  cachee?: boolean; reste?: boolean }
+const { s, jour, sansQuand = false, titreNiveau = 'h3', commune, pourquoi = [], quand: quandImpose, cles = {}, classe = '', cachee = false, reste = false } = Astro.props;
 // P7 du Var (10/12/2026) : toucher un intérêt du panneau met en tête les sorties qui y répondent (P, puis V), sans cacher les autres.
 const clesPour = Object.keys(cles).filter(k => cles[k] === 'P').join('|');
 const clesVoisin = Object.keys(cles).filter(k => cles[k] === 'V').join('|');
@@ -54,7 +56,7 @@ const jourIcs = s.continu || s.jours.length > 1 ? c.jour : undefined;
 ---
 <article class="sortie" data-fam={s.familles.join(' ')} data-enfants={s.enfants ? '1' : '0'} data-gratuit={s.gratuit === true ? '1' : '0'}
   data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment} data-pertinent={pourquoi.length ? '1' : '0'} data-themes={s.themes.join(' ')}
-  data-pour={clesPour || undefined} data-voisin={clesVoisin || undefined} data-classe={classe || undefined}>
+  data-pour={clesPour || undefined} data-voisin={clesVoisin || undefined} data-classe={classe || undefined} hidden={cachee || undefined} data-reste={reste ? '' : undefined}>
   <div class="s-ligne">
     <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}>{s.titre}</button></Titre>
     {phrase && <p class="s-phrase">{phrase}</p>}
@@ -70,8 +72,8 @@ const jourIcs = s.continu || s.jours.length > 1 ? c.jour : undefined;
     <p class="s-liens">
       {reserver
         ? <><a class="s-bouton" href={resa!.lien} target="_blank" rel="noopener"><Picto nom="billet" />Réserver<span class="sr"> (nouvel onglet)</span></a>
-            <a class="lien-var s-page" href={s.lien} target="_blank" rel="noopener"><Picto nom="externe" />{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a></>
-        : <a class="s-bouton s-page" href={s.lien} target="_blank" rel="noopener"><Picto nom="externe" />{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a>}
+            {s.lien && <a class="lien-var s-page" href={s.lien} target="_blank" rel="noopener"><Picto nom="externe" />{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a>}</>
+        : s.lien && <a class="s-bouton s-page" href={s.lien} target="_blank" rel="noopener"><Picto nom="externe" />{lienPageDit(s)}<span class="sr"> (nouvel onglet)</span></a>}
       {tel && <a class="lien-var" href={`tel:${tel.replace(/\s/g, '')}`}><Picto nom="telephone" />Appeler le {tel}</a>}
     </p>
     <div class="s-outils">

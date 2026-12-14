@@ -6,7 +6,8 @@ import CoqueVar from '../../components/var/CoqueVar.astro';
 import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
 import { lireProfil } from '../../lib/var-profil';
 import { adressePropre } from '../../lib/var-abonnes';
-import { demander, Indisponible } from '../../lib/var-abonnes-site';
+import { demander, Indisponible, TropDeDemandes } from '../../lib/var-abonnes-site';
+import { ipDe } from '../../lib/code-connexion';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'no-store');
 
@@ -19,12 +20,16 @@ if (Astro.request.method === 'POST') {
   if (!email) erreur = 'Cette adresse ne semble pas complète. Vérifiez-la, par exemple prenom.nom@gmail.com.';
   else {
     try {
-      await demander(Astro.url.origin, email, lireProfil(Astro.cookies));
+      let ip: string | undefined; try { ip = Astro.clientAddress; } catch {}
+      await demander(Astro.url.origin, email, lireProfil(Astro.cookies), ipDe(Astro.request, ip));
       return Astro.redirect('/abonnement?envoye=1', 303);
     } catch (e) {
       if (e instanceof Indisponible) return Astro.redirect('/abonnement?bientot=1', 303);
-      console.error('[abonnement] demande impossible :', (e as Error).message);
-      erreur = "L'inscription n'a pas pu se faire pour l'instant. Réessayez dans quelques minutes.";
+      if (e instanceof TropDeDemandes) erreur = "Beaucoup de demandes d'inscription arrivent en ce moment, et aucun mail n'est parti. Réessayez dans une heure.";
+      else {
+        console.error('[abonnement] demande impossible :', (e as Error).message);
+        erreur = "L'inscription n'a pas pu se faire pour l'instant. Réessayez dans quelques minutes.";
+      }
     }
   }
 }

@@ -28,8 +28,12 @@ export function parisVersUtc(d: string, h: string) {
 
 /** Le créneau à mettre dans l'agenda : le jour montré (ou le premier jour), avec ses heures ; sans heure, la journée. Une
  *  sortie en continu (exposition) s'ajoute sur la journée choisie, pas sur trois mois. */
-export function creneau(s: Pour, jour?: string) {
-  const j = jour && (s.continu || s.jours.includes(jour)) ? jour : s.continu ? (s.jours[0] ?? s.debut) : (s.jours[0] ?? s.debut);
+const aujourdhuiParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+export function creneau(s: Pour, jour?: string, auj = aujourdhuiParis()) {
+  // LOG15 (revue du 14/12/2026) : une exposition ouverte depuis septembre, ajoutée sans jour choisi (rubrique « En ce
+  // moment »), se posait à sa date de début, déjà passée. Elle se pose aujourd'hui, ou à son ouverture si elle est à venir.
+  const enCours = s.debut > auj ? s.debut : s.fin && auj > s.fin ? s.fin : auj;
+  const j = jour && (s.continu || s.jours.includes(jour)) ? jour : s.continu ? (s.jours[0] ?? enCours) : (s.jours[0] ?? s.debut);
   if (!s.h0) return { jour: j, journee: true as const, debut: '', fin: '' };
   return { jour: j, journee: false as const, debut: s.h0, fin: s.h1 || plusDeuxHeures(s.h0) };
 }

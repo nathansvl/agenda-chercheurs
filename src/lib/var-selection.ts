@@ -68,3 +68,29 @@ export function selectionVar(p: ProfilVar, r: Sorties = sortiesVar(HORIZON, p.de
   const enCeMoment = unique(range(liste.filter(etalee)));
   return { r, jour, we, suivant, parJour, enCeMoment };
 }
+
+/** AFF02 (revue du 14/12/2026) : état d'un bloc de la page des sorties tel que le script (appliquer() et titres() de
+ *  src/pages/var/index.astro) le mettra au chargement, calculé par le serveur pour que le premier appliquer() ne change
+ *  rien. Avant, la page arrivait avec toutes les sorties de chaque jour puis le script en cachait la plupart : saut de mise
+ *  en page de 0,35 à 0,69 (CLS). Mêmes règles que le script : filtres Gratuit et Pour les enfants du profil, 6 sorties par
+ *  jour (4 pour un bloc « petit »), titre et filet « Puis le reste du jour » d'après les sorties visibles. */
+export type EtatBloc = { cachees: Set<string>; reste: string | null; n: number; plus: string; ordre: string };
+export function etatBloc(l: (SortieVue & { score?: Score })[], p: Pick<ProfilVar, 'gratuit' | 'enfants' | 'seulEnfants'>, o: { limite?: number; de?: string; trie?: boolean } = {}): EtatBloc {
+  const limite = o.limite ?? 6;
+  const seulEnfants = p.enfants === true && p.seulEnfants === true;
+  const bonnes = l.filter(s => (!seulEnfants || s.enfants) && (!p.gratuit || s.gratuit === true));
+  const vis = bonnes.slice(0, limite);
+  const montrees = new Set(vis.map(s => s.id));
+  const cachees = new Set(l.filter(s => !montrees.has(s.id)).map(s => s.id));
+  const bon = (s: { score?: Score }) => s.score?.classe === 'pour';
+  let reste: string | null = null, ordre = '';
+  if (o.trie && vis.length) {
+    const i = vis.findIndex(s => !bon(s));
+    if (bon(vis[0])) { ordre = "Ce qui vous ressemble d'abord"; if (i > 0) reste = vis[i].id; }
+    else ordre = 'Peu de choses pour vos goûts ce jour-là. Voici le reste.';
+  }
+  const r = bonnes.length - vis.length;
+  const de = o.de ? ' ' + o.de : '';
+  const plus = r <= 0 ? '' : r === 1 ? 'Voir l’autre sortie' + de : `Voir les ${r} autres sorties${de}`;
+  return { cachees, reste, n: bonnes.length, plus, ordre };
+}

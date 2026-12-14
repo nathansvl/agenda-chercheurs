@@ -70,22 +70,41 @@ def plus_accentue(titres):
     return max(titres, key=lambda t: (sum(1 for c in t if ord(c) > 127), -len(t)))
 
 
+# LOG20 (revue du 14/12/2026) : les motifs se cherchaient dans le titre collé sans espaces (cle), d'où « développement »
+# -> Vélo, « Marchés de Noël » -> Randonnée, « Course aux œufs » -> Course à pied. Ils se cherchent désormais mot à mot,
+# sur le titre sans accents ni ponctuation mais avec ses espaces ; et les fausses courses (course aux œufs, caisses à
+# savon, garçons de café) ne valent plus une course à pied.
+PAS_COURSE = re.compile(r'\bcourses? (aux|au|a la|de la|des? (lits?|garcons|serveurs|caisses?|baignoires?|sacs?|brouettes?|escargots?))\b'
+                        r'|\bcaisses? a savon\b|\bgarcons de cafe\b|\bchasses? aux oeufs\b|\bcourses? en sacs?\b')
+MARCHE_MARCHE = re.compile(r'\bmarches?\b(?! (de|du|des|d|aux|au|nocturnes?|artisan\w*|paysans?|provencale?s?|fermiers?|gourmands?|'
+                           r'noel|creatifs?|potiers?|producteurs?|bio|hebdomadaires?|forain\w*))')
+
+
+def mots(s):
+    """« Course aux œufs de Pâques ! » -> « course aux oeufs de paques » : sans accents, minuscules, mots séparés d'une espace."""
+    s = ''.join(c for c in unicodedata.normalize('NFD', (s or '').replace('œ', 'oe').replace('Œ', 'oe')) if unicodedata.category(c) != 'Mn').lower()
+    return re.sub(r'[^a-z0-9]+', ' ', s).strip()
+
+
 def themes_sport(titre, defaut=True):
     """Catégories posées dans « themes » pour que la taxonomie du Var range l'épreuve (sport.course, sport.velo...).
     defaut : une épreuve sans autre indice est une course à pied (vrai pour Kikourou et u-Trail, pas pour un agenda municipal)."""
-    t = cle(titre)
+    t = mots(titre)
     th = []
-    if re.search(r'swimrun', t):
+    if re.search(r'\bswim ?run\b', t):
         th += ['Swimrun', 'Nage en eau libre']
-    if re.search(r'triathlon|duathlon|aquathlon|vetathlon|bikeandrun|raid', t):
+    if re.search(r'\b(triathlon|duathlon|aquathlon|vetathlon|raids?)\b|\bbike (and )?run\b', t):
         th.append('Triathlon et multisports')
-    if re.search(r'vtt|velo|cyclo|gravel', t):
+    if re.search(r'\b(vtt|velos?|cyclo\w*|gravel)\b', t):
         th.append('Vélo')
-    if re.search(r'trail|ultra|montee|kilometrevertical', t):
+    if re.search(r'\b(trails?|ultra ?trails?|ultras?|ultramarathon|montees?|kilometres? verticale?s?)\b', t):
         th.append('Trail')
-    if re.search(r'marche(?!de)|randonnee|rando', t) and not re.search(r'trail', t):
+    if (MARCHE_MARCHE.search(t) or re.search(r'\b(randonnees?|randos?)\b', t)) and 'Trail' not in th:
         th.append('Randonnée')
-    if (defaut and not th) or re.search(r'course|foulee|marathon|semi(des|de|du|$)|corrida|10km|cross|running|run\b|boucle|classic', t):
+    fausse = PAS_COURSE.search(t)
+    reste = re.sub(r'\bbike (and )?run\b|\bswim ?run\b', ' ', t)   # le « run » d'un bike and run n'est pas une course seule
+    vraie = re.search(r'\b(courses?|foulees?|marathon|semi|corrida|10 ?km|cross|running|run|boucles?|classic)\b', reste)
+    if not fausse and ((defaut and not th) or vraie):
         th.append('Course à pied')
     return th
 

@@ -17,7 +17,8 @@ FLUX = 'https://www.pierrefeu-du-var.fr/feed/rss-evenements'
 SOURCE = 'ville-pierrefeu'
 SPORT = re.compile(r'\b(football|rugby|basket|volley|handball|tennis|tournoi|semi|marathon|trail|course|cross|rando|vtt|velo|'
                    r'cyclo|jeu provencal|petanque|boules|tete a tete|triathlon|natation|judo|karate|gym|match|vs|face (a|au|aux))\b')
-PAS_SPORT = re.compile(r'\bloto\b|\bbourse\b|\bforum\b')
+# LOG20 (revue du 14/12/2026) : une course aux œufs ou de caisses à savon n'est pas une épreuve sportive.
+PAS_SPORT = re.compile(r'\bloto\b|\bbourse\b|\bforum\b|\bcourses? aux\b|\bcaisses? a savon\b|\bgarcons de cafe\b|\bchasses? aux oeufs\b')
 CATEGORIES = [('jeu provencal|petanque|tete a tete|boules', 'Pétanque'), ('football', 'Football'), ('rugby', 'Rugby'),
               ('basket', 'Basket'), ('volley', 'Volley-ball'), ('handball', 'Handball')]
 

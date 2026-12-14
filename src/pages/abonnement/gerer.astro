@@ -5,7 +5,7 @@
 // personne touche « Se désabonner » ; ce POST désinscrit sans page. Un GET ne change jamais rien.
 import CoqueVar from '../../components/var/CoqueVar.astro';
 import { lireLien, valeurCookie, COOKIE_ABO } from '../../lib/var-abonnes';
-import { lire, desinscrire, effacer, changerProfil, Indisponible, demander } from '../../lib/var-abonnes-site';
+import { lire, desinscrire, effacer, changerProfil, Indisponible, demander, TropDeDemandes } from '../../lib/var-abonnes-site';
 import { lireProfil, aUnProfil, nettoyer, resume } from '../../lib/var-profil';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -38,8 +38,13 @@ else {
         message = ok ? 'C’est enregistré : le mail suit maintenant les réglages de ce navigateur.' : '';
       } else if (action === 'reabonner') {
         const avant = await lire(id);
-        if (avant?.email) await demander(Astro.url.origin, avant.email, aUnProfil(Astro.cookies) ? lireProfil(Astro.cookies) : nettoyer(avant.profil));
-        message = 'Un mail de confirmation vient de partir : touchez « Je confirme » pour reprendre le mail du jeudi.';
+        try {
+          if (avant?.email) await demander(Astro.url.origin, avant.email, aUnProfil(Astro.cookies) ? lireProfil(Astro.cookies) : nettoyer(avant.profil));
+          message = 'Un mail de confirmation vient de partir : touchez « Je confirme » pour reprendre le mail du jeudi.';
+        } catch (e) {
+          if (!(e instanceof TropDeDemandes)) throw e;
+          message = "Beaucoup de demandes d'inscription arrivent en ce moment, et aucun mail n'est parti. Réessayez dans une heure.";
+        }
       }
     }
     ligne = await lire(id);

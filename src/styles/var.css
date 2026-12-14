@@ -69,6 +69,9 @@ svg.ico .ps { fill: currentColor; }
 .lien-var { display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; border: 0;
   font: 600 1.125rem/1.3 var(--sans); color: var(--encre); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; cursor: pointer; text-align: left; }
 .lien-var:hover { text-decoration-thickness: 3px; }
+/* AFF20 (revue du 14/12/2026) : un lien au fil d'un paragraphe reste en ligne (l'inline-flex de 44 px écartait sa ligne
+   des autres) ; la zone de toucher vient d'un remplissage vertical, qui ne change pas la hauteur de ligne. */
+.lien-var.dans-texte { display: inline; min-height: 0; padding-block: 10px; font-size: inherit; line-height: inherit; }
 .bouton-var { display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2); min-height: 48px; padding: 10px 20px; text-align: center;
   font: 700 1.125rem/1.2 var(--sans); border: 2px solid var(--encre); background: var(--papier); color: var(--encre);
   text-decoration: none; cursor: pointer; }
@@ -192,4 +195,12 @@ svg.ico .ps { fill: currentColor; }
 .pied-var { width: min(var(--large), calc(100% - 2 * var(--e-4))); margin: var(--e-8) auto 0; padding: var(--e-5) 0 var(--e-7); border-top: 2px solid var(--encre);
   display: grid; gap: var(--e-2); color: var(--gris); font-size: 1rem; }
 .pied-var p { max-width: 60em; }
+/* AFF14 (revue du 14/12/2026) : sur l'accueil pas à pas et la page du mail du jeudi, le pied suit la colonne de 760 px
+   (moins ses marges) au lieu de la largeur large : un seul axe de ferrage sur la page. */
+.var.bv .pied-var, .var.ab .pied-var { width: min(calc(760px - 2 * var(--e-4)), calc(100% - 2 * var(--e-4))); }
+@media (min-width: 1000px) { .var.bv:has(.bv-q-mur:not([hidden])) .pied-var { width: min(calc(1240px - 2 * var(--e-4)), calc(100% - 2 * var(--e-4))); } }
 .pied-var strong { color: var(--encre); }
+
+/* AFF02 (revue du 14/12/2026) : volets des fiches fermés dès le premier affichage quand le script tourne (il les ferme
+   ensuite par l'attribut hidden ; une fiche ouverte porte la classe « ouvert »). Sans script, ils restent lisibles. */
+.js .sortie:not(.ouvert) > .s-volet { display: none; }

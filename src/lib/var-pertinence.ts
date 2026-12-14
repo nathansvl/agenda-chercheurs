@@ -219,12 +219,14 @@ export const loin = (s: { trajet: number | null }, max: number = PLAFOND_TRAJET)
 const RANG_CLASSE: Record<Classe, number> = { pour: 0, voisin: 1, '': 2 };
 /** Classe des sorties : dans le temps de route d'abord, puis le rang du bas en dernier, puis « pour vous », voisins, le
  *  reste ; dans chaque classe la clé la plus haute, puis l'heure. Garde le score sur chaque sortie. */
-export function classer<T extends SortiePourScore & { heure?: string }>(l: T[], q: Personne): (T & { score: Score })[] {
+// LOG14 (revue du 14/12/2026) : à égalité, l'heure brute h0 (« 09:00 ») et non l'heure dite (« 9 h », qui passait après « 14 h »).
+const cleHeure = (s: { h0?: string; heure?: string }) => s.h0 || (s.heure ? s.heure.replace(/^(\d)\b/, '0$1') : '') || '99:99';
+export function classer<T extends SortiePourScore & { heure?: string; h0?: string }>(l: T[], q: Personne): (T & { score: Score })[] {
   const max = q.trajetMax ?? PLAFOND_TRAJET;
   return l.map(s => ({ ...s, score: scoreSortie(s, q) }))
     .sort((a, b) => Number(loin(a, max)) - Number(loin(b, max)) || Number(a.score.bas) - Number(b.score.bas)
       || RANG_CLASSE[a.score.classe] - RANG_CLASSE[b.score.classe]
-      || b.score.cle - a.score.cle || (a.heure || '99').localeCompare(b.heure || '99'));
+      || b.score.cle - a.score.cle || cleHeure(a).localeCompare(cleHeure(b)));
 }
 /** La personne a-t-elle dit quelque chose qui oriente le tri ? Sinon on parle de « programme général ». */
 export const aDesInterets = (q: Personne) => q.interets.length > 0 || q.passions.length > 0 || q.enfants === true;

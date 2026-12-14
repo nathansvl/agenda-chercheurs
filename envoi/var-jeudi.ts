@@ -23,6 +23,7 @@ import { nettoyer, type ProfilVar } from '../src/lib/var-profil';
 import { lienGerer, NOM_EXPEDITEUR } from '../src/lib/var-abonnes';
 import { departDuTexte } from '../src/lib/var-profil';
 import { sortiesVar } from '../src/lib/var-sorties';
+import { AGE_MAX_H } from '../src/lib/instantane';
 
 const args = process.argv.slice(2);
 const arg = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
@@ -69,9 +70,14 @@ if (js !== 4 && js !== 5 && !FORCER_JOUR) { console.log(`${jourParis} n'est ni u
 const jeudi = new Date(new Date(jourParis + 'T12:00:00Z').getTime() - ((js - 4 + 7) % 7) * 864e5).toISOString().slice(0, 10);
 
 // Instantané du Var absent ou périmé : on n'envoie rien (sinon chaque abonné serait noté « sans sortie » pour la semaine).
+// LOG17 (revue du 14/12/2026) : l'âge se lit dans l'en-tête du fichier (sortiesVar le rend même périmé, LOG16), avec le
+// même seuil que le site (AGE_MAX_H) ; le message dit « absent » ou « vieux de 40 h » selon le vrai cas.
 const inst = sortiesVar(14);
 const ageH = inst.genereLe ? (Date.now() - new Date(inst.genereLe).getTime()) / 36e5 : Infinity;
-if (!inst.liste.length || ageH > 48) { console.error(`instantané du Var ${inst.liste.length ? `vieux de ${Math.round(ageH)} h` : 'absent'} : aucun envoi, la tâche passe au rouge.`); process.exit(1); }
+if (!inst.genereLe || ageH > AGE_MAX_H || !inst.liste.length) {
+  const pourquoi = !inst.genereLe ? 'absent ou illisible' : ageH > AGE_MAX_H ? `vieux de ${Math.round(ageH)} h (seuil ${AGE_MAX_H} h)` : 'sans aucune sortie à venir';
+  console.error(`instantané du Var ${pourquoi} : aucun envoi, la tâche passe au rouge.`); process.exit(1);
+}
 
 const c = new pg.Client({ connectionString: `postgresql://role_envoi:${encodeURIComponent(process.env.ROLE_ENVOI_MDP!)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();

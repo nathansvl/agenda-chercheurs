@@ -26,7 +26,7 @@ const ouvert = !replie || precis.length > 0 || passions.length > 0;
   <div class="ci-plus" id={`${id}-plus`} data-ci-plus hidden={!ouvert}>
     <div class="champ-var" data-interets>
       <label class="ci-label" for={`${id}-saisie`}>Un sport, une musique, une passion…</label>
-      <p class="ci-aide" id={`${id}-aide`}>Tapez quelques lettres : « jazz », « céram », « kite », « vigne ». Touchez une proposition, ou Entrée pour garder votre mot.</p>
+      <p class="ci-aide" id={`${id}-aide`}>Tapez quelques lettres : « jazz », « céram », « kite », « vigne ». Touchez une proposition, ou Entrée pour garder votre mot.</p>
       <ul class="pastilles" data-pastilles aria-label="Vos centres d'intérêt">
         {precis.map(c => <li class="pastille"><i class="ci-emoji" aria-hidden="true">{emojiDe(c)}</i><span>{NOEUD.get(c)!.nom}</span><input type="hidden" name="interets" value={c} /><button type="button" class="pastille-x" aria-label={`Retirer ${NOEUD.get(c)!.nom}`}>×</button></li>)}
         {passions.map(t => <li class="pastille">{emojiInteret(t) && <i class="ci-emoji" aria-hidden="true">{emojiInteret(t)}</i>}<span>{t}</span><input type="hidden" name="passions" value={t} /><button type="button" class="pastille-x" aria-label={`Retirer ${t}`}>×</button></li>)}

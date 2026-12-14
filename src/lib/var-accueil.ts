@@ -6,7 +6,7 @@
 // Rien de personnel ici : les mêmes données pour tout le monde (le lieu de départ ne change que le compte des sorties).
 import { NOEUDS, NOEUD, DOMAINES, normaliser, emojiDe } from './var-themes';
 import { sortiesVar, aujourdhuiParis } from './var-sorties';
-import { instantane } from './instantane';
+import { instantaneMemePerime } from './instantane';
 import { themesDePassion } from './var-pertinence';
 import type { Depart } from './var-trajets';
 // Règle du comptage partagée avec la page (14/12/2026) : le même fichier est embarqué tel quel dans le mur d'intérêts.
@@ -71,7 +71,7 @@ export function donneesMur(depart?: Depart): DonneesMur {
   for (const x of NOEUDS) n[x.code] = [x.nom, emojiDe(x.code), compte.get(x.code) ?? 0];
   const so: SortieMur[] = liste.map(s => [s.titre, s.ville, s.continu ? '' : (s.jours.find(j => j >= jour) ?? s.jours[0] ?? ''), s.themes, (s.lieuPrecis || s.lieu || '').split(',')[0].trim()]);
   const rang = new Map(liste.map((s, i) => [s.id, i]));
-  const sug = instantane('var')?.suggestions;
+  const sug = instantaneMemePerime('var')?.suggestions;
   const noms: DonneesMur['noms'] = (sug?.noms ?? [])
     .map(([t, g, ids]) => [t, g, ids.map(id => rang.get(id)).filter((i): i is number => i != null)] as [string, 'nom' | 'lieu', number[]])
     .filter(x => x[2].length > 0);

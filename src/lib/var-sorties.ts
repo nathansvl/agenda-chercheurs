@@ -3,7 +3,7 @@
 //
 // Une sortie qui court sur plus de 14 jours sans séances datées (marché de toute l'année, exposition de trois mois) est
 // « en continu » : elle ne s'affiche pas chaque jour, elle va dans sa propre rubrique, pour ne pas noyer les sorties datées.
-import { instantane, sortiesDe } from './instantane';
+import { instantaneMemePerime, AGE_MAX_H, sortiesDe } from './instantane';
 import { configEspace } from './espace';
 import { themesParRegles, themesValides, NOEUD, epreuveAdulte } from './var-themes';
 import { jugementsDuSite, type JugementsSortie } from './var-jugements';
@@ -109,18 +109,27 @@ const court = (s: string, n: number) => {
   return c.slice(0, Math.max(c.lastIndexOf(' '), n - 20)).replace(/[,;:.\s]+$/, '') + '…';
 };
 
+/** SEC04 (revue du 14/12/2026) : lien en http ou https seulement, sinon vide (même règle que lienHttp de agenda-ics.ts,
+ *  recopiée ici pour ne pas tirer la base et le profil des chercheurs dans le Var). Un flux piégé qui publierait
+ *  « javascript:… » ne donne plus de lien actif, ni sur la page ni dans les mails (ils lisent tous SortieVue.lien). */
+export function lienSur(lien: string | null | undefined): string {
+  try { const u = new URL(String(lien ?? '').trim()); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
+}
+
 /** Thèmes déjà calculés, par sortie (le calcul parcourt toute la taxonomie : on ne le refait pas à chaque page). */
 const THEMES = new Map<string, string[]>();
 
-export type Sorties = { liste: SortieVue[]; jour: string; genereLe: string | null; source: 'instantane' | 'absent' };
+/** source : 'perime' quand l'instantané a plus de AGE_MAX_H heures (LOG16) ; la liste reste servie, la date s'affiche. */
+export type Sorties = { liste: SortieVue[]; jour: string; genereLe: string | null; source: 'instantane' | 'perime' | 'absent' };
 
 /** Les sorties à venir du Var, depuis l'instantané. Horizon : `jours` jours (les sorties en continu sont gardées).
  *  Trajet compté depuis `commune` (départ du profil ou code INSEE, Hyères par défaut) ; aucune sortie n'est
  *  écartée pour son trajet. Une sortie sans coordonnées reste visible, sans trajet. */
 export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sorties {
   const jour = aujourdhuiParis();
-  const inst = instantane('var');
+  const inst = instantaneMemePerime('var');
   if (!inst) return { liste: [], jour, genereLe: null, source: 'absent' };
+  const perime = (Date.now() - Date.parse(inst.genere_le)) / 3600_000 > AGE_MAX_H;
   const s = sortiesDe(inst);
   const JUG = jugementsDuSite(inst as { jugements?: [string, string, string, string, string][] });
   const limite = ajouter(jour, horizon);
@@ -175,7 +184,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
     const pasEnfants = adulte || (tard && !x?.ages);
     liste.push({
       id: e.id, titre: e.titre.trim(), type, typeNom: TYPES[type] ?? 'Sortie', famille: familleVue, familleNom: FAMILLES[familleVue] ?? '',
-      familles: pasEnfants ? famsVues.filter(f => f !== 'enfants') : famsVues, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 310), lien: e.lien,
+      familles: pasEnfants ? famsVues.filter(f => f !== 'enfants') : famsVues, ville: e.ville ? villeUnique(e.ville.trim()) : '', lieu: e.lieu || '', resume: court(e.resume ?? '', 310), lien: lienSur(e.lien),
       debut: e.date_debut, fin, jours, continu, heure: heureDite(h0), heureFin: heureDite(h1), h0, h1,
       lat: e.lat ?? null, lon: e.lon ?? null, adresse: (e.lieu ?? '').replace(/\s+/g, ' ').trim(),
       trajet: tr?.min ?? null, trajetEstime: !!tr?.estime, gratuit: e.gratuit, prix: (e.prix ?? '').trim(),
@@ -185,14 +194,15 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
       ancienne: !!maj && maj < ajouter(jour, -365),
       source: e.source, themes, public: pasEnfants && x?.public === 'enfants' ? 'tout' : x?.public ?? 'tout', ages: adulte ? null : x?.ages ?? null,
       lieuPrecis: lieuPrecis(e.lieu ?? '', e.ville ?? ''),
-      reservation: x?.reservation && x.reservation.some(Boolean) ? { etat: x.reservation[0] ?? '', lien: x.reservation[1] ?? '', tel: x.reservation[2] ?? '' } : null,
+      reservation: x?.reservation && x.reservation.some(Boolean) ? { etat: x.reservation[0] ?? '', lien: lienSur(x.reservation[1]), tel: x.reservation[2] ?? '' } : null,
       phrase: x?.phrase ?? '', phraseOrigine: x?.phraseOrigine ?? '',
       themesNoms: nomsThemes(themes),
       jug: JUG.get(e.id),
     });
   }
-  liste.sort((a, b) => (a.jours[0] ?? '9999').localeCompare(b.jours[0] ?? '9999') || (a.heure || '99').localeCompare(b.heure || '99') || (a.trajet ?? 99) - (b.trajet ?? 99));
-  return { liste, jour, genereLe: inst.genere_le, source: 'instantane' };
+  // LOG14 (revue du 14/12/2026) : l'heure brute « 09:00 » se compare comme du texte ; l'heure dite (« 14 h », « 9 h ») mettait 14 h avant 9 h.
+  liste.sort((a, b) => (a.jours[0] ?? '9999').localeCompare(b.jours[0] ?? '9999') || (a.h0 || '99:99').localeCompare(b.h0 || '99:99') || (a.trajet ?? 99) - (b.trajet ?? 99));
+  return { liste, jour, genereLe: inst.genere_le, source: perime ? 'perime' : 'instantane' };
 }
 
 /** Les sorties datées d'un jour donné. */

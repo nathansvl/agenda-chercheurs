@@ -5,7 +5,7 @@ import type { APIRoute } from 'astro';
 import { waitUntil } from '@vercel/functions';
 import { cleLibre, estLibre, jugerLibre, magasinBase, appelPossible, chargerLibres, blocIp } from '../../lib/var-libres';
 import { sortiesVar } from '../../lib/var-sorties';
-import { instantane } from '../../lib/instantane';
+import { instantaneMemePerime } from '../../lib/instantane';
 import { ipDe } from '../../lib/code-connexion';
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
@@ -28,7 +28,7 @@ export const POST: APIRoute = async ({ locals, request, clientAddress }) => {
   const bloc = await blocIp(ipDe(request, clientAddress));
   const tache = (async () => {
     const liste = sortiesVar(31).liste;
-    return jugerLibre(t, bloc, liste.map(s => ({ id: s.id, titre: s.titre, resume: s.phrase || s.resume, ville: s.ville, themes: s.themes })), instantane('var')?.suggestions, await magasinBase());
+    return jugerLibre(t, bloc, liste.map(s => ({ id: s.id, titre: s.titre, resume: s.phrase || s.resume, ville: s.ville, themes: s.themes })), instantaneMemePerime('var')?.suggestions, await magasinBase());
   })().catch(() => 'echec');
   try { waitUntil(tache); } catch { /* hors Vercel : la tâche suit son cours */ }
   return json({ etat: 'attente' }, 202);

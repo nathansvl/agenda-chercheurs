@@ -69,11 +69,15 @@ ${paragraphes.map(p => `<tr><td style="padding:0 0 16px;font-size:18px;line-heig
   return { html, texte };
 }
 
-/** Mail de confirmation (double confirmation). */
+/** Mail de confirmation (double confirmation). SEC02 (revue du 14/12/2026) : ce mail part à une adresse qui n'a encore
+ *  rien confirmé, tapée par n'importe qui ; il ne recopie donc aucun texte libre du cookie (les passions). Seuls restent le
+ *  départ (pris dans la liste des lieux) et les thèmes de la taxonomie, que nettoyer() a déjà filtrés. */
 export function mailConfirmation(lienC: string, p: ProfilVar) {
   const objet = 'Confirmez votre inscription au mail du jeudi';
+  const sur = nettoyer(p);
+  const dit = resume({ ...sur, passions: [] }) + (sur.passions.length ? ', avec vos centres d’intérêt' : '');
   const { html, texte } = court(objet, [
-    `Vous avez demandé à recevoir chaque jeudi le programme du week-end autour de chez vous, ${resume(p)}.`,
+    `Vous avez demandé à recevoir chaque jeudi le programme du week-end autour de chez vous, ${dit}.`,
     "Pour que le mail parte, confirmez avec le bouton ci-dessous. Le lien reste valable 7 jours ; sans confirmation, l'adresse est effacée.",
   ], { texte: 'Je confirme', lien: lienC }, "Vous n'avez rien demandé ? Ignorez ce mail : vous ne recevrez rien d'autre.");
   return { objet, html, texte };
