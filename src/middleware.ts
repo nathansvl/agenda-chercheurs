@@ -8,26 +8,10 @@ import { pageIndisponible } from './lib/indisponible';
 import { noter, paramsSurs } from './lib/usage';
 import { waitUntil } from '@vercel/functions';
 import { dansEspace, espaceDeHote } from './lib/espace';
+import { ENTETES } from './lib/entetes';
 
-// En-têtes de sécurité (S7) posés sur chaque réponse.
-const ENTETES: Record<string, string> = {
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'X-Frame-Options': 'DENY',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
-  'Content-Security-Policy': [
-    "default-src 'self'",
-    "img-src 'self' data: https://tiles.openfreemap.org",
-    "style-src 'self' 'unsafe-inline'",
-    "script-src 'self' 'unsafe-inline'",
-    "connect-src 'self' https://tiles.openfreemap.org",
-    "worker-src 'self' blob:",
-    "font-src 'self' https://tiles.openfreemap.org",
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join('; '),
-};
+// En-têtes de sécurité (S7) posés sur chaque réponse : src/lib/entetes.ts (SEC06, 14/12/2026 : les mêmes valeurs sont
+// posées par vercel.json sur les fichiers statiques et la coque prérendue, que le middleware ne voit pas).
 
 // Coque de l'agenda (07/12/2026, pages/coque-agenda) : le document statique de la langue, coupé au repère #fin-coque, gardé
 // en mémoire par instance (servi par le CDN, environ 10 Ko). Un échec n'est pas gardé : le prochain appel réessaie.
@@ -118,6 +102,9 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   // 08/12/2026 : travaux qu'une page remet à après son envoi complet (apresEnvoi, plus bas).
   // 11/12/2026 : aussi le détail d'une fiche (index de la recherche préparé après l'envoi, voir api/fiche/[id].astro).
   if (chemin === '/agenda' || chemin.startsWith('/api/fiche/')) ctx.locals.apresEnvoi = [];
+  // LOG07 (revue du 14/12/2026) : la suite de la page légère (en-tête X-Suite-Agenda, public/suite-agenda.js) redemande
+  // /agenda en arrière-plan ; elle n'est pas un second chargement de page (les erreurs restent notées).
+  const suiteAgenda = ctx.request.headers.get('x-suite-agenda') === '1';
   const suivre = chemin !== '/api/usage' && !chemin.startsWith('/api/o/');
   const route = (ctx as any).routePattern ?? chemin;
   const noterErreur = (e: unknown) => {
@@ -125,7 +112,7 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
       valeur: { m: ctx.request.method, message: String((e as Error)?.message ?? e).slice(0, 180) }, duree_ms: performance.now() - t0 });
   };
   const noterReponse = (r: Response, coque = false) => {
-    if (!suivre) return;
+    if (!suivre || (suiteAgenda && r.status < 500)) return;
     const ms = performance.now() - t0;
     const doc = !api && (r.headers.get('content-type') ?? '').includes('text/html');
     const depuisMail = ctx.url.searchParams.get('src') === 'mail';

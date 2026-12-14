@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { commeUtilisateur } from './db';
 import { NOM } from './marque';
 import { lireProfil } from './profil';
-import { trier, aujourdhui } from './tri';
+import { aujourdhui, chargerDonnees, sujetsDuTri, listeAffichee, dansLaListe } from './tri';
 import { LANGUES, traduire, type Langue } from '../i18n';
 import localist from '../../collecte/localist.json';
 
@@ -220,12 +220,15 @@ export async function calendrier(jeton: string, tout = false): Promise<string | 
     // La suite (profil, tri) se lit sous l'identité de la personne, dans la même transaction.
     await c.query("select set_config('app.user_id', $1, true)", [uid]);
     const p = await lireProfil(c, uid);
-    // Tout l'agenda : ce que la liste montre (hors « plus loin », sauf personnes suivies), en plus des choix de la personne.
+    // Tout l'agenda : ce que la liste montre, en plus des choix de la personne. LOG04 (revue du 14/12/2026) : même définition
+    // que la page (listeAffichee puis dansLaListe) ; avant, un appel masqué d'office partait dans l'agenda du téléphone, un
+    // événement du jour hors d'atteinte y restait, et les lointains « au cœur » montrés par la liste n'y étaient pas.
     if (tout && p) {
       const deja = new Set(r.rows.map((x: any) => x.id));
-      for (const e of await trier(c, p, {})) {
-        if (deja.has(e.id) || e.avis === 'pas_pour_moi') continue;
-        if (e.zone === 'loin' && !e.raisons.some(x => x.genre === 'personne')) continue;
+      const d = await chargerDonnees(c, p);
+      const { sujets, domaines } = await sujetsDuTri(c, p);
+      for (const e of await listeAffichee(c, p, d, [...sujets, ...domaines])) {
+        if (deja.has(e.id) || e.avis === 'pas_pour_moi' || !dansLaListe(e)) continue;
         r.rows.push({ id: e.id, titre: e.titre, date_debut: e.date_debut, date_fin: e.date_fin, heure_debut: e.heure_debut, heure_fin: e.heure_fin,
           lieu: e.lieu, ville: e.ville, pays: e.pays, lat: e.lat, lon: e.lon, en_ligne: e.en_ligne, intervenants: e.intervenants, resume: e.resume,
           lien: e.lien, type: e.type, date_limite: e.date_limite, seances: e.seances, propose: true });
@@ -261,8 +264,10 @@ export function ics(rows: any[], langue: Langue = 'fr'): string {
     }
     // Séminaire en plusieurs séances (tests à l'aveugle du 01/12/2026, T1) : une entrée par séance à venir, chacune à son
     // jour et à ses heures, au lieu d'un bloc continu du premier au dernier jour.
+    // LOG03 (revue du 14/12/2026) : dès qu'une liste de séances existe, chaque séance à venir est émise, même s'il n'en reste
+    // qu'une (le bloc allait sinon de la première séance, passée, à la dernière).
     const aVenir = Array.isArray(e.seances) ? e.seances.map(String).filter((x: string) => x >= aujourdhui()) : [];
-    if (aVenir.length > 1) {
+    if (aVenir.length >= 1 && e.seances.length > 1) {
       for (const jour of aVenir) lignes.push(...vevent({ ...e, date_debut: jour, date_fin: jour }, `${e.id}-${jour.replace(/-/g, '')}`, maintenant, lien));
       continue;
     }

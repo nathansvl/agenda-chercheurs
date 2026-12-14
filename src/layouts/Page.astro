@@ -82,7 +82,9 @@ const libelleMenu = badgeMenu === 0 ? t('menu.bouton') : badgeMenu === 1 ? t('me
   {appli ? (
     <div class="appli">
       <header class="bandeau-appli">
-        <button type="button" class="bouton-menu" hidden data-menu aria-expanded="false" aria-controls="panneau" aria-haspopup="dialog" aria-label={libelleMenu} data-libelle-0={t('menu.bouton')} data-libelle-1={t('menu.actifs_1')} data-libelle-n={t('menu.actifs_n')}>
+        {/* AFF01 (revue du 14/12/2026) : rendu visible d'emblée (html.aa-js, posé dans l'en-tête) ; dévoilé par menu.js vers
+            1,5 s, il faisait descendre tout le contenu (CLS 0,10 à 0,15 sous 1100 px). */}
+        <button type="button" class="bouton-menu" data-menu aria-expanded="false" aria-controls="panneau" aria-haspopup="dialog" aria-label={libelleMenu} data-libelle-0={t('menu.bouton')} data-libelle-1={t('menu.actifs_1')} data-libelle-n={t('menu.actifs_n')}>
           <Fragment set:html={picto('menu')} /><span aria-hidden="true">{t('menu.bouton')}</span><span class="badge-menu" aria-hidden="true" data-maj="badge-menu" hidden={badgeMenu === 0}>{badgeMenu}</span>
         </button>
         <a class="marque-site" href="/agenda"><MarqueSite /></a>

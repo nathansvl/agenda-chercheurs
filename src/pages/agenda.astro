@@ -134,7 +134,8 @@ const completState = Astro.url.searchParams.get('complet');
 const ancienProfil = !!visiteAvant || (profil.cree_le ? Date.now() - new Date(profil.cree_le).getTime() > 6 * 3600_000 : false);
 const encartProfil = manqueProfil.length > 0 && !profil.encart_profil && !Astro.url.searchParams.has('bienvenue')
   && (ancienProfil || Astro.url.searchParams.get('completer') === '1');
-if (encartProfil && completState !== 'lieu' && completState !== 'vide') noter(user.id, { type: 'encart_profil', cible: 'vu', page: '/agenda', valeur: { manque: manqueProfil } });
+// LOG07 (revue du 14/12/2026) : la suite de la page légère (public/suite-agenda.js) ne recompte pas l'encart.
+if (encartProfil && completState !== 'lieu' && completState !== 'vide' && !Astro.request.headers.has('x-suite-agenda')) noter(user.id, { type: 'encart_profil', cible: 'vu', page: '/agenda', valeur: { manque: manqueProfil } });
 // U8 (30/11/2026) : accueil commencé mais pas fini, on y revient (les écrans déjà remplis gardent leurs réponses).
 if (!profil.onboarding_fini) return renvoi('/bienvenue');
 const maintenantParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());

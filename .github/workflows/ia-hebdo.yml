@@ -63,6 +63,8 @@ jobs:
       zones: ${{ steps.plan.outputs.zones }}
     steps:
       - uses: actions/checkout@v4
+        # SEC08 (14/12/2026) : le jeton GitHub ne reste pas dans .git/config, où un agent qui lit le web pourrait le lire.
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm install -g @anthropic-ai/claude-code
@@ -145,6 +147,8 @@ jobs:
         zone: ${{ fromJSON(needs.semaine.outputs.zones) }}
     steps:
       - uses: actions/checkout@v4
+        # SEC08 (14/12/2026) : le jeton GitHub ne reste pas dans .git/config, où un agent qui lit le web pourrait le lire.
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm install -g @anthropic-ai/claude-code

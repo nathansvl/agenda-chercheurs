@@ -3,7 +3,8 @@
 //   --essai : n'écrit qu'à cette adresse (doit être celle d'un compte existant) ; --sans-envoi : affiche sans envoyer.
 import pg from 'pg';
 import { lireProfil } from '../src/lib/profil';
-import { trier, horsDAtteinte, chargerDonnees, enregistres, type Trie } from '../src/lib/tri';
+import { trier, chargerDonnees } from '../src/lib/tri';
+import { contenuMailSemaine, profilIncomplet } from './contenu-semaine';
 import { type Langue } from '../src/i18n';
 import { envoyer } from '../src/lib/mail';
 import { rendreMailSemaine } from './gabarit-semaine';
@@ -14,7 +15,6 @@ const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? p
 const essai = arg('--essai');
 const sansEnvoi = process.argv.includes('--sans-envoi');
 const SITE = process.env.SITE_URL ?? process.env.BETTER_AUTH_URL ?? 'https://auxaguets.org';
-const MAX_NOUVEAUX = 6;
 
 const c = new pg.Client({ connectionString: `postgresql://role_envoi:${encodeURIComponent(process.env.ROLE_ENVOI_MDP!)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
@@ -27,8 +27,6 @@ if (espaceCourant() !== 'chercheurs' && !process.argv.includes('--essai')) { con
 const aujourdhui = new Date();
 const jourIso = ((aujourdhui.getUTCDay() + 6) % 7) + 1;
 const semaine = aujourdhui.toISOString().slice(0, 10);
-const dans7 = new Date(aujourdhui); dans7.setUTCDate(dans7.getUTCDate() + 7);
-const lundi = aujourdhui;
 // Heure de Paris à l'instant du passage, en minutes (P9-20 : ce qui a commencé n'est plus proposé).
 const minutesParis = (() => { const [h, m] = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(aujourdhui).split(':').map(Number); return h * 60 + m; })();
 
@@ -62,30 +60,9 @@ for (const { id, email } of comptes) {
 
     const donnees = await chargerDonnees(c as any, profil);
     const tous = await trier(c as any, profil, {}, donnees);
-    const vus = new Set<string>();
-    const prendre = (liste: Trie[], n: number) => { const r = liste.filter(e => !vus.has(e.id)).slice(0, n); r.forEach(e => vus.add(e.id)); return r; };
-    const fin7 = dans7.toISOString().slice(0, 10);
-    const estEcheance = (e: Trie) => !!e.date_limite && (e.type === 'appel' || e.type === 'financement');
-    // Ordre : ce que tu as choisi cette semaine, les personnes suivies, les nouveautés proches, les ponts, les échéances.
-    // P9-20 (passe 9, 03/12/2026) : « Tes rendez-vous » montrait un événement déjà commencé (13 h 30 le jour même, P1) et
-    // pas les événements enregistrés au-delà de sept jours (P9, P10). Ce qui a commencé à l'heure du mail n'entre plus nulle
-    // part ; les enregistrés à venir dans les 30 jours y entrent tous (10 au plus), qu'ils aient déjà été envoyés ou non.
-    const commence = (e: Trie) => !estEcheance(e) && (e.prochaine < semaine || (e.prochaine === semaine && horsDAtteinte(e, semaine, minutesParis)));
-    const fin30 = new Date(aujourdhui); fin30.setUTCDate(fin30.getUTCDate() + 30);
-    // Les enregistrés viennent de la liste « Enregistrés » du site (enregistres) : un événement enregistré hors de ses sujets n'est pas dans le tri.
-    const semaineEvt = prendre(enregistres(donnees, profil, tous).filter(e => !commence(e) && e.prochaine < fin30.toISOString().slice(0, 10)).sort((a, b) => a.prochaine.localeCompare(b.prochaine)), 10);
-    void fin7;
-    const suivies = prendre(tous.filter(e => !deja.has(e.id) && !commence(e) && e.raisons.some(r => r.genre === 'personne')), 10);
-    // 02/12/2026 (jugement de pertinence) : les sujets voisins seulement s'il reste de la place après les pertinents, et
-    // jamais seuls : un mail ne part pas pour des voisins uniquement.
-    const nouveauxDe = (l: Trie[]) => l.filter(e => e.zone === 'proche' && !deja.has(e.id) && !estEcheance(e) && !e.avis && e.prochaine > semaine).sort((a, b) => b.score - a.score);
-    const pertinents = prendre(nouveauxDe(tous.filter(e => !e.voisin)), MAX_NOUVEAUX);
-    const voisinsMail = pertinents.length ? prendre(nouveauxDe(tous.filter(e => e.voisin)), MAX_NOUVEAUX - pertinents.length) : [];
-    const parDate = (a: Trie, b: Trie) => a.prochaine.localeCompare(b.prochaine);
-    const principaux = [...pertinents.sort(parDate), ...voisinsMail.sort(parDate)];
-    const ailleurs = prendre(tous.filter(e => e.zone === 'ailleurs' && !deja.has(e.id)), profil.curiosite === 2 ? 3 : profil.curiosite === 1 ? 2 : 0);
-    const echeances = prendre(tous.filter(e => estEcheance(e) && e.zone !== 'loin' && !deja.has(e.id)).sort((a, b) => Number(!!a.voisin) - Number(!!b.voisin) || (a.date_limite ?? '').localeCompare(b.date_limite ?? '')), 4);
-    if (!suivies.length && !pertinents.length && !echeances.some(e => !e.voisin) && !ailleurs.length) {
+    // LOG05 et LOG06 (revue du 14/12/2026) : rubriques et décision d'envoi dans envoi/contenu-semaine.ts, partagé avec l'aperçu.
+    const contenu = contenuMailSemaine(tous, donnees, profil, deja, semaine, minutesParis);
+    if (!contenu.part) {
       // Rien de neuf : pas de mail, mais le passage est noté (sans envoye_le) pour que le rattrapage ne l'écrive pas plus tard.
       if (!essai && !sansEnvoi) await c.query(`insert into envois (user_id, semaine, evenements) values ($1,$2,'{}') on conflict (user_id, espace, semaine) do nothing`, [id, semaine]);
       continue;
@@ -95,15 +72,15 @@ for (const { id, email } of comptes) {
     // Tes rendez-vous = ce que tu as gardé pour les sept jours et les personnes suivies ; Nouveaux pour toi = tri proche
     // et disciplines voisines ; À préparer = appels et financements par date limite.
     // 07/12/2026 : lot de l'envoi groupé (jour) pour les clics et le taux d'ouverture global ; ligne « complète ton profil ».
-    const incomplet = !profil.labos?.length || !profil.postes?.length || !profil.depart_libelle;
+    const incomplet = profilIncomplet(profil);
     const fermeOuRempli = (await c.query('select encart_profil from profils where user_id = $1', [id]).catch(() => ({ rows: [] as any[] }))).rows[0]?.encart_profil;
-    const mail = rendreMailSemaine({ langue: l, semaine, site: SITE, rendezVous: [...semaineEvt, ...suivies], nouveaux: [...principaux, ...ailleurs], aPreparer: echeances,
+    const mail = rendreMailSemaine({ langue: l, semaine, site: SITE, rendezVous: contenu.rendezVous, nouveaux: contenu.nouveaux, aPreparer: contenu.aPreparer,
       lot: semaine, completer: incomplet && !fermeOuRempli });
     if (!mail) continue;
     const { objet, texte, html } = mail;
 
     if (sansEnvoi) { console.log(`--- ${email} (${l})\n${objet}\n${texte}`); continue; }
-    const ids = [...suivies, ...principaux, ...echeances, ...ailleurs].map(e => e.id);
+    const ids = contenu.ids;
     // U6 (30/11/2026) : la semaine est réservée AVANT l'envoi, pour qu'une base injoignable après un envoi réussi ne fasse
     // jamais partir un second mail. Si l'envoi échoue, la réservation est rendue (R08 : rien n'est noté envoyé à tort).
     const avant = (await c.query('select evenements, envoye_le from envois where user_id = $1 and semaine = $2', [id, semaine])).rows[0] ?? null;

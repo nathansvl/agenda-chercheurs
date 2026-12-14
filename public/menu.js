@@ -6,14 +6,25 @@
   const panneau = document.getElementById('panneau');
   const tiroir = document.getElementById('tiroir');
   const bouton = document.querySelector('[data-menu]');
-  if (!panneau || !tiroir || !bouton || typeof tiroir.showModal !== 'function') return;
+  // AFF01 (revue du 14/12/2026) : le bouton est visible dès le rendu ; sans tiroir utilisable, il se retire.
+  if (!panneau || !tiroir || !bouton || typeof tiroir.showModal !== 'function') { if (bouton) bouton.hidden = true; return; }
   const appli = panneau.parentNode, ancre = panneau.nextElementSibling;
   const titre = panneau.querySelector('.panneau-titre');
   const large = matchMedia('(min-width: 1100px)');
   const reduit = matchMedia('(prefers-reduced-motion: reduce)');
   bouton.hidden = false;
 
+  // AFF18 (revue du 14/12/2026) : sous 1100 px, la langue et le thème quittaient l'en-tête (relégués au bas du tiroir) alors
+  // que les autres pages les gardent à droite du logo. Ils y restent aussi sur les pages de l'application.
+  const outils = panneau.querySelector('.panneau-outils'), bandeau = document.querySelector('.bandeau-appli');
+  const outilsParent = outils && outils.parentNode, outilsSuivant = outils && outils.nextSibling;
+  function placerOutils() {
+    if (!outils || !bandeau) return;
+    if (large.matches) { if (outils.parentNode !== outilsParent) outilsParent.insertBefore(outils, outilsSuivant); }
+    else if (outils.parentNode !== bandeau) bandeau.appendChild(outils);
+  }
   function placer() {
+    placerOutils();
     if (large.matches) {
       if (tiroir.open) { tiroir.classList.remove('ouvert'); tiroir.close(); bouton.setAttribute('aria-expanded', 'false'); }
       if (panneau.parentNode !== appli) appli.insertBefore(panneau, ancre);

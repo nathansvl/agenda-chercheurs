@@ -17,7 +17,7 @@
 /* F19 : le titre mène au site de l'organisateur, et le dit */
 svg.externe { display: inline-block; inline-size: .55em; block-size: .55em; margin-inline-start: .3em; vertical-align: .15em;
   fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
-.liens-evt svg.externe { inline-size: 11px; block-size: 11px; vertical-align: 0; }
+.liens-evt svg.externe { inline-size: .6875rem; block-size: .6875rem; vertical-align: 0; }
 
 /* Tête de fiche : type et marque « Écarté » */
 .evt .tete-evt { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0; }
@@ -195,7 +195,7 @@ details.question .qui-repond { margin: 8px 0 12px; }
 @media (prefers-reduced-motion: reduce) { .puce-details .ico { transition: none; } }
 
 .evt .avis button { gap: 6px; }
-.evt .avis button .ico { inline-size: 16px; block-size: 16px; }
+.evt .avis button .ico { inline-size: 1rem; block-size: 1rem; }
 /* Le picto remplace la coche ajoutée au bouton pressé : un seul signe, qui se remplit. */
 .evt .avis button:has(.ico)::before { content: none !important; }
 .evt .avis button.interesse[aria-pressed="true"] .ico { fill: currentColor; }
@@ -280,7 +280,7 @@ details.question .qui-repond { margin: 8px 0 12px; }
 .evt .avis .ajout-evt > summary { list-style: none; cursor: pointer; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   white-space: nowrap; min-height: 44px; padding: 4px 10px; border: 2px solid var(--encre); font: 600 var(--c-3)/1.15 var(--sans); color: var(--encre); background: var(--papier); }
 .evt .avis .ajout-evt > summary::-webkit-details-marker { display: none; }
-.evt .avis .ajout-evt > summary .ico { inline-size: 16px; block-size: 16px; }
+.evt .avis .ajout-evt > summary .ico { inline-size: 1rem; block-size: 1rem; }
 .evt .avis .ajout-evt[open] > summary { box-shadow: inset 0 -3px 0 var(--encre); }
 .evt .avis .ajout-evt .court { display: none; }
 .ajout-evt-menu { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-start: 0; min-inline-size: 100%; margin: 0; padding: 4px 0;
@@ -316,7 +316,7 @@ html:not(.js) .titre-deplier .plus { display: none; }
 .liens-evt .bouton-page { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 4px 12px; border: 2px solid var(--encre);
   color: var(--encre); font-weight: 600; text-decoration: none; }
 .liens-evt .bouton-page:hover { background: var(--encre); color: var(--papier); }
-.liens-evt .bouton-page svg.externe { inline-size: 12px; block-size: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
+.liens-evt .bouton-page svg.externe { inline-size: .75rem; block-size: .75rem; fill: none; stroke: currentColor; stroke-width: 2; }
 
 /* Fiche dépliée (30/11/2026) : la page de l'événement en bouton plein, partager en bouton discret de même hauteur. */
 .js .evt .liens-evt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -346,17 +346,17 @@ html:not(.js) .titre-deplier .plus { display: none; }
    l'étiquette du sujet ou de la personne est une étiquette, pas un bouton : plus basse, plus petite, sans curseur de lien,
    jamais de trait ni de changement au survol ou au clic (avis.js ne cible plus que button.puce). */
 .js .evt .puce.puce-pourquoi { min-block-size: 0; padding: 4px 8px; font-size: var(--c-4); align-self: center; cursor: default; box-shadow: none; user-select: text; }
-.js .evt .puce.puce-pourquoi .ico { inline-size: 14px; block-size: 14px; }
+.js .evt .puce.puce-pourquoi .ico { inline-size: .875rem; block-size: .875rem; }
 /* 02/12/2026 : pictos J1 dans la fiche (src/lib/pictos.ts). */
 .evt .quand .sem-limite { display: inline-flex; align-items: center; gap: 8px; }
-.evt .quand .sem-limite .ico { inline-size: 14px; block-size: 14px; }
+.evt .quand .sem-limite .ico { inline-size: .875rem; block-size: .875rem; }
 .marque-exception { display: inline-flex; align-items: center; gap: 6px; }
-.marque-exception .ico { inline-size: 14px; block-size: 14px; }
+.marque-exception .ico { inline-size: .875rem; block-size: .875rem; }
 .evt .qui .ico-qui, .evt .pourquoi .ico-texte { display: inline-block; vertical-align: -3px; margin-inline-end: 8px; }
 .meta.acces li { display: flex; align-items: center; gap: 6px; }
 .meta.acces li > svg { margin: 0; }
 .js .evt .liens-evt .partager-evt { gap: 8px; }
-.liens-evt .bouton-page svg.externe { inline-size: 14px; block-size: 14px; margin: 0; vertical-align: -2px; }
+.liens-evt .bouton-page svg.externe { inline-size: .875rem; block-size: .875rem; margin: 0; vertical-align: -2px; }
 /* P4-18 (passe 4, 02/12/2026) : à 390 px, « DATE LIMITE D'ENVOI » (icône et texte sur une ligne dans une colonne de 50 px)
    débordait sur le « + » du titre (« D'ENVO »). L'icône passe au-dessus et le libellé a sa propre ligne, coupé aux mots. */
 /* P4-21 (passe 4, 02/12/2026) : le bouton « haut de page », fixé en bas à droite, recouvrait l'entrée .ics du menu « Ajouter à
@@ -466,3 +466,21 @@ body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: n
 .evt-attente .titre-attente { grid-column: 1 / -1; margin: 0; color: var(--gris); font: inherit; }
 .evt-attente .date-attente { font-weight: 600; margin-inline-end: .5em; }
 @media (max-width: 600px) { .evt.evt-attente { min-height: 208px; } }
+
+/* ---------- Revue du 14/12/2026 (affichage) ---------- */
+/* AFF03 : « + Suivre(CNRS, … » sans espace : 8 px entre la pastille et l'affiliation (pas devant une virgule). */
+.nom-et-suivre > .qui-suite-ecart { margin-inline-start: 8px; }
+/* AFF04 : grille picto | noms, le picto reste sur la ligne du premier nom (aligné sur sa hauteur de 44 px). */
+form.qui:has(> .qui-noms) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+form.qui:has(> .qui-noms) > .ico-qui { margin-block-start: 14px; vertical-align: 0; }
+/* AFF06 : sous 600 px, les deux rangées de boutons de la fiche ont le même corps ; Partager a le même contour que les autres. */
+@media (max-width: 600px) {
+  .js .evt .liens-evt .bouton-page, .js .evt .liens-evt .partager-evt { font-size: var(--c-4); }
+}
+.js .evt .liens-evt .partager-evt { border-color: var(--encre); }
+/* AFF08 et AFF12 : colonne de date en rem (suit le texte agrandi) ; plus large pour un appel, dont l'échéance tient sur une ligne. */
+@media (min-width: 641px) {
+  .js .frise > .evt { grid-template-columns: 6rem minmax(0, 1fr); }
+  .js .frise > .evt[data-appel] { grid-template-columns: 8rem minmax(0, 1fr); }
+  .js .frise > .evt[data-appel] .quand .relatif { white-space: nowrap; }
+}

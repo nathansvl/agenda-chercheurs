@@ -156,3 +156,20 @@ export function heuresCompatibles(a?: string | null, b?: string | null) {
   const x = min(a ?? ''), y = min(b ?? '');
   return x == null || y == null || Math.abs(x - y) <= 60;
 }
+
+// AFF23 (revue du 14/12/2026) : données brutes visibles telles quelles. Un titre d'emploi du temps
+// (« Histoire des institutions coloniales _ BLOC_COMMUN_Pr E. Gasparini _ 10h12h _ SALLE BRY ») garde son intitulé ; les
+// morceaux séparés par « _ » qui ne sont qu'un code, un horaire ou une salle sont retirés, les autres reliés par un tiret.
+const MORCEAU_BRUT = /^(?:[A-Z0-9]+(?:_[A-Z0-9]+)+\S*|\d{1,2}\s*h\s*\d{0,2}(?:\s*-?\s*\d{1,2}\s*h\s*\d{0,2})?|(?:salle|amphi\w*|room|bat\w*|bât\w*)\b.*)$/i;
+export function nettoyerTitreBrut(titre: string): string {
+  const t = String(titre ?? '');
+  if (!/\s_\s/.test(t)) return t;
+  const morceaux = t.split(/\s+_\s+/).map(m => m.replace(/^(?:[A-Z0-9]{2,}_)+/, '').trim()).filter(m => m && !MORCEAU_BRUT.test(m));
+  return morceaux.length ? morceaux.join(' - ') : t;
+}
+/** Parenthèse ouverte jamais refermée (« Polynésie Française (98702 Faa'a ou en visio ») : refermée en fin de texte. */
+export function fermerParentheses(s: string): string {
+  const t = String(s ?? '');
+  const manque = (t.match(/\(/g)?.length ?? 0) - (t.match(/\)/g)?.length ?? 0);
+  return manque > 0 ? t.replace(/\s+$/, '') + ')'.repeat(manque) : t;
+}

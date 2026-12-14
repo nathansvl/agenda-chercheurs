@@ -441,7 +441,7 @@ select:not([multiple]) { appearance: none; -webkit-appearance: none; border-radi
 /* Pied de page, recommander (30/11/2026) : une ligne d'intention puis deux boutons de même forme, avec icône. */
 footer.pied .partage-intro { margin: 16px 0 6px; font-weight: 600; }
 footer.pied .partage .bouton { display: inline-flex; align-items: center; gap: 6px; margin: 0; text-decoration: none; }
-footer.pied .partage .bouton .ico { inline-size: 16px; block-size: 16px; }
+footer.pied .partage .bouton .ico { inline-size: 1rem; block-size: 1rem; }
 
 /* P8-08 (passe 8, 02/12/2026) : barre de chargement (public/chargement.js), en haut de l'écran, au-dessus de tout.
    Seuls transform et opacity bougent (fluidité, règle du mouvement du site). */

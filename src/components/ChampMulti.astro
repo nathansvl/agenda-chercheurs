@@ -46,4 +46,12 @@ const referentiel = genre === 'postes' ? POSTES.map(p => ({ c: p.code, l: libell
   .multi-ligne.retenu .multi-texte { border-color: var(--encre); font-weight: 600; }
   .multi-suggestions { margin-block-end: .5rem; }
   .multi-plus[hidden], .multi-suggestions[hidden] { display: none; }
+  /* AFF17 (revue du 14/12/2026) : même geste que domaine et sujets sur le même écran : « + Ajouter » à droite du champ (de
+     la dernière ligne), et pas de croix sur une ligne seule encore vide. */
+  .champ-multi { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: end; }
+  .champ-multi > legend, .champ-multi > .aide { grid-column: 1 / -1; }
+  .champ-multi > .multi-lignes { grid-column: 1; margin-block-end: 0; }
+  .champ-multi > .multi-plus { grid-column: 2; margin: 0; min-block-size: 44px; }
+  .champ-multi > .multi-suggestions { grid-column: 1 / -1; }
+  .multi-ligne:only-child:has(.multi-texte:placeholder-shown) .multi-retirer { display: none; }
 </style>

@@ -48,7 +48,7 @@
 .filtres-liste a[aria-current="true"]:hover, .mes-listes a[aria-current="true"]:hover { background: var(--filet); }
 .filtres-liste .lib { display: inline-flex; align-items: center; gap: 8px; min-inline-size: 0; }
 .filtres-liste .lib > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.filtres-liste .ico { inline-size: 16px; block-size: 16px; }
+.filtres-liste .ico { inline-size: 1rem; block-size: 1rem; }
 .filtres-liste .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--gris); font-size: var(--c-4); }
 .filtres-liste a[aria-current="true"] .nb-sujet { color: inherit; }
 .filtres-liste a.sans-resultat:not([aria-current]) .lib { color: var(--gris); }
@@ -62,7 +62,7 @@
 .retirer-sujet { flex: none; display: flex; margin: 0; }
 .btn-retirer { inline-size: 28px; min-block-size: 28px; block-size: 100%; display: grid; place-items: center; margin: 0; padding: 0; border: 0; border-radius: 0;
   background: transparent; color: var(--champ); cursor: pointer; }  /* C7 : discrète au repos (3,47:1), rouge au survol de la ligne */
-.btn-retirer .ico { inline-size: 14px; block-size: 14px; }
+.btn-retirer .ico { inline-size: .875rem; block-size: .875rem; }
 @media (hover: hover) {
   .filtres-liste li.ligne-retirable:hover .btn-retirer { background: var(--erreur); color: #fff; }
 }
@@ -73,7 +73,7 @@
   background: transparent; color: var(--encre); font: 600 var(--c-3)/1.25 var(--sans); text-align: start; cursor: pointer; }
 .filtres-liste .ligne-ajouter button:hover { background: var(--filet); }
 .filtres-liste .ligne-ajouter button:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
-.filtres-liste .ligne-ajouter .ico { inline-size: 16px; block-size: 16px; }
+.filtres-liste .ligne-ajouter .ico { inline-size: 1rem; block-size: 1rem; }
 @media (hover: none), (pointer: coarse) { .filtres-liste .ligne-ajouter button { min-block-size: 32px; } }
 .js .ajout-sujet[data-ferme] { display: none !important; }
 .tiroir .filtres-liste .ligne-ajouter button { min-block-size: 44px; }
@@ -93,7 +93,7 @@ dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: va
   border: 1px solid var(--champ); border-inline-end: 0; border-radius: 0; background: var(--papier); color: var(--encre); font: 400 var(--c-3)/1 var(--sans); }
 .panneau .ajout-sujet button { flex: none; inline-size: 34px; block-size: 34px; display: grid; place-items: center; margin: 0; padding: 0;
   border: 1px solid var(--champ); border-radius: 0; background: transparent; color: var(--encre); cursor: pointer; }
-.panneau .ajout-sujet button .ico { inline-size: 16px; block-size: 16px; }
+.panneau .ajout-sujet button .ico { inline-size: 1rem; block-size: 1rem; }
 
 /* Propositions du champ « Ajouter » (sujets puis personnes), sous le champ, vidées avec lui. */
 .panneau .ajout-propositions { list-style: none; margin: 0; padding: 4px 0; border: 1px solid var(--champ); border-block-start: 0; background: var(--papier); max-block-size: 320px; overflow-y: auto; }
@@ -134,7 +134,7 @@ dialog.dlg-retirer .bouton-retirer { background: var(--erreur); border-color: va
 .panneau .cal-boutons { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .panneau .adresse-agenda input { flex: 1 1 100%; inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
 .panneau-mail { cursor: default; font-weight: 500; }
-.panneau-mail .ico { inline-size: 16px; block-size: 16px; }
+.panneau-mail .ico { inline-size: 1rem; block-size: 1rem; }
 .panneau-mail a { margin-inline-start: auto; font-weight: 600; color: var(--encre); }
 
 /* 02/12/2026 : « Mes questions et retours » en lien discret au-dessus de la langue et du thème ; pastille si réponse non vue. */
@@ -219,7 +219,7 @@ html:not(.aa-js) .bouton-menu { display: none; }
   .sujets-rangee a.sans-resultat:not([aria-current]), .types-rangee a.sans-resultat:not([aria-current]) { background: transparent; box-shadow: inset 0 0 0 1px var(--filet); }
   .sujets-rangee .nb-sujet, .types-rangee .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--gris); }  /* C2 : couleur, pas d'opacité */
   .sujets-rangee a[aria-current="true"] .nb-sujet, .types-rangee a[aria-current="true"] .nb-sujet { color: inherit; }
-  .sujets-rangee .ico, .types-rangee .ico { inline-size: 16px; block-size: 16px; }
+  .sujets-rangee .ico, .types-rangee .ico { inline-size: 1rem; block-size: 1rem; }
   .barre-liste { flex-wrap: wrap; gap: 8px 12px; padding-block: 12px 8px; }
   .barre-liste .recherche-agenda { flex: 1 1 100%; }
   .appli .barre-liste .vues-nav { flex: 1 1 auto; }
@@ -256,7 +256,7 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 .tiroir .panneau-titre { margin: 0; font: 700 var(--c-2)/1 var(--sans); }
 .tiroir .panneau-titre:focus { outline: none; }
 .tiroir .panneau-fermer { inline-size: 44px; block-size: 44px; display: grid; place-items: center; margin: 0; padding: 0; border: 0; background: transparent; color: var(--encre); cursor: pointer; }
-.tiroir .panneau-fermer svg { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.tiroir .panneau-fermer svg { inline-size: 1.125rem; block-size: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
 .tiroir .panneau-defile { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 20px 20px 24px; gap: 28px; }
 .tiroir .marque-panneau { display: none; }
 .tiroir .panneau-pied { display: block; flex: none; padding: 12px 20px 16px; border-block-start: 1px solid var(--filet); background: var(--papier); }
@@ -316,7 +316,7 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .evt.repere { animation: none; } }
 
 /* Mes listes (tests à l'aveugle du 01/12/2026) : Enregistrés et Masqués en tête du panneau, la liste ouverte en plein. */
-.mes-listes .ico { inline-size: 16px; block-size: 16px; flex: none; }
+.mes-listes .ico { inline-size: 1rem; block-size: 1rem; flex: none; }
 
 /* Types sur la page aussi, sous les sujets (tests à l'aveugle du 01/12/2026, T4 : « aucune trace sur la page, il a fallu
    ouvrir Menu ») ; en contour, pour ne pas se confondre avec les sujets. */
@@ -327,13 +327,13 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 }
 /* 02/12/2026 : pictos J1 (src/lib/pictos.ts) dans la colonne, le tiroir et la barre de la liste. */
 .panneau-titre-groupe.avec-picto, .panneau-titre-groupe .avec-picto { display: flex; align-items: center; gap: 8px; }
-.panneau-titre-groupe svg.ico { inline-size: 14px; block-size: 14px; min-inline-size: 0; min-block-size: 0; }
+.panneau-titre-groupe svg.ico { inline-size: .875rem; block-size: .875rem; min-inline-size: 0; min-block-size: 0; }
 .choix-panneau label > svg.ico { margin-inline-start: -2px; }
 .barre-liste .recherche-agenda { position: relative; }
 .barre-liste .recherche-agenda .ico-champ { position: absolute; inset-inline-start: 14px; inset-block-start: 50%; transform: translateY(-50%); color: var(--gris); pointer-events: none; }
 .barre-liste .recherche-agenda input { padding-inline-start: 40px; }
 .panneau-nav a { gap: 10px; }
-.panneau-nav .ico-vide { flex: none; inline-size: 16px; }
+.panneau-nav .ico-vide { flex: none; inline-size: 1rem; }
 
 /* P5-05 (passe 5) : case des lointains hors des volets, toujours visible ; lien des lointains aussi en tête de liste. */
 .bascule-loin-colonne { margin: 0; }
@@ -391,3 +391,47 @@ html:has(dialog.tiroir[open]) { overflow: hidden; }
 }
 /* Les deux onglets, collés comme sur ordinateur (le filet du second commence où finit le premier). */
 @media (max-width: 1099px) { .js .appli .barre-liste .vues-nav .vues { gap: 0; } .js .appli .barre-liste .vues-nav .vues a { padding: 0 12px; } }
+
+/* ---------- Revue du 14/12/2026 (affichage) ---------- */
+/* AFF09 : sous 480 px, le champ de recherche (180 px à côté de Liste | Calendrier) coupait son texte d'exemple ; il prend sa
+   ligne, comme en allemand. */
+@media (max-width: 480px) { .barre-liste .recherche-agenda { flex: 1 1 100%; } }
+/* AFF12 : texte agrandi à 200 % : hauteurs en rem (le champ ne coupe plus l'exemple, la touche « / » garde sa place) ; la
+   barre passe à la ligne au lieu d'empiler Liste et Calendrier en deux largeurs. */
+.barre-liste { flex-wrap: wrap; }
+.barre-liste .recherche-agenda input { block-size: max(44px, 2.75rem); min-block-size: max(44px, 2.75rem); }
+@media (min-width: 1100px) { .barre-liste .recherche-agenda { flex: 1 1 24rem; } }
+.barre-liste .recherche-agenda input:placeholder-shown { padding-inline-end: calc(1.375rem + 20px); }
+.barre-liste .recherche-agenda .touche-raccourci { inline-size: 1.375rem; block-size: 1.375rem; }
+.appli .barre-liste .vues a { min-block-size: max(44px, 2.75rem); }
+.appli .barre-liste .vues-nav { flex: none; }
+/* AFF10 : au téléphone, le titre du mois du calendrier collait au champ de recherche. */
+@media (max-width: 600px) { .vue-cal .cal-tete, .cal-tete { margin-block-start: 24px; } }
+/* AFF13 : « Partager le lien » et « Recommander par mail » : 8 px l'un sous l'autre, même hauteur, même contour. */
+footer.pied .soutenir .partage { margin-block: 0; }
+footer.pied .soutenir .recommander-mail { margin-block: 0; }
+footer.pied .soutenir .partage .bouton, footer.pied .soutenir .recommander-mail > summary { min-block-size: 44px; box-sizing: border-box; margin: 0; }
+footer.pied .soutenir .partage-intro + .partage { margin-block-start: -4px; }
+footer.pied .soutenir .partage-etat:empty { display: none; }
+footer.pied .soutenir .partage + .recommander-mail { margin-block-start: -4px; }
+/* AFF18 : sous 1100 px, la langue et le thème restent à droite du logo, comme sur les autres pages (public/menu.js). */
+@media (max-width: 1099px) {
+  .bandeau-appli .panneau-outils { margin-inline-start: auto; padding: 0; border: 0; gap: 0; }
+  .bandeau-appli .marque-site { white-space: nowrap; min-inline-size: 0; }
+}
+@media (max-width: 420px) {
+  .bandeau-appli { gap: 8px; }
+  .bandeau-appli .marque-site { font-size: var(--c-3); white-space: normal; }
+  .bandeau-appli .panneau-outils .bouton-theme, .bandeau-appli .panneau-outils details.langues > summary { min-block-size: 44px; min-inline-size: 44px; }
+}
+/* AFF22 : fiches « En ce moment » de l'accueil : 8 px de l'étiquette au titre et du titre au lieu, 16 px avant les intervenants ;
+   le titre « Soutenir » du pied est plus près de son contenu que du bloc qui précède. */
+.apercu .quoi { gap: 8px; }
+.apercu .quoi > * { margin: 0; }
+.apercu .quoi > .type-evt { justify-self: start; }
+.apercu .quoi > .qui { margin-block-start: 8px; }
+@media (max-width: 600px) {
+  .pied-colonnes { row-gap: 48px; }
+  .soutenir > .pied-titre { margin-block-end: 0 !important; }
+}
+.barre-liste .recherche-agenda input { padding-inline-start: calc(24px + 1rem); }

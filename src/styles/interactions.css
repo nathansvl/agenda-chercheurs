@@ -10,7 +10,7 @@
 .outil { position: relative; display: grid; place-items: center; inline-size: 36px; block-size: 36px; margin: 0; padding: 0; box-sizing: border-box;
   background: transparent; border: 0; border-radius: 0; color: var(--gris); cursor: pointer; font: inherit; list-style: none; }
 .outil::-webkit-details-marker { display: none; }
-.outil .ico { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
+.outil .ico { inline-size: 1.125rem; block-size: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter; }
 .evt:focus-within .outil, .outils-evt.affirme .outil, .outil[aria-pressed="true"], .outil-cal[open] > .outil { color: var(--encre); }
 .outil:hover { background: var(--filet); }
 .outil:focus-visible { outline: 3px solid var(--encre); outline-offset: -3px; }
@@ -132,7 +132,7 @@ html:not(.js) .deplier-evt, html:not(.js) .outils-evt { display: none; }
 .panneau .sujets-agenda a[aria-current="true"] .lib > span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .panneau .sujets-agenda a[aria-current="true"] .nb-sujet { color: var(--encre); font-weight: 700; }
 .panneau .sujets-agenda a[aria-current="true"]:hover { background: var(--filet); }
-.filtres-liste .ico-pont { inline-size: 16px; block-size: 16px; }
+.filtres-liste .ico-pont { inline-size: 1rem; block-size: 1rem; }
 /* Sujets sans événement : une seule ligne repliable ; dépliée, en petit et en gris, croix au survol. */
 .ligne-zero { display: block; }
 .sujets-zero > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 32px; padding: 4px 8px; box-sizing: border-box;
@@ -203,7 +203,7 @@ html { scroll-padding-block-start: calc(var(--haut-collant, 0px) + 64px); }
 .dispositions button { position: relative; display: grid; place-items: center; inline-size: 40px; block-size: 44px; margin: 0; padding: 0; box-sizing: border-box;
   background: var(--papier); color: var(--gris); border: 1px solid var(--champ); border-radius: 0; cursor: pointer; }
 .dispositions button + button { border-inline-start: 0; }
-.dispositions button .ico { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
+.dispositions button .ico { inline-size: 1.125rem; block-size: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
 .dispositions button:hover { color: var(--encre); background: var(--filet); }
 .dispositions button[aria-pressed="true"] { background: var(--filet); color: var(--encre); border-color: var(--encre); }  /* C3 : l'aplat reste à l'onglet */
 .dispositions button:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; z-index: 1; }
