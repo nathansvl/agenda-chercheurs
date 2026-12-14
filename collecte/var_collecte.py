@@ -1120,6 +1120,12 @@ def main():
         x, n = mpm(web)
         tout += x
         notes.update(n)
+    # Mer et sport (14/12/2026, collecte/var_mer_sport/) : lancée aussi sans --sources (ordre par défaut inchangé)
+    if 'mer' in sources or '--sources' not in a:
+        import var_mer_sport
+        x, n = var_mer_sport.collecter(web, journal, sys.modules[__name__])
+        tout += x
+        notes.update(n)
     if 'pm' in sources:
         x, n = provencemed(web)
         tout += x

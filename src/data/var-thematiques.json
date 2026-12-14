@@ -2097,7 +2097,14 @@
         "nettoyage de",
         "ramassage de déchets",
         "world clean up",
-        "plage propre"
+        "plage propre",
+        "nettoyage de plage",
+        "nettoyage des plages",
+        "initiatives océanes",
+        "clean walk",
+        "cleanwalk",
+        "ramassage citoyen",
+        "opération plage propre"
        ]
       },
       {
@@ -2165,7 +2172,11 @@
       "sous-marin*",
       "snorkeling",
       "palmes",
-      "aquarium"
+      "aquarium",
+      "baptême de plongée",
+      "baptêmes de plongée",
+      "apnée",
+      "fête de la plongée"
      ],
      "sous": [
       {
@@ -2174,7 +2185,9 @@
        "syn": [
         "randonnée palmée",
         "snorkeling",
-        "sentier sous-marin"
+        "sentier sous-marin",
+        "randonnée subaquatique",
+        "palmes masque tuba"
        ]
       }
      ]
@@ -2189,7 +2202,15 @@
       "voilier*",
       "catamaran",
       "optimist",
-      "yachting"
+      "yachting",
+      "course de voile",
+      "dériveur*",
+      "tour voile",
+      "semaine olympique",
+      "sof hyères",
+      "yacht club",
+      "club nautique",
+      "société nautique"
      ],
      "sous": [
       {
@@ -2224,7 +2245,19 @@
       "kitesurf",
       "planche à voile",
       "windsurf",
-      "wingfoil"
+      "wingfoil",
+      "stand up paddle",
+      "pirogue",
+      "wing foil",
+      "funboard",
+      "windsurf*",
+      "canoë",
+      "canoe",
+      "aviron de mer",
+      "surfski",
+      "longe-côte",
+      "longe côte",
+      "marche aquatique"
      ],
      "sous": []
     },
@@ -2249,7 +2282,11 @@
       "plage*",
       "bord de mer",
       "rivage*",
-      "calanque*"
+      "calanque*",
+      "nettoyage de plage",
+      "nettoyage des plages",
+      "ramassage de déchets sur la plage",
+      "sentier du littoral"
      ],
      "sous": []
     },
@@ -2269,7 +2306,10 @@
       "cétacés",
       "dauphins",
       "baleines",
-      "observation des cétacés"
+      "observation des cétacés",
+      "laisse de mer",
+      "tortues marines",
+      "aire marine"
      ],
      "sous": []
     },
@@ -2296,7 +2336,17 @@
       "bain du nouvel an",
       "bain de noël",
       "baignade",
-      "natation en mer"
+      "natation en mer",
+      "bain du 1er janvier",
+      "bain du premier janvier",
+      "bain de l'an",
+      "bain du jour de l'an",
+      "bain givré",
+      "bain des givrés",
+      "nage en eau libre",
+      "traversée à la nage",
+      "swimrun",
+      "eau libre"
      ],
      "sous": []
     }
@@ -2328,7 +2378,14 @@
       "corrida",
       "cross",
       "foulée*",
-      "course nature"
+      "course nature",
+      "10 km",
+      "course solidaire",
+      "urban trail",
+      "kilomètre vertical",
+      "cross country",
+      "course sur route",
+      "jogging"
      ],
      "sous": [
       {
@@ -2374,7 +2431,14 @@
       "cyclo*",
       "gravel",
       "vététathlon",
-      "vétathlon"
+      "vétathlon",
+      "randonnée vtt",
+      "rando vtt",
+      "brevet cyclo",
+      "cyclosportive",
+      "bmx",
+      "pumptrack",
+      "tour du var"
      ],
      "sous": [
       {
@@ -2410,7 +2474,10 @@
       "nage",
       "aquagym",
       "aquabike",
-      "aquafitness"
+      "aquafitness",
+      "nage en eau libre",
+      "water polo",
+      "sauvetage côtier"
      ],
      "sous": []
     },
@@ -2469,7 +2536,9 @@
        "nom": "Volley",
        "syn": [
         "volley*",
-        "beach volley"
+        "beach volley",
+        "beach-volley",
+        "beach volley-ball"
        ]
       }
      ]
@@ -2581,7 +2650,13 @@
       "triathlon",
       "duathlon",
       "olympiade*",
-      "multisport*"
+      "multisport*",
+      "swimrun",
+      "aquathlon",
+      "bike and run",
+      "raid multisport",
+      "raid nature",
+      "course d'orientation"
      ],
      "sous": []
     },
