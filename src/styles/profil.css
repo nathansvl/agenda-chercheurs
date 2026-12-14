@@ -50,6 +50,18 @@
   .etq-voisins button:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
   .etq-voisins button.etq-libre { border-style: dashed; }
   .etq-n { font-weight: 400; color: var(--gris); }
+  /* C1 et C2 (11/12/2026) : conseil sous les sujets, puis suggestions par provenance (public/profil.js, inspirer). Les termes
+     reprennent la forme des boutons voisins, sur le jaune du surligneur : la couleur dit « proposé pour toi ». */
+  .etq-conseil { margin: 8px 0 0; max-width: 640px; font-size: .875rem; color: var(--gris); text-wrap: balance; }
+  /* Mesuré au vérificateur de mise en page (14/12/2026) : conseil à 8 px du champ qu'il commente, bloc à 24 px, 16 px de
+     plus avant le champ suivant ; texte des boutons ferré sur celui des pastilles (322 px à 1440). */
+  .etq-inspi { display: grid; gap: 12px; margin-block: 24px 16px; max-width: 680px; }
+  .etq-inspi[hidden] { display: none; }
+  .etq-inspi-titre { margin: 0 0 -2px; font: 700 .875rem/1.2 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--encre); }
+  .etq-inspi-groupe { display: grid; gap: 6px; }
+  .etq-inspi-src { margin: 0; font-size: .875rem; color: var(--gris); text-wrap: balance; }
+  .etq-voisins .etq-inspi-terme { background: var(--surligneur); color: var(--sur-surligneur); text-align: start; line-height: 1.2; padding: 6px 16.5px; text-wrap: balance; }
+  @media (prefers-reduced-motion: no-preference) { .etq-inspi:not([hidden]) { animation: etq-fondu 220ms cubic-bezier(.3,0,.2,1); } }
   .etq-saisie { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; max-width: 560px; }
   .etq-saisie input { flex: 1 1 220px; }
   .etq-saisie .bouton { margin-block-start: 0; }

@@ -1,0 +1,13 @@
+{
+  "inspi.conseil": "Combina uno o dos temas amplios con algunos precisos: los amplios te dan opciones, los precisos hacen aparecer lo que de verdad te interesa, y juntos tienden puentes.",
+  "inspi.titre": "Para inspirarte",
+  "inspi.plusieurs": "Encaja con varios de tus temas",
+  "inspi.souvent": "A menudo en los mismos eventos que «{x}»",
+  "inspi.sens": "Cercano a «{x}» por el sentido, con otras palabras",
+  "inspi.large": "Más amplio que «{x}»",
+  "inspi.precis": "Más preciso que «{x}»",
+  "inspi.pont": "Un puente desde «{x}» hacia otra disciplina",
+  "inspi.partage": "Otros investigadores que siguen «{x}» también siguen",
+  "inspi.vers": ", en {x}",
+  "inspi.ajouter": "Añadir {terme} a tus temas ({n} eventos próximos)"
+}

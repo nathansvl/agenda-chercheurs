@@ -4,10 +4,14 @@
 import type { APIRoute } from 'astro';
 import { commeUtilisateur } from '../../lib/db';
 import { lireProfil, profilVide, TEMPS, TYPES, lignes, exceptionPour } from '../../lib/profil';
-import { disciplinesDe } from '../../lib/ponts';
+import { disciplinesDe, pontsProposes } from '../../lib/ponts';
+import { suggerer } from '../../lib/suggestions';
 import { chargerDonnees, compterDetail, compterNoms, construireSujet, voisins, normaliser, domainesDe, chargerEmpreintesSujets, nombreInteret, nombrePourToi } from '../../lib/tri';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+
+// 058 (sujets suivis ensemble par au moins 3 comptes) n'est appliquée qu'après accord : on vérifie une fois par instance.
+let avecPartages: boolean | null = null;
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const user = locals.user;
@@ -59,7 +63,24 @@ export const POST: APIRoute = async ({ locals, request }) => {
     const { comptes, base } = compterDetail(d, p, sujets, domaines);
     // P4-05 : même calcul que la page Agenda et les réglages (nombrePourToi, nombreInteret).
     const pourToi = nombrePourToi(base);
+    // C1 et C2 (11/12/2026) : suggestions de sujets pendant la saisie, tirées de l'agenda en mémoire (src/lib/suggestions.ts).
+    // Lectures de la base : les ponts déjà calculés pour ces sujets (clé indexée) et, si 058 est appliquée, les sujets
+    // suivis ensemble par d'autres comptes. Rien n'est écrit, aucun modèle appelé.
+    let suggestions: ReturnType<typeof suggerer> = [];
+    if (b.inspirer === true && locals.espace !== 'var' && (sujets.length || domaines.length)) {
+      const dernier = typeof b.dernier === 'string' ? b.dernier.slice(0, 200) : '';
+      const ponts = sujetsDemandes.length ? await pontsProposes(c, user.id, sujetsDemandes, Array.isArray(b.disciplines) ? b.disciplines.map(String).join(' ; ') : p.discipline) : [];
+      if (avecPartages === null) avecPartages = !!(await c.query(`select to_regprocedure('app.sujets_suivis_avec(text[])') f`)).rows[0].f;
+      const partages = avecPartages && sujetsDemandes.length ? (await c.query('select avec, mot from app.sujets_suivis_avec($1)', [sujetsDemandes])).rows : [];
+      suggestions = suggerer(d, {
+        sujets, domaines, langue: locals.langue,
+        disciplines: Array.isArray(b.disciplines) ? b.disciplines.map(String).join(' ; ') : p.discipline,
+        refuses: Array.isArray(b.refuses) ? b.refuses.map(String).slice(0, 40) : [],
+        dernier, ponts, partages,
+      });
+    }
     return {
+      suggestions,
       total: d.prep.length,
       // Sans point de départ, le compte est fait à toutes distances (l'écran le dit).
       avec_trajet: p.depart_lat != null && p.depart_lon != null,

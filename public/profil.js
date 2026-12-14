@@ -45,6 +45,8 @@
   var ecrireStock = function (k, v) { try { v.le = Date.now(); stock.setItem(k, JSON.stringify(v)); } catch (e) {} };
   var oublierStock = function (k) { try { stock.removeItem(k); } catch (e) {} };
 
+  // C2 (11/12/2026) : les suggestions partent du dernier sujet ou domaine ajouté, quel que soit le champ.
+  var dernierAjout = '';
   function etiquettes(div, T, quandChange, champsDe) {
     var ta = div.querySelector('textarea');
     var genre = div.getAttribute('data-etiquettes');
@@ -87,8 +89,14 @@
     var annonce = el('p', 'sr'); annonce.setAttribute('role', 'status'); annonce.setAttribute('aria-live', 'polite');
     // Sujets sans résultat : le conseil (sujets voisins) vient sous les pastilles, pas dedans.
     var aides = el('div', 'etq-aides');
+    // C1 et C2 (11/12/2026) : sous les sujets, une phrase qui dit pourquoi en mêler plusieurs, larges et précis, puis des
+    // suggestions tirées de l'agenda, chacune avec sa provenance (src/lib/suggestions.ts, champ « suggestions » de /api/compter).
+    var conseil = null, inspi = null, refuses = [];
+    if (genre === 'sujets' && T.inspi_conseil) { conseil = el('p', 'etq-conseil', T.inspi_conseil); }
+    if (genre === 'sujets') { inspi = el('section', 'etq-inspi'); inspi.hidden = true; inspi.setAttribute('aria-label', T.inspi_titre || ''); }
     var apres = aide || label;
-    apres.after(ul, saisie, suggestions, aides, annonce);
+    apres.after.apply(apres, [ul, saisie, suggestions, aides].concat(conseil ? [conseil] : []).concat(inspi ? [inspi] : []).concat([annonce]));
+    if (inspi) inspi.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) e.preventDefault(); });
     label.htmlFor = input.id;
     // Garder le focus dans le champ quand on clique un bouton voisin (Safari ne donne pas le focus aux boutons).
     [bouton, suggestions].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
@@ -147,6 +155,8 @@
       });
       if (!ajoutes.length) return false;
       saisi = true;
+      dernierAjout = ajoutes[ajoutes.length - 1];
+      refuses = refuses.filter(function (r) { return ajoutes.every(function (a) { return norm(a) !== norm(r); }); });
       rendre(ajoutes[ajoutes.length - 1]);
       majNote();
       dire(fmt(T.ajoute, { x: ajoutes.join(', ') }));
@@ -166,6 +176,9 @@
       if (i < 0) return;
       valeurs.splice(i, 1);
       saisi = true;
+      // Retiré pendant la saisie : jamais reproposé en suggestion (gardé pour la page, au plus 40).
+      if (refuses.every(function (r) { return norm(r) !== norm(v); })) refuses = refuses.concat([v]).slice(-40);
+      if (norm(dernierAjout) === norm(v)) dernierAjout = '';
       rendre();
       dire(fmt(T.retire, { x: v }));
       // Tests à l'aveugle du 01/12/2026 (T5) : le focus passait sur la croix de la pastille voisine, et la frappe qui
@@ -462,6 +475,40 @@
       if (seuls.length) aides.appendChild(phrase(seuls.join(', '), (brouillon ? T.zero_brouillon : T.zero) + '. ' + T.voisins_aucun));
     }
 
+    // Une rangée par provenance : un titre court (« Souvent avec « droit de l'eau » »), puis les termes en boutons jaunes,
+    // chacun avec son nombre d'événements à venir. Un clic l'ajoute ; le compteur repart et les suggestions suivent le
+    // nouveau sujet. Un groupe vide n'est pas affiché ; sans aucune suggestion, le bloc disparaît.
+    function inspirer(groupes) {
+      if (!inspi) return;
+      inspi.textContent = '';
+      var gardes = (groupes || []).map(function (g) {
+        return { g: g, items: (g.items || []).filter(function (x) { return valeurs.every(function (v) { return norm(v) !== norm(x.t); }); }) };
+      }).filter(function (x) { return x.items.length; });
+      inspi.hidden = !gardes.length;
+      if (!gardes.length) return;
+      inspi.appendChild(el('p', 'etq-inspi-titre', T.inspi_titre || ''));
+      gardes.forEach(function (x) {
+        var g = x.g, bloc = el('div', 'etq-inspi-groupe');
+        var titre = T['inspi_' + g.cle] ? fmt(T['inspi_' + g.cle], { x: g.pour || '' }) : '';
+        var id = 'inspi-' + ta.id + '-' + g.cle;
+        var h = el('p', 'etq-inspi-src', titre); h.id = id;
+        bloc.appendChild(h);
+        var box = el('div', 'etq-voisins etq-inspi-termes'); box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', id);
+        x.items.forEach(function (it) {
+          var b = el('button', 'etq-inspi-terme'); b.type = 'button';
+          // Un seul texte (terme, discipline d'un pont, nombre) : pas d'élément collé contre un autre dans le bouton.
+          b.dataset.terme = it.t;
+          b.textContent = '+ ' + it.t + (it.note && g.cle === 'pont' ? fmt(T.inspi_vers || ', {x}', { x: it.note }) : '') + ' (' + it.n + ')';
+          b.setAttribute('aria-label', fmt(T.inspi_ajouter || '{terme}', { terme: it.t, n: it.n }));
+          if (it.note && g.cle === 'plusieurs') b.title = it.note;
+          b.addEventListener('click', function () { ajouter(it.t, true, true); });
+          box.appendChild(b);
+        });
+        bloc.appendChild(box);
+        inspi.appendChild(bloc);
+      });
+    }
+
     function peindre(li, c) {
       var span = li.querySelector('.etq-compte');
       if (!span) return;
@@ -498,6 +545,8 @@
       valeurs: function () { return valeurs.slice(); },
       // P4-07 : un texte refusé comme personne, ajouté aux sujets depuis le champ des personnes.
       ajouterDepuis: function (q) { return ajouter(q, false, true); },
+      inspirer: inspirer,
+      refuses: function () { return refuses.slice(); },
       vider: vider,
       attente: function () { ul.querySelectorAll('.etq-compte').forEach(function (s) { if (!s.textContent) s.textContent = T.calcul; }); },
       // Passe 3 (P3-15, P9) : jamais de « calcul… » qui reste affiché ; sans réponse, la pastille redevient muette.
@@ -765,6 +814,8 @@
       // Un champ absent de l'écran n'est pas envoyé : le serveur prend alors ce qui est enregistré.
       var corps = {};
       if (champs.mots) corps.sujets = champs.mots.valeurs();
+      // C1, C2 : suggestions de sujets, seulement là où le champ des sujets est à l'écran.
+      if (champs.mots) { corps.inspirer = true; corps.dernier = dernierAjout; corps.refuses = champs.mots.refuses(); }
       if (champs.suivies) corps.suivies = champs.suivies.valeurs();
       if (champs.discipline) corps.disciplines = champs.discipline.valeurs();
       ['transport', 'temps_max', 'temps_exception', 'format'].forEach(function (k) { if (fd.has(k)) corps[k] = fd.get(k); });
@@ -781,6 +832,7 @@
           clearTimeout(garde);
           if (!j) { if (champs.mots) champs.mots.finAttente(); return; }
           if (champs.mots) champs.mots.comptes(j.sujets || []);
+          if (champs.mots) champs.mots.inspirer(j.suggestions || []);
           if (champs.suivies) champs.suivies.comptes(j.noms || []);
           if (compteurEl && typeof j.pour_toi === 'number') {
             var n = j.pour_toi, d = compteurEl.dataset;
