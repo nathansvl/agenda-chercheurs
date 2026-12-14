@@ -38,4 +38,7 @@ ok(r3.includes('ouvre') && r3.includes('finit') && !r3.includes('milieu'), `expo
 const exclus = [ev({ id: 'loin', zone: 'loin' }), ev({ id: 'hors', horsListe: true } as any), ev({ id: 'conf', oeuvre: null, type: 'conference' })];
 ok(aVoirAussi(exclus, AJD).length === 0, 'ni lointain, ni hors liste, ni événement ordinaire');
 ok(estOeuvre(ev({ id: 'x' })) && !estOeuvre(ev({ id: 'y', oeuvre: null })), 'estOeuvre');
+const film = [ev({ id: 'deb', titre: "Soirée d'ouverture: La Chine est encore loin", oeuvre: 'debat:c08:x:2030-03-05', prochaine: '2030-03-05', intervenants: 'Prénom Nom' } as any),
+  ev({ id: 'seance', titre: 'La Chine est encore loin', oeuvre: 'film:la-chine-est-encore-loin', prochaine: '2030-03-20' } as any)];
+ok(aVoirAussi(film, AJD).map(e => e.id).join() === 'deb', 'même film en débat et en séance : une seule carte');
 process.exit(echecs ? 1 : 0);

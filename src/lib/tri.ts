@@ -379,11 +379,13 @@ export function aVoirAussi(liste: Trie[], ajd: string): Trie[] {
   const lundi = (j: string) => { const d = new Date(j + 'T12:00:00Z'); return jourPlus(j, -((d.getUTCDay() + 6) % 7)); };
   const semaineDe = (e: Trie) => lundi(e.prochaine < ajd ? ajd : e.prochaine);
   const tries = [...ok].sort((a, b) => semaineDe(a).localeCompare(semaineDe(b)) || rang(a) - rang(b) || a.prochaine.localeCompare(b.prochaine));
-  const vues = new Set<string>(), parSemaine = new Map<string, number>(), sortie: Trie[] = [];
+  // Même film en ciné-débat et en séance ordinaire (« Soirée d'ouverture : X » puis « X ») : une seule carte, le débat.
+  const nom = (e: Trie) => normaliser(String(e.titre).split(/\s*(?:\/\/|:)\s*/).pop() ?? '').trim();
+  const vues = new Set<string>(), noms = new Set<string>(), parSemaine = new Map<string, number>(), sortie: Trie[] = [];
   for (const e of tries) {
-    const o = e.oeuvre!, s = semaineDe(e);
-    if (vues.has(o) || (parSemaine.get(s) ?? 0) >= A_VOIR_PAR_SEMAINE) continue;
-    vues.add(o); parSemaine.set(s, (parSemaine.get(s) ?? 0) + 1); sortie.push(e);
+    const o = e.oeuvre!, s = semaineDe(e), n = nom(e);
+    if (vues.has(o) || (n.length >= 6 && noms.has(n)) || (parSemaine.get(s) ?? 0) >= A_VOIR_PAR_SEMAINE) continue;
+    vues.add(o); noms.add(n); parSemaine.set(s, (parSemaine.get(s) ?? 0) + 1); sortie.push(e);
   }
   return sortie;
 }
