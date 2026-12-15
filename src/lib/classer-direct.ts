@@ -66,7 +66,7 @@ async function classer(user: { id: string; email: string }, delaiMs: number, rel
     return { empreinte, precedents: (actuel?.items ?? []) as { id: string; ancien?: boolean }[] };
   });
   if (!reserve) return;
-  let prepa: { empreinte: string; texte: string; code: string; ids: string[]; precedents: { id: string; ancien?: boolean }[] } | null = null;
+  let prepa: { empreinte: string; texte: string; code: Map<string, string>; ids: string[]; precedents: { id: string; ancien?: boolean }[] } | null = null;
   try {
     prepa = await commeUtilisateur(user.id, async c => {
       const p = await lireProfil(c, user.id);
