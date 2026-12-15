@@ -50,10 +50,12 @@
    (align-items: center), sans vertical-align. Le centre des capitales tombe 1 px au-dessus du centre de la boîte : le tracé est
    remonté d'autant (pictos.ts) et « Replier » le fait tourner autour de son propre centre (y = 7,25), sinon le « ^ » redescend de
    2 px. Mesuré entre le centre des capitales et celui du chevron : 1 px avant au repos, 4 px au survol ; 0 à 0,25 px après. */
-.deplier-evt .chevron-evt { flex: none; display: block; transform-box: border-box; transform-origin: 8px 7.25px; }
+/* AFF12 (revue du 14/12/2026) : chevron en rem (il restait à 16 px à côté d'un « Détails » de 32 px, texte à 200 %) ; centre
+   de rotation en proportion (8 et 7,25 px sur 16 px), le même à toute taille. */
+.deplier-evt .chevron-evt { flex: none; display: block; transform-box: border-box; transform-origin: 50% 45.3125%; }
 .deplier-libelles > span { grid-area: 1 / 1; }
 .deplier-evt[aria-expanded="true"] .d-ferme, .deplier-evt[aria-expanded="false"] .d-ouvert { visibility: hidden; }
-.deplier-evt .chevron-evt { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: square; }
+.deplier-evt .chevron-evt { inline-size: 1rem; block-size: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: square; }
 .deplier-evt[aria-expanded="true"] .chevron-evt { transform: rotate(180deg); }
 /* Cible d'au moins 44 px au doigt sans grossir le dessin. */
 .deplier-evt::before { content: ""; position: absolute; inset: -4px -2px; }

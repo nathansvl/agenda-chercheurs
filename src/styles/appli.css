@@ -47,7 +47,9 @@
 .filtres-liste a[aria-current="true"] .lib > span, .mes-listes a[aria-current="true"] > span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .filtres-liste a[aria-current="true"]:hover, .mes-listes a[aria-current="true"]:hover { background: var(--filet); }
 .filtres-liste .lib { display: inline-flex; align-items: center; gap: 8px; min-inline-size: 0; }
-.filtres-liste .lib > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* AFF12 (revue du 14/12/2026) : un sujet ou un nom long passe à la ligne au lieu d'être coupé (« droit de l'en… » avec le
+   texte agrandi à 200 %, et déjà à 100 % pour les plus longs). */
+.filtres-liste .lib > span { min-inline-size: 0; overflow-wrap: break-word; hyphens: auto; }
 .filtres-liste .ico { inline-size: 1rem; block-size: 1rem; }
 .filtres-liste .nb-sujet { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--gris); font-size: var(--c-4); }
 .filtres-liste a[aria-current="true"] .nb-sujet { color: inherit; }
