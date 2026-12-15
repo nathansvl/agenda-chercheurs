@@ -55,5 +55,18 @@
   "karaoké": ["fetes.soirees"],
   "blind test": ["jeux.quiz"],
   "pétanque": ["sport.petanque"],
-  "feu d'artifice": ["fetes.feux"]
+  "feu d'artifice": ["fetes.feux"],
+  "trek": ["nature.randonnee.trek", "nature.randonnee"],
+  "trekking": ["nature.randonnee.trek", "nature.randonnee"],
+  "randonnée itinérante": ["nature.randonnee.trek", "nature.randonnee"],
+  "rando itinérante": ["nature.randonnee.trek", "nature.randonnee"],
+  "itinérance": ["nature.randonnee.trek", "nature.randonnee"],
+  "bivouac": ["nature.randonnee.trek", "nature.randonnee"],
+  "randonnée sur plusieurs jours": ["nature.randonnee.trek", "nature.randonnee"],
+  "grande randonnée": ["nature.randonnee.trek", "nature.randonnee"],
+  "running": ["sport.course", "sport.course.route"],
+  "courir": ["sport.course"],
+  "course sur route": ["sport.course.route"],
+  "trail running": ["sport.course.trail"],
+  "ultra-trail": ["sport.course.trail"]
 }

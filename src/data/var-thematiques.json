@@ -1971,6 +1971,24 @@
         "faron",
         "dans les maures"
        ]
+      },
+      {
+       "code": "trek",
+       "nom": "Trek et randonnée itinérante",
+       "syn": [
+        "trek*",
+        "randonnée itinérante",
+        "randonnées itinérantes",
+        "rando itinérante",
+        "itinérance pédestre",
+        "itinérance",
+        "bivouac",
+        "grande traversée",
+        "traversée du massif",
+        "tour du massif",
+        "plusieurs jours de marche",
+        "grande randonnée"
+       ]
       }
      ]
     },

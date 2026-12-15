@@ -204,6 +204,20 @@ class Ajouts15Decembre(unittest.TestCase):
         self.assertEqual(mod('roseline').blocs(page),
                          [('https://www.sainte-roseline.com/fr/atelier-floral-noel', 'Atelier floral de Noël', 'Dimanche 20 décembre')])
 
+    def test_running(self):
+        r = mod('running')
+        self.assertEqual(r.categories('Semi Marathon de Hyères', 'parcours plats, trail en option'), ['Course sur route', 'Course à pied'])
+        self.assertEqual(r.categories('La Thoronéenne', 'course nature de 12 km avec dénivelé'), ['Trail', 'Course à pied'])
+        self.assertEqual(r.categories('Triathlon de Fréjus', ''), ['Triathlon', 'Multisport'])
+        self.assertEqual(r.distances('14 km semi autonome et 8,5 km, puis 14 km'), ['14', '8,5'])
+        page = ('<script type="application/ld+json">{"@type":"ItemList","itemListElement":[{"@type":"ListItem","item":'
+                '{"@type":"SportsEvent","name":"Trail du Fenouillet","description":"14 km et 8,5 km","url":'
+                '"https://running.life/fr/evenement/trail-du-fenouillet","startDate":"2030-12-20","endDate":"2030-12-20",'
+                '"location":{"name":"La Crau","address":{"addressLocality":"La Crau"},"geo":{"latitude":43.1478,"longitude":6.0731}}}}]}</script>')
+        e = r.sortie_de(r.evenements(page)[0], vc)
+        self.assertEqual((e['date'], e['ville'], e['type'], e['resume']), ('2030-12-20', 'La Crau', 'sport', 'Distances : 14 km, 8,5 km.'))
+        self.assertNotIn('_texte_source', e)
+
 
 if __name__ == '__main__':
     r = unittest.main(exit=False, verbosity=1).result
