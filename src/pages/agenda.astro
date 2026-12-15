@@ -31,6 +31,7 @@ import { avecRaisonsRecherche } from '../lib/raisons-recherche';
 import { createHash } from 'node:crypto';
 import { retenirFiches } from '../lib/fiche-memo';
 import { picto } from '../lib/pictos';
+import AttenteClassement from '../components/AttenteClassement.astro';
 
 const { t, user, langue } = Astro.locals;
 // 07/12/2026 (lenteur à froid) : repères en ms depuis l'arrivée de la requête, notés dans le journal d'usage avec la page
@@ -161,6 +162,12 @@ const aClasser = !!etatCl && (etatCl.perime || !etatCl.empreinte) && (profil.mot
 const directPossible = classementDirectPossible(user.email);
 if (aClasser && !demandeEnCours && directPossible) programmerClassement(user, 0);
 const mentionClassement: 'premier' | 'maj' | null = aClasser && (directPossible || demandeEnCours) ? (etatCl!.empreinte ? 'maj' : 'premier') : null;
+// E1 (passe à l'aveugle C2, 15/12/2026, décision de Nathan) : plus jamais de liste provisoire par règles pendant que le
+// classement se prépare (25 à 44 s mesurés ; 5 testeurs sur 7 avaient jugé le site sur ce bruit). L'agenda attend derrière
+// un écran qui dit ce qui se fait, étape par étape, sur l'état réel de la demande (AttenteClassement.astro, migration 064),
+// et se recharge quand la sélection est prête. Même chose après un changement de sujets ou de trajet qui relance le
+// classement. Une recherche, les listes Enregistrés et Masqués et la suite légère de la page ne sont pas concernées.
+const attenteClassement = !!mentionClassement && !q && !avecEnregistres && !avecEcartes && !Astro.request.headers.has('x-suite-agenda');
 // P7-04 : ordre de la liste, par intérêt (défaut, ordre du classement en tête de bande) ou par date, gardé dans un cookie.
 const ordreParam = Astro.url.searchParams.get('ordre');
 if (ordreParam === 'date' || ordreParam === 'interet') garderCookie('ordre_agenda', ordreParam, { path: '/agenda', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true });
@@ -400,7 +407,9 @@ const parMois = (liste: Trie[]) => {
 const nomMois = (k: string) => nomMoisI18n(langue, k);
 
 const cercles = ['france', 'voisins', 'europe', 'monde'];
-const bienvenue = Astro.url.searchParams.has('bienvenue');
+// E1 : pendant l'attente du classement, l'écran d'analyse attend aussi ; il se joue au rechargement, avec les chiffres
+// de la sélection classée (l'adresse garde ?bienvenue jusque-là).
+const bienvenue = Astro.url.searchParams.has('bienvenue') && !attenteClassement;
 // A6 : le calendrier est proposé au premier « J'y vais » ou « Ça m'intéresse », seulement sans adresse d'abonnement.
 const sansCalendrier = !(await jetonAgenda(user.id)).existe;
 lap('calendrier');
@@ -570,6 +579,8 @@ const texteVoir = nbVue === 0 ? (avecFiltre ? t('menu.voir_0') : t('d2.voir_0_ag
 lap('fin');
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
+  {attenteClassement && <AttenteClassement genre={mentionClassement!} lus={donnees.prep.length} sujets={profil.mots} personnes={profil.suivies.length}
+    depart={profil.depart_libelle ? departNom : ''} transport={profil.transport} />}
   {bienvenue && (
     /* Fin de l'accueil : écran d'analyse A2 « La ligne » (choix de Nathan du 30/11/2026, maquette cadrage/ecrans-analyse).
        Une ligne de train part des yeux (gare de départ = la commune), descend en freinant et dessert chaque ville dans l'ordre
@@ -923,12 +934,12 @@ lap('fin');
       {/* P5-05 (passe 5) : le lien des lointains n'était qu'en bas de liste, après les appels ; il est aussi en tête. */}
       {/* P7-01 : pendant qu'un classement se prépare, la liste ne change pas sous les yeux ; une mention discrète le dit, puis
           propose d'afficher la sélection quand elle est prête (public/classement.js). */}
-      {mentionClassement && (
+      {mentionClassement && !attenteClassement && (
         <p class="note maj-classement" data-classement={mentionClassement} role="status"
           data-t-pret={t('p7.classement_pret')} data-t-afficher={t('p7.classement_afficher')} data-t-attente={t('p7.classement_attente')}>
           <span class="maj-texte">{t(mentionClassement === 'premier' ? 'p7.classement_premier' : 'p7.classement_maj')}</span></p>
       )}
-      {mentionClassement && <script is:inline src="/classement.js" defer></script>}
+      {mentionClassement && !attenteClassement && <script is:inline src="/classement.js" defer></script>}
       {/* P7-03 (passe 7) : l'accès aux lointains disparaissait après le classement (compteur à 0, case cachée) ; il reste en
           tête de liste, même à 0. P7-04 : l'ordre de la liste se choisit (par date par défaut, par intérêt). */}
       <div class="tete-liste">

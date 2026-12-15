@@ -1,0 +1,6 @@
+Tests de non-régression des corrections C2 (15/12/2026), à lancer contre un serveur local (astro dev, CLASSEMENT_LOCAL=max).
+E8 et E1 : node --env-file=.env.local tests/c2/compte.mjs creer 1 s1.json, puis python tests/c2/parcours_accueil.py http://localhost:4801 s1.json 1440 <captures> E1
+  attendu : 0 erreur JS (« reading 'value' » au clic sur Continuer avant E8), écran d'attente puis agenda classé, sans liste intermédiaire.
+E1 (états) : compte.mjs creer 2 s2.json, reserver.mjs s2.json, puis python tests/c2/etats_attente.py http://localhost:4801 s2.json <captures>
+  attendu : écran présent et page inerte, bouton mail après 60 s, sortie « Voir les événements » en cas d'échec, 390 et 1440 px.
+Supprimer les comptes : compte.mjs supprimer 1 et 2.

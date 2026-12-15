@@ -14,6 +14,11 @@
     var ul = fs.querySelector('.multi-lignes'), plus = fs.querySelector('.multi-plus'), sug = fs.querySelector('.multi-suggestions');
     var modele = ul.querySelector('.multi-ligne').cloneNode(true);
     var actif = null, tm = null, ctrl = null, choix = [];
+    // E8 (passe C2, 15/12/2026) : « Cannot read properties of null (reading 'value') », deux fois à l'écran des sujets pour
+    // 6 testeurs sur 7. Les propositions s'affichent sous la ligne où l'on tape (li.after(sug)), donc DANS la liste : la
+    // relecture à l'envoi (ul.children) prenait ce bloc pour une ligne et lisait un champ absent. Les lignes se comptent
+    // désormais par leur classe, jamais par ul.children.
+    function lignes() { return [].slice.call(ul.querySelectorAll(':scope > .multi-ligne')); }
     function signaler(li) { marquer(li); var h = li.querySelector('input[type=hidden]'); h.dispatchEvent(new Event('change', { bubbles: true })); }
     // D9 (tests C1, 14/12/2026) : « LPL, Laboratoire PaLaboratoire Parolerole et Langage », « Max WeberCentre Max Weber » :
     // le champ gardait la valeur enregistrée sans le montrer, et un clic ou une tabulation posait le curseur dedans ; la
@@ -24,7 +29,7 @@
       var inp = li.querySelector('.multi-texte'), h = li.querySelector('input[type=hidden]'), t = inp.value.trim();
       li.classList.toggle('retenu', !!t && !!h.value && h.dataset.texte === t);
     }
-    function majPlus() { plus.hidden = ul.children.length >= max; }
+    function majPlus() { plus.hidden = lignes().length >= max; }
     function fermer() { sug.hidden = true; sug.textContent = ''; choix = []; }
     // La valeur cachée d'une ligne pour un texte tapé sans proposition choisie.
     function libre(li) {
@@ -108,19 +113,19 @@
       });
       x.addEventListener('click', function () {
         fermer();
-        if (ul.children.length > 1) { var suivant = li.nextElementSibling || li.previousElementSibling; li.remove(); var hh = ul.querySelector('input[type=hidden]'); if (hh) hh.dispatchEvent(new Event('change', { bubbles: true })); var cible = suivant && suivant.querySelector && suivant.querySelector('.multi-texte'); if (cible) cible.focus(); else if (plus && !plus.hidden) plus.focus(); }
+        if (lignes().length > 1) { var suivant = li.nextElementSibling || li.previousElementSibling; li.remove(); var hh = ul.querySelector('input[type=hidden]'); if (hh) hh.dispatchEvent(new Event('change', { bubbles: true })); var cible = suivant && suivant.querySelector && suivant.querySelector('.multi-texte'); if (cible) cible.focus(); else if (plus && !plus.hidden) plus.focus(); }
         else { inp.value = ''; h.value = ''; h.dataset.texte = ''; signaler(li); inp.focus(); }
         majPlus();
       });
     }
-    [].forEach.call(ul.children, brancher);
+    lignes().forEach(brancher);
     // D9, cas Y3 (tests C1) : un texte tapé sans « + Ajouter » ni Entrée doit partir avec « Continuer ». La sortie du champ
     // (change) le fait d'ordinaire ; à l'envoi, chaque ligne est relue une dernière fois, au cas où l'événement n'est pas
     // venu (clavier de téléphone, saisie automatique). Écoute en capture : la valeur est posée avant tout autre envoi.
     var form = fs.closest('form');
-    if (form) form.addEventListener('submit', function () { [].forEach.call(ul.children, function (li) { libre(li); marquer(li); }); }, true);
+    if (form) form.addEventListener('submit', function () { lignes().forEach(function (li) { libre(li); marquer(li); }); }, true);
     plus.addEventListener('click', function () {
-      if (ul.children.length >= max) return;
+      if (lignes().length >= max) return;
       var li = modele.cloneNode(true);
       li.querySelector('.multi-texte').value = ''; li.querySelector('.multi-texte').removeAttribute('placeholder');
       li.querySelector('input[type=hidden]').value = '';

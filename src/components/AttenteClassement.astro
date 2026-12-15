@@ -1,0 +1,141 @@
+---
+// E1 (passe à l'aveugle C2, 15/12/2026, décision de Nathan) : la première liste après l'accueil était le tri par règles,
+// affiché 25 à 44 s avant le classement par Opus ; 5 testeurs sur 7 ont jugé le site sur ce bruit. L'agenda attend
+// désormais le classement derrière cet écran, qui dit ce qui se fait avec les vrais chiffres du compte, et s'efface dès
+// que la sélection est prête (rechargement : aucune liste intermédiaire). Même langage que l'écran d'analyse A2 « La
+// ligne » : yeux qui balaient (vraie attente, mouvement.js), pictos J1, mouvement réduit respecté.
+// Chaque étape cochée correspond à un état réel de la demande côté serveur (GET /api/classement, migration 064) :
+//   lecture    : demande réservée, lecture des événements et du profil (étape 1 en cours) ;
+//   classement : présélection faite (étapes 1 à 3 cochées, avec le nombre lu et le nombre gardé), appel du modèle en cours ;
+//   a_jour     : tout coché, la page se recharge.
+// Au-delà d'une minute : on le dit simplement et on propose un mail quand c'est prêt (POST /api/classement). Si le
+// classement échoue (appel illisible, plafond, limite du jour), l'écran le dit et laisse voir la liste sans classement.
+import Logo from './Logo.astro';
+import { picto } from '../lib/pictos';
+interface Props { genre: 'premier' | 'maj'; lus: number; sujets: string[]; personnes: number; depart: string; transport: string }
+const { genre, lus, sujets, personnes, depart, transport } = Astro.props;
+const { t, langue } = Astro.locals as any;
+// Guillemets du français avec espace fine insécable : jamais un « seul en fin de ligne.
+const guill = (s: string) => langue === 'fr' ? `«\u202f${s}\u202f»` : langue === 'de' ? `„${s}“` : langue === 'en' ? `‘${s}’` : `«${s}»`;
+const liste = new Intl.ListFormat(langue, { type: 'conjunction' });
+const montres = sujets.slice(0, 3).map(guill);
+const texteSujets = sujets.length > 3 ? t('c2.sujets_et', { liste: montres.join(', '), n: sujets.length - 3 }) : liste.format(montres);
+const garder = sujets.length && personnes ? t(personnes === 1 ? 'c2.attente_garder_sp_1' : 'c2.attente_garder_sp', { sujets: texteSujets, n: personnes })
+  : sujets.length ? t('c2.attente_garder', { sujets: texteSujets }) : t(personnes === 1 ? 'c2.attente_garder_p_1' : 'c2.attente_garder_p', { n: personnes });
+const trajets = depart ? t(transport === 'voiture' ? 'c2.attente_trajets_voiture' : 'c2.attente_trajets', { lieu: depart }) : t('c2.attente_trajets_sans');
+const fmt = (n: number) => n.toLocaleString(langue);
+const textes = {
+  lus: t('c2.attente_lus'), garde: t('c2.attente_garde'), long: t('c2.attente_long'), prevenu: t('c2.attente_prevenu'),
+  echec: t('c2.attente_echec'), pret: t('c2.attente_pret'),
+};
+---
+<div class="attente-cl" data-attente-classement data-genre={genre} data-textes={JSON.stringify(textes)} role="dialog" aria-modal="true" aria-labelledby="attente-cl-titre">
+  <div class="ac-col">
+    <span class="ac-yeux" aria-hidden="true"><Logo taille={56} /></span>
+    <h2 id="attente-cl-titre" class="ac-titre">{t(genre === 'maj' ? 'c2.attente_titre_maj' : 'c2.attente_titre')}</h2>
+    <ol class="ac-etapes" role="list">
+      <li data-e="lecture" class="en-cours"><span class="ac-marque" aria-hidden="true"></span><Fragment set:html={picto('chercher')} />
+        <span><span class="ac-txt">{t('c2.attente_lire', { n: fmt(lus) })}</span><small class="ac-detail" data-d="lus"></small></span></li>
+      <li data-e="selection"><span class="ac-marque" aria-hidden="true"></span><Fragment set:html={picto(sujets.length ? 'sujet' : 'personne')} />
+        <span><span class="ac-txt">{garder}</span><small class="ac-detail" data-d="candidats"></small></span></li>
+      <li data-e="trajets"><span class="ac-marque" aria-hidden="true"></span><Fragment set:html={picto(depart ? 'trajet' : 'visio')} />
+        <span><span class="ac-txt">{trajets}</span></span></li>
+      <li data-e="classement"><span class="ac-marque" aria-hidden="true"></span><Fragment set:html={picto('trier')} />
+        <span><span class="ac-txt">{t('c2.attente_classer')}</span></span></li>
+    </ol>
+    <p class="ac-note" data-note role="status" aria-live="polite">{t('c2.attente_duree')}</p>
+    <div class="ac-long" data-long hidden>
+      <button type="button" class="bouton" data-prevenir><Fragment set:html={picto('mail')} />{t('c2.attente_prevenir')}</button>
+    </div>
+    <div class="ac-echec" data-echec hidden>
+      <button type="button" class="bouton" data-ac-voir>{t('c2.attente_voir')}</button>
+    </div>
+  </div>
+  <noscript><meta http-equiv="refresh" content="8"></noscript>
+</div>
+<script is:inline>(function(){
+  var a=document.querySelector('[data-attente-classement]'); if(!a||a.dataset.parti) return; a.dataset.parti='1';
+  document.body.appendChild(a);
+  var html=document.documentElement; html.classList.add('analyse-en-cours');
+  var contenu=document.getElementById('contenu'); if(contenu) contenu.inert=true;
+  var T={}; try{ T=JSON.parse(a.dataset.textes||'{}'); }catch(e){}
+  var reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var debut=Date.now(), fini=false, stop=null, longVu=false, essaisVides=0;
+  var note=a.querySelector('[data-note]'), longB=a.querySelector('[data-long]'), echecB=a.querySelector('[data-echec]');
+  var li=function(e){ return a.querySelector('li[data-e="'+e+'"]'); };
+  var ORDRE=['lecture','selection','trajets','classement'];
+  function poser(faits, enCours){ ORDRE.forEach(function(e){ var x=li(e); if(!x) return; var f=faits.indexOf(e)>=0;
+    if(f&&!x.classList.contains('fait')&&!reduit&&x.animate) x.animate([{opacity:.55},{opacity:1}],{duration:260,easing:'ease-out'});
+    x.classList.toggle('fait',f); x.classList.toggle('en-cours',!f&&e===enCours); }); }
+  function detail(d, v){ var s=a.querySelector('[data-d="'+d+'"]'); if(s&&v) s.textContent=v; }
+  var fmt=function(n){ try{ return Number(n).toLocaleString(html.lang||undefined); }catch(e){ return String(n); } };
+  // Yeux : ceux de l'écran recopient le logo de l'en-tête, qui balaie tant que l'attente est vraie (mouvement.js).
+  var source=[].slice.call(document.querySelectorAll('.marque-site svg.logo')).filter(function(x){return x.getClientRects().length;})[0]||document.querySelector('.marque-site svg.logo'), copie=a.querySelector('.ac-yeux svg');
+  var miroir=source&&copie?new MutationObserver(function(){ copie.innerHTML=source.innerHTML; }):null; if(miroir) miroir.observe(source,{childList:true});
+  if(!reduit){ var y=setInterval(function(){ if(window.AuxYeux){ clearInterval(y); if(!fini) stop=window.AuxYeux.attendre(); } },80); }
+  function terminer(){ fini=true; if(stop){ stop(); stop=null; } }
+  function pret(){ if(fini) return; poser(ORDRE,null); if(note) note.textContent=T.pret||''; terminer();
+    // La page revient avec le classement : aucune liste intermédiaire n'a été montrée.
+    setTimeout(function(){ location.reload(); }, reduit?150:450); }
+  function echec(){ if(fini) return; terminer(); if(note) note.textContent=T.echec||''; if(longB) longB.hidden=true; if(echecB) echecB.hidden=false;
+    var b=echecB&&echecB.querySelector('button'); if(b) b.focus(); }
+  function voir(){ if(miroir) miroir.disconnect(); a.remove(); html.classList.remove('analyse-en-cours'); if(contenu) contenu.inert=false; }
+  var bv=a.querySelector('[data-ac-voir]'); if(bv) bv.addEventListener('click',voir);
+  var bp=a.querySelector('[data-prevenir]'); if(bp) bp.addEventListener('click',function(){ bp.disabled=true;
+    fetch('/api/classement',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({prevenir:true})})
+      .then(function(r){ return r.ok?r.json():null; }).then(function(j){ if(j&&j.ok){ longB.hidden=true; if(note) note.textContent=T.prevenu||''; } else bp.disabled=false; })
+      .catch(function(){ bp.disabled=false; }); });
+  function tour(){
+    if(fini) return;
+    fetch('/api/classement',{headers:{accept:'application/json'},cache:'no-store',credentials:'same-origin'})
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(j){
+        if(fini) return;
+        var ecoule=(Date.now()-debut)/1000;
+        if(!j){ setTimeout(tour,4000); return; }
+        if(j.etat==='a_jour'){ pret(); return; }
+        if(j.etat==='echec'){ echec(); return; }
+        if(j.etat==='en_cours'){
+          essaisVides=0;
+          if(j.etape==='classement'){
+            if(j.details&&j.details.lus) detail('lus',(T.lus||'').split('{n}').join(fmt(j.details.lus)));
+            if(j.details&&j.details.candidats) detail('candidats',(T.garde||'').split('{n}').join(fmt(j.details.candidats)));
+            poser(['lecture','selection','trajets'],'classement');
+          } else poser([],'lecture');
+          var depuis=j.depuis!=null?j.depuis:ecoule;
+          if(depuis>=60&&!longVu){ longVu=true; if(note) note.textContent=T.long||''; if(longB&&!j.prevenir) longB.hidden=false; if(j.prevenir&&note) note.textContent=T.prevenu||''; }
+        } else {
+          // Demande pas encore réservée (la page vient de la lancer) : 20 s au plus, sinon il n'y en aura pas.
+          essaisVides++; if(ecoule>20&&essaisVides>3){ echec(); return; }
+        }
+        setTimeout(tour, 2000);
+      }).catch(function(){ setTimeout(tour,5000); });
+  }
+  setTimeout(tour, 600);
+})();</script>
+<style is:global>
+  .attente-cl { position: fixed; inset: 0; z-index: 50; background: var(--papier); color: var(--encre); font-family: var(--sans); overflow-y: auto; padding: 24px 16px; display: grid; place-items: center; }
+  .attente-cl .ac-col { inline-size: min(100%, 30rem); display: grid; gap: 1.25rem; }
+  .attente-cl .ac-yeux { display: flex; justify-content: center; --logo-reflet: var(--papier); }
+  .attente-cl .ac-yeux svg { inline-size: 44px; block-size: auto; display: block; }
+  @media (min-width: 700px) { .attente-cl .ac-yeux svg { inline-size: 56px; } }
+  .attente-cl .ac-titre { margin: 0; text-align: center; font-size: clamp(1.25rem, 1rem + 1.2vw, 1.6rem); line-height: 1.2; }
+  .attente-cl .ac-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: .875rem; }
+  .attente-cl .ac-etapes li { display: grid; grid-template-columns: 20px 16px minmax(0, 1fr); gap: .625rem; align-items: start; color: var(--gris, #6b6b6b); line-height: 1.35; }
+  .attente-cl .ac-etapes li > svg { margin-block-start: .15rem; }
+  .attente-cl .ac-etapes li.en-cours, .attente-cl .ac-etapes li.fait { color: var(--encre); }
+  .attente-cl .ac-etapes li.en-cours .ac-txt { font-weight: 600; }
+  .attente-cl .ac-detail { display: block; color: var(--gris, #6b6b6b); font-size: .875rem; }
+  .attente-cl .ac-detail:empty { display: none; }
+  /* Marque carrée (pas d'angles arrondis, goût du site) : vide, en cours (trait qui bat), cochée. */
+  .attente-cl .ac-marque { inline-size: 16px; block-size: 16px; border: 1.5px solid currentColor; margin-block-start: .15rem; position: relative; }
+  .attente-cl li.fait .ac-marque { background: var(--encre); border-color: var(--encre); }
+  .attente-cl li.fait .ac-marque::after { content: ""; position: absolute; inset: 2px 4px 4px 4px; border: solid var(--papier); border-width: 0 2px 2px 0; transform: rotate(40deg); }
+  .attente-cl li.en-cours .ac-marque::after { content: ""; position: absolute; inset: 4px; background: var(--encre); animation: ac-bat 1.1s ease-in-out infinite; }
+  @keyframes ac-bat { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .attente-cl li.en-cours .ac-marque::after { animation: none; opacity: 1; } }
+  .attente-cl .ac-note { margin: 0; text-align: center; color: var(--gris, #6b6b6b); }
+  .attente-cl .ac-long, .attente-cl .ac-echec { display: flex; justify-content: center; }
+  .attente-cl .ac-long[hidden], .attente-cl .ac-echec[hidden] { display: none; }
+  .attente-cl .bouton svg { margin-inline-end: .4rem; vertical-align: -2px; }
+</style>

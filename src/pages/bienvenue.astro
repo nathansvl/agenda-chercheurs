@@ -102,6 +102,9 @@ if (Astro.request.method === 'POST') {
     const p = await profilDe(user.id);
     const etapes = etapesDe((await pontsDe(p)).length);
     const suivante = etapes[etapes.indexOf(etape) + 1];
+    // E1 (passe C2, 15/12/2026) : le trajet enregistré, le profil que voit le classement est complet (l'écran bonus des
+    // ponts ne change pas son empreinte) : le classement part dès maintenant et a de l'avance quand l'agenda s'ouvre.
+    if (etape === 'trajet' && suivante) programmerClassement(user, 0, { avantFin: true });
     return suivante ? Astro.redirect(lienEtape(suivante, passes)) : await finir(passes);
   }
   else { erreur = t('profil.depart_introuvable'); brouillon = r.brouillon; }

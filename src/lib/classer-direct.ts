@@ -35,52 +35,94 @@ function mode(email: string): 'api' | 'max' | null {
 export const classementDirectPossible = (email: string) => mode(email) !== null;
 
 /** Programme un classement de ce compte, après `delaiMs` (le temps qu'une suite de réglages se termine). Ne bloque jamais
- *  la réponse ; ne lance rien si le classement est à jour ou si une demande est déjà en cours. */
-export function programmerClassement(user: { id: string; email: string }, delaiMs = 0) {
+ *  la réponse ; ne lance rien si le classement est à jour ou si une demande est déjà en cours.
+ *  E1 (passe C2, 15/12/2026) : `avantFin` permet de partir dès l'écran du trajet enregistré, avant l'écran bonus des
+ *  ponts (qui ne change pas l'empreinte du profil) : le classement a de l'avance quand l'agenda s'ouvre. */
+export function programmerClassement(user: { id: string; email: string }, delaiMs = 0, opts: { avantFin?: boolean } = {}) {
   if (!mode(user.email)) return;
-  const tache = classer(user, delaiMs, 0).catch(e => console.error('classement direct :', (e as Error).message));
+  const tache = classer(user, delaiMs, 0, !!opts.avantFin).catch(e => console.error('classement direct :', (e as Error).message));
   try { waitUntil(tache); } catch { /* hors Vercel : la tâche suit son cours */ }
 }
 
-async function classer(user: { id: string; email: string }, delaiMs: number, relance: number): Promise<void> {
+/** E1 (passe C2) : les durées de la dernière demande de ce processus, pour la mesure (travail local seulement). */
+export const mesuresClassement: { lecture_ms: number; appel_ms: number; total_ms: number; candidats: number; jetons_texte: number }[] = [];
+
+async function classer(user: { id: string; email: string }, delaiMs: number, relance: number, avantFin = false): Promise<void> {
   const m = mode(user.email);
   if (!m) return;
   if (delaiMs) await pause(delaiMs);
   const t0 = Date.now();
-  const prepa = await commeUtilisateur(user.id, async c => {
+  // E1 (passe C2, 15/12/2026) : deux transactions au lieu d'une, pour que l'étape « lecture » soit visible de la page
+  // pendant la lecture des événements (l'écran d'attente coche ses étapes sur l'état réel de la demande, migration 064).
+  const reserve = await commeUtilisateur(user.id, async c => {
     const p = await lireProfil(c, user.id);
-    if (!p || !p.onboarding_fini || (!p.mots.length && !p.suivies.length)) return null;
+    if (!p || !(p.onboarding_fini || (avantFin && p.depart_libelle)) || (!p.mots.length && !p.suivies.length)) return null;
     const actuel = (await c.query('select empreinte, items from app.classements where user_id = $1', [user.id])).rows[0];
     if (actuel && classementAJour(p, actuel.empreinte)) return null;
     const empreinte = empreinteProfil(p);
     const r = (await c.query('select app.classement_reserver($1, $2) r', [empreinte, m === 'api'])).rows[0].r as string;
     if (r !== 'ok') { if (r !== 'deja') console.log(`classement direct ${user.id.slice(0, 6)}… : ${r}`); return null; }
-    const d = await chargerDonnees(c, p);
-    const { sujets, domaines } = await sujetsDuTri(c, p);
-    const cand = preselectionner(d, p, [...sujets, ...domaines]);
-    if (cand.length < 5) { await c.query('select app.classement_echec(0)'); return null; }
-    const { texte, code, ids } = consigneClassement(p, cand, aujourdhui(), Number.parseInt(user.id.replace(/\W/g, '').slice(-6), 36) || 1, await lireGouts(c, user.id));
-    return { empreinte, texte, code, ids, precedents: (actuel?.items ?? []) as { id: string; ancien?: boolean }[] };
+    await c.query("select app.classement_etape('lecture', null)").catch(() => { /* 064 absente : l'écran se contente de l'état */ });
+    return { empreinte, precedents: (actuel?.items ?? []) as { id: string; ancien?: boolean }[] };
   });
+  if (!reserve) return;
+  let prepa: { empreinte: string; texte: string; code: string; ids: string[]; precedents: { id: string; ancien?: boolean }[] } | null = null;
+  try {
+    prepa = await commeUtilisateur(user.id, async c => {
+      const p = await lireProfil(c, user.id);
+      if (!p) { await c.query('select app.classement_echec(0)'); return null; }
+      const d = await chargerDonnees(c, p);
+      const { sujets, domaines } = await sujetsDuTri(c, p);
+      const cand = preselectionner(d, p, [...sujets, ...domaines]);
+      if (cand.length < 5) { await c.query('select app.classement_echec(0)'); return null; }
+      const { texte, code, ids } = consigneClassement(p, cand, aujourdhui(), Number.parseInt(user.id.replace(/\W/g, '').slice(-6), 36) || 1, await lireGouts(c, user.id));
+      await c.query("select app.classement_etape('classement', $1)", [JSON.stringify({ lus: d.prep.length, candidats: cand.length })]).catch(() => {});
+      return { empreinte: reserve.empreinte, texte, code, ids, precedents: reserve.precedents };
+    });
+  } catch (e) {
+    console.error(`classement direct ${user.id.slice(0, 6)}… : préparation en échec (${(e as Error).message})`);
+    await commeUtilisateur(user.id, c => c.query('select app.classement_echec(0)')).catch(() => {});
+    return;
+  }
   if (!prepa) return;
+  const t1 = Date.now();
   let items: ReturnType<typeof lireReponse> = [], usd = 0;
   try {
     const sortie = m === 'api' ? await appelApi(prepa.texte) : await appelMax(prepa.texte);
     usd = sortie.usd;
     if (!sortie.refus) items = lireReponse(sortie.texte, prepa.code);
   } catch (e) { console.error(`classement direct ${user.id.slice(0, 6)}… : appel en échec (${(e as Error).message})`); }
-  const encore = await commeUtilisateur(user.id, async c => {
-    if (!items.length) { await c.query('select app.classement_echec($1)', [usd]); return false; }
+  const t2 = Date.now();
+  const fin = await commeUtilisateur(user.id, async c => {
+    const prev = (await c.query('select prevenir from app.classements_demandes where user_id = $1', [user.id]).catch(() => ({ rows: [] as any[] }))).rows[0]?.prevenir === true;
+    if (!items.length) { await c.query('select app.classement_echec($1)', [usd]); return { encore: false, prevenir: false, langue: '' }; }
     // Les choix du classement précédent qu'Opus n'a pas repris restent visibles dans « À côté » (20 au plus, un seul tour).
-    const anciens = prepa.precedents.filter(x => !x.ancien && !items.some(y => y.id === x.id)).slice(0, 20)
+    const anciens = prepa!.precedents.filter(x => !x.ancien && !items.some(y => y.id === x.id)).slice(0, 20)
       .map((x, i) => ({ id: x.id, rang: 100 + i, bande: 'cote' as const, pourquoi: '', ancien: true }));
-    await c.query('select app.classement_enregistrer($1, $2, $3, $4, $5)', [prepa.empreinte, MODELE_CLASSEMENT, JSON.stringify([...items, ...anciens]), JSON.stringify(prepa.ids), usd]);
+    await c.query('select app.classement_enregistrer($1, $2, $3, $4, $5)', [prepa!.empreinte, MODELE_CLASSEMENT, JSON.stringify([...items, ...anciens]), JSON.stringify(prepa!.ids), usd]);
+    if (prev) await c.query('select app.classement_prevenu()').catch(() => {});
     // Le profil a changé pendant l'appel : on reclasse aussitôt (le classement qu'on vient d'écrire reste affiché, périmé).
     const p = await lireProfil(c, user.id);
-    return !!p && empreinteProfil(p) !== prepa.empreinte;
+    return { encore: !!p && empreinteProfil(p) !== prepa!.empreinte, prevenir: prev, langue: p?.langue ?? 'fr' };
   });
-  console.log(`classement direct ${user.id.slice(0, 6)}… : ${items.length} choix en ${((Date.now() - t0) / 1000).toFixed(0)} s (${m}, ${usd.toFixed(3)} $)`);
-  if (encore && relance < 2) await classer(user, 2_000, relance + 1);
+  const t3 = Date.now();
+  mesuresClassement.push({ lecture_ms: t1 - t0, appel_ms: t2 - t1, total_ms: t3 - t0, candidats: prepa.ids.length, jetons_texte: Math.round(prepa.texte.length / 4) });
+  if (mesuresClassement.length > 50) mesuresClassement.shift();
+  console.log(`classement direct ${user.id.slice(0, 6)}… : ${items.length} choix en ${((t3 - t0) / 1000).toFixed(0)} s (lecture ${((t1 - t0) / 1000).toFixed(1)} s, appel ${((t2 - t1) / 1000).toFixed(1)} s ; ${m}, ${usd.toFixed(3)} $)`);
+  // E1 : la personne a demandé à être prévenue (attente de plus d'une minute) : un mail court, sans rien d'autre.
+  if (fin.prevenir) await prevenirParMail(user, fin.langue).catch(e => console.error('classement direct : mail de fin en échec', (e as Error).message));
+  if (fin.encore && relance < 2) await classer(user, 2_000, relance + 1);
+}
+
+/** Mail « ta sélection est prête » (E1, passe C2), dans la langue du profil. Rien d'autre que le lien de l'agenda. */
+async function prevenirParMail(user: { id: string; email: string }, langue: string) {
+  const { envoyer } = await import('./mail');
+  const { traduire, LANGUES } = await import('../i18n');
+  const l = ((LANGUES as readonly string[]).includes(langue) ? langue : 'fr') as any;
+  const t = traduire(l);
+  const site = (env('BETTER_AUTH_URL') || 'https://auxaguets.org').replace(/\/$/, '');
+  const lien = `${site}/agenda`;
+  await envoyer({ a: user.email, objet: t('c2.attente_mail_objet'), texte: t('c2.attente_mail_texte', { lien }) });
 }
 
 let client: Anthropic | null = null;
