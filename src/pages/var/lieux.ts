@@ -9,7 +9,8 @@ export const GET: APIRoute = ({ locals, url }) => {
   const l = chercherLieux(q, 8);
   // Rien ne commence par le texte tapé : noms proches (« Vouliez-vous dire … ? »), pris dans la même liste.
   const proches = l.length ? [] : lieuxProches(q, 3);
-  const forme = (x: Lieu) => ({ code: x.code, nom: x.nom, genre: x.genre, libelle: libelle(x) });
+  // lat, lon : la carte du départ de l'accueil se centre dessus (15/12/2026, public/var-carte.js).
+  const forme = (x: Lieu) => ({ code: x.code, nom: x.nom, genre: x.genre, libelle: libelle(x), lat: x.lat, lon: x.lon });
   return new Response(JSON.stringify({ lieux: l.map(forme), proches: proches.map(forme) }), {
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' },
   });

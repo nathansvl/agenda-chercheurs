@@ -23,8 +23,14 @@ export function communeDuNom(t: string): Commune | null {
   return debut.length === 1 ? debut[0] : null;
 }
 
-type Matrice = { communes: string[]; lieux: Record<string, (number | null)[]>; genere_le: string };
+type Matrice = { communes: string[]; lieux: Record<string, (number | null)[]>; lieuxTrain?: Record<string, (number | null)[]>; genere_le: string };
 const M = matriceJson as unknown as Matrice;
+/** 15/12/2026 (carte du départ, branche var-carte-depart) : la matrice vient du même calcul que la carte
+ *  (collecte/var-carte/calculer.py). Avec le train, le temps d'une sortie est le plus court de la voiture et du train
+ *  (voiture jusqu'à la gare, train, puis à pied) : la carte « voiture et train » et le tri disent alors la même chose.
+ *  À trancher par Nathan ; sans le train, la carte ne doit dessiner que la voiture. */
+export const AVEC_TRAIN = true;
+const TEMPS = (AVEC_TRAIN && M.lieuxTrain) || M.lieux;
 const colonne = new Map(M.communes.map((c, i) => [c, i]));
 export const cleLieu = (lat: number, lon: number) => `${lat.toFixed(3)},${lon.toFixed(3)}`;
 
@@ -42,7 +48,7 @@ export function trajetDepuis(dep: Depart | string, lat: number | null | undefine
   if (lat == null || lon == null) return null;
   const d = typeof dep === 'string' ? departDeCommune(communeDe(dep)) : dep;
   const i = colonne.get(d.code);
-  const v = i == null ? undefined : M.lieux[cleLieu(lat, lon)]?.[i];
+  const v = i == null ? undefined : TEMPS[cleLieu(lat, lon)]?.[i];
   if (v != null) return { min: v, estime: false };
   return { min: tempsEstime(distanceKm(d, { lat, lon }), 'voiture'), estime: true };
 }
