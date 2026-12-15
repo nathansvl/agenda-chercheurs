@@ -31,7 +31,7 @@ let vue: { interets: string[]; passions: string[] } = avant;
 // qui manque, que le script soit là ou non.
 let erreurInterets = '';
 const manque = (p: { interets: string[]; passions: string[] }) => Math.max(0, MIN_PRECIS - nombrePrecis(p));
-const direManque = (r: number) => `Il faut au moins ${MIN_PRECIS} intérêts précis, il en manque encore ${r} : un thème, un artiste, un sport, un lieu que vous aimez. Les grands domaines comme « Musique » ne comptent pas.`;
+const direManque = (r: number) => `Il faut au moins ${MIN_PRECIS} intérêts précis et il en manque encore ${r} : un thème, un artiste ou un lieu que vous aimez.`;
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   if (f.has('tout-passer')) {
@@ -121,7 +121,7 @@ const total = 4;
         </div>
       </fieldset>}
       {/* Question 2 (14/12/2026, choix de Nathan du 11/12) : le mur d'intérêts O3, cinq intérêts précis au moins, les grands
-          domaines en portes qui ne comptent pas, l'aperçu des sorties (src/components/var/MurInterets.astro). Pas de
+          domaines qui se déplient (15/12/2026), l'aperçu des sorties (src/components/var/MurInterets.astro). Pas de
           « Passer » ici : c'est la question qui fait l'agenda. « Tout passer » passe les autres questions et s'arrête ici
           tant qu'il manque des intérêts précis (14/12/2026). */}
       <fieldset class="bv-q bv-q-mur" data-etape="1">

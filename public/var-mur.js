@@ -23,7 +23,6 @@
   if (mode === 'accueil') {
     try { const v = JSON.parse(localStorage.getItem(CLE) || 'null'); if (Array.isArray(v) && v.length && !choix.some(M.compte)) choix = v.filter((c) => c && typeof c.t === 'string'); } catch (e) { /* rien */ }
   }
-  let porte = null;            // domaine ouvert, ou null (« Tout »)
   let mur = M.murDe(null);     // codes ou « nom:texte|genre » dans l'ordre affiché
   const notes = new Map();     // élément du mur -> provenance (suggestions en jaune)
   let neuves = new Set();
@@ -106,11 +105,7 @@
 
   function rendre() {
     const n = M.nombre(choix);
-    // Portes : « Tout » et les 24 domaines.
-    $('[data-mi-portes]').innerHTML = [['', 'Tout', ''], ...D.dom.map((c) => [c, nom(c).split(/[ ,]/)[0], emoji(c)])]
-      .map(([c, t, e]) => `<button type="button" class="mi-porte" data-porte="${c}" aria-pressed="${(porte || '') === c}">${e ? `<span aria-hidden="true">${e}</span>` : ''}${esc(t)}</button>`).join('');
-    // C9 : ouvrir une porte ne choisit rien ; la phrase le dit en clair, sur fond surligneur, juste au-dessus du mur.
-    $('[data-mi-porte-dit]').textContent = porte ? `« ${nom(porte)} » n'est pas ajouté : c'est un grand domaine, il ne compte pas. Touchez plus bas ce qui vous plaît dedans.` : '';
+    majDomaines();
     // Vos choix
     $('[data-mi-choix]').innerHTML = choix.length ? `<p class="mi-choix-t">Vos choix</p><ul class="pastilles">${choix.map((c) => {
       const e = c.code ? emoji(c.code) : (c.codes && c.codes[0] ? emoji(c.codes[0]) : '');
@@ -151,7 +146,7 @@
   const dessinerRefus = () => {
     if (!refusOuvert) { zr.innerHTML = ''; return; }
     const { dom, tape } = refusOuvert;
-    zr.innerHTML = `<div class="mi-refus" role="status"><p class="mi-refus-t">« ${esc(tape || nom(dom))} », c'est vaste. Qu'est-ce qui vous plaît dedans ?</p><p>Un grand domaine ne compte pas dans les cinq : touchez-en autant que vous voulez ci-dessous.</p><div class="mi-mur">${M.precisDe(dom, 10).map(prop).join('')}</div><p><button type="button" class="lien-var" data-refus-fermer>Fermer</button></p></div>`;
+    zr.innerHTML = `<div class="mi-refus" role="status"><p class="mi-refus-t">« ${esc(tape || nom(dom))} », c'est vaste. Qu'est-ce qui vous plaît dedans ?</p><div class="mi-mur">${M.precisDe(dom, 10).map(prop).join('')}</div><p><button type="button" class="lien-var" data-refus-fermer>Fermer</button></p></div>`;
   };
   const refus = (dom, tape) => { refusOuvert = { dom, tape }; dessinerRefus(); zr.scrollIntoView({ block: 'nearest' }); };
   const fermerRefus = () => { refusOuvert = null; zr.innerHTML = ''; };
@@ -223,10 +218,75 @@
   });
   inp.addEventListener('blur', () => setTimeout(fermer, 150));
 
+  // ---------------------------------------------------------------- grands domaines en accordéon
+  // Retour de Nathan du 15/12/2026 : un grand domaine ne se choisit pas, il se déplie. Le toucher ouvre ses thèmes juste en
+  // dessous de lui (grille en « dense » : le panneau prend la rangée suivante, les domaines voisins comblent la rangée du
+  // dessus), le retoucher les replie ; un seul ouvert à la fois. Aucune phrase d'explication : le chevron dit qu'il s'ouvre,
+  // le nombre dit ce qui est déjà choisi dedans. Le panneau est construit une fois ; rendre() ne met à jour que les états,
+  // pour garder le focus et l'animation (hauteur mesurée, 180 ms, rien en mouvement réduit).
+  const zd = $('[data-mi-domaines]');
+  const lent = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dansDom = (dom) => choix.filter((c) => !c.domaine && M.compte(c) && (c.code ? M.domaineDe(c.code) === dom : (c.codes || []).some((x) => M.domaineDe(x) === dom))).length;
+  const CHEVRON = '<svg class="mi-dom-chev" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 6 8 10.5 12.5 6"/></svg>';
+  // L'émoji reste collé au premier mot : jamais seul sur sa ligne (« Conférences, » partait dessous) ;
+  // un mot de plus de douze lettres (« Professionnel ») passe à la ligne plutôt que de déborder sur le chevron.
+  const teteDom = (c) => { const [m, ...r] = nom(c).split(' '); return `<span class="mi-dom-1${m.length > 12 ? ' long' : ''}"><span class="mi-dom-e" aria-hidden="true">${emoji(c)}</span>${esc(m)}</span>${r.length ? ' ' + esc(r.join(' ')) : ''}`; };
+  function construireDomaines() {
+    zd.innerHTML = D.dom.map((c) => `<button type="button" class="mi-dom" data-dom="${c}" aria-expanded="false" aria-controls="mi-dom-${c}"><span class="mi-dom-t">${teteDom(c)}<span class="mi-dom-n" data-dom-n></span></span>${CHEVRON}</button><div class="mi-dom-p" id="mi-dom-${c}" role="group" aria-label="${esc(nom(c))}" hidden></div>`).join('');
+  }
+  function remplir(p, dom) {
+    const l = M.precisDe(dom, 18);
+    // Ce qui est déjà choisi dans ce domaine reste visible dans son panneau, même hors des plus riches.
+    choix.forEach((c) => { if (c.code && !c.domaine && M.domaineDe(c.code) === dom && !l.includes(c.code)) l.unshift(c.code); });
+    p.innerHTML = `<div class="mi-dom-l">${l.map((c) => `<button type="button" class="mi-prop" data-code="${c}" aria-pressed="${a(c)}"><span><span class="mi-e" aria-hidden="true">${emoji(c)}</span>${esc(nom(c))}</span><small>${esc(sorties(k(c)))}</small></button>`).join('')}</div>`;
+  }
+  function majDomaines() {
+    zd.querySelectorAll('[data-dom]').forEach((b) => {
+      const n = dansDom(b.dataset.dom);
+      const z = b.querySelector('[data-dom-n]');
+      z.innerHTML = n ? `<span class="mi-vh">, </span>${n}<span class="mi-vh"> ${n > 1 ? 'choisis' : 'choisi'}</span>` : '';
+      b.classList.toggle('a-choix', n > 0);
+    });
+    zd.querySelectorAll('.mi-dom-p .mi-prop[data-code]').forEach((b) => b.setAttribute('aria-pressed', String(a(b.dataset.code))));
+  }
+  const fini = (p, f) => { let fait = false; const go = () => { if (!fait) { fait = true; f(); } }; p.addEventListener('transitionend', go, { once: true }); setTimeout(go, 260); };
+  function fermerDom(b, anime) {
+    const p = document.getElementById(b.getAttribute('aria-controls'));
+    b.setAttribute('aria-expanded', 'false');
+    if (!anime || !lent()) { p.hidden = true; p.style.height = ''; return; }
+    p.style.height = p.offsetHeight + 'px'; void p.offsetHeight;
+    p.classList.add('bouge'); p.style.height = '0px';
+    fini(p, () => { if (b.getAttribute('aria-expanded') === 'false') p.hidden = true; p.style.height = ''; p.classList.remove('bouge'); });
+  }
+  function basculer(b) {
+    if (b.getAttribute('aria-expanded') === 'true') { fermerDom(b, true); return; }
+    // Un autre domaine ouvert se referme d'un coup, et la page compense : le domaine touché ne bouge pas sous le doigt.
+    const avant = b.getBoundingClientRect().top;
+    zd.querySelectorAll('[data-dom][aria-expanded="true"]').forEach((x) => fermerDom(x, false));
+    const ecart = b.getBoundingClientRect().top - avant;
+    if (ecart) window.scrollBy(0, ecart);
+    const p = document.getElementById(b.getAttribute('aria-controls'));
+    remplir(p, b.dataset.dom);
+    b.setAttribute('aria-expanded', 'true');
+    p.hidden = false;
+    const h = p.scrollHeight;
+    if (lent()) {
+      p.style.height = '0px'; void p.offsetHeight;
+      p.classList.add('bouge'); p.style.height = h + 'px';
+      fini(p, () => { p.style.height = ''; p.classList.remove('bouge'); });
+    }
+    // Le panneau ouvert reste à l'écran au-dessus de la bande du bas, sans jamais faire sortir le domaine par le haut.
+    const bas = $('[data-mi-bas]');
+    const limite = window.innerHeight - (bas && getComputedStyle(bas).position === 'sticky' ? bas.offsetHeight : 0) - 16;
+    const r = b.getBoundingClientRect();
+    const deborde = r.bottom + h - limite;
+    if (deborde > 0) window.scrollBy({ top: Math.min(deborde, Math.max(0, r.top - 16)), behavior: lent() ? 'smooth' : 'auto' });
+  }
+
   // ---------------------------------------------------------------- touchers
   boite.addEventListener('click', (ev) => {
-    const p = ev.target.closest('[data-porte]');
-    if (p) { porte = p.dataset.porte || null; mur = M.murDe(porte); neuves = new Set(); rendre(); return; }
+    const dm = ev.target.closest('[data-dom]');
+    if (dm) { basculer(dm); return; }
     if (ev.target.closest('[data-refus-fermer]')) { fermerRefus(); return; }
     const x = ev.target.closest('[data-retirer]');
     if (x) { retirer(x.dataset.retirer); return; }
@@ -258,6 +318,7 @@
   // « Tout passer » retenu sur le mur (moins de cinq) : la page reste, le brouillon aussi.
   document.querySelector('[data-passer-tout]')?.addEventListener('submit', (e) => { if (e.defaultPrevented) return; try { localStorage.removeItem(CLE); } catch (x) { /* rien */ } });
 
+  construireDomaines();
   // Choix déjà faits : ils montent en tête du mur.
   choix.filter((c) => c.code && !c.domaine && !mur.includes(c.code)).reverse().forEach((c) => mur.unshift(c.code));
   $('[data-mi-vivant]').hidden = false;
