@@ -6,7 +6,9 @@
   "recherche.en_cours": "Recherche en cours…",
   "recherche.voir_sujet": "C'est l'un de tes sujets :",
   "recherche.mots_separes": "Mot par mot :",
-  "recherche.sujet_n": "C'est l'un de tes sujets : sa pastille compte aussi ses traductions et les événements proches par le sens, {n} dans ta liste.",
-  "recherche.sujet_1": "C'est l'un de tes sujets : sa pastille compte aussi ses traductions et les événements proches par le sens, 1 dans ta liste.",
-  "recherche.sujet_lien": "Voir la pastille"
+  "recherche.sujet_n": "C'est l'un de tes sujets : ses {n} événements de ta liste sont dans ces résultats, avec ses traductions.",
+  "recherche.sujet_1": "C'est l'un de tes sujets : son événement de ta liste est dans ces résultats, avec ses traductions.",
+  "recherche.sujet_lien": "Voir la pastille",
+  "recherche.voisin": "Rien sous ces mots exacts. Voici les événements de ton sujet « {sujet} », qui en est proche.",
+  "recherche.plus_loin": "Plus loin de tes sujets"
 }

@@ -6,7 +6,9 @@
   "recherche.en_cours": "Searching…",
   "recherche.voir_sujet": "This is one of your topics:",
   "recherche.mots_separes": "Word by word:",
-  "recherche.sujet_n": "This is one of your topics: its tag also counts translations and events close in meaning, {n} in your list.",
-  "recherche.sujet_1": "This is one of your topics: its tag also counts translations and events close in meaning, 1 in your list.",
-  "recherche.sujet_lien": "Show the tag"
+  "recherche.sujet_n": "This is one of your topics: its {n} events from your list are in these results, along with its translations.",
+  "recherche.sujet_1": "This is one of your topics: its event from your list is in these results, along with its translations.",
+  "recherche.sujet_lien": "Show the tag",
+  "recherche.voisin": "Nothing under these exact words. Here are the events of your close topic “{sujet}”.",
+  "recherche.plus_loin": "Further from your topics"
 }

@@ -6,7 +6,9 @@
   "recherche.en_cours": "Buscando…",
   "recherche.voir_sujet": "Es uno de tus temas:",
   "recherche.mots_separes": "Palabra por palabra:",
-  "recherche.sujet_n": "Es uno de tus temas: su etiqueta cuenta también traducciones y eventos cercanos por el sentido, {n} en tu lista.",
-  "recherche.sujet_1": "Es uno de tus temas: su etiqueta cuenta también traducciones y eventos cercanos por el sentido, 1 en tu lista.",
-  "recherche.sujet_lien": "Ver la etiqueta"
+  "recherche.sujet_n": "Es uno de tus temas: sus {n} eventos de tu lista están en estos resultados, con sus traducciones.",
+  "recherche.sujet_1": "Es uno de tus temas: su evento de tu lista está en estos resultados, con sus traducciones.",
+  "recherche.sujet_lien": "Ver la etiqueta",
+  "recherche.voisin": "Nada con estas palabras exactas. Aquí están los eventos de tu tema cercano «{sujet}».",
+  "recherche.plus_loin": "Más lejos de tus temas"
 }
