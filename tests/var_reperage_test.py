@@ -179,6 +179,32 @@ class ForumsMetiers(unittest.TestCase):
         self.assertEqual((e['type'], e['themes_codes']), ('rencontre', ['pro.emploi.forums', 'pro.formation.orientation']))
 
 
+class Ajouts15Decembre(unittest.TestCase):
+    """S23, S29, S36 (ajoutés le 15/12/2026) : témoins repris des vraies pages, datés en 2030."""
+    def test_natif(self):
+        page = ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"MusicEvent",'
+                '"name":"Natif Festival 2030","startDate":"2030-08-20T15:00:00Z","endDate":"2030-08-22T23:00:00Z"}</script>')
+        x = mod('natif').sorties_de(page, vc)
+        self.assertEqual(len(x), 1)
+        self.assertEqual((x[0]['date'], x[0]['date_fin'], x[0]['ville']), ('2030-08-20', '2030-08-22', 'Hyères'))
+        self.assertNotIn('_texte_source', x[0])
+
+    def test_oagc(self):
+        t = ('CONF2030-11-17 Mardi 17 novembre 2030 à 18h30 " Des galaxies monstres cachées dans le bruit " Conférence '
+             'prononcée par Prénom NOM, astrophysicien. Résumé de la conférence. Vendredi 09 octobre 2030 à 18h30 - '
+             'Exceptionnellement à l\'Espace Brémond " SPHERE, Roman " Conférence prononcée par Autre NOM, astronome.')
+        c = mod('oagc').conferences(t)
+        self.assertEqual([(d.isoformat(), h, ti) for d, h, ti, _ in c],
+                         [('2030-11-17', '18:30', 'Des galaxies monstres cachées dans le bruit'), ('2030-10-09', '18:30', 'SPHERE, Roman')])
+
+    def test_roseline(self):
+        page = ('<div class="agenda-item"> <a href="https://www.sainte-roseline.com/fr/atelier-floral-noel" title="x">'
+                '<section><h3 class="agenda-item_title">Atelier floral de Noël</h3> <h4 class="agenda-item_subtitle">'
+                'Dimanche 20 décembre</h4></section></a></div>')
+        self.assertEqual(mod('roseline').blocs(page),
+                         [('https://www.sainte-roseline.com/fr/atelier-floral-noel', 'Atelier floral de Noël', 'Dimanche 20 décembre')])
+
+
 if __name__ == '__main__':
     r = unittest.main(exit=False, verbosity=1).result
     sys.exit(0 if r.wasSuccessful() else 1)

@@ -29,6 +29,7 @@ SOURCES = [
     ('C45', 'chercheurs', 'c45_openagenda'),         # agendas publics nationaux, Licence Ouverte, 300 au plus
     ('C04', 'chercheurs', 'c04_forum_images'),       # jusqu'à 150 fiches
     ('C10', 'chercheurs', 'c10_mois_du_doc'),        # novembre ; jusqu'à 150 fiches
+    ('C46', 'chercheurs', 'c46_datatourisme'),       # conférences, ciné-débats, expositions des musées ; 300 au plus
     ('C37', 'var', 'c37_olbia'),
     ('C29', 'var', 'c29_chateauvallon'),
     ('C35', 'var', 'c35_villa_noailles'),            # Crawl-delay 10 s

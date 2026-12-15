@@ -12,9 +12,14 @@ Branchées (robots.txt et conditions relus le 14/12/2026) :
   S14 avt.py        Société des Amis du Vieux Toulon (Wix : données des événements dans la page) : visites guidées, conférences
   S15 vins.py       Destinations Vins de Provence (CIVP) : agenda paginé, puis fiche de chaque sortie (var_fiches)
   S21 antares.py    Club Antarès, observatoire de La Seyne : flux RSS, date dans le titre, horaire et tarif dans l'article
+Ajoutées le 15/12/2026 (robots.txt et conditions relus ce jour-là ; faits et lien seulement, aucun texte affiché) :
+  S18 meetup.py     Meetup, iCal public du groupe English Social Club (Toulon)
+  S22 routevins.py  La Route des Vins du Sud : actualités datées, commune dans la zone
+  S23 natif.py      NATIF Festival (Hyères), JSON-LD MusicEvent
+  S29 oagc.py       Observatoire du Gros Cerveau (Ollioules) : conférences publiques d'astrophysiciens
+  S36 roseline.py   Château Sainte-Roseline (Les Arcs) : ateliers et expositions du domaine
 Les deux Semaines de l'État (S02, S03) sont des sources pro : collecte/var_pro/openagenda.py (SP12, SP13).
-Non branchées : S08 Fête de la science (voir SOURCES.md), et tout ce que le repérage marque « accord », « plus-tard », « main »
-ou « ecarter ».
+Non branchées : raison de chacune dans grand-public/SOURCES.md (« Repérage par goûts : revue du 15/12/2026 »).
 
 Chaque sortie porte un identifiant « var-<source>-… », sa source datée (source_maj quand la source la donne), son lien
 d'origine et, dans « themes », des catégories choisies pour que la taxonomie du Var (src/data/var-thematiques.json, règles de
@@ -22,13 +27,18 @@ src/lib/var-themes.ts) la range : randonnée, astronomie, visite guidée, vin, s
 """
 import time
 
-from . import antares, avt, randodate, tpm, vins
+from . import antares, avt, meetup, natif, oagc, randodate, roseline, routevins, tpm, vins
 
 SOURCES = [
     ('randodate', randodate.collecter),
     ('antares', antares.collecter),
     ('avt', avt.collecter),
     ('tpm', tpm.collecter),
+    ('natif', natif.collecter),        # S23, ajoutés le 15/12/2026
+    ('oagc', oagc.collecter),          # S29
+    ('meetup', meetup.collecter),      # S18
+    ('roseline', roseline.collecter),  # S36
+    ('routevins', routevins.collecter),  # S22
     ('vins', vins.collecter),  # la plus longue (une fiche par sortie) en dernier
 ]
 
