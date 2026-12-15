@@ -18,6 +18,7 @@
 import { donneesMur, choixDuProfil, nombrePrecis, MIN_PRECIS } from '../../lib/var-accueil';
 import reglePrecis from '../../lib/var-precis.js?raw';
 import type { Depart } from '../../lib/var-trajets';
+import DomainesDepliants from './DomainesDepliants.astro';
 interface Props { interets: string[]; passions: string[]; depart?: Depart; mode?: 'accueil' | 'completer'; erreur?: string }
 const { interets, passions, depart, mode = 'accueil', erreur = '' } = Astro.props;
 const n = nombrePrecis({ interets, passions });
@@ -45,7 +46,7 @@ const choix = choixDuProfil({ interets, passions });
       </noscript>
       <div class="mi-vivant" data-mi-vivant hidden>
         <p class="mi-legende">Chaque choix en fait apparaître d'autres en jaune, avec leur raison.</p>
-        <div class="mi-domaines" data-mi-domaines></div>
+        <DomainesDepliants />
         <div class="mi-champ champ-var">
           <label class="ci-label" for="mi-saisie">Pas dans le mur ? Tapez-le</label>
           <p class="ci-aide" id="mi-saisie-aide">Un artiste, un sport, une cause, un métier : « Brassens », « kitesurf », « vigne ».</p>
@@ -81,31 +82,12 @@ const choix = choixDuProfil({ interets, passions });
   .mi-deja { margin-top: var(--e-4); color: var(--gris); }
   .mi-legende { margin-top: var(--e-2); color: var(--gris); }
   .mi-legende::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: var(--e-2); vertical-align: -1px; background: var(--surligneur); border: 2px solid var(--encre); }
-  /* Grands domaines en accordéon (15/12/2026) : grille en « dense », le panneau ouvert prend toute la rangée sous son domaine
-     et les domaines suivants remontent combler la rangée du dessus. Un domaine a l'allure d'un rayon qu'on ouvre (fond gris,
-     chevron), jamais celle d'une case à cocher ; ouvert, il se soude à son panneau. */
-  .mi-domaines { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-flow: row dense; gap: var(--e-2); margin-top: var(--e-6); }
-  .mi-dom { position: relative; display: block; min-height: 52px; padding: 10px 40px 10px 12px; border: 2px solid var(--encre); background: color-mix(in srgb, var(--filet) 60%, var(--papier)); color: var(--encre); font: 600 1rem/1.25 var(--sans); text-align: left; cursor: pointer; }
-  @media (hover: hover) { .mi-dom:hover .mi-dom-t { text-decoration: underline; text-underline-offset: 4px; } }
-  .mi-dom-1:not(.long) { white-space: nowrap; }
-  .mi-dom-e { margin-right: 6px; }
-  .mi-dom-n { display: inline-block; min-width: 24px; margin-left: 8px; padding: 0 6px; background: var(--encre); color: var(--papier); font-size: 0.875rem; line-height: 22px; text-align: center; vertical-align: 1px; }
-  .mi-dom-n:empty { display: none; }
-  .mi-dom-chev { position: absolute; right: 12px; top: calc(50% - 8px); width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: square; transition: transform .18s ease-out; }
-  .mi-dom[aria-expanded="true"] { border-bottom-width: 0; padding-bottom: 10px; margin-bottom: calc(-1 * var(--e-2) - 2px); position: relative; z-index: 1; background: var(--papier); }
-  .mi-dom[aria-expanded="true"] .mi-dom-chev { transform: rotate(180deg); }
-  .mi-dom-p { grid-column: 1 / -1; overflow: hidden; border: 2px solid var(--encre); background: var(--papier); }
-  .mi-dom-p.bouge { transition: height .18s ease-out; }
-  .mi-dom-l { display: flex; flex-wrap: wrap; gap: var(--e-2); padding: var(--e-4); }
-  .mi-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (prefers-reduced-motion: reduce) { .mi-dom-chev, .mi-dom-p.bouge { transition: none; } }
+  /* Grands domaines en accordéon : styles dans DomainesDepliants.astro (communs avec les réglages). */
   /* « Vos choix » : le nom tient à 12 px de la croix (4 px avant, contre son filet). */
   .mi-choix .pastille > span { margin-right: var(--e-2); }
-  @media (min-width: 1000px) { .mi-dom { font-size: 1.125rem; } }
   .mi-champ { margin-top: var(--e-5); }
   .mi-champ .suggestions li { display: grid; gap: 2px; }
   .mi-champ .sg-c { color: var(--gris); font-size: 1rem; }
-  .mi-e { font-style: normal; margin-right: var(--e-2); }
   .mi-choix { margin-top: var(--e-5); }
   .mi-choix:empty { display: none; }
   .mi-choix-t, .mi-section-t { font-weight: 700; margin-bottom: var(--e-2); }
@@ -114,13 +96,8 @@ const choix = choixDuProfil({ interets, passions });
   .mi-choix .pastille.libre { border-style: dashed; }
   .mi-choix .pastille.domaine { border-style: dotted; }
   .mi-mur { margin-top: var(--e-5); display: flex; flex-wrap: wrap; gap: var(--e-2); }
-  .mi-prop { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--e-5); row-gap: 2px; min-height: 48px; padding: 10px 14px; background: var(--papier); color: var(--encre); border: 2px solid var(--encre); font: 600 1.125rem/1.2 var(--sans); cursor: pointer; text-align: left; }
-  .mi-prop small { font-weight: 400; color: var(--gris); font-size: 1rem; }
-  .mi-prop:hover { text-decoration: underline; text-underline-offset: 4px; }
   .mi-prop.neuve { background: var(--surligneur); color: var(--sur-surligneur, var(--encre)); }
   .mi-prop.neuve small { color: var(--sur-surligneur, var(--encre)); }
-  .mi-prop[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
-  .mi-prop[aria-pressed="true"] small { color: var(--papier); }
   .mi-prop.arrive { animation: mi-arrive .24s ease-out; }
   @keyframes mi-arrive { from { transform: translateY(6px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .mi-prop.arrive { animation: none; } }

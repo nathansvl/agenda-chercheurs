@@ -1,0 +1,37 @@
+---
+// Grands domaines du Var en accordéon (15/12/2026, retour de Nathan : « quand on clique dessus se déplient en dessous les
+// sous-catégories […] sans besoin d'écrire comment cela fonctionne »). Commun au mur de l'accueil (MurInterets.astro) et
+// aux réglages (ChampInterets.astro) : la zone est remplie par public/var-domaines.js, que la page appelle avec son état.
+// Un grand domaine ne se choisit jamais seul ; ses thèmes sont des boutons .mi-prop que la page fait basculer.
+---
+<div class="mi-domaines" data-mi-domaines></div>
+<script src="/var-domaines.js" defer is:inline></script>
+<style is:global>
+  /* Grille en « dense » : le panneau ouvert prend toute la rangée sous son domaine et les domaines suivants remontent
+     combler la rangée du dessus. Un domaine a l'allure d'un rayon qu'on ouvre (fond gris, chevron), jamais celle d'une
+     case à cocher ; ouvert, il se soude à son panneau. */
+  .mi-domaines { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-flow: row dense; gap: var(--e-2); margin-top: var(--e-6); }
+  .mi-domaines:empty { display: none; }
+  .mi-dom { position: relative; display: block; min-height: 52px; padding: 10px 40px 10px 12px; border: 2px solid var(--encre); background: color-mix(in srgb, var(--filet) 60%, var(--papier)); color: var(--encre); font: 600 1rem/1.25 var(--sans); text-align: left; cursor: pointer; }
+  @media (hover: hover) { .mi-dom:hover .mi-dom-t { text-decoration: underline; text-underline-offset: 4px; } }
+  .mi-dom-1:not(.long) { white-space: nowrap; }
+  .mi-dom-e { margin-right: 6px; }
+  .mi-dom-n { display: inline-block; min-width: 24px; margin-left: 8px; padding: 0 6px; background: var(--encre); color: var(--papier); font-size: 0.875rem; line-height: 22px; text-align: center; vertical-align: 1px; }
+  .mi-dom-n:empty { display: none; }
+  .mi-dom-chev { position: absolute; right: 12px; top: calc(50% - 8px); width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: square; transition: transform .18s ease-out; }
+  .mi-dom[aria-expanded="true"] { border-bottom-width: 0; padding-bottom: 10px; margin-bottom: calc(-1 * var(--e-2) - 2px); position: relative; z-index: 1; background: var(--papier); }
+  .mi-dom[aria-expanded="true"] .mi-dom-chev { transform: rotate(180deg); }
+  .mi-dom-p { grid-column: 1 / -1; overflow: hidden; border: 2px solid var(--encre); background: var(--papier); }
+  .mi-dom-p.bouge { transition: height .18s ease-out; }
+  .mi-dom-l { display: flex; flex-wrap: wrap; gap: var(--e-2); padding: var(--e-4); }
+  .mi-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { .mi-dom-chev, .mi-dom-p.bouge { transition: none; } }
+  @media (min-width: 1000px) { .mi-dom { font-size: 1.125rem; } }
+  /* Thème à toucher (panneau d'un domaine, et mur de l'accueil) : noir une fois pris. */
+  .mi-e { font-style: normal; margin-right: var(--e-2); }
+  .mi-prop { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--e-5); row-gap: 2px; min-height: 48px; padding: 10px 14px; background: var(--papier); color: var(--encre); border: 2px solid var(--encre); font: 600 1.125rem/1.2 var(--sans); cursor: pointer; text-align: left; }
+  .mi-prop small { font-weight: 400; color: var(--gris); font-size: 1rem; }
+  .mi-prop:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .mi-prop[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+  .mi-prop[aria-pressed="true"] small { color: var(--papier); }
+</style>
