@@ -2468,9 +2468,11 @@ export async function sujetsDuTri(c: pg.PoolClient, p: Profil) {
 
 /** R43 (30/11/2026) : `d` déjà chargé (recherche faite sur la même page) évite de relire une seconde fois avis et ponts.
  *  info : reçoit l'état du classement par Opus de ce profil (la page en tire la mention « mise à jour en cours »). */
-export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?: Donnees, info?: { classement?: EtatClassement }) {
+export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?: Donnees, info?: { classement?: EtatClassement; sujets?: Sujet[] }) {
   const donnees = d ?? await chargerDonnees(c, p);
   const { sujets, domaines } = await sujetsDuTri(c, p);
+  // C2 (E2, 15/12/2026) : la recherche de la page reprend les sujets du tri (expansions, empreintes), sans les relire.
+  if (info) info.sujets = [...sujets, ...domaines];
   return trierAvec(c, p, [...sujets, ...domaines], opts, donnees, info);
 }
 /** Le tri de la page (A2 puis classement par Opus) sur des sujets donnés : ceux de la base (trier) ou ceux en cours de saisie

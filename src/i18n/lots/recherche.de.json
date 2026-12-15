@@ -6,7 +6,9 @@
   "recherche.en_cours": "Suche läuft…",
   "recherche.voir_sujet": "Das ist eines deiner Themen:",
   "recherche.mots_separes": "Wort für Wort:",
-  "recherche.sujet_n": "Das ist eines deiner Themen: sein Etikett zählt auch Übersetzungen und inhaltlich nahe Veranstaltungen, {n} in deiner Liste.",
-  "recherche.sujet_1": "Das ist eines deiner Themen: sein Etikett zählt auch Übersetzungen und inhaltlich nahe Veranstaltungen, 1 in deiner Liste.",
-  "recherche.sujet_lien": "Etikett anzeigen"
+  "recherche.sujet_n": "Das ist eines deiner Themen: seine {n} Veranstaltungen aus deiner Liste stehen in diesen Ergebnissen, mit seinen Übersetzungen.",
+  "recherche.sujet_1": "Das ist eines deiner Themen: seine Veranstaltung aus deiner Liste steht in diesen Ergebnissen, mit seinen Übersetzungen.",
+  "recherche.sujet_lien": "Etikett anzeigen",
+  "recherche.voisin": "Nichts unter genau diesen Wörtern. Hier die Veranstaltungen deines nahen Themas „{sujet}“.",
+  "recherche.plus_loin": "Weiter weg von deinen Themen"
 }

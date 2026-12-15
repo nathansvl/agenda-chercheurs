@@ -23,7 +23,10 @@ import { jetonAgenda } from '../lib/agenda-ics';
 import { disciplinesDe } from '../lib/ponts';
 import { proposer } from '../lib/proposition';
 // P7-06 (02/12/2026) : recherche par mots entiers, racines et traductions (l'ancienne reste pour la présélection d'Opus).
-import { rechercher, suggererRecherche, prechaufferRecherche, pistesMots, type TrieRecherche } from '../lib/recherche';
+import { suggererRecherche, prechaufferRecherche, pistesMots } from '../lib/recherche';
+// C2 (E2, 15/12/2026) : la recherche tenue par les sujets, les jugements et le sens (src/lib/recherche-profil.ts).
+import { rechercherPourProfil, type ResultatRecherche } from '../lib/recherche-profil';
+import type { Sujet } from '../lib/tri';
 import { waitUntil } from '@vercel/functions';
 import { estNomPersonne } from '../lib/nom-personne';
 import { cleVilleEvt } from '../lib/villes';
@@ -85,7 +88,7 @@ const ajd = aujourdhui();
 // abandonnée (relevé : 9 requêtes abandonnées sur 10 calculées en entier, la dernière servie 2,3 s après la frappe au lieu
 // de 0,8 s). Une requête abandonnée s'arrête désormais à la prochaine étape (avant le tri, avant le rendu de la page).
 const abandonnee = () => !!Astro.request.signal?.aborted;
-const infoTri: { classement?: EtatClassement } = {};
+const infoTri: { classement?: EtatClassement; sujets?: Sujet[] } = {};
 // Lot des micro-interactions (02/12/2026) : retours « Plus comme ça » / « Pas pour moi » déjà donnés, et événements arrivés
 // depuis la visite d'avant (pastille « nouveau »). Une visite commence après 30 min sans ouvrir l'agenda (040).
 let gouts = new Map<string, string>(), nouveaux = new Set<string>();
@@ -189,7 +192,8 @@ const paysFiltre = paysParam === 'france' || paysParam === 'etranger' ? paysPara
 const dansPays = (e: Trie) => !paysFiltre || cotePays(e) === paysFiltre;
 // R33 (30/11/2026) : la recherche libre respecte les filtres affichés comme actifs (format, sans les payants, type, écartés).
 const optsRecherche = { format: formatTri, gratuit, type: typeFiltre || undefined, avecEcartes, pays: paysFiltre || undefined };
-const trouves: TrieRecherche[] = q ? rechercher(donnees, profil, q, optsRecherche) : [];
+const rechercheP = q ? rechercherPourProfil(donnees, profil, q, optsRecherche, { sujets: infoTri.sujets ?? [], tries: tousEvenements }) : null;
+const trouves: ResultatRecherche[] = rechercheP?.liste ?? [];
 // Suivi (07/12/2026) : le nombre de résultats d'une recherche part dans le journal avec la page (middleware).
 if (q) (Astro.locals as any).suiviInfo.resultats = trouves.length;
 lap('recherche');
@@ -217,7 +221,8 @@ const interets = [
   ...[...new Map((donnees?.ponts ?? []).map(p => [normaliser(p.equivalent), p.equivalent])).values()].map(libelle => ({ genre: 'pont' as const, libelle })),
 ];
 const sujetFiltre = interets.find(i => normaliser(i.libelle) === sujetParam) ?? null;
-const sujetDeRecherche = q ? interets.find(i => i.genre !== 'personne' && normaliser(i.libelle) === normaliser(q)) ?? null : null;
+// E2 (C2) : « Coq » désigne le sujet « Coq (assistant de preuve) », « carbon market » le sujet dont c'est une traduction.
+const sujetDeRecherche = q ? interets.find(i => i.genre !== 'personne' && (normaliser(i.libelle) === normaliser(q) || (!!rechercheP?.sujet && normaliser(i.libelle) === normaliser(rechercheP.sujet.mot)))) ?? null : null;
 // P4-05 : même test que les réglages et l'accueil (toucheInteret, src/lib/tri.ts).
 const touche = toucheInteret;
 const evenements = sujetFiltre ? parType.filter(touche(sujetFiltre)) : parType;
@@ -563,7 +568,8 @@ if (zeroNoms.length) {
 const lienLointains = lienAgenda({ loin: '1', sujet: null }) + '#lointains';
 // Proposition d'ajout depuis la recherche (01/12/2026, demande de Nathan) : le mot cherché, s'il n'est ni un sujet ni une
 // personne suivie, est proposé au-dessus des résultats ; « verifier » laisse le navigateur demander au lexique ou aux annuaires.
-const proposition0 = vue === 'liste' && q ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
+// E2 (C2) : une requête qui désigne un sujet (« Coq ») ne propose plus de suivre des personnes nommées Le Coq.
+const proposition0 = vue === 'liste' && q && !rechercheP?.sujet && !rechercheP?.voisin ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
 // P7-06 (passe 7, P2 et P3) : à 0 résultat, rien n'apparaissait tant que le navigateur n'avait pas interrogé le lexique. Un mot
 // qui n'est pas un nom de personne plausible est proposé tout de suite par le serveur (même règle que avis.js : une voyelle
 // et pas cinq consonnes de suite, ou un sigle) ; un nom passe encore par les annuaires.
@@ -912,7 +918,15 @@ lap('fin');
       {/* P9-01 et P8-01 (passes 8 et 9, 03/12/2026) : quatre des « événements centraux absents de l'agenda » (le séminaire de
           Strasbourg pour P7, Raphaëlle Branche pour P1, la soutenance de Besançon pour P10, celle de Pessac pour P5) avaient lieu
           le jour même et n'étaient plus atteignables : le tri les retire (P7-04), la recherche les montrait sans le dire. */}
-      {trouves.length > 0 && <ol class="frise">{trouves.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} trouve={e.trouve} tard={horsDAtteinte(e as Trie, ajd, hP * 60 + mP) ? (finiAujourdhui(e as Trie, ajd, hP * 60 + mP) ? 'fini' : 'tard') : undefined} />)}</ol>}
+      {rechercheP?.voisin && (
+        <p class="piste-zero">{t('recherche.voisin', { sujet: rechercheP.voisin.mot })}</p>
+      )}
+      {trouves.filter(e => !e.loinProfil).length > 0 && <ol class="frise">{trouves.filter(e => !e.loinProfil).map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} trouve={e.trouve} tard={horsDAtteinte(e as Trie, ajd, hP * 60 + mP) ? (finiAujourdhui(e as Trie, ajd, hP * 60 + mP) ? 'fini' : 'tard') : undefined} />)}</ol>}
+      {/* E2 (C2) : l'homonyme (Lean Six Sigma pour un informaticien, anodes de carbone pour une économiste) passe après, sous un titre. */}
+      {trouves.some(e => e.loinProfil) && <>
+        <h3 class="recherche-loin">{t('recherche.plus_loin')}</h3>
+        <ol class="frise">{trouves.filter(e => e.loinProfil).map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} trouve={e.trouve} tard={horsDAtteinte(e as Trie, ajd, hP * 60 + mP) ? (finiAujourdhui(e as Trie, ajd, hP * 60 + mP) ? 'fini' : 'tard') : undefined} />)}</ol>
+      </>}
     </section>
   )}
   {vue === 'liste' && !q && avecEnregistres && (
@@ -1298,6 +1312,7 @@ lap('fin');
   .trouve-dans { color: var(--gris); font-size: var(--c-3); line-height: 1.35; margin: 4px 0 0; max-inline-size: 72ch; overflow-wrap: anywhere; }
   .trouve-dans mark { background: none; color: var(--encre); font-weight: 700; }
   .piste-zero { margin: 8px 0 0; max-inline-size: 72ch; }
+  .recherche-loin { margin: 24px 0 8px; font-size: 1rem; color: var(--gris, inherit); }
   /* Tri A2 (02/12/2026) : titres des deux bandes, un cran au-dessus des rubriques (semaine, mois), sans rien replier. */
   /* T7 (panel UX) : graisse 700, la seule chargée au-delà de 600 (800 donnait un gras synthétique). E1 : le titre de bande
      appartient à ses fiches, plus d'air au-dessus qu'en dessous. E2 : trois bandes nettement séparées. */
