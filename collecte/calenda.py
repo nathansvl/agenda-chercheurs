@@ -40,7 +40,12 @@ def geocoder(ville, cp, pays, lieu=''):
             j = json.load(urllib.request.urlopen('https://api-adresse.data.gouv.fr/search/?' + urllib.parse.urlencode({'q': ville, 'type': 'municipality', 'limit': 10}), timeout=8))
             fs = j['features']
             norm = lambda x: re.sub(r'[^a-z]+', '', __import__('unicodedata').normalize('NFD', x or '').encode('ascii', 'ignore').decode().lower())
-            exacts = [f for f in fs if norm(f['properties'].get('city') or f['properties'].get('name')) == norm(ville)] or fs
+            # E7 (15/12/2026) : sans nom exact, toute commune ressemblante était prise (« Sorbonne » donnait Sorbon, dans les
+            # Ardennes). Seulement une commune dont tous les mots du nom sont écrits (« Lyon 7e »), comme collecte/geocoder-fr.mjs.
+            mots = lambda x: re.sub(r'\blez\b', 'les', re.sub(r'\bste\b', 'sainte', re.sub(r'\bst\b', 'saint', re.sub(r'[^a-z0-9]+', ' ', __import__('unicodedata').normalize('NFD', x or '').encode('ascii', 'ignore').decode().lower())))).split()
+            ouvre = lambda c, v: 0 < len(mots(c)) <= len(mots(v)) and mots(v)[:len(mots(c))] == mots(c)
+            exacts = [f for f in fs if norm(f['properties'].get('city') or f['properties'].get('name')) == norm(ville)] \
+                or [f for f in fs if ouvre(re.sub(r'(?i)\s+\d+(er|e)\s+arrondissement$', '', f['properties'].get('city') or f['properties'].get('name') or ''), ville) and (f['properties'].get('score') or 0) >= 0.8]
             if cp and cp.isdigit() and len(cp) in (2, 3):
                 exacts = [f for f in exacts if str(f['properties'].get('citycode', '')).startswith(cp)] or exacts
             dom = bool(OUTRE_MER.search(f'{ville} {lieu}'))
