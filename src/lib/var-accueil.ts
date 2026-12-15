@@ -81,6 +81,13 @@ export function donneesMur(depart?: Depart): DonneesMur {
   return d;
 }
 
+/** Données des grands domaines en accordéon hors du mur (réglages, 15/12/2026) : noms, émojis et sorties à venir de chaque
+ *  thème, mots trop généraux (« musique » ouvre son domaine), sans les sorties ni les suggestions. Le moteur du mur (public/var-mur-moteur.js) les lit telles quelles. */
+export function donneesDomaines(depart?: Depart): DonneesMur {
+  const d = donneesMur(depart);
+  return { v: 1, min: d.min, n: d.n, dom: d.dom, general: d.general, co: {}, sens: {}, noms: [], so: [] };
+}
+
 /** Choix de départ du mur, depuis un profil : thèmes (code), domaines déjà cochés (ne comptent pas), passions (avec les
  *  codes du catalogue qu'elles désignent, pour l'aperçu). */
 export type ChoixMur = { t: string; code?: string; codes?: string[]; passion?: boolean; domaine?: boolean };

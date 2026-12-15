@@ -32,8 +32,6 @@
       });
       liste.hidden = !l.length; input.setAttribute('aria-expanded', String(!!l.length)); actif = -1;
     };
-    // Rouvre la liste avec d'autres propositions (sous-thèmes d'un grand domaine, C9) sans attendre une frappe.
-    const rouvrir = (l) => setTimeout(() => montrer(l), 0);
     const lancer = attendre(async () => {
       const q = input.value.trim();
       const n = ++demande;
@@ -54,7 +52,7 @@
       }
     });
     input.addEventListener('blur', () => setTimeout(fermer, 150));
-    return { fermer, rouvrir };
+    return { fermer };
   }
 
   // 1. Lieu de départ
@@ -107,16 +105,19 @@
     });
   });
 
-  // 2. Centres d'intérêt en pastilles
+  // 2. Centres d'intérêt en pastilles, sous les grands domaines en accordéon (15/12/2026 : public/var-domaines.js, le
+  //    même qu'au mur de l'accueil). Toucher un thème d'un domaine ouvert l'ajoute en pastille, le retoucher le retire.
   document.querySelectorAll('[data-interets]').forEach((boite) => {
+    const ci = boite.closest('[data-ci]') || boite;
     const input = boite.querySelector('[data-saisie]');
     const liste = boite.querySelector('[data-suggestions]');
     const pastilles = boite.querySelector('[data-pastilles]');
     const annonce = boite.querySelector('[data-annonce]');
     const dire = (t) => { if (annonce) { annonce.textContent = ''; setTimeout(() => { annonce.textContent = t; }, 30); } };
     const deja = () => new Set([...pastilles.querySelectorAll('input')].map((i) => i.name + ':' + i.value.toLowerCase()));
-    const pastille = (nom, valeur, libelle, emoji) => {
+    const pastille = (nom, valeur, libelle, emoji, codes) => {
       const li = el('li', { class: 'pastille' });
+      if (codes && codes.length) li.dataset.codes = codes.join(' ');
       if (emoji) li.append(el('i', { class: 'ci-emoji', 'aria-hidden': 'true' }, emoji));
       li.append(el('span', {}, libelle));
       const h = el('input', { type: 'hidden', name: nom, value: valeur }); li.append(h);
@@ -131,8 +132,7 @@
       note.textContent = t; note.hidden = !t;
     };
     // Déjà choisi : même code, même mot, ou même nom affiché (un thème pris par son nom).
-    const dejaNoms = () => new Set([...pastilles.querySelectorAll('.pastille span')].map((s) => s.textContent.trim().toLowerCase())
-      .concat([...document.querySelectorAll('input[type=checkbox][name=interets]:checked')].map((c) => c.closest('label')?.textContent.trim().toLowerCase() || '')));
+    const dejaNoms = () => new Set([...pastilles.querySelectorAll('.pastille span')].map((s) => s.textContent.trim().toLowerCase()));
     const sansAccent = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     // « électro » est pris quand « Électro et DJ » l'est : même mot en tête du nom d'un thème déjà choisi.
     const estPris = (x) => {
@@ -140,25 +140,57 @@
       const t = sansAccent(x.t);
       return [...dejaNoms()].some((d) => { const n = sansAccent(d); return n === t || n.startsWith(t + ' '); });
     };
-    let liste2 = null;
+    const change = () => { if (domaines) domaines.maj(); boite.dispatchEvent(new Event('change', { bubbles: true })); };
+
+    // Grands domaines : l'accordéon commun, avec les thèmes les plus fournis de chaque domaine (moteur du mur).
+    let domaines = null, M = null;
+    const zd = ci.querySelector('[data-mi-domaines]');
+    const donnees = ci.querySelector('[data-ci-donnees]');
+    if (zd && donnees && window.VarDomaines && window.VarMur) {
+      M = window.VarMur.creer(JSON.parse(donnees.textContent));
+      // Un thème est pris par son code, ou sous son nom par le champ (« vie marine » du lexique pour le thème Vie marine) :
+      // le retoucher retire alors cette pastille-là.
+      const pastilleDe = (code) => pastilles.querySelector('input[name=interets][value="' + CSS.escape(code) + '"]')?.closest('.pastille')
+        || [...pastilles.querySelectorAll('.pastille')].find((li) => sansAccent(li.querySelector('span').textContent) === sansAccent(M.nom(code)));
+      const prisCode = (code) => !!pastilleDe(code);
+      const codesPris = () => [...pastilles.querySelectorAll('.pastille')].flatMap((li) => {
+        const i = li.querySelector('input[name=interets]');
+        if (i) return i.value.includes('.') ? [i.value] : [];
+        return (li.dataset.codes || '').split(' ').filter(Boolean).slice(0, 1);
+      });
+      domaines = window.VarDomaines.monter(zd, {
+        domaines: M.D.dom, nom: M.nom, emoji: M.emoji, prefixe: boite.dataset.prefixe,
+        sous: (c) => { const n = M.k(c); return n ? n + (n > 1 ? ' sorties' : ' sortie') : ''; },
+        themes: (dom) => {
+          // Un domaine sans sortie à venir montre quand même ses thèmes (jamais un panneau vide).
+          const l = M.precisDe(dom, 18);
+          if (!l.length) l.push(...M.fils(dom).slice(0, 18));
+          codesPris().forEach((c) => { if (M.domaineDe(c) === dom && !l.includes(c) && c.split('.').length > 1 && M.N[c]) l.unshift(c); });
+          return l;
+        },
+        pris: prisCode,
+        nombre: (dom) => codesPris().filter((c) => M.domaineDe(c) === dom).length,
+      });
+      zd.addEventListener('click', (e) => {
+        const b = e.target.closest('.mi-prop[data-code]'); if (!b) return;
+        const code = b.dataset.code; const nom = M.nom(code);
+        const li = pastilleDe(code);
+        if (li) { li.remove(); dire(nom + ' retiré.'); }
+        else { pastilles.append(pastille('interets', code, nom, M.emoji(code))); dire(nom + ' ajouté.'); }
+        noter('');
+        change();
+      });
+    }
+
     const ajouter = (x) => {
       const nom = x.genre === 'theme' ? 'interets' : 'passions';
       const valeur = x.genre === 'theme' ? x.code : x.t;
+      // Un grand domaine choisi dans la liste ne s'ajoute pas : il s'ouvre, avec ses thèmes, comme si on l'avait touché.
+      // Un mot trop général tapé tel quel (« musique », « sport ») fait de même avec son domaine.
+      const dom = x.genre === 'theme' && x.niveau === 1 ? x.code : (x.genre === 'texte' && M ? M.general(x.t) : null);
+      if (dom && domaines) { input.value = ''; noter(''); domaines.ouvrir(dom); return; }
       if (estPris(x)) { noter('« ' + x.t + ' » est déjà dans vos centres d’intérêt.'); dire(x.t + ' est déjà dans vos centres d’intérêt.'); input.value = ''; return; }
-      // C9 : un grand domaine ne compte pas ; le choisir dans la liste ouvre ses thèmes précis au lieu de le cocher.
-      if (x.genre === 'theme' && x.niveau === 1 && !x.ouvrir) {
-        input.value = '';
-        noter('« ' + x.t + ' » est un grand domaine, il ne compte pas : choisissez ce qui vous plaît dedans.');
-        fetch('/var/interets?sous=' + encodeURIComponent(x.code)).then((r) => r.json()).then((r) => {
-          const l = r.propositions.filter((y) => !estPris(y));
-          if (liste2 && l.length) { input.focus(); liste2.rouvrir(l); }
-        }).catch(() => {});
-        return;
-      }
-      // Un grand domaine coché plus haut : sa case se coche au lieu d'ajouter une pastille.
-      const caseDomaine = x.genre === 'theme' && document.querySelector('input[type=checkbox][name=interets][value="' + CSS.escape(valeur) + '"]');
-      if (caseDomaine) { caseDomaine.checked = true; caseDomaine.dispatchEvent(new Event('change', { bubbles: true })); }
-      else pastilles.append(pastille(nom, valeur, x.t, x.emoji));
+      pastilles.append(pastille(nom, valeur, x.t, x.emoji, x.codes));
       input.value = '';
       // Rien à venir pour cet intérêt (rapports V2 et V4, 09/12/2026) : on le dit au lieu de laisser croire qu'il servira
       // tout de suite. La note reste visible sous le champ jusqu'au prochain ajout.
@@ -166,23 +198,27 @@
       // Tests W1 à W7 (10/12/2026, P6) : la phrase « rien pour l'instant » se lisait deux fois (la note visible et la zone
       // annoncée aux lecteurs d'écran, toutes deux dans la page). La note visible suffit : l'annonce dit seulement l'ajout.
       dire(x.t + ' ajouté.');
-      boite.dispatchEvent(new Event('change', { bubbles: true }));
+      change();
     };
     pastilles.addEventListener('click', (e) => {
       const b = e.target.closest('.pastille-x'); if (!b) return;
       const li = b.closest('.pastille'); const t = li.querySelector('span').textContent;
       const suivante = li.nextElementSibling?.querySelector('.pastille-x') || li.previousElementSibling?.querySelector('.pastille-x') || input;
       li.remove(); suivante.focus(); dire(t + ' retiré.');
-      boite.dispatchEvent(new Event('change', { bubbles: true }));
+      change();
     });
     const libre = (q) => ({ t: q, genre: 'texte' });
-    liste2 = combo(input, liste, {
+    combo(input, liste, {
       chercher: async (q) => {
         const r = await (await fetch('/var/interets?q=' + encodeURIComponent(q))).json();
-        // C9 : ce qui est déjà choisi n'est plus proposé ; les grands domaines viennent après les thèmes précis.
-        const l = r.propositions.filter((x) => !estPris(x)).sort((x, y) => (x.niveau === 1) - (y.niveau === 1)).slice(0, 10);
-        if (!l.some((x) => x.t.toLowerCase() === q.toLowerCase()) && !estPris({ genre: 'texte', t: q })) l.push(libre(q));
-        const pris = r.propositions.find((x) => estPris(x) && x.t.toLowerCase() === q.toLowerCase());
+        // C9 : ce qui est déjà choisi n'est plus proposé ; les grands domaines viennent après les thèmes précis (choisis, ils
+        // s'ouvrent dans l'accordéon).
+        const l = r.propositions.filter((x) => x.niveau === 1 || !estPris(x)).sort((x, y) => (x.niveau === 1) - (y.niveau === 1)).slice(0, 10);
+        // Mot trop général : à la place de « Ajouter « musique » », son grand domaine en tête, qui s'ouvre.
+        const g = M && domaines ? M.general(q) : null;
+        if (g) { if (!l.some((x) => x.code === g)) l.unshift({ t: M.nom(g), genre: 'theme', code: g, niveau: 1, emoji: M.emoji(g), n: M.k(g) }); }
+        else if (!l.some((x) => x.t.toLowerCase() === q.toLowerCase()) && !estPris({ genre: 'texte', t: q })) l.push(libre(q));
+        const pris = r.propositions.find((x) => x.niveau !== 1 && estPris(x) && x.t.toLowerCase() === q.toLowerCase());
         noter(pris ? '« ' + pris.t + ' » est déjà dans vos centres d’intérêt.' : '');
         return l;
       },
@@ -190,7 +226,7 @@
       rendre: (li, x) => {
         if (x.genre === 'texte') { li.append(el('span', { class: 'sg-t' }, 'Ajouter « ' + x.t + ' »')); li.append(el('span', { class: 'sg-c' }, 'tel que vous l’avez écrit')); return; }
         li.append(el('span', { class: 'sg-t' }, (x.emoji ? x.emoji + ' ' : '') + x.t));
-        const c = [x.niveau === 1 ? 'grand domaine, voir ce qu’il contient' : '', x.n ? x.n + (x.n > 1 ? ' sorties à venir' : ' sortie à venir') : '', x.chemin && x.chemin !== x.t ? x.chemin : ''].filter(Boolean).join(', ');
+        const c = [x.n ? x.n + (x.n > 1 ? ' sorties à venir' : ' sortie à venir') : '', x.chemin && x.chemin !== x.t ? x.chemin : ''].filter(Boolean).join(', ');
         if (c) li.append(el('span', { class: 'sg-c' + (x.n ? ' sg-n' : '') }, c));
       },
       choisir: ajouter,

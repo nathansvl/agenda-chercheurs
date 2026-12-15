@@ -1,7 +1,7 @@
 ---
 // Réglages du Var (09/12/2026, choix de Nathan : P2 « le tableau de bord » ; retours R1 à R3b). Servi à la place de
 // /reglages sur var.auxaguets.org. Tous les réglages visibles d'un coup : lieu de départ (ville, village ou lieu-dit, en
-// suggestions), centres d'intérêt (domaines à toucher, puis pastilles cherchées dans la taxonomie et le lexique), enfants
+// suggestions), centres d'intérêt (grands domaines qui se déplient, comme au mur de l'accueil, puis pastilles cherchées dans la taxonomie et le lexique), enfants
 // (oui, non, âges facultatifs), jours, prix. Plus de durée de trajet : le trajet s'affiche et entre dans le tri.
 // Profil en cookie (src/lib/var-profil.ts), rien dans la base.
 import CoqueVar from '../../components/var/CoqueVar.astro';
@@ -56,8 +56,8 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
       </fieldset>
       <fieldset id="interets">
         <legend><Picto nom="sujet" />Centres d'intérêt</legend>
-        <p class="rg-aide">Les sorties qui y correspondent passent en tête, sans cacher les autres. Les grands domaines ne comptent pas : cinq intérêts précis au moins, en mêlant du large et du précis. <a class="lien-var dans-texte" href="/bienvenue?completer=1">Choisir avec des suggestions</a></p>
-        <ChampInterets interets={p.interets} passions={p.passions} id="rg-interets" />
+        <p class="rg-aide">Les sorties qui y correspondent passent en tête, sans cacher les autres. <a class="lien-var dans-texte" href="/bienvenue?completer=1">Choisir avec des suggestions</a></p>
+        <ChampInterets interets={p.interets} passions={p.passions} depart={p.depart} id="rg-interets" />
       </fieldset>
       <fieldset>
         <legend><Picto nom="calendrier" />Jours</legend>

@@ -1,52 +1,51 @@
 ---
-// Centres d'intérêt du Var (09/12/2026, demandes de Nathan) : grands domaines à toucher pour démarrer, puis recherche dans
-// toute la taxonomie et le lexique (50 000 termes), en pastilles qu'on retire d'un toucher (modèle des chercheurs).
+// Centres d'intérêt du Var (09/12/2026, demandes de Nathan) : grands domaines à ouvrir, puis recherche dans toute la
+// taxonomie et le lexique (50 000 termes), en pastilles qu'on retire d'un toucher (modèle des chercheurs).
 // Un thème choisi part en « interets » (son code), un terme du lexique ou un texte libre en « passions ».
-// `replie` : la recherche s'ouvre par « Ajouter d'autres centres d'intérêt » (premier passage court) ; elle s'ouvre
-// d'office si la personne a déjà des intérêts précis. Sans script, la recherche n'existe pas, mais un champ texte reçoit
-// des passions séparées par des virgules.
-import { DOMAINES, NOEUD, emojiDe } from '../../lib/var-themes';
+// 15/12/2026 (retour de Nathan) : les grands domaines ne sont plus des cases à cocher mais l'accordéon du mur de l'accueil
+// (DomainesDepliants.astro, public/var-domaines.js) : toucher un domaine déplie ses thèmes juste en dessous, un thème
+// touché devient une pastille. Le moteur du mur (public/var-mur-moteur.js) choisit les thèmes de chaque panneau, avec le
+// nombre de sorties à venir depuis le départ de la personne (src/lib/var-accueil.ts, donneesDomaines).
+// Un grand domaine déjà dans un ancien profil reste en pastille, qu'on peut retirer.
+// Sans script, ni domaines ni recherche, mais un champ texte reçoit des passions séparées par des virgules.
+import { NOEUD, emojiDe } from '../../lib/var-themes';
 import { emojiInteret } from '../../lib/var-emojis';
-// 14/12/2026 : émoji de repérage devant chaque domaine et chaque pastille (<i>, hors du texte annoncé).
-interface Props { interets: string[]; passions: string[]; replie?: boolean; id?: string }
-const { interets, passions, replie = false, id = 'interets' } = Astro.props;
-// 10/12/2026 (tests W1 à W7, P6) : « Enfants et famille » parmi les grands domaines visibles (il était retiré, on ne le
-// trouvait qu'en le tapant).
-const domaines = DOMAINES;
-const precis = interets.filter(c => NOEUD.get(c)?.niveau !== 1 || !domaines.some(d => d.code === c));
-const ouvert = !replie || precis.length > 0 || passions.length > 0;
+import { donneesDomaines } from '../../lib/var-accueil';
+import { themesDePassion } from '../../lib/var-pertinence';
+import reglePrecis from '../../lib/var-precis.js?raw';
+import type { Depart } from '../../lib/var-trajets';
+import DomainesDepliants from './DomainesDepliants.astro';
+interface Props { interets: string[]; passions: string[]; depart?: Depart; id?: string }
+const { interets, passions, depart, id = 'interets' } = Astro.props;
+const pris = interets.filter(c => NOEUD.has(c));
+const json = (o: unknown) => JSON.stringify(o).replace(/</g, '\\u003c');
+const donnees = donneesDomaines(depart);
 ---
 <div class="ci" data-ci>
   <input type="hidden" name="interets-envoyes" value="1" />
   <input type="hidden" name="passions-envoyees" value="1" />
-  <div class="domaines" role="group" aria-label="Grands domaines">
-    {domaines.map(d => <label class="domaine"><input type="checkbox" name="interets" value={d.code} checked={interets.includes(d.code)} /><span><i class="ci-emoji" aria-hidden="true">{d.emoji}</i>{d.nom}</span></label>)}
-  </div>
-  <button type="button" class="lien-var ci-ouvrir" data-ci-ouvrir hidden={ouvert} aria-expanded="false" aria-controls={`${id}-plus`}>Ajouter d'autres centres d'intérêt</button>
-  <div class="ci-plus" id={`${id}-plus`} data-ci-plus hidden={!ouvert}>
-    <div class="champ-var" data-interets>
-      <label class="ci-label" for={`${id}-saisie`}>Un sport, une musique, une passion…</label>
-      <p class="ci-aide" id={`${id}-aide`}>Tapez quelques lettres : « jazz », « céram », « kite », « vigne ». Touchez une proposition, ou Entrée pour garder votre mot.</p>
+  <DomainesDepliants />
+  <div class="ci-plus">
+    <div class="champ-var" data-interets data-prefixe={`${id}-dom-`}>
       <ul class="pastilles" data-pastilles aria-label="Vos centres d'intérêt">
-        {precis.map(c => <li class="pastille"><i class="ci-emoji" aria-hidden="true">{emojiDe(c)}</i><span>{NOEUD.get(c)!.nom}</span><input type="hidden" name="interets" value={c} /><button type="button" class="pastille-x" aria-label={`Retirer ${NOEUD.get(c)!.nom}`}>×</button></li>)}
-        {passions.map(t => <li class="pastille">{emojiInteret(t) && <i class="ci-emoji" aria-hidden="true">{emojiInteret(t)}</i>}<span>{t}</span><input type="hidden" name="passions" value={t} /><button type="button" class="pastille-x" aria-label={`Retirer ${t}`}>×</button></li>)}
+        {pris.map(c => <li class="pastille"><i class="ci-emoji" aria-hidden="true">{emojiDe(c)}</i><span>{NOEUD.get(c)!.nom}</span><input type="hidden" name="interets" value={c} /><button type="button" class="pastille-x" aria-label={`Retirer ${NOEUD.get(c)!.nom}`}>×</button></li>)}
+        {passions.map(t => <li class="pastille" data-codes={themesDePassion(t).join(' ')}>{emojiInteret(t) && <i class="ci-emoji" aria-hidden="true">{emojiInteret(t)}</i>}<span>{t}</span><input type="hidden" name="passions" value={t} /><button type="button" class="pastille-x" aria-label={`Retirer ${t}`}>×</button></li>)}
       </ul>
+      <label class="ci-label" for={`${id}-saisie`}>Un artiste, un sport, une passion…</label>
+      <p class="ci-aide" id={`${id}-aide`}>« Brassens », « kitesurf », « vigne ».</p>
       <input type="text" id={`${id}-saisie`} data-saisie autocomplete="off" aria-describedby={`${id}-aide`} enterkeyhint="done" />
       <ul class="suggestions" data-suggestions></ul>
       <p class="sr" aria-live="polite" data-annonce></p>
     </div>
     <noscript><label class="ci-label" for={`${id}-texte`}>Autres passions, séparées par des virgules</label><input type="text" id={`${id}-texte`} name="passion_texte" class="ci-texte" /></noscript>
   </div>
+  <script type="application/json" data-ci-donnees set:html={json(donnees)} />
 </div>
-<script is:inline>
-  document.querySelectorAll('[data-ci]').forEach((ci) => {
-    const b = ci.querySelector('[data-ci-ouvrir]');
-    if (b) b.addEventListener('click', () => { ci.querySelector('[data-ci-plus]').hidden = false; b.hidden = true; ci.querySelector('[data-saisie]').focus(); });
-  });
-</script>
+<script is:inline set:html={reglePrecis} />
+<script src="/var-mur-moteur.js" defer is:inline></script>
 <style is:global>
-  .ci-ouvrir { margin-top: var(--e-3); }
   .ci-emoji { font-style: normal; margin-right: var(--e-2); }
+  .ci .mi-domaines { margin-top: 0; }
   .ci-plus { margin-top: var(--e-5); }
   .ci-label { display: block; font-weight: 700; margin-bottom: var(--e-1); }
   .ci-aide { color: var(--gris); margin-bottom: var(--e-3); }
