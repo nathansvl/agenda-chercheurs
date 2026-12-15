@@ -34,6 +34,8 @@ import InscriptionJeudi from '../../components/var/InscriptionJeudi.astro';
 import Picto from '../../components/var/Picto.astro';
 import type { NomPicto } from '../../lib/pictos';
 import { lireCookie, lienGerer, COOKIE_ABO } from '../../lib/var-abonnes';
+import { chiffresVar, JOURS_CHIFFRES } from '../../lib/var-chiffres';
+import { plancher } from '../../lib/chiffres-accueil';
 if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
 // Première visite : l'accueil en questions (on peut tout passer).
 if (!aUnProfil(Astro.cookies)) return Astro.redirect('/bienvenue');
@@ -114,6 +116,16 @@ const apresAccueil = Astro.url.searchParams.has('bienvenue');
 const dePlus = (j: string) => j === jour ? "d'aujourd'hui" : `du ${nomJour(j)}`;
 const etatJour = new Map(parJour.filter(x => !x.we).map(({ j, l }) => [j, etatBloc(l, p, { de: dePlus(j) })]));
 const etatContinu = etatBloc(enCeMoment, p, { limite: 4 });
+// L'agenda en chiffres (15/12/2026, demande de Nathan, comme l'accueil des chercheurs) : sorties des 30 prochains jours et
+// communes, comptées dans l'instantané du Var (src/lib/var-chiffres.ts), arrondies vers le bas (« plus de 200 »). Rien ne
+// s'affiche sans instantané.
+const chiffres = chiffresVar();
+// L'espace fine insécable du français (U+202F) n'est pas dessinée par la police : espace insécable ordinaire à la place.
+const nombre = (n: number) => new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, '\u00a0');
+const blocsChiffres = chiffres ? [
+  { ...plancher(chiffres.sorties), libelle: `${chiffres.sorties > 1 ? 'sorties' : 'sortie'} ces ${JOURS_CHIFFRES} prochains jours, dans le Var et alentour` },
+  { ...plancher(chiffres.communes), libelle: chiffres.communes > 1 ? 'communes où sortir' : 'commune où sortir' },
+].map(b => ({ n: nombre(b.n), plus: !b.exact, libelle: b.libelle })) : [];
 ---
 <CoqueVar titre="Aux aguets Var, les sorties autour de chez vous" classe="ag" genereLe={genereLe} page="agenda">
   {/* Épure du 09/12/2026 (retour de Nathan, GOUT-NATHAN H17 ; après la barre rangée par nature, H16) : l'écran montre les
@@ -165,6 +177,9 @@ const etatContinu = etatBloc(enCeMoment, p, { limite: 4 });
     <div class="ag-we" id="we">
       {weJours.map(({ j, l }) => <BlocJour j={j} l={l} trie={trie} commune={p.depart} deuxJours={deuxJours} filtres={p} />)}
     </div>
+    {blocsChiffres.length > 0 && <section class="ag-chiffres" aria-label="L'agenda en chiffres" data-chiffres={JSON.stringify(chiffres)}>
+      <dl>{blocsChiffres.map(b => <div><dt>{b.libelle}</dt><dd>{b.plus && <span class="ag-chiffre-plus">plus de </span>}{b.n}</dd></div>)}</dl>
+    </section>}
     {apresAccueil && !gererAbo ? <InscriptionJeudi titre="Recevoir ce programme chaque jeudi ?" id="ij-accueil" /> : <InscriptionJeudi abonne={gererAbo} />}
 
     <section class="ag-suivant" aria-labelledby="suivant-t" id="we-suivant">
@@ -627,6 +642,15 @@ const etatContinu = etatBloc(enCeMoment, p, { limite: 4 });
     .ag-continu .ag-liste { border-top: 2px solid var(--encre); }
     .ag-chapeau { color: var(--gris); margin: var(--e-2) 0 var(--e-4); }
     .ag-ordre { margin: var(--e-7) 0 0; color: var(--gris); max-width: 46em; }
+    /* L'agenda en chiffres (15/12/2026) : même composant que l'accueil des chercheurs (gros chiffres gras ferrés à gauche,
+       filet au-dessus, libellé gris dessous, « plus de » en petit) ; libellé à 16 px, le plus petit corps du Var. */
+    .ag-chiffres { margin-top: var(--e-7); padding-top: var(--e-5); border-top: 1px solid var(--filet); }
+    .ag-chiffres dl { display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: var(--e-4) var(--e-7); margin: 0; }
+    .ag-chiffres dl > div { display: flex; flex-direction: column; gap: var(--e-2); }
+    .ag-chiffres dd { order: -1; margin: 0; font: 700 max(var(--c-1), 1.875rem)/1 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ag-chiffres dt { color: var(--gris); font-size: 1rem; max-width: 18em; }
+    .ag-chiffre-plus { font: 400 1rem/1 var(--sans); letter-spacing: 0; color: var(--gris); }
+    @media (max-width: 599px) { .ag-chiffres dl { grid-template-columns: 1fr; gap: var(--e-5); } }
     .ag-bande { position: sticky; top: 0; z-index: 2; background: var(--papier); border-bottom: 2px solid var(--encre); margin-top: var(--e-4); }
     .ag-bande ol { list-style: none; margin: 0; padding: var(--e-2) 0; display: flex; gap: var(--e-1); overflow-x: auto; scrollbar-width: none; }
     .ag-j { display: grid; justify-items: center; row-gap: var(--e-2); min-width: 60px; min-height: 48px; padding: var(--e-2) var(--e-1) var(--e-3); text-decoration: none; border: 2px solid transparent; }
