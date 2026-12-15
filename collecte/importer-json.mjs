@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 // Passe 3 (01/12/2026, P3-17) : géocodage avec code postal et métropole d'abord, entités HTML décodées, langue lue dans le
 // titre et le résumé, doublons entre sources reconnus par date, lieu et titre proche.
-import { coordsFrance, codePostal, OUTRE_MER } from './geocoder-fr.mjs';
+import { coordsFrance, codePostal, OUTRE_MER, nomCompatible, webinaireSansLieu } from './geocoder-fr.mjs';
 import { appelDuCongres } from './appel-du-congres.mjs';
 import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles, nettoyerTitreBrut, fermerParentheses } from '../src/lib/nettoyage.ts';
 import { mentionFormationContinue } from './formation-continue.mjs';
@@ -207,10 +207,13 @@ for (const e of liste) {
       }
     }
     const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
-    const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '');
+    const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '') || webinaireSansLieu(e.titre, e.lieu);
     const [lat, lon, villeBan] = e.lat != null ? [e.lat, e.lon] : enLigne ? [null, null] : await coords(e.ville, e.lieu, (e.pays || 'FR').toUpperCase(), `${e.titre} ${e.resume ?? ''}`);
     // Une ville qui n'en est pas une (« France ») ou que le code postal du lieu contredit prend le nom de la commune trouvée.
-    if (villeBan && (!e.ville || /^(france|frankreich|francia)$/i.test(e.ville.trim()) || (e.lieu && /\d{5}/.test(e.lieu)))) e.ville = villeBan;
+    // E7 (15/12/2026) : le motif du code postal portait des caractères de contrôle (0x08) à la place de \b et ne trouvait
+    // jamais rien. Et une « ville » qui n'est pas la commune du point (« Sorbonne », « Salle 105 », Caen pour un lieu au
+    // Havre) prend le nom de la commune : la fiche et le tri (qui rapproche les lieux par la ville) ne voient que des communes.
+    if (villeBan && (!e.ville || /^(france|frankreich|francia)$/i.test(e.ville.trim()) || (e.lieu && /\b\d{5}\b/.test(e.lieu)) || !nomCompatible(villeBan, e.ville))) e.ville = villeBan;
     await c.query(`insert into evenements (id, titre, type, date_debut, heure_debut, heure_fin, date_fin, date_limite, lieu, ville, pays, lat, lon, en_ligne,
         intervenants, resume, langue, themes, disciplines, acces, lien, source, verifie_le, masque, seances)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
