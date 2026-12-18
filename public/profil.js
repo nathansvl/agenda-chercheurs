@@ -687,6 +687,10 @@
     if (champs.discipline && champs.mots && T.dom_pourquoi) (function () {
       var D = champs.discipline, M = champs.mots, LARGES = T.dom_larges || [];
       var large = function (v) { return LARGES.indexOf(norm(v)) >= 0; };
+      // 18/12/2026 : un statut tapé dans le domaine (« Doctorante en droit », « MCF ») n'est jamais repris en sujet :
+      // il est retiré en tête (src/lib/discipline-large.ts, sansStatut) ; un statut seul ne donne aucun domaine.
+      var STATUT = null; try { STATUT = T.dom_statut ? new RegExp(T.dom_statut, 'iu') : null; } catch (e) { STATUT = null; }
+      var sansStatut = function (v) { return STATUT ? String(v || '').replace(STATUT, '').trim() : String(v || '').trim(); };
       var repris = {}, ecartes = {}, occupe = false;
       var bloc = el('div', 'prop-domaines'); bloc.hidden = true; bloc.setAttribute('data-prop-domaines', '');
       // Juste sous les pastilles des sujets qu'il commente (placé après le champ, il tombait sous les suggestions, loin des pastilles).
@@ -716,7 +720,7 @@
         if (occupe) return;
         occupe = true;
         try {
-          var ds = D.valeurs(), cles = M.valeurs().map(norm);
+          var ds = D.valeurs().map(sansStatut).filter(Boolean), cles = M.valeurs().map(norm);
           Object.keys(repris).forEach(function (k) { if (cles.indexOf(k) < 0) { ecartes[k] = 1; delete repris[k]; } });
           var propres = M.valeurs().filter(function (v) { return !repris[norm(v)]; });
           if (propres.length || !ds.length) { bloc.hidden = true; bloc.textContent = ''; return; }

@@ -1,7 +1,7 @@
 // Domaine repris comme sujet (15/12/2026, src/lib/discipline-large.ts) : un domaine d'un seul mot générique, ou rangé au
 // niveau d'un champ entier, est « trop large » (proposé sans être coché) ; un domaine précis ou inconnu de la table est
 // repris d'office. Aucune base, aucun réseau. Usage : npx tsx tests/discipline-large.test.ts
-import { domaineLarge, domainesLarges, normaliserDomaine } from '../src/lib/discipline-large';
+import { domaineLarge, domainesLarges, normaliserDomaine, sansStatut } from '../src/lib/discipline-large';
 import { textesProfil } from '../src/lib/textes-profil';
 import { traduire, LANGUES } from '../src/i18n';
 
@@ -24,6 +24,16 @@ for (const l of LANGUES) {
   ok(String(T.dom_large).includes('{x}') && String(T.dom_ajouter).includes('{x}'), `variable {x} ${l}`);
 }
 ok(!('dom_larges' in textesProfil(traduire('fr'), false)), 'liste absente hors écran des sujets');
+
+// Statut tapé dans le domaine (18/12/2026) : retiré avant toute reprise en sujet.
+for (const [d, att] of [['Doctorante en droit', 'droit'], ['Doctorante', ''], ['doctorant·e en histoire', 'histoire'], ['MCF', ''],
+  ['Maître de conférences en sociologie', 'sociologie'], ['PhD student in economic history', 'economic history'], ['Post-doc, géographie', 'géographie'],
+  ['Doctorante contractuelle en droit public', 'droit public'], ['ATER', ''], ['Enseignante-chercheuse en sciences de l\'éducation', 'sciences de l\'éducation'],
+  ['Droit public', 'Droit public'], ['Economic history', 'Economic history'], ['Études animales', 'Études animales'], ['Ateliers d\'écriture', 'Ateliers d\'écriture'],
+  ['Masterclass', 'Masterclass'], ['Histoire des étudiants', 'Histoire des étudiants'], ['Professeur d\'histoire', 'histoire']] as const)
+  ok(sansStatut(d) === att, `sans statut : « ${d} » → « ${att} » (obtenu « ${sansStatut(d)} »)`);
+const T0 = textesProfil(traduire('fr'), true) as Record<string, unknown>;
+ok(typeof T0.dom_statut === 'string' && new RegExp(T0.dom_statut as string, 'iu').test('Doctorante en droit'), 'motif envoyé au navigateur');
 
 console.log(echecs ? `${echecs} échec(s)` : 'tout est bon');
 process.exit(echecs ? 1 : 0);
