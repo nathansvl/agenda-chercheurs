@@ -12,7 +12,7 @@ import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions, garderLabosLocalises } from '../lib/profil';
 import { compterNoms } from '../lib/tri';
-import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, dansLeCalendrier, rubriquesListe, horsDAtteinte, listeDeLaPage, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
+import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, appelLoinAuCoeur, dansLeCalendrier, rubriquesListe, horsDAtteinte, listeDeLaPage, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
 import EncartProfil from '../components/EncartProfil.astro';
 import { noter } from '../lib/usage';
@@ -336,7 +336,8 @@ const avecLieux = vue === 'liste' && !q && !avecEnregistres && !avecEcartes && v
 // Les choix du classement par Opus ouvrent chaque bande, avec leur ligne « pourquoi pour toi ».
 const coteTous = [...choixCote, ...voisinsL, ...autres];
 // P7-02, P7-03 : ce qui est dans « Loin mais au cœur de tes sujets » n'est jamais compté une seconde fois parmi les lointains.
-const auCoeurLoin = loinAuCoeur;
+// E4 (C2, 21/12/2026) : un appel lointain au cœur des sujets est dans « À préparer », jamais parmi les lointains.
+const auCoeurLoin = (e: Trie) => loinAuCoeur(e) || appelLoinAuCoeur(e);
 // P5-01 : les événements « Loin mais au cœur de tes sujets » sont déjà dans la liste : ils ne comptent plus parmi les lointains.
 const loin = evenements.filter(e => e.zone === 'loin' && !auCoeurLoin(e) && !appelMasque(e));
 // La case « Inclure les événements à plus de N h » reste là quel que soit le sujet ou le type choisi (T2 : elle disparaissait

@@ -18,7 +18,7 @@ import { proximiteEntre, sousChampsProfil, sousChampsEvenement, amorcerSousChamp
 import { rapprocheur, amorcerTextesLabo } from './labo';
 
 /** ou 'juge' : jugement de pertinence mis en commun (036) ; juge et juge_en portent sa raison courte, voisin le dit « voisin ». */
-export type Raison = { genre: 'mot' | 'personne' | 'pont' | 'labo'; libelle: string; source?: string; discipline?: string; terme?: string;
+export type Raison = { genre: 'mot' | 'personne' | 'pont' | 'labo'; libelle: string; jv?: 'P' | 'V'; mention?: boolean; source?: string; discipline?: string; terme?: string;
   /** E11 : pont ajouté à un événement déjà dans la liste pour une autre raison (son texte porte l'équivalent du pont). */
   aussi?: boolean; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge' | 'etiquettes'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
 export type Evenement = {
@@ -50,7 +50,7 @@ export type Motif = 'type' | 'format' | 'gratuit' | 'ecarte' | 'trajet';
 /** voisin : l'événement n'entre que par des sujets jugés « voisins » (rubrique « Sujets voisins », après la liste). */
 export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; avion?: boolean; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string; motifs?: Motif[]; voisin?: boolean; coeur?: boolean;
   /** Choix du classement par Opus (A1, src/lib/classement.ts) : rang dans sa bande et ligne « pourquoi pour toi ». */
-  choix?: { rang: number; pourquoi: string };
+  choix?: { rang: number; pourquoi: string; bande?: 'coeur' | 'cote' };
   /** P7-01 : vu par le classement sans être retenu ; gardé dans la bande « À côté » (« Autres événements de tes sujets »). */
   nonRetenu?: boolean;
   /** LOG01 (revue du 14/12/2026) : événement de son laboratoire, sans aucun de ses sujets, au-delà des 10 prochains montrés
@@ -263,15 +263,38 @@ export const jourPlus = (iso: string, n: number) => { const d = new Date(iso + '
 export const estEcheance = (e: Evenement) => (e.type === 'appel' || e.type === 'financement') && !!e.date_limite;
 /** Ce que la LISTE montre : tout sauf la zone « loin », plus les interventions des personnes suivies où qu'elles soient
  *  (hors échéances). Seule définition, reprise par la page Agenda, les pastilles et les compteurs (F02). */
-export const dansLaListe = (e: Trie) => !appelMasque(e) && !e.horsListe && (e.zone !== 'loin' || loinAuCoeur(e));
+export const dansLaListe = (e: Trie) => !appelMasque(e) && !e.horsListe && (e.zone !== 'loin' || loinAuCoeur(e) || appelLoinAuCoeur(e));
 /** P9-07 (passe 9, 03/12/2026) : un lointain montré d'office, dans la section « À plus de N h », sans rien cocher : au cœur
  *  des sujets (A2 ou choix d'Opus) ou intervention d'une personne suivie, jamais un appel (il n'était montré nulle part mais
  *  compté dans la liste : « 5 événements » annoncés pour 1 montré, P10). Seule définition, reprise par la liste, la section et
  *  les compteurs ; tout autre lointain est l'un des « autres » qu'ajoute la commande unique. */
 /** Ce que la case « Inclure les événements à plus de N h » ajoute à la liste (agenda.astro, loinListe) ; même test pour le
  *  nombre « plus loin » d'un sujet (D8). */
-export const estLointain = (e: Trie) => e.zone === 'loin' && !loinAuCoeur(e) && !appelMasque(e);
-export const loinAuCoeur = (e: Trie) => e.zone === 'loin' && !estEcheance(e) && (!!e.coeur || !!e.choix || e.raisons.some(r => r.genre === 'personne'));
+export const estLointain = (e: Trie) => e.zone === 'loin' && !loinAuCoeur(e) && !appelLoinAuCoeur(e) && !appelMasque(e);
+/** E4 (passe C2, 21/12/2026) : « avec un trajet exceptionnel plafonné à 3 h, je vois encore Metz (5 h 35), Caen (7 h 15) »
+ *  (Z1), « Lille 3 h 10 un mercredi à 19 h » (Z6). Tout choix d'Opus au-delà du trajet était montré d'office, à n'importe
+ *  quelle distance, même « à côté ». Montré d'office désormais : une personne suivie, ou un événement au cœur des sujets
+ *  (coeur, posé par le tri : note A2 au cœur ou choix « au cœur » d'Opus) dans la limite exceptionnelle (limiteExceptionnelle),
+ *  sans avion. Le reste est l'un des « autres » qu'ajoute la commande unique. */
+export const loinAuCoeur = (e: Trie) => e.zone === 'loin' && !estEcheance(e) && (!!e.coeur || e.raisons.some(r => r.genre === 'personne'));
+/** E4 (C2, Z4) : l'appel du congrès AAEA, au cœur des sujets, n'était que parmi les lointains ; un appel ne demande aucun
+ *  déplacement immédiat. Un appel ou un financement au cœur des sujets (coeur) va dans « À préparer », quelle que soit la
+ *  distance. */
+export const appelLoinAuCoeur = (e: Trie) => e.zone === 'loin' && estEcheance(e) && !!e.coeur;
+/** E4 (R3) : jusqu'où un événement très pertinent reste dans la liste principale, marqué « Trajet exceptionnel » : le trajet
+ *  exceptionnel réglé ; s'il n'est pas réglé, une fois et demie le trajet habituel et au moins une heure de plus (Z1 : les
+ *  Entretiens du contentieux, premier choix d'Opus, à 3 h de Saint-Étienne pour un trajet de 2 h, rangés « à plus de 2 h » ;
+ *  Z7 : le compilateur certifié, premier choix, à 1 h 45 de Paris pour un trajet d'1 h). Seuls les très pertinents en
+ *  profitent : rien d'autre n'entre par cette limite implicite (P4-04, trajet exceptionnel jamais posé d'office). */
+export const limiteExceptionnelle = (p: { temps_max_min: number; temps_exception_min: number }) =>
+  p.temps_exception_min > p.temps_max_min ? p.temps_exception_min : Math.max(Math.round(p.temps_max_min * 1.5), p.temps_max_min + 60);
+/** E4 : au-delà de la limite exceptionnelle, un événement au cœur des sujets (note A2 au cœur, ou choix « au cœur » d'Opus)
+ *  reste montré dans la section des lointains jusqu'à 35 % de plus, jamais au-delà. Mesuré (travail/reference, 10 profils) :
+ *  les testeurs des passes 4 à 6 tenaient pour pertinents des événements de 1 % à 31 % au-delà de leur trajet exceptionnel
+ *  (PéDiPol à Toulouse pour P4, « (im)possible salariat » à Strasbourg pour P7, majeurs vulnérables à Clermont pour P5), quand
+ *  ceux de C2 rejetaient Metz, Caen, Agen, Lille ou Tours, de 47 % à 160 % au-delà (Z1, trajet exceptionnel de 3 h). */
+export const TOLERANCE_LOINTAINS = 1.35;
+export const toleranceLointains = (limite: number) => Math.round(limite * TOLERANCE_LOINTAINS);
 /** Passe 2 (choix de Nathan, 01/12/2026) : masqués d'office, un appel ou un financement qui ferme dans moins de 2 jours
  *  (P3 : deux appels clos le jour même en haut de page, « inutilisables »), et celui qui n'a ni lieu ni date limite. */
 export const appelMasque = (e: Evenement) => (e.type === 'appel' || e.type === 'financement')
@@ -359,7 +382,7 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // P5-01 (passe 5) : « Loin mais au cœur de tes sujets », au-delà du trajet ; P7-02 : choix d'Opus lointains compris.
   // Une intervention lointaine d'une personne suivie y va aussi (elle était dans « Personnes suivies », au cœur de la liste).
   const coeur = base.filter(loinAuCoeur).sort(parDate);
-  const echeances = base.filter(e => estEcheance(e) && e.zone !== 'loin' && !e.voisin).sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
+  const echeances = base.filter(e => estEcheance(e) && ((e.zone !== 'loin' && !e.voisin) || appelLoinAuCoeur(e))).sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
   // R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
   const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e)).sort(parDate);
   const sansLieu = base.filter(e => e.zone === 'sans_lieu' && !estEcheance(e) && !e.voisin && !suivies.includes(e)).sort(parDate);
@@ -1717,7 +1740,9 @@ export function trieBrut(d: Donnees, p: Profil, e: Evenement): Trie {
   const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
   const prochaine = e.seances.find(s => s >= aujourdhui()) ?? e.date_debut;
   const loin = !e.en_ligne && !(p.format !== 'sur_place' && e.visio === true) && minutes != null && (minutesMax ?? minutes) > p.temps_max_min;
-  return { ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: loin ? 'loin' : minutes == null && !e.en_ligne ? 'sans_lieu' : 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine };
+  // E4 : dans la limite exceptionnelle, un choix « au cœur » d'Opus revient dans la liste (appliquerClassement).
+  const exceptionnel = loin && !avion && (minutesMax ?? minutes)! <= limiteExceptionnelle(p);
+  return { ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: loin ? 'loin' : minutes == null && !e.en_ligne ? 'sans_lieu' : 'proche', exceptionnel, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine };
 }
 function selonAvis(d: Donnees, p: Profil, classes: Trie[], garder: (a: string | undefined) => boolean): Trie[] {
   const parId = new Map(classes.map(e => [e.id, e]));
@@ -2220,7 +2245,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
   const scProfil = sousChampsProfil(p.discipline);
   const rapLabo = rapprocheur(p.labos);
   // P9-04 : une fonction par structure, pour nommer celle qui organise (« De ton laboratoire : LARHRA »).
-  const rapParLabo = (p.labos ?? []).map(l => ({ nom: l.sigle || l.libelle, rap: rapprocheur([l]) })).filter(x => x.rap);
+  const rapParLabo = (p.labos ?? []).map(l => ({ nom: l.sigle || l.libelle, rap: rapprocheur([l]), org: rapprocheur([l], { organise: true }) })).filter(x => x.rap);
   const N = d.prep.length || 1;
   const repli = new Map<Sujet, Map<string, Jugement>[]>();
   const jugementDe = (s: Sujet, id: string): Jugement | undefined => {
@@ -2231,6 +2256,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     return undefined;
   };
   const plancher = opts.plancher ?? A2.cote;
+  const limite = limiteExceptionnelle(p);
 
   /** Force d'un sujet pour un événement, et l'indice qui la porte. */
   const forceSujet = (s: Sujet, x: Donnees['prep'][number], prox: number): IndiceA2 | null => {
@@ -2358,7 +2384,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
       // Domaine trouvé franchement (seul cas où il peut faire entrer un événement à lui seul) : en entier dans le titre ou
       // dans un mot-clé de source confirmé, dans les étiquettes, ou jugé pertinent.
       if (jg ? jg.v === 'P' : m ? !m.partiel && (m.ou === 'titre' || (m.ou === 'mots_cles' && confirme(s, champs))) : !!et) domaineFranc = true;
-      if (v > 0) { appuiDomaine = Math.max(appuiDomaine, v); raisonsDom.push({ genre: 'mot', libelle: s.mot, terme: m?.terme ?? (et ? s.affichage.get(et.n) ?? et.n : ''), ou: jg ? 'juge' : m ? m.ou : 'etiquettes', domaine: true, ...(jg ? { juge: jg.r, juge_en: jg.re } : {}) }); }
+      if (v > 0) { appuiDomaine = Math.max(appuiDomaine, v); raisonsDom.push({ genre: 'mot', libelle: s.mot, terme: m?.terme ?? (et ? s.affichage.get(et.n) ?? et.n : ''), ou: jg ? 'juge' : m ? m.ou : 'etiquettes', domaine: true, ...(jg ? { juge: jg.r, juge_en: jg.re, ...(jg.v !== 'H' ? { jv: jg.v as 'P' | 'V' } : {}) } : {}) }); }
     }
     return { motifs, suiviesIci, prox, forces: forces.map(f => ({ k: sujets.indexOf(f.s), i: f.i })), raisonsDom, appuiDomaine, domaineFranc };
   };
@@ -2394,13 +2420,15 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     // est d'une discipline voisine de la sienne : connexe pour un laboratoire, même champ pour un établissement ou un organisme
     // (une université couvre toutes les disciplines). Sans discipline déclarée, seul un laboratoire fait entrer.
         if (deSonLabo) {
-      const x0 = rapParLabo.find(x => x.rap!(e) === 'labo');
+      const x0 = rapParLabo.find(x => x.org?.(e) === 'labo') ?? rapParLabo.find(x => x.rap!(e) === 'labo');
       const nomLabo = x0?.nom ?? p.labos![0].libelle;
       const struct = (p.labos ?? []).find(l => (l.sigle || l.libelle) === nomLabo) ?? p.labos![0];
       const large = struct?.genre === 'etab' || struct?.genre === 'organisme';
       const voisinDisc = scProfil.length ? prox >= (large ? PALIERS.champ : PALIERS.connexe) || appuiDomaine > 0 : !large;
       if (meilleur > 0 || voisinDisc) {
-        raisons.push({ genre: 'labo', libelle: nomLabo });
+        // E5 : rapproché seulement par un intervenant ou le résumé, l'événement n'est pas dit « organisé par » sa structure.
+        const organise = x0?.org?.(e) === 'labo';
+        raisons.push({ genre: 'labo', libelle: nomLabo, ...(organise ? {} : { mention: true }) });
         if (note < plancher) note = plancher;
       }
     }
@@ -2413,7 +2441,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     const raisonsSujets: Raison[] = [];
     for (const f of forces) {
       if (f.i.v < 0.2 && raisonsSujets.length) continue;
-      raisonsSujets.push({ genre: 'mot', libelle: f.s.mot, terme: f.i.terme, ou: f.i.ou, ...(f.i.proche ? { proche: true } : {}), ...(f.i.jg ? { juge: f.i.jg.r, juge_en: f.i.jg.re } : {}),
+      raisonsSujets.push({ genre: 'mot', libelle: f.s.mot, terme: f.i.terme, ou: f.i.ou, ...(f.i.proche ? { proche: true } : {}), ...(f.i.jg && f.i.ou === 'juge' ? { juge: f.i.jg.r, juge_en: f.i.jg.re, jv: f.i.jg.v as 'P' | 'V' } : f.i.jg ? { juge: f.i.jg.r, juge_en: f.i.jg.re } : {}),
         ...(f.i.v * prox < A2.coeur ? { voisin: true } : {}) });
     }
     // Personnes suivies, puis sujets (le plus fort en tête), puis domaines.
@@ -2444,11 +2472,16 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     else if (minutes == null) zone = 'sans_lieu';
     else if ((minutesMax ?? minutes) <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
     else if ((minutesMax ?? minutes) <= p.temps_exception_min) { zone = tresPertinent && !avion ? 'proche' : 'loin'; exceptionnel = true; }
+    // E4 (R3) : trajet exceptionnel non réglé, un très pertinent reste dans la liste jusqu'à limiteExceptionnelle.
+    else if (tresPertinent && !avion && (minutesMax ?? minutes) <= limite) { zone = 'proche'; exceptionnel = true; }
     else if (!voisin) zone = 'loin';
     else if (opts.relache || plancher < A2.cote) { zone = 'loin'; if (opts.relache) motifs.push('trajet'); }
     else continue;
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
-    const coeur = zone === 'loin' && !voisin && !parPont && !avion && note >= A2.coeur;
+    // E4 : montré d'office au-delà du trajet seulement dans la limite exceptionnelle ; un appel, à toute distance.
+    const tLoin = minutesMax ?? minutes;
+    const coeur = zone === 'loin' && !voisin && !parPont && note >= A2.coeur && (estEcheance(e)
+      || (!avion && tLoin != null && tLoin <= toleranceLointains(limite)));
     resultat.push({ ...e, score: +(note * 5).toFixed(2), raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine,
       ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}), ...(coeur ? { coeur } : {}) });
     if (zone === 'loin' && exceptionnel && !avion && !parPont && !voisin) candidatsRelais.push(resultat[resultat.length - 1]);
@@ -2612,11 +2645,12 @@ export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const filtre = (e: any) => !p.types.includes(e.type) || horsFormat(e, format) || (opts.gratuit && e.gratuit === false)
     || (!opts.avecEcartes && donnees.avis.get(e.id) === 'pas_pour_moi');
-  const res = appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1, memoA2 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; });
+  const res = appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1, memoA2 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; }, limiteExceptionnelle(p));
   // P9-04 (passe 9, P4) : « événement rattaché à ton établissement » sur un colloque de l'ENS de Lyon, alors que son
   // laboratoire est à l'UCA. Une ligne du classement qui parle de son laboratoire ou de son établissement n'est gardée que si
   // l'événement est vraiment rattaché à l'une de ses structures ; sinon ce membre de phrase est retiré.
-  const rap = rapprocheur((p as any).labos);
+  // E5 (C2) : seule une structure qui organise ou accueille l'événement peut être nommée dans la ligne du classement.
+  const rap = rapprocheur((p as any).labos, { organise: true });
   // LOG01 : le classement par Opus peut ajouter ou retirer des événements de laboratoire : plafond reposé sur la liste finale.
   return marquerLaboHorsListe(res.map(e => {
     if (!e.choix?.pourquoi || !MON_ETAB.test(e.choix.pourquoi) || (rap && rap(e))) return e;

@@ -11,5 +11,6 @@
  "p9.mail_passe": "L'evento della tua mail è già passato o non è più annunciato.",
  "p9.demain": "domani",
  "p9.mail_avec": "Con {nom}, che segui.",
- "p9.mail_enregistre": "L'hai salvato."
+ "p9.mail_enregistre": "L'hai salvato.",
+ "p9.labo_intervenant": "Un relatore viene dal tuo laboratorio ({labo})."
 }

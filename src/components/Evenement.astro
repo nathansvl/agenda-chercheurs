@@ -10,6 +10,7 @@ import { fuseauDe, lienHttp, versUtc, lieuAgenda, finParDefaut } from '../lib/ag
 import { picto } from '../lib/pictos';
 import { villeLangue, lieuLangue, cleVilleEvt } from '../lib/villes';
 import type { Trouve } from '../lib/recherche';
+import { raisonsNommees } from '../lib/raisons-affichees';
 
 // rubriqueVoisins : fiche de la rubrique « Sujets voisins » (raison courte visible sous le titre) ; suite : au-delà des
 // premières fiches de cette rubrique, repliée tant qu'on n'a pas demandé la suite (avec JavaScript seulement).
@@ -54,6 +55,9 @@ const dateTel = jourCourt(langue, quand, anneeAffichee, !appel && !enCours);
 // P4-22 (passe 4) : noms de villes dans la langue de l'interface (Londres, Lisbonne en anglais).
 const lieu = e.en_ligne ? t('agenda.en_ligne') : lieuLangue(lieuLisible(e.lieu, e.ville), langue, e.pays);
 const raisonsMot = e.raisons.filter(r => r.genre === 'mot');
+// E5 (C2, 21/12/2026) : seuls les sujets prouvés (écrits dans l'événement ou jugés pertinents) sont nommés « pour toi »
+// (src/lib/raisons-affichees.ts) ; un sujet rapproché par le seul sens ou par un jugement « voisin » ne l'est plus.
+const raisonsDites = raisonsNommees(e);
 const raisonsPers = e.raisons.filter(r => r.genre === 'personne');
 const pont = e.raisons.find(r => r.genre === 'pont');
 const ecarte = e.avis === 'pas_pour_moi';
@@ -233,7 +237,7 @@ const pQui = !e.intervenants ? '' : nomsQui.length ? (nomsQui.length > 1 ? t('fi
 // un de ses sujets ; elle porte désormais le terme équivalent qui a été trouvé.
 // P9-04 : un événement entré par le seul laboratoire de la personne le dit (puce et volet « pourquoi »).
 const rLabo = e.raisons.find(r => r.genre === 'labo');
-const pPourquoi = raisonsPers[0]?.libelle ?? (raisonsMot.find(r => !r.voisin) ?? raisonsMot[0])?.libelle ?? (pont ? pont.libelle : '') ?? '';
+const pPourquoi = raisonsPers[0]?.libelle ?? raisonsDites[0]?.libelle ?? (pont ? pont.libelle : '') ?? '';
 const pPourquoiLabo = !pPourquoi && rLabo ? rLabo.libelle : '';
 // Tests à l'aveugle du 01/12/2026 (T2 : « Pour toi : syndicalisme » sur un séminaire dont le texte visible n'en parle pas) :
 // chaque raison dit où le terme a été trouvé, et cite le passage du résumé quand c'est là.
@@ -290,13 +294,15 @@ const raisonVoisin = rubriqueVoisins || raisonCourte ? (() => {
 // « Sujet voisin » sur un colloque retenu au cœur par le classement. Une seule explication en tête (la ligne du classement
 // quand elle existe) ; dessous, seulement les sujets qui portent l'événement (les voisins seulement s'il n'y a qu'eux), sans
 // les raisons du jugement quand le classement a déjà dit pourquoi, et deux lignes au plus.
-const motsAffiches = (() => { const forts = raisonsMot.filter(r => !r.voisin); return forts.length ? forts : raisonsMot; })();
+const motsAffiches = raisonsDites;
+// Sans sujet prouvé, la fiche dépliée dit quand même ce qui l'a fait entrer, avec sa nature (sens, raison du jugement).
+const motsExpliques = raisonsDites.length ? raisonsDites : raisonsMot;
 const persAutres = raisonsPers.filter(r => r.libelle !== pPourquoi);
 const motsAutres = [...new Set(motsAffiches.map(r => r.libelle))].filter(l => l !== pPourquoi);
 // AFF05 (revue du 14/12/2026) : « …Laghouat, 1852 » et « …Laghouat (1852) » sortaient en deux lignes ; on dédoublonne sur la
 // forme sans casse, accents ni ponctuation.
 const cleLigne = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-const lignesTrouve = [...new Map(motsAffiches.filter(r => !(e.choix?.pourquoi && r.ou === 'juge')).map(r => ouTrouve(r)).filter(Boolean).map(l => [cleLigne(String(l)), l] as const)).values()].slice(0, 2);
+const lignesTrouve = [...new Map(motsExpliques.filter(r => !(e.choix?.pourquoi && r.ou === 'juge')).map(r => ouTrouve(r)).filter(Boolean).map(l => [cleLigne(String(l)), l] as const)).values()].slice(0, 2);
 // Lot des micro-interactions (02/12/2026, choix de Nathan) ----------------------------------------------------------------
 // Retour « Plus comme ça » / « Pas pour moi » déjà donné, et événement arrivé depuis la visite d'avant : posés par la page.
 const gout: string | undefined = (Astro.locals as any).gouts?.get?.(e.id);
@@ -352,7 +358,7 @@ const sujetsDits = [...new Set(motsAffiches.map(r => r.libelle))].slice(0, 2);
 const sujetDit = raisonsPers.length ? t('epure.avec', { nom: raisonsPers[0].libelle })
   : sujetsDits.length ? t('epure.sur', { sujets: listeDe(sujetsDits.map(entreGuillemets)) })
   : pont ? t('epure.sur', { sujets: entreGuillemets(pont.libelle) })
-  : rLabo ? t('epure.labo', { labo: rLabo.libelle }) : '';
+  : rLabo ? t(rLabo.mention ? 'epure.labo_intervenant' : 'epure.labo', { labo: rLabo.libelle }) : '';
 const phraseDit = (e.choix?.pourquoi ?? '').trim() || raisonVoisin;
 const ligneDit = phraseDit ? `${etiquette}. ${phraseDit}` : sujetDit ? `${etiquette} ${sujetDit}` : etiquette;
 const ligneFaits = [
@@ -522,7 +528,7 @@ const attrsLi = {
     </>}</div>
     <div class="volet" id={vid('pourquoi')}>{!leger && <>
     {/* L6 (panel UX) : le sujet ou la personne de l'étiquette jaune n'est pas répété ; restent les autres et la provenance. */}
-    {rLabo && <p class="pourquoi">{t('p9.de_ton_labo', { labo: rLabo.libelle })}</p>}
+    {rLabo && <p class="pourquoi">{t(rLabo.mention ? 'p9.labo_intervenant' : 'p9.de_ton_labo', { labo: rLabo.libelle })}</p>}
     {persAutres.length > 0 && <p class="pourquoi">{t('agenda.personne')} {persAutres.map((r, i) => <>{i > 0 && ', '}<mark>{r.libelle}</mark></>)}</p>}
     {motsAutres.length > 0 && <p class="pourquoi">{t('agenda.pour_toi')} {motsAutres.map((l, i) => <>{i > 0 && ' ; '}<mark>{l}</mark></>)}</p>}
     {/* Passe 3 (P3-16) : une même phrase (« Proche de ce sujet par le sens… ») n'est écrite qu'une fois. */}

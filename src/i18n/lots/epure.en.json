@@ -11,5 +11,6 @@
   "epure.ordre_interet": "most useful to you first",
   "epure.trier_date": "Sort by date",
   "epure.trier_interet": "Sort by interest",
-  "epure.affichage": "Display"
+  "epure.affichage": "Display",
+  "epure.labo_intervenant": "with a speaker from your lab, {labo}"
 }

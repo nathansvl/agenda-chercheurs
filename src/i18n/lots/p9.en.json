@@ -11,5 +11,6 @@
  "p9.mail_passe": "The event from your email has already taken place or is no longer listed.",
  "p9.demain": "tomorrow",
  "p9.mail_avec": "With {nom}, whom you follow.",
- "p9.mail_enregistre": "You saved it."
+ "p9.mail_enregistre": "You saved it.",
+ "p9.labo_intervenant": "A speaker is from your lab ({labo})."
 }

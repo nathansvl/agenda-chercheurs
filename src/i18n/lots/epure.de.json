@@ -11,5 +11,6 @@
   "epure.ordre_interet": "das Nützlichste für dich zuerst",
   "epure.trier_date": "Nach Datum sortieren",
   "epure.trier_interet": "Nach Interesse sortieren",
-  "epure.affichage": "Ansicht"
+  "epure.affichage": "Ansicht",
+  "epure.labo_intervenant": "mit einer vortragenden Person aus deinem Labor, {labo}"
 }

@@ -11,5 +11,6 @@
   "epure.ordre_interet": "lo más útil para ti primero",
   "epure.trier_date": "Ordenar por fecha",
   "epure.trier_interet": "Ordenar por interés",
-  "epure.affichage": "Vista"
+  "epure.affichage": "Vista",
+  "epure.labo_intervenant": "con una persona ponente de tu laboratorio, {labo}"
 }

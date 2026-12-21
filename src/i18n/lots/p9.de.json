@@ -11,5 +11,6 @@
  "p9.mail_passe": "Die Veranstaltung aus deiner Mail ist vorbei oder nicht mehr angekündigt.",
  "p9.demain": "morgen",
  "p9.mail_avec": "Mit {nom}, der du folgst.",
- "p9.mail_enregistre": "Von dir gespeichert."
+ "p9.mail_enregistre": "Von dir gespeichert.",
+ "p9.labo_intervenant": "Eine vortragende Person kommt aus deinem Labor ({labo})."
 }

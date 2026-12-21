@@ -58,6 +58,7 @@ export function amorcerTextesLabo(evs: Evenement[], r: [string, string, string][
   });
 }
 const texteDe = (e: Evenement) => `${e.titre} | ${e.lieu} | ${e.intervenants} | ${(e.resume ?? '').slice(0, 600)}`;
+const sansMentionsMemo = new WeakMap<object, { texte: string; texteN: string }>();
 function textesDe(e: Evenement) {
   let x = textesMemo.get(e);
   if (!x) {
@@ -68,21 +69,30 @@ function textesDe(e: Evenement) {
   return x;
 }
 export type Rapprocheur = (e: Evenement) => 'labo' | 'etab' | null;
+/** E5 (passe C2, 21/12/2026) : « Organisé par ton laboratoire (IAB) » sur un séminaire du LBMC de Lyon dont seul l'orateur
+ *  vient de l'IAB. Le sigle était cherché aussi dans les intervenants et le résumé. Avec organise = true, seuls le titre, le
+ *  lieu et le site de l'événement comptent : c'est ce qui dit qui organise ou accueille. */
+type OptionsRapprocheur = { organise?: boolean };
+function textesOrganise(e: Evenement) {
+  let x = sansMentionsMemo.get(e);
+  if (!x) { const texte = `${e.titre} | ${e.lieu}`; x = { texte, texteN: ' ' + normaliser(texte) + ' ' }; sansMentionsMemo.set(e, x); }
+  return x;
+}
 /** Fonction qui dit si un événement est organisé par (ou se tient dans) une structure de la personne : 'labo' pour son
  *  laboratoire (ou l'établissement qu'elle a choisi lui-même), 'etab' pour un établissement de tutelle de son laboratoire. */
 // 21/12/2026 (lenteur) : un tri en fabriquait trois ou quatre pour les mêmes structures (deux classements, le classement par
 // Opus), chacun repassant tous les événements à ses expressions ; la même liste de structures rend la même fonction, avec sa
 // mémoire par événement (les structures ne changent pas son résultat d'une page à l'autre).
 const rapprocheurs = new Map<string, Rapprocheur | null>();
-export function rapprocheur(labos: Labo[] | null | undefined): Rapprocheur | null {
-  const cle = JSON.stringify(labos ?? null);
+export function rapprocheur(labos: Labo[] | null | undefined, opts: OptionsRapprocheur = {}): Rapprocheur | null {
+  const cle = JSON.stringify(labos ?? null) + (opts.organise ? '|organise' : '');
   if (rapprocheurs.has(cle)) return rapprocheurs.get(cle)!;
   if (rapprocheurs.size > 500) rapprocheurs.clear();
-  const r = fabriquerRapprocheur(labos);
+  const r = fabriquerRapprocheur(labos, opts);
   rapprocheurs.set(cle, r);
   return r;
 }
-function fabriquerRapprocheur(labos: Labo[] | null | undefined): Rapprocheur | null {
+function fabriquerRapprocheur(labos: Labo[] | null | undefined, opts: OptionsRapprocheur): Rapprocheur | null {
   const l = (labos ?? []).filter(x => x && (x.libelle || x.nom));
   if (!l.length) return null;
   const directs: Motif[] = [], tutelles: Motif[] = [];
@@ -101,7 +111,8 @@ function fabriquerRapprocheur(labos: Labo[] | null | undefined): Rapprocheur | n
   return (e: Evenement) => {
     const deja = memo.get(e); if (deja !== undefined) return deja;
     const x = textesDe(e);
-    const r = touche(directs, x.texte, x.texteN, x.hote) ? 'labo'
+    const o = opts.organise ? textesOrganise(e) : x;
+    const r = touche(directs, o.texte, o.texteN, x.hote) ? 'labo'
       : tutelles.length && touche(tutelles, x.lieuTitre, x.lieuTitreN, '') ? 'etab' : null;
     memo.set(e, r);
     return r;

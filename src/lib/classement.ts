@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import type { Profil } from './profil';
 import { distanceKm } from './lieux';
-import { classerA2, A2, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, normaliser, type Donnees, type Sujet, type Trie } from './tri';
+import { classerA2, A2, estEcheance, toleranceLointains, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, normaliser, type Donnees, type Sujet, type Trie } from './tri';
 import { rechercher } from './recherche';
 import { rapprocheur } from './labo';
 import { libellePoste, preferencesPostes } from './poste';
@@ -308,7 +308,8 @@ export function lireClassement(texte: string, code: Map<string, string>): ChoixO
  *  - perime : classement fait sur un profil qui a changé depuis (reclassement en cours). On le garde affiché, mais seuls
  *    ses choix que le tri actuel garde encore comptent (un sujet retiré ne laisse pas ses événements).
  *  tousA2 : classement A2 avec le plancher de la présélection (pour retrouver un choix d'Opus qu'A2 seul n'aurait pas gardé). */
-export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classement & { perime?: boolean }) | null, construire?: (id: string) => Trie | null): Trie[] {
+/** limite (E4, 21/12/2026) : limiteExceptionnelle du profil, en minutes ; sans elle, aucun choix lointain ne revient dans la liste. */
+export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classement & { perime?: boolean }) | null, construire?: (id: string) => Trie | null, limite = 0): Trie[] {
   if (!cl || !cl.items.length) return base;
   const vus = new Set(cl.vus);
   const anciens = cl.items.filter(x => x.ancien);
@@ -326,8 +327,17 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
     // P8-06 (passe 8) : un choix d'Opus masqué depuis revenait au rechargement (grisé « Masqué », compteur +1) : il était
     // reconstruit tel quel. Un événement masqué ne revient jamais par le classement.
     if (!e || e.motifs?.length || e.avis === 'pas_pour_moi') continue;
-    const auDela = e.zone === 'loin';
-    res.push({ ...e, voisin: !auDela && x.bande === 'cote' ? true : undefined, coeur: auDela ? true : e.coeur, nonRetenu: undefined, choix: { rang: x.rang, pourquoi: sansReference(x.pourquoi ?? '') } });
+    // E4 (passe C2, 21/12/2026) : tout choix au-delà du trajet allait d'office dans la section des lointains (Metz à 5 h 35 pour
+    // un trajet exceptionnel de 3 h, Z1 ; le séminaire de l'IREDU, premier choix de Z6, relégué à Dijon). Un choix « au cœur »
+    // dans la limite exceptionnelle, sans avion, revient dans la liste, marqué « Trajet exceptionnel » ; un appel « au cœur »
+    // va dans « À préparer » à toute distance ; tout autre choix lointain est l'un des « autres » de la commande des lointains.
+    const t = e.minutesMax ?? e.minutes;
+    const ramene = e.zone === 'loin' && x.bande === 'coeur' && !e.avion && !estEcheance(e) && t != null && t <= limite;
+    const auDela = e.zone === 'loin' && !ramene;
+    // Au-delà de la limite, un choix « au cœur » reste montré dans la section des lointains jusqu'à la tolérance (tri.ts).
+    const coeur = auDela ? (x.bande === 'coeur' && (estEcheance(e) || (!e.avion && t != null && t <= toleranceLointains(limite)))) || undefined : e.coeur;
+    res.push({ ...e, ...(ramene ? { zone: 'proche' as const, exceptionnel: true } : {}), voisin: !auDela && x.bande === 'cote' ? true : undefined, coeur, nonRetenu: undefined,
+      choix: { rang: x.rang, pourquoi: sansReference(x.pourquoi ?? ''), bande: x.bande } });
     pris.add(e.id);
   }
   for (const e of base) {
@@ -335,7 +345,8 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
     const pers = e.raisons.some(r => r.genre === 'personne');
     if (vus.has(e.id) && !choix.has(e.id) && !pers) {
       // Un lointain non retenu reste où il était (« Loin mais au cœur » ou la case des lointains) : il ne disparaît pas.
-      if (e.zone === 'loin') res.push(e);
+      // E4 : vu et non retenu par Opus, il n'est plus montré d'office (le drapeau « au cœur » d'A2 tombe).
+      if (e.zone === 'loin') res.push(e.coeur ? { ...e, coeur: undefined } : e);
       else res.push({ ...e, voisin: true, nonRetenu: true });
       continue;
     }
@@ -346,7 +357,7 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
     if (pris.has(x.id) || dansBase.has(x.id)) continue;
     const e = cl.perime ? undefined : parId.get(x.id) ?? construire?.(x.id);
     if (!e || e.motifs?.length || e.avis === 'pas_pour_moi') continue;
-    res.push(e.zone === 'loin' ? e : { ...e, voisin: true, nonRetenu: true });
+    res.push(e.zone === 'loin' ? (e.coeur ? { ...e, coeur: undefined } : e) : { ...e, voisin: true, nonRetenu: true });
     pris.add(x.id);
   }
   return res;

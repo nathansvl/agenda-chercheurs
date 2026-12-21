@@ -11,5 +11,6 @@
   "epure.ordre_interet": "le plus utile pour toi d'abord",
   "epure.trier_date": "Trier par date",
   "epure.trier_interet": "Trier par intérêt",
-  "epure.affichage": "Affichage"
+  "epure.affichage": "Affichage",
+  "epure.labo_intervenant": "avec un intervenant de ton laboratoire, {labo}"
 }
