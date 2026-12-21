@@ -78,7 +78,7 @@ const compte = Object.fromEntries((await commeUtilisateur(null, c => c.query(`se
     <h2>{t('sources.grands_titre')}</h2>
     <p>{t('sources.grands_intro')}</p>
     <ul class="simple-liste">
-      {AGENDAS.map(a => <li><a href={a.url} rel="noopener">{a.nom}</a>{t('sources.desc.' + a.source)} <span class="note">({t('sources.grands_n', { n: compte[a.source] ?? 0 })})</span></li>)}
+      {AGENDAS.map(a => <li><a href={a.url} rel="noopener">{a.nom}</a>{t('sources.desc.' + a.source)}{(compte[a.source] ?? 0) > 1 && <> <span class="note">({t('sources.grands_n', { n: compte[a.source] })})</span></>}</li>)}
     </ul>
   </section>
   <section id="pays" class="sources-pays">
