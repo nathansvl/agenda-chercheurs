@@ -61,24 +61,28 @@ if (!envoye) {
     const pasFini = (e: Ex) => { if (e.date_debut > j) return true; const d = minutes(e.heure_debut); const f = minutes(e.heure_fin) ?? (d == null ? null : d + 120); return f == null || f > hP * 60 + mP; };
     const r1 = r0.filter(pasFini);
     const r = langue === 'fr' ? r1 : [...r1.filter(dansLaLangue), ...r1.filter(e => !dansLaLangue(e))];
-    // Passe 3 à l'aveugle (P3-25) : les deux exemples (pollutions marines à La Rochelle, plateformes de chimie à Rennes)
-    // faisaient croire à un agenda de sciences dures. Un exemple par discipline des sciences humaines et sociales, dans
-    // l'ordre histoire, droit, sociologie, lu dans le titre, les disciplines et les étiquettes ; jamais un sujet de
-    // sciences de la nature. Faute de trois, on complète par l'ancien choix, sans sciences dures non plus.
+    // Passe 3 à l'aveugle (P3-25) : deux exemples de sciences dures (pollutions marines, plateformes de chimie) faisaient
+    // croire à un agenda de sciences dures ; on était alors passé à trois exemples de sciences humaines (histoire, droit,
+    // sociologie). Passe C2 (15/12/2026, lot E3) : la biologiste, l'informaticien et l'économiste en ont conclu l'inverse,
+    // « on sent tout de suite qu'il a été fait pour les sciences humaines ». Désormais un exemple par grande famille, pour
+    // que chaque chercheur s'y reconnaisse : sciences humaines et sociales, sciences du vivant et de la santé, sciences
+    // exactes et de l'ingénieur ; lu dans le titre, les disciplines et les étiquettes. Faute d'un exemple pour une famille,
+    // on complète par l'ancien choix (premier événement d'un autre type ou d'une autre ville).
     const sans = (s: string) => ` ${s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()} `;
-    const DUR = /\b(chimi|physique|biolog|ecolog|marin|pollution|climat|genom|molecul|cellul|spectro|materiau|nanotech|geolog|astro|mathemati|informatique|ingenier|agronom|ocean|chemistry|physics|biology|ecology)/;
     const DISC: [string, RegExp][] = [
-      ['histoire', /\b(histoire|historien|historique|history|historical|geschichte|storia|historia)/],
-      ['droit', /\b(droit|juridique|juriste|justice|law|legal|recht|diritto|derecho)/],
-      ['sociologie', /\b(sociolog|soziolog)/],
+      ['shs', /\b(histoire|historien|historique|history|historical|geschichte|storia|historia|droit|juridique|justice|law|legal|recht|diritto|derecho|sociolog|soziolog|philosoph|anthropolog|litterat|literatur)/],
+      ['vivant', /\b(biolog|biochim|cellul|cell |molecul|genom|genet|proteine|protein|neurosc|immunolog|microbio|virolog|ecologie|ecology|biodivers|medecin|medical|medicine|clinique|clinical|cancer|oncolog|epidemiolog|pharmac|sante publique|public health)/],
+      ['exactes', /\b(mathemati|algebr|geometr|topolog|probabilit|physique|physics|quanti|astrophys|cosmolog|informatique|computer|algorithm|logiciel|cryptograph|machine learning|apprentissage automatique|chimi|chemistry|ingenier|engineering|mecanique|materiaux|robotique)/],
     ];
-    const r2 = r.filter(e => !DUR.test(sans(`${e.titre} ${(e as any).disc ?? ''}`)));
     const choisis: typeof r = [];
-    for (const [, re] of DISC) {
-      const x = r2.find(e => !choisis.includes(e) && re.test(sans(`${e.titre} ${(e as any).disc ?? ''}`)) && !choisis.some(c => c.ville === e.ville && c.type === e.type));
+    // « Histoire de la médecine » est un exemple de sciences humaines, pas de sciences du vivant : les deux autres familles
+    // ne prennent pas un événement qui a aussi un repère de sciences humaines.
+    for (const [famille, re] of DISC) {
+      const x = r.find(e => { const tx = sans(`${e.titre} ${(e as any).disc ?? ''}`); return !choisis.includes(e) && re.test(tx) && (famille === 'shs' || !DISC[0][1].test(tx))
+        && !choisis.some(c => c.ville === e.ville && c.type === e.type); });
       if (x) choisis.push(x);
     }
-    for (const e of r2) { if (choisis.length >= 2) break; if (!choisis.includes(e) && !choisis.some(c => c.type === e.type && c.ville === e.ville)) choisis.push(e); }
+    for (const e of r) { if (choisis.length >= 3) break; if (!choisis.includes(e) && !choisis.some(c => c.type === e.type && c.ville === e.ville)) choisis.push(e); }
     exemples = choisis.slice(0, 3);
   } catch { /* la base ne répond pas : l'accueil reste utilisable sans exemple */ }
   // L'agenda en chiffres (03/12/2026, choix C2 de Nathan) : relus au plus toutes les 6 h, repli sur l'instantané, sinon rien.

@@ -99,6 +99,29 @@ def charger(origine: str, ua: str, jeton: str, timeout: int = 20) -> Robots:
         return Robots(None, jeton, tout_interdit=True)
 
 
+class Analyseur:
+    """Remplaçant de urllib.robotparser.RobotFileParser (mêmes méthodes parse, can_fetch, crawl_delay), selon la RFC 9309.
+    21/12/2026 (lot E3) : Poli, PoliRfc (ical_europe.py) et le robot des laboratoires lisaient robots.txt avec
+    urllib.robotparser, qui ignore le joker « * » : « Disallow: /export/* » (robots.txt recommandé par Indico) n'y interdisait
+    rien, et dix flux Indico (CERN, DESY, PSI...) étaient lus par /export/categ/0.ics alors que le site l'interdit.
+    Jeton : « aux-aguets-collecte » (User-Agent de poli.py) et « auxaguetsbot » (nom annoncé du robot) : un groupe qui nomme
+    l'un ou l'autre s'applique."""
+    JETON = 'aux-aguets-collecte auxaguetsbot'
+
+    def __init__(self, jeton: str = JETON):
+        self.jeton = jeton
+        self.r = Robots(None, jeton)
+
+    def parse(self, lignes):
+        self.r = Robots('\n'.join(lignes), self.jeton) if lignes else Robots(None, self.jeton)
+
+    def can_fetch(self, ua, url) -> bool:
+        return self.r.permis(url)
+
+    def crawl_delay(self, ua):
+        return self.r.delai
+
+
 if __name__ == '__main__':
     # Contrôles rapides (python collecte/robots_rfc.py)
     r = Robots('User-agent: *\nDisallow: /*/page/\nDisallow: /?\nCrawl-delay: 10\n', 'auxaguetsbot')
@@ -112,4 +135,10 @@ if __name__ == '__main__':
     assert r.delai == 20 and not r.permis('https://x.fr/wp-login.php')
     r = Robots('User-agent: *\nDisallow: /*.pdf$\n', 'auxaguetsbot')
     assert not r.permis('https://x.fr/a.pdf') and r.permis('https://x.fr/a.pdf?x=1')
+    a = Analyseur(); a.parse(['User-agent: *', 'Disallow: /export/*', 'Crawl-delay: 10'])
+    assert not a.can_fetch('x', 'https://indico.cern.ch/export/categ/0.ics?from=today') and a.can_fetch('x', 'https://indico.cern.ch/category/0/events.ics')
+    assert a.crawl_delay('x') == 10
+    a.parse(['User-agent: AuxAguetsBot', 'Disallow: /', '', 'User-agent: *', 'Allow: /'])
+    assert not a.can_fetch('x', 'https://x.fr/agenda')
+    a.parse([]); assert a.can_fetch('x', 'https://x.fr/agenda') and a.crawl_delay('x') is None
     print('robots_rfc : contrôles OK')

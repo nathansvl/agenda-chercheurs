@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ICI)
-from poli import Poli, UA   # noqa: E402
+from poli import Poli, UA, LecteurRobots   # noqa: E402
 import agendas_france as AF   # noqa: E402
 
 # Adresses à jour des unités dans le référentiel des structures de HAL (AuréHAL), par numéro RNSR : repli quand le site
@@ -185,7 +185,7 @@ class Robot(Poli):
 
     def _robots(self, site):
         if site not in self.robots:
-            rp = urllib.robotparser.RobotFileParser()
+            rp = LecteurRobots()   # RFC 9309 (21/12/2026), jokers compris
             for essai in (1, 2):   # une seconde tentative : un délai passager ne doit pas fermer un site pour un mois
                 try:
                     self._attendre(site)

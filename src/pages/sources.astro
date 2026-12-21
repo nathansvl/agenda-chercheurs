@@ -44,11 +44,17 @@ const carte = carteBrute.replace(/<svg [^>]*>/, '').replace('</svg>', '').replac
   return `<a href="?pays=${c}#pays" data-pays="${c}" aria-label="${nomDe(c).replace(/"/g, '')} : ${n}"${c === choisi ? ' aria-current="true"' : ''}><title>${nomDe(c)} : ${n}</title><path class="avec n${niveau}" d="${d}"/></a>`;
 });
 // Grands agendas lus chaque jour par un programme, sans IA (collecte/*.py) : nom, adresse et nombre d'événements à venir.
-const AGENDAS = [
-  { source: 'calenda', nom: 'Calenda', url: 'https://calenda.org' },
+// 21/12/2026 (lot E3, passe C2) : la biologiste et l'informaticien ne voyaient ici que des agendas de sciences humaines ; les
+// agendas de toutes disciplines passent devant (robot des laboratoires, plateformes Indico), chacun avec son compte réel.
+// « flux » : agenda lu par collecte/ical_europe.py sous une source commune, compté par son adresse (source_url).
+const AGENDAS: { source: string; nom: string; url: string; flux?: string }[] = [
+  { source: 'labos-rnsr', nom: 'Répertoire national des structures de recherche (RNSR)', url: 'https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-structures-recherche-publiques-actives/' },
   { source: 'sciencesconf', nom: 'Sciencesconf.org', url: 'https://www.sciencesconf.org' },
   { source: 'theses', nom: 'theses.fr', url: 'https://theses.fr' },
+  { source: 'indico-math', nom: 'Indico des mathématiciens (Mathrice)', url: 'https://indico.math.cnrs.fr', flux: 'https://indico.math.cnrs.fr/category/0/events.ics' },
+  { source: 'indico-in2p3', nom: 'Indico de l\'IN2P3 (CNRS)', url: 'https://indico.in2p3.fr', flux: 'https://indico.in2p3.fr/category/0/events.ics' },
   { source: 'echosciences', nom: 'Echosciences', url: 'https://www.echosciences.com' },
+  { source: 'calenda', nom: 'Calenda', url: 'https://calenda.org' },
   { source: 'hnet', nom: 'H-Net (H-Announce)', url: 'https://networks.h-net.org/h-announce' },
   { source: 'clacso', nom: 'CLACSO', url: 'https://www.clacso.org' },
 ];
@@ -60,7 +66,10 @@ const listesLues = (listesConf.listes as any[]).filter(x => x.abonne === true &&
 const parDiscipline = Object.entries(Object.groupBy(listesLues, (x: any) => x.disciplines?.[0] ? capitale(nomDiscipline(t, x.disciplines[0])) : ''))
   .map(([d, l]) => ({ d: d || t('sources.listes_pluri'), pluri: !d, l: (l as any[]).sort((a, b) => a.nom.localeCompare(b.nom, langue, { sensitivity: 'base' })) }))
   .sort((a, b) => Number(a.pluri) - Number(b.pluri) || a.d.localeCompare(b.d, langue));
-const compte = Object.fromEntries((await commeUtilisateur(null, c => c.query(`select source, count(*)::int n from evenements where not masque and source = any($1) and coalesce(date_limite, date_fin, date_debut) >= current_date group by source`, [AGENDAS.map(a => a.source)]))).rows.map((r: any) => [r.source, r.n]));
+const compte = Object.fromEntries((await commeUtilisateur(null, c => c.query(`select coalesce(f.source, e.source) source, count(*)::int n from evenements e
+  left join unnest($2::text[], $3::text[]) f(flux, source) on e.source_url = f.flux
+  where not e.masque and (e.source = any($1) or e.source_url = any($2)) and coalesce(e.date_limite, e.date_fin, e.date_debut) >= current_date group by 1`,
+  [AGENDAS.filter(a => !a.flux).map(a => a.source), AGENDAS.filter(a => a.flux).map(a => a.flux), AGENDAS.filter(a => a.flux).map(a => a.source)]))).rows.map((r: any) => [r.source, r.n]));
 ---
 <Page titre={t('sources.titre')}>
   <h1>{t('sources.titre')}</h1>

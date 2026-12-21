@@ -75,9 +75,9 @@ class PoliRfc(Poli):
     Un 429, un 5xx ou une panne réseau restent une interdiction pour ce passage."""
     def _robots(self, site):
         if site not in self.robots:
-            import urllib.request, urllib.error, urllib.robotparser
-            from poli import UA
-            rp = urllib.robotparser.RobotFileParser()
+            import urllib.request, urllib.error
+            from poli import UA, LecteurRobots
+            rp = LecteurRobots()   # RFC 9309 (21/12/2026) : « Disallow: /export/* » d'Indico enfin respecté
             try:
                 self._attendre(site)
                 with self.ouvreur.open(urllib.request.Request(site + '/robots.txt', headers={'User-Agent': UA}), timeout=30) as r:
@@ -362,6 +362,8 @@ def convertir(f, e, aujourdhui):
     if PRATIQUE.search(titre) or PRATIQUE.search(cats) or PRATIQUE.search(e.get('url') or ''): return None
     if set(e.get('cat') or []) & set(f.get('cat_ecartees') or []): return None   # catégories de la source écartées (sport, visites...)
     if f.get('nature', 'mixte') != 'recherche' and not RECHERCHE.search(titre + ' ' + cats): return None
+    # 21/12/2026 (lot E3) : « ecarter » vaut aussi pour les iCal (réunions internes des Indico, « Weekly meeting »).
+    if f.get('ecarter') and re.search(f['ecarter'], titre, re.I): return None
     debut, fin = e['debut'], e.get('fin')
     date = debut.strftime('%Y-%m-%d')
     date_fin = fin.strftime('%Y-%m-%d') if fin and fin.date() > debut.date() else None
@@ -385,6 +387,14 @@ def convertir(f, e, aujourdhui):
         lien = m.group(0) if m else f.get('site') or f['url']
     pays = f.get('pays', '??')
     ville = '' if en_ligne else (e.get('ville_lieu') or f.get('ville', ''))
+    # 21/12/2026 (lot E3) : « villes_lieu » : agenda national (Indico des mathématiciens français, Indico de l'IN2P3) dont
+    # chaque événement a lieu dans un laboratoire différent. La ville est lue dans le lieu (« Salle de séminaires IRMA »
+    # -> Strasbourg) par une liste [motif, ville(, pays)] ; sans motif reconnu, ville vide : l'événement reste « lieu à
+    # préciser » (ou situé plus tard par collecte/localiser.mjs si une ville est écrite), jamais placé au siège de la source.
+    if f.get('villes_lieu') and not en_ligne:
+        trouve = next((x for x in f['villes_lieu'] if re.search(x[0], lieu, re.I)), None)
+        ville = trouve[1] if trouve else f.get('ville', '')
+        if trouve and len(trouve) > 2: pays = trouve[2]
     if e.get('pays_lieu') and code_pays(e['pays_lieu']) != '??': pays = code_pays(e['pays_lieu'])
     uid = e.get('uid') or titre
     ident = e.get('ident') or 'icaleu-' + hashlib.sha1(f"{f.get('groupe') or f['url']}|{uid}|{date}".encode('utf-8')).hexdigest()[:14]

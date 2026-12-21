@@ -8,6 +8,8 @@
 import http.cookiejar, json, os, re, time, urllib.parse, urllib.request, urllib.robotparser, urllib.error
 
 UA = 'aux-aguets-collecte/1.0 (https://auxaguets.org)'
+# robots.txt lu selon la RFC 9309 (jokers « * » et « $ ») depuis le 21/12/2026 : voir robots_rfc.Analyseur.
+from robots_rfc import Analyseur as LecteurRobots   # noqa: E402
 
 
 class TropDeRequetes(Exception):
@@ -37,7 +39,7 @@ class Poli:
 
     def _robots(self, site):
         if site not in self.robots:
-            rp = urllib.robotparser.RobotFileParser()
+            rp = LecteurRobots()
             try:
                 self._attendre(site)
                 req = urllib.request.Request(site + '/robots.txt', headers={'User-Agent': UA})

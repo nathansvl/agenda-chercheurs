@@ -1922,5 +1922,556 @@
   "langue": "fr",
   "ajoute": "2026-12-21",
   "note": "21/12/2026 : le pôle Sud-Ouest (liste LD168) renvoie vers cet agenda national. robots.txt Drupal standard (/agenda permis) ; mentions légales : droits réservés, faits et lien seulement. Fiches en JSON-LD Event."
+ },
+ {
+  "nom": "Indico des mathématiciens français (Mathrice, CNRS), séminaires et conférences de tous les laboratoires",
+  "url": "https://indico.math.cnrs.fr/category/0/events.ics",
+  "ville": "",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Mathématiques"
+  ],
+  "ecarter": "r[ée]union|\\bmeeting\\b|meetings\\b|steering|coordination|commissioning|comit[ée]|\\bAG\\b|assembl[ée]e|suivi|\\bf2f\\b|weekly|regular|\\bbureau\\b|jury|\\bstage (coll[èe]ge|lyc[ée]e)|liste d.attente|\\bformations?\\b|inscriptions?\\b|candidature|financial support|research in paris|masterclass|capacit[ée] maximale|\\bvisits?\\b|\\bvisite|stagiaires|bootcamp|^QC\\b|bonnes pratiques de s[ée]curit|^\\s*(tba|tbc|tbd)\\s*$",
+  "villes_lieu": [
+   [
+    "IRMA",
+    "Strasbourg"
+   ],
+   [
+    "IHES|Motchane|Bois-Marie|Marilyn et James Simons",
+    "Bures-sur-Yvette"
+   ],
+   [
+    "\\bIHP\\b|Henri Poincar|Ladyjensk|Hermite|Darboux|Choquet-Bruhat|Mirzakhani|Grisvard|Cauchois|INRIA Paris|Jussieu",
+    "Paris"
+   ],
+   [
+    "UMPA|ENS (de )?Lyon",
+    "Lyon"
+   ],
+   [
+    "\\bICJ\\b|Fokko|Braconnier|Lyon 1|La Doua",
+    "Villeurbanne"
+   ],
+   [
+    "I2M|Saint-Charles|Luminy|CIRM",
+    "Marseille"
+   ],
+   [
+    "\\bIMT\\b(?! Atlantique)|1R[1-3]|Pellos|Johnson|Math[ée]matiques de Toulouse|Cavaill|Emile Picard|MIAT|Toulouse School|INSA Toulouse|LAAS|^ *Amphi Schwartz *$",
+    "Toulouse"
+   ],
+   [
+    "Tours|B[âa]t(iment|\\.)? E2|\\bE2 ?\\d{3,4}|E2\\d{3}",
+    "Tours"
+   ],
+   [
+    "Orl[ée]ans|Denis Poisson",
+    "Orléans"
+   ],
+   [
+    "Talence|Math[ée]matiques de Bordeaux|ISPED|Ch[âa]teau d.Eyran",
+    "Talence"
+   ],
+   [
+    "XLIM",
+    "Limoges"
+   ],
+   [
+    "LJAD",
+    "Nice"
+   ],
+   [
+    "Polytechnique|CMAP|CPHT",
+    "Palaiseau"
+   ],
+   [
+    "Orsay|Yoccoz",
+    "Orsay"
+   ],
+   [
+    "LAMFA|Picardie",
+    "Amiens"
+   ],
+   [
+    "Campus Manufacture",
+    "Saint-Étienne"
+   ],
+   [
+    "Croisic",
+    "Le Croisic"
+   ],
+   [
+    "Rennes|IRMAR",
+    "Rennes"
+   ],
+   [
+    "Lille|Painlev[ée]",
+    "Villeneuve-d'Ascq"
+   ],
+   [
+    "Grenoble|Institut Fourier|\\bLJK\\b",
+    "Saint-Martin-d'Hères"
+   ],
+   [
+    "Nancy|IECL",
+    "Nancy"
+   ],
+   [
+    "Montpellier|IMAG\\b",
+    "Montpellier"
+   ],
+   [
+    "Dijon|Bourgogne",
+    "Dijon"
+   ],
+   [
+    "Besan[çc]on",
+    "Besançon"
+   ],
+   [
+    "Clermont|Aubi[èe]re|C[ée]zeaux",
+    "Aubière"
+   ],
+   [
+    "Nantes",
+    "Nantes"
+   ],
+   [
+    "Poitiers",
+    "Poitiers"
+   ],
+   [
+    "Angers",
+    "Angers"
+   ],
+   [
+    "Rouen",
+    "Rouen"
+   ],
+   [
+    "Caen|LMNO",
+    "Caen"
+   ],
+   [
+    "Le Mans",
+    "Le Mans"
+   ],
+   [
+    "Brest",
+    "Brest"
+   ],
+   [
+    "Pau\\b",
+    "Pau"
+   ],
+   [
+    "Avignon",
+    "Avignon"
+   ],
+   [
+    "Reims",
+    "Reims"
+   ],
+   [
+    "Metz",
+    "Metz"
+   ],
+   [
+    "Lens\\b",
+    "Lens"
+   ],
+   [
+    "Valenciennes",
+    "Valenciennes"
+   ]
+  ],
+  "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
+  "note": "21/12/2026 (E3) : 515 événements à venir, séminaires de plus de 60 laboratoires de mathématiques (IRMA, IMT, ICJ, UMPA, IHP, IHES, I2M, IDP...). robots.txt (RFC 9309) : « Disallow: /export/* » et pages de catégorie interdites, /category/0/events.ics permis ; service public sans licence affichée : droits réservés, faits et lien seulement. Ville lue dans le lieu (villes_lieu), sinon lieu à préciser."
+ },
+ {
+  "nom": "Indico de l'IN2P3 (CNRS), physique nucléaire et des particules, tous les laboratoires",
+  "url": "https://indico.in2p3.fr/category/0/events.ics",
+  "ville": "",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Physique"
+  ],
+  "ecarter": "r[ée]union|\\bmeeting\\b|meetings\\b|steering|coordination|commissioning|comit[ée]|\\bAG\\b|assembl[ée]e|suivi|\\bf2f\\b|weekly|regular|\\bbureau\\b|jury|\\bstage (coll[èe]ge|lyc[ée]e)|liste d.attente|\\bformations?\\b|inscriptions?\\b|candidature|financial support|research in paris|masterclass|capacit[ée] maximale|\\bvisits?\\b|\\bvisite|stagiaires|bootcamp|^QC\\b|bonnes pratiques de s[ée]curit|^\\s*(tba|tbc|tbd)\\s*$",
+  "villes_lieu": [
+   [
+    "LAPP|LAPTh|Annecy|Palmier|Sommets|Vivargent",
+    "Annecy"
+   ],
+   [
+    "CPPM|En Vau|Luminy",
+    "Marseille"
+   ],
+   [
+    "Subatech|IMT[- ]Atlantique|Besse",
+    "Nantes"
+   ],
+   [
+    "CEA Paris-Saclay|\\bDAp\\b|Cassini|Lumen|Gif-sur-Yvette|DPhP",
+    "Gif-sur-Yvette"
+   ],
+   [
+    "LPNHE|Jussieu|Charpak|Pierre[- ]et[- ]Marie[- ]Curie|Sorbonne|IPGP|physique du globe|Campus Jourdan|\\bENS\\b|\\bAPC\\b|Paris\\b",
+    "Paris"
+   ],
+   [
+    "LPC ?Caen|LPCCAEN|Iltis|GANIL|Caen",
+    "Caen"
+   ],
+   [
+    "IP2I|Dirac/RdC|Lyon",
+    "Villeurbanne"
+   ],
+   [
+    "IPHC|Strasbourg|Hubert Curien",
+    "Strasbourg"
+   ],
+   [
+    "C[ée]zeaux|Aubi[èe]re|Clermont",
+    "Aubière"
+   ],
+   [
+    "\\bLSM\\b|Modane",
+    "Modane"
+   ],
+   [
+    "Montpellier|Dug[èe]s",
+    "Montpellier"
+   ],
+   [
+    "Houches",
+    "Les Houches"
+   ],
+   [
+    "Aussois",
+    "Aussois"
+   ],
+   [
+    "IJCLab|Institut Pascal|Orsay|Lehmann|Joliot",
+    "Orsay"
+   ],
+   [
+    "ESRF|EMBL|Minatec|Grenoble|LPSC",
+    "Grenoble"
+   ],
+   [
+    "Bordeaux|LP2I",
+    "Gradignan"
+   ],
+   [
+    "Bourgogne|Dijon",
+    "Dijon"
+   ],
+   [
+    "Karellis",
+    "Montricher-Albanne"
+   ],
+   [
+    "Ajaccio",
+    "Ajaccio"
+   ],
+   [
+    "Fontainebleau",
+    "Fontainebleau"
+   ],
+   [
+    "Toulouse|IRAP|L2IT",
+    "Toulouse"
+   ],
+   [
+    "CERN|Gen[eè]v",
+    "Genève",
+    "CH"
+   ],
+   [
+    "Nairobi",
+    "Nairobi",
+    "KE"
+   ],
+   [
+    "Crete|Crète",
+    "Kolymbari",
+    "GR"
+   ],
+   [
+    "Brussels|Bruxelles",
+    "Bruxelles",
+    "BE"
+   ],
+   [
+    "Slovak",
+    "Bratislava",
+    "SK"
+   ],
+   [
+    "\\bESS\\b|Spallation",
+    "Lund",
+    "SE"
+   ],
+   [
+    "Italy|Italie",
+    "",
+    "IT"
+   ]
+  ],
+  "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
+  "note": "21/12/2026 (E3) : 167 événements à venir, dont beaucoup de réunions d'expériences (écartées par « ecarter »). robots.txt (RFC 9309) : « Disallow: /export/* » et pages de catégorie interdites, /category/0/events.ics permis ; droits réservés, faits et lien seulement. Nature « recherche » : les exposés y sont titrés par leur seul sujet (« Toward a more precise evaluation of the Nuclear Equation of State »), que le filtre « mixte » écartait (IJCLab : 0 gardé sur 187)."
+ },
+ {
+  "nom": "IJCLab (Orsay, CNRS, Université Paris-Saclay), Indico",
+  "url": "https://indico.ijclab.in2p3.fr/category/0/events.ics",
+  "ville": "Orsay",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Physique"
+  ],
+  "ecarter": "r[ée]union|\\bmeeting\\b|meetings\\b|steering|coordination|commissioning|comit[ée]|\\bAG\\b|assembl[ée]e|suivi|\\bf2f\\b|weekly|regular|\\bbureau\\b|jury|\\bstage (coll[èe]ge|lyc[ée]e)|liste d.attente|\\bformations?\\b|inscriptions?\\b|candidature|financial support|research in paris|masterclass|capacit[ée] maximale|\\bvisits?\\b|\\bvisite|stagiaires|bootcamp|^QC\\b|bonnes pratiques de s[ée]curit|^\\s*(tba|tbc|tbd)\\s*$",
+  "villes_lieu": [
+   [
+    "LAPP|LAPTh|Annecy|Palmier|Sommets|Vivargent",
+    "Annecy"
+   ],
+   [
+    "CPPM|En Vau|Luminy",
+    "Marseille"
+   ],
+   [
+    "Subatech|IMT[- ]Atlantique|Besse",
+    "Nantes"
+   ],
+   [
+    "CEA Paris-Saclay|\\bDAp\\b|Cassini|Lumen|Gif-sur-Yvette|DPhP",
+    "Gif-sur-Yvette"
+   ],
+   [
+    "LPNHE|Jussieu|Charpak|Pierre[- ]et[- ]Marie[- ]Curie|Sorbonne|IPGP|physique du globe|Campus Jourdan|\\bENS\\b|\\bAPC\\b|Paris\\b",
+    "Paris"
+   ],
+   [
+    "LPC ?Caen|LPCCAEN|Iltis|GANIL|Caen",
+    "Caen"
+   ],
+   [
+    "IP2I|Dirac/RdC|Lyon",
+    "Villeurbanne"
+   ],
+   [
+    "IPHC|Strasbourg|Hubert Curien",
+    "Strasbourg"
+   ],
+   [
+    "C[ée]zeaux|Aubi[èe]re|Clermont",
+    "Aubière"
+   ],
+   [
+    "\\bLSM\\b|Modane",
+    "Modane"
+   ],
+   [
+    "Montpellier|Dug[èe]s",
+    "Montpellier"
+   ],
+   [
+    "Houches",
+    "Les Houches"
+   ],
+   [
+    "Aussois",
+    "Aussois"
+   ],
+   [
+    "IJCLab|Institut Pascal|Orsay|Lehmann|Joliot",
+    "Orsay"
+   ],
+   [
+    "ESRF|EMBL|Minatec|Grenoble|LPSC",
+    "Grenoble"
+   ],
+   [
+    "Bordeaux|LP2I",
+    "Gradignan"
+   ],
+   [
+    "Bourgogne|Dijon",
+    "Dijon"
+   ],
+   [
+    "Karellis",
+    "Montricher-Albanne"
+   ],
+   [
+    "Ajaccio",
+    "Ajaccio"
+   ],
+   [
+    "Fontainebleau",
+    "Fontainebleau"
+   ],
+   [
+    "Toulouse|IRAP|L2IT",
+    "Toulouse"
+   ],
+   [
+    "CERN|Gen[eè]v",
+    "Genève",
+    "CH"
+   ],
+   [
+    "Nairobi",
+    "Nairobi",
+    "KE"
+   ],
+   [
+    "Crete|Crète",
+    "Kolymbari",
+    "GR"
+   ],
+   [
+    "Brussels|Bruxelles",
+    "Bruxelles",
+    "BE"
+   ],
+   [
+    "Slovak",
+    "Bratislava",
+    "SK"
+   ],
+   [
+    "\\bESS\\b|Spallation",
+    "Lund",
+    "SE"
+   ],
+   [
+    "Italy|Italie",
+    "",
+    "IT"
+   ]
+  ],
+  "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
+  "note": "21/12/2026 (E3) : séminaires, conférences de la SFP, écoles ; réunions de projet écartées. robots.txt (RFC 9309) : « Disallow: /export/* » et pages de catégorie interdites, /category/0/events.ics permis ; droits réservés. Nature « recherche » : les exposés y sont titrés par leur seul sujet (« Toward a more precise evaluation of the Nuclear Equation of State »), que le filtre « mixte » écartait (IJCLab : 0 gardé sur 187)."
+ },
+ {
+  "nom": "ESRF, The European Synchrotron (Grenoble), Indico",
+  "url": "https://indico.esrf.fr/category/0/events.ics",
+  "ville": "Grenoble",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "en",
+  "disciplines": [
+   "Physique",
+   "Biologie structurale",
+   "Science des matériaux"
+  ],
+  "ecarter": "r[ée]union|\\bmeeting\\b|meetings\\b|steering|coordination|commissioning|comit[ée]|\\bAG\\b|assembl[ée]e|suivi|\\bf2f\\b|weekly|regular|\\bbureau\\b|jury|\\bstage (coll[èe]ge|lyc[ée]e)|liste d.attente|\\bformations?\\b|inscriptions?\\b|candidature|financial support|research in paris|masterclass|capacit[ée] maximale|exhibition|\\bWP\\d|\\bvisits?\\b|\\bvisite|stagiaires|bootcamp|^QC\\b|bonnes pratiques de s[ée]curit|^\\s*(tba|tbc|tbd)\\s*$",
+  "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
+  "note": "21/12/2026 (E3) : ateliers et écoles du synchrotron (cristallographie, biologie structurale, détecteurs). robots.txt (RFC 9309) : « Disallow: /export/* » et pages de catégorie interdites, /category/0/events.ics permis ; droits réservés. Nature « recherche » : les exposés y sont titrés par leur seul sujet (« Toward a more precise evaluation of the Nuclear Equation of State »), que le filtre « mixte » écartait (IJCLab : 0 gardé sur 187)."
+ },
+ {
+  "nom": "LIP6 (Sorbonne Université, CNRS), agenda du laboratoire d'informatique",
+  "url": "https://www.lip6.fr/actualite/lip6-O1272.ics",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Informatique"
+  ],
+  "lieu_complement": "LIP6, Sorbonne Université, 4 place Jussieu, 75005 Paris",
+  "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
+  "note": "21/12/2026 (E3) : flux iCal « S'abonner » de l'agenda (soutenances, colloquium, séminaires). Pas de robots.txt (page HTML servie) : rien d'interdit ; droits réservés, faits et lien seulement."
+ },
+ {
+  "nom": "Chaire Économie du Climat (Université Paris-Dauphine), séminaires et conférences",
+  "url": "https://www.chaireeconomieduclimat.org/wp-json/tribe/events/v1/events",
+  "ville": "Paris",
+  "pays": "FR",
+  "format": "tribe",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Économie",
+   "Économie de l'environnement"
+  ],
+  "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
+  "note": "21/12/2026 (E3, profil Z4 : marché du carbone) : API WordPress The Events Calendar trouvée par la découverte du robot des laboratoires ; robots.txt permis ; droits réservés."
+ },
+ {
+  "nom": "Université de Caen Normandie, agenda (conférences et colloques)",
+  "url": "https://www.unicaen.fr/wp-json/tribe/events/v1/events",
+  "ville": "Caen",
+  "pays": "FR",
+  "format": "tribe",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "cat_ecartees": [
+   "Vie de campus",
+   "Orientation",
+   "Portes ouvertes",
+   "Musique - Concert",
+   "Sport",
+   "Formation",
+   "Santé",
+   "Exposition",
+   "Projection - Cinéma",
+   "Spectacle",
+   "Théâtre",
+   "Danse"
+  ],
+  "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
+  "note": "21/12/2026 (E3, Caen) : agenda de l'université, surtout vie de campus : les catégories de vie étudiante, d'orientation, d'exposition et de spectacle sont écartées, restent conférences, colloques et nocturnes scientifiques (le filtre « mixte » ne reconnaissait pas « Conférence » accentué). robots.txt permis ; droits réservés."
+ },
+ {
+  "nom": "CRAHAM (Université de Caen Normandie, CNRS), histoire et archéologie médiévales, agenda",
+  "url": "https://craham.unicaen.fr/wp-json/tribe/events/v1/events",
+  "ville": "Caen",
+  "pays": "FR",
+  "format": "tribe",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Histoire",
+   "Archéologie"
+  ],
+  "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
+  "note": "21/12/2026 (E3, Caen) : le site RNSR (www.unicaen.fr/crahm) est mort, le robot des laboratoires le donnait injoignable ; 20 événements à venir. robots.txt permis ; droits réservés."
+ },
+ {
+  "nom": "CRISCO (Université de Caen Normandie), linguistique, agenda",
+  "url": "https://crisco.unicaen.fr/wp-json/tribe/events/v1/events",
+  "ville": "Caen",
+  "pays": "FR",
+  "format": "tribe",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Linguistique"
+  ],
+  "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
+  "note": "21/12/2026 (E3, Caen) : site RNSR ancien (www.crisco.unicaen.fr) injoignable pour le robot des laboratoires ; robots.txt permis ; droits réservés."
  }
 ]

@@ -88,28 +88,31 @@
   "nature": "mixte"
  },
  {
-  "url": "https://indico.desy.de/export/categ/0.ics?from=today",
+  "url": "https://indico.desy.de/category/0/events.ics",
   "nom": "DESY (Indico), séminaires et conférences",
   "ville": "Hambourg",
   "pays": "DE",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin."
  },
  {
-  "url": "https://indico.gsi.de/export/categ/0.ics?from=today",
+  "url": "https://indico.gsi.de/category/0/events.ics",
   "nom": "GSI Helmholtzzentrum (Indico)",
   "ville": "Darmstadt",
   "pays": "DE",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin."
  },
  {
-  "url": "https://indico.scc.kit.edu/export/categ/0.ics?from=today",
+  "url": "https://indico.kit.edu/category/0/events.ics",
   "nom": "Karlsruher Institut für Technologie, SCC (Indico)",
   "ville": "Karlsruhe",
   "pays": "DE",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin ; nouvelle adresse de l'Indico (redirection permanente)."
  },
  {
   "url": "https://khk.rwth-aachen.de/events/?ical=1",
@@ -120,20 +123,23 @@
   "nature": "recherche"
  },
  {
-  "url": "https://indico.psi.ch/export/categ/0.ics?from=today",
+  "url": "https://indico.psi.ch/category/0/events.ics",
   "nom": "Paul Scherrer Institut (Indico)",
   "ville": "Villigen",
   "pays": "CH",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin."
  },
  {
-  "url": "https://indico.cern.ch/export/categ/0.ics?from=today&limit=200",
+  "url": "https://indico.cern.ch/category/0/events.ics",
   "nom": "CERN (Indico), toutes catégories",
   "ville": "Genève",
   "pays": "CH",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin.",
+  "ecarter": "r[ée]union|\\bmeeting\\b|meetings\\b|steering|coordination|commissioning|comit[ée]|\\bAG\\b|assembl[ée]e|suivi|\\bf2f\\b|weekly|regular|\\bbureau\\b|jury|\\bstage (coll[èe]ge|lyc[ée]e)|liste d.attente|\\bformations?\\b|inscriptions?\\b|candidature|financial support|research in paris|masterclass|capacit[ée] maximale"
  },
  {
   "url": "https://www.ugent.be/@@event_listing_ical",
@@ -152,12 +158,13 @@
   "nature": "mixte"
  },
  {
-  "url": "https://indico.nikhef.nl/export/categ/0.ics?from=today",
+  "url": "https://indico.nikhef.nl/category/0/events.ics",
   "nom": "Nikhef (Indico)",
   "ville": "Amsterdam",
   "pays": "NL",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin."
  },
  {
   "url": "https://local.strw.leidenuniv.nl/events/calendar/calendar/Events.ics",
@@ -216,12 +223,13 @@
   "nature": "mixte"
  },
  {
-  "url": "https://indico.nbi.ku.dk/export/categ/0.ics?from=today",
+  "url": "https://indico.nbi.ku.dk/category/0/events.ics",
   "nom": "Niels Bohr Institute (Indico)",
   "ville": "Copenhague",
   "pays": "DK",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin."
  },
  {
   "url": "https://www.uio.no/forskning/arrangementer/gjesteforelesninger-seminarer/?vrtx=ical",
@@ -232,44 +240,49 @@
   "nature": "recherche"
  },
  {
-  "url": "https://indico.uu.se/export/categ/0.ics?from=today",
+  "url": "https://indico.uu.se/category/0/events.ics",
   "nom": "Uppsala universitet (Indico)",
   "ville": "Uppsala",
   "pays": "SE",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin."
  },
  {
-  "url": "https://indico.lucas.lu.se/export/categ/0.ics?from=today",
+  "url": "https://indico.fysik.lu.se/category/0/events.ics",
   "nom": "Lunds universitet, LUCAS (Indico)",
   "ville": "Lund",
   "pays": "SE",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin ; nouvelle adresse de l'Indico (redirection permanente)."
  },
  {
-  "url": "https://indico.ess.eu/export/categ/0.ics?from=today",
+  "url": "https://indico.ess.eu/category/0/events.ics",
   "nom": "European Spallation Source (Indico)",
   "ville": "Lund",
   "pays": "SE",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin."
  },
  {
-  "url": "https://indico.maxiv.lu.se/export/categ/0.ics?from=today",
+  "url": "https://indico.maxiv.lu.se/category/0/events.ics",
   "nom": "MAX IV Laboratory (Indico)",
   "ville": "Lund",
   "pays": "SE",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin."
  },
  {
-  "url": "https://eve.utu.fi/export/categ/0.ics?from=today",
+  "url": "https://eve.utu.fi/category/0/events.ics",
   "nom": "Turun yliopisto, Eve (Indico de l'université de Turku)",
   "ville": "Turku",
   "pays": "FI",
   "format": "ics",
-  "nature": "mixte"
+  "nature": "mixte",
+  "note": "21/12/2026 : /export/categ/0.ics remplacé par /category/0/events.ics, « Disallow: /export/* » du robots.txt (lu selon la RFC 9309) interdisant l'ancien chemin."
  },
  {
   "url": "https://agenda.infn.it/category/0/events.ics",
