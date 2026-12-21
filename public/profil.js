@@ -935,6 +935,29 @@
           if (conf && !conf.dataset.vu && location.hash === '#enregistre') { conf.dataset.vu = '1'; conf.scrollIntoView({ block: 'center' }); }
         }).catch(function (e) { clearTimeout(garde); if (champs.mots && !(e && e.name === 'AbortError' && ctrl && !ctrl.signal.aborted)) champs.mots.finAttente(); });
     }
+    // P6-12 (repris le 21/12/2026) : depuis D14, la phrase du trajet s'allonge au premier changement de durée (« … Autant
+    // qu'avec 2 h : … ») et passait de 1 à 3 lignes au téléphone : les durées du trajet exceptionnel, juste dessous,
+    // descendaient de 21 à 42 px sous le doigt. La phrase garde d'avance la hauteur de sa forme la plus longue, mesurée à la
+    // largeur réelle (rien n'est réservé quand tout tient sur une ligne, sur ordinateur).
+    function reserverTrajet() {
+      if (!compteurEl || !('trajetEffet' in compteurEl.dataset)) return;
+      var d = compteurEl.dataset, t = compteurEl.textContent;
+      compteurEl.style.minHeight = '';
+      var h0 = compteurEl.getBoundingClientRect().height, h = 0;
+      [d.zero, d.zeroAvec, d.n && fmt(d.n, { n: 9999 })].forEach(function (base) {
+        if (!base) return;
+        [d.plus, d.moins, d.pareil].forEach(function (s) {
+          if (!s) return;
+          compteurEl.textContent = base + ' ' + fmt(s, { n: 9999, avant: '30 min' });
+          h = Math.max(h, compteurEl.getBoundingClientRect().height);
+        });
+      });
+      compteurEl.textContent = t;
+      if (h > h0 + 1) compteurEl.style.minHeight = Math.ceil(h) + 'px';
+    }
+    reserverTrajet();
+    var tmR = null, largeurR = window.innerWidth;
+    window.addEventListener('resize', function () { if (window.innerWidth === largeurR) return; largeurR = window.innerWidth; clearTimeout(tmR); tmR = setTimeout(reserverTrajet, 200); });
     // D16 (tests C1) : le nombre du trajet est déjà dans la page (réglages) : pas de second calcul à l'ouverture, il ne
     // repart qu'au premier changement.
     var dejaCompte = compteurEl && compteurEl.dataset.initial != null && compteurEl.dataset.initial !== '' && !champs.mots && !champs.suivies;
