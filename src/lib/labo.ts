@@ -44,10 +44,24 @@ const touche = (mo: Motif[], texte: string, texteN: string, hote: string) => mo.
 // Lenteur de /agenda (07/12/2026) : le rapprocheur est refait à chaque page, et normalisait le texte des 9 600 événements à
 // chaque fois (190 ms par page). Les textes normalisés sont gardés par événement, d'une page à l'autre.
 const textesMemo = new WeakMap<object, { texte: string; texteN: string; hote: string; lieuTitre: string; lieuTitreN: string }>();
+// 21/12/2026 (lenteur du premier tri d'une instance : 0,45 s mesurées à normaliser ces textes pour les 9 500 événements) :
+// les textes normalisés sont calculés au build (agenda préparé, version 5) et repris par amorcerTextesLabo.
+/** Textes normalisés d'un événement pour le rapprochement des structures : [texteN, lieuTitreN, hote]. */
+export function textesLaboPourEtat(e: Evenement): [string, string, string] {
+  const x = textesDe(e);
+  return [x.texteN, x.lieuTitreN, x.hote];
+}
+export function amorcerTextesLabo(evs: Evenement[], r: [string, string, string][]) {
+  evs.forEach((e, i) => {
+    const [texteN, lieuTitreN, hote] = r[i];
+    textesMemo.set(e, { texte: texteDe(e), texteN, hote, lieuTitre: `${e.lieu} | ${e.titre}`, lieuTitreN });
+  });
+}
+const texteDe = (e: Evenement) => `${e.titre} | ${e.lieu} | ${e.intervenants} | ${(e.resume ?? '').slice(0, 600)}`;
 function textesDe(e: Evenement) {
   let x = textesMemo.get(e);
   if (!x) {
-    const texte = `${e.titre} | ${e.lieu} | ${e.intervenants} | ${(e.resume ?? '').slice(0, 600)}`;
+    const texte = texteDe(e);
     x = { texte, texteN: ' ' + normaliser(texte) + ' ', hote: hoteDe(e.lien ?? ''), lieuTitre: `${e.lieu} | ${e.titre}`, lieuTitreN: ' ' + normaliser(`${e.lieu} ${e.titre}`) + ' ' };
     textesMemo.set(e, x);
   }
@@ -56,7 +70,19 @@ function textesDe(e: Evenement) {
 export type Rapprocheur = (e: Evenement) => 'labo' | 'etab' | null;
 /** Fonction qui dit si un événement est organisé par (ou se tient dans) une structure de la personne : 'labo' pour son
  *  laboratoire (ou l'établissement qu'elle a choisi lui-même), 'etab' pour un établissement de tutelle de son laboratoire. */
+// 21/12/2026 (lenteur) : un tri en fabriquait trois ou quatre pour les mêmes structures (deux classements, le classement par
+// Opus), chacun repassant tous les événements à ses expressions ; la même liste de structures rend la même fonction, avec sa
+// mémoire par événement (les structures ne changent pas son résultat d'une page à l'autre).
+const rapprocheurs = new Map<string, Rapprocheur | null>();
 export function rapprocheur(labos: Labo[] | null | undefined): Rapprocheur | null {
+  const cle = JSON.stringify(labos ?? null);
+  if (rapprocheurs.has(cle)) return rapprocheurs.get(cle)!;
+  if (rapprocheurs.size > 500) rapprocheurs.clear();
+  const r = fabriquerRapprocheur(labos);
+  rapprocheurs.set(cle, r);
+  return r;
+}
+function fabriquerRapprocheur(labos: Labo[] | null | undefined): Rapprocheur | null {
   const l = (labos ?? []).filter(x => x && (x.libelle || x.nom));
   if (!l.length) return null;
   const directs: Motif[] = [], tutelles: Motif[] = [];

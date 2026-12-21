@@ -21,6 +21,7 @@ try {
   const [{ empreinteEtat }, tri, rech, inst, et] = await Promise.all([
     import('./empreinte-code.mjs'), import('../src/lib/tri'), import('../src/lib/recherche'), import('../src/lib/instantane'), import('../src/lib/etat-prepare')]);
   const prox = await import('../src/lib/proximite');
+  const labo = await import('../src/lib/labo');
   const i = inst.instantane('chercheurs');
   if (!i) { console.log('[etat] pas d\'instantané valable : rien de préparé (le site préparera à la volée)'); process.exit(0); }
   const code = empreinteEtat();
@@ -50,7 +51,7 @@ try {
     const b = et.encoderEtat({ version: et.VERSION_ETAT, code, node: Number(process.versions.node.split('.')[0]), genere_le: i.genere_le, instantane: empreinteInst, jours: js, ids, prep,
       jugements: p.jugements ?? null, traductions: p.traductions, index: v8.serialize(index), modele: i.modele, vecteurs_depuis: i.vecteurs_depuis, vecteurs: i.vecteurs,
       frequences: tri.frequencesRacines(p.prep), noms: tri._prefiltreNomsPourEtat(p.prep.map(x => x.e)),
-      sous_champs: p.prep.map(x => prox.sousChampsEvenement(x.e)) });
+      sous_champs: p.prep.map(x => prox.sousChampsEvenement(x.e)), textes_labo: p.prep.map(x => labo.textesLaboPourEtat(x.e)) });
     // Relu avant d'être écrit.
     const relu = et.decoderEtat(b);
     if (relu.prep.length !== ids.length) throw new Error('relecture incohérente');

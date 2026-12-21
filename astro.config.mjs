@@ -12,10 +12,26 @@ import { empreinteEtat } from './collecte/empreinte-code.mjs';
 // par un autre code.
 const INSTANTANES = fs.existsSync('instantane') ? fs.readdirSync('instantane').filter(f => /^(agenda(-[a-z0-9-]+)?\.bin\.gz|etat-\d{4}-\d{2}-\d{2}\.bin|etat\.json)$/.test(f)).map(f => `./instantane/${f}`) : [];
 
+// 21/12/2026 (lenteur du premier /agenda d'une instance neuve) : l'entrée de la fonction ne charge le middleware qu'à la
+// première requête ; or c'est lui qui lance la relecture de l'agenda préparé (src/lib/demarrage.ts). Cette extension ajoute à
+// l'entrée construite (entry.mjs) le chargement du middleware dès la naissance de l'instance, sur Vercel seulement. Si la
+// forme de l'entrée change (version d'Astro), elle ne touche à rien et le dit : le middleware se charge alors comme avant.
+/** @type {import('vite').Plugin} */
+const demarrageALaNaissance = {
+  name: 'aux-aguets-demarrage',
+  enforce: 'post',
+  renderChunk(code, chunk) {
+    if (chunk.fileName !== 'entry.mjs') return null;
+    const m = code.match(/import\("(\.\/virtual_astro_middleware[^"]*\.mjs)"\)/);
+    if (!m) { console.warn('[demarrage] entrée sans chargement du middleware reconnu : préparation à la première requête'); return null; }
+    return { code: code + `\n// Aux aguets (21/12/2026) : middleware chargé dès la naissance de l'instance (src/lib/demarrage.ts).\nif (process.env.VERCEL === "1") import("${m[1]}").catch(() => {});\n`, map: null };
+  },
+};
+
 export default defineConfig({
   output: 'server',
   adapter: vercel({ includeFiles: INSTANTANES }),
   security: { checkOrigin: true },
   devToolbar: { enabled: false },
-  vite: { define: { __EMPREINTE_ETAT__: JSON.stringify(empreinteEtat()) } },
+  vite: { define: { __EMPREINTE_ETAT__: JSON.stringify(empreinteEtat()) }, plugins: [demarrageALaNaissance] },
 });

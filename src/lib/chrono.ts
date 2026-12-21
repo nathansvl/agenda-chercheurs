@@ -10,7 +10,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export type Chrono = { t0: number; l: Record<string, number>; f: Record<string, number>; cumul: Record<string, number> };
 const als = new AsyncLocalStorage<Chrono>();
 const PRINCIPAUX = new Set(['debut', 'tri', 'recherche', 'calendrier', 'fin', 'ses', 'up', 'neuve', 'bd_n', 'bd_ms', 'bd_cx',
-  'donnees', 'sujets', 'a2', 'cl', 'raisons', 'noms']);
+  'donnees', 'sujets', 'a2', 'cl', 'raisons', 'noms', 'bt']);
 
 export const nouveauChrono = (t0: number): Chrono => ({ t0, l: {}, f: {}, cumul: {} });
 export const sousChrono = <T>(c: Chrono, fn: () => T): T => als.run(c, fn);

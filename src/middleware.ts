@@ -2,6 +2,10 @@ import { defineMiddleware } from 'astro:middleware';
 import { auth } from './lib/auth';
 import { etatInstance } from './lib/chaud';
 import { nouveauChrono, sousChrono, poser, horsChrono } from './lib/chrono';
+import { demarrer } from './lib/demarrage';
+
+// 21/12/2026 : l'agenda préparé au build est relu dès la naissance de l'instance (src/lib/demarrage.ts).
+demarrer();
 import { prechargerEtat } from './lib/etat-prepare';
 import { langueDepuis, traduire, type Langue } from './i18n';
 import { estPassagere, pool } from './lib/db';
@@ -41,6 +45,10 @@ export const onRequest = defineMiddleware((ctx, next) => {
 const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   // 21/12/2026 : instance neuve ou non à l'arrivée de la requête, et âge du processus (repères de /agenda, chrono.ts).
   const tArrivee = performance.now(), neuve = !etatInstance.agendaPret;
+  // 21/12/2026 : instance neuve, la coque de l'agenda est demandée dès l'arrivée (avant la session), pour qu'elle soit là
+  // quand la page la réclame (0,3 s d'attente mesurées en production quand elle n'était demandée qu'après).
+  if (neuve && ctx.url.pathname === '/agenda' && ctx.request.method === 'GET' && /session_token/.test(ctx.request.headers.get('cookie') ?? '')
+    && ctx.request.headers.get('sec-fetch-dest') === 'document') void coqueAgenda(ctx.url.origin, langueDepuis(ctx.request, ctx.cookies.get('langue')?.value));
   // 14/12/2026 (relecture de l'état d'une instance neuve) : l'agenda préparé au build est lu et décompressé en tâche de fond
   // dès maintenant, pendant la session et la lecture du profil ; le tri n'aura plus qu'à le désérialiser.
   if (!etatInstance.agendaPret && ctx.locals.espace === 'chercheurs'
@@ -151,7 +159,9 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   // base remplissent ; ses repères deviennent valeur.i.l du journal. ses : lecture de la session (avant t0) ; avant : arrivée
   // jusqu'à t0 ; up : âge du processus en s ; neuve : agenda pas encore chargé sur cette instance à l'arrivée.
   const chrono = chemin === '/agenda' ? nouveauChrono(t0) : null;
-  if (chrono) poser(chrono, { ses: Math.round(t0 - tSession), avant: Math.round(t0 - tArrivee), up: Math.round(process.uptime()), neuve: neuve ? 1 : 0 });
+  // bt : âge de l'instance (ms) quand la préparation de naissance a fini, -1 si elle tournait encore à l'arrivée, absent sinon.
+  const dem = etatInstance.demarrage;
+  if (chrono) poser(chrono, { ses: Math.round(t0 - tSession), avant: Math.round(t0 - tArrivee), up: Math.round(process.uptime()), neuve: neuve ? 1 : 0, ...(dem ? { bt: dem.fini ?? -1 } : {}) });
   (ctx.locals as any).chrono = chrono;
   const pPage: Promise<Response> = simulee === 'page' ? panne() as never : chrono ? sousChrono(chrono, () => next()) : next();
   if (froid) {

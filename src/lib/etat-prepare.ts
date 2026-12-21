@@ -26,7 +26,7 @@ import crypto from 'node:crypto';
 import type { Champs, Evenement, Jugements } from './tri';
 import { cheminInstantane, instantaneEncoreValable } from './instantane';
 
-export const VERSION_ETAT = 4;
+export const VERSION_ETAT = 5;
 const ZSTD = Buffer.from('AGZ1'), GZIP = Buffer.from('AGE1');
 
 export type EtatPrepare = {
@@ -57,6 +57,9 @@ export type EtatPrepare = {
   noms: unknown;
   /** Sous-champs de chaque événement (sousChampsEvenement de proximite.ts), dans l'ordre de prep. */
   sous_champs: number[][];
+  /** Version 5 (21/12/2026, lenteur du premier tri) : textes normalisés pour le rapprochement des structures (labo.ts,
+   *  textesLaboPourEtat), dans l'ordre de prep. */
+  textes_labo: [string, string, string][];
 };
 
 export const DOSSIER_ETAT = 'instantane';
@@ -87,7 +90,7 @@ function lireBrut(brut: Buffer): EtatPrepare {
   if (node !== ici) throw new Error(`écrit par Node ${node}, lu par Node ${ici}`);
   const e = v8.deserialize(brut.subarray(1)) as EtatPrepare;
   if (!e || e.version !== VERSION_ETAT) throw new Error(`version ${e?.version} (attendue ${VERSION_ETAT})`);
-  if (!Array.isArray(e.prep) || !Array.isArray(e.ids) || e.prep.length !== e.ids.length || !Array.isArray(e.jours) || !(e.vecteurs instanceof Map) || !(e.frequences instanceof Map) || !e.noms) throw new Error('état mal formé');
+  if (!Array.isArray(e.prep) || !Array.isArray(e.ids) || e.prep.length !== e.ids.length || !Array.isArray(e.jours) || !(e.vecteurs instanceof Map) || !(e.frequences instanceof Map) || !e.noms || !Array.isArray(e.textes_labo) || e.textes_labo.length !== e.prep.length) throw new Error('état mal formé');
   return e;
 }
 export const empreinteFichier = (b: Buffer) => crypto.createHash('sha1').update(b).digest('hex');

@@ -15,7 +15,7 @@ import { etatPrepare, attendreEtat, indexFournis, type EtatPrepare } from './eta
 import { espaceCourant } from './espace';
 import { marquer } from './chrono';
 import { proximiteEntre, sousChampsProfil, sousChampsEvenement, amorcerSousChamps, PALIERS } from './proximite';
-import { rapprocheur } from './labo';
+import { rapprocheur, amorcerTextesLabo } from './labo';
 
 /** ou 'juge' : jugement de pertinence mis en commun (036) ; juge et juge_en portent sa raison courte, voisin le dit « voisin ». */
 export type Raison = { genre: 'mot' | 'personne' | 'pont' | 'labo'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge' | 'etiquettes'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
@@ -1139,7 +1139,7 @@ type CacheEv = { le: number; jour: string; source: string | null; prep: Donnees[
 // 049 (espaces, 08/12/2026) : les événements gardés en mémoire, leur repère de relecture et le rechargement en cours sont
 // tenus par espace (src/lib/espace.ts) : une page du Var ne relit ni ne remplace jamais ceux des chercheurs, et inversement.
 type EtatEspace = { cacheEv: CacheEv | null; modifDepuis: string | null; rechargement: Promise<unknown> | null;
-  cacheIntervenants: { le: number; lignes: { id: string; mots: string[]; fin: string }[] } | null };
+  cacheIntervenants: { le: number; lignes: { id: string; mots: string[]; fin: string }[]; index?: IndexMots } | null };
 const etats = new Map<string, EtatEspace>();
 function E(): EtatEspace {
   const e = espaceCourant();
@@ -1391,7 +1391,32 @@ async function reprendreEtat(c: pg.PoolClient, et: EtatPrepare, jour: string) {
   freqCache = et.frequences ? { prep, f: et.frequences } : null;
   poserPrefiltreNoms(prep.map(x => x.e), et.noms as PrefiltreNoms | undefined);
   if (Array.isArray(et.sous_champs) && et.sous_champs.length === prep.length) amorcerSousChamps(prep.map(x => x.e), et.sous_champs);
+  // 21/12/2026 : textes des structures (labo.ts), normalisés au build.
+  if (Array.isArray(et.textes_labo) && et.textes_labo.length === prep.length) amorcerTextesLabo(prep.map(x => x.e), et.textes_labo);
   etatInstance.agendaPret = true;
+}
+/** Préparation à la naissance de l'instance (21/12/2026, lenteur du premier /agenda ; src/lib/demarrage.ts) : l'agenda préparé
+ *  au build est relu et repris dès le chargement du code, sans attendre le premier visiteur et sans jamais toucher la base
+ *  (un client qui refuse toute requête : si la reprise en demandait une, rien n'est gardé et la page la refera comme avant).
+ *  Une page arrivée pendant ce temps attend cette préparation au lieu d'en lancer une seconde (chargerDonnees). */
+let demarrage: Promise<void> | null = null;
+/** Les événements préparés de cette instance (sans données personnelles), ou null. */
+export const donneesPreparees = (): Donnees | null => { const c = E().cacheEv; return c ? { prep: c.prep, jugements: c.jugements } as Donnees : null; };
+export function preparerAuDemarrage(): Promise<void> {
+  if (demarrage) return demarrage;
+  const sansBase = { query: async () => { throw new Error('aucune lecture de la base au démarrage'); } } as unknown as pg.PoolClient;
+  demarrage = (async () => {
+    const s_ = E();
+    if (s_.cacheEv || espaceCourant() !== 'chercheurs') return;
+    const jour = aujourdhui();
+    await attendreEtat(jour);
+    if (s_.cacheEv) return;
+    const et = etatPrepare(jour, champsDe);
+    if (!et) return;
+    try { await reprendreEtat(sansBase, et, jour); }
+    catch (e) { s_.cacheEv = null; etatInstance.agendaPret = false; console.warn('[demarrage] reprise de l\'état laissée à la première page :', (e as Error).message); }
+  })().finally(() => { demarrage = null; });
+  return demarrage;
 }
 /** Pour collecte/etat-prepare.ts (build) : prépare l'agenda d'un jour exactement comme une instance neuve, à partir de
  *  l'instantané, sans base (c ne doit pas servir) et sans reprendre un état déjà préparé. */
@@ -1406,6 +1431,16 @@ export async function _preparerPourEtat(c: pg.PoolClient, jour: string) {
 export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donnees> {
   const s_ = E();
   const maintenant = Date.now();
+  // 21/12/2026 (lenteur, premier /agenda d'une instance : 0,2 s mesurées en production) : la table des trains d'une commune
+  // pas encore vue part tout de suite sur une seconde connexion, pendant la relecture de l'état préparé (calcul pur), au lieu
+  // d'attendre après elle. Même requête, même résultat ; en cas d'échec, elle est refaite comme avant sur la connexion de la page.
+  const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
+  const cleTrain = depart ? `${Math.round(depart.lat * 100) / 100},${Math.round(depart.lon * 100) / 100}` : '';
+  const dejaTrain = depart ? cacheTrains.get(cleTrain) : undefined;
+  const pTrains = depart && p.transport !== 'voiture' && !(dejaTrain && maintenant - dejaTrain.le < 24 * 3600_000)
+    ? import('./db').then(({ commeUtilisateur }) => commeUtilisateur(null, c2 => tempsTrainDepuis(c2, depart))).then(f => ({ f }), () => null)
+    : null;
+  if (demarrage) await demarrage.catch(() => {});
   if (!s_.cacheEv || s_.cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
   else if (maintenant - s_.cacheEv.le > 600_000 && s_.cacheEv.source
     && (s_.cacheEv.etat ? instantaneEncoreValable(s_.cacheEv.source) : instantane()?.genere_le === s_.cacheEv.source)) {
@@ -1421,17 +1456,17 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
   marquer('evts');
   const avis = new Map((await c.query('select evenement_id, valeur from avis where user_id = $1', [p.user_id])).rows.map(r => [r.evenement_id as string, r.valeur as string]));
   const ponts = (await c.query(`select p.mot_source, p.discipline, p.equivalent from ponts_gardes g join ponts p on p.id = g.pont_id where g.user_id = $1 and g.garde`, [p.user_id])).rows as Pont[];
-  const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   let trains: Donnees['trains'] = null;
   if (depart && p.transport !== 'voiture') {
     // Passe 3 (P3-04) : clé arrondie au centième de degré (1 km environ), comme les compteurs de l'accueil (/api/compter),
     // pour qu'une même commune ne relise jamais la table deux fois ; gardée 24 h (la table change une fois par mois).
-    const cle = `${Math.round(depart.lat * 100) / 100},${Math.round(depart.lon * 100) / 100}`;
+    const cle = cleTrain;
     const x = cacheTrains.get(cle);
     if (x && maintenant - x.le < 24 * 3600_000) trains = x.f;
     else {
       marquer('trains0');
-      trains = await tempsTrainDepuis(c, depart);
+      const t = pTrains ? await pTrains : null;
+      trains = t ? t.f : await tempsTrainDepuis(c, depart);
       marquer('trains');
       if (cacheTrains.size > 200) cacheTrains.clear();
       cacheTrains.set(cle, { le: maintenant, f: trains });
@@ -2131,7 +2166,10 @@ export function classer(d: Donnees, p: Profil, sujets0: Sujet[], opts: OptionsA2
 type IndiceA2 = { v: number; ou: NonNullable<Raison['ou']>; terme: string; proche?: boolean; jg?: Jugement };
 export type DetailA2 = { note: number; prox: number; sujets: { mot: string; v: number; ou: string; terme: string; juge?: string }[] };
 /** detailA2 : détail de chaque note (mesures et réglage) ; plancher : note minimale gardée (présélection d'Opus, plus large). */
-export type OptionsA2 = Options & { detailA2?: Map<string, DetailA2>; plancher?: number };
+export type OptionsA2 = Options & { detailA2?: Map<string, DetailA2>; plancher?: number; memoA2?: MemoA2 };
+/** Mémoire partagée par les deux classerA2 d'un même tri (trierAvec) : mêmes données, même profil, mêmes sujets et options,
+ *  seul le plancher change. */
+export type MemoA2 = { ev: Map<object, unknown>; nombres?: Map<string, number>; general?: Map<string, boolean> };
 export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: OptionsA2 = {}, generalConnu?: Map<string, boolean>, nombresConnus?: Map<string, number>): Trie[] {
   const sujetsTous = sujets0.map(s => avecTraductions(d, s));
   const vecDe = new Map(sujetsTous.map((s, i) => [s, sujets0[i].vec]));
@@ -2140,8 +2178,9 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
   const eviter = p.eviter.map(normaliser);
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   const ajd = aujourdhui();
-  const nombres = nombresConnus ?? new Map(sujetsTous.map(s => [s.mot, nombreDe(d, s)]));
-  const general = generalConnu ?? new Map(sujetsTous.map(s => [s.mot, (nombres.get(s.mot) ?? 0) > seuilGeneral(d)]));
+  const nombres = nombresConnus ?? opts.memoA2?.nombres ?? new Map(sujetsTous.map(s => [s.mot, nombreDe(d, s)]));
+  const general = generalConnu ?? (nombresConnus ? undefined : opts.memoA2?.general) ?? new Map(sujetsTous.map(s => [s.mot, (nombres.get(s.mot) ?? 0) > seuilGeneral(d)]));
+  if (opts.memoA2 && !nombresConnus && !generalConnu) { opts.memoA2.nombres = nombres; opts.memoA2.general = general; }
   const lues = new Set(['fr', 'en', p.langue]);
   const siens = new Map<string, Sujet>(); for (const s of sujets) for (const k of s.affichage.keys()) if (!siens.has(k)) siens.set(k, s);
   const famillesPerso = new Set(sujets.flatMap(s => s.familles ?? []));
@@ -2232,14 +2271,18 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
   };
 
   const resultat: Trie[] = [], candidatsRelais: Trie[] = [], parDomaine: Trie[] = [];
-  for (const x of d.prep) {
+  // 21/12/2026 (lenteur, premier tri) : la partie qui ne dépend pas du plancher (motifs, personnes suivies, proximité de
+  // discipline, force de chaque sujet, familles, domaines) est gardée par événement dans opts.memoA2 : trierAvec appelle
+  // classerA2 deux fois sur les mêmes données (plancher normal, puis 0,1 pour le classement par Opus), et le second appel la
+  // recalculait en entier (0,3 à 0,6 s mesurés en production). Mêmes valeurs : rien ici ne lit le plancher ni parPontVu.
+  type PreA2 = { motifs: Motif[]; suiviesIci: string[]; prox: number; forces: { k: number; i: IndiceA2 }[]; raisonsDom: Raison[]; appuiDomaine: number; domaineFranc: boolean };
+  const preA2 = (x: Donnees['prep'][number]): PreA2 | null => {
     const { e, champs } = x;
     const motifs: Motif[] = [];
     if (!p.types.includes(e.type)) motifs.push('type');
     if (horsFormat(e, format)) motifs.push('format');
     if (opts.gratuit && e.gratuit === false) motifs.push('gratuit');
-    const valeurAvis = d.avis.get(e.id) ?? null;
-    if (valeurAvis === 'pas_pour_moi' && !opts.avecEcartes) motifs.push('ecarte');
+    if ((d.avis.get(e.id) ?? null) === 'pas_pour_moi' && !opts.avecEcartes) motifs.push('ecarte');
     // P8-04 (passe 8) : une carte disait « Agnès van Zanten, que tu suis » (nommée dans le résumé) et sa pastille restait à
     // 0 : une personne suivie nommée dans le titre ou le résumé compte comme dans les intervenants, partout pareil.
     const suiviesIci = p.suivies.filter(nm => personneDans(e, nm, true));
@@ -2247,14 +2290,13 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     // retirée par un type décoché, le format ou « sans les payants » (seul « Masquer » la retire). Hors du trajet, elle va
     // dans « Loin mais au cœur » ou les lointains, comme avant.
     if (suiviesIci.length) for (const m of ['type', 'format', 'gratuit'] as Motif[]) { const k = motifs.indexOf(m); if (k >= 0) motifs.splice(k, 1); }
-    if (motifs.length && !opts.relache) continue;
+    if (motifs.length && !opts.relache) return null;
     const tout = `${champs.titre} ${champs.resume} ${champs.mots_cles}`;
-    if (!suiviesIci.length && eviter.some(m => dans(tout, m))) continue;
-    if (p.evitees.some(nm => personneDans(e, nm, true))) continue;
+    if (!suiviesIci.length && eviter.some(m => dans(tout, m))) return null;
+    if (p.evitees.some(nm => personneDans(e, nm, true))) return null;
 
     const prox = scProfil.length ? proximiteEntre(scProfil, sousChampsEvenement(e)) : 1;
-    const raisons: Raison[] = [];
-    for (const nm of suiviesIci) raisons.push({ genre: 'personne', libelle: nm });
+    const raisonsDom: Raison[] = [];
     const forces: { s: Sujet; i: IndiceA2 }[] = [];
     for (const s of sujets) { const i = forceSujet(s, x, prox); if (i && i.v >= 0.12) forces.push({ s, i }); }
     // Famille d'un sujet (études animales, histoire rurale) : une fois par famille, au nom du sujet le plus propre à la
@@ -2285,8 +2327,21 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
       // Domaine trouvé franchement (seul cas où il peut faire entrer un événement à lui seul) : en entier dans le titre ou
       // dans un mot-clé de source confirmé, dans les étiquettes, ou jugé pertinent.
       if (jg ? jg.v === 'P' : m ? !m.partiel && (m.ou === 'titre' || (m.ou === 'mots_cles' && confirme(s, champs))) : !!et) domaineFranc = true;
-      if (v > 0) { appuiDomaine = Math.max(appuiDomaine, v); raisons.push({ genre: 'mot', libelle: s.mot, terme: m?.terme ?? (et ? s.affichage.get(et.n) ?? et.n : ''), ou: jg ? 'juge' : m ? m.ou : 'etiquettes', domaine: true, ...(jg ? { juge: jg.r, juge_en: jg.re } : {}) }); }
+      if (v > 0) { appuiDomaine = Math.max(appuiDomaine, v); raisonsDom.push({ genre: 'mot', libelle: s.mot, terme: m?.terme ?? (et ? s.affichage.get(et.n) ?? et.n : ''), ou: jg ? 'juge' : m ? m.ou : 'etiquettes', domaine: true, ...(jg ? { juge: jg.r, juge_en: jg.re } : {}) }); }
     }
+    return { motifs, suiviesIci, prox, forces: forces.map(f => ({ k: sujets.indexOf(f.s), i: f.i })), raisonsDom, appuiDomaine, domaineFranc };
+  };
+  for (const x of d.prep) {
+    const { e, champs } = x;
+    const memo = opts.memoA2?.ev as Map<object, PreA2 | null> | undefined;
+    let pre = memo?.get(x);
+    if (pre === undefined) { pre = preA2(x); memo?.set(x, pre); }
+    if (!pre) continue;
+    const motifs = [...pre.motifs];
+    const valeurAvis = d.avis.get(e.id) ?? null;
+    const { suiviesIci, prox, appuiDomaine, domaineFranc } = pre;
+    const raisons: Raison[] = [...suiviesIci.map(nm => ({ genre: 'personne' as const, libelle: nm })), ...pre.raisonsDom.map(r => ({ ...r }))];
+    const forces = pre.forces.map(f => ({ s: sujets[f.k], i: f.i }));
     // La proximité tirée des étiquettes est bruitée pour un événement seul (fiable en agrégé : ETAT-DE-L-ART.md) ; un sujet
     // que le jugement IA, qui connaît les disciplines déclarées, dit pertinent ne descend pas sous le palier « connexe ».
     const proxDe = (f: { i: IndiceA2 }) => f.i.jg?.v === 'P' ? Math.max(prox, PALIERS.connexe) : prox;
@@ -2485,7 +2540,8 @@ export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?:
 /** Le tri de la page (A2 puis classement par Opus) sur des sujets donnés : ceux de la base (trier) ou ceux en cours de saisie
  *  (compteurs de l'accueil et des réglages, D8). */
 export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts: Options, donnees: Donnees, info?: { classement?: EtatClassement }) {
-  const classes = classer(donnees, p, tous, opts);
+  const memoA2: MemoA2 = { ev: new Map() };
+  const classes = classer(donnees, p, tous, { ...opts, memoA2 });
   marquer('a2');
   // Classement par Opus (037) posé sur A2. CLASSEMENT=off sur Vercel l'ignore.
   // P7-01 (passe 7, 02/12/2026) : un classement fait sur un profil modifié depuis n'est plus jeté (la page revenait au tri
@@ -2502,7 +2558,7 @@ export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const filtre = (e: any) => !p.types.includes(e.type) || horsFormat(e, format) || (opts.gratuit && e.gratuit === false)
     || (!opts.avecEcartes && donnees.avis.get(e.id) === 'pas_pour_moi');
-  const res = appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; });
+  const res = appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1, memoA2 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; });
   // P9-04 (passe 9, P4) : « événement rattaché à ton établissement » sur un colloque de l'ENS de Lyon, alors que son
   // laboratoire est à l'UCA. Une ligne du classement qui parle de son laboratoire ou de son établissement n'est gardée que si
   // l'événement est vraiment rattaché à l'une de ses structures ; sinon ce membre de phrase est retiré.
@@ -2691,6 +2747,44 @@ export function voisins(d: Donnees, p: Profil, s: Sujet, deja: string[], domaine
 // R40 (30/11/2026) : les intervenants de tous les événements (passés compris) étaient relus en base à chaque frappe
 // du compteur. Données publiques, gardées 10 minutes par instance comme dans api/noms.ts, déjà normalisées et découpées.
 // cacheIntervenants : dans E(), un par espace (049).
+// 21/12/2026 (lenteur de /agenda, profil à 13 personnes suivies sans intervention dans la liste : 1,2 à 1,7 s par page,
+// mesuré entre les repères « colonne » et « noms ») : chaque nom relisait tous les mots de toutes les lignes (intervenants de
+// tous les événements, puis titre et résumé des 9 500 événements à venir) avec une distance d'édition par mot. Un index
+// mot -> lignes, fait une fois par liste, ne fait plus lire en entier que les lignes qui contiennent le nom de famille ou un
+// mot proche (procheFamille). Réponse identique : sans un tel mot, nomDansMots répond déjà non ; une distance d'édition
+// d'au plus 2 laisse au plus 2 lettres d'écart de longueur ; les lignes candidates gardent leur ordre d'origine.
+type IndexMots = { parLongueur: Map<number, string[]>; lignes: Map<string, number[]> };
+function indexMotsDe(listes: string[][]): IndexMots {
+  const lignes = new Map<string, number[]>();
+  for (let i = 0; i < listes.length; i++) for (const w of listes[i]) {
+    const l = lignes.get(w);
+    if (!l) lignes.set(w, [i]); else if (l[l.length - 1] !== i) l.push(i);
+  }
+  const parLongueur = new Map<number, string[]>();
+  for (const w of lignes.keys()) { const x = parLongueur.get(w.length); if (x) x.push(w); else parLongueur.set(w.length, [w]); }
+  return { parLongueur, lignes };
+}
+function lignesCandidates(ix: IndexMots, nom: string): number[] {
+  const cherche = chercheDe(nom);
+  if (cherche.length < 2) return [];
+  const famille = cherche[cherche.length - 1];
+  // Comme candidatsNoms : égalité stricte jusqu'à 6 lettres, une faute jusqu'à 8, deux au-delà ; un mot qui a plus de 2k
+  // lettres de différence (comptées sans ordre) est écarté sans calculer la distance.
+  const k = famille.length > 8 ? 2 : famille.length > 6 ? 1 : 0;
+  if (k === 0) return [...(ix.lignes.get(famille) ?? [])];
+  const compte = new Map<number, number>();
+  for (let i = 0; i < famille.length; i++) { const ch = famille.charCodeAt(i); compte.set(ch, (compte.get(ch) ?? 0) + 1); }
+  const ecart = (w: string) => {
+    const reste = new Map(compte); let n = 0;
+    for (let i = 0; i < w.length; i++) { const ch = w.charCodeAt(i), r = reste.get(ch) ?? 0; if (r > 0) reste.set(ch, r - 1); else n++; }
+    return n + (famille.length - (w.length - n));
+  };
+  const res = new Set<number>();
+  for (let L = famille.length - k; L <= famille.length + k; L++) for (const w of ix.parLongueur.get(L) ?? [])
+    if (ecart(w) <= 2 * k && procheFamille(w, famille)) for (const i of ix.lignes.get(w)!) res.add(i);
+  return [...res].sort((a, b) => a - b);
+}
+const indexTextes = new WeakMap<object, IndexMots>();
 /** Les noms suivis : combien d'événements (à venir et passés) les citent parmi les intervenants. */
 export async function compterNoms(c: pg.PoolClient, noms: string[]) {
   const s_ = E();
@@ -2702,16 +2796,19 @@ export async function compterNoms(c: pg.PoolClient, noms: string[]) {
   }
   const ajd = aujourdhui();
   const lignes = s_.cacheIntervenants.lignes;
+  const ix = s_.cacheIntervenants.index ??= indexMotsDe(lignes.map(r => r.mots));
+  const prep = s_.cacheEv?.prep ?? [];
+  const ixTextes = () => { let x = indexTextes.get(prep); if (!x) { x = indexMotsDe(prep.map(p => motsTexte(p.champs))); indexTextes.set(prep, x); } return x; };
   const res = noms.map(nom => {
     if (nomTropVague(nom)) return { nom, vague: true, avenir: 0, passes: 0 } as Compte;
-    const trouves = lignes.filter(r => nomDansMots(r.mots, nom));
+    const trouves = lignesCandidates(ix, nom).map(i => lignes[i]).filter(r => nomDansMots(r.mots, nom));
     const avenir = trouves.filter(r => r.fin >= ajd).length;
     // P9-02 : « 1 à venir, hors de ta liste » pour une intervention du jour même déjà commencée (Raphaëlle Branche, 13 h 30,
     // vue à 22 h 50) : celles du jour sont comptées à part, la page dit alors qu'elle a lieu aujourd'hui.
     const aujourdhuiSeul = trouves.filter(r => r.fin === ajd).length;
     // Passe 3 (P3-22, P8) : « aucune intervention connue » pour Éric Baratay alors qu'un appel le cite. Les événements à
     // venir (déjà en mémoire, aucune lecture de la base) qui le nomment dans leur titre ou leur résumé sont comptés à part.
-    const mentions = avenir ? 0 : (s_.cacheEv?.prep ?? []).filter(x => nomDansMots(motsTexte(x.champs), nom)).length;
+    const mentions = avenir ? 0 : lignesCandidates(ixTextes(), nom).filter(i => nomDansMots(motsTexte(prep[i].champs), nom)).length;
     // P5-04 (passe 5) : sans intervention à venir, la dernière connue (titre et date), pour montrer que la personne est bien
     // reconnue et cherchée (« impossible de savoir si elle n'intervient nulle part ou si ses interventions ne sont pas
     // collectées », P10). Une seule lecture de la base, pour les titres des seules dernières interventions.
