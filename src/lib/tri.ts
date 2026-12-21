@@ -379,8 +379,17 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // P8-03 (passe 8) : à date égale, ce qui est à 30 min ou moins passe devant (Pessac derrière Lisbonne le même jour).
   const pres = (e: Trie) => (!e.en_ligne && e.minutes != null && (e.minutesMax ?? e.minutes) <= 30) ? 0 : 1;
   const parDate = (a: Trie, b: Trie) => a.prochaine.localeCompare(b.prochaine) || pres(a) - pres(b);
-  const semaine = corps.filter(e => e.prochaine <= dans7).sort(parDate);
-  const principaux = corps.filter(e => !semaine.includes(e)).sort(parDate);
+  // E12 (passe C2, 21/12/2026) : « un séminaire d'avril avant ce qui finit demain », « pas de vue deux semaines » (Z1, Z3, Z6).
+  // Par intérêt, une première bande, « Dans les deux prochaines semaines », réunit par date tout ce qui est au cœur et a lieu
+  // (ou ferme, pour un appel) dans les 14 jours, choix d'Opus compris ; puis les choix d'Opus plus lointains, dans son ordre
+  // (« Plus tard, le plus utile pour toi d'abord ») ; puis le reste par mois. Par date : inchangé (7 jours, puis les mois).
+  const horizon = ordre === 'interet' ? jourPlus(ajd, 14) : dans7;
+  const quandCoeur = (e: Trie) => estEcheance(e) ? e.date_limite! : e.prochaine;
+  const choixProches = ordre === 'interet' ? choixCoeur.filter(e => quandCoeur(e) <= horizon) : [];
+  choixCoeur.splice(0, choixCoeur.length, ...choixCoeur.filter(e => !choixProches.includes(e)));
+  const semaine = [...corps.filter(e => e.prochaine <= horizon), ...choixProches]
+    .sort((a, b) => quandCoeur(a).localeCompare(quandCoeur(b)) || pres(a) - pres(b));
+  const principaux = corps.filter(e => e.prochaine > horizon).sort(parDate);
   // P5-01 (passe 5) : « Loin mais au cœur de tes sujets », au-delà du trajet ; P7-02 : choix d'Opus lointains compris.
   // Une intervention lointaine d'une personne suivie y va aussi (elle était dans « Personnes suivies », au cœur de la liste).
   const coeur = base.filter(loinAuCoeur).sort(parDate);
@@ -429,7 +438,7 @@ export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintena
   const r = rubriquesListe(base, tempsMax, ajd, maintenantMin, ordre);
   // D6 (tests C1, 14/12/2026) : « De ton laboratoire » passe après « À côté de tes sujets » : un séminaire de son labo sans
   // aucun de ses sujets ne prend plus la place d'un événement de ses sujets (HDR et séances d'axe hors sujet en tête, Y6).
-  return [...r.choixCoeur, ...r.semaine, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres, ...r.labo, ...r.aVoir];
+  return [...r.semaine, ...r.choixCoeur, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres, ...r.labo, ...r.aVoir];
 }
 
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout

@@ -313,7 +313,7 @@ const avecChoix = base.some(e => e.choix);
 // trajet réglé. Comme pour les types (P4-20) : la liste et son ordre viennent de toute la liste principale (rien ne se
 // recompose sous le curseur), le nombre suit le sujet et le type choisis, et une ville à 0 reste à sa place, grisée.
 // Le filtre lui-même se fait dans le navigateur (public/interactions.js, data-filtre-ville) et se combine au type.
-const principaleLieux = [...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...sansLieu];
+const principaleLieux = [...semaine, ...choixCoeur, ...suivies, ...principaux, ...ailleurs, ...sansLieu];
 const minLieu = (e: Trie) => e.minutesMax ?? e.minutes;
 const aPorteeLieu = (e: Trie) => e.lat != null && e.lon != null && !e.en_ligne && minLieu(e) != null && minLieu(e)! <= profil.temps_max_min;
 type Lieu = { cle: string; nom: string; minutes: number | null; tous: Set<string>; vus: Set<string> };
@@ -998,15 +998,16 @@ lap('fin');
       {[...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu].length > 0 && (
         <h2 class="titre-bande" data-bande="coeur">{t('agenda.bande_coeur')}</h2>
       )}
-      {choixCoeur.length > 0 && (
-        <section class="mois section-choix" data-section-choix hidden={toutCache(choixCoeur)} aria-label={t('agenda.bande_coeur')}>
-          <ol class="frise">{choixCoeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
-        </section>
-      )}
       {semaine.length > 0 && (
         <section class="mois section-semaine" data-section-semaine hidden={toutCache(semaine)}>
-          <h2>{t('p5.semaine')}</h2>
+          <h2>{t(ordre === 'interet' ? 'ordre.deux_semaines' : 'p5.semaine')}</h2>
           <ol class="frise">{semaine.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
+        </section>
+      )}
+      {choixCoeur.length > 0 && (
+        <section class="mois section-choix" data-section-choix hidden={toutCache(choixCoeur)} aria-label={t('agenda.bande_coeur')}>
+          {semaine.length > 0 && <h2>{t('ordre.plus_tard')}</h2>}
+          <ol class="frise">{choixCoeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       )}
       {profil.suivies.length > 0 && (
