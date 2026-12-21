@@ -11,12 +11,15 @@
 import { etatInstance } from './chaud';
 import { dansEspace } from './espace';
 
+// Mesuré en production le 21/12 (premier essai, travail lancé en fond) : l'instance préchauffée avait 40 s, mais la
+// préparation n'a fini que 1,5 s après l'arrivée du visiteur. Vercel gèle l'instance entre deux invocations : rien ne tourne
+// en fond avant la première requête. La préparation est donc attendue par le chargement de l'entrée elle-même (promesse
+// rangée dans globalThis.__auxAguetsDemarrage, attendue par entry.mjs), qui se fait pendant le préchauffage.
 export function demarrer() {
   if (etatInstance.demarrage || process.env.VERCEL !== '1' || process.env.DEMARRAGE === 'off') return;
   const t0 = performance.now();
   etatInstance.demarrage = { lance: Math.round(process.uptime() * 1000), fini: null };
-  // Après la fin du chargement du code (une requête déjà là passe d'abord).
-  setTimeout(async () => {
+  (globalThis as any).__auxAguetsDemarrage = (async () => {
     try {
       const [tri, rech] = await Promise.all([import('./tri'), import('./recherche')]);
       await dansEspace('chercheurs', async () => {
@@ -28,5 +31,5 @@ export function demarrer() {
       etatInstance.demarrage!.fini = Math.round(process.uptime() * 1000);
       console.log(`[demarrage] agenda prêt en ${Math.round(performance.now() - t0)} ms (instance de ${etatInstance.demarrage!.fini} ms)`);
     } catch (e) { console.warn('[demarrage] préparation laissée à la première page :', (e as Error).message); }
-  }, 0);
+  })();
 }

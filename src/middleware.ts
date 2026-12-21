@@ -161,7 +161,7 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   const chrono = chemin === '/agenda' ? nouveauChrono(t0) : null;
   // bt : âge de l'instance (ms) quand la préparation de naissance a fini, -1 si elle tournait encore à l'arrivée, absent sinon.
   const dem = etatInstance.demarrage;
-  if (chrono) poser(chrono, { ses: Math.round(t0 - tSession), avant: Math.round(t0 - tArrivee), up: Math.round(process.uptime()), neuve: neuve ? 1 : 0, ...(dem ? { bt: dem.fini ?? -1 } : {}) });
+  if (chrono) poser(chrono, { ses: Math.round(t0 - tSession), avant: Math.round(t0 - tArrivee), up: Math.round(process.uptime()), neuve: neuve ? 1 : 0, ...(dem ? { bt: dem.fini ?? -1, bl: dem.lance } : {}) });
   (ctx.locals as any).chrono = chrono;
   const pPage: Promise<Response> = simulee === 'page' ? panne() as never : chrono ? sousChrono(chrono, () => next()) : next();
   if (froid) {

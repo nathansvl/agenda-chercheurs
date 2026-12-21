@@ -14,7 +14,8 @@ const INSTANTANES = fs.existsSync('instantane') ? fs.readdirSync('instantane').f
 
 // 21/12/2026 (lenteur du premier /agenda d'une instance neuve) : l'entrée de la fonction ne charge le middleware qu'à la
 // première requête ; or c'est lui qui lance la relecture de l'agenda préparé (src/lib/demarrage.ts). Cette extension ajoute à
-// l'entrée construite (entry.mjs) le chargement du middleware dès la naissance de l'instance, sur Vercel seulement. Si la
+// l'entrée construite (entry.mjs) le chargement du middleware dès la naissance de l'instance, sur Vercel seulement, et fait
+// attendre la fin de cette préparation au chargement (l'instance est gelée entre deux invocations : rien ne tourne en fond). Si la
 // forme de l'entrée change (version d'Astro), elle ne touche à rien et le dit : le middleware se charge alors comme avant.
 /** @type {import('vite').Plugin} */
 const demarrageALaNaissance = {
@@ -24,7 +25,7 @@ const demarrageALaNaissance = {
     if (chunk.fileName !== 'entry.mjs') return null;
     const m = code.match(/import\("(\.\/virtual_astro_middleware[^"]*\.mjs)"\)/);
     if (!m) { console.warn('[demarrage] entrée sans chargement du middleware reconnu : préparation à la première requête'); return null; }
-    return { code: code + `\n// Aux aguets (21/12/2026) : middleware chargé dès la naissance de l'instance (src/lib/demarrage.ts).\nif (process.env.VERCEL === "1") import("${m[1]}").catch(() => {});\n`, map: null };
+    return { code: code + `\n// Aux aguets (21/12/2026) : middleware chargé dès la naissance de l'instance (src/lib/demarrage.ts).\nif (process.env.VERCEL === "1") { try { await import("${m[1]}"); await Promise.race([globalThis.__auxAguetsDemarrage, new Promise((ok) => setTimeout(ok, 8000).unref())]); } catch {} }\n`, map: null };
   },
 };
 
