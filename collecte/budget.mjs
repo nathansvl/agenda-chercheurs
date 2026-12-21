@@ -73,16 +73,21 @@ export async function plafondClassement(c) {
   return { plafond: Number(r.p), inscrits: Number(r.n) };
 }
 
-/** Plafond mensuel de l'espace de la tâche (049) : 100 $ communs chez les chercheurs, app.espaces sinon. */
+/** Plafond commun des chercheurs pour le mois : BUDGET_IA_USD plus la rallonge du mois (065, app.rallonges_ia). */
+export async function plafondTotal(c) {
+  return PLAFOND_TOTAL + Number((await c.query('select app.plafond_ia_total() - 100 r')).rows[0].r);
+}
+
+/** Plafond mensuel de l'espace de la tâche (049) : 100 $ communs chez les chercheurs (plus la rallonge du mois), app.espaces sinon. */
 export async function plafondEspace(c) {
-  return CHERCHEURS ? PLAFOND_TOTAL : Number((await c.query('select app.plafond_ia_espace($1) p', [ESPACE])).rows[0].p);
+  return CHERCHEURS ? plafondTotal(c) : Number((await c.query('select app.plafond_ia_espace($1) p', [ESPACE])).rows[0].p);
 }
 
 /** Ce qui reste à dépenser ce mois pour une famille de postes (jamais négatif). */
 export async function reste(c, famille) {
   const d = await depenses(c);
   if (!CHERCHEURS) return Math.max(0, (await plafondEspace(c)) - d.total);
-  const total = PLAFOND_TOTAL - d.total;
+  const total = (await plafondTotal(c)) - d.total;
   if (famille === 'site' || famille === 'ponts') return Math.max(0, total);
   // Les autres tâches laissent intacte la part de la réserve que le site n'a pas encore utilisée.
   let r = total - Math.max(0, RESERVE_SITE - d.site);
@@ -115,7 +120,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       const d = await depenses(c);
       const pc = await plafondClassement(c);
       if (!CHERCHEURS) console.log(`Budget IA du mois (${a}), espace ${ESPACE} : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${await plafondEspace(c)} $.`);
-      if (CHERCHEURS) console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $, classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $ (${pc.inscrits} inscrits réels actifs), site et ponts ${d.site.toFixed(2)} $ (réserve ${RESERVE_SITE} $) ; relecture des cinq derniers jours ${d.hebdoPassage.toFixed(2)} $ sur ${PLAFOND_HEBDO_PASSAGE} $ par passage.`);
+      if (CHERCHEURS) console.log(`Budget IA du mois (${a}) : reste ${r.toFixed(2)} $ ; dépensé ${d.total.toFixed(2)} $ sur ${await plafondTotal(c)} $, dont thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $, classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $ (${pc.inscrits} inscrits réels actifs), site et ponts ${d.site.toFixed(2)} $ (réserve ${RESERVE_SITE} $) ; relecture des cinq derniers jours ${d.hebdoPassage.toFixed(2)} $ sur ${PLAFOND_HEBDO_PASSAGE} $ par passage.`);
       if (r <= 0) { console.log('Plafond du mois atteint : rien n’est lancé, la suite attend le mois prochain.'); code = 2; }
     } else if (action === 'noter' && a && b) {
       let v = 0;
@@ -129,7 +134,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       const d = await depenses(c);
       const pc = await plafondClassement(c);
       if (!CHERCHEURS) console.log(`Total : ${d.total.toFixed(2)} $ sur ${await plafondEspace(c)} $.`);
-      else console.log(`Total : ${d.total.toFixed(2)} $ sur ${PLAFOND_TOTAL} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $ ; classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $, ${pc.inscrits} inscrits réels actifs ; site et ponts ${d.site.toFixed(2)} $, réserve ${RESERVE_SITE} $ ; relecture hebdomadaire ${d.hebdoPassage.toFixed(2)} $ sur cinq jours, plafond ${PLAFOND_HEBDO_PASSAGE} $ par passage).`);
+      else console.log(`Total : ${d.total.toFixed(2)} $ sur ${await plafondTotal(c)} $ (thèmes ${d.themes.toFixed(2)} $ sur ${PLAFOND_THEMES} $ ; classement ${d.classement.toFixed(2)} $ sur ${pc.plafond} $, ${pc.inscrits} inscrits réels actifs ; site et ponts ${d.site.toFixed(2)} $, réserve ${RESERVE_SITE} $ ; relecture hebdomadaire ${d.hebdoPassage.toFixed(2)} $ sur cinq jours, plafond ${PLAFOND_HEBDO_PASSAGE} $ par passage).`);
     } else { console.error('usage : budget.mjs reste <famille> | noter <poste> <cout.json> | bilan'); code = 1; }
   } finally { await c.end(); }
   process.exit(code);
