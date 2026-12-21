@@ -1909,5 +1909,18 @@
   "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
   "titre_orateur": "tiret",
   "seminaire": "Séminaire IRIF Vérification"
+ },
+ {
+  "nom": "Institut des Amériques, agenda",
+  "url": "https://www.institutdesameriques.fr/agenda",
+  "motif": "www\\.institutdesameriques\\.fr/agenda/[a-z0-9-]+$",
+  "ville": "",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "ajoute": "2026-12-21",
+  "note": "21/12/2026 : le pôle Sud-Ouest (liste LD168) renvoie vers cet agenda national. robots.txt Drupal standard (/agenda permis) ; mentions légales : droits réservés, faits et lien seulement. Fiches en JSON-LD Event."
  }
 ]

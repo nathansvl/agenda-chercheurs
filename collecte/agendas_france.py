@@ -131,7 +131,12 @@ def _lieu_ld(loc):
     if isinstance(adr, dict):
         ville = adr.get('addressLocality') or ''
         adr = ', '.join(filter(None, [adr.get('streetAddress'), adr.get('postalCode'), adr.get('addressLocality')]))
-    return ', '.join(filter(None, [loc.get('name') or '', adr])), ville
+    # 21/12/2026 (Institut des Amériques) : « name » en liste (Drupal, deux lieux) ; une seule fiche ainsi faisait échouer
+    # tout l'agenda (TypeError dans join).
+    nom = loc.get('name') or ''
+    if isinstance(nom, list): nom = ', '.join(str(x) for x in nom if x)
+    if isinstance(adr, list): adr = ', '.join(str(x) for x in adr if isinstance(x, str))
+    return ', '.join(filter(None, [str(nom), str(adr)])), ville
 
 
 def _personnes_ld(x):

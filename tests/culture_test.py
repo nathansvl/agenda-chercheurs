@@ -66,6 +66,86 @@ class VersVar(unittest.TestCase):
         self.assertFalse(v.get('description'))
 
 
+class FauxWeb:
+    """Pages données d'avance, aucune requête réseau."""
+    def __init__(self, pages, jsons=None):
+        self.pages, self.jsons = pages, jsons or {}
+
+    def ia_permise(self, url):
+        return True
+
+    def epuise(self):
+        return False
+
+    def get(self, url, **k):
+        return self.pages.get(url, '')
+
+    def json(self, url, **k):
+        return self.jsons.get(url)
+
+
+AN = c.AUJ.year + 1
+
+
+class SourcesAccord(unittest.TestCase):
+    """Lecteurs branchés le 21/12/2026 après accord écrit : C03 Comoedia, C20 Gadagne, C23 MuAM."""
+
+    def test_c03_types_gardes_et_ecartes(self):
+        from culture import c03_comoedia as m
+        liste = '<a href="/events/1-debat/">x</a><a href="/events/2-gouter/">y</a>'
+        pd = 'https://www.cinema-comoedia.com/page-data/events/{}/page-data.json'
+        ev = lambda t, typ: {'result': {'data': {'event': {'title': t, 'type': typ, 'startAt': f'{AN}-01-29T20:30:00',
+                                                            'shortDescription': 'En présence du réalisateur.'}}}}
+        w = FauxWeb({'https://www.cinema-comoedia.com/tous-les-evenements/': liste},
+                    {pd.format('1-debat'): ev('Le film', 'Rencontre'), pd.format('2-gouter'): ev('Petit film', 'Ciné-Goûter')})
+        out = m.collecter(w, lambda *a: None)
+        self.assertEqual([e['titre'] for e in out], ['Le film'])
+        self.assertEqual(out[0]['heure'], '20:30')
+        self.assertEqual(out[0]['resume'], '')
+        self.assertEqual(out[0]['lien'], 'https://www.cinema-comoedia.com/events/1-debat/')
+
+    def test_c20_cartes_filtrees(self):
+        from culture import c20_gadagne as m
+        carte = ('<article about="{l}" class="node node--type-event clearfix card"><span class="name-musee">MHL</span>'
+                 '<span class="encart">{c}</span><span class="field field--name-title">{t}</span>'
+                 '<p class="date">Mercredi 10 février ' + str(AN) + ', 18h30</p><p>{s}</p></article>')
+        h = (carte.format(l='/mhl/conf', c='Conférence', t='Louise Labé', s='Par une historienne')
+             + carte.format(l='/mhl/atelier', c='Atelier', t='Atelier soie', s='Enfants 7-12 ans')
+             + carte.format(l='/mhl/visite', c='Visite guidée', t='Lyonnaises', s='Parents-enfants 3-6 ans'))
+        w = FauxWeb({'https://www.gadagne-lyon.fr/agenda': h})
+        out = m.collecter(w, lambda *a: None)
+        self.assertEqual([e['titre'] for e in out], ['Louise Labé'])
+        self.assertEqual((out[0]['type'], out[0]['heure']), ('conference', '18:30'))
+        self.assertTrue(out[0]['lieu'].startswith("Musée d'histoire de Lyon"))
+
+    def test_c23_expos_et_conferences_sans_animations(self):
+        from culture import c23_arts_et_metiers as m
+        el = ('<div class="views-row"><a href="https://www.arts-et-metiers.net/musee/{l}"><div class="views-field views-field-title"><h2 class="field-content">{t}</h2></div>'
+              '<div class="views-field views-field-field-manifestation"><span class="field-content">{c}</span></div>'
+              '<div class="views-field views-field-field-affichage-dates"><span class="field-content">{d}</span></div>'
+              '<div class="views-field views-field-field-resume"><span class="field-content">Résumé.</span></div></a></div>')
+        h = '<div class="view-content">' + ''.join([
+            el.format(l='expo', t='Lady Liberté', c='Exposition temporaire',
+                      d=f'<p>Du <strong>22 septembre {AN - 1}</strong> au <strong>1<sup>er</sup> août {AN}</strong></p>'),
+            el.format(l='conf', t='Photographier', c='Les jeudis du Cnam', d=f'Jeudi 28 janvier {AN} 18h30 (1h30)'),
+            el.format(l='atelier', t='Ça roule', c='Animations - Atelier', d=f'Samedi 19 décembre {AN}')])
+        w = FauxWeb({'https://www.arts-et-metiers.net/agenda/recherche': h})
+        out = {e['titre']: e for e in m.collecter(w, lambda *a: None)}
+        self.assertEqual(sorted(out), ['Lady Liberté', 'Photographier'])
+        self.assertEqual(out['Lady Liberté']['date_fin'], f'{AN}-08-01')
+        self.assertEqual((out['Photographier']['type'], out['Photographier']['heure']), ('conference', '18:30'))
+
+    def test_branchees(self):
+        codes = {code for code, _, _ in culture.SOURCES}
+        self.assertTrue({'C03', 'C20', 'C23'} <= codes)
+
+
+class LieuJsonLd(unittest.TestCase):
+    def test_nom_en_liste(self):
+        import agendas_france as af
+        self.assertEqual(af._lieu_ld({'name': ['Salle A', 'Salle B']})[0], 'Salle A, Salle B')
+
+
 if __name__ == '__main__':
     r = unittest.main(exit=False, verbosity=1).result
     sys.exit(1 if (r.failures or r.errors) else 0)

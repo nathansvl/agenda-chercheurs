@@ -16,6 +16,9 @@ import time
 # (code, espace, module) ; l'ordre est celui de la lecture (les plus lentes, Crawl-delay long, en dernier).
 SOURCES = [
     ('C01', 'chercheurs', 'c01_melies'),
+    ('C03', 'chercheurs', 'c03_comoedia'),           # accord du 15/12/2026 (DA26)
+    ('C20', 'chercheurs', 'c20_gadagne'),            # accord du 16/12/2026 (DA42) ; Gadagne seul, pas le CHRD
+    ('C23', 'chercheurs', 'c23_arts_et_metiers'),    # accord du 17/12/2026 (DA43)
     ('C21', 'chercheurs', 'c21_mamc'),
     ('C22', 'chercheurs', 'c22_jardin_sciences'),
     ('C24', 'chercheurs', 'c24_quai_savoirs'),
@@ -34,6 +37,7 @@ SOURCES = [
     ('C29', 'var', 'c29_chateauvallon'),
     ('C35', 'var', 'c35_villa_noailles'),            # Crawl-delay 10 s
 ]
+# Branchés après accord écrit (21/12/2026) : C03 Comoedia (DA26), C20 Musées Gadagne (DA42), C23 MuAM (DA43).
 # Lecteurs écrits mais NON branchés, en attente d'un accord (cadrage/relances-inscrits/accords-culture.json) :
 #   C19 c19_porte_doree (DA40, reproduction soumise à accord écrit), C31 c31_le_pole (DA38, liens soumis à validation).
 
