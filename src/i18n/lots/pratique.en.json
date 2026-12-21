@@ -1,0 +1,18 @@
+{
+  "pratique.horaire_inconnu": "Time not given by the organisers",
+  "pratique.inscription_obligatoire": "Registration required",
+  "pratique.inscription_conseillee": "Registration requested",
+  "pratique.inscription_libre": "No registration needed",
+  "pratique.inscription_inconnue": "Registration not specified by the organisers",
+  "pratique.inscription_lien": "Register",
+  "pratique.inscription_mail": "Register by email",
+  "pratique.prix_inconnu": "Price not given by the organisers",
+  "pratique.visio_lien": "Join online",
+  "pratique.visio_inscription": "Register to join online",
+  "pratique.visio_inconnu": "Online link not given by the organisers",
+  "pratique.journee": "The event: {date}",
+  "pratique.du_au": "{debut} to {fin}",
+  "pratique.journee_inconnue": "Event date not given by the organisers",
+  "pratique.journee_lieu": "Event venue: {lieu}",
+  "pratique.journee_lieu_inconnu": "Event venue not given by the organisers"
+}

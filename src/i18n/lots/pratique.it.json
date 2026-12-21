@@ -1,0 +1,18 @@
+{
+  "pratique.horaire_inconnu": "Orario non indicato dagli organizzatori",
+  "pratique.inscription_obligatoire": "Iscrizione obbligatoria",
+  "pratique.inscription_conseillee": "Iscrizione richiesta",
+  "pratique.inscription_libre": "Senza iscrizione",
+  "pratique.inscription_inconnue": "Iscrizione non indicata dagli organizzatori",
+  "pratique.inscription_lien": "Iscriviti",
+  "pratique.inscription_mail": "Iscriviti via e-mail",
+  "pratique.prix_inconnu": "Prezzo non indicato dagli organizzatori",
+  "pratique.visio_lien": "Partecipa online",
+  "pratique.visio_inscription": "Iscriviti per seguirlo online",
+  "pratique.visio_inconnu": "Link online non indicato dagli organizzatori",
+  "pratique.journee": "L'evento: {date}",
+  "pratique.du_au": "dal {debut} al {fin}",
+  "pratique.journee_inconnue": "Data dell'evento non indicata dagli organizzatori",
+  "pratique.journee_lieu": "Luogo dell'evento: {lieu}",
+  "pratique.journee_lieu_inconnu": "Luogo dell'evento non indicato dagli organizzatori"
+}

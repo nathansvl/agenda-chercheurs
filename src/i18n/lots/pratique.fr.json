@@ -1,0 +1,18 @@
+{
+  "pratique.horaire_inconnu": "Horaire non indiqué par l'organisateur",
+  "pratique.inscription_obligatoire": "Inscription obligatoire",
+  "pratique.inscription_conseillee": "Inscription demandée",
+  "pratique.inscription_libre": "Sans inscription",
+  "pratique.inscription_inconnue": "Inscription non indiquée par l'organisateur",
+  "pratique.inscription_lien": "S'inscrire",
+  "pratique.inscription_mail": "S'inscrire par mail",
+  "pratique.prix_inconnu": "Prix non indiqué par l'organisateur",
+  "pratique.visio_lien": "Rejoindre la visio",
+  "pratique.visio_inscription": "S'inscrire pour la visio",
+  "pratique.visio_inconnu": "Lien de la visio non indiqué par l'organisateur",
+  "pratique.journee": "L'événement : {date}",
+  "pratique.du_au": "du {debut} au {fin}",
+  "pratique.journee_inconnue": "Date de l'événement non indiquée par l'organisateur",
+  "pratique.journee_lieu": "Lieu de l'événement : {lieu}",
+  "pratique.journee_lieu_inconnu": "Lieu de l'événement non indiqué par l'organisateur"
+}

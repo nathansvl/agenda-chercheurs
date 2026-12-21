@@ -33,7 +33,11 @@ export type Evenement = {
   /** 14/12/2026 (migration 063) : annoncé par une source fermée (liste de diffusion, site réservé aux membres) : son nom,
    *  'liste' ou 'compte', et sa page d'inscription publique. Absents : source ouverte. */
   annonce_par?: string; annonce_genre?: string; annonce_inscription?: string;
+  /** 21/12/2026 (E6, migration 065) : faits relevés par règles dans la page source (src/lib/faits-pratiques.ts) ; l'heure et
+   *  le prix sont déjà fusionnés dans heure_debut, heure_fin, prix et gratuit. Absent : rien de plus. */
+  faits?: FaitsFiche | null;
 };
+export type FaitsFiche = { inscription?: 'obligatoire' | 'conseillee' | 'libre'; inscription_lien?: string; visio_lien?: string; journee_debut?: string; journee_fin?: string; journee_lieu?: string };
 /** Œuvre culturelle (062) : rangée dans « À voir aussi », jamais dans les bandes des sujets. */
 export const estOeuvre = (e: { oeuvre?: string | null }) => !!e.oeuvre;
 /** Ciné-débat avec un intervenant nommé : passe devant dans « À voir aussi ». */
@@ -506,6 +510,24 @@ async function avecFormation(c: pg.PoolClient): Promise<boolean> {
   return colonneFormation;
 }
 
+// Migration 065 (E6, 21/12/2026) : faits relevés par règles (collecte/faits.ts), même précaution.
+let colonneFaits: Promise<boolean> | null = null;
+async function avecFaits(c: pg.PoolClient): Promise<boolean> {
+  colonneFaits ??= c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'faits'`)
+    .then(r => (r.rowCount ?? 0) > 0, () => { colonneFaits = null; return false; });
+  return colonneFaits;
+}
+/** Colonnes de l'heure et du prix : celles de la source, sinon les faits relevés (065). Plus le reste des faits, à part. */
+function colonnesFaits(avec: boolean) {
+  if (!avec) return { heures: 'heure_debut, heure_fin', prix: 'prix, gratuit', reste: '' };
+  return {
+    heures: `coalesce(nullif(heure_debut, ''), faits->>'heure_debut', '') heure_debut,
+      case when heure_debut = '' and faits ? 'heure_debut' then coalesce(faits->>'heure_fin', '') else heure_fin end heure_fin`,
+    prix: `case when prix = '' and gratuit is null then coalesce(faits->>'prix', '') else prix end prix, coalesce(gratuit, (faits->>'gratuit')::boolean) gratuit`,
+    reste: `, nullif(coalesce(faits, '{}'::jsonb) - 'heure_debut' - 'heure_fin' - 'prix' - 'gratuit', '{}'::jsonb) faits`,
+  };
+}
+
 // Migration 063 (appliquée le 14/12/2026) : même précaution pour les colonnes de l'annonce par une source fermée.
 let colonnesAnnonce: Promise<boolean> | null = null;
 async function avecAnnonce(c: pg.PoolClient): Promise<boolean> {
@@ -517,22 +539,24 @@ async function avecAnnonce(c: pg.PoolClient): Promise<boolean> {
 export async function chargerEvenements(c: pg.PoolClient, depuis = aujourdhui(), modifiesDepuis: string | null = null) {
   const fc = ((await avecFormation(c)) ? ', formation_continue' : '') + ((await avecOeuvre(c)) ? ', oeuvre' : '')
     // Vides pour presque tous les événements : nulls (absents du JSON de l'instantané) plutôt que des chaînes vides.
-    + ((await avecAnnonce(c)) ? ", nullif(annonce_par, '') annonce_par, nullif(annonce_genre, '') annonce_genre, nullif(annonce_inscription, '') annonce_inscription" : '');
+    + ((await avecAnnonce(c)) ? ", nullif(annonce_par, '') annonce_par, nullif(annonce_genre, '') annonce_genre, nullif(annonce_inscription, '') annonce_inscription" : '')
+    + colonnesFaits(await avecFaits(c)).reste;
+  const cf = colonnesFaits(await avecFaits(c));
   // 033 (01/12/2026, alerte Neon à 84 % du transfert mensuel) : avec modifiesDepuis, on ne relit que les événements modifiés
   // depuis, masqués compris (avec leur état « retenu ») pour que l'appelant retire ceux qui ne doivent plus paraître.
   const filtre = `not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
       and not (type in ('appel', 'financement') and date_limite is not null and date_limite < $1)`;
-  if (modifiesDepuis) return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
+  if (modifiesDepuis) return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, ${cf.heures}, to_char(date_fin,'YYYY-MM-DD') date_fin,
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
       case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
-      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source${fc}, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances,
+      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, ${cf.prix}, jauge, visio, source${fc}, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances,
       (${filtre}) as retenu, to_char(modifie_le, 'YYYY-MM-DD"T"HH24:MI:SS.USOF') as modifie_le
     from evenements where modifie_le > $2::timestamptz and espace = app.espace() order by modifie_le`, [depuis, modifiesDepuis])).rows as (Evenement & { retenu: boolean; modifie_le: string })[];
-  return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, to_char(date_fin,'YYYY-MM-DD') date_fin,
+  return (await c.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, ${cf.heures}, to_char(date_fin,'YYYY-MM-DD') date_fin,
       to_char(date_limite,'YYYY-MM-DD') date_limite, lieu, ville, pays, lat, lon, en_ligne, intervenants,
       -- Résumés de l'ancien agenda rédigés par un modèle : ni affichés ni utilisés pour le tri (règle des faits recopiés).
       case when source = 'ancien-agenda' then '' else resume end as resume, themes, disciplines, acces, lien,
-      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, prix, gratuit, jauge, visio, source${fc}, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
+      to_char(verifie_le,'YYYY-MM-DD') verifie_le, etiquettes, langue, ${cf.prix}, jauge, visio, source${fc}, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances
     from evenements where espace = app.espace() and not masque and (coalesce(date_fin, date_debut) >= $1 or (date_limite is not null and date_limite >= $1))
       -- R15 (30/11/2026) : un appel ou un financement dont la date limite est passée n'est plus « à préparer » ni urgent,
       -- même si le colloque qu'il annonce est à venir. Écarté ici, il disparaît partout (liste, calendrier, recherche, compteurs).

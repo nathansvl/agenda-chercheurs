@@ -167,6 +167,17 @@ jobs:
         if: always()
         continue-on-error: true
         run: node collecte/localiser.mjs
+      # E6 et E13 (passe C2, 21/12/2026) : faits pratiques relevés par règles dans le texte déjà collecté (horaire,
+      # inscription, prix, lien de visio, date et lieu de la journée d'un appel), puis doublons d'un même événement masqués
+      # au profit de la fiche la plus complète. Gratuit, sans IA, sans requête vers les sites.
+      - name: Faits pratiques des fiches (gratuit, sans IA)
+        if: always()
+        continue-on-error: true
+        run: npx tsx collecte/faits.ts
+      - name: Doublons d'un même événement (gratuit, sans IA)
+        if: always()
+        continue-on-error: true
+        run: npx tsx collecte/doublons.ts
       - run: npx tsx collecte/etiqueter.ts
         if: always()
         env:

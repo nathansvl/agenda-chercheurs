@@ -308,8 +308,32 @@ const joursAvant = Math.round((Date.parse(quand + 'T12:00:00Z') - Date.parse(ajd
 const rtf = (() => { try { return new Intl.RelativeTimeFormat(langue, { numeric: 'auto' }); } catch { return new Intl.RelativeTimeFormat('fr', { numeric: 'auto' }); } })();
 const relatif = enCours || joursAvant < 0 ? '' : joursAvant <= 13 ? rtf.format(joursAvant, 'day') : joursAvant <= 59 ? rtf.format(Math.round(joursAvant / 7), 'week') : rtf.format(Math.round(joursAvant / 30.4), 'month');
 const texteInscription = `${e.acces ?? ''} ${e.jauge ?? ''}`;
-const inscription = !appel && /inscri/i.test(texteInscription) && !/sans\s+inscri|pas\s+d.inscri|inscription\s+(non\s+obligatoire|facultative|libre)/i.test(texteInscription)
+// E6 (passe C2, 21/12/2026) : faits relevés par règles dans la page source (src/lib/faits-pratiques.ts, migration 065).
+const fa = e.faits ?? {};
+const inscription = fa.inscription === 'obligatoire' || !appel && /inscri/i.test(texteInscription) && !/sans\s+inscri|pas\s+d.inscri|inscription\s+(non\s+obligatoire|facultative|libre)/i.test(texteInscription)
   || /inscription\s+(obligatoire|requise|indispensable|n[ée]cessaire)/i.test(e.resume ?? '');
+// E6 (passe C2, 21/12/2026, R4) : les sept testeurs cherchaient l'inscription, le prix, le lien de visio et l'horaire, et pour
+// un appel la date et le lieu de l'événement lui-même. Chaque ligne dit le fait relevé dans la page source, ou « non indiqué
+// par l'organisateur » : jamais rien, pour qu'on sache qu'on a cherché.
+const statutInscription = fa.inscription ?? (inscription ? 'obligatoire' : '');
+const lienInscription = fa.inscription_lien && fa.inscription_lien !== fa.visio_lien ? (fa.inscription_lien.startsWith('mailto:') ? fa.inscription_lien : lienHttp(fa.inscription_lien)) : '';
+const aDistance = e.en_ligne || e.visio === true || !!fa.visio_lien;
+const lienSalle = fa.visio_lien ? lienHttp(fa.visio_lien) : '';
+const salleSurInscription = !!lienSalle && /\/(?:meeting|webinar)\/register|register|inscri/i.test(lienSalle);
+const pratique = {
+  // Pas pour une exposition ou une école de plusieurs semaines : une heure n'y dirait rien.
+  horaire: !appel && !heure && !enCours && !(e.date_fin && Date.parse(e.date_fin) - Date.parse(e.date_debut) > 6 * 86_400_000),
+  inscription: !appel,
+  prix: !prix,
+  visio: aDistance && !lienVisio,
+  journee: e.type === 'appel' && !revue,
+};
+const journeeDebut = fa.journee_debut ?? (appel && e.date_limite && e.date_debut > e.date_limite ? e.date_debut : '');
+const journeeFin = fa.journee_debut ? (fa.journee_fin ?? '') : (journeeDebut && e.date_fin && e.date_fin > journeeDebut ? e.date_fin : '');
+const journeeDate = journeeDebut ? (journeeFin ? t('pratique.du_au', { debut: dateLongue(langue, journeeDebut), fin: dateLongue(langue, journeeFin) }) : dateLongue(langue, journeeDebut)) : '';
+const journeeLieu = fa.journee_lieu === 'en_ligne' ? t('agenda.en_ligne') : fa.journee_lieu ?? '';
+// Le lieu d'un appel tiré de la source est déjà dit dans le volet du lieu : la ligne n'est utile que s'il manque.
+const lieuAppelConnu = !!(e.lieu || e.ville || e.en_ligne);
 const urgent = inscription && joursAvant >= 0 && joursAvant < 7;
 // D2 + D4 (02/12/2026, choix de Nathan) : un vrai bouton « Détails » / « Replier » en haut à droite, sur la ligne du type ;
 // le titre et toute la fiche (hors boutons et liens) se touchent aussi (public/interactions.js).
@@ -458,12 +482,19 @@ const attrsLi = {
     )}
     </>}</div>
     <div class="volet" id={vid('acces')}>{!leger && <>
-    {(prix || visio || jauge || formation) && <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
-      {prix && <li class:list={{ 'acces-long': prix.length > 40 }}>{prix}</li>}
+    <ul class="meta acces" role="list" aria-label={t('acces.titre')}>
+      {pratique.journee && <li class="pratique"><Fragment set:html={picto('calendrier')} />{journeeDate ? t('pratique.journee', { date: journeeDate }) : <span class="non-dit">{t('pratique.journee_inconnue')}</span>}</li>}
+      {pratique.journee && !lieuAppelConnu && <li class="pratique"><Fragment set:html={picto('trajet')} />{journeeLieu ? t('pratique.journee_lieu', { lieu: journeeLieu }) : <span class="non-dit">{t('pratique.journee_lieu_inconnu')}</span>}</li>}
+      {pratique.horaire && <li class="pratique"><Fragment set:html={picto('heure')} /><span class="non-dit">{t('pratique.horaire_inconnu')}</span></li>}
+      {pratique.inscription && <li class="pratique"><Fragment set:html={picto('billet')} />{statutInscription ? <span>{t('pratique.inscription_' + statutInscription)}{lienInscription && <>{' '}<a href={lienInscription} target="_blank" rel="noopener">{t(lienInscription.startsWith('mailto:') ? 'pratique.inscription_mail' : 'pratique.inscription_lien')}<Fragment set:html={picto('externe', 'externe')} /></a></>}</span>
+        : lienInscription ? <a href={lienInscription} target="_blank" rel="noopener">{t('pratique.inscription_lien')}<Fragment set:html={picto('externe', 'externe')} /></a>
+        : <span class="non-dit">{t('pratique.inscription_inconnue')}</span>}</li>}
+      <li class:list={['pratique', { 'acces-long': prix.length > 40 }]}><Fragment set:html={picto('prix')} />{prix || <span class="non-dit">{t('pratique.prix_inconnu')}</span>}</li>
       {visio && <li><Fragment set:html={picto('visio')} />{visio}</li>}
+      {pratique.visio && <li class="pratique"><Fragment set:html={picto('visio')} />{lienSalle ? <a href={lienSalle} target="_blank" rel="noopener">{t(salleSurInscription ? 'pratique.visio_inscription' : 'pratique.visio_lien')}<Fragment set:html={picto('externe', 'externe')} /></a> : <span class="non-dit">{t('pratique.visio_inconnu')}</span>}</li>}
       {jauge && <li>{jauge}</li>}
       {formation && <li class="acces-formation"><Fragment set:html={picto('formation')} />{formation}</li>}
-    </ul>}
+    </ul>
     </>}</div>
     <div class="volet" id={vid('qui')}>{!leger && <>
     {e.intervenants && (aDesNoms ? (
