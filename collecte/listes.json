@@ -833,7 +833,7 @@
    "expediteurs": [
     "h-migration@networks.h-net.org"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD066",
