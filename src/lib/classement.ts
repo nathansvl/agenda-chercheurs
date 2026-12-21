@@ -308,8 +308,9 @@ export function lireClassement(texte: string, code: Map<string, string>): ChoixO
  *  - perime : classement fait sur un profil qui a changé depuis (reclassement en cours). On le garde affiché, mais seuls
  *    ses choix que le tri actuel garde encore comptent (un sujet retiré ne laisse pas ses événements).
  *  tousA2 : classement A2 avec le plancher de la présélection (pour retrouver un choix d'Opus qu'A2 seul n'aurait pas gardé). */
-/** limite (E4, 21/12/2026) : limiteExceptionnelle du profil, en minutes ; sans elle, aucun choix lointain ne revient dans la liste. */
-export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classement & { perime?: boolean }) | null, construire?: (id: string) => Trie | null, limite = 0): Trie[] {
+/** limite (E4, 21/12/2026) : limiteRetour du profil (trajet exceptionnel réglé), en minutes ; sans elle, aucun choix lointain ne
+ *  revient dans la liste. limiteLoin : limiteExceptionnelle, base de la tolérance des lointains montrés d'office. */
+export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classement & { perime?: boolean }) | null, construire?: (id: string) => Trie | null, limite = 0, limiteLoin = limite): Trie[] {
   if (!cl || !cl.items.length) return base;
   const vus = new Set(cl.vus);
   const anciens = cl.items.filter(x => x.ancien);
@@ -335,7 +336,7 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
     const ramene = e.zone === 'loin' && x.bande === 'coeur' && !e.avion && !estEcheance(e) && t != null && t <= limite;
     const auDela = e.zone === 'loin' && !ramene;
     // Au-delà de la limite, un choix « au cœur » reste montré dans la section des lointains jusqu'à la tolérance (tri.ts).
-    const coeur = auDela ? (x.bande === 'coeur' && (estEcheance(e) || (!e.avion && t != null && t <= toleranceLointains(limite)))) || undefined : e.coeur;
+    const coeur = auDela ? (x.bande === 'coeur' && (estEcheance(e) || (!e.avion && t != null && t <= toleranceLointains(limiteLoin)))) || undefined : e.coeur;
     res.push({ ...e, ...(ramene ? { zone: 'proche' as const, exceptionnel: true } : {}), voisin: !auDela && x.bande === 'cote' ? true : undefined, coeur, nonRetenu: undefined,
       choix: { rang: x.rang, pourquoi: sansReference(x.pourquoi ?? ''), bande: x.bande } });
     pris.add(e.id);

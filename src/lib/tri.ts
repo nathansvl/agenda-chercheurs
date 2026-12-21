@@ -281,11 +281,13 @@ export const loinAuCoeur = (e: Trie) => e.zone === 'loin' && !estEcheance(e) && 
  *  déplacement immédiat. Un appel ou un financement au cœur des sujets (coeur) va dans « À préparer », quelle que soit la
  *  distance. */
 export const appelLoinAuCoeur = (e: Trie) => e.zone === 'loin' && estEcheance(e) && !!e.coeur;
-/** E4 (R3) : jusqu'où un événement très pertinent reste dans la liste principale, marqué « Trajet exceptionnel » : le trajet
- *  exceptionnel réglé ; s'il n'est pas réglé, une fois et demie le trajet habituel et au moins une heure de plus (Z1 : les
- *  Entretiens du contentieux, premier choix d'Opus, à 3 h de Saint-Étienne pour un trajet de 2 h, rangés « à plus de 2 h » ;
- *  Z7 : le compilateur certifié, premier choix, à 1 h 45 de Paris pour un trajet d'1 h). Seuls les très pertinents en
- *  profitent : rien d'autre n'entre par cette limite implicite (P4-04, trajet exceptionnel jamais posé d'office). */
+/** E4 (R3) : jusqu'où un choix « au cœur » d'Opus revient dans la liste principale, marqué « Trajet exceptionnel » : le
+ *  trajet exceptionnel réglé seulement (Z1 : les Entretiens du contentieux, premier choix, à 3 h pour un trajet exceptionnel de
+ *  3 h, rangés « à plus de 2 h »). Jamais au-delà d'un trajet que la personne a choisi (P7-02, P4-04). */
+export const limiteRetour = (p: { temps_max_min: number; temps_exception_min: number }) => Math.max(p.temps_max_min, p.temps_exception_min);
+/** E4 : limite qui sert de base à la tolérance des lointains : le trajet exceptionnel réglé ; s'il n'est pas réglé, une fois
+ *  et demie le trajet habituel et au moins une heure de plus (Z7 : le compilateur certifié, premier choix d'Opus, à 1 h 45 de
+ *  Paris pour un trajet d'1 h, reste montré dans la section des lointains). */
 export const limiteExceptionnelle = (p: { temps_max_min: number; temps_exception_min: number }) =>
   p.temps_exception_min > p.temps_max_min ? p.temps_exception_min : Math.max(Math.round(p.temps_max_min * 1.5), p.temps_max_min + 60);
 /** E4 : au-delà de la limite exceptionnelle, un événement au cœur des sujets (note A2 au cœur, ou choix « au cœur » d'Opus)
@@ -1740,9 +1742,7 @@ export function trieBrut(d: Donnees, p: Profil, e: Evenement): Trie {
   const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
   const prochaine = e.seances.find(s => s >= aujourdhui()) ?? e.date_debut;
   const loin = !e.en_ligne && !(p.format !== 'sur_place' && e.visio === true) && minutes != null && (minutesMax ?? minutes) > p.temps_max_min;
-  // E4 : dans la limite exceptionnelle, un choix « au cœur » d'Opus revient dans la liste (appliquerClassement).
-  const exceptionnel = loin && !avion && (minutesMax ?? minutes)! <= limiteExceptionnelle(p);
-  return { ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: loin ? 'loin' : minutes == null && !e.en_ligne ? 'sans_lieu' : 'proche', exceptionnel, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine };
+  return { ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: loin ? 'loin' : minutes == null && !e.en_ligne ? 'sans_lieu' : 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine };
 }
 function selonAvis(d: Donnees, p: Profil, classes: Trie[], garder: (a: string | undefined) => boolean): Trie[] {
   const parId = new Map(classes.map(e => [e.id, e]));
@@ -2472,8 +2472,6 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     else if (minutes == null) zone = 'sans_lieu';
     else if ((minutesMax ?? minutes) <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
     else if ((minutesMax ?? minutes) <= p.temps_exception_min) { zone = tresPertinent && !avion ? 'proche' : 'loin'; exceptionnel = true; }
-    // E4 (R3) : trajet exceptionnel non réglé, un très pertinent reste dans la liste jusqu'à limiteExceptionnelle.
-    else if (tresPertinent && !avion && (minutesMax ?? minutes) <= limite) { zone = 'proche'; exceptionnel = true; }
     else if (!voisin) zone = 'loin';
     else if (opts.relache || plancher < A2.cote) { zone = 'loin'; if (opts.relache) motifs.push('trajet'); }
     else continue;
@@ -2645,7 +2643,7 @@ export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts
   const format: Format = opts.format ?? ((p as any).format as Format) ?? 'les_deux';
   const filtre = (e: any) => !p.types.includes(e.type) || horsFormat(e, format) || (opts.gratuit && e.gratuit === false)
     || (!opts.avecEcartes && donnees.avis.get(e.id) === 'pas_pour_moi');
-  const res = appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1, memoA2 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; }, limiteExceptionnelle(p));
+  const res = appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1, memoA2 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; }, limiteRetour(p), limiteExceptionnelle(p));
   // P9-04 (passe 9, P4) : « événement rattaché à ton établissement » sur un colloque de l'ENS de Lyon, alors que son
   // laboratoire est à l'UCA. Une ligne du classement qui parle de son laboratoire ou de son établissement n'est gardée que si
   // l'événement est vraiment rattaché à l'une de ses structures ; sinon ce membre de phrase est retiré.
