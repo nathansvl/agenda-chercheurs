@@ -20,7 +20,8 @@ import '../styles/profil.css';
 type Section = 'bienvenue' | 'sujets' | 'trajet' | 'mail' | 'compte';
 interface Props {
   profil: Profil | null; action: string; section: Section;
-  comptes?: { sujets: Record<string, CompteSujet>; voisins: Record<string, { terme: string; liste: number; loin: number }[]>; noms: Record<string, { vague: boolean; avenir: number; passes: number; liste?: number; derniere?: string }> };
+  comptes?: { sujets: Record<string, CompteSujet>; voisins: Record<string, { terme: string; liste: number; loin: number }[]>; noms: Record<string, { vague: boolean; avenir: number; passes: number; liste?: number; derniere?: string }>;
+    noms_liste?: Record<string, number>; suggestions?: unknown[] };
   enregistre?: boolean; lieuRamene?: string;
   /** MO8 : le résultat d'un enregistrement qui apparaît plus bas (les ponts) est annoncé près du bouton, avec un lien qui y mène. */
   suite?: { href: string; texte: string };
@@ -66,6 +67,15 @@ const detailNom = (n: string) => {
   // P5-04 : avec sa dernière intervention connue quand l'agenda en a une.
   return (c.passes ? t('compte.nom_passe', { n: c.passes }) : t('compte.nom_inconnu')) + '. ' + (c.derniere ? t('p5.nom_derniere', { x: c.derniere }) + ' ' : '') + phraseVeille(t, langue, p);
 };
+// AFF-R1 (21/12/2026) : ce que /api/compter rendrait à l'ouverture, déjà calculé par la page (réglages), pour que profil.js peigne
+// les nombres et les suggestions dès la construction des pastilles, sans saut ni second calcul.
+const initialSujets = comptes ? JSON.stringify({
+  comptes: (p?.mots ?? []).filter(m => comptes.sujets[m]).map(m => ({ ...comptes.sujets[m], enregistre: true, voisins: comptes.voisins[m] ?? [] })),
+  suggestions: comptes.suggestions ?? [],
+}) : undefined;
+const initialNoms = comptes ? JSON.stringify({
+  comptes: (p?.suivies ?? []).filter(n => comptes.noms[n]).map(n => ({ ...comptes.noms[n], liste: comptes.noms_liste?.[n] ?? 0 })),
+}) : undefined;
 const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.enregistrer_' + section);
 ---
 <form method="post" action={action} id={idForm} class="form-profil" data-profil={section} data-textes={JSON.stringify(textes)} data-auto={auto ? '1' : undefined} data-temps-max-initial={p?.temps_max_min} data-compte={user ? user.id.slice(-10) : undefined} novalidate>
@@ -76,7 +86,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
       <ChampEtiquettes id="discipline" genre="domaines" label={t('profil.discipline')} aide={t('profil.discipline_aide')} valeurs={disciplinesDe(p?.discipline ?? '')} />
 
       <ChampEtiquettes id="mots" genre="sujets" picto="sujet" label={t('profil.mots')} aide={t('profil.mots_aide_etiquettes')} valeurs={p?.mots ?? []}
-        details={comptes ? (p?.mots ?? []).map(m => ({ texte: m, detail: detailSujet(m) })) : []} />
+        details={comptes ? (p?.mots ?? []).map(m => ({ texte: m, detail: detailSujet(m) })) : []} initial={initialSujets} />
       {/* P8-03 (passe 8) : laboratoire ou établissement, poste ; facultatifs. */}
       <ChampMulti genre="labos" labos={p?.labos ?? []} />
       <ChampMulti genre="postes" postes={p?.postes ?? []} />
@@ -148,7 +158,7 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
       {section === 'sujets' && (
         <>
           <ChampEtiquettes id="suivies" genre="noms" picto="personne" label={t('profil.personnes')} aide={t('profil.personnes_aide_etiquettes')} valeurs={p?.suivies ?? []}
-            details={comptes ? (p?.suivies ?? []).map(n => ({ texte: n, detail: detailNom(n), classe: comptes.noms[n]?.vague ? 'vague' : undefined })) : []} />
+            details={comptes ? (p?.suivies ?? []).map(n => ({ texte: n, detail: detailNom(n), classe: comptes.noms[n]?.vague ? 'vague' : undefined })) : []} initial={initialNoms} />
           <fieldset>
             <legend class="avec-picto"><Fragment set:html={picto('type')} />{t('profil.types')}</legend>
             <input type="hidden" name="types_presents" value="1">

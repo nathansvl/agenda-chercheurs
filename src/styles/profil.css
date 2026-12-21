@@ -100,6 +100,10 @@
 .form-profil .choix-pastilles label { position: relative; display: inline-flex; }
 .form-profil .choix-pastilles input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .form-profil .choix-pastilles span { display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: 16px; border: 2px solid var(--encre); border-radius: 999px; font-weight: 600; background: var(--carte); }
+/* 21/12/2026 (vérificateur de mise en page) : « Avec ce trajet : N événements » était à 5 px sous les pastilles des durées. */
+.form-profil p.trajet-effet { margin-block-start: 8px; }
+/* Même mesure : « Voir un aperçu du mail » collait au menu du jour (4 px) ; 12 px, comme un lien sous son champ. */
+.form-profil select + p.aide { margin-block-start: 12px; }
 .form-profil .choix-pastilles input:checked + span { background: var(--encre); color: var(--papier); }
 .form-profil .choix-pastilles input:focus-visible + span { outline: 3px solid var(--encre); outline-offset: 2px; }
 .section-reglages .form-profil.auto .envoi-profil .bouton { display: none; }

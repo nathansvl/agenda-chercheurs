@@ -69,7 +69,14 @@
     const go = () => {
       e.scrollIntoView({ behavior: reduit.matches ? 'auto' : 'smooth', block: 'start' });
       e.classList.remove('repere'); void e.offsetWidth; e.classList.add('repere');
-      const b = e.querySelector('[data-deplier]'); if (b) b.focus({ preventScroll: true });
+      const b = e.querySelector('[data-deplier]'); if (b) { b.focus({ preventScroll: true }); return; }
+      // 21/12/2026 : une fiche encore « en attente » (page légère, public/suite-agenda.js) n'a pas de bouton ; elle est
+      // remplacée par sa fiche complète quand elle approche de l'écran. Le focus et le repère passent à la fiche complète.
+      if (e.hasAttribute('data-attente')) document.addEventListener('agenda:fiches-completes', () => {
+        const f = document.getElementById(id); const b2 = f && f.querySelector('[data-deplier]');
+        if (f) f.classList.add('repere');
+        if (b2) b2.focus({ preventScroll: true });
+      }, { once: true });
     };
     // Dans le tiroir (téléphone, tablette) : on le ferme d'abord, puis on mène à la fiche.
     if (window.AuxMenu && window.AuxMenu.ouvert()) { window.AuxMenu.fermer(); setTimeout(go, reduit.matches ? 0 : 280); } else go();

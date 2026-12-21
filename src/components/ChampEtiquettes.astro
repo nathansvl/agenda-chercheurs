@@ -9,11 +9,12 @@ interface Props {
   details?: { texte: string; detail: string; classe?: string }[];
   placeholder?: string;
   picto?: NomPicto;  // 02/12/2026 : icône J1 de la fonction (sujet, personne), devant le libellé
+  initial?: string;  // AFF-R1 (21/12/2026) : nombres et suggestions déjà calculés par la page, en JSON (public/profil.js)
 }
-const { id, label, aide, valeurs, genre = 'simple', details = [], placeholder = '', picto: nomPicto } = Astro.props;
+const { id, label, aide, valeurs, genre = 'simple', details = [], placeholder = '', picto: nomPicto, initial } = Astro.props;
 const { t } = Astro.locals;
 ---
-<div class="champ-etiquettes" data-etiquettes={genre} data-champ={id}>
+<div class="champ-etiquettes" data-etiquettes={genre} data-champ={id} data-initial={initial}>
   <label class:list={['champ', { 'avec-picto': nomPicto }]} for={id}>{nomPicto && <Fragment set:html={picto(nomPicto)} />}{label}</label>
   <p class="aide" id={`aide-${id}`}>{aide}</p>
   <textarea id={id} name={id} aria-describedby={`aide-${id}`} rows={Math.max(3, valeurs.length + 2)} data-placeholder={placeholder}>{valeurs.join('\n')}</textarea>

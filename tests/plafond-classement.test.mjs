@@ -1,18 +1,22 @@
-// Plafond du classement qui suit les inscrits réels actifs (migration 048, 08/12/2026). Tout se passe dans une transaction
-// ANNULÉE à la fin : la migration est rejouée, des inscrits et des dépenses factices sont ajoutés, rien n'est gardé en base.
+// Plafond du classement qui suit les inscrits réels actifs (migration 048, 08/12/2026 ; fonctions réécrites par 049, espaces).
+// Tout se passe dans une transaction ANNULÉE à la fin : des inscrits et des dépenses factices sont ajoutés, rien n'est gardé.
+// 21/12/2026 : le test ne rejoue plus 048. Depuis 049, budget_site_ok lit le plafond de l'espace courant
+// (app.plafond_ia_espace(app.espace())) : rejouer 048 levait « seuil 100 introuvable » et le test s'arrêtait avant tout
+// contrôle. Il vérifie désormais les fonctions EN BASE, telles que le site les appelle, dans l'espace des chercheurs.
 // Aucun appel d'IA. Usage : node --env-file=.env.local tests/plafond-classement.test.mjs (code de sortie 1 en cas d'échec).
 import pg from 'pg';
-import fs from 'node:fs';
 const c = new pg.Client({ connectionString: process.env.DATABASE_URL_UNPOOLED });
 await c.connect();
 const q = async (s, p) => (await c.query(s, p)).rows;
 const ok = (cond, msg) => { console.log(`${cond ? 'OK ' : 'ÉCHEC'} ${msg}`); if (!cond) process.exitCode = 1; };
 try {
   await c.query('begin');
-  await c.query(fs.readFileSync(new URL('../db/migrations/048_plafond_classement_inscrits.sql', import.meta.url), 'utf8'));
-  // rejouable
-  await c.query(fs.readFileSync(new URL('../db/migrations/048_plafond_classement_inscrits.sql', import.meta.url), 'utf8'));
-  ok(true, 'migration appliquée deux fois sans erreur');
+  await c.query(`select set_config('app.espace', 'chercheurs', true)`);
+  for (const f of ['app.est_compte_test(text)', 'app.plafond_ia_total()', 'app.inscrits_reels_actifs()', 'app.plafond_classement()',
+    'app.classement_reserver(text, boolean)', 'app.budget_site_ok()', 'app.plafond_ia_espace(text)'])
+    ok((await q('select to_regprocedure($1) is not null x', [f]))[0].x, `${f} en base`);
+  ok(Number((await q(`select app.plafond_ia_espace('chercheurs') p`))[0].p) === Number((await q('select app.plafond_ia_total() p'))[0].p),
+    'plafond de l\'espace chercheurs = plafond commun');
   for (const [e, t] of [['a@exemple.org', true], ['x@example.com', true], ['pas6-t3@gmail.com', true], ['reveilqa01@gmail.com', true],
     ['prenom.nom@univ-st-etienne.fr', false], ['nathan.srvl@gmail.com', false], ['prenom.nom@icloud.com', false]])
     ok((await q('select app.est_compte_test($1) t', [e]))[0].t === t, `est_compte_test(${e}) = ${t}`);
@@ -22,17 +26,21 @@ try {
     await c.query(`delete from app.classements_demandes where user_id = 'essai048-reserve'`);
     return (await q(`select app.classement_reserver('e', true) r`))[0].r;
   };
-  const dep = async () => Object.fromEntries(Object.entries((await q(`select coalesce(sum(cout_usd),0) t, coalesce(sum(cout_usd) filter (where poste like 'classement%'),0) cl from app.depenses_ia where le >= date_trunc('month', now())`))[0]).map(([k, v]) => [k, Number(v)]));
-  const d0 = await dep();
-  console.log(`dépenses du mois : ${d0.t.toFixed(2)} $, classement ${d0.cl.toFixed(2)} $`);
-  ok(await reserver() === 'ok', 'réservation acceptée sous les seuils');
-  await c.query(`insert into app.depenses_ia (poste, cout_usd) values ('classement-profil', $1)`, [9.5 - d0.cl - 0.01]);
-  ok(await reserver() === 'ok', 'acceptée à 9,49 $ de classement (plafond 10 $)');
-  await c.query(`insert into app.depenses_ia (poste, cout_usd) values ('classement-profil', 0.02)`);
-  ok(await reserver() === 'budget', 'refusée à 9,51 $ de classement (95 % de 10 $)');
+  const dep = async () => Object.fromEntries(Object.entries((await q(`select coalesce(sum(cout_usd),0) t, coalesce(sum(cout_usd) filter (where poste like 'classement%'),0) cl from app.depenses_ia where le >= date_trunc('month', now()) and espace = 'chercheurs'`))[0]).map(([k, v]) => [k, Number(v)]));
+  // 21/12/2026 : les dépenses réelles du mois (99 $ ce jour-là) faisaient refuser pour le garde-fou commun ce qui devait l'être
+  // pour le plafond du classement. Dans la transaction annulée, on part d'un mois vide : les seuils se testent seuls.
+  const reel = await dep();
+  console.log(`dépenses réelles du mois : ${reel.t.toFixed(2)} $, classement ${reel.cl.toFixed(2)} $ (mises de côté le temps du test)`);
+  await c.query(`delete from app.depenses_ia where le >= date_trunc('month', now()) and espace = 'chercheurs'`);
   const n0 = (await q('select app.inscrits_reels_actifs() n'))[0].n;
   const p0 = Number((await q('select app.plafond_classement() p'))[0].p);
   console.log(`aujourd'hui : ${n0} inscrits réels actifs, plafond du classement ${p0} $`);
+  const seuil = 0.95 * p0;
+  ok(await reserver() === 'ok', 'réservation acceptée sous les seuils');
+  await c.query(`insert into app.depenses_ia (poste, cout_usd) values ('classement-profil', $1)`, [seuil - 0.01]);
+  ok(await reserver() === 'ok', `acceptée à ${(seuil - 0.01).toFixed(2)} $ de classement (plafond ${p0} $)`);
+  await c.query(`insert into app.depenses_ia (poste, cout_usd) values ('classement-profil', 0.02)`);
+  ok(await reserver() === 'budget', `refusée à ${(seuil + 0.01).toFixed(2)} $ de classement (95 % de ${p0} $)`);
   ok(p0 === Math.min(100, Math.max(10, n0)), 'plafond = min(100, max(10, n))');
   // Inscrits factices : 25 réels actifs, 5 tests, 3 réels sans sujet, 3 réels inactifs (ni mail ni visite depuis 60 j).
   const cree = async (email, { sujet = true, mail = true, vu = null } = {}) => {
@@ -62,7 +70,7 @@ try {
   const def = (await q(`select pg_get_functiondef('app.classement_reserver(text, boolean)'::regprocedure) d`))[0].d;
   ok(def.includes('0.995 * app.plafond_ia_total()') && def.includes('0.95 * app.plafond_classement()'), 'classement_reserver lit les plafonds');
   const def2 = (await q(`select pg_get_functiondef('app.budget_site_ok()'::regprocedure) d`))[0].d;
-  ok(def2.includes('< app.plafond_ia_total()'), 'budget_site_ok lit le plafond commun');
+  ok(def2.includes('app.plafond_ia_espace(app.espace())'), 'budget_site_ok lit le plafond de l\'espace courant (049)');
   // Droits des rôles de connexion.
   for (const r of ['role_app', 'role_collecte', 'role_envoi', 'role_suivi'])
     ok((await q(`select has_function_privilege($1, 'app.plafond_classement()', 'execute') x`, [r]))[0].x, `${r} peut lire le plafond`);

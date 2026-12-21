@@ -8,7 +8,8 @@ import AjoutCalendrier from '../components/AjoutCalendrier.astro';
 import { picto } from '../lib/pictos';
 import { profilDe, enregistrerProfil, type Profil } from '../lib/profil';
 import { commeUtilisateur } from '../lib/db';
-import { pontsEcran } from '../lib/ponts';
+import { pontsEcran, pontsProposes } from '../lib/ponts';
+import { suggerer } from '../lib/suggestions';
 import { compteurs } from '../lib/tri';
 import { nomDiscipline } from '../i18n';
 
@@ -40,9 +41,24 @@ const profil = brouillon ?? enBase;
 // Passe 3 (P3-09) : sans doublons, seulement les ponts qui mènent à des événements, les plus fournis d'abord (24 au plus).
 // E11 (21/12/2026) : le nombre de chaque pont vient désormais de la liste (pontsEcran avec le profil), un second tri ; les deux
 // calculs passent en même temps, chacun sur sa connexion, pour que la page n'attende pas l'un après l'autre.
+// AFF-R1 (21/12/2026) : nombres des sujets et suggestions « Pour t'inspirer » calculés ici, comme /api/compter les donnerait à
+// l'ouverture (même tri, mêmes lectures : ponts et sujets suivis ensemble). La page arrive complète ; profil.js ne relance
+// le calcul qu'au premier changement. Avant : « calcul… » puis « 19 à venir » et le bloc des suggestions faisaient grandir
+// la section après le chargement (CLS 0,03 à 0,10 de 768 à 1920 px).
 const [ponts, comptes] = enBase ? await Promise.all([
   commeUtilisateur(user.id, c => pontsEcran(c, user.id, enBase.mots, enBase.discipline, 24, enBase)),
-  commeUtilisateur(user.id, c => compteurs(c, enBase)),
+  commeUtilisateur(user.id, async c => {
+    const x = await compteurs(c, enBase);
+    const { d, sujets, domaines } = x.interne;
+    let suggestions: ReturnType<typeof suggerer> = [];
+    if (sujets.length || domaines.length) {
+      const proposes = enBase.mots.length ? await pontsProposes(c, user.id, enBase.mots, enBase.discipline) : [];
+      const partages = enBase.mots.length && (await c.query(`select to_regprocedure('app.sujets_suivis_avec(text[])') f`)).rows[0].f
+        ? (await c.query('select avec, mot from app.sujets_suivis_avec($1)', [enBase.mots])).rows : [];
+      suggestions = suggerer(d, { sujets, domaines, langue: Astro.locals.langue, disciplines: enBase.discipline, refuses: [], dernier: '', ponts: proposes, partages });
+    }
+    return { ...x, suggestions };
+  }),
 ]) : [[], undefined];
 const mauvaisMot = Astro.url.searchParams.has('confirmation');
 const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre'], ['trajet', 'reglages.trajet'], ['mail', 'reglages.mail'], ['abonnement', 'reglages.calendrier'], ['compte', 'reglages.compte']];
@@ -123,6 +139,9 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
   <script is:inline src="/profil.js" defer></script>
 </Page>
 <style>
+  /* 21/12/2026 (vérificateur de mise en page) : le sommaire touchait le jambage du titre « Réglages » (22 px du titre de
+     36 px, 0,4 corps tout juste) ; 16 px de plus. */
+  .sommaire-reglages { margin-block-start: 16px; }
   .sommaire-reglages ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .sommaire-reglages a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 2px solid var(--encre); color: var(--encre); text-decoration: none; font-weight: 600; }
   .sommaire-reglages a:hover { background: var(--encre); color: var(--papier); }

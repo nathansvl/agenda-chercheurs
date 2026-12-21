@@ -433,7 +433,9 @@ footer.pied .soutenir .partage + .recommander-mail { margin-block-start: -4px; }
 .apercu .quoi > .type-evt { justify-self: start; }
 .apercu .quoi > .qui { margin-block-start: 8px; }
 @media (max-width: 600px) {
-  .pied-colonnes { row-gap: 48px; }
+  /* 21/12/2026 : « .pied-colonnes » seul perdait contre le « gap: 24px 48px » de da6.css (ordre des feuilles au build) : 24 px
+     mesurés en production au-dessus de « Soutenir ». Sélecteur renforcé. */
+  footer.pied .pied-colonnes { row-gap: 48px; }
   .soutenir > .pied-titre { margin-block-end: 0 !important; }
 }
 .barre-liste .recherche-agenda input { padding-inline-start: calc(24px + 1rem); }

@@ -2906,6 +2906,9 @@ export async function compteurs(c: pg.PoolClient, p: Profil) {
     voisins: Object.fromEntries(sujets.filter((s, i) => comptes[i].liste + comptes[i].loin === 0).map(s => [s.mot, voisins(d, p, s, p.mots, domaines)])),
     noms: Object.fromEntries((await compterNoms(c, p.suivies)).map(x => [x.nom, x])),
     total: d.prep.length,
+    // AFF-R1 (21/12/2026) : la page des réglages en tire aussi les suggestions « Pour t'inspirer » (même calcul que /api/compter),
+    // pour arriver complète au premier affichage au lieu de grandir quand la réponse arrive (CLS 0,03 à 0,10).
+    interne: { d, sujets, domaines },
   };
 }
 

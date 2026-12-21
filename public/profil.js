@@ -76,6 +76,12 @@
       if (s.length >= 2 && s.length <= 80 && !vus[norm(s)]) { vus[norm(s)] = 1; valeurs.push(s); }
     });
     var comptes = {};
+    // AFF-R1 (21/12/2026) : dans les réglages, les nombres et les suggestions sont déjà calculés par la page (data-initial) ;
+    // ils sont peints dès la construction des pastilles. Avant, « calcul… » puis « 19 à venir » et le bloc « Pour t'inspirer »
+    // arrivaient après le chargement et faisaient descendre toute la suite (CLS 0,03 à 0,10).
+    var initial = null;
+    try { initial = JSON.parse(div.getAttribute('data-initial') || 'null'); } catch (e) {}
+    if (initial && Array.isArray(initial.comptes)) initial.comptes.forEach(function (c) { comptes[norm(c.mot || c.nom)] = c; });
 
     var ul = el('ul', 'etiquettes'); ul.setAttribute('role', 'list'); ul.setAttribute('aria-label', label.textContent);
     var saisie = el('div', 'etq-saisie');
@@ -550,9 +556,12 @@
     }
 
     rendre();
+    if (initial) { majAides(); if (Array.isArray(initial.suggestions)) inspirer(initial.suggestions); }
     return {
       genre: genre,
       restaure: restaure,
+      // AFF-R1 : vrai quand chaque valeur affichée a déjà son nombre venu de la page (aucun brouillon restauré).
+      pret: function () { return !!initial && !restaure && valeurs.every(function (v) { return !!comptes[norm(v)]; }); },
       oublier: function () { oublierStock(cleBrouillon); },
       // Enregistré dans la base : la valeur du serveur est désormais celle-ci, le brouillon n'a plus lieu d'être.
       enregistre: function () { valeurServeur = valeurs.join(String.fromCharCode(10)); oublierStock(cleBrouillon); saisi = false; },
@@ -933,7 +942,11 @@
       var dd = form.querySelector('input[name=temps_max]:checked');
       compteurEl.__n = Number(compteurEl.dataset.initial);
       compteurEl.__duree = dd ? String((dd.closest('label') || dd.parentNode).textContent || '').trim() : '';
-    } else if (champs.mots || champs.suivies || compteurEl) compter();
+    } else if (!compteurEl && (champs.mots || champs.suivies) && Object.keys(champs).every(function (k) {
+      // AFF-R1 (21/12/2026) : sujets et personnes déjà comptés par la page : même règle que D16, pas de second calcul à
+      // l'ouverture, il repart au premier changement.
+      var c = champs[k]; return (c.genre !== 'sujets' && c.genre !== 'noms') || (c.pret && c.pret());
+    })) { /* déjà peint */ } else if (champs.mots || champs.suivies || compteurEl) compter();
     // Une requête en cours est annulée avant de quitter la page (sinon Safari la signale comme une erreur).
     window.addEventListener('pagehide', function () { clearTimeout(tmC); if (ctrl) ctrl.abort(); });
 
