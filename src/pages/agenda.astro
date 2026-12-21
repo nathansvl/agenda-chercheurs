@@ -12,7 +12,7 @@ import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions, garderLabosLocalises } from '../lib/profil';
 import { compterNoms } from '../lib/tri';
-import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, dansLeCalendrier, rubriquesListe, aVoirAussi, estOeuvre, horsDAtteinte, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
+import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, dansLeCalendrier, rubriquesListe, horsDAtteinte, listeDeLaPage, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
 import EncartProfil from '../components/EncartProfil.astro';
 import { noter } from '../lib/usage';
@@ -157,9 +157,8 @@ const [hP, mP] = maintenantParis.split(':').map(Number);
 // de la page entière, compteurs compris.
 // 15/12/2026 (culture, 062) : une œuvre (film, exposition, spectacle) n'est dans la page, compteurs, calendrier et carte
 // compris, que si elle est retenue dans « À voir aussi » (trois par semaine au plus) : jamais un film à chaque séance.
-const tousEvenements2 = tousEvenements0.filter(e => !horsDAtteinte(e, ajd, hP * 60 + mP));
-const oeuvresRetenues = new Set(aVoirAussi(tousEvenements2, ajd).map(e => e.id));
-const tousEvenements1 = tousEvenements2.filter(e => !estOeuvre(e) || oeuvresRetenues.has(e.id));
+// E9 (passe C2) : même fonction que les compteurs des réglages et de l'accueil (listeDeLaPage, src/lib/tri.ts).
+const tousEvenements1 = listeDeLaPage(tousEvenements0, ajd, hP * 60 + mP);
 // 02/12/2026 (après P8-01) : un événement retenu par le classement parce que la recherche libre d'un sujet l'a trouvé
 // (« histoire de la domestication » par « domestication ») n'avait aucune raison pour ce sujet : sa pastille restait à 0
 // alors qu'il était dans la liste. Il reçoit la raison du sujet qui le trouve, avec la même recherche (sujetsRecherche) :

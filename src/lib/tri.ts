@@ -18,7 +18,9 @@ import { proximiteEntre, sousChampsProfil, sousChampsEvenement, amorcerSousChamp
 import { rapprocheur, amorcerTextesLabo } from './labo';
 
 /** ou 'juge' : jugement de pertinence mis en commun (036) ; juge et juge_en portent sa raison courte, voisin le dit « voisin ». */
-export type Raison = { genre: 'mot' | 'personne' | 'pont' | 'labo'; libelle: string; source?: string; discipline?: string; terme?: string; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge' | 'etiquettes'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
+export type Raison = { genre: 'mot' | 'personne' | 'pont' | 'labo'; libelle: string; source?: string; discipline?: string; terme?: string;
+  /** E11 : pont ajouté à un événement déjà dans la liste pour une autre raison (son texte porte l'équivalent du pont). */
+  aussi?: boolean; ou?: 'titre' | 'resume' | 'mots_cles' | 'sens' | 'juge' | 'etiquettes'; domaine?: boolean; proche?: boolean; famille?: boolean; juge?: string; juge_en?: string; voisin?: boolean };
 export type Evenement = {
   id: string; titre: string; type: string; date_debut: string; heure_debut: string; heure_fin: string; date_fin: string | null;
   date_limite: string | null; lieu: string; ville: string; pays: string; lat: number | null; lon: number | null; en_ligne: boolean;
@@ -299,7 +301,7 @@ export function horsDAtteinte(e: Trie, ajd: string, maintenantMin: number) {
   return d != null && maintenantMin + (e.minutes ?? 0) > d + 60;
 }
 /** P9-04 : événement de son laboratoire qui ne touche aucun de ses sujets (rubrique « De ton laboratoire »). */
-export const parLabo = (e: Trie) => e.raisons.some(r => r.genre === 'labo') && !e.raisons.some(r => r.genre === 'personne' || r.genre === 'pont' || (r.genre === 'mot' && !r.domaine));
+export const parLabo = (e: Trie) => e.raisons.some(r => r.genre === 'labo') && !e.raisons.some(r => r.genre === 'personne' || (r.genre === 'pont' && !r.aussi) || (r.genre === 'mot' && !r.domaine));
 export const LABO_MAX = 10;
 const minutesParis = () => { const [h, m] = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':').map(Number); return h * 60 + m; };
 /** LOG01 (revue du 14/12/2026) : « De ton laboratoire » ne montrait que les 10 prochains, mais dansLaListe, les pastilles,
@@ -559,7 +561,10 @@ const AMBIGUS = new Set(['travail', 'travaux', 'work', 'labour', 'labor', 'oblig
   'platforms', 'independant', 'independants', 'independante', 'independantes', 'animal', 'animaux', 'animale', 'animales', 'animals',
   'interspecifique', 'interspecifiques', 'education', 'educatif', 'educative', 'educatifs', 'educatives', 'policy', 'numerique', 'numeriques',
   'digital', 'ville', 'villes', 'bete', 'betes', 'tier', 'tiere', 'bird', 'birds', 'oiseau', 'oiseaux', 'espece', 'especes', 'faune', 'wildlife',
-  'droit', 'droits', 'law', 'sante', 'protection', 'agence', 'agency', 'environnement', 'environment', 'pouvoir', 'executif']);
+  'droit', 'droits', 'law', 'sante', 'protection', 'agence', 'agency', 'environnement', 'environment', 'pouvoir', 'executif',
+  // E11 (passe C2) : « pierre (10) » proposé pour « journée carrière » (Z3). La traduction « carrières » trouvait seule, dans le
+  // titre, le cycle « Carrières et construction » (carrières de pierre) : carrière dit aussi bien le métier que la pierre.
+  'carriere', 'carrieres']);
 export const motAmbigu = (m: string) => AMBIGUS.has(m) || AMBIGUS.has(racine(m));
 /** Un mot vide ou trop général pour faire un sujet à lui seul (proposition d'ajout depuis la recherche, 01/12/2026). */
 export const motTropGeneral = (m: string) => VIDES.has(m) || GENERIQUES.has(m);
@@ -1475,7 +1480,9 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
   return { prep: s_.cacheEv.prep, avis, ponts, trains, jugements: s_.cacheEv.jugements };
 }
 
-export type Options = { avecEcartes?: boolean; format?: Format; gratuit?: boolean; relache?: boolean; jugementsExacts?: boolean };
+/** classementDe (E9, passe C2) : profil contre lequel juger si le classement par Opus est à jour, quand seul le trajet diffère
+ *  du profil enregistré (compteur en direct des réglages du trajet). */
+export type Options = { avecEcartes?: boolean; format?: Format; gratuit?: boolean; relache?: boolean; jugementsExacts?: boolean; classementDe?: Profil };
 /** Temps de trajet d'un événement depuis le point de départ (vrais horaires SNCF quand ils existent, sinon une estimation et sa fourchette). */
 // Tests à l'aveugle T8 et T9 (01/12/2026) : hors du réseau SNCF, l'estimation à vol d'oiseau mettait Oxford à 6 h 15 de
 // Paris (4 h en vrai, par l'Eurostar) et Hambourg à 10 h 15 (8 h). Grandes gares étrangères reliées à Paris par un train
@@ -2463,6 +2470,22 @@ export async function nombresPourTermes(c: pg.PoolClient, termes: string[]) {
   return res;
 }
 const estGeneral = (d: Donnees, s: Sujet) => nombreDe(d, s) > seuilGeneral(d);
+/** E11 (passe à l'aveugle C2, 15/12/2026) : « J'ai coché justice environnementale (9 à venir), mais sa pastille affiche 0 dans
+ *  l'agenda, alors qu'une journée sur la justice environnementale y figure » (Z1). Un pont ne donnait sa raison qu'aux
+ *  événements entrés par lui seul ; ceux déjà dans la liste par un sujet (4 sur 8 mesurés pour Z1) ne la portaient pas, et
+ *  la pastille du pont, qui compte les fiches qui la portent, restait à 0. Les ponts cochés dont l'équivalent figure dans le
+ *  titre, le résumé ou les mots-clés de l'événement (même test que pontDans), pour les ajouter en raison secondaire. */
+const champsParId = new WeakMap<Donnees['prep'], Map<string, Champs>>();
+export function pontsDuTexte(d: Donnees, id: string): Pont[] {
+  if (!d.ponts.length) return [];
+  let m = champsParId.get(d.prep);
+  if (!m) { m = new Map(d.prep.map(x => [x.e.id, x.champs])); champsParId.set(d.prep, m); }
+  const ch = m.get(id);
+  if (!ch) return [];
+  const vus = new Set<string>();
+  return d.ponts.filter(pt => { const t = normaliserCourt(pt.equivalent); const k = normaliser(pt.equivalent);
+    return !vus.has(k) && (dans(ch.titre, t) || dans(ch.resume, t) || dans(ch.mots_cles, t)) && !!vus.add(k); });
+}
 /** Le premier pont gardé dont l'équivalent figure dans le titre, le résumé ou les mots-clés.
  *  Tests à l'aveugle T9 (01/12/2026) : l'équivalent seul ne suffit plus quand on connaît les sujets de la personne ; il faut
  *  un second indice qui rattache l'événement à ses sujets : la famille d'un de ses sujets (« animaux », « espèces »), ou un
@@ -2547,7 +2570,14 @@ export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts
   // P7-01 (passe 7, 02/12/2026) : un classement fait sur un profil modifié depuis n'est plus jeté (la page revenait au tri
   // A2 complet, 23 puis 53 puis 23 événements) : il reste affiché, marqué périmé, jusqu'au classement suivant.
   if (!triA2Actif() || opts.relache || process.env.CLASSEMENT === 'off') return classes;
-  const cl = await lireClassement(c, p);
+  // E9 (passe à l'aveugle C2, 15/12/2026) : « passer de 2 h à 3 h affiche 2 de moins qu'avec 2 h » (Z3), 1 h 36 puis 2 h 32
+  // (mesuré sur Z6). Le compteur en direct du trajet jugeait le classement périmé dès que la durée changeait, et un classement
+  // périmé ne garde que ses choix déjà retenus par les règles (P9-03, pensé pour un sujet retiré) : agrandir le trajet
+  // retirait ainsi les choix d'Opus que les règles seules n'auraient pas pris. Quand seul le trajet diffère du profil
+  // enregistré (sujets, personnes, domaine, laboratoire identiques), le classement reste valable et ses choix sont rangés
+  // selon le nouveau trajet (au-delà, dans « Loin mais au cœur de tes sujets »).
+  const cl0 = await lireClassement(c, p);
+  const cl = cl0?.perime && opts.classementDe ? { ...cl0, perime: !(await import('./classement')).classementAJour(opts.classementDe, cl0.empreinte) } : cl0;
   if (info) info.classement = cl ? { perime: cl.perime, cree_le: cl.cree_le, empreinte: cl.empreinte, demande: cl.demande } : { perime: false, cree_le: null, empreinte: null, demande: cl === null ? await lireDemande(c, p) : null };
   marquer('cl');
   if (!cl) return classes;
@@ -2650,7 +2680,18 @@ export function compterDetail(d: Donnees, p: Profil, sujets: Sujet[], domaines: 
 export const toucheInteret = (i: { genre: string; libelle: string }) => (e: Trie) =>
   e.raisons.some(r => r.genre === i.genre && normaliser(r.libelle) === normaliser(i.libelle));
 export const nombreInteret = (base: Trie[], i: { genre: string; libelle: string }) => base.filter(e => dansLaListe(e) && toucheInteret(i)(e)).length;
-export const nombrePourToi = (base: Trie[]) => base.filter(e => e.raisons.length > 0 && dansLaListe(e)).length;
+// E9 (passe C2) : « 58 événements dans l'agenda contre 62 dans les réglages pour le même trajet » (Z1), 16 contre 24 (Z4).
+// Les réglages ne comptaient que les événements munis d'une raison, alors que la page compte toute la liste : un choix d'Opus
+// sans raison des règles (Penser le maritime 6, Quantifier l'écologie ?) entrait dans l'agenda mais pas dans les réglages
+// (82 contre 79 mesurés sur Z2, 52 contre 49 sur Z4). Un seul nombre : celui des fiches de la liste.
+export const nombrePourToi = (base: Trie[]) => base.filter(dansLaListe).length;
+/** E9 : ce que la page garde de la liste triée, et donc ce que tous les compteurs comptent : événements du jour finis ou hors
+ *  d'atteinte retirés (P7-04), œuvres seulement si « À voir aussi » les retient (062). */
+export function listeDeLaPage(l: Trie[], ajd: string, maintenantMin: number): Trie[] {
+  const atteignables = l.filter(e => !horsDAtteinte(e, ajd, maintenantMin));
+  const oeuvres = new Set(aVoirAussi(atteignables, ajd).map(e => e.id));
+  return atteignables.filter(e => !estOeuvre(e) || oeuvres.has(e.id));
+}
 
 /** Termes voisins d'un sujet qui ne trouve rien, pris dans les DONNÉES RÉELLES (mots-clés des sources et mots du sujet
  *  lui-même), jamais inventés par un modèle. Chacun est compté par la même correspondance que la liste. */
@@ -2878,5 +2919,5 @@ export async function listeAffichee(c: pg.PoolClient, p: Profil, d: Donnees, tou
   const [h, m] = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':').map(Number);
   const ajd = aujourdhui();
   const { avecRaisonsRecherche } = await import('./raisons-recherche');
-  return avecRaisonsRecherche(d, { ...p, mots: tous.filter(s => !s.domaine).map(s => s.mot) }, classes.filter(e => !horsDAtteinte(e, ajd, h * 60 + m)));
+  return avecRaisonsRecherche(d, { ...p, mots: tous.filter(s => !s.domaine).map(s => s.mot) }, listeDeLaPage(classes, ajd, h * 60 + m));
 }

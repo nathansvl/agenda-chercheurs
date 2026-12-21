@@ -31,11 +31,23 @@ export function contenuMailSemaine(tous: Trie[], donnees: Donnees, profil: Profi
   const suivies = prendre(tous.filter(e => !deja.has(e.id) && !commence(e) && e.raisons.some(r => r.genre === 'personne')), 10);
   // 02/12/2026 (jugement de pertinence) : les sujets voisins seulement s'il reste de la place après les pertinents, et
   // jamais seuls : un mail ne part pas pour des voisins uniquement.
-  const nouveauxDe = (l: Trie[]) => l.filter(e => e.zone === 'proche' && !deja.has(e.id) && !estEcheance(e) && !e.avis && e.prochaine > jour).sort((a, b) => b.score - a.score);
+  // E10 (passe à l'aveugle C2, 15/12/2026) : « Strasbourg (4 h 40, cortèges de métiers) n'a rien à y faire » (Z2), Turin (Z4,
+  // Z6). Les nouveautés venaient de toute la zone « proche » du site, trajet exceptionnel et visio lointaine compris. Le mail
+  // ne garde que ce qui tient dans le trajet habituel ou se suit en ligne ; au-delà, seulement un choix « au cœur » du
+  // classement (le site, lui, continue de tout montrer, marqué « Trajet exceptionnel »).
+  const minutes = (e: Trie) => e.minutesMax ?? e.minutes;
+  const aPortee = (e: Trie) => e.en_ligne || (minutes(e) != null && minutes(e)! <= profil.temps_max_min) || (!!e.choix && !e.voisin);
+  // E10 : « J'attendrais d'un mail du lundi d'abord ce qui se passe dans la semaine ou les quinze jours » (Z3). Ce qui a lieu
+  // dans les 14 jours passe devant, dans le choix comme dans l'ordre du mail ; le reste suit par intérêt, puis par date.
+  const quinzaine = jourPlus(jour, 14);
+  const bientot = (e: Trie) => e.prochaine <= quinzaine;
+  const nouveauxDe = (l: Trie[]) => l.filter(e => e.zone === 'proche' && aPortee(e) && !deja.has(e.id) && !estEcheance(e) && !e.avis && e.prochaine > jour)
+    .sort((a, b) => Number(bientot(b)) - Number(bientot(a)) || b.score - a.score);
   const pertinents = prendre(nouveauxDe(tous.filter(e => !e.voisin)), MAX_NOUVEAUX);
   const voisinsMail = pertinents.length ? prendre(nouveauxDe(tous.filter(e => e.voisin)), MAX_NOUVEAUX - pertinents.length) : [];
   const parDate = (a: Trie, b: Trie) => a.prochaine.localeCompare(b.prochaine);
-  const principaux = [...pertinents.sort(parDate), ...voisinsMail.sort(parDate)];
+  const choisis = [...pertinents.sort(parDate), ...voisinsMail.sort(parDate)];
+  const principaux = [...choisis.filter(bientot), ...choisis.filter(e => !bientot(e))];
   const ailleurs = prendre(tous.filter(e => e.zone === 'ailleurs' && !deja.has(e.id)), profil.curiosite === 2 ? 3 : profil.curiosite === 1 ? 2 : 0);
   // LOG05 : un appel masqué d'office sur le site (appelMasque) ne part pas non plus dans le mail.
   const echeances = prendre(tous.filter(e => estEcheance(e) && !appelMasque(e) && e.zone !== 'loin' && !deja.has(e.id))

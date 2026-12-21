@@ -38,7 +38,7 @@ const enBase0 = await profilDe(user.id);
 if (Astro.request.method === 'GET' && !url.searchParams.has('etape') && enBase0?.onboarding_fini) return Astro.redirect('/agenda');
 
 // Les ponts n'existent qu'une fois les sujets enregistrés : l'écran n'apparaît que s'il a quelque chose à montrer.
-const pontsDe = async (p: Profil | null) => p ? await commeUtilisateur(user.id, c => pontsEcran(c, user.id, p.mots, p.discipline)) : [];
+const pontsDe = async (p: Profil | null) => p ? await commeUtilisateur(user.id, c => pontsEcran(c, user.id, p.mots, p.discipline, 12, p)) : [];
 const etapesDe = (nbPonts: number) => ORDRE.filter(e => e !== 'ponts' || nbPonts > 0);
 
 const lienAgenda = (liste: Etape[]) => '/agenda?bienvenue' + (liste.length ? '&passe=' + [...new Set(liste)].join(',') : '');

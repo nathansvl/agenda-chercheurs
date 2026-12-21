@@ -76,7 +76,11 @@ export const POST: APIRoute = async ({ locals, request }) => {
     // D8 (tests C1, 14/12/2026) : « rénovation urbaine 4 à venir » à l'accueil, puis 0 à la visite suivante ; pastille à 7 et
     // réglages à un autre nombre. Les compteurs comptent désormais la liste que la page Agenda montrera (listeAffichee :
     // classement par Opus compris, événements du jour finis retirés), comme les pastilles et les réglages.
-    const { comptes, base } = compterDetail(d, p, sujets, domaines, undefined, await listeAffichee(c, p, d, [...sujets, ...domaines]));
+    // E9 (passe C2) : un trajet en cours de réglage ne périme pas le classement (tri.ts, trierAvec) : le profil de référence est
+    // celui de la requête avec le trajet enregistré. Si autre chose a changé (sujets, domaine, laboratoire), son empreinte ne
+    // correspond pas au classement, qui reste périmé comme avant.
+    const classementDe = enBase ? { ...p, transport: enBase.transport, temps_max_min: enBase.temps_max_min, temps_exception_min: enBase.temps_exception_min } : undefined;
+    const { comptes, base } = compterDetail(d, p, sujets, domaines, undefined, await listeAffichee(c, p, d, [...sujets, ...domaines], { classementDe }));
     // P4-05 : même calcul que la page Agenda et les réglages (nombrePourToi, nombreInteret).
     const pourToi = nombrePourToi(base);
     // C1 et C2 (11/12/2026) : suggestions de sujets pendant la saisie, tirées de l'agenda en mémoire (src/lib/suggestions.ts).

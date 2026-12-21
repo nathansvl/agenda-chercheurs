@@ -36,10 +36,16 @@ const motsDe = (x: Terme) => (x.m ??= cleComplete(x).split(' '));
 // 14/12/2026 (tests C1, D10) : « presque » admet une faute de frappe dans un mot tapé de 7 lettres et plus (seconde passe
 // seulement, quand la saisie exacte ne trouve rien : « gentrifiction » propose « gentrification »).
 const SEUIL_FAUTE = 7;
-function score(k: string, m: string[], q: string, mots: string[], presque = false) {
+// E11 (passe à l'aveugle C2, 15/12/2026) : « Coq » proposait d'abord coque, coqueluche, coquille d'œuf (Z7). Un terme qui
+// contient chaque mot tapé en entier (« Coq (assistant de preuve) ») passe devant ceux où il n'est que le début d'un mot,
+// à fréquence égale ; tant qu'aucun mot entier ne correspond (saisie en cours), rien ne change. Le bonus est petit pour les
+// termes de l'agenda, pour que leur fréquence continue de compter (« arts », 16 événements, reste devant « art vidéo », 1).
+const MOT_ENTIER = 30, MOT_ENTIER_AGENDA = 10;
+function score(k: string, m: string[], q: string, mots: string[], presque = false, entier = MOT_ENTIER) {
   if (!mots.every(w => m.some(x => presque ? commencePresque(x, w, SEUIL_FAUTE) : x.startsWith(w)))) return -1;
   if (presque) return 20 - Math.min(15, k.length / 4);
-  if (k === q) return 100;
+  if (k === q) return 100 + entier;
+  if (mots.every(w => m.includes(w))) return (k.startsWith(q) ? 60 : 30) - Math.min(20, k.length / 4) + entier;
   if (k.startsWith(q)) return 60 - Math.min(20, k.length / 4);
   return 30 - Math.min(20, k.length / 4);
 }
@@ -53,7 +59,7 @@ export function proposerTermes(q: string, genre: 'sujets' | 'domaines', langue: 
   const chercher = (presque: boolean) => {
     const vus = new Map<string, { t: string; n: number; s: number }>();
     for (const [k, v] of ag[genre]) {
-      const s = score(k, k.split(' '), q, mots, presque);
+      const s = score(k, k.split(' '), q, mots, presque, MOT_ENTIER_AGENDA);
       if (s >= 0) vus.set(k, { t: v.t, n: v.n, s: s + 40 + Math.min(20, v.n * 2) });
     }
     // Filtre rapide sur la clé de tri : le premier mot tel quel ; avec une faute, le plus long mot tapé (7 lettres et plus)

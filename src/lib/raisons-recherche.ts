@@ -4,7 +4,7 @@
 // sujet : il reçoit la raison du sujet qui le trouve, avec la même recherche (sujetsRecherche). Copie, jamais l'objet trié.
 import { rechercher } from './recherche';
 import { sujetsRecherche } from './classement';
-import { normaliser, type Trie, type Raison, type Donnees } from './tri';
+import { normaliser, pontsDuTexte, type Trie, type Raison, type Donnees } from './tri';
 import type { Profil } from './profil';
 
 export function avecRaisonsRecherche(donnees: Donnees, profil: Profil, evts: Trie[]): Trie[] {
@@ -20,6 +20,13 @@ export function avecRaisonsRecherche(donnees: Donnees, profil: Profil, evts: Tri
         ajouts.set(e.id, [...(ajouts.get(e.id) ?? []), { genre: 'mot', libelle: mot, terme: req, ou: dansTitre ? 'titre' : 'resume' }]);
       }
     }
+  }
+  // E11 (passe C2) : les ponts cochés dont l'équivalent est dans le texte d'un événement de la liste entrent en raison
+  // secondaire (aussi), à la suite des autres : la pastille du pont compte alors ce que la liste montre sur ce terme.
+  if (donnees.ponts.length) for (const e of evts) {
+    const deja = new Set([...e.raisons, ...(ajouts.get(e.id) ?? [])].filter(r => r.genre === 'pont').map(r => normaliser(r.libelle)));
+    const pts = pontsDuTexte(donnees, e.id).filter(pt => !deja.has(normaliser(pt.equivalent)));
+    if (pts.length) ajouts.set(e.id, [...(ajouts.get(e.id) ?? []), ...pts.map(pt => ({ genre: 'pont' as const, libelle: pt.equivalent, source: pt.mot_source, discipline: pt.discipline, aussi: true }))]);
   }
   return ajouts.size ? evts.map(e => ajouts.has(e.id) ? { ...e, raisons: [...e.raisons, ...ajouts.get(e.id)!] } : e) : evts;
 }

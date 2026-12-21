@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { normaliser, nombresPourTermes } from './tri';
+import type { Profil } from './profil';
 
 /** Le domaine peut en compter plusieurs (pastilles), rangés en une ligne séparée par « ; ». */
 export const disciplinesDe = (s: string) => String(s || '').split(/\s*;\s*|\n/).map(x => x.trim()).filter(Boolean);
@@ -35,12 +36,22 @@ export async function pontsProposes(c: pg.PoolClient, userId: string, mots: stri
 }
 
 export type PontEcran = PontPropose & { n: number };
+async function nombresDansLaListe(c: pg.PoolClient, p: Profil, ponts: PontPropose[]): Promise<Map<string, number>> {
+  const { chargerDonnees, sujetsDuTri, listeAffichee, dansLaListe } = await import('./tri');
+  const d0 = await chargerDonnees(c, p);
+  const d = { ...d0, ponts: ponts.map(x => ({ mot_source: x.mot_source, discipline: x.discipline, equivalent: x.equivalent })) };
+  const { sujets, domaines } = await sujetsDuTri(c, p);
+  const liste = (await listeAffichee(c, p, d, [...sujets, ...domaines])).filter(dansLaListe);
+  const n = new Map<string, number>();
+  for (const e of liste) for (const r of e.raisons) if (r.genre === 'pont') { const k = normaliser(r.libelle); n.set(k, (n.get(k) ?? 0) + 1); }
+  return new Map(ponts.map(x => [x.equivalent, n.get(normaliser(x.equivalent)) ?? 0]));
+}
 /** Passe 3 (P3-09, 01/12/2026) : l'écran des ponts alignait 40 à 80 cases, avec des doublons (« géographies animales »
  *  quatre fois, « Animal studies » et « animal studies ») et des ponts qui ne menaient à rien. Désormais : un seul exemplaire
  *  de chaque équivalent (sans tenir compte des majuscules ni des accents), seulement ceux qui mènent à au moins un
  *  événement, les 12 plus fournis (plus ceux déjà cochés), regroupés par sujet de départ, avec leur nombre d'événements.
  *  L'enregistrement (api/ponts) reste fondé sur la liste complète : rien de ce qui n'est pas montré n'est modifié. */
-export async function pontsEcran(c: pg.PoolClient, userId: string, mots: string[], discipline = '', max = 12): Promise<PontEcran[]> {
+export async function pontsEcran(c: pg.PoolClient, userId: string, mots: string[], discipline = '', max = 12, profil?: Profil | null): Promise<PontEcran[]> {
   const tous = await pontsProposes(c, userId, mots, discipline);
   if (!tous.length) return [];
   const uniques = new Map<string, PontPropose>();
@@ -49,7 +60,11 @@ export async function pontsEcran(c: pg.PoolClient, userId: string, mots: string[
     const deja = uniques.get(k);
     if (!deja || (p.garde && !deja.garde)) uniques.set(k, p);
   }
-  const nombres = await nombresPourTermes(c, [...uniques.values()].map(p => p.equivalent));
+  // E11 (passe à l'aveugle C2, 15/12/2026) : « justice environnementale (9 à venir) » coché, puis 0 dans la pastille de
+  // l'agenda (Z1, Z5). Le nombre comptait tous les événements à venir qui contiennent le terme, n'importe où, à n'importe
+  // quelle distance. Avec le profil, il compte ce que la pastille montrera : les fiches de la liste (même tri, même trajet,
+  // même classement) qui porteraient ce pont, tous les ponts proposés étant posés comme cochés.
+  const nombres = profil ? await nombresDansLaListe(c, profil, [...uniques.values()]) : await nombresPourTermes(c, [...uniques.values()].map(p => p.equivalent));
   const liste = [...uniques.values()].map(p => ({ ...p, n: nombres.get(p.equivalent) ?? 0 }));
   const gardes = liste.filter(p => p.garde);
   const autres = liste.filter(p => !p.garde && p.n > 0).sort((a, b) => b.n - a.n || a.equivalent.localeCompare(b.equivalent));
