@@ -13,6 +13,7 @@ import FAMILLES from '../data/familles-sujets.json';
 import { instantane, aVenir, instantaneEncoreValable, type Instantane } from './instantane';
 import { etatPrepare, attendreEtat, indexFournis, type EtatPrepare } from './etat-prepare';
 import { espaceCourant } from './espace';
+import { marquer } from './chrono';
 import { proximiteEntre, sousChampsProfil, sousChampsEvenement, amorcerSousChamps, PALIERS } from './proximite';
 import { rapprocheur } from './labo';
 
@@ -1341,8 +1342,10 @@ async function rechargerEvenements(c: pg.PoolClient, jour = aujourdhui(), avecEt
   // l'instantané embarqué et pour ce jour. Sinon, préparation à la volée ci-dessous, comme avant.
   if (avecEtat && espaceCourant() === 'chercheurs') {
     await attendreEtat(jour);
+    marquer('etat_lu');
     const et = etatPrepare(jour, champsDe);
-    if (et) { await reprendreEtat(c, et, jour); return; }
+    marquer('etat');
+    if (et) { await reprendreEtat(c, et, jour); marquer('etat_pris'); return; }
   }
   prefiltre = null;
   const inst = instantane();
@@ -1415,6 +1418,7 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
     s_.rechargement = import('./db').then(({ commeUtilisateur }) => commeUtilisateur(null, c2 => rechargerEvenements(c2)))
       .catch(e => console.error('rechargement des événements :', (e as Error).message)).finally(() => { s_.rechargement = null; });
   }
+  marquer('evts');
   const avis = new Map((await c.query('select evenement_id, valeur from avis where user_id = $1', [p.user_id])).rows.map(r => [r.evenement_id as string, r.valeur as string]));
   const ponts = (await c.query(`select p.mot_source, p.discipline, p.equivalent from ponts_gardes g join ponts p on p.id = g.pont_id where g.user_id = $1 and g.garde`, [p.user_id])).rows as Pont[];
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
@@ -1426,7 +1430,9 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
     const x = cacheTrains.get(cle);
     if (x && maintenant - x.le < 24 * 3600_000) trains = x.f;
     else {
+      marquer('trains0');
       trains = await tempsTrainDepuis(c, depart);
+      marquer('trains');
       if (cacheTrains.size > 200) cacheTrains.clear();
       cacheTrains.set(cle, { le: maintenant, f: trains });
     }
@@ -2471,6 +2477,7 @@ export async function sujetsDuTri(c: pg.PoolClient, p: Profil) {
 export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?: Donnees, info?: { classement?: EtatClassement; sujets?: Sujet[] }) {
   const donnees = d ?? await chargerDonnees(c, p);
   const { sujets, domaines } = await sujetsDuTri(c, p);
+  marquer('sujets');
   // C2 (E2, 15/12/2026) : la recherche de la page reprend les sujets du tri (expansions, empreintes), sans les relire.
   if (info) info.sujets = [...sujets, ...domaines];
   return trierAvec(c, p, [...sujets, ...domaines], opts, donnees, info);
@@ -2479,12 +2486,14 @@ export async function trier(c: pg.PoolClient, p: Profil, opts: Options = {}, d?:
  *  (compteurs de l'accueil et des réglages, D8). */
 export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts: Options, donnees: Donnees, info?: { classement?: EtatClassement }) {
   const classes = classer(donnees, p, tous, opts);
+  marquer('a2');
   // Classement par Opus (037) posé sur A2. CLASSEMENT=off sur Vercel l'ignore.
   // P7-01 (passe 7, 02/12/2026) : un classement fait sur un profil modifié depuis n'est plus jeté (la page revenait au tri
   // A2 complet, 23 puis 53 puis 23 événements) : il reste affiché, marqué périmé, jusqu'au classement suivant.
   if (!triA2Actif() || opts.relache || process.env.CLASSEMENT === 'off') return classes;
   const cl = await lireClassement(c, p);
   if (info) info.classement = cl ? { perime: cl.perime, cree_le: cl.cree_le, empreinte: cl.empreinte, demande: cl.demande } : { perime: false, cree_le: null, empreinte: null, demande: cl === null ? await lireDemande(c, p) : null };
+  marquer('cl');
   if (!cl) return classes;
   const { appliquerClassement } = await import('./classement');
   const parId = new Map(donnees.prep.map(x => [x.e.id, x.e]));

@@ -1,6 +1,7 @@
 // Connexions à la base, une par rôle. Aucune ne contourne les règles par ligne.
 import pg from 'pg';
 import { espaceCourant } from './espace';
+import { chronoCourant, cumuler } from './chrono';
 
 const env = (k: string) => (import.meta.env?.[k] ?? process.env[k]) as string | undefined;
 
@@ -55,7 +56,20 @@ export async function commeUtilisateur<T>(userId: string | null, fn: (c: pg.Pool
   }
 }
 async function transaction<T>(userId: string | null, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+  // 21/12/2026 : dans une requête de l'agenda (src/lib/chrono.ts), attente de connexion (bd_cx), nombre de requêtes (bd_n)
+  // et temps passé à les attendre (bd_ms), cumulés dans les repères du journal.
+  const chrono = chronoCourant();
+  const tc = chrono ? performance.now() : 0;
   const c = await pool('role_app').connect();
+  if (chrono) cumuler('bd_cx', performance.now() - tc);
+  const query0 = c.query;
+  if (chrono) (c as any).query = function (...a: any[]) {
+    const t = performance.now();
+    const r = (query0 as any).apply(c, a);
+    cumuler('bd_n', 1);
+    if (r && typeof r.then === 'function') r.then(() => cumuler('bd_ms', performance.now() - t), () => cumuler('bd_ms', performance.now() - t));
+    return r;
+  };
   try {
     await c.query('begin');
     // R19 : la base arrête d'elle-même une requête de plus de 10 s (réglage local à la transaction, compatible avec le pooler).
@@ -68,6 +82,7 @@ async function transaction<T>(userId: string | null, fn: (c: pg.PoolClient) => P
     await c.query('rollback').catch(() => {});
     throw e;
   } finally {
+    if (chrono) (c as any).query = query0;
     c.release();
   }
 }

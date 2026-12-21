@@ -5,6 +5,7 @@
 // Aucune écriture ne retarde une réponse : tout part après coup (waitUntil sur Vercel), une erreur est avalée.
 import { waitUntil } from '@vercel/functions';
 import { commeUtilisateur } from './db';
+import { horsChrono } from './chrono';
 
 export type Evt = { type: string; cible?: string; page?: string; valeur?: unknown; duree_ms?: number | null; le?: Date };
 
@@ -61,7 +62,7 @@ export async function ecrire(userId: string | null, evts: Evt[], limite?: Limite
 /** Note un événement sans attendre. Hors Vercel (local), la promesse tourne seule. */
 export function noter(userId: string | null, e: Evt | Evt[], limite?: Limite) {
   if (process.env.SUIVI === 'off') return;
-  const p = ecrire(userId, Array.isArray(e) ? e : [e], limite).catch(err => { console.error('[suivi]', (err as Error).message); return 0; });
+  const p = horsChrono(() => ecrire(userId, Array.isArray(e) ? e : [e], limite)).catch(err => { console.error('[suivi]', (err as Error).message); return 0; });
   try { waitUntil(p); } catch { /* hors Vercel */ }
 }
 

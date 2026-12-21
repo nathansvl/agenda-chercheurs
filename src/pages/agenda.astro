@@ -35,15 +35,19 @@ import { createHash } from 'node:crypto';
 import { retenirFiches } from '../lib/fiche-memo';
 import { picto } from '../lib/pictos';
 import AttenteClassement from '../components/AttenteClassement.astro';
+import { marquer, type Chrono } from '../lib/chrono';
 
 const { t, user, langue } = Astro.locals;
 // 07/12/2026 (lenteur à froid) : repères en ms depuis l'arrivée de la requête, notés dans le journal d'usage avec la page
 // (valeur.i.l) : debut = chargement du code de la page, tri, recherche, fin du calcul ; le reste jusqu'à la durée totale est le rendu.
 const t0Req = (Astro.locals as any).t0 as number | undefined;
-const reperes: Record<string, number> = {};
-const lap = (k: string) => { if (t0Req != null) reperes[k] = Math.round(performance.now() - t0Req); };
+// 21/12/2026 (lenteur, repères fins) : les repères vont dans le chronomètre de la requête (src/lib/chrono.ts), où le tri et
+// la base posent aussi les leurs ; principaux dans valeur.i.l, détail des étapes dans valeur.i.f.
+const chrono = (Astro.locals as any).chrono as Chrono | null | undefined;
+const reperes: Record<string, number> = chrono?.l ?? {};
+const lap = (k: string) => { if (chrono) marquer(k); else if (t0Req != null) reperes[k] = Math.round(performance.now() - t0Req); };
 lap('debut');
-(Astro.locals as any).suiviInfo = { l: reperes };
+(Astro.locals as any).suiviInfo = chrono ? { l: chrono.l, f: chrono.f } : { l: reperes };
 // 07/12/2026 : quand la page tarde, le middleware a déjà envoyé la coque (réponse partie) : Astro.redirect et
 // Astro.cookies.set lèvent alors « The response has already been sent ». Le renvoi passe donc par une réponse construite à
 // la main (le middleware le change en location.replace), et un cookie de préférence perdu dans ce cas n'empêche rien.
@@ -95,7 +99,9 @@ let gouts = new Map<string, string>(), nouveaux = new Set<string>();
 // 07/12/2026 : visite d'avant (encart « complète ton profil » : jamais à la première visite qui suit l'accueil).
 let visiteAvant: Date | null = null;
 const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeUtilisateur(user.id, async c => {
+  lap('cx');
   const profil = abandonnee() ? null : await lireProfil(c, user.id);
+  lap('profil');
   if (!profil) return { profil: null, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: 'les_deux' as Format };
   // 07/12/2026 : accueil pas fini, renvoi immédiat (avant le calcul de la liste, qui ferait partir la coque pour rien).
   if (!profil.onboarding_fini) return { profil, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: 'les_deux' as Format };
@@ -117,8 +123,11 @@ const { profil, evenements: tousEvenements0, donnees, formatTri } = await commeU
   if (ec) evtEcarte = (await c.query(`select e.id, e.titre from evenements e join avis a on a.evenement_id = e.id and a.user_id = $2 and a.valeur = 'pas_pour_moi' where e.id = $1`, [ec, user.id])).rows[0] ?? null;
   // R43 (30/11/2026) : avis et ponts lus une seule fois ; la recherche reprend ces mêmes données plus bas.
   if (abandonnee()) return { profil, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: f };
+  lap('req');
   await Astro.locals.avantCalcul?.();
+  lap('coque');
   const donnees = await chargerDonnees(c, profil);
+  lap('donnees');
   if (abandonnee()) return { profil, evenements: [] as Trie[], donnees: null as Donnees | null, formatTri: f };
   return { profil, evenements: await trier(c, profil, { avecEcartes, format: f, gratuit }, donnees, infoTri), donnees, formatTri: f };
 });
@@ -157,6 +166,7 @@ const tousEvenements1 = tousEvenements2.filter(e => !estOeuvre(e) || oeuvresRete
 // la pastille, le filtre par sujet et l'étiquette jaune disent alors la même chose que la liste. Copie, jamais l'objet trié.
 // Sortie dans src/lib/raisons-recherche.ts (03/12/2026) : le détail chargé au clic (api/fiche) refait le même calcul.
 const tousEvenements = donnees ? avecRaisonsRecherche(donnees, profil, tousEvenements1) : tousEvenements1;
+lap('raisons');
 // P7-01 (passe 7, 02/12/2026) : le classement par profil part tout de suite (fin de l'accueil, profil modifié) au lieu
 // d'attendre la tâche ; pendant qu'il se prépare, la liste garde l'ancien classement (ou A2 au premier) et le dit.
 const etatCl = infoTri.classement;
@@ -403,6 +413,7 @@ try {
     return tous.length ? (await c.query('select terme from app.themes_en_recherche($1, $2)', [tous, regionTheme])).rows.map(r => r.terme as string) : [];
   });
 } catch (e) { console.error('recherche par thème :', (e as Error).message); }
+lap('themes');
 
 const parMois = (liste: Trie[]) => {
   const m = new Map<string, Trie[]>();
@@ -555,6 +566,7 @@ const lignesPersonnes = profil.suivies.map(n => ligneDe('personne', n, 'personne
 // P8-04 (passe 8, 02/12/2026) : cinq personnes suivies restaient à 0 sans un mot (« impossible de savoir si le suivi est
 // actif »). Une personne à 0 dit pourquoi : des interventions hors de la liste (trajet, filtres), la dernière connue avec sa
 // date, ou aucune connue. Lu seulement pour les personnes à 0 (compterNoms, intervenants gardés une heure en mémoire).
+lap('colonne');
 const pourquoiZero = new Map<string, string>();
 const zeroNoms = lignesPersonnes.filter(x => x.n === 0).map(x => x.libelle);
 if (zeroNoms.length) {
@@ -565,6 +577,7 @@ if (zeroNoms.length) {
     }
   } catch (e) { console.error('personnes à 0 :', (e as Error).message); }
 }
+lap('noms');
 const lienLointains = lienAgenda({ loin: '1', sujet: null }) + '#lointains';
 // Proposition d'ajout depuis la recherche (01/12/2026, demande de Nathan) : le mot cherché, s'il n'est ni un sujet ni une
 // personne suivie, est proposé au-dessus des résultats ; « verifier » laisse le navigateur demander au lexique ou aux annuaires.

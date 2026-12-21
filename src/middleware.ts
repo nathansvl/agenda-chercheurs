@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { auth } from './lib/auth';
 import { etatInstance } from './lib/chaud';
+import { nouveauChrono, sousChrono, poser, horsChrono } from './lib/chrono';
 import { prechargerEtat } from './lib/etat-prepare';
 import { langueDepuis, traduire, type Langue } from './i18n';
 import { estPassagere, pool } from './lib/db';
@@ -38,6 +39,8 @@ export const onRequest = defineMiddleware((ctx, next) => {
 });
 
 const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
+  // 21/12/2026 : instance neuve ou non à l'arrivée de la requête, et âge du processus (repères de /agenda, chrono.ts).
+  const tArrivee = performance.now(), neuve = !etatInstance.agendaPret;
   // 14/12/2026 (relecture de l'état d'une instance neuve) : l'agenda préparé au build est lu et décompressé en tâche de fond
   // dès maintenant, pendant la session et la lecture du profil ; le tri n'aura plus qu'à le désérialiser.
   if (!etatInstance.agendaPret && ctx.locals.espace === 'chercheurs'
@@ -69,6 +72,7 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   const panne = () => Promise.reject(Object.assign(new Error('Query read timeout'), {}));
   const lire = () => simulee === 'session' ? panne() as never : auth.api.getSession({ headers: ctx.request.headers });
   let session: Awaited<ReturnType<typeof lire>> = null;
+  const tSession = performance.now();
   try { session = await lire(); }
   catch (e) {
     try { await new Promise(r => setTimeout(r, 400)); session = await lire(); }
@@ -143,7 +147,13 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
     const partie = new Promise<void>(r => { coquePartie = r; });
     ctx.locals.avantCalcul = () => Promise.race([partie, attendre(2500).then(() => {})]);
   }
-  const pPage: Promise<Response> = simulee === 'page' ? panne() as never : next();
+  // 21/12/2026 (lenteur, repères fins) : la page de l'agenda tourne dans un chronomètre (src/lib/chrono.ts) que le tri et la
+  // base remplissent ; ses repères deviennent valeur.i.l du journal. ses : lecture de la session (avant t0) ; avant : arrivée
+  // jusqu'à t0 ; up : âge du processus en s ; neuve : agenda pas encore chargé sur cette instance à l'arrivée.
+  const chrono = chemin === '/agenda' ? nouveauChrono(t0) : null;
+  if (chrono) poser(chrono, { ses: Math.round(t0 - tSession), avant: Math.round(t0 - tArrivee), up: Math.round(process.uptime()), neuve: neuve ? 1 : 0 });
+  (ctx.locals as any).chrono = chrono;
+  const pPage: Promise<Response> = simulee === 'page' ? panne() as never : chrono ? sousChrono(chrono, () => next()) : next();
   if (froid) {
     const coque = await Promise.race([coqueAgenda(ctx.url.origin, l), attendre(1500)]);
     if (coque) return apresEnvoi(enCoque(coque, pPage, noterReponse, noterErreur, calme, coquePartie), ctx.locals.apresEnvoi);
@@ -181,7 +191,7 @@ function apresEnvoi(r: Response, taches: (() => unknown)[] | undefined): Respons
   const lancer = () => {
     if (lance) return; lance = true;
     setTimeout(() => {
-      Promise.allSettled(taches.splice(0).map(t => { try { return t(); } catch (e) { return Promise.reject(e); } }))
+      Promise.allSettled(taches.splice(0).map(t => { try { return horsChrono(t); } catch (e) { return Promise.reject(e); } }))
         .then(rs => { for (const x of rs) if (x.status === 'rejected') console.error('après envoi :', (x.reason as Error)?.message ?? x.reason); })
         .finally(fini);
     }, 0);
