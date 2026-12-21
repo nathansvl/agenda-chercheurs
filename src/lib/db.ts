@@ -39,6 +39,7 @@ export function pool(role: 'role_auth' | 'role_app' | 'role_collecte' | 'role_su
 export function estPassagere(e: unknown): boolean {
   const x = e as { code?: string; message?: string } | null;
   if (!x) return false;
+  if ((x as { coupure?: boolean }).coupure) return true;
   if (x.code && ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'ENOTFOUND', 'EAI_AGAIN', '57P01', '57P03', '53300', '08000', '08001', '08003', '08006', '57014'].includes(x.code)) return true;
   return /timeout|timed out|connection (terminated|error)|terminating connection|server closed the connection|too many (clients|connections)|getaddrinfo|socket hang up|fetch failed|Connection terminated/i.test(x.message ?? '');
 }
@@ -62,6 +63,13 @@ async function transaction<T>(userId: string | null, fn: (c: pg.PoolClient) => P
   const tc = chrono ? performance.now() : 0;
   const c = await pool('role_app').connect();
   if (chrono) cumuler('bd_cx', performance.now() - tc);
+  // 21/12/2026 (le serveur de dev est tombé sur une coupure de Neon en pleine transaction) : l'écouteur 'error' du pool ne
+  // couvre que les connexions inactives. Un client sorti du pool qui perd sa connexion émet 'error' sur lui-même ; sans
+  // écouteur, le processus entier tombe. La requête en cours échoue alors d'elle-même (panne passagère, retentée une fois
+  // par commeUtilisateur), et le client abîmé est détruit au lieu de revenir dans le pool.
+  let casse: Error | null = null;
+  const surErreur = (e: Error) => { casse = e; console.error('base : connexion perdue pendant une transaction :', e.message); };
+  c.on('error', surErreur);
   const query0 = c.query;
   if (chrono) (c as any).query = function (...a: any[]) {
     const t = performance.now();
@@ -79,10 +87,14 @@ async function transaction<T>(userId: string | null, fn: (c: pg.PoolClient) => P
     await c.query('commit');
     return r;
   } catch (e) {
-    await c.query('rollback').catch(() => {});
+    if (casse && e && typeof e === 'object') (e as { coupure?: boolean }).coupure = true;
+    if (!casse && estPassagere(e)) casse = e as Error;
+    if (!casse) await c.query('rollback').catch(() => {});
     throw e;
   } finally {
     if (chrono) (c as any).query = query0;
-    c.release();
+    c.removeListener('error', surErreur);
+    // Un client abîmé (coupure, délai dépassé) est détruit : rendu au pool, il ferait échouer la requête suivante.
+    c.release(casse ?? undefined);
   }
 }
