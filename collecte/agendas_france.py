@@ -35,6 +35,17 @@ NON_EVENEMENT = re.compile(r"(?i)^\s*(agenda|événements?|evenements?|actualit�
                            r"|^\s*appels? (?:à|a) (?:communications?|contributions?|projets?|candidatures?)\s*$")
 GENERIQUE = re.compile(r"(?i)^\s*(agenda|événements?|évènements?|evenements?|actualités?|manifestations|page d.accueil|accueil|"
                        r"cherche[rz]? (un|une|dans).*|que recherchez.vous.*|rechercher?.{0,30}|menu|navigation)\s*$")
+# D11 (22/12/2026) : une fiche de l'agenda dont le type affiché est « Publication » ou « Parution » annonce un livre, pas une
+# rencontre (Institut des Amériques : « Citoyens atlantiques… de Marieke Polfliet », du 27/11 au 27/12, sans lieu). Le
+# champ de type des agendas Drupal (« field--name-field-type-evenement ») le dit ; le titre et le JSON-LD (« Event ») non.
+TYPE_PAGE_NON_EVENEMENT = re.compile(r'(?i)field--name-field-type-evenement[^>]*>\s*(?:publications?|parutions?|ouvrages?|livres?)\s*<')
+
+
+def page_pas_un_evenement(h):
+    """Vrai si la page de la fiche se déclare elle-même autre chose qu'un événement (parution d'un livre)."""
+    return bool(TYPE_PAGE_NON_EVENEMENT.search(h or ''))
+
+
 CP_VILLE = re.compile(r'\b(\d{2})\s?(\d{3})\s+([A-ZÉÈ][\wÀ-ÿ\'’ -]{1,40}?)(?:\s+(?:cedex|CEDEX)\b.*)?(?=\s*(?:$|[,|.<(]|\d))')
 
 
@@ -459,7 +470,7 @@ def evenements_fiches(poli, f, fuseau, deja, cache):
         except Exception:
             continue
         if not h: continue
-        e = lire_fiche(h, u, fuseau)
+        e = None if page_pas_un_evenement(h) else lire_fiche(h, u, fuseau)
         # Attribut HTML resté collé au titre (« … " onclick="window.open(…) », IEA de Paris).
         if e: e['titre'] = re.sub(r'"\s*[\w-]+\s*=\s*["\'].*$', '', e['titre']).strip()
         if e and (NON_EVENEMENT.search(e['titre']) or len(e['titre']) < 6): e = None
