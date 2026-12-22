@@ -6,14 +6,15 @@ const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 // moins 70 % de ce qui est déjà en base. Code de sortie 2, la table en place reste intacte.
 const MIN_GARES = 1000, MIN_TRAJETS = 500000, PART_MIN = 0.7;
 const gares = Object.entries(d.poles ?? {});
-// 22/12/2026 (D2, D4) : par paire, le temps tous trains, le temps sans TGV (null au-delà de 8 h ou sans liaison), et le dernier
+// 22/12/2026 (D2, D4) : par paire, le temps tous trains, le temps sans TGV (null au-delà de 12 h ou sans liaison : sans TGV,
+// Lyon-Lille fait 10 h 49, qu'un plafond de 8 h affichait « 8 h 10 »), et le dernier
 // départ de « de » qui arrive à « a » avant minuit, tous trains et sans TGV (null s'il n'y en a pas). Une paire entre dans la
-// table si l'un des deux temps fait 8 h au plus (une paire à plus de 8 h tous trains n'a alors que son temps réel). Une table
+// table si le temps tous trains fait 8 h au plus ou le temps sans TGV 12 h au plus (une paire à plus de 8 h tous trains n'a alors que son temps réel). Une table
 // JSON d'avant (sans ces clés) se charge comme avant, ces colonnes à null.
 const lente = d.minutes_sans_tgv ?? {}, ret = d.retour ?? {}, retL = d.retour_sans_tgv ?? {};
 const paires = Object.entries(d.minutes ?? {}).flatMap(([de, m]) => Object.entries(m).map(([a, x]) => {
   const l = lente[de]?.[a];
-  return [de, a, x, l != null && l <= 480 ? l : null, ret[de]?.[a] ?? null, retL[de]?.[a] ?? null];
+  return [de, a, x, l != null && l <= 720 ? l : null, ret[de]?.[a] ?? null, retL[de]?.[a] ?? null];
 }).filter(([, , x, l]) => x <= 480 || l != null));
 const avecSansTgv = paires.filter(x => x[3] != null).length;
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
