@@ -213,7 +213,7 @@
   "profil.supprimer_mauvais_mot": "The confirmation word does not match: type DELETE in capitals.",
   "profil.copier": "Copy the address",
   "profil.copie": "Address copied",
-  "profil.couverture": "What the agenda covers today: {n} upcoming events, in France and neighbouring countries. It reads the calendars of labs in every discipline and the seminar platforms of mathematicians and physicists. The humanities and social sciences, also read in Calenda, remain the best covered.",
+  "profil.couverture": "What the agenda covers today: {n} upcoming events, in France and neighbouring countries. It reads the calendars of labs in every discipline and the seminar platforms of mathematicians, physicists and computer scientists. The humanities and social sciences, also read in Calenda, remain the best covered.",
   "nav.appliquer": "Apply",
   "signaler.description": "Or describe it: title, date, time, place, speakers",
   "signaler.il_faut": "Give a link or a description.",

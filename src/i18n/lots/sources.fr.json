@@ -5,6 +5,8 @@
   "sources.desc.calenda": " : le calendrier des sciences humaines et sociales d'OpenEdition (licence CC0)",
   "sources.desc.indico-in2p3": " : les séminaires, ateliers et écoles des laboratoires de physique nucléaire et des particules",
   "sources.desc.indico-math": " : la plateforme où les laboratoires de mathématiques français annoncent leurs séminaires et leurs conférences",
+  "sources.desc.researchseminars": " : les séminaires de recherche du monde entier annoncés sur la plateforme du MIT, surtout en mathématiques, physique et informatique, souvent en ligne",
+  "sources.desc.academie-medecine": " : les séances hebdomadaires et les journées de l'Académie, à Paris",
   "sources.desc.labos-rnsr": " : la liste officielle des laboratoires publics de toutes les disciplines (Licence Ouverte) ; un programme cherche l'agenda de chacun sur son site et le relit",
   "sources.desc.sciencesconf": " : la plateforme de colloques du CCSD (CNRS, Inria, INRAE), toutes disciplines",
   "sources.desc.theses": " : les soutenances de thèse en France, données de l'Abes sous Licence Ouverte (source : theses.fr, Abes)",

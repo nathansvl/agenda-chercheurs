@@ -2473,5 +2473,78 @@
   ],
   "ajoute": "2026-12-21 (lot E3, couverture hors sciences humaines)",
   "note": "21/12/2026 (E3, Caen) : site RNSR ancien (www.crisco.unicaen.fr) injoignable pour le robot des laboratoires ; robots.txt permis ; droits réservés."
+ },
+ {
+  "nom": "Université Claude Bernard Lyon 1, agenda (conférences)",
+  "url": "https://www.univ-lyon1.fr/agenda",
+  "motif": "univ-lyon1\\.fr/agenda/[^/?#]+$",
+  "ville": "Lyon",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "ecarter": "(?i)spectacle|th[ée][âa]tre|concert|exposition|salon|portes ouvertes|forum|job|stage|inscriptions?|f[êe]te|sport|cin[ée]|festival|remise des dipl",
+  "ajoute": "2026-12-22 (lot couverture, D9)",
+  "note": "22/12/2026 (couverture, D9) : université des sciences et de la santé, absente jusque-là (le robot des laboratoires lit ses unités, pas l'agenda de l'université). 21 conférences à venir le 22/12 (biologie, médecine, physique, géologie). Site lent (environ 18 s par page), fiches déjà vues gardées en cache. robots.txt n'interdit que /adminsite/ et /fcktoolbox/ ; mentions légales : droits réservés, reproduction soumise à autorisation, donc faits et lien seulement, comme Lyon 2, Lyon 3 et l'ENS de Lyon."
+ },
+ {
+  "nom": "CORIA (Rouen, CNRS, INSA, Université de Rouen Normandie), agenda",
+  "url": "https://www.coria.fr/agenda/feed/",
+  "listes": [
+   "https://www.coria.fr/agenda/"
+  ],
+  "motif": "coria\\.fr/agenda/(?!feed|page)[^/?#]+/$",
+  "ville": "Saint-Étienne-du-Rouvray",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Physique",
+   "Énergétique",
+   "Mécanique des fluides"
+  ],
+  "ajoute": "2026-12-22 (lot couverture, D9)",
+  "note": "22/12/2026 (couverture, Rouen) : agenda WordPress du laboratoire, 1 colloque à venir le 22/12 (Holoφ8, novembre 2027). robots.txt permis ; droits réservés : faits et lien seulement."
+ },
+ {
+  "nom": "CHU de Rouen, agenda",
+  "url": "https://www.chu-rouen.fr/agenda/feed/",
+  "listes": [
+   "https://www.chu-rouen.fr/agenda/"
+  ],
+  "motif": "chu-rouen\\.fr/agenda/(?!feed|page)[^/?#]+/$",
+  "ville": "Rouen",
+  "pays": "FR",
+  "format": "fiches",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "fr",
+  "disciplines": [
+   "Médecine"
+  ],
+  "ecarter": "(?i)exposition|concert|collecte|don du sang|portes ouvertes|recrutement|job|forum|march[ée] de no[eë]l",
+  "ajoute": "2026-12-22 (lot couverture, D9)",
+  "note": "22/12/2026 (couverture, Rouen) : conférences et journées du CHU (« Les dilemmes éthiques du consentement », 28/01/2027) ; expositions et vie de l'hôpital écartées. robots.txt permis ; droits réservés : faits et lien seulement."
+ },
+ {
+  "nom": "Synchrotron SOLEIL (Saint-Aubin), Indico",
+  "url": "https://indico.synchrotron-soleil.fr/category/0/events.ics",
+  "ville": "Saint-Aubin",
+  "pays": "FR",
+  "format": "ics",
+  "nature": "recherche",
+  "droits": "reserves",
+  "langue": "en",
+  "disciplines": [
+   "Physique",
+   "Chimie",
+   "Biologie structurale"
+  ],
+  "ecarter": "r[ée]union|\\bmeeting of\\b|steering|comit[ée]|committee|stage (coll[eè]ge|lyc[ée]e)|formation interne",
+  "ajoute": "2026-12-22 (lot couverture, D9)",
+  "note": "22/12/2026 (couverture, chimie et biologie structurale) : Indico du synchrotron, lu par /category/0/events.ics (robots.txt d'Indico : /export/* interdit, /category/0/events.ics permis). 2 événements à venir le 22/12, dont le SOLEIL Users' Meeting. Droits réservés : faits et lien seulement."
  }
 ]

@@ -77,7 +77,7 @@ export function memeEvenement(a: Candidat, b: Candidat): boolean {
 }
 
 // Fiche gardée : celle qui en dit le plus (lieu, heure, texte de la source), puis la source la plus sûre, puis la plus ancienne.
-const RANG_SOURCE: Record<string, number> = { calenda: 3, sciencesconf: 3, hsozkult: 3, fabula: 3, 'univ-droit': 3, theses: 3, hnet: 2, 'ical-europe': 2, 'agendas-france': 2, 'labos-rnsr': 2, 'agenda-surveille': 2, localist: 2, echosciences: 2, 'recherche-web': 1, 'recherche-themes': 1, 'listes-diffusion': 0 };
+const RANG_SOURCE: Record<string, number> = { calenda: 3, sciencesconf: 3, hsozkult: 3, fabula: 3, 'univ-droit': 3, theses: 3, hnet: 2, 'ical-europe': 2, 'agendas-france': 2, 'labos-rnsr': 2, 'agenda-surveille': 2, localist: 2, researchseminars: 2, 'academie-medecine': 2, echosciences: 2, 'recherche-web': 1, 'recherche-themes': 1, 'listes-diffusion': 0 };
 export function valeur(e: Candidat): number {
   return (e.lieu || e.ville || e.en_ligne ? 2 : 0) + (e.heure_debut ? 1 : 0) + ((e.texte ?? 0) > 0 ? 2 : 0) + Math.min(1, (e.resume ?? 0) / 1000)
     + 0.5 * (RANG_SOURCE[e.source] ?? (e.source.startsWith('culture') ? 2 : 1)) + (titreNu(e.titre) === e.titre.trim() ? 1 : 0)

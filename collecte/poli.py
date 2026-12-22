@@ -17,8 +17,10 @@ class TropDeRequetes(Exception):
 
 
 class Poli:
-    def __init__(self, cache=None, delai=1.0):
+    def __init__(self, cache=None, delai=1.0, ua=None):
         self.delai = delai
+        # 22/12/2026 (lot couverture) : nom annoncé au choix du collecteur (« AuxAguetsBot/1.0 (+https://auxaguets.org) »).
+        self.ua = ua or UA
         self.dernier = {}      # site -> instant de la dernière requête
         self.robots = {}       # site -> RobotFileParser
         self.fichier = cache
@@ -32,7 +34,7 @@ class Poli:
         self.ouvreur = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def _attendre(self, site):
-        pause = max(self.delai, self.robots[site].crawl_delay(UA) or 0) if site in self.robots and self.robots[site] else self.delai
+        pause = max(self.delai, self.robots[site].crawl_delay(self.ua) or 0) if site in self.robots and self.robots[site] else self.delai
         reste = self.dernier.get(site, 0) + pause - time.time()
         if reste > 0: time.sleep(reste)
         self.dernier[site] = time.time()
@@ -42,7 +44,7 @@ class Poli:
             rp = LecteurRobots()
             try:
                 self._attendre(site)
-                req = urllib.request.Request(site + '/robots.txt', headers={'User-Agent': UA})
+                req = urllib.request.Request(site + '/robots.txt', headers={'User-Agent': self.ua})
                 with self.ouvreur.open(req, timeout=30) as r:
                     rp.parse(r.read().decode('utf-8', 'replace').splitlines())
             except urllib.error.HTTPError as e:
@@ -54,7 +56,7 @@ class Poli:
 
     def autorise(self, url):
         p = urllib.parse.urlsplit(url)
-        return self._robots(f'{p.scheme}://{p.netloc}').can_fetch(UA, url)
+        return self._robots(f'{p.scheme}://{p.netloc}').can_fetch(self.ua, url)
 
     def lire(self, url, conditionnel=True):
         """Renvoie (texte, change). texte vaut None si la page est interdite ou n'a pas changé (304)."""
@@ -63,7 +65,7 @@ class Poli:
         if not self.autorise(url):
             print('interdit par robots.txt :', url)
             return None, False
-        entetes = {'User-Agent': UA, 'Accept-Language': 'fr'}
+        entetes = {'User-Agent': self.ua, 'Accept-Language': 'fr'}
         connu = self.cache.get(url, {}) if conditionnel else {}
         if connu.get('etag'): entetes['If-None-Match'] = connu['etag']
         if connu.get('last_modified'): entetes['If-Modified-Since'] = connu['last_modified']

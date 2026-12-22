@@ -108,6 +108,19 @@ jobs:
       - name: Universités américaines (Localist)
         continue-on-error: true
         run: pip install certifi && python collecte/localist.py localist.json --deja ids.txt && node collecte/importer-json.mjs localist.json --doublons cache-http/doublons.txt
+      # 22/12/2026 (lot couverture, D9) : researchseminars.org (MIT), séminaires de mathématiques, physique et informatique du
+      # monde entier, souvent en ligne. API publique, usage « faire connaître des événements de recherche » permis ; robot
+      # annoncé AuxAguetsBot, robots.txt lu, 2 s entre deux requêtes, 5 requêtes par passage. Faits et lien seulement.
+      # Tout est relu et réimporté chaque jour (sans ids.txt) : un exposé annoncé « Série : intervenant » prend son vrai titre
+      # dès qu'il est publié ; seuls les doublons d'une autre source déjà écartés sont sautés.
+      - name: researchseminars.org (séminaires de recherche du monde entier)
+        continue-on-error: true
+        run: python collecte/researchseminars.py researchseminars.json --deja cache-http/doublons.txt && node collecte/importer-json.mjs researchseminars.json --doublons cache-http/doublons.txt
+      # 22/12/2026 (lot couverture, D9) : séances et journées de l'Académie nationale de médecine, lues dans le JSON-LD de sa
+      # page d'agenda (une requête par passage) ; droits réservés, faits et lien seulement.
+      - name: Académie nationale de médecine
+        continue-on-error: true
+        run: python collecte/academie_medecine.py academie-medecine.json && node collecte/importer-json.mjs academie-medecine.json --doublons cache-http/doublons.txt
       - name: Portail universitaire du droit
         continue-on-error: true
         run: python collecte/univdroit.py univdroit.json --deja ids.txt --formation-vues cache-http/univdroit-formation-vues.txt && node collecte/importer-json.mjs univdroit.json --doublons cache-http/doublons.txt

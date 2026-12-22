@@ -213,7 +213,7 @@
   "profil.supprimer_mauvais_mot": "La parola di conferma non corrisponde: scrivi ELIMINA in maiuscolo.",
   "profil.copier": "Copia l'indirizzo",
   "profil.copie": "Indirizzo copiato",
-  "profil.couverture": "Cosa copre oggi l'agenda: {n} eventi in programma, in Francia e nei paesi vicini. Legge le agende dei laboratori di tutte le discipline e le piattaforme di seminari di matematici e fisici. Le scienze umane e sociali, lette anche in Calenda, restano le più coperte.",
+  "profil.couverture": "Cosa copre oggi l'agenda: {n} eventi in programma, in Francia e nei paesi vicini. Legge le agende dei laboratori di tutte le discipline e le piattaforme di seminari di matematici, fisici e informatici. Le scienze umane e sociali, lette anche in Calenda, restano le più coperte.",
   "nav.appliquer": "Applica",
   "signaler.description": "Oppure descrivilo: titolo, data, ora, luogo, relatori",
   "signaler.il_faut": "Indica un link o una descrizione.",

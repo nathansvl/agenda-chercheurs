@@ -213,7 +213,7 @@
   "profil.supprimer_mauvais_mot": "Das Bestätigungswort stimmt nicht: Gib LÖSCHEN in Großbuchstaben ein.",
   "profil.copier": "Adresse kopieren",
   "profil.copie": "Adresse kopiert",
-  "profil.couverture": "Was der Kalender heute abdeckt: {n} anstehende Veranstaltungen in Frankreich und den Nachbarländern. Er liest die Kalender von Laboren aller Disziplinen und die Seminarplattformen der Mathematik und der Physik. Die Geistes- und Sozialwissenschaften, die er auch in Calenda liest, sind am besten abgedeckt.",
+  "profil.couverture": "Was der Kalender heute abdeckt: {n} anstehende Veranstaltungen in Frankreich und den Nachbarländern. Er liest die Kalender von Laboren aller Disziplinen und die Seminarplattformen der Mathematik, der Physik und der Informatik. Die Geistes- und Sozialwissenschaften, die er auch in Calenda liest, sind am besten abgedeckt.",
   "nav.appliquer": "Anwenden",
   "signaler.description": "Oder beschreibe sie: Titel, Datum, Uhrzeit, Ort, Vortragende",
   "signaler.il_faut": "Gib einen Link oder eine Beschreibung an.",

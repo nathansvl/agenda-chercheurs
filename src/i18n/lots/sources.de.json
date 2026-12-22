@@ -5,6 +5,8 @@
   "sources.desc.calenda": ": der Kalender der Geistes- und Sozialwissenschaften von OpenEdition (Lizenz CC0)",
   "sources.desc.indico-in2p3": ": Seminare, Workshops und Schulen der französischen Labore für Kern- und Teilchenphysik",
   "sources.desc.indico-math": ": die Plattform, auf der die französischen Mathematiklabore ihre Seminare und Konferenzen ankündigen",
+  "sources.desc.researchseminars": ": Forschungsseminare aus aller Welt, angekündigt auf der Plattform des MIT, vor allem Mathematik, Physik und Informatik, oft online",
+  "sources.desc.academie-medecine": ": die wöchentlichen Sitzungen und Studientage der Akademie in Paris",
   "sources.desc.labos-rnsr": ": das offizielle Verzeichnis der öffentlichen Forschungseinheiten Frankreichs aller Disziplinen (Licence Ouverte); ein Programm sucht den Kalender jeder Einheit auf ihrer Website und liest ihn",
   "sources.desc.sciencesconf": ": die Tagungsplattform des CCSD (CNRS, Inria, INRAE), alle Fächer",
   "sources.desc.theses": ": Disputationen in Frankreich, Daten der Abes unter offener Lizenz (Quelle: theses.fr, Abes)",

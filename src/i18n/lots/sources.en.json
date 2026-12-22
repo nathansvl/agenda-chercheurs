@@ -5,6 +5,8 @@
   "sources.desc.calenda": ": the OpenEdition calendar of the humanities and social sciences (CC0 licence)",
   "sources.desc.indico-in2p3": ": seminars, workshops and schools of the French nuclear and particle physics labs",
   "sources.desc.indico-math": ": the platform where French mathematics labs announce their seminars and conferences",
+  "sources.desc.researchseminars": ": research seminars from around the world announced on the MIT platform, mostly in mathematics, physics and computer science, often online",
+  "sources.desc.academie-medecine": ": the Academy's weekly sessions and study days, in Paris",
   "sources.desc.labos-rnsr": ": the official list of French public research units in every discipline (Licence Ouverte); a program looks for each unit's calendar on its website and reads it",
   "sources.desc.sciencesconf": ": the conference platform of the CCSD (CNRS, Inria, INRAE), all disciplines",
   "sources.desc.theses": ": PhD defences in France, Abes data under the Open Licence (source: theses.fr, Abes)",

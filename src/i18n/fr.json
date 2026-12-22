@@ -213,7 +213,7 @@
   "profil.supprimer_mauvais_mot": "Le mot de confirmation ne correspond pas : écris SUPPRIMER en capitales.",
   "profil.copier": "Copier l'adresse",
   "profil.copie": "Adresse copiée",
-  "profil.couverture": "Ce que l'agenda couvre aujourd'hui : {n} événements à venir, en France et dans les pays voisins. Il lit les agendas des laboratoires de toutes les disciplines et les plateformes de séminaires des mathématiciens et des physiciens. Les sciences humaines et sociales, lues aussi dans Calenda, restent les mieux couvertes.",
+  "profil.couverture": "Ce que l'agenda couvre aujourd'hui : {n} événements à venir, en France et dans les pays voisins. Il lit les agendas des laboratoires de toutes les disciplines et les plateformes de séminaires des mathématiciens, des physiciens et des informaticiens. Les sciences humaines et sociales, lues aussi dans Calenda, restent les mieux couvertes.",
   "nav.appliquer": "Appliquer",
   "signaler.description": "Ou décris-le : titre, date, heure, lieu, intervenants",
   "signaler.il_faut": "Donne un lien ou une description.",
