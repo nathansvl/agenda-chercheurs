@@ -369,7 +369,14 @@ body:has(.ajout-evt[open]) .haut-de-page { visibility: hidden; pointer-events: n
 @media (max-width: 420px) { .js .evt .avis { flex-wrap: wrap; } .js .evt .avis button { min-inline-size: max-content; } }  /* I4 : aucun bouton écrasé à 320 px */
 
 /* P9-19 : fiche visée par un lien du mail, dépliée et marquée. */
-.evt.cible-mail { box-shadow: inset 4px 0 0 var(--encre); }
+/* D14 (22/12/2026) : le trait était une ombre intérieure posée sans marge : il coupait le début de la date (« 30 », « SAM. »)
+   et, au téléphone, les fonds gris du volet le recouvraient (7 tronçons). C'est désormais une bordure, que rien de la fiche ne
+   peut recouvrir, d'un seul tenant sur toute la hauteur, avec 16 px de marge intérieure avant le contenu, dans toutes les
+   dispositions, fiche repliée ou dépliée. Sur ordinateur, la gouttière de 48 px le reçoit (trait et marge sortent de 20 px) :
+   la date de la fiche visée reste sur l'axe des dates des autres fiches. Plus étroit, la gouttière ne suffit pas, le contenu
+   de cette seule fiche rentre de 20 px. Contrôle : travail/test_repere.py. */
+.frise > .evt.cible-mail { box-shadow: none; border-inline-start: 4px solid var(--encre); padding-inline-start: 16px; }
+@media (min-width: 1100px) { .frise > .evt.cible-mail { margin-inline-start: -20px; } }
 /* P9-14 (passe 9) : « dans 8 semain-es » coupé au téléphone : la date relative ne se coupe jamais au milieu d'un mot. */
 .evt .quand .relatif { hyphens: manual; overflow-wrap: normal; word-break: keep-all; }
 /* P9-16 (passe 9) : le titre déplie la fiche (D4), mais rien ne le montrait : main et soulignement au survol, comme un lien. */
