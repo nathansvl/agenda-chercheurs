@@ -12,7 +12,7 @@ import AgendaVide from '../components/AgendaVide.astro';
 import { commeUtilisateur } from '../lib/db';
 import { lireProfil, relancerTraductions, garderLabosLocalises } from '../lib/profil';
 import { compterNoms } from '../lib/tri';
-import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, appelLoinAuCoeur, dansLeCalendrier, rubriquesListe, horsDAtteinte, listeDeLaPage, finiAujourdhui, trieBrut, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
+import { trier, toucheInteret, enregistres, masques, appelMasque, domainesDe, chargerDonnees, normaliser, aujourdhui, estEcheance, dansLaListe, loinAuCoeur, appelLoinAuCoeur, dansLeCalendrier, rubriquesListe, horsDAtteinte, listeDeLaPage, finiAujourdhui, trieBrut, dansTrajet, type Trie, type Raison, type Donnees, type Format, type EtatClassement, type OrdreListe } from '../lib/tri';
 import { programmerClassement, classementDirectPossible } from '../lib/classer-direct';
 import EncartProfil from '../components/EncartProfil.astro';
 import { noter } from '../lib/usage';
@@ -315,7 +315,7 @@ const avecChoix = base.some(e => e.choix);
 // Le filtre lui-même se fait dans le navigateur (public/interactions.js, data-filtre-ville) et se combine au type.
 const principaleLieux = [...choixCoeur, ...semaine, ...suivies, ...principaux, ...ailleurs, ...sansLieu];
 const minLieu = (e: Trie) => e.minutesMax ?? e.minutes;
-const aPorteeLieu = (e: Trie) => e.lat != null && e.lon != null && !e.en_ligne && minLieu(e) != null && minLieu(e)! <= profil.temps_max_min;
+const aPorteeLieu = (e: Trie) => e.lat != null && e.lon != null && !e.en_ligne && minLieu(e) != null && dansTrajet(minLieu(e)!, profil.temps_max_min);
 type Lieu = { cle: string; nom: string; minutes: number | null; tous: Set<string>; vus: Set<string> };
 const villesLieux: Lieu[] = (() => {
   const m = new Map<string, Lieu>();
@@ -450,7 +450,7 @@ const ARRETS_MAX = 6;
 const departNom = profil.depart_libelle.replace(/\s*\(.*\)$/, '').trim();
 const aDepart = !!departNom && profil.depart_lat != null;
 const nomLieu = (e: Trie) => (e.ville || '').trim() || (e.lieu || '').split(',')[0].trim().slice(0, 48);
-const enVisio = (e: Trie) => e.en_ligne || (e.visio === true && (format === 'visio' || e.minutes == null || e.minutes > profil.temps_max_min));
+const enVisio = (e: Trie) => e.en_ligne || (e.visio === true && (format === 'visio' || e.minutes == null || !dansTrajet(e.minutes, profil.temps_max_min)));
 const ligneVisio: Trie[] = [], ligneAppels: Trie[] = [], ligneSansLieu: Trie[] = [], lignePlusLoin: Trie[] = [];
 const grouper = (liste: Trie[], loinOk: boolean) => {
   const m = new Map<string, Arret & { noms: Map<string, number> }>();
@@ -474,7 +474,7 @@ for (const e of visibles) {
   else if (!nomLieu(e) || (aDepart && e.minutes == null)) ligneSansLieu.push(e);
   // Retenus au-delà du trajet (personne suivie, ou très proche des sujets dans le trajet exceptionnel) : comptés à part,
   // pour que la ligne noire s'arrête à la limite et que les villes grisées viennent bien après.
-  else if (aDepart && (e.minutesMax ?? e.minutes)! > profil.temps_max_min) lignePlusLoin.push(e);
+  else if (aDepart && !dansTrajet((e.minutesMax ?? e.minutes)!, profil.temps_max_min)) lignePlusLoin.push(e);
   else ligneLieux.push(e);
 }
 const parTemps = (a: Arret, b: Arret) => (a.min ?? 1e9) - (b.min ?? 1e9) || b.n - a.n;
@@ -507,7 +507,7 @@ const etapesLigne = bienvenue ? [
 const finLigne = visibles.length === 0 ? (enRecherche.length ? t('analyse.resultat_0') : t('analyse.resultat_vide')) : visibles.length === 1 ? t('analyse.resultat_1') : t('analyse.resultat', { n: visibles.length });
 // Carte : suivies, ici, ailleurs, plus loin et échéances, placés sur la carte ; seul ce qui est dessiné (jusqu'au trajet
 // exceptionnel) compte, le reste est sous la carte.
-const dessine = (e: Trie) => { const m = e.minutesMax ?? e.minutes; return profil.depart_lat == null || (m != null && m <= profil.temps_exception_min); };
+const dessine = (e: Trie) => { const m = e.minutesMax ?? e.minutes; return profil.depart_lat == null || (m != null && dansTrajet(m, profil.temps_exception_min)); };
 const surCarte = (e: Trie) => (e.zone !== 'sans_lieu' || estEcheance(e) || e.raisons.some(r => r.genre === 'personne'))
   && e.lat != null && e.lon != null && !e.en_ligne && dessine(e);
 /** Ce que la vue affichée montre : sert au nombre au-dessus des résultats ET aux pastilles des sujets (R34, R35). */

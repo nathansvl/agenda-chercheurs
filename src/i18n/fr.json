@@ -46,6 +46,8 @@
   "profil.transport.train": "Train",
   "profil.transport.voiture": "Voiture",
   "profil.transport.les_deux": "Les deux",
+  "profil.sans_tgv": "Sans TGV",
+  "profil.sans_tgv_aide": "Seulement les TER et les Intercités pour calculer tes temps de trajet en train.",
   "profil.temps": "Temps de trajet habituel, au plus",
   "profil.temps_exception": "Pour un événement très proche de tes sujets, jusqu'à",
   "profil.temps_exception_aide": "Seuls les événements très proches de tes sujets entrent dans ta liste au-delà du trajet habituel, marqués « Trajet exceptionnel ». Mets la même durée que ton trajet habituel pour ne jamais en voir.",

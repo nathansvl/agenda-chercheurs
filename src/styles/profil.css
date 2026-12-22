@@ -119,4 +119,7 @@
 /* 043 (07/12/2026) : case « Mesure d'usage » des réglages. */
 .case-suivi { display: flex; align-items: flex-start; gap: 10px; margin-block-start: 24px; min-block-size: 44px; font-weight: 600; cursor: pointer; }
 .case-suivi input { margin-block-start: 3px; inline-size: 20px; block-size: 20px; flex: none; }
+/* D2 : case « Sans TGV », juste sous le moyen de transport. */
+.case-sans-tgv { margin-block-start: 12px; }
+.case-sans-tgv + .aide { margin-block-start: 0; }
 .titre-suivi { margin-block: 32px 0; scroll-margin-block-start: 16px; }

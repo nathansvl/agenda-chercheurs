@@ -46,6 +46,8 @@
   "profil.transport.train": "Tren",
   "profil.transport.voiture": "Coche",
   "profil.transport.les_deux": "Ambos",
+  "profil.sans_tgv": "Sin TGV",
+  "profil.sans_tgv_aide": "Solo los trenes regionales (TER) e Intercités cuentan para tus tiempos de viaje en tren.",
   "profil.temps": "Tiempo de trayecto habitual, como máximo",
   "profil.temps_exception": "Para un evento muy cercano a tus temas, hasta",
   "profil.temps_exception_aide": "Solo los eventos muy cercanos a tus temas entran en tu lista más allá de tu trayecto habitual, marcados «Trayecto excepcional». Elige la misma duración que tu trayecto habitual para no ver ninguno.",

@@ -33,6 +33,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     const p = { ...(enBase ?? profilVide(user.id)) };
     // Réglages en cours de saisie (pas encore enregistrés) : ils changent ce que la liste montrerait.
     if (['train', 'voiture', 'les_deux'].includes(b.transport)) p.transport = b.transport;
+    if (typeof b.sans_tgv === 'boolean') p.sans_tgv = b.sans_tgv;
     if (TEMPS.includes(Number(b.temps_max))) p.temps_max_min = Number(b.temps_max);
     if (TEMPS.includes(Number(b.temps_exception))) p.temps_exception_min = Math.max(p.temps_max_min, Number(b.temps_exception));
     else if (TEMPS.includes(Number(b.temps_max))) p.temps_exception_min = exceptionPour(p.temps_max_min);
@@ -79,7 +80,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     // E9 (passe C2) : un trajet en cours de réglage ne périme pas le classement (tri.ts, trierAvec) : le profil de référence est
     // celui de la requête avec le trajet enregistré. Si autre chose a changé (sujets, domaine, laboratoire), son empreinte ne
     // correspond pas au classement, qui reste périmé comme avant.
-    const classementDe = enBase ? { ...p, transport: enBase.transport, temps_max_min: enBase.temps_max_min, temps_exception_min: enBase.temps_exception_min } : undefined;
+    const classementDe = enBase ? { ...p, transport: enBase.transport, sans_tgv: enBase.sans_tgv, temps_max_min: enBase.temps_max_min, temps_exception_min: enBase.temps_exception_min } : undefined;
     const { comptes, base } = compterDetail(d, p, sujets, domaines, undefined, await listeAffichee(c, p, d, [...sujets, ...domaines], { classementDe }));
     // P4-05 : même calcul que la page Agenda et les réglages (nombrePourToi, nombreInteret).
     const pourToi = nombrePourToi(base);

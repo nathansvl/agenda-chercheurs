@@ -49,6 +49,8 @@ export type Zone = 'proche' | 'ailleurs' | 'loin' | 'sans_lieu';
 export type Motif = 'type' | 'format' | 'gratuit' | 'ecarte' | 'trajet';
 /** voisin : l'événement n'entre que par des sujets jugés « voisins » (rubrique « Sujets voisins », après la liste). */
 export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: number | null; minutesMax: number | null; avion?: boolean; zone: Zone; exceptionnel: boolean; cercle: string; avis: string | null; prochaine: string; motifs?: Motif[]; voisin?: boolean; coeur?: boolean;
+  /** D4 (22/12/2026) : lointain d'un seul jour dont on ne peut pas rentrer le soir même (retourPossible) ; jamais montré d'office. */
+  sansRetour?: boolean;
   /** Choix du classement par Opus (A1, src/lib/classement.ts) : rang dans sa bande et ligne « pourquoi pour toi ». */
   choix?: { rang: number; pourquoi: string; bande?: 'coeur' | 'cote' };
   /** P7-01 : vu par le classement sans être retenu ; gardé dans la bande « À côté » (« Autres événements de tes sujets »). */
@@ -297,6 +299,30 @@ export const limiteExceptionnelle = (p: { temps_max_min: number; temps_exception
  *  ceux de C2 rejetaient Metz, Caen, Agen, Lille ou Tours, de 47 % à 160 % au-delà (Z1, trajet exceptionnel de 3 h). */
 export const TOLERANCE_LOINTAINS = 1.35;
 export const toleranceLointains = (limite: number) => Math.round(limite * TOLERANCE_LOINTAINS);
+/** D3 (décision de Nathan, 22/12/2026) : les temps de trajet sont arrondis à 5 min ; une grande gare tombée juste au-dessus du
+ *  réglage disparaissait (Paris à 2 h 05 pour un réglage de 2 h : Caen passait de 4 à 37 événements ; Lyon à 1 h 35 pour
+ *  Grenoble à 1 h 30 : de 2 à 13). Tolérance de 5 min sur le trajet habituel et sur le trajet exceptionnel, dans cette seule
+ *  fonction, reprise par le tri, la liste, la carte, les compteurs et le mail. Le temps affiché reste le vrai (2 h 05). */
+export const TOLERANCE_TRAJET = 5;
+export const dansTrajet = (m: number, limite: number) => m <= limite + TOLERANCE_TRAJET;
+/** D4 (décision de Nathan, 22/12/2026) : « Lille à 3 h 10 un mercredi à 19 h » (Z6, trajet exceptionnel de 3 h), montré parmi
+ *  les lointains au cœur, refusé faute de retour possible le soir même. Un lointain au-delà du trajet exceptionnel qui tient
+ *  en un seul jour n'est plus montré d'office si l'on ne peut pas rentrer le soir même : fin de l'événement (heure de fin,
+ *  sinon début plus DUREE_ESTIMEE), plus l'accès à la gare, après le dernier train qui arrive avant minuit (table des trains,
+ *  colonne retour). Sans cette donnée (voiture, ville hors table, table pas encore recalculée) : règle simple, la fin plus le
+ *  trajet avant minuit. Sans heure de début, ou sur plusieurs jours (on dort sur place), rien ne change. */
+export const MINUIT = 24 * 60;
+export const DUREE_ESTIMEE = 120;
+export function retourPossible(trains: Donnees['trains'], transport: Profil['transport'], e: Evenement, minutes: number | null, avion?: boolean) {
+  if (e.en_ligne || avion || minutes == null || e.lat == null || e.lon == null) return true;
+  if (e.date_fin && e.date_fin > e.date_debut) return true;
+  const debut = enMinutes(e.heure_debut);
+  if (debut == null) return true;
+  const f0 = enMinutes(e.heure_fin);
+  const fin = f0 != null && f0 > debut ? f0 : debut + DUREE_ESTIMEE;
+  const dernier = transport !== 'voiture' && trains?.retour ? trains.retour(e.lat, e.lon) : undefined;
+  return dernier != null ? fin <= dernier : fin + minutes <= MINUIT;
+}
 /** Passe 2 (choix de Nathan, 01/12/2026) : masqués d'office, un appel ou un financement qui ferme dans moins de 2 jours
  *  (P3 : deux appels clos le jour même en haut de page, « inutilisables »), et celui qui n'a ni lieu ni date limite. */
 export const appelMasque = (e: Evenement) => (e.type === 'appel' || e.type === 'financement')
@@ -434,7 +460,7 @@ export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintena
 
 /** Temps de train réels (table calculée sur les horaires SNCF) depuis le point de départ : gare la plus proche de chaque bout
  *  (à moins de 20 km), plus le trajet d'accès estimé (10 min + 2 min par km). Renvoie une fonction (lat, lon) -> minutes ou undefined. */
-export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; lon: number }) {
+export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; lon: number }, sansTgv = false) {
   const gares = await toutesGares(c);
   if (!gares.length) return null;
   // Tests à l'aveugle T6 et T7 (01/12/2026) : Paris à 4 h 10 de Saint-Étienne (2 h 50 en vrai), Lyon à 1 h 25. Seules les
@@ -450,7 +476,13 @@ export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; 
   };
   const departs = proches(depart.lat, depart.lon);
   if (!departs.length) return null;
-  const table = await tableTrains(c, departs);
+  // D2 : la colonne sans TGV n'est lue que pour un profil qui a coché la case, et seulement une fois remplie par la tâche.
+  const colonnes = await colonnesTrains(c);
+  const sans = sansTgv && colonnes.sansTgv;
+  // D4 : dernier départ de chaque gare vers l'une des gares de départ (arrivée avant minuit), lu dans la même requête : la
+  // branche « vers le départ » parcourt déjà ces lignes (une requête à part coûtait un second parcours, 210 ms mesurées).
+  const retours = colonnes.retour ? new Map<string, number>() : null;
+  const table = await tableTrains(c, departs, undefined, sans, retours);
   for (const d of departs) table.set(d.g.id, Math.min(table.get(d.g.id) ?? Infinity, accesGare(d.km)));
   // P8-18 : la liste des gares accompagne la fonction (ville sans gare : on passe par la plus proche desservie).
   // Même réponse pour les mêmes coordonnées (beaucoup d'événements partagent celles de leur ville) : gardée en mémoire.
@@ -464,7 +496,20 @@ export async function tempsTrainDepuis(c: pg.PoolClient, depart: { lat: number; 
     if (memo.size > 50_000) memo.clear();
     memo.set(cle, r);
     return r;
-  }, { gares });
+  }, { gares, retour: retours ? (lat: number, lon: number) => {
+    // Dernier départ possible depuis le lieu : le plus tardif des gares à moins de 20 km, moins le trajet d'accès.
+    let mieux: number | undefined;
+    for (const a of proches(lat, lon)) { const t = retours.get(a.g.id); if (t != null) { const v = t - accesGare(a.km); if (mieux == null || v > mieux) mieux = v; } }
+    return mieux;
+  } : undefined });
+}
+/** D2, D4 (067) : colonnes remplies par la tâche trains (temps_train_info : sans_tgv). Gardé 12 heures, comme les gares. */
+let colonnesMemo: { le: number; v: { sansTgv: boolean; retour: boolean } } | null = null;
+async function colonnesTrains(c: pg.PoolClient) {
+  if (colonnesMemo && Date.now() - colonnesMemo.le < 12 * 3600_000) return colonnesMemo.v;
+  const r = (await c.query(`select cle from temps_train_info where cle in ('sans_tgv', 'retour')`)).rows.map(x => x.cle as string);
+  colonnesMemo = { le: Date.now(), v: { sansTgv: r.includes('sans_tgv'), retour: r.includes('retour') } };
+  return colonnesMemo.v;
 }
 
 /** Trajet d'accès à une gare (marche, métro, tram) : 5 min, plus 1,5 min par km au-delà de 2 km.
@@ -486,17 +531,21 @@ async function toutesGares(c: pg.PoolClient) {
  *  Passe 3 (P3-04) : le minimum est calculé dans la base, qui ne renvoie qu'une ligne par gare d'arrivée (environ 1 500)
  *  au lieu de toutes les lignes de chaque gare de départ (plus de 100 000 depuis le centre de Paris, qui a des dizaines de
  *  gares à moins de 20 km). Mesure dans travail/mesure_trains.ts. */
-async function tableTrains(c: pg.PoolClient, departs: { g: { id: string }; km: number }[], max?: number) {
+async function tableTrains(c: pg.PoolClient, departs: { g: { id: string }; km: number }[], max?: number, sansTgv = false, retours: Map<string, number> | null = null) {
   const table = new Map<string, number>();
   const ids = departs.map(d => d.g.id);
   const acces = departs.map(d => accesGare(d.km));
+  // D2 : sans TGV, une paire sans liaison en TER ou Intercités en 8 h compte pour plus de 8 h (jamais le temps du TGV).
+  const m = sansTgv ? 'coalesce(t.minutes_sans_tgv, greatest(t.minutes, 481))' : 't.minutes';
+  // D4 : avec retours, le dernier départ de chaque gare « de » vers une gare de départ (lignes de la seconde branche).
+  const ret = retours ? (sansTgv ? 't.retour_sans_tgv' : 't.retour') : '';
   const r = await c.query(`with d(id, acc) as (select * from unnest($1::text[], $2::float8[]))
-    select x.autre, min(x.m) m from (
-      select t.a autre, t.minutes + d.acc m from temps_train t join d on t.de = d.id
+    select x.autre, min(x.m) m${ret ? ', max(x.r) r' : ''} from (
+      select t.a autre, ${m} + d.acc m${ret ? ', null::smallint r' : ''} from temps_train t join d on t.de = d.id
       union all
-      select t.de autre, t.minutes + d.acc m from temps_train t join d on t.a = d.id) x
+      select t.de autre, ${m} + d.acc m${ret ? `, ${ret} r` : ''} from temps_train t join d on t.a = d.id) x
     ${max != null ? 'where x.m <= $3' : ''} group by x.autre`, max != null ? [ids, acces, max] : [ids, acces]);
-  for (const x of r.rows) table.set(x.autre, Number(x.m));
+  for (const x of r.rows) { table.set(x.autre, Number(x.m)); if (retours && x.r != null) retours.set(x.autre, Number(x.r)); }
   return table;
 }
 
@@ -504,15 +553,16 @@ async function tableTrains(c: pg.PoolClient, departs: { g: { id: string }; km: n
  *  (horaires SNCF, même calcul que le tri). Sert à dessiner les « anneaux » vrais au lieu de cercles géométriques.
  *  Gardé en mémoire par point de départ et durée (P3-04). */
 const garesAtteignablesMemo = new Map<string, { le: number; v: number[][] }>();
-export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number; lon: number }, max: number) {
-  const cle = `${depart.lat},${depart.lon},${max}`;
+export async function garesAtteignables(c: pg.PoolClient, depart: { lat: number; lon: number }, max: number, sansTgv = false) {
+  const sans = sansTgv && (await colonnesTrains(c)).sansTgv;
+  const cle = `${depart.lat},${depart.lon},${max},${sans ? 's' : ''}`;
   const m0 = garesAtteignablesMemo.get(cle);
   if (m0 && Date.now() - m0.le < 6 * 3600_000) return m0.v;
   const gares = await toutesGares(c);
   // Toutes les gares à moins de 20 km du départ, comme le tri (tempsTrainDepuis).
   const departs = gares.map(g => ({ g, km: distanceKm(depart, g) })).filter(x => x.km < 20);
   if (!departs.length) return [];
-  const table = await tableTrains(c, departs, max);
+  const table = await tableTrains(c, departs, max, sans);
   const parId = new Map(gares.map(g => [g.id, g]));
   const v = [...table].filter(([id, m]) => m <= max && parId.has(id)).map(([id, m]) => { const g = parId.get(id)!; return [Math.round(g.lon * 1e4) / 1e4, Math.round(g.lat * 1e4) / 1e4, Math.round(m)]; });
   if (garesAtteignablesMemo.size > 200) garesAtteignablesMemo.clear();
@@ -1120,7 +1170,7 @@ export type Donnees = {
   prep: { e: Evenement; champs: Champs; vec?: Int8Array | null }[];
   avis: Map<string, string>;
   ponts: Pont[];
-  trains: (((lat: number, lon: number) => number | undefined) & { gares?: { lat: number; lon: number }[] }) | null;
+  trains: (((lat: number, lon: number) => number | undefined) & { gares?: { lat: number; lon: number }[]; retour?: (lat: number, lon: number) => number | undefined }) | null;
   /** Jugements de pertinence mis en commun (036) : clé du sujet (cleJugement) -> id de l'événement -> verdict et raison. */
   jugements?: Jugements | null;
 };
@@ -1489,10 +1539,11 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
   // pas encore vue part tout de suite sur une seconde connexion, pendant la relecture de l'état préparé (calcul pur), au lieu
   // d'attendre après elle. Même requête, même résultat ; en cas d'échec, elle est refaite comme avant sur la connexion de la page.
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
-  const cleTrain = depart ? `${Math.round(depart.lat * 100) / 100},${Math.round(depart.lon * 100) / 100}` : '';
+  // D2 : la table sans TGV a sa propre entrée (lue seulement pour un profil qui a coché la case).
+  const cleTrain = depart ? `${Math.round(depart.lat * 100) / 100},${Math.round(depart.lon * 100) / 100}${p.sans_tgv ? ',s' : ''}` : '';
   const dejaTrain = depart ? cacheTrains.get(cleTrain) : undefined;
   const pTrains = depart && p.transport !== 'voiture' && !(dejaTrain && maintenant - dejaTrain.le < 24 * 3600_000)
-    ? import('./db').then(({ commeUtilisateur }) => commeUtilisateur(null, c2 => tempsTrainDepuis(c2, depart))).then(f => ({ f }), () => null)
+    ? import('./db').then(({ commeUtilisateur }) => commeUtilisateur(null, c2 => tempsTrainDepuis(c2, depart, !!p.sans_tgv))).then(f => ({ f }), () => null)
     : null;
   if (demarrage) await demarrage.catch(() => {});
   if (!s_.cacheEv || s_.cacheEv.jour !== aujourdhui()) await rechargerEvenements(c);
@@ -1520,7 +1571,7 @@ export async function chargerDonnees(c: pg.PoolClient, p: Profil): Promise<Donne
     else {
       marquer('trains0');
       const t = pTrains ? await pTrains : null;
-      trains = t ? t.f : await tempsTrainDepuis(c, depart);
+      trains = t ? t.f : await tempsTrainDepuis(c, depart, !!p.sans_tgv);
       marquer('trains');
       if (cacheTrains.size > 200) cacheTrains.clear();
       cacheTrains.set(cle, { le: maintenant, f: trains });
@@ -1741,8 +1792,10 @@ export function trieBrut(d: Donnees, p: Profil, e: Evenement): Trie {
   const depart = p.depart_lat != null && p.depart_lon != null ? { lat: p.depart_lat, lon: p.depart_lon } : null;
   const { minutes, minutesMax, avion } = trajetDe(d, p, e, depart);
   const prochaine = e.seances.find(s => s >= aujourdhui()) ?? e.date_debut;
-  const loin = !e.en_ligne && !(p.format !== 'sur_place' && e.visio === true) && minutes != null && (minutesMax ?? minutes) > p.temps_max_min;
-  return { ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), zone: loin ? 'loin' : minutes == null && !e.en_ligne ? 'sans_lieu' : 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine };
+  const loin = !e.en_ligne && !(p.format !== 'sur_place' && e.visio === true) && minutes != null && !dansTrajet(minutesMax ?? minutes, p.temps_max_min);
+  // D4 : même drapeau que classerA2, pour un choix d'Opus reconstruit ici (appliquerClassement).
+  const sansRetour = loin && !dansTrajet(minutesMax ?? minutes!, limiteExceptionnelle(p)) && !retourPossible(d.trains, p.transport, e, minutesMax ?? minutes, avion);
+  return { ...e, score: 0, raisons: [], minutes, minutesMax, ...(avion ? { avion } : {}), ...(sansRetour ? { sansRetour } : {}), zone: loin ? 'loin' : minutes == null && !e.en_ligne ? 'sans_lieu' : 'proche', exceptionnel: false, cercle: cercle(e.pays), avis: d.avis.get(e.id) ?? null, prochaine };
 }
 function selonAvis(d: Donnees, p: Profil, classes: Trie[], garder: (a: string | undefined) => boolean): Trie[] {
   const parId = new Map(classes.map(e => [e.id, e]));
@@ -2052,16 +2105,16 @@ export function classerAncien(d: Donnees, p: Profil, sujets0: Sujet[], opts: Opt
     // Passe 2 (P2) : le colloque en roumain de Chișinău (6 h de Rennes) restait en tête : la règle ne visait que les visios
     // au-delà du trajet EXCEPTIONNEL (7 h). Une visio est « lointaine » dès qu'elle est au-delà du trajet habituel : c'est
     // seulement pour sa visio qu'elle entre dans la liste.
-    const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || (minutesMax ?? minutes) > p.temps_max_min);
+    const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || !dansTrajet(minutesMax ?? minutes, p.temps_max_min));
     if (langueEtrangere && visioLointaine && !tresPertinent && format !== 'visio') zone = 'loin';
     else if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
     else if (minutes == null) zone = 'sans_lieu';
-    else if ((minutesMax ?? minutes) <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
+    else if (dansTrajet(minutesMax ?? minutes, p.temps_max_min)) zone = parPont ? 'ailleurs' : 'proche';
     // Passe 3 (P3-08) : le trajet exceptionnel (le double du trajet habituel, posé sans être demandé) ne fait entrer dans la
     // liste que les événements très pertinents (sujet en entier dans le titre avec le domaine, ou personne suivie), jamais
     // un vol (Nicosie, Lisbonne), et la fiche le dit en tête (« Trajet exceptionnel »). Choix : on le garde, parce qu'il
     // fait remonter le meilleur événement d'un profil qui n'a presque rien près de chez lui (Méda à Nantes, passe 2).
-    else if ((minutesMax ?? minutes) <= p.temps_exception_min) { zone = tresPertinent && !avion ? 'proche' : 'loin'; exceptionnel = true; }
+    else if (dansTrajet(minutesMax ?? minutes, p.temps_exception_min)) { zone = tresPertinent && !avion ? 'proche' : 'loin'; exceptionnel = true; }
     else if (tresPertinent || familleForte) zone = 'loin';
     else if (opts.relache) { zone = 'loin'; motifs.push('trajet'); }
     else continue;
@@ -2099,7 +2152,7 @@ function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: O
   // meilleur événement de la liste (« Un (im)possible salariat ? », Strasbourg, sujet en entier dans le titre) rangé au-delà.
   // Quand le trajet habituel contient moins de 3 événements sur place, ceux du trajet exceptionnel qui ont un sujet en
   // entier dans le titre (score de 4 au moins) entrent dans la liste, comme les « très pertinents ».
-  const surPlace = resultat.filter(r => r.zone === 'proche' && !r.en_ligne && r.minutes != null && (r.minutesMax ?? r.minutes) <= p.temps_max_min).length;
+  const surPlace = resultat.filter(r => r.zone === 'proche' && !r.en_ligne && r.minutes != null && dansTrajet(r.minutesMax ?? r.minutes, p.temps_max_min)).length;
   if (surPlace < 3) for (const r of candidatsRelais) r.zone = 'proche';
   // R17 (30/11/2026) : un doublon a le même jour, le même titre en entier ET le même endroit (ville, sinon point arrondi
   // à 10 km environ, sinon lieu). Avant, deux « Research Colloquium » du même jour dans deux universités se fondaient en un,
@@ -2460,27 +2513,29 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     const tresPertinent = personne || note >= A2.tres;
     let zone: Zone, exceptionnel = false;
     const langueEtrangere = !!e.langue && !lues.has(e.langue);
-    const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || (minutesMax ?? minutes) > p.temps_max_min);
+    const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || !dansTrajet(minutesMax ?? minutes, p.temps_max_min));
     // D3 (tests C1) : une entrée par le seul domaine se tient sur place, dans le trajet habituel, et porte un vrai titre (des
     // visios lointaines « TBA » ou en japonais entraient pour « Économie »).
-    if (parDomaineSeul && (e.en_ligne || minutes == null || (minutesMax ?? minutes) > p.temps_max_min || porteursDe(normaliser(e.titre)).length < 2)) continue;
+    if (parDomaineSeul && (e.en_ligne || minutes == null || !dansTrajet(minutesMax ?? minutes, p.temps_max_min) || porteursDe(normaliser(e.titre)).length < 2)) continue;
     // D2 (tests C1) : un voisin en ligne dans une langue que la personne ne lit pas (symposium en japonais pour « marché du
     // carbone ») ne vaut pas sa place dans la liste.
     if (langueEtrangere && voisin && e.en_ligne && format !== 'visio') continue;
     if (langueEtrangere && visioLointaine && !tresPertinent && format !== 'visio') zone = 'loin';
     else if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
     else if (minutes == null) zone = 'sans_lieu';
-    else if ((minutesMax ?? minutes) <= p.temps_max_min) zone = parPont ? 'ailleurs' : 'proche';
-    else if ((minutesMax ?? minutes) <= p.temps_exception_min) { zone = tresPertinent && !avion ? 'proche' : 'loin'; exceptionnel = true; }
+    else if (dansTrajet(minutesMax ?? minutes, p.temps_max_min)) zone = parPont ? 'ailleurs' : 'proche';
+    else if (dansTrajet(minutesMax ?? minutes, p.temps_exception_min)) { zone = tresPertinent && !avion ? 'proche' : 'loin'; exceptionnel = true; }
     else if (!voisin) zone = 'loin';
     else if (opts.relache || plancher < A2.cote) { zone = 'loin'; if (opts.relache) motifs.push('trajet'); }
     else continue;
     const prochaine = e.seances.find(s => s >= ajd) ?? e.date_debut;
     // E4 : montré d'office au-delà du trajet seulement dans la limite exceptionnelle ; un appel, à toute distance.
     const tLoin = minutesMax ?? minutes;
+    // D4 : au-delà du trajet exceptionnel, un lointain d'un seul jour dont on ne rentre pas le soir même n'est plus montré d'office.
+    const sansRetour = zone === 'loin' && tLoin != null && !dansTrajet(tLoin, limite) && !retourPossible(d.trains, p.transport, e, tLoin, avion);
     const coeur = zone === 'loin' && !voisin && !parPont && note >= A2.coeur && (estEcheance(e)
-      || (!avion && tLoin != null && tLoin <= toleranceLointains(limite)));
-    resultat.push({ ...e, score: +(note * 5).toFixed(2), raisons, minutes, minutesMax, ...(avion ? { avion } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine,
+      || (!avion && !sansRetour && tLoin != null && tLoin <= toleranceLointains(limite)));
+    resultat.push({ ...e, score: +(note * 5).toFixed(2), raisons, minutes, minutesMax, ...(avion ? { avion } : {}), ...(sansRetour ? { sansRetour } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine,
       ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}), ...(coeur ? { coeur } : {}) });
     if (zone === 'loin' && exceptionnel && !avion && !parPont && !voisin) candidatsRelais.push(resultat[resultat.length - 1]);
     if (parDomaineSeul) parDomaine.push(resultat[resultat.length - 1]);

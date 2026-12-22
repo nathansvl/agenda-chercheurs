@@ -2,7 +2,7 @@
 // et par l'aperçu des réglages (src/pages/api/apercu-mail.ts). LOG06 (revue du 14/12/2026) : l'aperçu recopiait l'envoi à
 // la main et en avait perdu les ponts (« ailleurs ») et la règle « pas de mail sans nouveauté » ; LOG05 : les appels masqués
 // d'office sur le site (fermés dans moins de 2 jours) partaient dans « À préparer », et même en tête.
-import { horsDAtteinte, enregistres, appelMasque, jourPlus, type Trie, type Donnees } from '../src/lib/tri';
+import { horsDAtteinte, dansTrajet, enregistres, appelMasque, jourPlus, type Trie, type Donnees } from '../src/lib/tri';
 import type { Profil } from '../src/lib/profil';
 
 export const MAX_NOUVEAUX = 6;
@@ -36,7 +36,7 @@ export function contenuMailSemaine(tous: Trie[], donnees: Donnees, profil: Profi
   // ne garde que ce qui tient dans le trajet habituel ou se suit en ligne ; au-delà, seulement un choix « au cœur » du
   // classement (le site, lui, continue de tout montrer, marqué « Trajet exceptionnel »).
   const minutes = (e: Trie) => e.minutesMax ?? e.minutes;
-  const aPortee = (e: Trie) => e.en_ligne || (minutes(e) != null && minutes(e)! <= profil.temps_max_min) || (!!e.choix && !e.voisin);
+  const aPortee = (e: Trie) => e.en_ligne || (minutes(e) != null && dansTrajet(minutes(e)!, profil.temps_max_min)) || (!!e.choix && !e.voisin);
   // E10 : « J'attendrais d'un mail du lundi d'abord ce qui se passe dans la semaine ou les quinze jours » (Z3). Ce qui a lieu
   // dans les 14 jours passe devant, dans le choix comme dans l'ordre du mail ; le reste suit par intérêt, puis par date.
   const quinzaine = jourPlus(jour, 14);

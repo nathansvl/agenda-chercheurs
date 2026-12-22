@@ -110,6 +110,13 @@ const libelleBouton = bienvenue ? t('profil.enregistrer_bienvenue') : t('profil.
           ))}
         </div>
       </fieldset>
+      {/* D2 (22/12/2026, décision de Nathan) : temps de train en TER et Intercités seuls (colonne minutes_sans_tgv, 067). Réglages
+          seulement ; sans effet en voiture. Le compteur du trajet suit la case comme les durées. */}
+      {!bienvenue && <>
+        <input type="hidden" name="sans_tgv_present" value="1">
+        <label class="case-suivi case-sans-tgv"><input type="checkbox" name="sans_tgv" value="oui" checked={!!p?.sans_tgv} aria-describedby="aide-sans-tgv"><span>{t('profil.sans_tgv')}</span></label>
+        <p class="aide" id="aide-sans-tgv">{t('profil.sans_tgv_aide')}</p>
+      </>}
 
       <fieldset>
         <legend>{t('profil.temps')}</legend>
