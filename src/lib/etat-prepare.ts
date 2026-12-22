@@ -23,10 +23,10 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import v8 from 'node:v8';
 import crypto from 'node:crypto';
-import type { Champs, Evenement, Jugements } from './tri';
+import type { Champs, Evenement, Jugements, SujetsPrecalcules } from './tri';
 import { cheminInstantane, instantaneEncoreValable } from './instantane';
 
-export const VERSION_ETAT = 5;
+export const VERSION_ETAT = 6;
 const ZSTD = Buffer.from('AGZ1'), GZIP = Buffer.from('AGE1');
 
 export type EtatPrepare = {
@@ -60,6 +60,9 @@ export type EtatPrepare = {
   /** Version 5 (21/12/2026, lenteur du premier tri) : textes normalisés pour le rapprochement des structures (labo.ts,
    *  textesLaboPourEtat), dans l'ordre de prep. */
   textes_labo: [string, string, string][];
+  /** Version 6 (22/12/2026, D5) : correspondances et similarités des sujets des inscrits réels avec les fiches (tri.ts,
+   *  _sujetsPourEtat), clés par le contenu du sujet, jamais par la personne ; null si la base n'a pas pu être lue au build. */
+  sujets: SujetsPrecalcules | null;
 };
 
 export const DOSSIER_ETAT = 'instantane';
@@ -90,7 +93,8 @@ function lireBrut(brut: Buffer): EtatPrepare {
   if (node !== ici) throw new Error(`écrit par Node ${node}, lu par Node ${ici}`);
   const e = v8.deserialize(brut.subarray(1)) as EtatPrepare;
   if (!e || e.version !== VERSION_ETAT) throw new Error(`version ${e?.version} (attendue ${VERSION_ETAT})`);
-  if (!Array.isArray(e.prep) || !Array.isArray(e.ids) || e.prep.length !== e.ids.length || !Array.isArray(e.jours) || !(e.vecteurs instanceof Map) || !(e.frequences instanceof Map) || !e.noms || !Array.isArray(e.textes_labo) || e.textes_labo.length !== e.prep.length) throw new Error('état mal formé');
+  if (!Array.isArray(e.prep) || !Array.isArray(e.ids) || e.prep.length !== e.ids.length || !Array.isArray(e.jours) || !(e.vecteurs instanceof Map) || !(e.frequences instanceof Map) || !e.noms || !Array.isArray(e.textes_labo) || e.textes_labo.length !== e.prep.length
+    || (e.sujets != null && (!(e.sujets.corr instanceof Map) || !(e.sujets.sens instanceof Map)))) throw new Error('état mal formé');
   return e;
 }
 export const empreinteFichier = (b: Buffer) => crypto.createHash('sha1').update(b).digest('hex');

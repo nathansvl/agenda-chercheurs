@@ -863,7 +863,72 @@ function clesDe(s: Sujet) {
   }
   return k;
 }
+// ---------- Sujets des inscrits calculés au build (22/12/2026, décision D5 ; cadrage/reprise-22-12/build.md) ----------
+// Le premier /agenda d'un profil sur une instance neuve coûtait encore 1,5 à 2,6 s de tri : correspond() et similarite()
+// passaient chaque sujet du profil sur les 9 700 fiches, et leur mémoire vit dans l'instance. collecte/etat-prepare.ts lit
+// au build les sujets et disciplines des inscrits réels (textes dédupliqués, sans lien avec les personnes), calcule ces
+// réponses avec les fonctions ci-dessus et les range dans l'état préparé. L'instance les retrouve par le CONTENU du sujet
+// (cleContenuSujet : tout ce que correspond() lit) et par la fiche de l'état (même objet Champs). Un sujet inconnu au build,
+// une fiche relue depuis, une empreinte de sujet ou de fiche différente : calcul habituel. ETAT_SUJETS=off au build les coupe.
+export type SujetsPrecalcules = {
+  /** Clé de contenu du sujet -> rang de la fiche dans l'état -> correspondance (absente : null). */
+  corr: Map<string, Map<number, NonNullable<Trouve>>>;
+  /** Octets de l'empreinte du sujet (base64) -> similarité avec chaque fiche, dans l'ordre de l'état (NaN : pas d'empreinte). */
+  sens: Map<string, Float64Array>;
+};
+let sujetsPre: { rang: WeakMap<Champs, number>; vecs: (Int8Array | null | undefined)[]; corr: SujetsPrecalcules['corr']; sens: SujetsPrecalcules['sens'];
+  parSujet: WeakMap<Sujet, Map<number, NonNullable<Trouve>> | null>; parVec: WeakMap<Float32Array, Float64Array | null> } | null = null;
+const clesContenu = new WeakMap<Sujet, string>();
+/** Tout ce dont dépend correspond() pour un sujet (l'empreinte sémantique à part). Deux sujets de même clé y répondent pareil. */
+export function cleContenuSujet(s: Sujet): string {
+  let k = clesContenu.get(s);
+  if (k === undefined) {
+    k = JSON.stringify([s.mot, s.termes, [...s.affichage], [...s.contexte], s.proches ?? [], s.prochesTraduits ?? null, s.familles ?? null, !!s.domaine]);
+    clesContenu.set(s, k);
+  }
+  return k;
+}
+const cleVec = (v: Float32Array) => Buffer.from(v.buffer, v.byteOffset, v.byteLength).toString('base64');
+function corrPrecalculee(s: Sujet) {
+  const x = sujetsPre!; let r = x.parSujet.get(s);
+  if (r === undefined) { r = x.corr.get(cleContenuSujet(s)) ?? null; x.parSujet.set(s, r); }
+  return r;
+}
+function sensPrecalcule(v: Float32Array) {
+  const x = sujetsPre!; let r = x.parVec.get(v);
+  if (r === undefined) { const a = x.sens.get(cleVec(v)); r = a && a.length === x.vecs.length ? a : null; x.parVec.set(v, r); }
+  return r;
+}
+function amorcerSujets(prep: Donnees['prep'], p: SujetsPrecalcules | null | undefined) {
+  sujetsPre = null;
+  if (!p || !(p.corr instanceof Map) || !(p.sens instanceof Map)) return;
+  const rang = new WeakMap<Champs, number>();
+  prep.forEach((x, i) => rang.set(x.champs, i));
+  sujetsPre = { rang, vecs: prep.map(x => x.vec), corr: p.corr, sens: p.sens, parSujet: new WeakMap(), parVec: new WeakMap() };
+}
+/** Pour collecte/etat-prepare.ts : les réponses de correspond() et de similarite() pour ces sujets sur la liste préparée
+ *  (sujets avec leurs traductions, comme classerA2 les emploie, et tels quels). vecs : empreintes lues dans la base. */
+export function _sujetsPourEtat(d: Donnees, sujets: Sujet[]): SujetsPrecalcules {
+  sujetsPre = null;
+  const corr: SujetsPrecalcules['corr'] = new Map(), sens: SujetsPrecalcules['sens'] = new Map();
+  for (const s0 of sujets) {
+    for (const s of new Set([s0, avecTraductions(d, s0)])) {
+      const k = cleContenuSujet(s);
+      if (corr.has(k)) continue;
+      const m = new Map<number, NonNullable<Trouve>>();
+      d.prep.forEach((x, i) => { const r = correspond(s, x.champs); if (r) m.set(i, r); });
+      corr.set(k, m);
+    }
+    if (s0.vec && !sens.has(cleVec(s0.vec))) sens.set(cleVec(s0.vec), Float64Array.from(d.prep, x => similarite(s0.vec, x) ?? NaN));
+  }
+  return { corr, sens };
+}
 export function correspond(s: Sujet, ch: Champs): Trouve {
+  // 22/12/2026 : réponse calculée au build pour ce sujet et cette fiche de l'état préparé (sujetsPrecalcules).
+  if (sujetsPre) {
+    const pre = corrPrecalculee(s);
+    if (pre) { const i = sujetsPre.rang.get(ch); if (i !== undefined) return pre.get(i) ?? null; }
+  }
   let m = memo.get(s);
   if (!m) { m = new WeakMap(); memo.set(s, m); }
   if (m.has(ch)) return m.get(ch)!;
@@ -1093,7 +1158,10 @@ export function rangSens(d: Donnees, vec: Float32Array, sim: number) {
   if (!t || t.prep !== d.prep) {
     const v: number[] = [];
     for (const x of d.prep) { const s = similarite(vec, x); if (s != null) v.push(s); }
-    t = { prep: d.prep, tri: Float32Array.from(v.sort((a, b) => b - a)) };
+    // 22/12/2026 : tri natif du tableau typé, puis renversé (100 à 200 ms de moins par profil sur une instance neuve). Mêmes
+    // valeurs que le tri décroissant d'avant : l'arrondi en 32 bits garde l'ordre (seuls 0 et -0 peuvent s'échanger, égaux
+    // pour la recherche du rang ci-dessous).
+    t = { prep: d.prep, tri: Float32Array.from(v).sort().reverse() };
     triMemo.set(vec, t);
   }
   let lo = 0, hi = t.tri.length;
@@ -1103,6 +1171,11 @@ export function rangSens(d: Donnees, vec: Float32Array, sim: number) {
 /** Similarité (cosinus) entre un sujet et un événement, ou null si l'une des deux empreintes manque. */
 export function similarite(vec: Float32Array | null | undefined, x: Donnees['prep'][number]): number | null {
   if (!vec || !x.vec) return null;
+  // 22/12/2026 : similarités calculées au build pour cette empreinte de sujet (mêmes octets) et cette fiche (même empreinte).
+  if (sujetsPre) {
+    const a = sensPrecalcule(vec);
+    if (a) { const i = sujetsPre.rang.get(x.champs); if (i !== undefined && sujetsPre.vecs[i] === x.vec && !Number.isNaN(a[i])) return a[i]; }
+  }
   let m = simMemo.get(vec); if (!m) { m = new WeakMap(); simMemo.set(vec, m); }
   const deja = m.get(x); if (deja !== undefined) return deja;
   const e = x.vec; let s = 0;
@@ -1401,7 +1474,7 @@ async function rechargerEvenements(c: pg.PoolClient, jour = aujourdhui(), avecEt
     marquer('etat');
     if (et) { await reprendreEtat(c, et, jour); marquer('etat_pris'); return; }
   }
-  prefiltre = null;
+  prefiltre = null; sujetsPre = null;
   const inst = instantane();
   const brut = await evenementsAJour(c, inst, jour);
   const avant = s_.cacheEv?.brut ?? new Map<string, Brut>();
@@ -1447,6 +1520,8 @@ async function reprendreEtat(c: pg.PoolClient, et: EtatPrepare, jour: string) {
   if (Array.isArray(et.sous_champs) && et.sous_champs.length === prep.length) amorcerSousChamps(prep.map(x => x.e), et.sous_champs);
   // 21/12/2026 : textes des structures (labo.ts), normalisés au build.
   if (Array.isArray(et.textes_labo) && et.textes_labo.length === prep.length) amorcerTextesLabo(prep.map(x => x.e), et.textes_labo);
+  // 22/12/2026 (D5) : correspondances et similarités des sujets des inscrits, calculées au build (après les empreintes).
+  amorcerSujets(prep, et.sujets);
   etatInstance.agendaPret = true;
 }
 /** Préparation à la naissance de l'instance (21/12/2026, lenteur du premier /agenda ; src/lib/demarrage.ts) : l'agenda préparé
