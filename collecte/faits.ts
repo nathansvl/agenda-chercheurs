@@ -32,8 +32,9 @@ for (const e of evts) {
   if (essai && Object.keys(f).length && Math.random() < 0.01) console.log(e.id, JSON.stringify(f));
 }
 if (!essai) for (let i = 0; i < ids.length; i += 500) {
-  // Les faits déjà posés par le dédoublonnage (collecte/doublons.ts) sont gardés ; une relecture remplace les siens.
-  await c.query(`update app.evenements e set faits = coalesce(e.faits, '{}'::jsonb) || v.f, faits_lus_le = now()
+  // Les faits déjà posés par le dédoublonnage (collecte/doublons.ts : heure, lieu d'un appel) sont gardés ; une relecture
+  // remplace les siens, y compris en les effaçant (D13, 22/12/2026 : un prix faux restait quand la relecture n'en trouvait plus).
+  await c.query(`update app.evenements e set faits = (coalesce(e.faits, '{}'::jsonb) - 'prix' - 'gratuit' - 'inscription' - 'inscription_lien' - 'visio_lien' - 'journee_debut' - 'journee_fin') || v.f, faits_lus_le = now()
     from (select unnest($1::text[]) id, unnest($2::jsonb[]) f) v where e.id = v.id`, [ids.slice(i, i + 500), faits.slice(i, i + 500)]);
 }
 console.log(`${evts.length} fiches lues${essai ? ' (essai, rien écrit)' : ''} : ${Object.entries(compte).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucun fait'}.`);

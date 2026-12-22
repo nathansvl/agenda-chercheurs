@@ -100,33 +100,81 @@ const GRATUIT = new RegExp([
 // « frais d'inscription » est un prix ; « gratuit pour les membres » laisse un prix ailleurs : le payant l'emporte, avec sa phrase.
 const PAYANT = /(frais\s+d.(?:inscription|participation)|droits?\s+d.inscription|tarifs?\b|plein\s+tarif|participation\s+aux\s+frais|registration\s+fees?|conference\s+fees?|attendance\s+fees?|(?:early[- ]bird|standard|student)\s+(?:rate|fee)|teilnahmegeb[üu]hr|tagungsgeb[üu]hr|geb[üu]hr|cuota\s+de\s+inscripci[óo]n|quota\s+di\s+iscrizione|\d+(?:[.,]\d{2})?\s?(?:€|euros?\b|eur\b|chf\b|£|\$|usd\b)|(?:€|£|\$|chf)\s?\d+)/i;
 
+// D13 (22/12/2026) : sept prix sur 130 étaient faux en production. « Aucuns frais d'inscription ne sont demandés » était cité
+// à partir de « frais » et lu payant (sens inversé) ; « Tarif Gratuit » et « Le colloque est gratuit » étaient lus payants
+// parce que le mot « tarif » ou « frais » l'emportait ; des phrases sans aucune somme (« tarifs non publiés », « des tarifs
+// que les budgets ne permettent pas d'assumer », « date limite de paiement des frais : 20 mars ») passaient pour des tarifs.
+// Règles : un tarif payant cite une somme ; une négation du prix (aucun frais, no fee, keine Gebühr, ningún coste, nessuna
+// quota) ou « gratuit » met la fiche en gratuit, et sa citation commence au mot de la négation.
+const SOMME = /\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d{1,2})?\s?(?:€|euros?\b|eur\b|chf\b|£|\$|usd\b|dh\b|dt\b|fcfa\b|cad\b)|\d+(?:[.,]\d{1,2})?\s?(?:€|euros?\b|eur\b|chf\b|£|\$|usd\b|dh\b|dt\b|fcfa\b|cad\b)|(?:€|£|\$|chf)\s?\d+(?:[.,]\d{1,2})?/gi;
+// Les mots d'un prix à payer, dans les cinq langues des sources.
+const MOTS_PRIX = /frais|droits?\s+d.(?:inscription|entr)|tarif|fee|geb[üu]hr|kosten|cuota|tasa|quota|tariff|costo|coste|co[uû]t|cost|participation|registration|inscri|cotisation|adh[ée]sion|membership|preis|precio|prezzo/i;
+// Somme qui n'est pas un prix d'entrée : une bourse, un prix décerné, un livre en vente.
+const PAS_UN_PRIX = /(bourse|prize|prix\s+(?:de|d['’]|du|d'un)|award|grant|stipend|financement|allocation|rémunér|honorair|dotation|dot[ée]|montant\s+(?:de|du)\s+(?:la\s+)?bourse|en\s+vente|vendu|for\s+sale|budget|rembours|reimburs|erstatt|subvention|soutien\s+financier|financial\s+support|funding|funds|pris\s+en\s+charge|covered|d[ée]placement|h[ée]bergement|travel|accommodation|lodging|[üu]bernachtung|reisekosten|viaje|alojamiento|viaggio|alloggio|r[ée]clam|dommages|damages)/i;
+// Négation du prix : la citation commence au premier mot (« Aucuns frais d'inscription ne sont demandés »).
+const NEGATION_PRIX = new RegExp([
+  String.raw`\b(?:aucuns?|aucunes?|pas\s+de|sans|ni)\s+(?:\S+\s+){0,2}(?:frais|droits?\s+d.inscription|tarif|co[uû]t|participation\s+financi[eè]re)`,
+  String.raw`\b(?:il\s+n.y\s+a\s+pas|n.(?:est|y\s+a)\s+pas)\s+(?:de\s+)?(?:frais|payante?)`, String.raw`\b(?:ne\s+(?:sont|est)\s+pas|n.est\s+pas)\s+payante?s?`,
+  String.raw`\bno\s+(?:\S+\s+){0,2}(?:fees?|charges?|costs?)\b`, String.raw`\bwithout\s+(?:any\s+)?(?:\S+\s+)?(?:fees?|charge)\b`, String.raw`\bfree\s+of\s+charge\b`,
+  String.raw`\bkeine?\s+(?:\S+\s+){0,1}(?:geb[üu]hr\w*|teilnahmegeb[üu]hr\w*|tagungsgeb[üu]hr\w*|kosten)\b`, String.raw`\bgeb[üu]hrenfrei\b`, String.raw`\bkostenfrei\b`, String.raw`\b(?:ist|sind)\s+kostenlos\b`,
+  String.raw`\b(?:ning[uú]n|ninguna|sin)\s+(?:\S+\s+){0,1}(?:coste|costo|cuota|tasa|pago|tarifa)\b`, String.raw`\bno\s+(?:tiene|hay|se\s+cobra)\s+(?:\S+\s+){0,2}(?:coste|costo|cuota|tasa|tarifa)\b`,
+  String.raw`\b(?:nessun[ao]?|senza)\s+(?:\S+\s+){0,1}(?:costo|quota|tassa|tariffa|spesa)\b`,
+].join('|'), 'i');
+// Payant dit en toutes lettres sans somme (« Inscription payante (tarifs selon la catégorie) »).
+const PAYANT_DIT = /\b(?:inscription|entr[ée]e|participation|acc[eè]s|s[ée]ance|visite)\s+payante\b|\bkostenpflichtig\b|\b(?:registration|attendance)\s+fees?\s+(?:applies|apply|is\s+required|are\s+required)\b/i;
+
+const finPhrase = (s: string, depuis = 0) => {
+  const k = s.slice(depuis).search(/[;\n]|\.(?!\d)\s|\s(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+  return k < 0 ? s.length : depuis + k;
+};
+const raccourcir = (s: string) => {
+  let cit = plat(s).replace(/\s*\($/, '');
+  if (cit.length > 120) cit = cit.replace(/\(([^()]{40,})\)/g, '(…)');
+  if (cit.length > 120) { const c = cit.lastIndexOf(' ', 118); cit = cit.slice(0, c > 60 ? c : 118) + ' …'; }
+  return cit;
+};
+
 function lirePrix(t: string): { gratuit?: boolean; prix?: string } {
-  const p = PAYANT.exec(t);
-  if (p) {
-    // Un « 50 € » seul dans un long appel peut être un prix d'article ou une bourse : on exige les mots du prix.
-    const mots = /frais|droit|tarif|fee|geb[üu]hr|cuota|quota|participation|registration|inscri/i;
-    const fenetre = t.slice(Math.max(0, p.index - 80), p.index + p[0].length + 80);
-    if (!mots.test(fenetre)) return {};
-    // Bourse ou prix décerné : ce n'est pas un prix à payer.
-    if (/(bourse|prize|prix\s+(?:de|d['’]|du|d'un)|award|grant|stipend|financement|allocation|rémunér|honorair|dotation|dot[ée]|montant\s+(?:de|du)\s+(?:la\s+)?bourse)/i.test(fenetre)) return {};
-    // Phrase citée : du mot du prix (« Tarif plein », « Frais d'inscription ») à la dernière somme qui suit, 120 caractères au plus.
-    const mot = /(frais|droits?\s+d|tarifs?|plein\s+tarif|participation\s+aux|registration|conference|attendance|fees?\b|teilnahme|tagung|geb[üu]hr|cuota|quota|co[uû]t|prix|price|cost)/gi;
-    let debut = p.index;
-    for (const m of t.slice(Math.max(0, p.index - 60), p.index).matchAll(mot)) { debut = Math.max(0, p.index - 60) + m.index!; break; }
-    const seg = t.slice(debut, debut + 140);
-    const coupe = seg.search(/[;\n]|\.(?!\d)\s|\s(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
-    const bloc = coupe > 0 ? seg.slice(0, coupe) : seg;
+  // 1. Une somme près des mots du prix : tarif payant, cité du mot du prix à la dernière somme de la phrase.
+  for (const p of t.matchAll(SOMME)) {
+    const fenetre = t.slice(Math.max(0, p.index! - 80), p.index! + p[0].length + 80);
+    if (!MOTS_PRIX.test(fenetre)) continue;
+    // Début de la phrase de la somme : dernière fin de phrase ou ligne vide dans les 160 caractères qui précèdent.
+    const base = Math.max(0, p.index! - 160), avant = t.slice(base, p.index!);
+    const coupe = Math.max(avant.lastIndexOf('\n\n'), avant.lastIndexOf('. '), avant.lastIndexOf('; '), avant.lastIndexOf('\n'));
+    // Bourse, remboursement, frais de voyage : jugés dans la phrase de la somme seulement (pas « l'hébergement est pris en
+    // charge. Frais d'inscription : 50 euros »).
+    const apres = t.slice(p.index!, p.index! + 200);
+    if (PAS_UN_PRIX.test(avant.slice(coupe + 1) + apres.slice(0, finPhrase(apres, p[0].length)))) continue;
+    // Le mot du prix : le premier de la phrase de la somme, sinon le dernier de la phrase d'avant (« coût d'inscription à la
+    // conférence. Celui-ci s'élève à 50 euros »), précédé de son qualificatif (« Registration fees », « Participation fees »).
+    const FORT = /(frais|droits?\s+d.(?:inscription|entr)|tarifs?|fees?\b|teilnahmegeb\S*|tagungsgeb\S*|geb[üu]hr\w*|kosten|cuota|quota|co[uû]ts?|cotisation|adh[ée]sion|membership|mitgliedsbeitrag|prix|price|preis|precio|prezzo|costs?|(?:inscription|participation|entr[ée]e)\s*:)/gi;
+    const mots = [...avant.matchAll(FORT)];
+    const m = mots.find(x => x.index! > coupe) ?? mots[mots.length - 1];
+    let debut = m ? base + m.index! : p.index!;
+    const q = /(?:registration|conference|attendance|participation|early[- ]bird|student|regular)\s+$/i.exec(t.slice(Math.max(0, debut - 25), debut));
+    if (q) debut -= q[0].length;
+    const seg = t.slice(debut, Math.min(t.length, p.index! + p[0].length + 140));
+    const bloc = seg.slice(0, finPhrase(seg, p.index! - debut + p[0].length));
     let der = -1;
-    for (const m of bloc.matchAll(/\d+(?:[.,]\d{1,2})?\s?(?:€|euros?\b|eur\b|chf\b|£|\$|usd\b)|(?:€|£|\$|chf)\s?\d+(?:[.,]\d{1,2})?|gratuit\w*|free/gi)) der = m.index! + m[0].length;
-    let cit = plat(bloc.slice(0, der > 0 ? der : bloc.length)).replace(/\s*\($/, '');
-    if ((cit.match(/\(/g) ?? []).length > (cit.match(/\)/g) ?? []).length) { const k = bloc.indexOf(')', der); if (k > 0 && k - der < 40) cit = plat(bloc.slice(0, k + 1)); }
-    if (cit.length > 120) { const c = cit.lastIndexOf(' ', 118); cit = cit.slice(0, c > 60 ? c : 118) + ' …'; }
-    return { gratuit: false, prix: cit };
+    for (const m of bloc.matchAll(SOMME)) der = m.index! + m[0].length;
+    let cit = bloc.slice(0, der);
+    if ((cit.match(/\(/g) ?? []).length > (cit.match(/\)/g) ?? []).length) { const k = bloc.indexOf(')', der); if (k > 0 && k - der < 40) cit = bloc.slice(0, k + 1); }
+    return { gratuit: false, prix: raccourcir(cit) };
   }
+  // 2. Négation du prix : gratuit, cité à partir du mot qui porte la négation.
+  // « pas de frais de déplacement remboursés », « no travel costs covered » ne disent rien du prix d'entrée.
+  const VOYAGE = /d[ée]placement|h[ée]bergement|logement|transport|voyage|s[ée]jour|repas|travel|accommodation|lodging|meals?\b|reise|[üu]bernachtung|viaje|alojamiento|viaggio|alloggio|publication|publicaci|pubblicazione/i;
+  const n = [...t.matchAll(new RegExp(NEGATION_PRIX.source, 'gi'))].find(m => !VOYAGE.test(t.slice(m.index!, m.index! + m[0].length + 30)));
+  if (n) { const s = t.slice(n.index!, n.index! + 200); return { gratuit: true, prix: raccourcir(s.slice(0, finPhrase(s))) }; }
+  // 3. « Gratuit » dit de l'événement (« Tarif Gratuit », « Le colloque est gratuit »).
   const g = GRATUIT.exec(t);
   // « accès libre et gratuit à 202 textes » parle d'une ressource, pas de l'événement.
   if (g && !/^\s*(?:à|aux|au|to|for)\s+(?:\d|des\s|les\s|l['’]|la\s|ces\s|ses\s|leurs\s|textes|ressources|données|corpus|archives|contenus|articles|the\s)/i.test(t.slice(g.index + g[0].length, g.index + g[0].length + 30)))
     return { gratuit: true };
+  // 4. Payant dit sans somme : payant, avec sa phrase. Une phrase sans somme ni « payant » n'est jamais un tarif.
+  const d = PAYANT_DIT.exec(t);
+  if (d) { const s = t.slice(d.index, d.index + 200); return { gratuit: false, prix: raccourcir(s.slice(0, finPhrase(s))) }; }
   return {};
 }
 
