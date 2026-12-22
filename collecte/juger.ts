@@ -228,6 +228,7 @@ if (estPrincipal) {
   let ia: import('@anthropic-ai/sdk').default | null = null;
   if (API) {
     budget = await import('./budget.mjs');
+    budget.tolererLimiteConsole();
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
     ia = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 120_000, maxRetries: 2 });
   }

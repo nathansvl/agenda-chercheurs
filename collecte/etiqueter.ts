@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { MODELE } from '../src/lib/ia';
 import { normaliser } from '../src/lib/tri';
-import { connexion, coutUsage, noter, reste } from './budget.mjs';
+import { connexion, coutUsage, noter, reste, limiteConsole, avertirLimiteConsole } from './budget.mjs';
 
 const MAX_ESSAIS = 3;
 const EvenementsSchema = z.object({
@@ -65,5 +65,6 @@ ${JSON.stringify(lot.map(e => ({ id: e.id, titre: e.titre, resume: String(e.resu
   if (oublies.length) await c.query('update evenements set etiquetage_essais = etiquetage_essais + 1 where id = any($1)', [oublies]);
 }
 console.log(`${n} événements étiquetés sur ${evts.length}, ${depense.toFixed(3)} $ dépensés.${arret ? ' Plafond mensuel atteint : arrêt, la suite au mois prochain.' : ''}`);
-if (panne) { console.error(`Erreur de l'API : passage arrêté, aucun essai compté (${panne}).`); process.exitCode = 1; }
+if (panne && limiteConsole(panne)) avertirLimiteConsole(panne);
+else if (panne) { console.error(`Erreur de l'API : passage arrêté, aucun essai compté (${panne}).`); process.exitCode = 1; }
 await c.end();

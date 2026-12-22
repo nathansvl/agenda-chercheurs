@@ -10,7 +10,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { prixCourt } from '../src/lib/lieux';
-import { connexion, coutUsage, noter, reste } from './budget.mjs';
+import { connexion, coutUsage, noter, reste, limiteConsole, avertirLimiteConsole } from './budget.mjs';
 
 const MODELE = 'claude-sonnet-5-5';
 const MAX_ESSAIS = 3;
@@ -80,5 +80,6 @@ ${JSON.stringify(lot.map(e => ({ id: e.id, titre: e.titre, texte: (e.texte_sourc
   if (oublies.length) await c.query('update evenements set acces_essais = acces_essais + 1 where id = any($1)', [oublies]);
 }
 console.log(`${n} événements lus, ${gardes} avec au moins une information d'accès, ${rejetes} citations refusées (absentes du texte), ${depense.toFixed(3)} $ dépensés.${arret ? ' Plafond mensuel atteint : arrêt, la suite au mois prochain.' : ''}`);
-if (panne) { console.error(`Erreur de l'API : passage arrêté, aucun essai compté (${panne}).`); process.exitCode = 1; }
+if (panne && limiteConsole(panne)) avertirLimiteConsole(panne);
+else if (panne) { console.error(`Erreur de l'API : passage arrêté, aucun essai compté (${panne}).`); process.exitCode = 1; }
 await c.end();

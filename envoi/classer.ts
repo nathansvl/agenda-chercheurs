@@ -18,7 +18,8 @@ import { lireProfil, lireGouts, type Profil } from '../src/lib/profil';
 import { chargerDonnees, sujetsDuTri, aujourdhui } from '../src/lib/tri';
 import { preselectionner, consigneClassement, lireClassement, empreinteProfil, classementAJour, MODELE_CLASSEMENT, SYSTEME_CLASSEMENT, type ChoixOpus } from '../src/lib/classement';
 // @ts-ignore : module JavaScript de la collecte
-import { reste, noter, coutUsage } from '../collecte/budget.mjs';
+import { reste, noter, coutUsage, tolererLimiteConsole } from '../collecte/budget.mjs';
+tolererLimiteConsole();
 import { espaceCourant } from '../src/lib/espace';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };

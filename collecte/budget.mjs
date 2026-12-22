@@ -139,3 +139,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   } finally { await c.end(); }
   process.exit(code);
 }
+
+// 22/12/2026 : la limite de dépense réglée dans la console Anthropic (« You have reached your specified workspace API usage
+// limits ») est un arrêt prévu, comme le plafond de la base : un avertissement, sortie 0, et plus un mail d'échec par heure.
+// Toute autre erreur de l'API reste une panne (sortie 1).
+export const limiteConsole = (e) => /usage limits|regain access on/i.test(String(e?.message ?? e ?? ''));
+export const avertirLimiteConsole = (e) =>
+  console.log(`::warning::Limite de dépense de la console Anthropic atteinte : passage arrêté, rien de compté (${String(e?.message ?? e).slice(0, 200)}).`);
+export function tolererLimiteConsole() {
+  process.on('uncaughtException', (e) => {
+    if (limiteConsole(e)) { avertirLimiteConsole(e); process.exit(0); }
+    console.error(e); process.exit(1);
+  });
+}
