@@ -157,7 +157,8 @@ def main():
         arret = f' Arrêt poli : {err}.'
     poli.garder()
     # « all rights reserved » : on ne garde que les faits et le lien, jamais le texte (choix du 30/11/2026).
-    for e in resultats: e['resume'] = ''; e['texte_source'] = ''
+    # D8 (22/12/2026) : le texte passe à l'import (texte_faits) le temps d'en tirer les faits pratiques par règles ; jamais en base.
+    for e in resultats: e['texte_faits'] = e.get('texte_source', ''); e['resume'] = ''; e['texte_source'] = ''
     json.dump({'evenements': resultats}, open(sortie, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(f'H-Soz-Kult : {ouvertes} annonces ouvertes, {len(resultats)} événements à venir '
           f'({poli.requetes} requêtes, {time.time() - debut_chrono:.0f} s).{arret}')

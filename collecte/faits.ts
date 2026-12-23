@@ -20,12 +20,16 @@ if (!(await c.query(`select 1 from information_schema.columns where table_schema
 }
 const evts = (await c.query(`select id, titre, type, source, texte_source, resume, acces, jauge, lien, to_char(date_debut,'YYYY-MM-DD') date_debut,
     to_char(date_fin,'YYYY-MM-DD') date_fin, to_char(date_limite,'YYYY-MM-DD') date_limite, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances,
-    heure_debut, prix, gratuit, lieu, ville, en_ligne, visio
+    heure_debut, prix, gratuit, lieu, ville, en_ligne, visio, coalesce(faits, '{}'::jsonb) ? 'page' faits_page
   from app.evenements where espace = 'chercheurs' and not masque and ${tout ? 'true' : 'faits_lus_le is null'}
     and (coalesce(date_fin, date_debut) >= current_date or date_limite >= current_date)`)).rows;
 const compte: Record<string, number> = {};
 const ids: string[] = [], faits: string[] = [];
+let gardees = 0;
 for (const e of evts) {
+  // D8 (22/12/2026) : une fiche sans texte en base dont la page ou le message a été lu (collecte/faits-pages.ts,
+  // collecte/listes-faits.mjs, collecte/importer-json.mjs) garde les faits qui en ont été tirés.
+  if (!e.texte_source && e.faits_page) { gardees++; continue; }
   const f = lireFaits(e);
   for (const k of Object.keys(f)) compte[k] = (compte[k] ?? 0) + 1;
   ids.push(e.id); faits.push(JSON.stringify(f));
@@ -37,5 +41,5 @@ if (!essai) for (let i = 0; i < ids.length; i += 500) {
   await c.query(`update app.evenements e set faits = (coalesce(e.faits, '{}'::jsonb) - 'prix' - 'gratuit' - 'inscription' - 'inscription_lien' - 'visio_lien' - 'journee_debut' - 'journee_fin') || v.f, faits_lus_le = now()
     from (select unnest($1::text[]) id, unnest($2::jsonb[]) f) v where e.id = v.id`, [ids.slice(i, i + 500), faits.slice(i, i + 500)]);
 }
-console.log(`${evts.length} fiches lues${essai ? ' (essai, rien écrit)' : ''} : ${Object.entries(compte).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucun fait'}.`);
+console.log(`${evts.length - gardees} fiches lues (${gardees} gardent les faits de leur page)${essai ? ' (essai, rien écrit)' : ''} : ${Object.entries(compte).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucun fait'}.`);
 await c.end();

@@ -413,7 +413,11 @@ def convertir(f, e, aujourdhui):
         'texte_source': '\n'.join(filter(None, [f.get('nom', ''), e.get('citation', ''), titre, debut.isoformat(), fin.isoformat() if fin else '',
                                                 lieu, cats, e.get('organisateur', ''), lien, desc]))[:8000],
     }
+    # D8 (22/12/2026) : le texte lu (flux et, pour le format « fiches », page de la fiche) passe à l'import dans texte_faits,
+    # le temps d'en tirer les faits pratiques par règles (horaire, inscription, prix, visio) ; il n'est jamais écrit en base.
+    r['texte_faits'] = '\n'.join(filter(None, [r['texte_source'], e.get('texte_page', '')]))[:20000]
     if f.get('droits') == 'reserves': r['resume'] = ''; r['texte_source'] = ''   # mentions légales : droits réservés, faits et lien seulement
+    elif not e.get('texte_page'): r['texte_faits'] = ''   # texte_source suffit (collecte/faits.ts)
     if date_fin: r['date_fin'] = date_fin
     if limite: r['date_limite'] = limite
     if visio_lieu:

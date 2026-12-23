@@ -66,6 +66,23 @@ def _texte(h, entete=False):
     return re.sub(r'(\s*\|\s*)+', ' | ', t)
 
 
+def texte_page(h):
+    """Texte lisible d'une page pour les faits pratiques (D8, 22/12/2026) : le contenu principal (main, article) quand il
+    existe, sans menus ni pied de page (un « Inscription » ou « Tarifs » du menu n'est pas un fait de l'événement), une
+    ligne par bloc, les liens suivis de leur adresse (lien d'inscription, de visio). Jamais écrit en base."""
+    h = re.sub(r'(?is)<!--.*?-->', ' ', h)
+    h = re.sub(r'(?is)<(script|style|noscript|svg|nav|footer|header|aside|form|iframe|template)\b.*?</\1\s*>', ' ', h)
+    for balise in ('main', 'article'):
+        m = re.search(rf'(?is)<{balise}\b[^>]*>(.*)</{balise}\s*>', h)
+        if m and len(re.sub(r'<[^>]+>', '', m.group(1)).strip()) > 200:
+            h = m.group(1); break
+    h = re.sub(r'(?is)<a\b[^>]*?href\s*=\s*["\']([^"\']+)["\'][^>]*>(.*?)</a\s*>', lambda m: f'{m.group(2)} {m.group(1)} ', h)
+    h = re.sub(r'(?i)<br\s*/?>|</?(p|div|li|ul|ol|h\d|tr|table|dd|dt|dl|section|blockquote)\b[^>]*>', '\n', h)
+    t = html.unescape(re.sub(r'<[^>]+>', ' ', h)).replace('\xa0', ' ')
+    lignes = [re.sub(r'[ \t\r\f\v]+', ' ', l).strip() for l in t.split('\n')]
+    return '\n'.join(l for l in lignes if l)[:20000]
+
+
 def dates_francaises(texte):
     """Première date (ou plage) d'événement écrite en français : (debut, fin) en dates, ou (None, None)."""
     trouves = []
@@ -471,6 +488,8 @@ def evenements_fiches(poli, f, fuseau, deja, cache):
             continue
         if not h: continue
         e = None if page_pas_un_evenement(h) else lire_fiche(h, u, fuseau)
+        # D8 (22/12/2026) : texte de la page pour les faits pratiques (horaire, inscription, prix), jamais écrit en base.
+        if e: e['texte_page'] = texte_page(h)
         # Attribut HTML resté collé au titre (« … " onclick="window.open(…) », IEA de Paris).
         if e: e['titre'] = re.sub(r'"\s*[\w-]+\s*=\s*["\'].*$', '', e['titre']).strip()
         if e and (NON_EVENEMENT.search(e['titre']) or len(e['titre']) < 6): e = None

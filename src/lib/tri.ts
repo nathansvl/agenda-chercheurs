@@ -558,7 +558,7 @@ function colonnesFaits(avec: boolean) {
     heures: `coalesce(nullif(heure_debut, ''), faits->>'heure_debut', '') heure_debut,
       case when heure_debut = '' and faits ? 'heure_debut' then coalesce(faits->>'heure_fin', '') else heure_fin end heure_fin`,
     prix: `case when prix = '' and gratuit is null then coalesce(faits->>'prix', '') else prix end prix, coalesce(gratuit, (faits->>'gratuit')::boolean) gratuit`,
-    reste: `, nullif(coalesce(faits, '{}'::jsonb) - 'heure_debut' - 'heure_fin' - 'prix' - 'gratuit', '{}'::jsonb) faits`,
+    reste: `, nullif(coalesce(faits, '{}'::jsonb) - 'heure_debut' - 'heure_fin' - 'prix' - 'gratuit' - 'page', '{}'::jsonb) faits`,
   };
 }
 

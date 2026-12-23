@@ -348,6 +348,9 @@ export function formater(e, c, liste, { aujourdhui, par }) {
     source: 'listes-diffusion', source_url: '', visio: e.visio ?? null, visio_citation: '',
     ...(c.annonce ?? {}),
     texte_source: reserve ? '' : sansContacts(String(e.texte_bloc ?? '')).slice(0, 8000),
+    // D8 (22/12/2026) : liste aux droits réservés, le texte ne va jamais en base ; il passe à l'import le temps d'en tirer
+    // les faits pratiques par règles (horaire, inscription, prix, visio : collecte/importer-json.mjs, texte_faits).
+    texte_faits: reserve ? sansContacts(String(e.texte_bloc ?? '')).slice(0, 8000) : '',
     verifie_le: aujourdhui, verifie_par: par,
   };
 }

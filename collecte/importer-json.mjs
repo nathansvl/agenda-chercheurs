@@ -19,6 +19,7 @@ import { appelDuCongres } from './appel-du-congres.mjs';
 import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles, nettoyerTitreBrut, fermerParentheses } from '../src/lib/nettoyage.ts';
 import { mentionFormationContinue } from './formation-continue.mjs';
 import { pageFermee } from './listes/extraire.mjs';
+import { lireFaits } from '../src/lib/faits-pratiques.ts';
 // P8-20 et P9-05 (passes 8 et 9) : un colloque de l'ENS de Lyon à « 01:00 », exporté pour 1 h du matin : une date sans
 // heure lue comme minuit UTC devient 01:00 ou 02:00 à Paris. Une heure de début avant 6 h sans heure de fin n'est pas gardée.
 const heures = (h, fin) => { const x = String(h ?? ''), f = String(fin ?? ''); return /^0[0-5]:\d{2}$/.test(x) && !/^\d{2}:\d{2}$/.test(f) ? ['', ''] : [x, f]; };
@@ -95,6 +96,11 @@ const avecFormation = (await c.query(`select 1 from information_schema.columns w
 // Migration 062 (culture, 15/12/2026) : colonne « oeuvre », écrite seulement si elle existe.
 const avecOeuvre = (await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements'
     and column_name = 'oeuvre'`)).rowCount > 0;
+// D8 (22/12/2026) : colonne « faits » (migration 066). Une source aux droits réservés ne garde aucun texte en base ; le
+// collecteur passe le texte lu dans texte_faits, et les faits pratiques en sont tirés ici, par règles (src/lib/faits-pratiques.ts).
+const avecFaits = (await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements'
+    and column_name = 'faits'`)).rowCount > 0;
+const CLES_PAGE = ['prix', 'gratuit', 'inscription', 'inscription_lien', 'visio_lien', 'journee_debut', 'journee_fin'];
 const hote = (u) => { try { return new URL(String(u)).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // Une œuvre (film, exposition, spectacle, ciné-débat) qui double un événement ordinaire d'une autre source : si les deux
 // viennent du même site, la fiche de la source culture (séances, œuvre) remplace l'ancienne, masquée ; sinon l'ancienne est
@@ -228,6 +234,15 @@ for (const e of liste) {
       await c.query(`update evenements set texte_source = coalesce(nullif($2,''), texte_source), visio = coalesce($3, visio), visio_citation = coalesce(nullif($4,''), visio_citation),
           prix = coalesce(nullif($5,''), prix), gratuit = coalesce($6, gratuit), jauge = coalesce(nullif($7,''), jauge) where id = $1`,
         [e.id, (e.texte_source ?? '').slice(0, 8000), e.visio ?? null, e.visio_citation ?? '', e.prix ?? '', e.gratuit ?? null, e.jauge ?? '']);
+    if (avecFaits && e.texte_faits) {
+      // Les faits de la page sont notés « page » : collecte/faits.ts ne les efface pas faute de texte en base.
+      const [h0] = heures(e.heure ?? e.heure_debut ?? '', e.fin ?? e.heure_fin ?? '');
+      const f = lireFaits({ titre: e.titre, type: devinerType(e), source: e.source ?? '', texte_source: String(e.texte_faits), resume: e.resume ?? '', acces: e.acces ?? '',
+        jauge: e.jauge ?? '', lien: e.lien ?? '', date_debut: e.date, date_fin: e.date_fin || null, date_limite: e.date_limite || null, seances: e.seances ?? [],
+        heure_debut: h0, prix: e.prix ?? '', gratuit: e.gratuit ?? null, lieu: e.lieu ?? '', ville: e.ville ?? '', en_ligne: enLigne, visio: e.visio ?? null });
+      await c.query(`update evenements set faits = (coalesce(faits, '{}'::jsonb) - $3::text[]) || $2::jsonb, faits_lus_le = now() where id = $1`,
+        [e.id, JSON.stringify({ ...f, ...(e.texte_source ? {} : { page: jourImport }) }), CLES_PAGE]);
+    }
     if (avecAnnonce && e.annonce_par)
       await c.query('update evenements set annonce_par = $2, annonce_genre = $3, annonce_inscription = $4 where id = $1',
         [e.id, String(e.annonce_par).slice(0, 80), e.annonce_genre === 'compte' ? 'compte' : 'liste', /^https:\/\//i.test(e.annonce_inscription ?? '') ? e.annonce_inscription : '']);

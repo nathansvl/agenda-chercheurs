@@ -139,6 +139,8 @@ if (pourIA.length && modeIA !== 'non') {
         for (const e of r.evenements.filter(e => String(e.message) === String(x.ref))) {
           const pb = controler(e, x.c, x.c.sujet + String.fromCharCode(10) + x.texte, { aujourdhui, dansUnAn });
           if (pb) { x.ligne.refus.push(`ia : ${String(e.titre ?? '').slice(0, 60)} (${pb})`); continue; }
+          // D8 (22/12/2026) : le texte du message sert aux faits pratiques (jamais en base pour une liste réservée).
+          if (!e.texte_bloc) e.texte_bloc = x.texte;
           const f = formater(e, x.c, x.liste, { aujourdhui, par: 'sonnet+controle' });
           if (!evenements.has(f.id)) { evenements.set(f.id, f); x.ligne.evenements++; }
         }
