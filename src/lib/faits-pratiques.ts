@@ -67,7 +67,8 @@ function lireInscription(t: string): { inscription?: Inscription; inscription_li
   else if (LIBRE_FAIBLE.test(t)) r.inscription = 'libre';
   const ancre = ob ?? co ?? null;
   // Lien : une adresse de formulaire, ou toute adresse écrite juste après la mention de l'inscription (200 caractères).
-  const tous = urls(t);
+  // D8 (22/12/2026) : un lien d'abonnement à la lettre d'information (gabarit des pages relues) n'est pas une inscription.
+  const tous = urls(t).filter(u => !/newsletter|lettre-d-?info|mailing-?list|listes?-de-diffusion|subscri|abonnement/i.test(u.url));
   let lien = tous.find(u => FORMULAIRE.test(u.url) && !/zoom\.us\/(j|w|s)\//i.test(u.url))?.url;
   if (!lien && ancre) lien = tous.find(u => u.i >= ancre.index && u.i - (ancre.index + ancre[0].length) <= 200)?.url;
   if (!lien) {
@@ -110,13 +111,13 @@ const SOMME = /\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d{1,2})?\s?(?:€|euros
 // Les mots d'un prix à payer, dans les cinq langues des sources.
 const MOTS_PRIX = /frais|droits?\s+d.(?:inscription|entr)|tarif|fee|geb[üu]hr|kosten|cuota|tasa|quota|tariff|costo|coste|co[uû]t|cost|participation|registration|inscri|cotisation|adh[ée]sion|membership|preis|precio|prezzo/i;
 // Somme qui n'est pas un prix d'entrée : une bourse, un prix décerné, un livre en vente.
-const PAS_UN_PRIX = /(bourse|prize|prix\s+(?:de|d['’]|du|d'un)|award|grant|stipend|financement|allocation|rémunér|honorair|dotation|dot[ée]|montant\s+(?:de|du)\s+(?:la\s+)?bourse|en\s+vente|vendu|for\s+sale|budget|rembours|reimburs|erstatt|subvention|soutien\s+financier|financial\s+support|funding|funds|pris\s+en\s+charge|covered|d[ée]placement|h[ée]bergement|travel|accommodation|lodging|[üu]bernachtung|reisekosten|viaje|alojamiento|viaggio|alloggio|r[ée]clam|dommages|damages)/i;
+const PAS_UN_PRIX = /(bourse|prize|prix\s+(?:de|d['’]|du|d'un)|award|grant|stipend|financement|allocation|rémunér|honorair|dotation|dot[ée]|montant\s+(?:de|du)\s+(?:la\s+)?bourse|en\s+vente|vendu|for\s+sale|budget|rembours|reimburs|erstatt|subvention|soutien\s+financier|financial\s+support|funding|funds|pris\s+en\s+charge|covered|d[ée]placement|h[ée]bergement|travel|accommodation|lodging|[üu]bernachtung|reisekosten|viaje|alojamiento|viaggio|alloggio|r[ée]clam|dommages|damages|fahrkart|anreise|reisekost)/i;
 // Négation du prix : la citation commence au premier mot (« Aucuns frais d'inscription ne sont demandés »).
 const NEGATION_PRIX = new RegExp([
   String.raw`\b(?:aucuns?|aucunes?|pas\s+de|sans|ni)\s+(?:\S+\s+){0,2}(?:frais|droits?\s+d.inscription|tarif|co[uû]t|participation\s+financi[eè]re)`,
   String.raw`\b(?:il\s+n.y\s+a\s+pas|n.(?:est|y\s+a)\s+pas)\s+(?:de\s+)?(?:frais|payante?)`, String.raw`\b(?:ne\s+(?:sont|est)\s+pas|n.est\s+pas)\s+payante?s?`,
   String.raw`\bno\s+(?:\S+\s+){0,2}(?:fees?|charges?|costs?)\b`, String.raw`\bwithout\s+(?:any\s+)?(?:\S+\s+)?(?:fees?|charge)\b`, String.raw`\bfree\s+of\s+charge\b`,
-  String.raw`\bkeine?\s+(?:\S+\s+){0,1}(?:geb[üu]hr\w*|teilnahmegeb[üu]hr\w*|tagungsgeb[üu]hr\w*|kosten)\b`, String.raw`\bgeb[üu]hrenfrei\b`, String.raw`\bkostenfrei\b`, String.raw`\b(?:ist|sind)\s+kostenlos\b`,
+  String.raw`\bkeine?\s+(?:\S+\s+){0,1}(?:geb[üu]hr\w*|teilnahmegeb[üu]hr\w*|tagungsgeb[üu]hr\w*|kosten)\b`, String.raw`\b(?:teilnahme|eintritt|anmeldung|tagung|veranstaltung)\w*\s+(?:ist\s+|sind\s+)?(?:geb[üu]hrenfrei|kostenfrei|kostenlos)\b`,
   String.raw`\b(?:ning[uú]n|ninguna|sin)\s+(?:\S+\s+){0,1}(?:coste|costo|cuota|tasa|pago|tarifa)\b`, String.raw`\bno\s+(?:tiene|hay|se\s+cobra)\s+(?:\S+\s+){0,2}(?:coste|costo|cuota|tasa|tarifa)\b`,
   String.raw`\b(?:nessun[ao]?|senza)\s+(?:\S+\s+){0,1}(?:costo|quota|tassa|tariffa|spesa)\b`,
 ].join('|'), 'i');
@@ -458,3 +459,28 @@ export function lireFaits(e: Source): Faits {
 
 /** Pour les contrôles (travail/, tests) : les motifs de l'inscription et du prix. */
 export const MOTIFS = { OBLIGATOIRE, CONSEILLEE, LIBRE, LIBRE_FAIBLE, GRATUIT, PAYANT };
+
+// D8 (23/12/2026) : relues d'un même site, des pages qui portent exactement le même lien de visio, le même lien
+// d'inscription ou la même phrase de prix lisent un gabarit (colonne « prochains événements », bandeau d'abonnement),
+// pas l'événement. Mesuré : le même Meet sur 50 pages sur 50 d'idhes.cnrs.fr, le même formulaire de lettre sur 7 sur 10
+// de minesparis. Au-delà de 5 pages et de la moitié des pages du site, le fait est retiré.
+const CLES_GABARIT = ['visio_lien', 'inscription_lien', 'prix'] as const;
+export function retirerGabarit<T extends { hote: string; f: Record<string, unknown> }>(lignes: T[]): { lignes: T[]; retires: number } {
+  const n = new Map<string, number>(), c = new Map<string, number>();
+  const cle = (h: string, k: string, v: unknown) => `${h}\u0000${k}\u0000${String(v)}`;
+  for (const { hote, f } of lignes) {
+    n.set(hote, (n.get(hote) ?? 0) + 1);
+    for (const k of CLES_GABARIT) if (f[k] !== undefined) c.set(cle(hote, k, f[k]), (c.get(cle(hote, k, f[k])) ?? 0) + 1);
+  }
+  let retires = 0;
+  for (const { hote, f } of lignes) for (const k of CLES_GABARIT) {
+    if (f[k] === undefined) continue;
+    const x = c.get(cle(hote, k, f[k]))!;
+    if (x >= 5 && x / n.get(hote)! >= 0.5) {
+      delete f[k]; retires++;
+      if (k === 'prix') { delete f.gratuit; }
+      if (k === 'inscription_lien' && f.inscription === 'conseillee') delete f.inscription;
+    }
+  }
+  return { lignes, retires };
+}

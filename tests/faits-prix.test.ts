@@ -1,7 +1,7 @@
 // D13 (22/12/2026) : lecture des prix (src/lib/faits-pratiques.ts). Chaque cas est un défaut relevé en production sur les
 // 130 prix relevés le 21/12, ou son équivalent dans une des cinq langues des sources.
 // Lancer : npx tsx tests/faits-prix.test.ts
-import { lireFaits, type Source } from '../src/lib/faits-pratiques';
+import { lireFaits, retirerGabarit, type Source } from '../src/lib/faits-pratiques';
 
 let echecs = 0;
 const ok = (cond: unknown, quoi: string, vu?: unknown) => { if (!cond) echecs++; console.log((cond ? 'ok    ' : 'ÉCHEC ') + quoi + (cond || vu === undefined ? '' : ' => ' + JSON.stringify(vu))); };
@@ -79,6 +79,24 @@ ok(f.gratuit === false && f.prix?.startsWith('KOSTEN? Mitglieder 40 €'), 'de :
 // hnet-20173748 : la citation commençait à la somme.
 f = prix('All presenters must be CSJS members in good standing for 2027. An annual membership (beginning January 1) is CAN $36 for university faculty members, or $18 for graduate students.');
 ok(f.gratuit === false && f.prix?.startsWith('membership'), 'citation depuis « membership »', f);
+
+// D8 : bandeau de dons de H-Soz-Kult, présent sur toutes ses pages (« Was für alle kostenfrei zugänglich ist, ist nicht
+// kostenlos zu betreiben »), lu comme une gratuité sur 189 fiches relues.
+f = prix('Auch nach 30 Jahren gilt allerdings: Was für alle kostenfrei zugänglich ist, ist nicht kostenlos zu betreiben.');
+ok(f.gratuit === undefined, 'bandeau de dons H-Soz-Kult : pas une gratuité', f);
+f = prix('Die Teilnahme ist kostenfrei.');
+ok(f.gratuit === true, 'de : Teilnahme ist kostenfrei', f);
+f = prix('Fahrtkosten können nach Vorlage der Fahrkarten in Höhe von maximal 110 € erstattet werden.');
+ok(f.prix === undefined, 'remboursement des billets de train : pas un tarif', f);
+f = lireFaits(ev({ texte_source: 'Colloque. S’abonner à nos listes de diffusion https://www.efa.gr/inscription-a-la-newsletter/' }));
+ok(f.inscription_lien === undefined, 'lien de lettre d’information : pas une inscription', f);
+
+{
+  // Gabarit : même Meet sur 6 pages sur 6 du site, retiré ; lien propre à une page, gardé.
+  const g = Array.from({ length: 6 }, (_, i) => ({ hote: 'idhes.cnrs.fr', f: { visio_lien: 'https://meet.google.com/obh', ...(i === 0 ? { inscription_lien: 'https://x.fr/form' } : {}) } as Record<string, unknown> }));
+  const r = retirerGabarit(g);
+  ok(r.retires === 6 && g.every(x => x.f.visio_lien === undefined) && g[0].f.inscription_lien === 'https://x.fr/form', 'gabarit retiré, fait propre gardé', g);
+}
 
 console.log(echecs ? `\n${echecs} échec(s)` : '\nTout est bon.');
 process.exit(echecs ? 1 : 0);

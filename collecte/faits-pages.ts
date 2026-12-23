@@ -9,7 +9,7 @@
 //       tire les faits des pages lues et les écrit (--essai : n'écrit rien, compte seulement).
 import pg from 'pg';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { lireFaits } from '../src/lib/faits-pratiques';
+import { lireFaits, retirerGabarit } from '../src/lib/faits-pratiques';
 
 export const SOURCES_SANS_TEXTE = ['labos-rnsr', 'agendas-france', 'hsozkult'];
 // Clés que la lecture d'une page remplace (heure_debut, heure_fin et journee_lieu peuvent venir du dédoublonnage : gardées).
@@ -31,7 +31,7 @@ if (action === 'liste') {
   console.log(`${r.rowCount} fiches à relire.`);
 } else if (action === 'ecrire') {
   const essai = process.argv.includes('--essai');
-  const pages = new Map<string, { statut: string; texte: string }>();
+  const pages = new Map<string, { statut: string; texte: string; url: string }>();
   for (const l of readFileSync(fichier, 'utf8').split('\n')) { if (!l.trim()) continue; try { const p = JSON.parse(l); pages.set(p.id, p); } catch { /* ligne coupée */ } }
   const ok = [...pages].filter(([, p]) => p.statut === 'ok' && p.texte).map(([id]) => id);
   const evts = (await c.query(`select id, titre, type, source, resume, acces, jauge, lien, to_char(date_debut,'YYYY-MM-DD') date_debut,
@@ -41,11 +41,14 @@ if (action === 'liste') {
   const jour = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const compte: Record<string, number> = {};
   const ids: string[] = [], faits: string[] = [];
-  for (const e of evts) {
-    const f = lireFaits({ ...e, texte_source: pages.get(e.id)!.texte });
+  const lues = evts.map(e => { const p = pages.get(e.id)!; let hote = ''; try { hote = new URL(p.url).host; } catch { /* adresse illisible */ }
+    return { id: e.id, hote, f: lireFaits({ ...e, texte_source: p.texte }) as Record<string, unknown> }; });
+  const { retires } = retirerGabarit(lues);
+  for (const { id, f } of lues) {
     for (const k of Object.keys(f)) compte[k] = (compte[k] ?? 0) + 1;
-    ids.push(e.id); faits.push(JSON.stringify({ ...f, page: jour }));
+    ids.push(id); faits.push(JSON.stringify({ ...f, page: jour }));
   }
+  console.log(`${retires} faits de gabarit retirés (même valeur sur la moitié des pages d'un site).`);
   if (!essai) for (let i = 0; i < ids.length; i += 500) {
     // Le dédoublonnage a pu poser l'heure ou le lieu d'une fiche en trop : gardés si la page n'en dit rien.
     await c.query(`update app.evenements e set faits = (coalesce(e.faits, '{}'::jsonb) - $3::text[]) || v.f, faits_lus_le = now()
