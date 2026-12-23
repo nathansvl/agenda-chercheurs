@@ -29,6 +29,8 @@ export const exceptionPour = (max: number) => max;
 export type Profil = {
   user_id: string; langue: string; discipline: string; depart_libelle: string;
   depart_lat: number | null; depart_lon: number | null; transport: 'train' | 'voiture' | 'les_deux';
+  /** D2 (067, 22/12/2026) : trajets en train sans TGV (TER et Intercités seuls). Absent avant la migration : faux. */
+  sans_tgv?: boolean;
   temps_max_min: number; temps_exception_min: number; curiosite: number; types: string[]; onboarding_fini: boolean; recevoir_mail: boolean; jour_mail: number; format: 'les_deux' | 'sur_place' | 'visio';
   mots: string[]; eviter: string[]; suivies: string[]; evitees: string[];
   /** P8-03 (041) : laboratoire ou établissement, poste ; facultatifs, 3 au plus chacun. */
@@ -131,6 +133,7 @@ export function fusionner(userId: string, f: FormData, actuel: Profil | null): P
     depart_libelle: has('depart') ? String(f.get('depart') ?? '').trim().slice(0, 120) : a.depart_libelle,
     transport: has('transport') && ['train', 'voiture', 'les_deux'].includes(String(f.get('transport'))) ? String(f.get('transport')) as Profil['transport'] : a.transport,
     temps_max_min, temps_exception_min,
+    sans_tgv: has('sans_tgv_present') ? f.get('sans_tgv') === 'oui' : !!a.sans_tgv,
     curiosite: has('curiosite') ? Math.max(0, Math.min(2, parseInt(String(f.get('curiosite')), 10) || 0)) : a.curiosite,
     types: has('types_presents') ? (types.length ? types : [...TYPES]) : a.types,
     recevoir_mail: has('recevoir_mail') ? f.get('recevoir_mail') !== 'non' : a.recevoir_mail,
@@ -150,7 +153,7 @@ export function fusionner(userId: string, f: FormData, actuel: Profil | null): P
  *  éléments ajoutés et retirés pour une liste (sujets, personnes, laboratoires, postes). */
 export function differences(a: Profil, b: Profil): Record<string, unknown> {
   const r: Record<string, unknown> = {};
-  for (const k of ['langue', 'discipline', 'depart_libelle', 'transport', 'temps_max_min', 'temps_exception_min', 'curiosite', 'recevoir_mail', 'jour_mail', 'format'] as const)
+  for (const k of ['langue', 'discipline', 'depart_libelle', 'transport', 'sans_tgv', 'temps_max_min', 'temps_exception_min', 'curiosite', 'recevoir_mail', 'jour_mail', 'format'] as const)
     if (String(a[k] ?? '') !== String(b[k] ?? '')) r[k] = { avant: a[k] ?? null, apres: b[k] ?? null };
   const liste = (k: string, x: string[], y: string[]) => {
     const plus = y.filter(e => !x.includes(e)), moins = x.filter(e => !y.includes(e));
@@ -208,6 +211,8 @@ export async function enregistrerProfil(userId: string, f: FormData, opts: { fin
       [userId, v.langue, v.discipline, lieu.libelle, lieu.lat, lieu.lon, v.transport, v.temps_max_min, v.temps_exception_min, v.curiosite,
         v.types, v.recevoir_mail, v.jour_mail, v.format, opts.fini ?? true ? true : (actuel?.onboarding_fini ?? false)]);
     // P8-03 (041) : seulement quand le formulaire les porte (une version de la page sans ces champs ne les efface pas).
+    // D2 (067) : seulement quand le formulaire du trajet porte la case.
+    if (f.has('sans_tgv_present')) await c.query('update profils set sans_tgv = $2 where user_id = $1', [userId, v.sans_tgv]);
     if (f.has('labos_presents') || f.has('postes_presents'))
       await c.query('update profils set labos = $2::jsonb, postes = $3 where user_id = $1', [userId, JSON.stringify(v.labos), v.postes]);
 

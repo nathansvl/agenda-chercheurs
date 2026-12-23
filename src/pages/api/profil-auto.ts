@@ -9,7 +9,7 @@ import { programmerClassement } from '../../lib/classer-direct';
 import { enregistrerProfil, profilDe } from '../../lib/profil';
 
 const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
-const CHAMPS = new Set(['discipline', 'mots', 'suivies', 'eviter', 'evitees', 'depart', 'transport', 'temps_max', 'temps_exception', 'format',
+const CHAMPS = new Set(['discipline', 'mots', 'suivies', 'eviter', 'evitees', 'depart', 'transport', 'sans_tgv', 'sans_tgv_present', 'temps_max', 'temps_exception', 'format',
   'types', 'types_presents', 'curiosite', 'recevoir_mail', 'jour_mail', 'langue',
   // P8-03 (passe 8) : laboratoire ou établissement, poste.
   'labos_json', 'labos_presents', 'postes', 'postes_presents',

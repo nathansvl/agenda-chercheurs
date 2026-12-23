@@ -46,6 +46,8 @@
   "profil.transport.train": "Zug",
   "profil.transport.voiture": "Auto",
   "profil.transport.les_deux": "Beides",
+  "profil.sans_tgv": "Ohne TGV",
+  "profil.sans_tgv_aide": "Nur Regionalzüge (TER) und Intercités zählen für deine Reisezeiten mit dem Zug.",
   "profil.temps": "Übliche Reisezeit, höchstens",
   "profil.temps_exception": "Für eine Veranstaltung sehr nah an deinen Themen, bis zu",
   "profil.temps_exception_aide": "Nur Veranstaltungen, die deinen Themen sehr nahe sind, kommen über deine übliche Reisezeit hinaus in deine Liste, markiert mit „Außergewöhnliche Reise“. Wähle dieselbe Dauer wie deine übliche Reisezeit, um keine zu sehen.",

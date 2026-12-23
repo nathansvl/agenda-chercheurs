@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import type { Profil } from './profil';
 import { distanceKm } from './lieux';
-import { classerA2, A2, estEcheance, toleranceLointains, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, normaliser, type Donnees, type Sujet, type Trie } from './tri';
+import { classerA2, A2, estEcheance, toleranceLointains, dansTrajet, dansExceptionnel, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, normaliser, type Donnees, type Sujet, type Trie } from './tri';
 import { rechercher } from './recherche';
 import { rapprocheur } from './labo';
 import { libellePoste, preferencesPostes } from './poste';
@@ -35,11 +35,11 @@ export function empreinteProfil(p: Profil) {
   // P8-03 : laboratoire et poste comptent seulement quand ils sont remplis (un profil sans eux garde son empreinte, donc
   // son classement : rien n'est reclassé ni payé pour les comptes qui ne les renseignent pas).
   const lp = (p.labos?.length || p.postes?.length) ? [(p.labos ?? []).map(l => l.id ?? l.libelle).sort(), [...(p.postes ?? [])].sort()] : [];
-  const t = JSON.stringify(['v2', p.discipline, [...p.mots].sort(), p.depart_libelle, p.transport, p.temps_max_min, p.temps_exception_min, [...p.suivies].sort(), p.langue, ...lp]);
+  const t = JSON.stringify(['v2', p.discipline, [...p.mots].sort(), p.depart_libelle, p.transport, p.temps_max_min, p.temps_exception_min, [...p.suivies].sort(), p.langue, ...lp, ...(p.sans_tgv ? ['sans_tgv'] : [])]);
   return crypto.createHash('sha1').update(t).digest('hex').slice(0, 16);
 }
 export function empreinteProfilV1(p: Profil) {
-  const t = JSON.stringify([p.discipline, [...p.mots].sort(), p.depart_libelle, p.transport, p.temps_max_min, p.temps_exception_min, [...p.suivies].sort(), p.langue, [...p.types].sort(), p.format]);
+  const t = JSON.stringify([p.discipline, [...p.mots].sort(), p.depart_libelle, p.transport, p.temps_max_min, p.temps_exception_min, [...p.suivies].sort(), p.langue, [...p.types].sort(), p.format, ...(p.sans_tgv ? ['sans_tgv'] : [])]);
   return crypto.createHash('sha1').update(t).digest('hex').slice(0, 16);
 }
 /** Le classement enregistré sous cette empreinte vaut-il pour le profil tel qu'il est ? */
@@ -158,7 +158,7 @@ export function reserveRecherche(d: Donnees, p: Profil, sujets: Sujet[], valable
         if (vus.has(e.id) || exclus.has(e.id) || !valable(e.id)) continue;
         vus.add(e.id);
         if (p.types?.length && !p.types.includes(e.type)) continue;
-        const accessible = e.en_ligne || (p.format !== 'sur_place' && e.visio === true) || (e.minutes != null && (e.minutesMax ?? e.minutes) <= p.temps_exception_min);
+        const accessible = e.en_ligne || (p.format !== 'sur_place' && e.visio === true) || (e.minutes != null && (dansTrajet(e.minutesMax ?? e.minutes, p.temps_max_min) || dansExceptionnel(e.minutesMax ?? e.minutes, p.temps_exception_min)));
         const auCoeur = (' ' + normaliser(e.titre) + ' ').includes(qn);
         if (!accessible && !auCoeur) continue;
         l.push(e.id);
@@ -261,7 +261,7 @@ export function consigneClassement(p: Profil, candidats: Trie[], jour: string, g
 PROFIL
 - Discipline(s) déclarée(s) : ${p.discipline}
 - Sujets d'intérêt : ${p.mots.join(' ; ')}
-- Ville de départ : ${p.depart_libelle} ; transport : ${TRANSPORT[p.transport] ?? p.transport}
+- Ville de départ : ${p.depart_libelle} ; transport : ${TRANSPORT[p.transport] ?? p.transport}${p.sans_tgv && p.transport !== 'voiture' ? ' (sans TGV : TER et Intercités seuls)' : ''}
 - Trajet accepté : ${h(p.temps_max_min)} d'habitude, jusqu'à ${h(p.temps_exception_min)} pour un événement exceptionnel ; les événements en ligne conviennent
 - Personnes suivies : ${p.suivies.length ? p.suivies.join(' ; ') : 'aucune'}
 - Langue de l'interface : ${(LANGUE_CONSIGNE[p.langue] ?? LANGUE_CONSIGNE.fr)[0]}${lignesProfil.length ? NL + lignesProfil.join(NL) : ''}${blocGouts(gouts)}
@@ -333,10 +333,10 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
     // dans la limite exceptionnelle, sans avion, revient dans la liste, marqué « Trajet exceptionnel » ; un appel « au cœur »
     // va dans « À préparer » à toute distance ; tout autre choix lointain est l'un des « autres » de la commande des lointains.
     const t = e.minutesMax ?? e.minutes;
-    const ramene = e.zone === 'loin' && x.bande === 'coeur' && !e.avion && !estEcheance(e) && t != null && t <= limite;
+    const ramene = e.zone === 'loin' && x.bande === 'coeur' && !e.avion && !estEcheance(e) && t != null && dansExceptionnel(t, limite);
     const auDela = e.zone === 'loin' && !ramene;
     // Au-delà de la limite, un choix « au cœur » reste montré dans la section des lointains jusqu'à la tolérance (tri.ts).
-    const coeur = auDela ? (x.bande === 'coeur' && (estEcheance(e) || (!e.avion && t != null && t <= toleranceLointains(limiteLoin)))) || undefined : e.coeur;
+    const coeur = auDela ? (x.bande === 'coeur' && (estEcheance(e) || (!e.avion && !e.sansRetour && t != null && t <= toleranceLointains(limiteLoin)))) || undefined : e.coeur;
     res.push({ ...e, ...(ramene ? { zone: 'proche' as const, exceptionnel: true } : {}), voisin: !auDela && x.bande === 'cote' ? true : undefined, coeur, nonRetenu: undefined,
       choix: { rang: x.rang, pourquoi: sansReference(x.pourquoi ?? ''), bande: x.bande } });
     pris.add(e.id);

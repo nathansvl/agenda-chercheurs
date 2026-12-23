@@ -896,6 +896,8 @@
       // LOG02 (revue du 14/12/2026) : les laboratoires saisis sur le même écran comptent aussi (rubrique « De ton laboratoire »).
       if (fd.has('labos_presents')) corps.labos = fd.getAll('labos_json').filter(function (x) { return x; });
       ['transport', 'temps_max', 'temps_exception', 'format'].forEach(function (k) { if (fd.has(k)) corps[k] = fd.get(k); });
+      // D2 (22/12/2026) : la case « Sans TGV » change les temps de train, le compteur la suit.
+      if (fd.has('sans_tgv_present')) corps.sans_tgv = fd.get('sans_tgv') === 'oui';
       if (corps.temps_max && corps.temps_exception && Number(corps.temps_exception) < Number(corps.temps_max)) corps.temps_exception = corps.temps_max;
       if (form.querySelector('[name=types_presents]')) corps.types = fd.getAll('types');
       if (coord) { corps.lat = coord.lat; corps.lon = coord.lon; }

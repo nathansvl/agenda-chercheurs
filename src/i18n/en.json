@@ -46,6 +46,8 @@
   "profil.transport.train": "Train",
   "profil.transport.voiture": "Car",
   "profil.transport.les_deux": "Both",
+  "profil.sans_tgv": "No high-speed trains (TGV)",
+  "profil.sans_tgv_aide": "Only regional (TER) and Intercités trains are used to work out your train travel times.",
   "profil.temps": "Usual travel time, at most",
   "profil.temps_exception": "For an event very close to your topics, up to",
   "profil.temps_exception_aide": "Only events very close to your topics enter your list beyond your usual travel time, marked “Exceptional trip”. Choose the same duration as your usual travel time to never see any.",
