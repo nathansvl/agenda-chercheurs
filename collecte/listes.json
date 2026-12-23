@@ -347,7 +347,7 @@
    "expediteurs": [
     "ases@groupes.renater.fr"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD029",
@@ -427,7 +427,7 @@
    "expediteurs": [
     "philo-normes@groupes.renater.fr"
    ],
-   "abonne": false
+   "abonne": true
   },
   {
    "id": "LD035",
