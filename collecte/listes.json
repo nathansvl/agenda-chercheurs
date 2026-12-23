@@ -413,7 +413,7 @@
    "expediteurs": [
     "philenvi@listes.services.cnrs.fr"
    ],
-   "abonne": true
+   "abonne": false
   },
   {
    "id": "LD034",
@@ -427,7 +427,7 @@
    "expediteurs": [
     "philo-normes@groupes.renater.fr"
    ],
-   "abonne": true
+   "abonne": false
   },
   {
    "id": "LD035",
