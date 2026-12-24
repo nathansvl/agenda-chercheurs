@@ -5,7 +5,7 @@
 // Direction V1 « L'affiche du week-end » (09/12/2026) : palette des chercheurs (DA6 : papier blanc, encre, gris, filet,
 // surligneur), logo visage calme en cellules de tableau (envoi/gabarit-semaine.ts, aucune image), Instrument Sans puis les
 // polices système ; mode sombre pour Apple Mail et Outlook (classes m-* du mail des chercheurs, plus m-surl).
-import { type SortieVue, sortiesVar, duJour, weekEnd, dateLongue, dateCourte, quandDit, prixDit, sourceDit, trajetDit, trajetLong, h, familles } from './var-sorties';
+import { type SortieVue, sortiesVar, duJour, weekEnd, dateLongue, dateCourte, quandDit, prixDit, sourceDit, trajetDit, trajetLong, h, familles, insecables } from './var-sorties';
 import { logo, CSS_SOMBRE } from '../../envoi/gabarit-semaine';
 import { urlPictoMail, type TeinteMail, type PictoMail } from '../../envoi/pictos-mail-liste';
 
@@ -78,12 +78,12 @@ export function mailM1() {
 <tr><td style="padding:0 0 24px;font-size:18px;line-height:1.5;color:${C.doux};">${h(dateLongue(w.sam))} et ${h(dateLongue(w.dim))}. ${tout.length} sorties à moins d'une heure d'Hyères ; en voici cinq, variées et proches.</td></tr>
 ${idees.map((s, i) => `<tr><td style="padding:20px 0;border-top:1px solid ${C.filet};">
 <p style="margin:0;font-size:15px;font-weight:700;color:${C.corail};">${i + 1}. ${h(quandDit(s, jourDe(s)))}</p>
-<p style="margin:4px 0 0;font-size:22px;line-height:1.25;font-weight:700;"><a href="${h(s.lien)}" style="color:${C.encre};text-decoration:none;">${h(s.titre)}</a></p>
+<p style="margin:4px 0 0;font-size:22px;line-height:1.25;font-weight:700;"><a href="${h(s.lien)}" style="color:${C.encre};text-decoration:none;">${h(insecables(s.titre))}</a></p>
 <p style="margin:4px 0 0;font-size:17px;font-weight:600;">${ou(s)}</p>
 ${s.resume ? `<p style="margin:8px 0 0;font-size:17px;line-height:1.5;">${h(s.resume)}</p>` : ''}
 ${marques(s)}${source(s)}</td></tr>`).join('')}
 <tr><td style="padding:24px 0 8px;border-top:2px solid ${C.encre};font-size:20px;font-weight:700;">Et aussi</td></tr>
-${aussi.map(s => `<tr><td style="padding:8px 0;font-size:16px;line-height:1.4;border-bottom:1px solid ${C.filet};"><a href="${h(s.lien)}" style="color:${C.encre};font-weight:600;">${h(s.titre)}</a>, ${h(s.ville)}${s.trajet != null ? ` (${trajetDit(s.trajet)})` : ''}<br><span style="font-size:14px;color:${C.doux};">${h(sourceDit(s))}</span></td></tr>`).join('')}
+${aussi.map(s => `<tr><td style="padding:8px 0;font-size:16px;line-height:1.4;border-bottom:1px solid ${C.filet};"><a href="${h(s.lien)}" style="color:${C.encre};font-weight:600;">${h(insecables(s.titre))}</a>, ${h(s.ville)}${s.trajet != null ? ` (${trajetDit(s.trajet)})` : ''}<br><span style="font-size:14px;color:${C.doux};">${h(sourceDit(s))}</span></td></tr>`).join('')}
 <tr><td style="padding:24px 0;"><a href="${SITE}" style="display:inline-block;background:${C.corail};color:#ffffff;font-size:18px;font-weight:700;text-decoration:none;padding:14px 24px;">Voir les ${tout.length} sorties du week-end</a></td></tr>`;
   return cadre('Cinq idées pour ce week-end', `${idees.map(s => s.titre).slice(0, 3).join(', ')}…`, corps);
 }
@@ -97,7 +97,7 @@ export function mailM2() {
     return `<tr><td style="padding:24px 0 8px;font-size:26px;font-weight:700;border-bottom:4px solid ${C.soleil};">${h(dateLongue(j).replace(/^./, c => c.toUpperCase()))}</td></tr>
 ${u.map(s => `<tr><td style="padding:12px 0;border-bottom:1px solid ${C.filet};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td width="72" valign="top" style="font-size:17px;font-weight:700;color:${C.corail};">${h(s.heure || '')}</td>
-<td valign="top" style="font-size:17px;line-height:1.35;"><a href="${h(s.lien)}" style="color:${C.encre};font-weight:700;text-decoration:none;">${h(s.titre)}</a><br>
+<td valign="top" style="font-size:17px;line-height:1.35;"><a href="${h(s.lien)}" style="color:${C.encre};font-weight:700;text-decoration:none;">${h(insecables(s.titre))}</a><br>
 <span style="font-weight:600;">${ou(s)}</span>${s.enfants ? ` <span style="background:${C.soleilClair};padding:0 6px;font-size:15px;">enfants</span>` : ''}${s.gratuit ? ` <span style="background:${C.pinClair};padding:0 6px;font-size:15px;">gratuit</span>` : ''}<br>
 <span style="font-size:14px;color:${C.doux};">${h(sourceDit(s))}</span></td></tr></table></td></tr>`).join('')}
 ${l.length > u.length ? `<tr><td style="padding:12px 0;font-size:16px;"><a href="${SITE}" style="color:${C.mer};font-weight:700;">Les ${l.length - u.length} autres sorties de ce jour</a></td></tr>` : ''}`;
@@ -121,12 +121,12 @@ export function mailM3() {
 <tr><td style="padding:0 0 16px;font-size:15px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${C.mer};">Aux aguets Var, week-end du ${h(dateCourte(w.sam))}</td></tr>
 ${phare ? `<tr><td style="padding:24px;background:${C.merClair};">
 <p style="margin:0;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:${C.mer};">Notre coup de cœur</p>
-<p style="margin:8px 0 0;font-size:28px;line-height:1.2;font-weight:700;"><a href="${h(phare.lien)}" style="color:${C.encre};text-decoration:none;">${h(phare.titre)}</a></p>
+<p style="margin:8px 0 0;font-size:28px;line-height:1.2;font-weight:700;"><a href="${h(phare.lien)}" style="color:${C.encre};text-decoration:none;">${h(insecables(phare.titre))}</a></p>
 <p style="margin:8px 0 0;font-size:18px;font-weight:600;">${h(quandDit(phare, jourDe(phare)))}, ${ou(phare)}</p>
 ${phare.resume ? `<p style="margin:8px 0 0;font-size:17px;line-height:1.5;">${h(phare.resume)}</p>` : ''}${marques(phare)}${source(phare)}</td></tr>` : ''}
 ${blocs.map(b => `<tr><td style="padding:32px 0 4px;font-size:22px;font-weight:700;border-bottom:2px solid ${C.encre};">${h(b.f.nom)}</td></tr>
 ${b.l.map(s => `<tr><td style="padding:12px 0;border-bottom:1px solid ${C.filet};font-size:17px;line-height:1.4;">
-<a href="${h(s.lien)}" style="color:${C.encre};font-weight:700;text-decoration:none;">${h(s.titre)}</a><br>
+<a href="${h(s.lien)}" style="color:${C.encre};font-weight:700;text-decoration:none;">${h(insecables(s.titre))}</a><br>
 <span style="color:${C.corail};font-weight:700;">${h(quandDit(s, jourDe(s)))}</span>, ${ou(s)}<br>
 <span style="font-size:14px;color:${C.doux};">${h(sourceDit(s))}</span></td></tr>`).join('')}`).join('')}
 <tr><td style="padding:24px 0;"><a href="${SITE}" style="display:inline-block;background:${C.corail};color:#ffffff;font-size:18px;font-weight:700;text-decoration:none;padding:14px 24px;">Tout le week-end</a></td></tr>`;

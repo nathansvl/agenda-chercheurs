@@ -43,7 +43,7 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
 <CoqueVar titre="Aux aguets Var, mes réglages" classe="rg" genereLe={genereLe} page="reglages">
   <main class="rg-corps">
     <h1><Picto nom="reglages" classe="ico-titre" />Mes réglages</h1>
-    {ok && <p class="rg-ok" id="enregistre" role="status">C'est enregistré : {resume(p)}. <a class="lien-var" href="/">Voir mes sorties</a></p>}
+    {ok && <p class="rg-ok" id="enregistre" role="status">C'est enregistré : {resume(p)}. <a class="lien-var dans-texte" href="/">Voir mes sorties</a></p>}
     <form method="post" action="/var/reglages" class="rg-form">
       <fieldset id="commune">
         <legend><Picto nom="depart" />Lieu de départ</legend>
@@ -109,7 +109,7 @@ const gererAbo = idAbo ? lienGerer('', idAbo) : null;
     </form>
     <section class="rg-mail" aria-labelledby="mail">
       <h2 id="mail"><Picto nom="mail" classe="ico-titre" />Le mail du jeudi</h2>
-      <p>Chaque jeudi, le programme du week-end rangé selon vos centres d'intérêt : un coup de cœur, samedi et dimanche, puis quelques idées pour la semaine. <a class="lien-var" href="/var/mail">Voir le mail de cette semaine</a></p>
+      <p>Chaque jeudi, le programme du week-end rangé selon vos centres d'intérêt : un coup de cœur, samedi et dimanche, puis quelques idées pour la semaine. <a class="lien-var dans-texte" href="/var/mail">Voir le mail de cette semaine</a></p>
       <InscriptionJeudi abonne={gererAbo} titre="Votre adresse mail" id="ij-reglages" />
     </section>
     <p class="rg-refaire"><a class="lien-var" href="/bienvenue">Refaire les quatre questions</a></p>

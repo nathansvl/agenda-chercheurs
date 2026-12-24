@@ -7,7 +7,7 @@
 // HTML pour relecture, avec le profil du visiteur.
 import type { ProfilVar } from './var-profil';
 import { interetsAvecEmojis } from './var-emojis';
-import { type SortieVue, ajouter, nomJour, dateLongue, dateCourte, h, faitsDit } from './var-sorties';
+import { type SortieVue, ajouter, nomJour, dateLongue, dateCourte, h, faitsDit, insecables } from './var-sorties';
 import { classer, aDesInterets } from './var-pertinence';
 import { selectionVar, passeProfil, unique, type Rangee } from './var-selection';
 import { cadre, C, SITE, POLICE } from './var-mail';
@@ -69,9 +69,9 @@ export function mailSemaine(p: ProfilVar, o: OptionsMail = {}) {
   const jourSemaineDe = (s: SortieVue) => semaineJours.find(j => s.jours.includes(j)) ?? s.jours[0];
   const MAX = 8;
   const montres: SortieVue[] = [];
-  const phrase = (s: SortieVue, classe = 'm-ink', px = 17) => (s.phrase ?? '').trim() ? `<p class="${classe}" style="margin:4px 0 0;font-size:${px}px;line-height:1.45;color:${C.encre};">${h((s.phrase ?? '').trim())}</p>` : '';
+  const phrase = (s: SortieVue, classe = 'm-ink', px = 17) => (s.phrase ?? '').trim() ? `<p class="${classe}" style="margin:4px 0 0;font-size:${px}px;line-height:1.45;color:${C.encre};">${h(insecables((s.phrase ?? '').trim()))}</p>` : '';
   const faits = (s: SortieVue, quand = '', classe = 'm-gris') => `<p class="${classe}" style="margin:4px 0 0;font-size:16px;line-height:1.45;color:${C.doux};">${h(faitsDit(s, { quand, commune: d }))}</p>`;
-  const titreLien = (s: SortieVue, px = 20) => `<a href="${h(s.lien)}" class="m-ink" style="color:${C.encre};font-size:${px}px;line-height:1.25;font-weight:700;text-decoration:none;">${h(s.titre)}</a>`;
+  const titreLien = (s: SortieVue, px = 20) => `<a href="${h(s.lien)}" class="m-ink" style="color:${C.encre};font-size:${px}px;line-height:1.25;font-weight:700;text-decoration:none;">${h(insecables(s.titre))}</a>`;
   const ligne = (s: Rangee, quand = '') => { montres.push(s); return `<tr><td class="m-filet m-ink" style="padding:16px 0;border-bottom:1px solid ${C.filet};color:${C.encre};">${titreLien(s)}${phrase(s)}${faits(s, quand)}</td></tr>`; };
   const affiche = (chiffre: string, nom: string, sous: string) => `<tr><td class="m-filet-fort" style="padding:48px 0 12px;border-bottom:8px solid ${C.encre};"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td valign="bottom" class="m-ink m-chiffre" style="padding:0 16px 0 0;font-size:96px;line-height:.8;font-weight:700;letter-spacing:-.05em;color:${C.encre};">${h(chiffre)}</td>

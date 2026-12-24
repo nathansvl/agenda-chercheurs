@@ -161,7 +161,7 @@ const blocsChiffres = chiffres ? [
     </aside>}
     {/* C12 : juste après l'accueil, une ligne qui mène à l'inscription, posée après le week-end (avant : un encadré qui
         cachait la première sortie au téléphone). */}
-    {apresAccueil && !gererAbo && <p class="ag-pret">C'est prêt. <a class="lien-var" href="#ij-accueil-mail">Recevoir ce programme chaque jeudi</a></p>}
+    {apresAccueil && !gererAbo && <p class="ag-pret">C'est prêt. <a class="lien-var dans-texte" href="#ij-accueil-mail">Recevoir ce programme chaque jeudi</a></p>}
     <nav class="ag-onglets" aria-label="Quand">
       <Picto nom="calendrier" />
       <a href="#we" data-onglet="we" aria-current="true">Ce week-end</a>
@@ -246,7 +246,7 @@ const blocsChiffres = chiffres ? [
                 {basculesInterets.map((b, i) => <button class="bascule" type="button" aria-pressed="false" hidden={i >= 5 || undefined} data-en-plus={i >= 5 ? '' : undefined} data-interet={b.interet} data-nom={b.nom}>{b.emoji && <span class="ag-emoji" aria-hidden="true">{b.emoji}</span>}{b.nom}</button>)}
                 {basculesInterets.length > 5 && <button class="ag-f-plus" type="button" aria-expanded="false" data-f-plus>+ {basculesInterets.length - 5} {basculesInterets.length - 5 > 1 ? 'autres' : 'autre'}</button>}
               </div></>
-          : <p>Aucun centre d'intérêt choisi : les plus proches viennent d'abord. <a class="lien-var" href="/reglages#interets">Dire ce qui me plaît</a></p>}
+          : <p>Aucun centre d'intérêt choisi : les plus proches viennent d'abord. <a class="lien-var dans-texte" href="/reglages#interets">Dire ce qui me plaît</a></p>}
       </div>
       <div class="ag-p-groupe" role="group" aria-labelledby="ag-p-s">
         <h3 class="ag-p-h" id="ag-p-s"><Picto nom="filtre" />Afficher seulement</h3>

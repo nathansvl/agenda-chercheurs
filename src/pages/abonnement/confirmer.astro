@@ -37,8 +37,8 @@ const gerer = id ? lienGerer('', id) : null;
       <p>Il suit les réglages de ce navigateur : changez-les quand vous voulez, le mail suivra.</p>
       <p><a class="lien-var" href="/">Voir les sorties</a> &nbsp; {gerer && <a class="lien-var" href={gerer}>Gérer mon abonnement</a>}</p>
     </div>}
-    {etat === 'expire' && <p class="ab-erreur" role="alert">Ce lien a plus de 7 jours, ou l'inscription a été arrêtée. <a class="lien-var" href="/abonnement">Recommencer l'inscription</a></p>}
-    {etat === 'invalide' && <p class="ab-erreur" role="alert">Ce lien n'est pas valable. Copiez-le en entier depuis le mail, ou <a class="lien-var" href="/abonnement">recommencez l'inscription</a>.</p>}
+    {etat === 'expire' && <p class="ab-erreur" role="alert">Ce lien a plus de 7 jours, ou l'inscription a été arrêtée. <a class="lien-var dans-texte" href="/abonnement">Recommencer l'inscription</a></p>}
+    {etat === 'invalide' && <p class="ab-erreur" role="alert">Ce lien n'est pas valable. Copiez-le en entier depuis le mail, ou <a class="lien-var dans-texte" href="/abonnement">recommencez l'inscription</a>.</p>}
     {etat === 'bientot' && <p class="ab-erreur" role="alert">Le mail du jeudi ouvre très bientôt. Revenez dans quelques jours.</p>}
     {etat === 'erreur' && <p class="ab-erreur" role="alert">La confirmation n'a pas pu se faire pour l'instant. Réessayez dans quelques minutes.</p>}
   </main>

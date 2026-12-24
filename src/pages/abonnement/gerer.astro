@@ -63,7 +63,7 @@ const memes = !!(ici && suivi && resume(ici) === resume(suivi) && JSON.stringify
     {message && <p class="ab-fait" role="status">{message}</p>}
     {!id && <p class="ab-erreur" role="alert">Ce lien n'est pas valable. Copiez-le en entier depuis le dernier mail reçu.</p>}
     {indispo && <p class="ab-erreur" role="alert">Le mail du jeudi ouvre très bientôt.</p>}
-    {id && !indispo && !ligne && !message && <p class="ab-erreur" role="alert">Cet abonnement n'existe plus. <a class="lien-var" href="/abonnement">S'inscrire de nouveau</a></p>}
+    {id && !indispo && !ligne && !message && <p class="ab-erreur" role="alert">Cet abonnement n'existe plus. <a class="lien-var dans-texte" href="/abonnement">S'inscrire de nouveau</a></p>}
     {ligne && <section class="ab-bloc">
       <p>Adresse : <strong>{ligne.email}</strong></p>
       {ligne.statut === 'confirme' && <>

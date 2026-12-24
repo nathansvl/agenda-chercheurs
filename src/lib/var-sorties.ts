@@ -59,6 +59,9 @@ export const dateLongue = (s: string) => `${nomJour(s)} ${Number(s.slice(8))}${s
 export const dateCourte = (s: string) => `${Number(s.slice(8))}${s.slice(8) === '01' ? 'er' : ''} ${MOIS_COURT[Number(s.slice(5, 7)) - 1]}`;
 const dateMaj = (s: string) => `${Number(s.slice(8))} ${MOIS[Number(s.slice(5, 7)) - 1]} ${s.slice(0, 4)}`;
 /** « 14 h 30 » */
+/** Espaces insécables du français dans un texte venu des sources (reprise du 24/12/2026, suite d'AFF16) : « : ; ! ? » »
+ *  ne partent jamais seuls en début de ligne, « « » ne reste pas seul en fin de ligne. */
+export const insecables = (t: string) => String(t ?? '').replace(/(\S) +([:;!?»])/g, '$1\u00a0$2').replace(/« +/g, '«\u00a0');
 export const heureDite = (h: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(h ?? ''); return m ? `${Number(m[1])} h${m[2] === '00' ? '' : ' ' + m[2]}` : ''; };
 /** « 25 min » ou « sur place » */
 export const trajetDit = (t: number | null) => t == null ? '' : `${t} min`;

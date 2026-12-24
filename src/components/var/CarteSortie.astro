@@ -11,7 +11,7 @@
 // Ouverte : producteur et date de la fiche). Sans JavaScript, le volet reste ouvert (le script seul le cache).
 // Les attributs data-* servent aux filtres et au rangement par temps de route du navigateur.
 import Picto from './Picto.astro';
-import { type SortieVue, quandDit, sourceDit, pratique, lienPageDit, resumeSansPhrase, faitsDit, dateLongue, dateCourte, horaireDit } from '../../lib/var-sorties';
+import { type SortieVue, quandDit, sourceDit, pratique, lienPageDit, resumeSansPhrase, faitsDit, dateLongue, dateCourte, horaireDit, insecables } from '../../lib/var-sorties';
 import { lienGoogle, lienOutlook, lienIcs, itineraire, creneau } from '../../lib/var-agenda';
 import type { Depart } from '../../lib/var-trajets';
 import { avecEmoji } from '../../lib/var-emojis';
@@ -58,15 +58,15 @@ const jourIcs = s.continu || s.jours.length > 1 ? c.jour : undefined;
   data-trajet={s.trajet ?? ''} data-jours={s.jours.join(' ')} data-continu={s.continu ? '1' : '0'} data-moment={s.moment} data-pertinent={pourquoi.length ? '1' : '0'} data-themes={s.themes.join(' ')}
   data-pour={clesPour || undefined} data-voisin={clesVoisin || undefined} data-classe={classe || undefined} hidden={cachee || undefined} data-reste={reste ? '' : undefined}>
   <div class="s-ligne">
-    <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}>{s.titre}</button></Titre>
-    {phrase && <p class="s-phrase">{phrase}</p>}
+    <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}>{insecables(s.titre)}</button></Titre>
+    {phrase && <p class="s-phrase">{insecables(phrase)}</p>}
     <p class="s-faits">{faits}</p>
   </div>
   <div class="s-volet" id={volet} data-volet>
     <p class="s-date"><Picto nom="calendrier" /><span>{date}</span></p>
     {lieu && <p class="s-lieu"><Picto nom="trajet" /><span>{lieu}</span></p>}
     {infos.length > 0 && <p class="s-pratique">{infos.join(', ')}</p>}
-    {resume && <p class="s-resume">{resume}</p>}
+    {resume && <p class="s-resume">{insecables(resume)}</p>}
     {/* Émojis de repérage (14/12/2026) : ceux des intérêts, comme à l'accueil et dans les réglages. */}
     {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).map(x => avecEmoji(x)).join(', ')}</p>}
     <p class="s-liens">
