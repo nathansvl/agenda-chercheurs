@@ -6,7 +6,7 @@
 // Ce qui part chez Anthropic : disciplines, sujets, ville de départ et trajet, personnes suivies, langue ; jamais le nom ni
 // l'adresse mail (page de confidentialité et accueil, dans les 5 langues).
 import crypto from 'node:crypto';
-import type { Profil } from './profil';
+import { TEMPS, type Profil } from './profil';
 import { distanceKm } from './lieux';
 import { classerA2, A2, estEcheance, toleranceLointains, dansTrajet, dansExceptionnel, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, normaliser, type Donnees, type Sujet, type Trie } from './tri';
 import { rechercher } from './recherche';
@@ -44,6 +44,22 @@ export function empreinteProfilV1(p: Profil) {
 }
 /** Le classement enregistré sous cette empreinte vaut-il pour le profil tel qu'il est ? */
 export const classementAJour = (p: Profil, empreinte: string | null | undefined) => !!empreinte && (empreinte === empreinteProfil(p) || empreinte === empreinteProfilV1(p));
+/** F5 (passe C3, 24/12/2026) : « à 3 h, 44, autant qu'avec 2 h ; à 1 h, 43 ; en revenant à 2 h, 48 » (Z6), « 17 à 1 h, 38 à
+ *  3 h » (Z7). Les réglages enregistrent chaque clic tout seuls ; selon que l'enregistrement arrivait avant ou après le
+ *  compteur, le trajet en base était l'ancien ou le nouveau, le classement passait pour à jour ou périmé, et le même trajet
+ *  donnait deux nombres (5 à 15 d'écart mesurés sur les profils C3, travail-c3/sonde-trajet.ts). Le compteur en direct
+ *  (E9) garde le classement tant que seul le trajet diffère de celui pour lequel il a été fait, quel qu'il soit : durées,
+ *  trajet exceptionnel, transport et case « Sans TGV » sont essayés (moins de 400 empreintes, une fraction de milliseconde). */
+export function classementAJourHorsTrajet(p: Profil, empreinte: string | null | undefined) {
+  if (!empreinte) return false;
+  if (classementAJour(p, empreinte)) return true;
+  for (const transport of ['train', 'voiture', 'les_deux'] as const) for (const sans_tgv of [false, true])
+    for (const max of TEMPS) for (const exc of TEMPS) {
+      if (exc < max) continue;
+      if (classementAJour({ ...p, transport, sans_tgv, temps_max_min: max, temps_exception_min: exc } as Profil, empreinte)) return true;
+    }
+  return false;
+}
 
 /** Présélection (environ PRESELECTION_MAX candidats), sur le modèle de l'essai A1 : tout ce qu'A2 note au moins GARDE_PRESELECTION entre d'office
  *  (personnes suivies d'abord, puis par note), puis fusion par rangs réciproques (k = 60) de quatre listes : A2 avec un

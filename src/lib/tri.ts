@@ -416,7 +416,7 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // E12 (passe C2, 21/12/2026) : « un séminaire d'avril avant ce qui finit demain », « pas de vue deux semaines » (Z1, Z3, Z6).
   // Par intérêt, une première bande, « Dans les deux prochaines semaines », réunit par date tout ce qui est au cœur et a lieu
   // (ou ferme, pour un appel) dans les 14 jours, choix d'Opus compris ; puis les choix d'Opus plus lointains, dans son ordre
-  // (« Plus tard, le plus utile pour toi d'abord ») ; puis le reste par mois. Par date : inchangé (7 jours, puis les mois).
+  // (« Plus tard, le plus utile pour toi d'abord ») ; puis le reste par mois. Par date : un seul fil (F1, plus bas).
   const horizon = ordre === 'interet' ? jourPlus(ajd, 14) : dans7;
   const quandCoeur = (e: Trie) => estEcheance(e) ? e.date_limite! : e.prochaine;
   const choixProches = ordre === 'interet' ? choixCoeur.filter(e => quandCoeur(e) <= horizon) : [];
@@ -440,6 +440,17 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // P7-01 : les événements vus par le classement sans être retenus, en dernier dans « À côté », par date.
   const voisins = tousVoisins.filter(e => !e.nonRetenu);
   const autres = tousVoisins.filter(e => e.nonRetenu).sort((a, b) => quand(a).localeCompare(quand(b)));
+  if (ordre === 'date') {
+    // F1 (passe à l'aveugle C3, 24/12/2026) : « même le tri par date reste coupé en rubriques » (7 testeurs sur 7, Z3-05, Z4-05 :
+    // « février puis juin, alors que des événements ont lieu le 7 janvier » ; Z7-10). Par date, tout ce qui est au cœur des
+    // sujets (prochains jours, personnes suivies, mois, ponts, appels par leur date limite, sans lieu) forme un seul fil :
+    // « Dans les deux prochaines semaines », puis les mois. Les bandes à part restent à part, à leur place : « À plus de
+    // N h », « À côté de tes sujets », « De ton laboratoire », « À voir aussi ». L'ordre par intérêt ne change pas.
+    const fil = [...new Set([...semaine, ...suivies, ...principaux, ...ailleurs, ...echeances, ...sansLieu])]
+      .sort((a, b) => quandCoeur(a).localeCompare(quandCoeur(b)) || pres(a) - pres(b));
+    const dans14 = jourPlus(ajd, 14);
+    return { choixCoeur, semaine: fil.filter(e => quandCoeur(e) <= dans14), suivies: [] as Trie[], principaux: fil.filter(e => quandCoeur(e) > dans14), coeur, ailleurs: [] as Trie[], echeances: [] as Trie[], sansLieu: [] as Trie[], labo, choixCote, voisins, autres, aVoir };
+  }
   return { choixCoeur, semaine, suivies, principaux, coeur, ailleurs, echeances, sansLieu, labo, choixCote, voisins, autres, aVoir };
 }
 /** Plafond de « À voir aussi » par semaine (lundi à dimanche de la prochaine date). */
@@ -2782,7 +2793,8 @@ export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts
   // enregistré (sujets, personnes, domaine, laboratoire identiques), le classement reste valable et ses choix sont rangés
   // selon le nouveau trajet (au-delà, dans « Loin mais au cœur de tes sujets »).
   const cl0 = await lireClassement(c, p);
-  const cl = cl0?.perime && opts.classementDe ? { ...cl0, perime: !(await import('./classement')).classementAJour(opts.classementDe, cl0.empreinte) } : cl0;
+  // F5 (C3) : quel que soit le trajet enregistré au moment du calcul (les réglages s'enregistrent à chaque clic).
+  const cl = cl0?.perime && opts.classementDe ? { ...cl0, perime: !(await import('./classement')).classementAJourHorsTrajet(opts.classementDe, cl0.empreinte) } : cl0;
   if (info) info.classement = cl ? { perime: cl.perime, cree_le: cl.cree_le, empreinte: cl.empreinte, demande: cl.demande } : { perime: false, cree_le: null, empreinte: null, demande: cl === null ? await lireDemande(c, p) : null };
   marquer('cl');
   if (!cl) return classes;
@@ -3079,7 +3091,9 @@ export async function compteurs(c: pg.PoolClient, p: Profil) {
   const d = await chargerDonnees(c, p);
   const { sujets, domaines } = await sujetsDuTri(c, p);
   // D8 : mêmes nombres que les pastilles de l'agenda (liste affichée, classement par Opus compris).
-  const { comptes, base } = compterDetail(d, p, sujets, domaines, undefined, await listeAffichee(c, p, d, [...sujets, ...domaines]));
+  // F5 (C3) : même règle que le compteur en direct (/api/compter) : un classement que seul le trajet rend périmé reste compté,
+  // sinon le nombre de la page et le premier nombre du compteur, pour la même durée, différaient (44 puis 48, Z6).
+  const { comptes, base } = compterDetail(d, p, sujets, domaines, undefined, await listeAffichee(c, p, d, [...sujets, ...domaines], { classementDe: p }));
   return {
     sujets: Object.fromEntries(comptes.map(x => [x.mot, x])),
     // P4-05 : même nombre que la colonne de l'agenda pour une personne suivie (événements de la liste qui la citent).

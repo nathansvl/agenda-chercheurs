@@ -453,8 +453,11 @@ const attrsLi = {
     </div>
     {/* Classement par Opus (02/12/2026) : sa ligne « pourquoi pour toi », écrite à partir du titre, des intervenants et de
         la description seulement (contrôlé dans l'essai A1 : 26 raisons fondées sur 30). Elle remplace la raison courte. */}
-    {/* D5 (tests C1) : la raison déjà dite dans la ligne sous le titre n'est pas répétée dans la fiche dépliée. */}
-    {e.choix?.pourquoi ? !ligneDit.includes(e.choix.pourquoi.trim()) && <p class="pourquoi-toi"><b>{t('fiche.pourquoi_toi')}</b> {e.choix.pourquoi}</p> : raisonVoisin && !ligneDit.includes(raisonVoisin) && <p class="raison-voisin">{raisonVoisin}</p>}
+    {/* D5 (tests C1) : la raison n'est jamais dite deux fois. F10 (passe C3, 24/12/2026) : « la raison précise lue dans la liste
+        disparaît quand j'ouvre la fiche » (Z5-09, Z1, Z4). Elle était retirée d'ici parce que la ligne sous le titre la
+        disait déjà, mais cette ligne se cache dans la fiche dépliée (fiche.css) : il ne restait plus rien. La raison est
+        donc toujours écrite ici ; fiche repliée, c'est la ligne sous le titre qui se voit et ce paragraphe qui se cache. */}
+    {e.choix?.pourquoi ? <p class="pourquoi-toi"><b>{t('fiche.pourquoi_toi')}</b> {e.choix.pourquoi}</p> : raisonVoisin && <p class="raison-voisin">{raisonVoisin}</p>}
     <div class="volet" id={vid('lieu')}>{!leger && <>
     <ul class="meta" role="list">
       {/* AFF07 (revue du 14/12/2026) : au téléphone, la ligne de date dit déjà l'heure (« 18 h 15 ») ; elle n'est plus répétée ici. */}

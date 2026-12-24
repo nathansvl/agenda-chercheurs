@@ -883,8 +883,17 @@
       var d = compteurEl.dataset;
       compteurEl.textContent = rempliDe() && d.zeroAvec ? d.zeroAvec : d.zero;
     }
-    function planifier() { if (!champs.mots && !champs.suivies && !compteurEl) return; clearTimeout(tmC); tmC = setTimeout(compter, 350); }
+    // F5 (passe C3, 24/12/2026) : une réponse arrivée après un nouveau clic (pendant les 350 ms d'attente du suivant) prenait
+    // la durée cochée à son arrivée : le nombre de 1 h s'affichait sous « 3 h », et l'écart suivant se calculait sur lui.
+    // Chaque changement périme la requête en cours ; la durée de l'écart est celle de la requête.
+    var seqC = 0;
+    function planifier() { if (!champs.mots && !champs.suivies && !compteurEl) return; seqC++; clearTimeout(tmC); tmC = setTimeout(compter, 350); }
+    function libDuree() {
+      var duree = form.querySelector('input[name=temps_max]:checked');
+      return duree ? String((duree.closest('label') || duree.parentNode).textContent || '').trim() : '';
+    }
     function compter() {
+      var monSeq = ++seqC, libDemande = libDuree();
       var fd = new FormData(form);
       // Un champ absent de l'écran n'est pas envoyé : le serveur prend alors ce qui est enregistré.
       var corps = {};
@@ -909,6 +918,7 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           clearTimeout(garde);
+          if (monSeq !== seqC) return;
           if (!j) { if (champs.mots) champs.mots.finAttente(); return; }
           if (champs.mots) champs.mots.comptes(j.sujets || []);
           if (champs.mots) champs.mots.inspirer(j.suggestions || []);
@@ -922,8 +932,7 @@
             compteurEl.classList.toggle('zero', n === 0);
             // D14 (tests C1) : dans les réglages du trajet, l'écart avec la durée d'avant, et la raison quand il n'y en a pas.
             if ('trajetEffet' in d) {
-              var duree = form.querySelector('input[name=temps_max]:checked');
-              var lib = duree ? String((duree.closest('label') || duree.parentNode).textContent || '').trim() : '';
+              var lib = libDemande;
               if (typeof compteurEl.__n === 'number' && compteurEl.__duree && lib && compteurEl.__duree !== lib) {
                 var ecart = n - compteurEl.__n;
                 compteurEl.textContent += ' ' + fmt(ecart > 0 ? d.plus : ecart < 0 ? d.moins : d.pareil, { n: Math.abs(ecart), avant: compteurEl.__duree });
@@ -964,9 +973,8 @@
     // repart qu'au premier changement.
     var dejaCompte = compteurEl && compteurEl.dataset.initial != null && compteurEl.dataset.initial !== '' && !champs.mots && !champs.suivies;
     if (dejaCompte) {
-      var dd = form.querySelector('input[name=temps_max]:checked');
       compteurEl.__n = Number(compteurEl.dataset.initial);
-      compteurEl.__duree = dd ? String((dd.closest('label') || dd.parentNode).textContent || '').trim() : '';
+      compteurEl.__duree = libDuree();
     } else if (!compteurEl && (champs.mots || champs.suivies) && Object.keys(champs).every(function (k) {
       // AFF-R1 (21/12/2026) : sujets et personnes déjà comptés par la page : même règle que D16, pas de second calcul à
       // l'ouverture, il repart au premier changement.

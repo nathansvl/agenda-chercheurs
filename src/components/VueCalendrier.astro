@@ -4,6 +4,7 @@
 // et la liste complète du mois sous la grille.
 import Evenement from './Evenement.astro';
 import { aujourdhui, jourPlus, estEcheance, dansLeCalendrier, type Trie } from '../lib/tri';
+import { finDe, estLong, premierDepuis, dansLaCase, premiereCaseDepuis } from '../lib/calendrier';
 import { dateLongue, nomMois as nomMoisI18n, moisCourt } from '../i18n';
 
 interface Props { evenements: Trie[]; retour: string; loin?: boolean; }
@@ -24,19 +25,10 @@ const lienMois = (m: string) => {
   u.set('vue', 'calendrier'); u.set('mois', m);
   return `/agenda?${u}#cal`;
 };
-const ecartJours = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
-const finDe = (e: Trie) => (e.date_fin && e.date_fin > e.date_debut ? e.date_fin : e.date_debut);
-// Plus de deux semaines d'affilée (exposition, festival) : listé au-dessus de la grille plutôt que dans chaque case.
-const estLong = (e: Trie) => !estEcheance(e) && !e.seances.length && ecartJours(e.date_debut, finDe(e)) > 14;
-const aLieuLe = (e: Trie, iso: string) => estEcheance(e) ? e.date_limite === iso
-  : e.seances.length ? e.seances.includes(iso) : iso >= e.date_debut && iso <= finDe(e);
-/** Premier jour où l'événement a lieu à partir de `de` (inclus), ou undefined. */
-const premierDepuis = (e: Trie, de: string): string | undefined => {
-  if (estEcheance(e)) return e.date_limite! >= de ? e.date_limite! : undefined;
-  if (e.seances.length) return e.seances.find(s => s >= de);
-  return finDe(e) >= de ? (e.date_debut > de ? e.date_debut : de) : undefined;
-};
-const premierUtile = (de: string) => tous.map(e => premierDepuis(e, de)).filter((x): x is string => !!x).sort()[0];
+// Plus de deux semaines d'affilée (exposition, festival, cycle) : listé au-dessus de la grille, et marqué dans la case de son
+// premier et de son dernier jour (F14, src/lib/calendrier.ts).
+// F14 : le prochain jour annoncé est celui d'une case pleine (une série longue déjà commencée ne compte qu'à sa fin).
+const premierUtile = (de: string) => tous.map(e => premiereCaseDepuis(e, de)).filter((x): x is string => !!x).sort()[0];
 
 const prochainJour = premierUtile(ajd);
 const moisAjd = ajd.slice(0, 7);
@@ -71,7 +63,7 @@ const parJour = new Map<string, Trie[]>();
 for (const { e, j } of duMois.filter(x => !estLong(x.e))) parJour.set(j, [...(parJour.get(j) ?? []), e]);
 for (const [j, l] of parJour) parJour.set(j, l.sort((a, b) => Number(!!a.voisin) - Number(!!b.voisin)));
 // 02/12/2026 (jugement de pertinence) : les voisins restent dans le calendrier, après les pertinents du jour et en gris.
-const evtJour = (iso: string) => tous.filter(e => !estLong(e) && aLieuLe(e, iso)).sort((a, b) => Number(!!a.voisin) - Number(!!b.voisin));
+const evtJour = (iso: string) => tous.filter(e => dansLaCase(e, iso)).sort((a, b) => Number(!!a.voisin) - Number(!!b.voisin));
 const avecVoisins = duMois.some(x => x.e.voisin && x.e.zone !== 'loin');
 const prochainApres = premierUtile(plus(finMois, 1));
 // Mois vide sans rien après : on renvoie vers le prochain événement à partir d'aujourd'hui.
@@ -135,7 +127,7 @@ const nombre = (n: number) => n === 1 ? t('agenda.cal.n_1') : t('agenda.cal.n', 
                     <li>
                       <a href={`#e-${e.id}`} class:list={['point', { limite: estEcheance(e), jyvais: e.avis === 'jyvais', loin: e.zone === 'loin', voisin: !!e.voisin && e.zone !== 'loin' }]} title={e.titre} tabindex="-1">
                         {e.avis === 'jyvais' && <span class="sr">{t('agenda.jyvais')}{t('ponct.deux_points')}</span>}
-                        {estEcheance(e) ? `${t('agenda.date_limite_cal')}${t('ponct.deux_points')}` : ''}{sansPointFinal(e.titre)}
+                        {estEcheance(e) ? `${t('agenda.date_limite_cal')}${t('ponct.deux_points')}` : ''}{(() => { const c = dansLaCase(e, iso); return c === 'debut' || c === 'fin' ? `${t('c3i.cal_' + c)}${t('ponct.deux_points')}` : ''; })()}{sansPointFinal(e.titre)}
                       </a>
                     </li>
                   ))}

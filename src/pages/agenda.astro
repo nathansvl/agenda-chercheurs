@@ -417,7 +417,8 @@ lap('themes');
 
 const parMois = (liste: Trie[]) => {
   const m = new Map<string, Trie[]>();
-  for (const e of liste) { const k = (e.prochaine < ajd && e.date_fin && e.date_fin >= ajd ? ajd : e.prochaine).slice(0, 7); m.set(k, [...(m.get(k) ?? []), e]); }
+  // F1 (C3) : par date, les appels rejoignent les mois, rangés par leur date limite (seule date qu'ils affichent).
+  for (const e of liste) { const k = (estEcheance(e) ? e.date_limite! : e.prochaine < ajd && e.date_fin && e.date_fin >= ajd ? ajd : e.prochaine).slice(0, 7); m.set(k, [...(m.get(k) ?? []), e]); }
   return [...m.entries()];
 };
 const nomMois = (k: string) => nomMoisI18n(langue, k);
@@ -979,7 +980,7 @@ lap('fin');
         {sectionLoin && <p class="note plus-loin-tete"><a href="#lointains" data-aller-loin>{t('reste.loin_aller', { h: dureeMax })}</a></p>}
         {avecChoix && (
           /* Épure H17 (09/12/2026) : une phrase dit l'ordre en cours, un seul lien propose l'autre (au lieu de deux bascules). */
-          <p class="ordre-liste"><span>{t(ordre === 'interet' ? 'epure.ordre_interet' : 'epure.ordre_date')}.</span>
+          <p class="ordre-liste"><span>{t(ordre === 'interet' ? 'epure.ordre_interet' : 'c3i.ordre_date')}.</span>
             {ordre === 'interet'
               ? <a href={lienAgenda({ ordre: 'date' })} data-nav-agenda>{t('epure.trier_date')}</a>
               : <a href={lienAgenda({ ordre: 'interet' })} data-nav-agenda>{t('epure.trier_interet')}</a>}</p>
@@ -1000,7 +1001,7 @@ lap('fin');
       )}
       {semaine.length > 0 && (
         <section class="mois section-semaine" data-section-semaine hidden={toutCache(semaine)}>
-          <h2>{t(ordre === 'interet' ? 'ordre.deux_semaines' : 'p5.semaine')}</h2>
+          <h2>{t('ordre.deux_semaines')}</h2>
           <ol class="frise">{semaine.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       )}
@@ -1010,7 +1011,8 @@ lap('fin');
           <ol class="frise">{choixCoeur.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       )}
-      {profil.suivies.length > 0 && (
+      {/* F1 (C3) : par date, les interventions des personnes suivies sont dans le fil, à leur date. */}
+      {profil.suivies.length > 0 && ordre === 'interet' && (
         <section class="mois" data-section-suivies hidden={toutCache(suivies) || (!suivies.length && !!sujetFiltre)}>
           <h2 class="avec-picto"><Fragment set:html={picto('personne')} />{t('agenda.suivies')}</h2>
           {suivies.length ? <ol class="frise">{suivies.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol> : <p class="vide">{t('agenda.suivies_vide')}</p>}
@@ -1031,10 +1033,10 @@ lap('fin');
           <ol class="frise">{liste.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol>
         </section>
       ))}
-      <section class="mois" hidden={toutCache(ailleurs) || (!ailleurs.length && !!sujetFiltre)}>
+      {ordre === 'interet' && <section class="mois" hidden={toutCache(ailleurs) || (!ailleurs.length && !!sujetFiltre)}>
         <h2>{t('agenda.ailleurs')}</h2>
         {ailleurs.length ? <ol class="frise">{ailleurs.map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} />)}</ol> : <p class="vide">{nbPonts ? (nbPonts === 1 ? t('agenda.ailleurs_vide_1') : t('agenda.ailleurs_vide_n', { n: nbPonts })) : t('agenda.ailleurs_vide')} <a href="/reglages#ponts">{t('nav.reglages')}</a></p>}
-      </section>
+      </section>}
       {echeances.length > 0 && (
         <section class="mois" data-section-echeances hidden={toutCache(echeances)}>
           <h2 class="avec-picto"><Fragment set:html={picto('date_limite')} />{t('agenda.a_preparer')}</h2>
