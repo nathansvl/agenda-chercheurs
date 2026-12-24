@@ -60,15 +60,15 @@ const jourIcs = s.continu || s.jours.length > 1 ? c.jour : undefined;
   <div class="s-ligne">
     <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}>{insecables(s.titre)}</button></Titre>
     {phrase && <p class="s-phrase">{insecables(phrase)}</p>}
-    <p class="s-faits">{faits}</p>
+    <p class="s-faits">{insecables(faits)}</p>
   </div>
   <div class="s-volet" id={volet} data-volet>
     <p class="s-date"><Picto nom="calendrier" /><span>{date}</span></p>
-    {lieu && <p class="s-lieu"><Picto nom="trajet" /><span>{lieu}</span></p>}
-    {infos.length > 0 && <p class="s-pratique">{infos.join(', ')}</p>}
+    {lieu && <p class="s-lieu"><Picto nom="trajet" /><span>{insecables(lieu)}</span></p>}
+    {infos.length > 0 && <p class="s-pratique">{insecables(infos.join(', '))}</p>}
     {resume && <p class="s-resume">{insecables(resume)}</p>}
     {/* Émojis de repérage (14/12/2026) : ceux des intérêts, comme à l'accueil et dans les réglages. */}
-    {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).map(x => avecEmoji(x)).join(', ')}</p>}
+    {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).map(x => avecEmoji(x)).join(', ')}</p>}
     <p class="s-liens">
       {reserver
         ? <><a class="s-bouton" href={resa!.lien} target="_blank" rel="noopener"><Picto nom="billet" />Réserver<span class="sr"> (nouvel onglet)</span></a>

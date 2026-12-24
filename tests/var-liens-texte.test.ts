@@ -35,6 +35,8 @@ ok(insecables('« Brassens »') === `«${NB}Brassens${NB}»`, 'insecables : guil
 ok(insecables('10:00 et https://x.fr') === '10:00 et https://x.fr' && insecables('') === '', 'insecables : heure, lien et texte vide intacts');
 ok(/insecables\(s\.titre\)/.test(readFileSync('src/components/var/CarteSortie.astro', 'utf8')), 'CarteSortie : titre passé par insecables');
 ok(/insecables\(phrase\)/.test(readFileSync('src/components/var/CarteSortie.astro', 'utf8')) && /insecables\(resume\)/.test(readFileSync('src/components/var/CarteSortie.astro', 'utf8')), 'CarteSortie : phrase et résumé passés par insecables');
+{ const c = readFileSync('src/components/var/CarteSortie.astro', 'utf8');
+  ok(/insecables\(lieu\)/.test(c) && /insecables\(faits\)/.test(c) && /insecables\(infos\.join/.test(c) && c.includes(`Pour vous${NB}:`), 'CarteSortie : lieu, faits, infos pratiques et « Pour vous : » insécables'); }
 ok(/insecables\(\(s\.phrase/.test(readFileSync('src/lib/var-mail-semaine.ts', 'utf8')), 'mail du jeudi : phrase passée par insecables');
 ok(readFileSync('src/pages/var/reglages.astro', 'utf8').includes(`centres d'intérêt${NB}:`), 'reglages : « d\'intérêt : » insécable');
 for (const f of ['src/lib/var-mail.ts', 'src/lib/var-mail-semaine.ts']) {
