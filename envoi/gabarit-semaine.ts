@@ -17,6 +17,8 @@ export type EvtMail = {
   raisons?: { genre: string; libelle: string }[]; avis?: string | null; date_fin?: string | null;
   // 14/12/2026 (migration 063) : annoncé par une source fermée (liste de diffusion, site réservé aux membres).
   annonce_par?: string | null; annonce_genre?: string | null; annonce_inscription?: string | null;
+  // F11 (C3) : heure de Paris d'un événement d'un autre fuseau (heureMail, envoi/contenu-semaine.ts) ; fuseau introuvable : pas d'heure.
+  heure_paris?: string; jour_paris?: string; fuseau_inconnu?: boolean;
 };
 export type MailSemaine = { objet: string; preheader: string; html: string; texte: string };
 
@@ -104,7 +106,9 @@ export function rendreMailSemaine(o: {
   const jourDe = (iso: string) => iso.slice(0, 10) === semaine.slice(0, 10) ? t('agenda.aujourdhui') : iso.slice(0, 10) === demain ? t('p9.demain') : jourCourt(l, iso, annee);
   const quand = (e: EvtMail) => estAppel(e)
     ? t('mail.semaine.avant', { date: jourMoisLong(l, e.date_limite!, annee) })
-    : [jourDe(e.prochaine), heure(l, e.heure_debut)].filter(Boolean).join(', ');
+    : e.heure_paris
+      ? [jourDe(e.jour_paris ?? e.prochaine), t('d2.heure_paris', { heure: heure(l, e.heure_paris) })].join(', ')
+      : [jourDe(e.prochaine), e.fuseau_inconnu ? '' : heure(l, e.heure_debut)].filter(Boolean).join(', ');
   const ou = (e: EvtMail) => {
     // « en ligne » suit la date : minuscule initiale (« Mer. 2 déc., 16 h, en ligne »).
     if (e.en_ligne) { const x = t('agenda.en_ligne'); return x.charAt(0).toLocaleLowerCase(locale(l)) + x.slice(1); }

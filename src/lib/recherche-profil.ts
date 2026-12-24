@@ -178,7 +178,11 @@ export function rechercherPourProfil(d: Donnees, p: Profil, q: string, opts: Opt
   //    étaient presque tous hors sujet (soutenances sans résumé, colloquiums de physique pour « Coq »).
   const voisin = !sujet && res.size < 5 ? sujetVoisin(q, sujets) : null;
   if (voisin) {
-    for (const e of ctx.tries) if (dansLaListe(e) && toucheInteret({ genre: 'mot', libelle: voisin.mot })(e) && filtre(e) && !res.has(e.id)) ajouter({ ...e, sens: true });
+    // F2 (C3, Z3-09) : « mitochondria » montrait, au titre de « dynamique mitochondriale », trois séminaires LBMC sans titre et
+    // une conférence sur le cycle cellulaire, que ce sujet ne touchait que comme voisins. Seuls les événements que le sujet
+    // voisin touche franchement (raison qui n'est pas « voisine ») sont proposés à sa place.
+    for (const e of ctx.tries) if (dansLaListe(e) && toucheInteret({ genre: 'mot', libelle: voisin.mot })(e) && filtre(e) && !res.has(e.id)
+      && e.raisons.some(r => r.genre === 'mot' && normaliser(r.libelle) === normaliser(voisin.mot) && !r.voisin)) ajouter({ ...e, sens: true });
   }
   // 4. Proche ou loin des sujets de la personne, par le rang dans l'agenda (les événements d'un sujet reconnu sont proches).
   // Les sujets qui contiennent un mot tapé sont mis de côté : leur empreinte porte ce mot, et tout événement qui le contient

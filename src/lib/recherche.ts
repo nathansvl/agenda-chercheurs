@@ -38,8 +38,26 @@ const VIDES = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et', 'en
 export type ChampTrouve = 'titre' | 'intervenants' | 'mots_cles' | 'resume' | 'etiquettes' | 'lieu';
 const CHAMPS: ChampTrouve[] = ['titre', 'intervenants', 'mots_cles', 'resume', 'etiquettes', 'lieu'];
 const POIDS = [10, 7, 5, 4, 3, 2];
+// F2 (passe C3, Z7-11, 24/12/2026) : « assistants de preuve » donnait en premier une conférence de science politique sur le
+// Cambodge, retenue pour « Assistant Professor » (résumé) et « Evidence » (titre). Les intitulés de poste des intervenants
+// (« Assistant Professor », « Research Fellow », « maître de conférences », « chargée de recherche ») ne disent rien du sujet :
+// dans les intervenants et le résumé, ils sont retirés du texte cherché, et coupent la proximité entre les mots voisins.
+const POSTES = new RegExp([
+  String.raw`\b(assistant|associate|full|visiting|adjunct|emerit(us|a)|research|teaching|clinical|honorary|distinguished|tenure[- ]track)\s+professors?\b`,
+  String.raw`\bprofessors?\s+(emerit(us|a)|of\s+practice)\b`,
+  String.raw`\b(research|teaching|graduate|postdoctoral|post-?doctoral|doctoral)\s+(assistants?|associates?|fellows?|scientists?|researchers?|students?)\b`,
+  String.raw`\bpost-?docs?\b`,
+  String.raw`\bprofesseure?s?\s+(assistante?s?|associée?s?|invitée?s?|émérites?|des\s+universités|agrégée?s?)\b`,
+  String.raw`\bmaîtres?(se)?s?\s+de\s+conférences?\b`, String.raw`\bma[iî]tres?\s+assistante?s?\b`,
+  String.raw`\b(chargée?s?|directeur|directrice|directeurs|directrices|ingénieure?s?)\s+de\s+recherches?\b`,
+  String.raw`\bassistante?s?\s+(de\s+recherche|d['’]enseignement|hospitalo-universitaires?)\b`,
+  String.raw`\battachée?s?\s+temporaires?\s+d['’]enseignement(\s+et\s+de\s+recherche)?\b`,
+  String.raw`\bwissenschaftliche[rn]?\s+mitarbeiter(in|innen)?\b`,
+  String.raw`\bprofesor(a|es)?\s+(asistente|titular|asociad[oa]|invitad[oa])s?\b`, String.raw`\bprofessor(e|i|essa)\s+(associat[oa]|ordinari[oa])\b`,
+].join('|'), 'giu');
+export const sansPostes = (s: string) => (s ?? '').replace(POSTES, ' ; ');
 const texteChamp = (e: Donnees['prep'][number]['e'], f: number) =>
-  f === 0 ? e.titre : f === 1 ? e.intervenants : f === 2 ? e.themes.join(' ; ') : f === 3 ? e.resume : f === 4 ? (e.etiquettes ?? []).join(' ; ') : `${e.lieu} ; ${e.ville}`;
+  f === 0 ? e.titre : f === 1 ? sansPostes(e.intervenants) : f === 2 ? e.themes.join(' ; ') : f === 3 ? sansPostes(e.resume) : f === 4 ? (e.etiquettes ?? []).join(' ; ') : `${e.lieu} ; ${e.ville}`;
 const minuscule = (x: string) => x.normalize('NFC').toLowerCase();
 const minNFC = (x: string) => x.toLowerCase();   // texte déjà en NFC
 const estSigle = (x: string) => x.length >= 2 && x.length <= 8 && /^\p{Lu}[\p{Lu}\p{N}]*$/u.test(x);
@@ -101,7 +119,7 @@ function construireIndex(d: Donnees): Index {
   const enMinuscules = new Set<number>();
   d.prep.forEach(({ e }, i) => {
     titreN.push(' ' + normaliser(e.titre) + ' ');
-    fondN.push(' ' + normaliser(`${e.titre} ${e.resume} ${e.themes.join(' ')}`) + ' ');
+    fondN.push(' ' + normaliser(`${e.titre} ; ${sansPostes(e.resume)} ; ${e.themes.join(' ; ')}`) + ' ');
     const ds = new Set<string>();
     for (const x of [...(e.disciplines ?? []), ...e.themes, ...(e.etiquettes ?? [])]) for (const m of minuscule(x).match(MOT) ?? []) if (m.length > 3) ds.add(racinesMot(m).fr);
     disc.push(ds);
@@ -328,7 +346,7 @@ function chercher(d: Donnees, p: Profil, q: string, opts: OptionsRecherche): { i
     // même au pluriel ou traduits, que dispersés dans le titre.
     const plusieurs = mots.length > 1;
     const procheT = plusieurs && !exprT && toutTitre && rapproches(ix, e.titre, mots);
-    const procheF = plusieurs && !exprT && !procheT && (exprF || rapproches(ix, `${e.resume} . ${e.themes.join(' . ')} . ${(e.etiquettes ?? []).join(' . ')}`, mots));
+    const procheF = plusieurs && !exprT && !procheT && (exprF || rapproches(ix, `${sansPostes(e.resume)} . ${e.themes.join(' . ')} . ${(e.etiquettes ?? []).join(' . ')}`, mots));
     // Niveaux : expression dans le titre ; mots côte à côte dans le titre ; un seul mot dans le titre, ou mots côte à côte
     // ailleurs ; mots épars dans le titre, ou titre et intervenants ; tous les mots trouvés tels quels, par leur racine ou
     // leur traduction ; puis le reste (dérivés, une lettre d'écart).
@@ -345,7 +363,11 @@ function chercher(d: Donnees, p: Profil, q: string, opts: OptionsRecherche): { i
   }
   // Quand l'expression exacte est trouvée dans au moins 3 événements, les mots épars sont du bruit (P4-19, « Rennes 2 »).
   const avecExpr = expression ? res.filter(r => ix.titreN[r.i].includes(expression) || ix.fondN[r.i].includes(expression)) : [];
-  const garde = avecExpr.length >= 3 ? avecExpr : res;
+  // F2 (C3, Z7-11) : de même, dès qu'un événement a tous les mots côte à côte ou l'expression (niveau 3 et plus), ceux qui
+  // n'ont les mots qu'épars dans des champs différents (niveau 1 et moins : un mot dans le titre, l'autre dans le résumé) ne
+  // sont plus des résultats. Une recherche d'un seul mot n'est pas concernée.
+  const groupe = mots.length > 1 && res.some(r => r.niveau >= 3);
+  const garde = avecExpr.length >= 3 ? avecExpr : groupe ? res.filter(r => r.niveau >= 2) : res;
   // P6-09 : niveau, mots tels que tapés, puis les disciplines du profil (homonymes : « Sachs » de Goldman Sachs), puis la date.
   garde.sort((a, b) => b.niveau - a.niveau || b.exact - a.exact || b.affinite - a.affinite || a.prochaine.localeCompare(b.prochaine) || b.pertinence - a.pertinence);
   return { ix, mots, res: garde };

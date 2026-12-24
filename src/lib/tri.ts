@@ -13,6 +13,7 @@ import FAMILLES from '../data/familles-sujets.json';
 import { instantane, aVenir, instantaneEncoreValable, type Instantane } from './instantane';
 import { etatPrepare, attendreEtat, indexFournis, type EtatPrepare } from './etat-prepare';
 import { espaceCourant } from './espace';
+import { horsRecherche } from './hors-recherche';
 import { marquer } from './chrono';
 import { proximiteEntre, sousChampsProfil, sousChampsEvenement, amorcerSousChamps, PALIERS } from './proximite';
 import { rapprocheur, amorcerTextesLabo } from './labo';
@@ -287,7 +288,11 @@ export const loinAuCoeur = (e: Trie) => e.zone === 'loin' && !estEcheance(e) && 
 /** E4 (C2, Z4) : l'appel du congrès AAEA, au cœur des sujets, n'était que parmi les lointains ; un appel ne demande aucun
  *  déplacement immédiat. Un appel ou un financement au cœur des sujets (coeur) va dans « À préparer », quelle que soit la
  *  distance. */
-export const appelLoinAuCoeur = (e: Trie) => e.zone === 'loin' && estEcheance(e) && !!e.coeur;
+// F6 (passe C3, Z4-08, 24/12/2026) : « l'appel AFSE 2027 (15 février) est caché derrière "Afficher aussi les 12 autres
+// événements à plus de 2 h". Un appel à communications ne devrait pas dépendre du trajet. » Un appel retenu par le classement
+// d'Opus (choix, « au cœur » ou « à côté ») va aussi dans « À préparer », à toute distance, comme il irait s'il était proche.
+// Un appel vu par Opus sans être retenu, ou trouvé par la seule note A2 « à côté », reste parmi les lointains.
+export const appelLoinAuCoeur = (e: Trie) => e.zone === 'loin' && estEcheance(e) && (!!e.coeur || (!!e.choix && !e.nonRetenu));
 /** E4 (R3) : jusqu'où un choix « au cœur » d'Opus revient dans la liste principale, marqué « Trajet exceptionnel » : le
  *  trajet exceptionnel réglé seulement (Z1 : les Entretiens du contentieux, premier choix, à 3 h pour un trajet exceptionnel de
  *  3 h, rangés « à plus de 2 h »). Jamais au-delà d'un trajet que la personne a choisi (P7-02, P4-04). */
@@ -382,6 +387,33 @@ export function marquerLaboHorsListe<T extends Trie>(liste: T[], ajd = aujourdhu
   return liste.map(e => parLabo(e) && e.zone !== 'loin' && !garde.has(e.id) ? { ...e, horsListe: true } : e.horsListe ? { ...e, horsListe: false } : e);
 }
 export type OrdreListe = 'date' | 'interet';
+/** F7 (passe C3, Z3-07, 24/12/2026) : « six séminaires LBMC se suivent sans titre d'exposé, avec des raisons presque
+ *  identiques ; ils occupent plus de la moitié de mes 10 premiers résultats et je ne peux en juger aucun ». Séance d'un
+ *  séminaire dont la fiche ne dit que la série et l'orateur : titre « Séminaire <série> : <nom> » (ou la série seule), sans
+ *  résumé qui dise le sujet. Opus les retient « à côté » sur la seule discipline du laboratoire ; dans cette bande, elles
+ *  passent après les choix qui disent leur sujet, dans l'ordre d'Opus (rien n'est retiré). */
+const PARTICULES_NOM = new Set(['de', 'da', 'di', 'del', 'van', 'von', 'der', 'le', 'la', 'du', 'des', 'el', 'ben', 'bin', 'y', 'et', '&', 'and']);
+/** Que des noms propres, sigles et nombres (« Simone Köhler », « Physiologies », « FB 03 », « Nina Nusbaumer & Benoît Crabbé »),
+ *  suivis au plus d'une affiliation entre parenthèses ou après une virgule. */
+function nomsSeuls(x: string) {
+  const tete = x.split(/\s*[,(]/)[0].trim();
+  const mots = tete.split(/\s+/).filter(Boolean);
+  return mots.length >= 1 && mots.length <= 5 && mots.every(m => PARTICULES_NOM.has(m.toLowerCase()) || /^[\p{Lu}\p{N}]/u.test(m));
+}
+export function sansTitreExpose(e: { titre: string; resume?: string; intervenants?: string; type?: string }) {
+  const t = String(e.titre ?? '').replace(/^\s*\[|\]\s*$/g, '').trim();
+  const m = /^(s[ée]minaire|seminar|seminario|colloquium|kolloquium|lecture|conf[ée]rence)\b\s*(.*)$/iu.exec(t);
+  if (!m || /[«"“”]/.test(t)) return false;
+  if ((String(e.resume ?? '').match(/[\p{L}\p{N}]+/gu) ?? []).length >= 20) return false;
+  // Série, puis l'orateur après un séparateur (« : », « - », « | »), ou la série seule.
+  const parts = m[2].split(/\s*(?::|\||\s[-–—]\s)\s*/);
+  if (parts.length > 2) return false;
+  const [serie, orateur] = parts;
+  if (!nomsSeuls(serie.replace(/^(externe|interne|invit[ée]\.?e?s?|de|du|des|d[’'])\s+/i, '') || 'X')) return false;
+  if (orateur === undefined) return true;
+  const premier = normaliser(String(e.intervenants ?? '').split(/[,;(]/)[0]);
+  return (!!premier && normaliser(orateur).startsWith(premier)) || nomsSeuls(orateur);
+}
 export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
   // Tri A2 et classement par Opus (02/12/2026) : deux bandes visibles, « Au cœur de tes sujets » puis « À côté de tes
   // sujets » (voisin), jamais repliées.
@@ -408,7 +440,8 @@ export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, mai
   // P7-02 : un choix au-delà du trajet n'ouvre jamais une bande (il est dans « Loin mais au cœur », voir coeur).
   const enTete = (e: Trie) => ordre === 'interet' && !!e.choix && e.zone !== 'loin' && !appelMasque(e);
   const choixCoeur = base1.filter(e => enTete(e) && !e.voisin).sort(parRang);
-  const choixCote = base1.filter(e => enTete(e) && e.voisin).sort(parRang);
+  // F7 (C3) : dans « À côté », les séances sans titre d'exposé après celles qui disent leur sujet (sansTitreExpose).
+  const choixCote = base1.filter(e => enTete(e) && e.voisin).sort((a, b) => Number(sansTitreExpose(a)) - Number(sansTitreExpose(b)) || parRang(a, b));
   const base = base1.filter(e => !enTete(e));
   const suivies = base.filter(e => e.raisons.some(r => r.genre === 'personne') && !estEcheance(e) && e.zone !== 'loin').sort((a, b) => a.prochaine.localeCompare(b.prochaine));
   const corps = base.filter(e => e.zone === 'proche' && !estEcheance(e) && !suivies.includes(e) && !e.voisin);
@@ -1522,7 +1555,13 @@ async function colonneModifiee(c: pg.PoolClient) {
 }
 /** Liste brute à jour : relecture complète au premier passage et chaque jour, sinon seuls les événements modifiés depuis
  *  la dernière lecture (0033). Les événements inchangés sont repris de leur copie brute gardée en cache (clé JSON). */
+/** F7 et F11 (passe C3, 24/12/2026) : chez les chercheurs, la vie interne, l'orientation et les cérémonies (horsRecherche,
+ *  src/lib/hors-recherche.ts) sont retirées au chargement, comme une fiche masquée : liste, recherche, compteurs et mail. */
 async function evenementsAJour(c: pg.PoolClient, inst: Instantane | null, jour = aujourdhui()): Promise<Evenement[]> {
+  const l = await evenementsAJourBruts(c, inst, jour);
+  return espaceCourant() === 'chercheurs' ? l.filter(e => !horsRecherche(e)) : l;
+}
+async function evenementsAJourBruts(c: pg.PoolClient, inst: Instantane | null, jour = aujourdhui()): Promise<Evenement[]> {
   const s_ = E();
   // Instantané embarqué (01/12/2026) : les événements à venir viennent du disque de la fonction, bornés au jour présent ;
   // des copies, parce que preparer() les modifie. Neon ne sert que si l'instantané manque, est invalide ou périmé.

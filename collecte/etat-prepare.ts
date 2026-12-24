@@ -26,6 +26,7 @@ try {
   const [{ empreinteEtat }, tri, rech, inst, et] = await Promise.all([
     import('./empreinte-code.mjs'), import('../src/lib/tri'), import('../src/lib/recherche'), import('../src/lib/instantane'), import('../src/lib/etat-prepare')]);
   const prox = await import('../src/lib/proximite');
+  const hors = await import('../src/lib/hors-recherche');
   const labo = await import('../src/lib/labo');
   const i = inst.instantane('chercheurs');
   if (!i) { console.log('[etat] pas d\'instantané valable : rien de préparé (le site préparera à la volée)'); process.exit(0); }
@@ -41,7 +42,8 @@ try {
   // Jours regroupés par liste identique : un état par liste.
   const groupes: { ids: string[]; jours: string[] }[] = [];
   for (const jour of jours) {
-    const ids = i.evenements.filter(e => inst.aVenir(e, jour)).map(e => e.id);
+    // F7 (C3) : même liste que le site, sans la vie interne ni l'orientation (src/lib/hors-recherche.ts).
+    const ids = i.evenements.filter(e => inst.aVenir(e, jour) && !hors.horsRecherche(e)).map(e => e.id);
     const g = groupes.find(x => x.ids.join(',') === ids.join(','));
     if (g) g.jours.push(jour); else groupes.push({ ids, jours: [jour] });
   }
