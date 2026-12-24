@@ -109,6 +109,8 @@ const NEUTRES_PAR_NOEUD: [string, RegExp][] = [
   ['ateliers', /\b(?:par|de|avec|a) l atelier [a-z]+\b/g],
   ['scene.magie', /\bla magie (?:de|des|du|d)\b/g],
   ['musique.lyrique', /\bopera (?:national )?(?:de|d|du) (?!l |la |le )[a-z]+\b/g],
+  // 24/12/2026 : une collecte de déchets (Retrace, Surfrider) est un nettoyage, pas une collecte de dons.
+  ['solidarite.collectes', /\bcollectes? de dechets\b/g],
 ];
 // 4. Thèmes qui ne valent que confirmés par le type de la sortie ou par un mot du domaine ailleurs dans le texte.
 const EXIGE: [string, string[], RegExp][] = [

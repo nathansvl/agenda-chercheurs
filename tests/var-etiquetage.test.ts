@@ -58,5 +58,14 @@ for (const { e, interdit, attendu } of CAS) {
 ok(!themesValides(['nature.randonnee.massif'], { titre: 'Noël à La Londe les Maures', type: 'fete' }).length, 'par le sens : pas de randonnée pour une fête de La Londe-les-Maures');
 ok(themesValides(['scene.danse'], { titre: 'Gala de fin d\'année', type: 'spectacle' }).length === 1, 'par le sens : un thème cohérent reste');
 
+// 24/12/2026 : les collectes de déchets de Retrace (Surfrider) sont des nettoyages citoyens, pas des collectes de dons ;
+// « Nettoyages citoyens » est un nœud de contexte, qui ne passe que par le titre : « collecte de déchets » y est un synonyme.
+{
+  const r = themesParRegles({ titre: '1ère collecte de déchets 2027 – Toulon – Port St-Louis et Plage de la Mitre', type: 'nature', categories: ['Environnement', 'Nettoyage de plage'] });
+  ok(r.includes('nature.environnement.nettoyage') && !r.includes('solidarite.collectes'), `collecte de déchets => ${r.join(', ')}`);
+  const d = themesParRegles({ titre: 'Collecte de jouets au profit du Secours populaire', type: 'fete' });
+  ok(d.includes('solidarite.collectes') && !d.includes('nature.environnement.nettoyage'), `collecte de jouets => ${d.join(', ')}`);
+}
+
 if (echecs) { console.log(`\n${echecs} écart(s).`); process.exit(1); }
 console.log('\nTout est bon.');
