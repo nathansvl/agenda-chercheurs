@@ -325,6 +325,8 @@ html:not(.js) .titre-deplier .plus { display: none; }
 .js .evt .liens-evt .partager-evt { display: inline-flex; align-items: center; min-block-size: 40px; padding: 4px 12px;
   border: 2px solid var(--filet); color: var(--encre); font-weight: 600; text-decoration: none; background: transparent; box-sizing: border-box; }
 .js .evt .liens-evt .partager-evt:hover { border-color: var(--encre); }
+/* F9 (passe C3, 24/12/2026) : page de l'autre source d'un même événement, en texte, après le bouton de la page. */
+.liens-evt .aussi-annonce { font-size: .875rem; color: var(--gris); }
 
 /* Bascule « Inclure les événements à plus de N h » (30/11/2026, choix de Nathan) : case carrée, comme une case à cocher. */
 .bascule-loin { margin: 4px 0 12px; }

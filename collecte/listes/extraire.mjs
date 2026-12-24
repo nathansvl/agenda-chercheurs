@@ -201,7 +201,11 @@ export function lieuDuBloc(bloc) {
 export function villeDuBloc(t) {
   const m = String(t ?? '').match(CP_VILLE);
   if (m) return (m[2] ?? m[3]).replace(/\s+(CEDEX|Cedex)\b.*$/, '').trim();
-  return VILLES.find(v => new RegExp(`(^| )${norm(v)}( |$)`).test(norm(String(t ?? '').slice(0, 400)))) ?? '';
+  // F4 (passe C3, 24/12/2026, Z6-07) : « en salle 434 à l’université Versailles Saint Quentin en Yvelines » donnait
+  // Versailles, alors que la journée avait lieu à Guyancourt. Une ville écrite seulement dans le nom d'une université
+  // (Versailles Saint-Quentin, Paris-Saclay, Lyon 2, University of London) ne dit pas où se tient l'événement.
+  const n = norm(String(t ?? '').slice(0, 400));
+  return VILLES.find(v => [...n.matchAll(new RegExp(`(^| )${norm(v)}( |$)`, 'g'))].some(m => !/(universite|university|univ|universitat|universidad|universita|sorbonne)( de| of| d| di| del)? $/.test(n.slice(Math.max(0, m.index - 22), m.index + (m[1] ? 1 : 0))))) ?? '';
 }
 
 // Jury d'une soutenance (« Le jury est composé de : » puis une ligne par membre) et intervenants annoncés par une ligne.

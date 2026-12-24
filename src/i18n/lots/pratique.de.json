@@ -14,5 +14,10 @@
   "pratique.du_au": "{debut} bis {fin}",
   "pratique.journee_inconnue": "Datum der Veranstaltung vom Veranstalter nicht angegeben",
   "pratique.journee_lieu": "Ort der Veranstaltung: {lieu}",
-  "pratique.journee_lieu_inconnu": "Ort der Veranstaltung vom Veranstalter nicht angegeben"
+  "pratique.journee_lieu_inconnu": "Ort der Veranstaltung vom Veranstalter nicht angegeben",
+  "pratique.inscription_avant": "bis {date}",
+  "pratique.visio_demande": "Link zur Videokonferenz auf Anfrage",
+  "pratique.visio_inscrits": "Link zur Videokonferenz an die Angemeldeten",
+  "pratique.visio_ecrire": "Per Mail anfragen",
+  "pratique.aussi_annonce": "Auch angekündigt auf"
 }

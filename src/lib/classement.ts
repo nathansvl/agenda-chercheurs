@@ -333,6 +333,10 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
   const choix = new Map(cl.items.filter(x => !x.ancien).map(x => [x.id, x]));
   const parId = new Map(tousA2.map(e => [e.id, e]));
   const dansBase = new Map(base.map(e => [e.id, e]));
+  // F9 (passe C3, 24/12/2026, Z2-10) : un choix d'Opus qui visait une fiche regroupée sous une autre par finaliser (même
+  // événement venu de deux sources, cycle et ses séances) la faisait revenir à côté de celle-ci : il passe à la fiche montrée.
+  const alias = new Map<string, Trie>();
+  for (const e of base) for (const id of (e as Trie & { fusionnes?: string[] }).fusionnes ?? []) if (!dansBase.has(id) && !alias.has(id)) alias.set(id, e);
   const res: Trie[] = [];
   const pris = new Set<string>();
   for (const x of cl.items) {
@@ -340,7 +344,8 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
     // P9-03 (passe 9, 03/12/2026) : un sujet retiré gardait ses événements (P6, « bonne administration ») : périmé, le
     // classement les retrouvait dans tousA2 (plancher 0,1, où un autre sujet les touche à peine), avec sa ligne « pourquoi »
     // qui nommait le sujet retiré. Périmé, un choix ne compte que s'il est encore dans la liste du tri actuel.
-    const e = dansBase.get(x.id) ?? (cl.perime ? undefined : parId.get(x.id) ?? construire?.(x.id));
+    const e = dansBase.get(x.id) ?? alias.get(x.id) ?? (cl.perime ? undefined : parId.get(x.id) ?? construire?.(x.id));
+    if (e && pris.has(e.id)) continue;
     // P8-06 (passe 8) : un choix d'Opus masqué depuis revenait au rechargement (grisé « Masqué », compteur +1) : il était
     // reconstruit tel quel. Un événement masqué ne revient jamais par le classement.
     if (!e || e.motifs?.length || e.avis === 'pas_pour_moi') continue;
@@ -371,7 +376,7 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
   }
   // Choix d'un classement précédent que le nouveau n'a pas repris : la personne les a vus, ils restent dans « À côté ».
   for (const x of anciens) {
-    if (pris.has(x.id) || dansBase.has(x.id)) continue;
+    if (pris.has(x.id) || dansBase.has(x.id) || alias.has(x.id)) continue;
     const e = cl.perime ? undefined : parId.get(x.id) ?? construire?.(x.id);
     if (!e || e.motifs?.length || e.avis === 'pas_pour_moi') continue;
     res.push(e.zone === 'loin' ? (e.coeur ? { ...e, coeur: undefined } : e) : { ...e, voisin: true, nonRetenu: true });

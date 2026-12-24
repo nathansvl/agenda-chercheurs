@@ -9,7 +9,10 @@
 //   node --env-file=.env.local collecte/verifier-lieux.mjs --appliquer [--sauvegarde fichier.json]
 import pg from 'pg';
 import fs from 'node:fs';
-import { coordsFrance, codePostal, lieuConnu, distanceKm, ECART_MAX_KM, webinaireSansLieu, nomCompatible, PAS_UNE_VILLE } from './geocoder-fr.mjs';
+import { coordsFrance, codePostal, pointAdresse, lieuConnu, distanceKm, ECART_MAX_KM, webinaireSansLieu, nomCompatible, PAS_UNE_VILLE } from './geocoder-fr.mjs';
+// F4 (passe C3, 24/12/2026) : --adresses ajoute le point de l'adresse écrite dans le lieu (numéro, voie, code postal) à la
+// place du centre de la commune (tous les lieux de Paris au même point) ; et le code postal ignore les numéros de salle
+// (« Amphithéâtre 19000 73000 JACOB BELLECOMBETTE » rangé à Tulle).
 
 const appliquer = process.argv.includes('--appliquer');
 const iSauv = process.argv.indexOf('--sauvegarde');
@@ -26,6 +29,9 @@ for (const x of communes) {
   for (const cp of x.cps) (parCp.get(cp) ?? parCp.set(cp, []).get(cp)).push(x);
 }
 const plusPeuplee = l => [...l].sort((a, b) => b.pop - a.pop)[0];
+// Parmi les communes d'un code postal (73000 : Chambéry, Jacob-Bellecombette, Barberaz...), celle que le lieu nomme.
+const communeNommee = (l, texte) => { const t = ` ${norm(texte)} `; return [...l].filter(x => t.includes(` ${norm(x.nom)} `)).sort((a, b) => b.nom.length - a.nom.length)[0] ?? plusPeuplee(l); };
+const adresses = process.argv.includes('--adresses');
 const plusProche = (l, p) => Math.min(...l.map(x => distanceKm(x, p)));
 const METROPOLE = p => p.lat > 41.2 && p.lat < 51.2 && p.lon > -5.3 && p.lon < 9.7;
 
@@ -51,7 +57,7 @@ async function osm(ville) {
       commune: ['city', 'town', 'village', 'municipality', 'administrative', 'political', 'suburb', 'island', 'quarter', 'neighbourhood'].includes(j[0].addresstype) } : null;
   } catch { return null; }
 }   // { e, nouveau: {ville, lat, lon, en_ligne}, raison }
-const geo = new Map();
+const geo = new Map(), geoAdresse = new Map();
 const regeocoder = async (e) => {
   const k = `${e.ville}|${e.lieu}`;
   if (!geo.has(k)) geo.set(k, await coordsFrance(e.ville, e.lieu ?? '', '').catch(() => undefined));
@@ -74,7 +80,7 @@ for (const e of evts) {
   const memeNom = parNom.get(villeSeule(e.ville)) ?? [];
   let attendu = null, raison = '';
   if (cp && parCp.has(cp)) {
-    if (plusProche(parCp.get(cp), p) > ECART_MAX_KM) { attendu = plusPeuplee(parCp.get(cp)); raison = `code postal ${cp}`; }
+    if (plusProche(parCp.get(cp), p) > ECART_MAX_KM) { attendu = communeNommee(parCp.get(cp), `${e.lieu ?? ''} ${e.ville ?? ''}`); raison = `code postal ${cp}`; }
   } else if (connu && (!memeNom.length || PAS_UNE_VILLE.test(e.ville ?? '') || lieuConnu(e.ville))) {
     const l = parNom.get(norm(connu.ville)) ?? [];
     if (l.length && plusProche(l, p) > ECART_MAX_KM) { attendu = plusPeuplee(l); raison = `lieu connu (${connu.ville})`; }
@@ -104,6 +110,18 @@ for (const e of evts) {
     if (distanceKm(f, p) > ECART_MAX_KM) { attendu = { nom: f.ville, lat: f.lat, lon: f.lon }; raison = 'point hors de France'; }
   }
   if (attendu) changements.push({ e, nouveau: { ville: attendu.nom, lat: Math.round(attendu.lat * 1e4) / 1e4, lon: Math.round(attendu.lon * 1e4) / 1e4, en_ligne: false, pays: attendu.pays ?? pays }, raison });
+  // Point de l'adresse, autour du point de la commune (corrigé ou non) : seulement s'il s'en écarte de plus de 200 m.
+  if (adresses && e.lieu) {
+    const ici = attendu ? { lat: attendu.lat, lon: attendu.lon } : p;
+    const v = attendu ? attendu.nom : e.ville, k = `${v}|${e.lieu}`;
+    if (!geoAdresse.has(k)) geoAdresse.set(k, await pointAdresse(e.lieu, v ?? '', ici).catch(() => undefined));
+    const a = geoAdresse.get(k);
+    if (a && distanceKm(a, ici) > 0.2) {
+      const x = attendu ? changements[changements.length - 1] : null;
+      if (x) { x.nouveau.lat = a.lat; x.nouveau.lon = a.lon; if (a.commune) x.nouveau.ville = a.commune; x.raison += ', adresse'; }
+      else changements.push({ e, nouveau: { ville: a.commune ?? e.ville, lat: a.lat, lon: a.lon, en_ligne: false, pays }, raison: a.commune ? 'adresse dans une autre commune' : 'adresse' });
+    }
+  }
 }
 
 const parRaison = {};

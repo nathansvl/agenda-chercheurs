@@ -12,6 +12,11 @@ export type Faits = {
   gratuit?: boolean; prix?: string;
   visio_lien?: string;
   journee_debut?: string; journee_fin?: string; journee_lieu?: string;
+  /** F3 (passe C3, 24/12/2026) : date de clôture des inscriptions (« End of registrations: February 8th, 2027 »). */
+  inscription_avant?: string;
+  /** F3 : lien de la visio donné sur demande (« lien sur demande », « on request ») ou envoyé aux inscrits, et l'adresse à
+   *  qui le demander quand elle est écrite. */
+  visio_demande?: 'demande' | 'inscription'; visio_contact?: string;
 };
 export type Source = {
   titre: string; type: string; source?: string | null; texte_source?: string | null; resume?: string | null; acces?: string | null; lien?: string | null;
@@ -44,7 +49,19 @@ const CONSEILLEE = new RegExp([
   String.raw`registration\s+(?:is\s+)?(?:encouraged|recommended|appreciated|requested|welcome)`, String.raw`please\s+register`, String.raw`register\s+(?:here|now|online|at|via)\b`, String.raw`registration\s*:\s*(?=https?:)`, String.raw`rsvp\b`,
   String.raw`anmeldung\s+(?:wird\s+)?(?:erbeten|erwünscht|empfohlen)`, String.raw`bitte\s+(?:melden\s+sie\s+sich|anmelden)`, String.raw`anmeldung\s*:\s*(?=https?:|\S+@)`,
   String.raw`inscripci[óo]n\s+(?:recomendada|aconsejada)`, String.raw`iscrizione\s+(?:consigliata|gradita)`,
+  // F3 (passe C3, 24/12/2026, GTMFS) : « Registration open: December, 2026 / End of registrations: February 8th, 2027 » ne
+  // disait rien à la règle, qui attendait « registration required » ou une adresse. Des dates d'ouverture ou de clôture des
+  // inscriptions disent qu'il faut s'inscrire.
+  String.raw`registrations?\s+(?:is\s+|are\s+|will\s+be\s+)?(?:now\s+)?open(?:s|ed|ing)?\b`, String.raw`(?:end|close|closing)\s+of\s+(?:the\s+)?registrations?`, String.raw`registrations?\s+(?:deadline|closes?|closing|ends?|until)`,
+  String.raw`(?:ouverture|cl[ôo]ture|fin|fermeture)\s+des\s+inscriptions`, String.raw`inscriptions?\s+(?:ouvertes|jusqu.(?:au|à)|avant\s+le|closes?)`, String.raw`date\s+limite\s+(?:d.inscription|des\s+inscriptions|pour\s+s.inscrire)`,
+  String.raw`anmeldeschluss`, String.raw`anmeldung\s+(?:bis|ab)\s+(?:zum\s+)?\d`, String.raw`(?:plazo|cierre)\s+de\s+inscripci[óo]n`, String.raw`(?:scadenza|chiusura)\s+(?:delle\s+)?iscrizioni`,
 ].join('|'), 'i');
+// F3 : la clôture des inscriptions, avec sa date (« End of registrations: February 8th, 2027 », « Clôture des inscriptions le 8 février 2027 »).
+const CLOTURE = /(?:(?:end|close|closing)\s+of\s+(?:the\s+)?registrations?|registrations?\s+(?:deadline|closes?|closing|ends?|until)|(?:cl[ôo]ture|fin|fermeture)\s+des\s+inscriptions|inscriptions?\s+(?:jusqu.(?:au|à)|avant\s+le)|date\s+limite\s+(?:d.inscription|des\s+inscriptions|pour\s+s.inscrire)|anmeldeschluss|anmeldung\s+bis|(?:plazo|cierre)\s+de\s+inscripci[óo]n|(?:scadenza|chiusura)\s+(?:delle\s+)?iscrizioni)/gi;
+// F3 (JE « Catégorisations du mal-logement ») : le lien de la fiche est lui-même le formulaire d'inscription (framaforms) ;
+// la règle ne lisait que les adresses écrites dans le texte, vide pour une fiche des listes. Formulaires et billetteries
+// seulement, ou une adresse dont un segment commence par « inscription » ou « register » : pas une page qui en parle.
+const LIEN_FORMULAIRE = /^https?:\/\/(?:[\w-]+\.)*(?:framaforms\.org|forms\.gle|forms\.office\.com|forms\.microsoft\.com|eventbrite\.[a-z.]+|evento\.renater\.fr|helloasso\.com|weezevent\.com|billetweb\.fr|yurplan\.com|limesurvey\.[\w.]+|sondages?\.[\w.]+)\/|^https?:\/\/docs\.google\.com\/forms\/|^https?:\/\/[^/]+\/(?:[^?#]*\/)?(?:inscriptions?|register|registration|anmeldung|iscrizion[ei]|inscripci[óo]n)(?:[/?#.]|$)|zoom\.us\/(?:meeting|webinar)\/register/i;
 // Une inscription niée (« sans inscription préalable », « Keine Anmeldung erforderlich ») l'emporte sur tout ; une entrée
 // libre seule ne dit rien de l'inscription quand une inscription est demandée ailleurs (« Entrée libre sur inscription »).
 const LIBRE = new RegExp([
@@ -58,8 +75,8 @@ const LIBRE_FAIBLE = /entr[ée]e\s+libre|acc[eè]s\s+libre|eintritt\s+(?:ist\s+)
 const FORMULAIRE = /(framaforms\.org|docs\.google\.com\/forms|forms\.gle\/|forms\.office\.com|forms\.microsoft\.com|eventbrite\.|evento\.renater\.fr|sondage\.|limesurvey|survey\.|helloasso\.com|weezevent\.com|billetweb\.fr|yurplan\.com|my\.weezevent|ticketing|tickets?\.|\/register(?:\b|_|\/)|\/registration\b|\/inscriptions?\b|inscription|registration|anmeldung|iscrizion|inscripci|zoom\.us\/(?:meeting|webinar)\/register)/i;
 const MOT_INSCRIPTION = /inscri|regist|anmeld|iscriz|inscripc|rsvp|réserv|reserv/i;
 
-function lireInscription(t: string): { inscription?: Inscription; inscription_lien?: string } {
-  const r: { inscription?: Inscription; inscription_lien?: string } = {};
+function lireInscription(t: string, lienFiche = ''): { inscription?: Inscription; inscription_lien?: string; inscription_avant?: string } {
+  const r: { inscription?: Inscription; inscription_lien?: string; inscription_avant?: string } = {};
   const li = LIBRE.exec(t), ob = li ? null : OBLIGATOIRE.exec(t), co = li || ob ? null : CONSEILLEE.exec(t);
   if (li) r.inscription = 'libre';
   else if (ob) r.inscription = 'obligatoire';
@@ -76,11 +93,37 @@ function lireInscription(t: string): { inscription?: Inscription; inscription_li
     const m = /(?:inscri|regist|anmeld|iscriz|inscripc|rsvp)[^@\n]{0,120}?([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/i.exec(t);
     if (m && (ancre || r.inscription !== 'libre')) lien = 'mailto:' + m[1].replace(/\.$/, '');
   }
+  // F3 : sans lien dans le texte, le lien de la fiche quand c'est un formulaire d'inscription.
+  if (!lien && LIEN_FORMULAIRE.test(lienFiche) && !/newsletter|lettre-d-?info|mailing-?list|subscri|abonnement/i.test(lienFiche)) lien = lienFiche;
   if (lien && r.inscription !== 'libre') {
     r.inscription_lien = lien;
     // Un formulaire d'inscription sans phrase explicite : l'organisateur demande de s'inscrire.
     if (!r.inscription && (FORMULAIRE.test(lien) || MOT_INSCRIPTION.test(t))) r.inscription = 'conseillee';
   }
+  // F3 : date de clôture des inscriptions, écrite dans les 60 caractères qui suivent (« End of registrations: February 8th, 2027 »).
+  if (r.inscription && r.inscription !== 'libre') for (const m of t.matchAll(CLOTURE)) {
+    const apres = t.slice(m.index! + m[0].length, m.index! + m[0].length + 60);
+    const d = datesDans(apres).find(x => x.i <= 25);
+    if (d) { r.inscription_avant = d.fin ?? d.debut; break; }
+  }
+  return r;
+}
+
+// F3 (passe C3, 24/12/2026, « La responsabilité climatique ») : « Possibilité de suivre la conférence en visio (lien sur
+// demande) » suivi des adresses de contact ; la fiche disait « Lien de la visio non indiqué par l'organisateur ». Le lien
+// donné sur demande, ou envoyé aux inscrits, est un fait : on le dit, avec l'adresse à qui écrire si elle suit.
+const VISIO_MOT = String.raw`(?:visio\w*|en\s+ligne|à\s+distance|distanciel|zoom|teams|webex|online|remote(?:ly)?|virtual(?:ly)?|hybrid\w*|live\s*stream\w*|retransmission|lien|link|connexion|connection)`;
+const VISIO_DEMANDE = new RegExp(String.raw`${VISIO_MOT}[^.\n]{0,60}?(?:\(\s*)?(?:lien\s+|link\s+)?(?:sur|on|upon|by)\s+(?:simple\s+)?(?:demande|request)|${VISIO_MOT}[^.\n]{0,60}?(?:auf\s+anfrage|su\s+richiesta|bajo\s+petici[óo]n|previa\s+solicitud)|(?:demander|request|ask\s+for)\s+(?:le\s+|the\s+)?(?:lien|link)`, 'i');
+// « a one-week link to the recording will be shared with all registered participants » (Stanford, 24/12/2026) : le lien
+// de l'enregistrement n'est pas celui de la visio.
+const VISIO_INSCRITS = new RegExp(String.raw`(?:lien|link|zoom|teams|connexion|connection|access)(?![^.\n]{0,30}?(?:recording|enregistrement|replay|aufzeichnung|registrazione|grabaci[óo]n))[^.\n]{0,60}?(?:envoy|communiqu|transmis|adress|sent|provided|shared|emailed|circulated|mitgeteilt|zugesandt|verschickt|inviat|enviad)[^.\n]{0,50}?(?:inscrit|registered|registrants|participants|registration|inscription|anmeldung|angemeldet|iscritt|inscrit)`, 'i');
+function lireVisioDemande(t: string): { visio_demande?: 'demande' | 'inscription'; visio_contact?: string } {
+  const m = VISIO_DEMANDE.exec(t), n = m ? null : VISIO_INSCRITS.exec(t);
+  const x = m ?? n;
+  if (!x) return {};
+  const r: { visio_demande?: 'demande' | 'inscription'; visio_contact?: string } = { visio_demande: m ? 'demande' : 'inscription' };
+  const mail = /([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/.exec(t.slice(x.index, x.index + x[0].length + 250));
+  if (mail) r.visio_contact = 'mailto:' + mail[1].replace(/\.$/, '');
   return r;
 }
 
@@ -441,11 +484,12 @@ export function lireFaits(e: Source): Faits {
   // du 21/12/2026 sur 4 275 fiches dont l'heure est connue) : rien n'y est lu.
   if (!appel && !e.heure_debut && e.source !== 'localist' && !String(e.source ?? '').startsWith('culture')) Object.assign(f, lireHoraire(texte, e));
   // Pour un appel, « inscription » parle surtout de l'envoi des propositions : rien n'est relevé.
-  if (!appel) Object.assign(f, lireInscription(tout));
+  if (!appel) Object.assign(f, lireInscription(tout, e.lien ?? ''));
   if (e.gratuit == null && !e.prix) Object.assign(f, lirePrix(tout));
   const aDistance = !!e.en_ligne || e.visio === true;
   const v = lireVisio(tout, e.lien ?? '', aDistance);
   if (v) f.visio_lien = v;
+  else if (!appel && !VISIO_URL.test(e.lien ?? '')) Object.assign(f, lireVisioDemande(tout));
   if (e.type === 'appel') {
     const connue = e.date_limite && e.date_debut && e.date_debut > e.date_limite;
     if (!connue) {
@@ -464,7 +508,7 @@ export const MOTIFS = { OBLIGATOIRE, CONSEILLEE, LIBRE, LIBRE_FAIBLE, GRATUIT, P
 // d'inscription ou la même phrase de prix lisent un gabarit (colonne « prochains événements », bandeau d'abonnement),
 // pas l'événement. Mesuré : le même Meet sur 50 pages sur 50 d'idhes.cnrs.fr, le même formulaire de lettre sur 7 sur 10
 // de minesparis. Au-delà de 5 pages et de la moitié des pages du site, le fait est retiré.
-const CLES_GABARIT = ['visio_lien', 'inscription_lien', 'prix'] as const;
+const CLES_GABARIT = ['visio_lien', 'inscription_lien', 'prix', 'visio_contact'] as const;
 export function retirerGabarit<T extends { hote: string; f: Record<string, unknown> }>(lignes: T[]): { lignes: T[]; retires: number } {
   const n = new Map<string, number>(), c = new Map<string, number>();
   const cle = (h: string, k: string, v: unknown) => `${h}\u0000${k}\u0000${String(v)}`;
@@ -483,4 +527,12 @@ export function retirerGabarit<T extends { hote: string; f: Record<string, unkno
     }
   }
   return { lignes, retires };
+}
+
+/** Pages lues dont le texte entier se répète sur 3 adresses différentes d'un même site au moins. */
+export function pagesGeneriques<T extends { statut: string; texte: string; url: string }>(pages: T[]): Set<T> {
+  const adresses = new Map<string, Set<string>>();
+  const cle = (p: T) => { let h = ''; try { h = new URL(p.url).host; } catch { /* adresse illisible */ } return h + '\u0000' + p.texte; };
+  for (const p of pages) if (p.statut === 'ok' && p.texte) { const k = cle(p); const s = adresses.get(k) ?? new Set(); s.add(p.url); adresses.set(k, s); }
+  return new Set(pages.filter(p => p.statut === 'ok' && p.texte && (adresses.get(cle(p))?.size ?? 0) >= 3));
 }

@@ -58,11 +58,86 @@ export function webinaireSansLieu(titre, lieu) {
 
 export const PAS_UNE_VILLE = /^(?:(?:salle|room|amphi|amphith[ée][aâ]tre|auditorium|b[aâ]timent|b[aâ]t|building|campus|site|espace|maison|universit[ée]|university|laboratoire|lab|institut|centre|center|h[oô]tel)(?![\p{L}-])|\d)/iu;
 
-/** Premier code postal français plausible du texte (5 chiffres isolés, département existant), ou ''. */
-export function codePostal(texte) {
-  const m = String(texte ?? '').match(/(?<!\d|\d[.,])((?:0[1-9]|[1-8]\d|9[0-5]|97[1-6]|98[78])\d{3})(?!\d|[.,]\d)/);
-  return m ? m[1] : '';
+// F4 (passe C3, 24/12/2026) : « Campus Jacob-Bellecombette, Amphithéâtre 19000 73000 JACOB BELLECOMBETTE » rangé à Tulle :
+// le numéro de l'amphithéâtre, 19000, était le premier nombre de 5 chiffres et passait pour le code postal de la Corrèze.
+// Un nombre écrit juste après une salle, un amphithéâtre, un bureau, une boîte postale ou un téléphone n'est pas un code
+// postal ; et parmi plusieurs codes, celui que suit un nom de commune (« 73000 JACOB BELLECOMBETTE », « 75013 Paris »)
+// passe devant un nombre nu.
+const AVANT_PAS_CP = /(?:amphi\w*|amphith[ée][aâ]tre|salle|room|raum|aula|bureau|office|b[aâ]t(?:iment)?\.?|building|local|porte|niveau|[ée]tage|n[°o]\.?|num[ée]ro|bp|cs|tsa|t[ée]l(?:[ée]phone)?\.?|fax|poste|siret|siren|cedex)\s*[:.]?\s*$/i;
+const CP_RE = /(?<!\d|\d[.,])((?:0[1-9]|[1-8]\d|9[0-5]|97[1-6]|98[78])\d{3})(?!\d|[.,]\d)/g;
+/** Codes postaux plausibles du texte, dans l'ordre, sans les numéros de salle ou de boîte postale. */
+export function codesPostaux(texte) {
+  const t = String(texte ?? '');
+  return [...t.matchAll(CP_RE)].filter(m => !AVANT_PAS_CP.test(t.slice(Math.max(0, m.index - 24), m.index)))
+    .map(m => ({ cp: m[1], suivi: /^\s*,?\s*\p{L}/u.test(t.slice(m.index + 5, m.index + 9)) }));
 }
+/** Code postal français du texte (5 chiffres isolés, département existant), ou '' : le premier que suit un nom, sinon le premier. */
+export function codePostal(texte) {
+  const l = codesPostaux(texte);
+  return (l.find(x => x.suivi) ?? l[0])?.cp ?? '';
+}
+
+// F4 (passe C3, 24/12/2026, Z7-08) : à Paris, l'IRIF, le LIP6 et tous les lieux parisiens tombaient sur le même point, le
+// centre de la commune : l'itinéraire ne menait pas au lieu et chaque trajet parisien affichait « 10 min ». Quand le lieu
+// écrit un numéro et une voie avec son code postal, la Base adresse nationale (gratuite, sans clé) donne le point de
+// l'adresse. Il n'est gardé que s'il est sûr (score 0,6 ou plus, numéro ou voie, même code postal) et à 15 km au plus du
+// point de la commune : sinon, la commune reste.
+const VOIE = /(?<![\d\p{L}])\d{1,4}\s*(?:bis|ter|[ab])?\s*,?\s*(?:rue|avenue|av\.|boulevard|bd|bld|place|pl\.|quai|all[ée]e|cours|impasse|chemin|route|square|esplanade|passage|parvis|rond-point|villa|promenade|mail|sente|sentier|faubourg|montée|mont[ée]e|chauss[ée]e|parc)\s[^,;\n()]{2,70}/iu;
+/** Numéro et voie écrits dans le lieu (« 8 place Aurélie-Nemours »), ou ''. */
+export function adresseDe(lieu) {
+  const m = VOIE.exec(String(lieu ?? ''));
+  return m ? m[0].replace(/\s+\d{5}\b.*$/, '').replace(/\s+/g, ' ').trim() : '';
+}
+export const ECART_ADRESSE_KM = 15;
+// Lieux parisiens très cités sans leur adresse (mesuré le 24/12/2026 sur les 927 fiches parisiennes au centre de Paris) :
+// leur adresse, géocodée ensuite par la Base adresse comme les autres. Seulement quand la ville de la fiche est la leur
+// (l'Institut du monde arabe a aussi un musée à Tourcoing).
+export const ADRESSES_CONNUES = [
+  [/\b(?:ihp|institut henri[- ]poincar[ée])(?!\p{L})/iu, 'Paris', '75005', '11 rue Pierre et Marie Curie'],
+  [/\binstitut du monde arabe\b/i, 'Paris', '75005', '1 rue des Fossés Saint-Bernard'],
+  [/\b(?:cnam|conservatoire national des arts et m[ée]tiers)\b/i, 'Paris', '75003', '292 rue Saint-Martin'],
+  [/\bircam\b/i, 'Paris', '75004', '1 place Igor Stravinsky'],
+  [/\bmus[ée]e du quai branly\b/i, 'Paris', '75007', '37 quai Branly'],
+  [/\bm[ée]morial de la shoah\b/i, 'Paris', '75004', "17 rue Geoffroy l'Asnier"],
+  [/\bcoll[eè]ge de france\b/i, 'Paris', '75005', '11 place Marcelin Berthelot'],
+  [/\binstitut pasteur\b/i, 'Paris', '75015', '25 rue du Docteur Roux'],
+  [/\bcampus des grands moulins\b/i, 'Paris', '75013', '5 rue Thomas Mann'],
+  [/\b(?:inha|institut national d'histoire de l'art)\b/i, 'Paris', '75002', '2 rue Vivienne'],
+];
+async function banAdresse(q, cp) {
+  const r = await fetch('https://api-adresse.data.gouv.fr/search/?' + new URLSearchParams({ q, ...(cp ? { postcode: cp } : {}), limit: '1' }), { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) return undefined;
+  return ((await r.json()).features ?? [])[0] ?? null;
+}
+/** { lat, lon } de l'adresse du lieu, ou null (pas d'adresse, réponse peu sûre, ou loin du point de la commune) ; undefined
+ *  si la Base adresse ne répond pas. L'adresse vient du lieu (numéro et voie, avec le code postal ou la commune de la fiche),
+ *  sinon d'un lieu connu de la même commune. */
+/** @param {string} lieu @param {string} [ville] @param {{lat:number|string,lon:number|string}|null} [autour] */
+export async function pointAdresse(lieu, ville = '', autour = null) {
+  let a = adresseDe(lieu), cp = codePostal(lieu);
+  if (!a) {
+    const k = ADRESSES_CONNUES.find(([re, commune]) => re.test(String(lieu ?? '')) && nomCompatible(commune, ville));
+    if (k) { a = k[3]; cp = k[2]; }
+  }
+  if (!a || (!cp && !ville) || PAS_UNE_VILLE.test(String(ville ?? '').trim()) && !cp) return null;
+  const f = await banAdresse(cp ? a : `${a} ${ville}`, cp);
+  if (!f) return f;
+  if ((f.properties.score ?? 0) < 0.6 || !['housenumber', 'street'].includes(f.properties.type)) return null;
+  if (cp ? f.properties.postcode !== cp : !nomCompatible(f.properties.city, ville)) return null;
+  // Un code postal couvre souvent plusieurs communes (79100 : Thouars et Plaine-et-Vallées) : la commune de la réponse doit
+  // être celle de la fiche, ou être écrite dans le lieu.
+  const commune = String(f.properties.city ?? '');
+  const nommee = ` ${norm(lieu)} `.includes(` ${norm(commune)} `);
+  if (cp && ville && !nomCompatible(commune, ville) && !nommee) return null;
+  const p = { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+  if (autour && autour.lat != null && distanceKm(p, { lat: Number(autour.lat), lon: Number(autour.lon) }) > ECART_ADRESSE_KM) return null;
+  // commune : celle de l'adresse, quand le lieu la nomme et qu'elle n'est pas celle de la fiche (« 4 rue des Irlandais, 75005
+  // Paris » rangé à Villejuif par la source).
+  return { lat: Math.round(p.lat * 1e5) / 1e5, lon: Math.round(p.lon * 1e5) / 1e5, ...(nommee && cp && !nomCompatible(commune, ville) ? { commune } : {}) };
+}
+/** Comme pointAdresse, avec un code postal déjà connu (tests). */
+/** @type {(lieu: string, cp: string, autour?: {lat:number|string,lon:number|string}|null) => Promise<{lat:number,lon:number,commune?:string}|null|undefined>} */
+export const coordsAdresse = (lieu, cp, autour = null) => pointAdresse(codePostal(lieu) ? lieu : `${lieu}, ${cp}`, '', autour);
 
 async function ban(params) {
   const u = 'https://api-adresse.data.gouv.fr/search/?' + new URLSearchParams({ type: 'municipality', ...params });

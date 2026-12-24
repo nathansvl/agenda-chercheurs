@@ -17,6 +17,8 @@ export type Candidat = {
   id: string; titre: string; type: string; source: string; lien: string; date_debut: string; date_limite: string | null;
   ville: string; lieu: string; heure_debut: string; en_ligne: boolean; oeuvre?: string | null;
   texte?: number; resume?: number; ajoute_le?: string;
+  /** F9 (passe C3, 24/12/2026) : point du lieu, pour deux villes voisines (Nancy et Vandœuvre-lès-Nancy). */
+  lat?: number | null; lon?: number | null;
 };
 
 const appel = (e: Candidat) => e.type === 'appel' || e.type === 'financement';
@@ -44,6 +46,17 @@ function memesLieux(a: Candidat, b: Candidat) {
   return n >= Math.min(2, Math.min(x.size, y.size));
 }
 
+// F9 (passe C3, 24/12/2026, Z7) : le colloquium du Loria avec Emily M. Bender deux fois, à Nancy et à Vandœuvre-lès-Nancy
+// (même page, même heure) : deux communes voisines ne sont pas deux endroits. Points connus à 15 km au plus : même endroit.
+const VOISINES_KM = 15;
+function pointsVoisins(a: Candidat, b: Candidat) {
+  if (a.lat == null || b.lat == null || a.lon == null || b.lon == null) return false;
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h)) <= VOISINES_KM;
+}
+const minutes = (h: string) => { const m = /^(\d{1,2})[:h](\d{2})?/.exec(String(h ?? '').trim()); return m ? +m[1] * 60 + +(m[2] ?? 0) : null; };
+
 function recouvrement(a: string, b: string) {
   const x = new Set(motsTitre(a)), y = new Set(motsTitre(b));
   if (!x.size || !y.size) return 0;
@@ -66,7 +79,14 @@ export function memeEvenement(a: Candidat, b: Candidat): boolean {
     return proches || (memeAdresse && recouvrement(ta, tb) >= 0.5);
   }
   if (a.date_debut !== b.date_debut) return false;
-  if (!(a.en_ligne || b.en_ligne || villesCompatibles(a.ville, b.ville))) return false;
+  // F9 (Z1) : « Pour un statut juridique des déplacés environnementaux et climatiques » le 8 janvier à 14 h 30, une fois à
+  // Saint-Étienne avec l'adresse (CERCRID), une fois à Lyon sans adresse (ville par défaut de l'agenda de la MSH). Une fiche
+  // sans lieu écrit ne dit pas où : à la même heure exacte et sous le même titre (5 mots porteurs au moins), c'est le même
+  // événement que la fiche qui donne l'adresse.
+  const sansLieu = (x: Candidat) => !String(x.lieu ?? '').trim();
+  const memeHeure = minutes(a.heure_debut) != null && minutes(a.heure_debut) === minutes(b.heure_debut);
+  const villeIncertaine = sansLieu(a) !== sansLieu(b) && memeHeure && proches && Math.min(motsTitre(ta).length, motsTitre(tb).length) >= 5;
+  if (!(a.en_ligne || b.en_ligne || villesCompatibles(a.ville, b.ville) || pointsVoisins(a, b) || villeIncertaine)) return false;
   if (!heuresCompatibles(a.heure_debut, b.heure_debut)) return false;
   // Œuvres (062) : un même film peut passer le même jour dans deux salles de la même ville.
   if (a.oeuvre || b.oeuvre || a.source.startsWith('culture') || b.source.startsWith('culture')) {
@@ -79,7 +99,8 @@ export function memeEvenement(a: Candidat, b: Candidat): boolean {
 // Fiche gardée : celle qui en dit le plus (lieu, heure, texte de la source), puis la source la plus sûre, puis la plus ancienne.
 const RANG_SOURCE: Record<string, number> = { calenda: 3, sciencesconf: 3, hsozkult: 3, fabula: 3, 'univ-droit': 3, theses: 3, hnet: 2, 'ical-europe': 2, 'agendas-france': 2, 'labos-rnsr': 2, 'agenda-surveille': 2, localist: 2, researchseminars: 2, 'academie-medecine': 2, echosciences: 2, 'recherche-web': 1, 'recherche-themes': 1, 'listes-diffusion': 0 };
 export function valeur(e: Candidat): number {
-  return (e.lieu || e.ville || e.en_ligne ? 2 : 0) + (e.heure_debut ? 1 : 0) + ((e.texte ?? 0) > 0 ? 2 : 0) + Math.min(1, (e.resume ?? 0) / 1000)
+  // F9 (passe C3) : un lieu écrit (salle, adresse) passe devant une ville seule, qui peut n'être que celle de l'agenda.
+  return (e.lieu || e.ville || e.en_ligne ? 2 : 0) + (String(e.lieu ?? '').trim() ? 1 : 0) + (e.heure_debut ? 1 : 0) + ((e.texte ?? 0) > 0 ? 2 : 0) + Math.min(1, (e.resume ?? 0) / 1000)
     + 0.5 * (RANG_SOURCE[e.source] ?? (e.source.startsWith('culture') ? 2 : 1)) + (titreNu(e.titre) === e.titre.trim() ? 1 : 0)
     // Le titre le plus complet (« Penser le maritime | 5 : Les rites de mort… » plutôt que « Penser le maritime | 5 »).
     + 2 * Math.min(1, motsTitre(titreNu(e.titre)).length / 10);

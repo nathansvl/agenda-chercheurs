@@ -323,7 +323,7 @@ const inscription = fa.inscription === 'obligatoire' || !appel && /inscri/i.test
 // par l'organisateur » : jamais rien, pour qu'on sache qu'on a cherché.
 const statutInscription = fa.inscription ?? (inscription ? 'obligatoire' : '');
 const lienInscription = fa.inscription_lien && fa.inscription_lien !== fa.visio_lien ? (fa.inscription_lien.startsWith('mailto:') ? fa.inscription_lien : lienHttp(fa.inscription_lien)) : '';
-const aDistance = e.en_ligne || e.visio === true || !!fa.visio_lien;
+const aDistance = e.en_ligne || e.visio === true || !!fa.visio_lien || !!fa.visio_demande;
 const lienSalle = fa.visio_lien ? lienHttp(fa.visio_lien) : '';
 const salleSurInscription = !!lienSalle && /\/(?:meeting|webinar)\/register|register|inscri/i.test(lienSalle);
 const pratique = {
@@ -341,6 +341,17 @@ const journeeLieu = fa.journee_lieu === 'en_ligne' ? t('agenda.en_ligne') : fa.j
 // Le lieu d'un appel tiré de la source est déjà dit dans le volet du lieu : la ligne n'est utile que s'il manque.
 const lieuAppelConnu = !!(e.lieu || e.ville || e.en_ligne);
 const urgent = inscription && joursAvant >= 0 && joursAvant < 7;
+// F9 (passe C3, 24/12/2026) : un même événement venu de deux sources est montré une fois ; la page de l'autre source reste
+// dans la fiche (« Aussi annoncé sur »), qu'elle ait été fusionnée à la collecte (faits.autres_liens) ou à l'affichage.
+// F3 (passe C3) : la date de clôture des inscriptions, dans le même élément que le statut (la ligne est en flex : un texte
+// à part en faisait une seconde colonne à 390 px, mesuré le 24/12/2026).
+const avantInscription = statutInscription && statutInscription !== 'libre' && fa.inscription_avant && fa.inscription_avant >= ajd
+  ? t('pratique.inscription_avant', { date: dateLongue(langue, fa.inscription_avant) }) : '';
+const hoteDe = (u: string) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
+const autresLiens = [...new Map([...(fa.autres_liens ?? []), ...((e as any).autresLiens ?? [])]
+  .map(x => ({ lien: lienHttp(x.lien), hote: hoteDe(x.lien) }))
+  .filter(x => x.lien && x.hote && x.lien !== lien)
+  .map(x => [x.lien, x] as const)).values()].slice(0, 3);
 // D2 + D4 (02/12/2026, choix de Nathan) : un vrai bouton « Détails » / « Replier » en haut à droite, sur la ligne du type ;
 // le titre et toute la fiche (hors boutons et liens) se touchent aussi (public/interactions.js).
 const volets = [vid('pourquoi'), vid('lieu'), vid('acces'), vid('qui'), vid('resume'), vid('liens')].join(' ');
@@ -495,12 +506,14 @@ const attrsLi = {
       {pratique.journee && <li class="pratique"><Fragment set:html={picto('calendrier')} />{journeeDate ? t('pratique.journee', { date: journeeDate }) : <span class="non-dit">{t('pratique.journee_inconnue')}</span>}</li>}
       {pratique.journee && !lieuAppelConnu && <li class="pratique"><Fragment set:html={picto('trajet')} />{journeeLieu ? t('pratique.journee_lieu', { lieu: journeeLieu }) : <span class="non-dit">{t('pratique.journee_lieu_inconnu')}</span>}</li>}
       {pratique.horaire && <li class="pratique"><Fragment set:html={picto('heure')} /><span class="non-dit">{t('pratique.horaire_inconnu')}</span></li>}
-      {pratique.inscription && <li class="pratique"><Fragment set:html={picto('billet')} />{statutInscription ? <span>{t('pratique.inscription_' + statutInscription)}{lienInscription && <>{' '}<a href={lienInscription} target="_blank" rel="noopener">{t(lienInscription.startsWith('mailto:') ? 'pratique.inscription_mail' : 'pratique.inscription_lien')}<Fragment set:html={picto('externe', 'externe')} /></a></>}</span>
+      {pratique.inscription && <li class="pratique"><Fragment set:html={picto('billet')} />{statutInscription ? <span>{t('pratique.inscription_' + statutInscription)}{avantInscription && <>{', '}{avantInscription}</>}{lienInscription && <>{' '}<a href={lienInscription} target="_blank" rel="noopener">{t(lienInscription.startsWith('mailto:') ? 'pratique.inscription_mail' : 'pratique.inscription_lien')}<Fragment set:html={picto('externe', 'externe')} /></a></>}</span>
         : lienInscription ? <a href={lienInscription} target="_blank" rel="noopener">{t('pratique.inscription_lien')}<Fragment set:html={picto('externe', 'externe')} /></a>
         : <span class="non-dit">{t('pratique.inscription_inconnue')}</span>}</li>}
       <li class:list={['pratique', { 'acces-long': prix.length > 40 }]}><Fragment set:html={picto('prix')} />{prix || <span class="non-dit">{t('pratique.prix_inconnu')}</span>}</li>
       {visio && <li><Fragment set:html={picto('visio')} />{visio}</li>}
-      {pratique.visio && <li class="pratique"><Fragment set:html={picto('visio')} />{lienSalle ? <a href={lienSalle} target="_blank" rel="noopener">{t(salleSurInscription ? 'pratique.visio_inscription' : 'pratique.visio_lien')}<Fragment set:html={picto('externe', 'externe')} /></a> : <span class="non-dit">{t('pratique.visio_inconnu')}</span>}</li>}
+      {pratique.visio && <li class="pratique"><Fragment set:html={picto('visio')} />{lienSalle ? <a href={lienSalle} target="_blank" rel="noopener">{t(salleSurInscription ? 'pratique.visio_inscription' : 'pratique.visio_lien')}<Fragment set:html={picto('externe', 'externe')} /></a>
+        : fa.visio_demande ? <span>{t(fa.visio_demande === 'demande' ? 'pratique.visio_demande' : 'pratique.visio_inscrits')}{fa.visio_contact && <>{' '}<a href={fa.visio_contact}>{t('pratique.visio_ecrire')}</a></>}</span>
+        : <span class="non-dit">{t('pratique.visio_inconnu')}</span>}</li>}
       {jauge && <li>{jauge}</li>}
       {formation && <li class="acces-formation"><Fragment set:html={picto('formation')} />{formation}</li>}
     </ul>
@@ -564,6 +577,7 @@ const attrsLi = {
     <p class="liens-evt">
       {lien && <a class="bouton-page" href={lien} target="_blank" rel="noopener" aria-describedby={idTitre}>{texteLien}<Fragment set:html={picto('externe', 'externe')} /></a>}
       {annonce?.url && <a class="bouton-inscription" href={annonce.url} target="_blank" rel="noopener">{t(annonce.compte ? 'annonce.creer_compte' : 'annonce.inscrire', { nom: annonce.nom })}<Fragment set:html={picto('externe', 'externe')} /></a>}
+      {autresLiens.length > 0 && <span class="aussi-annonce">{t('pratique.aussi_annonce')}{' '}{autresLiens.map((x, i) => <>{i > 0 && ', '}<a href={x.lien} target="_blank" rel="noopener">{x.hote}<Fragment set:html={picto('externe', 'externe')} /></a></>)}</span>}
       <button type="button" class="lien-bouton partager-evt" data-partager data-titre={e.titre} data-quand={[dateLongue(langue, quand), heure].filter(Boolean).join(', ')}
         data-lieu={lieu} data-lien={lienPartage} data-copie={t('fiche.partage_copie')}><Fragment set:html={picto('partager')} />{t('fiche.partager')}</button>
     </p>

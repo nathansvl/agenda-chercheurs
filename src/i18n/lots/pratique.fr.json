@@ -14,5 +14,10 @@
   "pratique.du_au": "du {debut} au {fin}",
   "pratique.journee_inconnue": "Date de l'événement non indiquée par l'organisateur",
   "pratique.journee_lieu": "Lieu de l'événement : {lieu}",
-  "pratique.journee_lieu_inconnu": "Lieu de l'événement non indiqué par l'organisateur"
+  "pratique.journee_lieu_inconnu": "Lieu de l'événement non indiqué par l'organisateur",
+  "pratique.inscription_avant": "jusqu'au {date}",
+  "pratique.visio_demande": "Lien de la visio sur demande",
+  "pratique.visio_inscrits": "Lien de la visio envoyé aux inscrits",
+  "pratique.visio_ecrire": "Le demander par mail",
+  "pratique.aussi_annonce": "Aussi annoncé sur"
 }

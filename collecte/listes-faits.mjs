@@ -7,12 +7,15 @@
 import pg from 'pg';
 import { reglages } from './listes/boite.mjs';
 import { lireCourriel } from './listes/mime.mjs';
-import { nettoyer, decouper, norm } from './listes/extraire.mjs';
+import { nettoyer, decouper, norm, villeDuBloc } from './listes/extraire.mjs';
+import { coordsFrance } from './geocoder-fr.mjs';
 import { lireFaits } from '../src/lib/faits-pratiques.ts';
 
 const essai = process.argv.includes('--essai');
+// F4 (passe C3, 24/12/2026) : --lieux relit aussi la ville des fiches sans lieu écrit (ville tirée du bloc par villeDuBloc).
+const lieux = process.argv.includes('--lieux');
 const max = Number(process.argv.includes('--max') ? process.argv[process.argv.indexOf('--max') + 1] : 3000);
-const CLES_PAGE = ['prix', 'gratuit', 'inscription', 'inscription_lien', 'visio_lien', 'journee_debut', 'journee_fin'];
+const CLES_PAGE = ['prix', 'gratuit', 'inscription', 'inscription_lien', 'visio_lien', 'journee_debut', 'journee_fin', 'inscription_avant', 'visio_demande', 'visio_contact'];
 
 const c = new pg.Client({ connectionString: process.env.ROLE_COLLECTE_MDP
   ? `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`
@@ -40,7 +43,11 @@ do {
 console.log(`${ids.length} messages traités dans la boîte.`);
 
 // Titre de chaque fiche, normalisé ; un titre trop court (« Séminaire ») ne suffit pas à reconnaître un bloc.
-const restantes = new Map(fiches.filter(f => norm(f.titre).length >= 12).map(f => [f.id, { f, n: norm(f.titre) }]));
+// F3 (passe C3, 24/12/2026) : « JE Catégorisations du mal-logement » n'était pas retrouvé (le message écrit « journée
+// d’étude consacrée aux catégorisations du mal-logement ») : une fiche se reconnaît aussi à son lien, quand il est propre à
+// l'événement (une adresse avec un chemin d'au moins 12 caractères, jamais une page d'accueil).
+const lienPropre = (u) => { const x = String(u ?? '').replace(/^https?:\/\/(www\.)?/i, '').replace(/[#].*$/, ''); const i = x.indexOf('/'); return i > 0 && x.length - i >= 12 ? x.toLowerCase() : ''; };
+const restantes = new Map(fiches.filter(f => norm(f.titre).length >= 12 || lienPropre(f.lien)).map(f => [f.id, { f, n: norm(f.titre).length >= 12 ? norm(f.titre) : '', l: lienPropre(f.lien) }]));
 const trouve = new Map();   // id -> texte du bloc
 let lus = 0;
 for (const id of ids) {
@@ -50,13 +57,14 @@ for (const id of ids) {
   lus++;
   const texte = nettoyer(m.texte ?? '');
   const nt = norm(texte);
-  const candidates = [...restantes.values()].filter(x => nt.includes(x.n));
+  const brut = (m.texte ?? '').toLowerCase();
+  const candidates = [...restantes.values()].filter(x => (x.n && nt.includes(x.n)) || (x.l && brut.includes(x.l)));
   if (!candidates.length) continue;
   const blocs = decouper(texte, m.date ?? new Date());
   for (const x of candidates) {
     // Le plus court des blocs qui portent le titre ; le message entier seulement s'il n'annonce qu'un événement (une lettre
     // qui en annonce dix prêterait à une fiche le prix ou l'inscription d'une autre).
-    const b = blocs.filter(b => norm(b).includes(x.n)).sort((a, b) => a.length - b.length)[0] ?? (blocs.length <= 1 ? texte : null);
+    const b = blocs.filter(b => (x.n && norm(b).includes(x.n)) || (x.l && b.toLowerCase().includes(x.l))).sort((a, b) => a.length - b.length)[0] ?? (blocs.length <= 1 ? texte : null);
     if (!b) continue;
     trouve.set(x.f.id, b.slice(0, 8000)); restantes.delete(x.f.id);
   }
@@ -77,4 +85,36 @@ if (!essai) for (let i = 0; i < lot.length; i += 500) {
     from (select unnest($1::text[]) id, unnest($2::jsonb[]) f) v where e.id = v.id`, [b.map(x => x[0]), b.map(x => x[1]), CLES_PAGE]);
 }
 console.log(`${lot.length} fiches${essai ? ' (essai, rien écrit)' : ' écrites'} : ${Object.entries(compte).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucun fait'}.`);
+/** La ville suit un nom d'université qui continue par un mot à majuscule (« Université Versailles Saint-Quentin »). */
+function universiteComposee(texte, ville) {
+  const esc = String(ville).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:[Uu]niversit\\S*|[Uu]niv\\.?|UNIVERSIT\\S*)\\s+(?:(?:de|of|d'|di|del)\\s+)?${esc}[\\s-]+\\p{Lu}`, 'u').test(String(texte));
+}
+if (lieux) {
+  // Une fiche sans lieu écrit dont la ville ne se lit plus dans son bloc (ville prise dans un nom d'université) : la ville que
+  // le bloc donne désormais, sinon aucune (lieu à préciser plutôt qu'un lieu faux).
+  let n = 0;
+  for (const [id, t] of trouve) {
+    const e = fiches.find(f => f.id === id);
+    if (e.lieu || !e.ville || e.en_ligne) continue;
+    // Seulement quand chaque mention de la ville dans le message suit un nom d'université (« université Versailles Saint
+    // Quentin », JE mal-logement) : relire toutes les villes effaçait des villes justes (essai du 24/12 : Lublin, Tours,
+    // Vancouver… passaient à « à préciser », 40 sur 48).
+    const nv = norm(e.ville), nt = ` ${norm(t)} `;
+    const toutes = nt.split(` ${nv} `).length - 1;
+    const univ = (nt.match(new RegExp(` (?:universite|university|univ|universitat|universidad|universita)(?: (?:de|of|d|di|del))? ${nv} `, 'g')) ?? []).length;
+    if (!toutes || univ < toutes) continue;
+    // Et le nom de l'université continue par un autre lieu (« université Versailles Saint-Quentin-en-Yvelines », à Guyancourt ;
+    // « Université Paris Nanterre ») : « Université de Liège » est bien à Liège.
+    // (Sans le drapeau i : avec lui, \p{Lu} prend aussi les minuscules.)
+    if (!universiteComposee(t, e.ville)) continue;
+    const v = villeDuBloc(t);
+    if (norm(v) === nv) continue;
+    const p = v ? await coordsFrance(v, '', '').catch(() => null) : null;
+    console.log(`  ville ${id} : ${e.ville} -> ${v || '(à préciser)'} | ${e.titre.slice(0, 60)}`);
+    n++;
+    if (!essai) await c.query('update app.evenements set ville = $2, lat = $3, lon = $4 where id = $1', [id, p ? v : '', p?.lat ?? null, p?.lon ?? null]);
+  }
+  console.log(`${n} villes de fiches des listes${essai ? ' à corriger (essai)' : ' corrigées'}.`);
+}
 await c.end();

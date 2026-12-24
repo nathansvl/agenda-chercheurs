@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 // Passe 3 (01/12/2026, P3-17) : géocodage avec code postal et métropole d'abord, entités HTML décodées, langue lue dans le
 // titre et le résumé, doublons entre sources reconnus par date, lieu et titre proche.
-import { coordsFrance, codePostal, OUTRE_MER, nomCompatible, webinaireSansLieu } from './geocoder-fr.mjs';
+import { coordsFrance, codePostal, pointAdresse, OUTRE_MER, nomCompatible, webinaireSansLieu } from './geocoder-fr.mjs';
 import { appelDuCongres } from './appel-du-congres.mjs';
 import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles, nettoyerTitreBrut, fermerParentheses } from '../src/lib/nettoyage.ts';
 import { mentionFormationContinue } from './formation-continue.mjs';
@@ -48,6 +48,7 @@ function devinerType(e) {
 }
 
 const cache = new Map();
+const cacheAdresse = new Map();
 // Coordonnées de la ville : Base adresse nationale en France ; ailleurs, Nominatim (OpenStreetMap), une requête par seconde au plus.
 let dernierNominatim = 0;
 async function coords(ville, lieu, pays = 'FR', contexte = '') {
@@ -100,7 +101,7 @@ const avecOeuvre = (await c.query(`select 1 from information_schema.columns wher
 // collecteur passe le texte lu dans texte_faits, et les faits pratiques en sont tirés ici, par règles (src/lib/faits-pratiques.ts).
 const avecFaits = (await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements'
     and column_name = 'faits'`)).rowCount > 0;
-const CLES_PAGE = ['prix', 'gratuit', 'inscription', 'inscription_lien', 'visio_lien', 'journee_debut', 'journee_fin'];
+const CLES_PAGE = ['prix', 'gratuit', 'inscription', 'inscription_lien', 'visio_lien', 'journee_debut', 'journee_fin', 'inscription_avant', 'visio_demande', 'visio_contact'];
 const hote = (u) => { try { return new URL(String(u)).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // Une œuvre (film, exposition, spectacle, ciné-débat) qui double un événement ordinaire d'une autre source : si les deux
 // viennent du même site, la fiche de la source culture (séances, œuvre) remplace l'ancienne, masquée ; sinon l'ancienne est
@@ -214,7 +215,15 @@ for (const e of liste) {
     }
     const masque = ancien && ((brut.masques ?? []).includes(e.id) || (brut.ecartes ?? []).includes(e.id));
     const enLigne = !!e.en_ligne || /en ligne/i.test(e.ville ?? '') || webinaireSansLieu(e.titre, e.lieu);
-    const [lat, lon, villeBan] = e.lat != null ? [e.lat, e.lon] : enLigne ? [null, null] : await coords(e.ville, e.lieu, (e.pays || 'FR').toUpperCase(), `${e.titre} ${e.resume ?? ''}`);
+    let [lat, lon, villeBan] = e.lat != null ? [e.lat, e.lon] : enLigne ? [null, null] : await coords(e.ville, e.lieu, (e.pays || 'FR').toUpperCase(), `${e.titre} ${e.resume ?? ''}`);
+    // F4 (passe C3, 24/12/2026) : le point de l'adresse quand le lieu l'écrit (numéro, voie, code postal), plutôt que le centre
+    // de la commune (tous les lieux de Paris au même point). Seulement pour un point calculé ici, jamais celui de la source.
+    if (e.lat == null && lat != null && (!e.pays || e.pays === 'FR') && e.lieu) {
+      const k = `${e.ville ?? ''}|${e.lieu}`;
+      if (!cacheAdresse.has(k)) cacheAdresse.set(k, await pointAdresse(e.lieu, villeBan ?? e.ville ?? '', { lat, lon }).catch(() => null));
+      const a = cacheAdresse.get(k);
+      if (a) { [lat, lon] = [a.lat, a.lon]; if (a.commune) { e.ville = a.commune; villeBan = a.commune; } }
+    }
     // Une ville qui n'en est pas une (« France ») ou que le code postal du lieu contredit prend le nom de la commune trouvée.
     // E7 (15/12/2026) : le motif du code postal portait des caractères de contrôle (0x08) à la place de \b et ne trouvait
     // jamais rien. Et une « ville » qui n'est pas la commune du point (« Sorbonne », « Salle 105 », Caen pour un lieu au

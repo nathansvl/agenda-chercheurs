@@ -14,5 +14,10 @@
   "pratique.du_au": "{debut} to {fin}",
   "pratique.journee_inconnue": "Event date not given by the organisers",
   "pratique.journee_lieu": "Event venue: {lieu}",
-  "pratique.journee_lieu_inconnu": "Event venue not given by the organisers"
+  "pratique.journee_lieu_inconnu": "Event venue not given by the organisers",
+  "pratique.inscription_avant": "until {date}",
+  "pratique.visio_demande": "Video link on request",
+  "pratique.visio_inscrits": "Video link sent to registered participants",
+  "pratique.visio_ecrire": "Ask by email",
+  "pratique.aussi_annonce": "Also announced on"
 }

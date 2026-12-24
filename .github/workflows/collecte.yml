@@ -183,6 +183,17 @@ jobs:
       # E6 et E13 (passe C2, 21/12/2026) : faits pratiques relevés par règles dans le texte déjà collecté (horaire,
       # inscription, prix, lien de visio, date et lieu de la journée d'un appel), puis doublons d'un même événement masqués
       # au profit de la fiche la plus complète. Gratuit, sans IA, sans requête vers les sites.
+      # F3 (passe C3, 24/12/2026) : les fiches sans texte (univ-droit, labos, agendas, H-Soz-Kult, fiches sans description)
+      # et la page d'accueil des colloques sciencesconf sont relues poliment (robots.txt, 2 s par site), pour les faits
+      # seulement : le texte des pages n'est jamais écrit en base et le fichier de travail est effacé.
+      - name: Relecture polie des pages sans texte (gratuit, sans IA)
+        if: always()
+        continue-on-error: true
+        run: |
+          npx tsx collecte/faits-pages.ts liste pages-a-relire.json
+          python collecte/relire-pages.py pages-a-relire.json pages-relues.jsonl --minutes 15 --fils 4
+          npx tsx collecte/faits-pages.ts ecrire pages-relues.jsonl
+          rm -f pages-relues.jsonl pages-a-relire.json
       - name: Faits pratiques des fiches (gratuit, sans IA)
         if: always()
         continue-on-error: true

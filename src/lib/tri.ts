@@ -36,8 +36,13 @@ export type Evenement = {
   /** 21/12/2026 (E6, migration 065) : faits relevés par règles dans la page source (src/lib/faits-pratiques.ts) ; l'heure et
    *  le prix sont déjà fusionnés dans heure_debut, heure_fin, prix et gratuit. Absent : rien de plus. */
   faits?: FaitsFiche | null;
+  /** F9 (passe C3, 24/12/2026) : pages des fiches d'un même événement regroupées à l'affichage (finaliser). */
+  autresLiens?: { lien: string; source: string }[];
 };
-export type FaitsFiche = { inscription?: 'obligatoire' | 'conseillee' | 'libre'; inscription_lien?: string; visio_lien?: string; journee_debut?: string; journee_fin?: string; journee_lieu?: string };
+export type FaitsFiche = { inscription?: 'obligatoire' | 'conseillee' | 'libre'; inscription_lien?: string; visio_lien?: string; journee_debut?: string; journee_fin?: string; journee_lieu?: string;
+  /** F3 et F9 (passe C3, 24/12/2026) : clôture des inscriptions, visio sur demande ou envoyée aux inscrits, et pages des autres
+   *  sources d'un même événement (fiches fusionnées par collecte/doublons.ts). */
+  inscription_avant?: string; visio_demande?: 'demande' | 'inscription'; visio_contact?: string; autres_liens?: { lien: string; source: string }[] };
 /** Œuvre culturelle (062) : rangée dans « À voir aussi », jamais dans les bandes des sujets. */
 export const estOeuvre = (e: { oeuvre?: string | null }) => !!e.oeuvre;
 /** Ciné-débat avec un intervenant nommé : passe devant dans « À voir aussi ». */
@@ -2250,7 +2255,8 @@ export function classerAncien(d: Donnees, p: Profil, sujets0: Sujet[], opts: Opt
 }
 
 /** Fin commune des deux tris (ancien et A2) : relais du trajet exceptionnel, doublons, « loin mais au cœur », ponts. */
-function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: Options): Trie[] {
+/** Exporté pour les tests (tests/c3-cycles.test.ts) ; usage interne au tri. */
+export function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: Options): Trie[] {
   // Passe 2 (P2, sociologue du travail à Rennes) : rien sur place dans son trajet, seulement des visios lointaines, et le
   // meilleur événement de la liste (« Un (im)possible salariat ? », Strasbourg, sujet en entier dans le titre) rangé au-delà.
   // Quand le trajet habituel contient moins de 3 événements sur place, ceux du trajet exceptionnel qui ont un sujet en
@@ -2270,7 +2276,7 @@ function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: O
   // Illusions scientifiques » (même jour, même heure, même ville, deux sources) s'affichaient deux fois et faisaient un faux
   // « déplacement qui vaut le coup ». Même jour, même heure de début et même endroit : les mots du titre le plus court tous
   // dans le plus long (4 mots porteurs au moins) suffisent.
-  const parCreneau = new Map<string, Set<string>[]>();
+  const parCreneau = new Map<string, { mots: Set<string>; r: Trie }[]>();
   // P4-11 (passe 4, 02/12/2026) : doublons et séances d'un même cycle. L'appel « Tote Tiere und (gestörte) Ordnung » deux
   // fois (l'un suivi de « (online, 12 Mar 27) »), le webinaire du GRRIS deux fois (en ligne et à Saint-Étienne), quatre
   // séances du séminaire d'histoire du travail (« séance de février », « de mars »…) dans les 20 premiers. Un titre se
@@ -2282,7 +2288,17 @@ function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: O
     .replace(/^\s*(premi[èe]re|deuxi[èe]me|troisi[èe]me|quatri[èe]me|cinqui[èe]me|sixi[èe]me|septi[èe]me|huiti[èe]me|neuvi[èe]me|dixi[èe]me|derni[èe]re|\d+(e|er|re|[èe]me)?)\s+s[ée]ance\s+/i, '')
     .replace(/\s*[|│]\s*\d+\s*$/, '').replace(/\(\s*\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}\s*\)/g, ''));
   const seance = (t: string) => /[,:–-]\s*(s[ée]ance|session|sitzung|sesi[óo]n)\b/i.test(t);
-  const vusBase = new Set<string>();
+  // F9 (passe C3, 24/12/2026) : une fiche regroupée sous une autre le même jour (même événement, ou cycle et sa séance) lui
+  // laisse son identifiant (fusionnes : un choix d'Opus qui la visait passe à la fiche montrée, au lieu de la faire revenir
+  // en double, Z2-10 « Penser le maritime » et sa séance 5) et, pour un même événement, la page de sa source (autresLiens).
+  const vusBase = new Map<string, Trie>();
+  const fusionner = (perdu: Trie, garde: Trie | undefined, memeEvt: boolean) => {
+    if (!garde || garde === perdu) return;
+    const g = garde as Trie & { fusionnes?: string[] };
+    g.fusionnes = [...new Set([...(g.fusionnes ?? []), perdu.id, ...((perdu as Trie & { fusionnes?: string[] }).fusionnes ?? [])])];
+    if (memeEvt && perdu.lien && perdu.lien !== garde.lien && !(garde.autresLiens ?? []).some(x => x.lien === perdu.lien))
+      garde.autresLiens = [...(garde.autresLiens ?? []), { lien: perdu.lien, source: perdu.source }, ...(perdu.autresLiens ?? [])];
+  };
   const parDate = [...resultat].sort((a, b) => a.prochaine.localeCompare(b.prochaine));
   const gardes = new Set(parDate.filter(r => {
     const b = titreBase(r.titre);
@@ -2302,14 +2318,35 @@ function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: O
     // (« Histoire sociale, culturelle et politique de l'économie » quatre fois dans les 8 premiers, Y4).
     const memeTitre = porteursDe(b).length >= 3;
     const cles = [...jour, ...(seance(r.titre) || memeTitre ? [`c|${b}|${ouEst(r)}`] : []), ...(cyc ? [`y|${cyc}|${ouEst(r)}`] : [])];
-    if (cles.some(k => vusBase.has(k))) return false;
-    if (estEcheance(r)) vusBase.add(jour[0]);
-    else if (r.en_ligne) vusBase.add(`jo|${b}|${r.date_debut}`);
-    else { vusBase.add(jour[0]); vusBase.add(`jp|${b}|${r.date_debut}`); }
-    vusBase.add(`c|${b}|${ouEst(r)}`);
-    if (cyc) vusBase.add(`y|${cyc}|${ouEst(r)}`);
+    const deja = cles.find(k => vusBase.has(k));
+    if (deja) { const g = vusBase.get(deja)!; fusionner(r, g, g.prochaine === r.prochaine && !deja.startsWith('y|') && !deja.startsWith('c|')); return false; }
+    const note = (k: string) => { if (!vusBase.has(k)) vusBase.set(k, r); };
+    if (estEcheance(r)) note(jour[0]);
+    else if (r.en_ligne) note(`jo|${b}|${r.date_debut}`);
+    else { note(jour[0]); note(`jp|${b}|${r.date_debut}`); }
+    note(`c|${b}|${ouEst(r)}`);
+    if (cyc) note(`y|${cyc}|${ouEst(r)}`);
     return true;
   }).map(r => r.id));
+  // F9 (Z2-10, passe C3 du 24/12/2026) : « Workshops in Maritime History for Early Career Scholars » du 12/01 au 13/04, sans
+  // heure (le cycle), et « Workshops in Maritime History for Early Career Scholars : TESTING THE WATERS… » le 09/02 (une
+  // séance) : le cycle comptait en plus de ses séances. Une fiche dont le titre entier (4 mots porteurs au moins) est le début
+  // d'autres titres suivi de « : », étalée sur plusieurs jours ou sans heure, et qui contient l'une de ces séances (sans lieu
+  // ou au même endroit), est retirée sous sa prochaine séance. Les séances restent chacune visibles ; une fiche du même titre
+  // seul avec une heure et un seul jour (« Démocratie et capitalisme aux États-Unis » le 31/03 à 14 h 30) est une séance.
+  const seancesDe = new Map<string, Trie[]>();
+  for (const r of parDate) if (gardes.has(r.id) && / : |: /.test(r.titre)) {
+    const k = normaliser(r.titre.split(/\s?:\s/)[0]);
+    if (porteursDe(k).length >= 4) { const l = seancesDe.get(k) ?? []; l.push(r); seancesDe.set(k, l); }
+  }
+  for (const r of parDate) {
+    const l = seancesDe.get(normaliser(r.titre));
+    if (!l || !gardes.has(r.id) || estEcheance(r)) continue;
+    const fin = r.date_fin && r.date_fin > r.date_debut ? r.date_fin : r.date_debut;
+    if (fin === r.date_debut && r.heure_debut) continue;
+    const s = l.find(x => x !== r && x.prochaine >= r.prochaine && x.date_debut <= fin && (!r.ville || x.en_ligne || ouEst(x) === ouEst(r)));
+    if (s) { gardes.delete(r.id); fusionner(r, s, false); }
+  }
   // D15 (tests C1) : « Penser le maritime » (sans horaire) et « Penser le maritime | 4 : Santé en mer » le même jour au même
   // endroit : les mots porteurs du titre le plus court (2 au moins) tous dans le plus long, l'un des deux sans horaire. On
   // garde celui qui a l'horaire, sinon le titre le plus long.
@@ -2321,19 +2358,23 @@ function finaliser(resultat: Trie[], candidatsRelais: Trie[], p: Profil, opts: O
     const ma = new Set(porteursDe(na)), mc = new Set(porteursDe(nc));
     const debut = na.split(' ').length >= 2 && nc.startsWith(na + ' ');
     if (!debut && (ma.size < 2 || ma.size > mc.size || ![...ma].every(m => mc.has(m)))) continue;
-      gardes.delete(!a.heure_debut ? a.id : c.id);
+      const [perdu, garde] = !a.heure_debut ? [a, c] : [c, a];
+      gardes.delete(perdu.id); fusionner(perdu, garde, false);
   }
+  const vusTrie = new Map<string, Trie>();
   const sansDoublon = resultat.filter(r => {
     if (!gardes.has(r.id)) return false;
     const k = r.date_debut + '|' + normaliser(r.titre) + '|' + ouEst(r);
-    if (vus.has(k)) return false; vus.add(k);
+    if (vus.has(k)) { fusionner(r, vusTrie.get(k), true); return false; }
+    vus.add(k); vusTrie.set(k, r);
     if (r.heure_debut) {
       const c = r.date_debut + '|' + r.heure_debut + '|' + ouEst(r);
       const mots = new Set(porteursDe(normaliser(r.titre)));
       const deja = parCreneau.get(c) ?? [];
       const inclus = (a: Set<string>, b: Set<string>) => a.size >= 4 && [...a].every(m => b.has(m));
-      if (deja.some(x => inclus(x, mots) || inclus(mots, x))) return false;
-      deja.push(mots); parCreneau.set(c, deja);
+      const x = deja.find(x => inclus(x.mots, mots) || inclus(mots, x.mots));
+      if (x) { fusionner(r, x.r, true); return false; }
+      deja.push({ mots, r }); parCreneau.set(c, deja);
     }
     return true;
   });
