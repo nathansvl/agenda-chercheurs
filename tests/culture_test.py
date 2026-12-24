@@ -140,6 +140,37 @@ class SourcesAccord(unittest.TestCase):
         self.assertTrue({'C03', 'C20', 'C23'} <= codes)
 
 
+class LeRoyal(unittest.TestCase):
+    """C38 Cinéma Le Royal (Toulon), branché le 24/12/2026 après l'accord du 15/12/2026 (DA31) : événements seulement,
+    faits et lien, la fiche ne sert qu'au tri (texte_source)."""
+
+    def test_c38_evenements(self):
+        from culture import c38_royal as m
+        base = 'https://www.cineroyaltoulon.com'
+        plan = (f'<urlset><url><loc>{base}/evenements/91232-vesna/</loc></url><url><loc>{base}/films/1-x/</loc></url>'
+                f'<url><loc>{base}/evenements/9-passe/</loc></url></urlset>')
+        liste = '<a href="/evenements/91232-vesna/">En savoir plus</a><a href="/evenements/7-annule/">x</a>'
+        ld = ('<script type="application/ld+json">{{"@context":"https://schema.org","@type":"Event","name":"{n}",'
+              '"description":"En présence du réalisateur","startDate":"{d}","eventStatus":"https://schema.org/{s}",'
+              '"keywords":"Avant-première","url":"{u}"}}</script><main><h1>{n}</h1><p>Un prêtre résiste.</p></main>')
+        w = FauxWeb({base + '/sitemap-0.xml': plan, base + '/evenements/': liste,
+                     base + '/evenements/91232-vesna/': ld.format(n='Vesna', d=f'{AN}-01-13T19:00:00+01:00', s='EventScheduled', u='v'),
+                     base + '/evenements/9-passe/': ld.format(n='Vieux', d='2020-01-13T19:00:00+01:00', s='EventScheduled', u='p'),
+                     base + '/evenements/7-annule/': ld.format(n='Annulé', d=f'{AN}-02-13T19:00:00+01:00', s='EventCancelled', u='a')})
+        out = m.collecter(w, lambda *a: None)
+        self.assertEqual([e['titre'] for e in out], ['Avant-première : Vesna'])
+        e = out[0]
+        self.assertEqual((e['date'], e['heure'], e['ville'], e['type']), (f'{AN}-01-13', '19:00', 'Toulon', 'projection'))
+        self.assertEqual(e['lien'], base + '/evenements/91232-vesna/')
+        self.assertEqual(e['resume'], '')                      # rien d'affiché
+        self.assertIn('Un prêtre résiste', e['texte_source'])  # pour le tri seulement
+        import var_collecte as vc
+        v = culture.vers_var(e, vc)
+        self.assertEqual((v['resume'], v.get('phrase', '')), ('', ''))
+        self.assertEqual(v['producteur'], 'Cinéma Le Royal')
+        self.assertIn('C38', {code for code, _, _ in culture.SOURCES})
+
+
 class LieuJsonLd(unittest.TestCase):
     def test_nom_en_liste(self):
         import agendas_france as af

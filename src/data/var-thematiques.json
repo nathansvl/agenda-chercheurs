@@ -2423,7 +2423,10 @@
         "semi-marathon",
         "marathon",
         "corrida",
-        "foulées"
+        "foulée*",
+        "course sur route",
+        "courses sur route",
+        "ekiden"
        ]
       },
       {

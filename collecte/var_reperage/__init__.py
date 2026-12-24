@@ -19,6 +19,9 @@ Ajoutées le 15/12/2026 (robots.txt et conditions relus ce jour-là ; faits et l
   S29 oagc.py       Observatoire du Gros Cerveau (Ollioules) : conférences publiques d'astrophysiciens
   S36 roseline.py   Château Sainte-Roseline (Les Arcs) : ateliers et expositions du domaine
       running.py    courses à pied et trails du Var (running.life, JSON-LD SportsEvent)
+Ajoutées le 24/12/2026, après accord écrit (faits et lien seulement, aucun texte affiché ni confié à un modèle) :
+  DA24 pradet.py  Ville du Pradet, API WordPress des événements (accord du 15/12/2026)
+  DA20 retrace.py Retrace (Surfrider, ex-Initiatives Océanes), collectes de déchets ouvertes au public (accord du 15/12/2026)
 Les deux Semaines de l'État (S02, S03) sont des sources pro : collecte/var_pro/openagenda.py (SP12, SP13).
 Non branchées : raison de chacune dans grand-public/SOURCES.md (« Repérage par goûts : revue du 15/12/2026 »).
 
@@ -28,7 +31,7 @@ src/lib/var-themes.ts) la range : randonnée, astronomie, visite guidée, vin, s
 """
 import time
 
-from . import antares, avt, meetup, natif, oagc, randodate, roseline, routevins, running, tpm, vins
+from . import antares, avt, meetup, natif, oagc, pradet, randodate, retrace, roseline, routevins, running, tpm, vins
 
 SOURCES = [
     ('randodate', randodate.collecter),
@@ -41,6 +44,8 @@ SOURCES = [
     ('roseline', roseline.collecter),  # S36
     ('routevins', routevins.collecter),  # S22
     ('running', running.collecter),    # courses à pied et trails (running.life), demande du 15/12/2026
+    ('pradet', pradet.collecter),      # DA24, accord du 15/12/2026, branché le 24/12/2026
+    ('retrace', retrace.collecter),    # DA20, accord du 15/12/2026, branché le 24/12/2026
     ('vins', vins.collecter),  # la plus longue (une fiche par sortie) en dernier
 ]
 

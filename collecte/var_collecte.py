@@ -134,6 +134,39 @@ class Web:
             journal(f'  panne réseau ({type(e).__name__}) : {url}')
             return None
 
+    def post(self, url, donnees):
+        """POST de formulaire (24/12/2026, liste publique des collectes Retrace, celle que leur carte demande elle-même) :
+        mêmes règles que get (robots.txt, délai, arrêt au premier 429), aucun cache. Texte, ou None."""
+        o = self._origine(url)
+        if o in self.arretes:
+            return None
+        r = self.regles(url)
+        if not r.permis(url):
+            self.bloques.append((url, 'robots.txt'))
+            journal(f'  interdit par robots.txt : {url}')
+            return None
+        attente = self.dernier.get(o, 0) + max(1.0, r.delai or 0) - time.time()
+        if attente > 0:
+            time.sleep(attente)
+        h = {'User-Agent': UA, 'Accept-Language': 'fr', 'Content-Type': 'application/x-www-form-urlencoded'}
+        self.dernier[o] = time.time()
+        self.requetes += 1
+        try:
+            req = urllib.request.Request(url, data=urllib.parse.urlencode(donnees).encode(), headers=h, method='POST')
+            with urllib.request.urlopen(req, timeout=40) as rep:
+                return rep.read().decode(rep.headers.get_content_charset() or 'utf-8', 'replace')
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                self.arretes.add(o)
+                self.bloques.append((url, '429 : arrêt sur ce site pour ce passage'))
+            elif e.code in (401, 403):
+                self.bloques.append((url, f'HTTP {e.code} (protection ou accès refusé, non contourné)'))
+            journal(f'  HTTP {e.code} : {url}')
+            return None
+        except Exception as e:
+            journal(f'  panne réseau ({type(e).__name__}) : {url}')
+            return None
+
     def get_detail(self, url, entetes=None):
         """Pour les fiches (collecte/var_fiches.py) : (statut, corps, etag, last-modified) ou None si interdit, refusé ou
         en panne. 304 renvoie (304, '', etag, lm) : les faits déjà extraits sont gardés."""

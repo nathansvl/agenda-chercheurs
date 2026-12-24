@@ -11,7 +11,7 @@
 // Lancer : npx tsx tests/var-jugements.test.ts   (code de sortie 1 au moindre écart)
 import { classer, scoreSortie, auRangDuBas } from '../src/lib/var-pertinence';
 import { estCandidate, codesDuTexte, parSortie, lignesDuMemo } from '../src/lib/var-jugements';
-import { lireReponse } from '../collecte/var-juger';
+import { lireReponse, aImporter } from '../collecte/var-juger';
 import { nettoyer, depuisFormulaire, DEFAUT, resume } from '../src/lib/var-profil';
 
 let echecs = 0;
@@ -114,6 +114,18 @@ const titres = (l: { titre: string }[]) => l.map(x => x.titre);
   ok(sc.parCle['i:musique.electro'] === 'P' && sc.parCle['i:arts.contemporain'] === 'V', 'chaque filtre sait si la sortie y répond (P, V)');
   const rien = scoreSortie(S({ titre: 'Loto', themes: ['jeux.lotos'] }), w4);
   ok(!Object.keys(rien.parCle).length, 'une sortie sans rapport ne répond à aucun filtre');
+}
+
+// 7. Reprise d'un mémo (24/12/2026) : une paire déjà jugée en base n'est pas écrasée, un texte changé ou une sortie passée
+//    ne reprend pas son verdict.
+{
+  const memo = { 'sport.course.trail|a': { v: 'P', r: 'trail', h: 'h1' }, 'sport.course.trail|b': { v: 'H', r: 'x', h: 'h2' },
+    'sport.course.trail|c': { v: 'P', r: 'y', h: 'vieux' }, 'sport.course.trail|d': { v: 'V', r: 'z', h: 'h4' }, 'inconnu.code|a': { v: 'P', r: '', h: 'h1' } } as any;
+  const inst = { sorties: [{ id: 'a', h: 'h1' }, { id: 'b', h: 'h2' }, { id: 'c', h: 'neuf' }], jugees: new Set(['sport.course.trail|b']) };
+  const { garde, ecartes } = aImporter(memo, inst);
+  ok(garde.length === 1 && garde[0].id === 'a', `mémo : seule la paire neuve au même texte est importée (${garde.map(x => x.id)})`);
+  ok(ecartes.deja === 1 && ecartes.texte === 1 && ecartes.passees === 1 && ecartes.inconnus === 1, `mémo : écartés comptés (${JSON.stringify(ecartes)})`);
+  ok(aImporter(memo, null).garde.length === 4, 'mémo sans instantané : tout ce qui a un intérêt connu');
 }
 
 console.log(echecs ? `\n${echecs} ÉCHEC(S)` : '\nTout est bon.');

@@ -34,10 +34,12 @@ SOURCES = [
     ('C10', 'chercheurs', 'c10_mois_du_doc'),        # novembre ; jusqu'à 150 fiches
     ('C46', 'chercheurs', 'c46_datatourisme'),       # conférences, ciné-débats, expositions des musées ; 300 au plus
     ('C37', 'var', 'c37_olbia'),
+    ('C38', 'var', 'c38_royal'),                # accord du 15/12/2026 (DA31) ; événements seulement
     ('C29', 'var', 'c29_chateauvallon'),
     ('C35', 'var', 'c35_villa_noailles'),            # Crawl-delay 10 s
 ]
-# Branchés après accord écrit (21/12/2026) : C03 Comoedia (DA26), C20 Musées Gadagne (DA42), C23 MuAM (DA43).
+# Branchés après accord écrit (21/12/2026) : C03 Comoedia (DA26), C20 Musées Gadagne (DA42), C23 MuAM (DA43) ; le 24/12/2026 :
+# C38 Cinéma Le Royal (DA31, Toulon).
 # Lecteurs écrits mais NON branchés, en attente d'un accord (cadrage/relances-inscrits/accords-culture.json) :
 #   C19 c19_porte_doree (DA40, reproduction soumise à accord écrit), C31 c31_le_pole (DA38, liens soumis à validation).
 

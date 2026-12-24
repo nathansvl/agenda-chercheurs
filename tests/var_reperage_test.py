@@ -219,6 +219,56 @@ class Ajouts15Decembre(unittest.TestCase):
         self.assertNotIn('_texte_source', e)
 
 
+class Accords24(unittest.TestCase):
+    """Sources branchées le 24/12/2026 après accord écrit : DA24 Le Pradet, DA20 Retrace (Surfrider). Faits et lien."""
+
+    def test_pradet(self):
+        m = mod('pradet')
+        it = lambda i, t, d1, d2, h='', c='': {'id': i, 'link': f'https://www.le-pradet.fr/evenement/{i}/', 'modified': '2030-01-02T10:00:00',
+                                               'title': {'rendered': t}, 'content': {'rendered': c},
+                                               'acf': {'event_date_from': d1, 'event_date_to': d2, 'event_schedule': h}}
+        commune = {'lat': 43.105, 'lon': 6.022}
+        conf = m.sortie_de(it(1, 'Conférence : « Sérénité individuelle et harmonie collective »', '20300511', '20300511', '14h30',
+                              '<p>Conférence de l’UTL6.</p><p>Lieu : Espace des Arts</p>'), vc, commune)
+        self.assertEqual((conf['date'], conf['heure'], conf['type'], conf['lieu'], conf['ville']),
+                         ('2030-05-11', '14:30', 'conference', 'Espace des Arts', 'Le Pradet'))
+        self.assertEqual(conf['resume'], '')
+        self.assertNotIn('_texte_source', conf)                 # le texte n'est pas gardé
+        self.assertEqual(conf['id'], 'var-ville-lepradet-1')
+        bain = m.sortie_de(it(2, 'Bain de fin d’année', '20301231', '20301231', 'À partir de 10h',
+                              '<p><strong>Date et heure :</strong> le 31 décembre<strong><br />Lieu : </strong>devant le poste de secours</p>'), vc, commune)
+        self.assertEqual((bain['heure'], bain['lieu']), ('10:00', 'devant le poste de secours'))
+        self.assertIsNone(m.sortie_de(it(3, 'Collecte de sapins', '20301228', '20310122'), vc, commune))
+        self.assertIsNone(m.sortie_de(it(4, 'Lancement de la concertation préalable', '20300209', '20300115'), vc, commune))
+        inverse = m.sortie_de(it(5, 'Exposition à la Galerie Cravéro', '20300209', '20300115'), vc, commune)
+        self.assertEqual((inverse['date'], inverse['date_fin']), ('2030-02-09', None))  # dates inversées : le début seul
+        self.assertIsNone(m.sortie_de(it(6, 'Fête passée', '20200101', '20200102'), vc, commune))
+        self.assertEqual(m.categories_de('Sortie au Liberté : Musique / Récit : « L’Odyssée »'), ['Sortie au Liberté', 'Musique', 'Récit'])
+
+    def test_retrace(self):
+        m = mod('retrace')
+        c = lambda i, ville, lat, lon, role='particulier', pays='FR', date='Samedi 09/01/2030 à 14h': {
+            'id': i, 'title': '1ère collecte de déchets &#8211; Toulon', 'permalink': f'https://retrace.surfrider.eu/collecte/{i}/',
+            'latitude': lat, 'longitude': lon, 'city': ville, 'country': pays, 'collectTypes': ['plage'], 'role': role, 'date': date}
+        e = m.sortie_de(c(1, 'Toulon', 43.11, 5.94), vc)
+        self.assertEqual((e['id'], e['date'], e['heure'], e['ville'], e['type'], e['gratuit']),
+                         ('var-retrace-1', '2030-01-09', '14:00', 'Toulon', 'nature', True))
+        self.assertEqual(e['titre'], '1ère collecte de déchets – Toulon')
+        self.assertIn('Nettoyage de plage', e['themes'])
+        self.assertEqual(e['resume'], '')
+        self.assertIsNone(m.sortie_de(c(2, 'Villefranche-sur-Mer', 43.70, 7.31), vc))        # hors du Var
+        self.assertIsNone(m.sortie_de(c(3, 'Toulon', 43.11, 5.94, role='structure_educative'), vc))  # une classe
+        self.assertIsNone(m.sortie_de(c(4, 'Saint-Nazaire', 47.27, -2.21), vc))
+        self.assertIsNone(m.sortie_de(c(5, 'Toulon', 43.11, 5.94, date='Samedi 09/01/2020 à 14h'), vc))
+        self.assertEqual(m.lieu_fiche('<div>Lieu</div><div>17 Littoral Frédéric Mistral, 83000 Toulon, France</div>'),
+                         '17 Littoral Frédéric Mistral, 83000 Toulon')
+
+    def test_branchees(self):
+        codes = [code for code, _ in var_reperage.SOURCES]
+        self.assertIn('pradet', codes)
+        self.assertIn('retrace', codes)
+
+
 if __name__ == '__main__':
     r = unittest.main(exit=False, verbosity=1).result
     sys.exit(0 if r.wasSuccessful() else 1)

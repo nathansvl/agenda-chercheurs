@@ -14,7 +14,8 @@
 //                   base), sur l'API, plafond par passage (--plafond : 1 $ par jour ; 25 $ au plus, pour la première passe complète avec --premiere-passe) dans le plafond mensuel de l'espace
 //                   (collecte/budget.mjs, poste « tous-var-jugements ») ; écrit dans app.jugements_var. Rien si la table
 //                   n'existe pas encore.
-//  --importer-memo f  écrit le mémo de la première passe dans app.jugements_var (après validation de la migration 055).
+//  --importer-memo f  écrit le mémo de la première passe dans app.jugements_var (après validation de la migration 055) ;
+//                   depuis le 24/12/2026, sans écraser une paire déjà en base ni reprendre un verdict d'un texte changé.
 //  --simuler        compte les paires et estime le coût, sans appel.
 // Usage : npx tsx collecte/var-juger.ts --max|--api|--simuler [--instantane instantane/agenda-var.bin.gz] [--memo f]
 //         [--lot 40] [--paralleles 4] [--plafond 0.2] [--n 0] [--interets "a;b"] [--base-ecrire]
@@ -100,6 +101,24 @@ export function sortiesInstantane(f: string): { sorties: SortieJ[]; jugees: Set<
   return { sorties, jugees: new Set((inst.jugements ?? []).map(j => j[0] + '|' + j[1])) };
 }
 
+/** Jugements d'un mémo à importer (24/12/2026, reprise du 15/12) : seulement les sorties encore à venir, au même texte
+ *  qu'au jugement (empreinte h), et seulement les paires que la base n'a pas déjà (jugées depuis par la tâche quotidienne :
+ *  on ne les écrase pas avec un verdict plus ancien). Sans instantané : tout le mémo, comme avant. */
+export function aImporter(memo: Record<string, { v: Verdict; r: string; h: string }>, inst: { sorties: { id: string; h: string }[]; jugees: Set<string> } | null) {
+  const h = inst ? new Map(inst.sorties.map(s => [s.id, s.h])) : null;
+  const garde: { code: string; id: string; v: Verdict; r: string }[] = [];
+  const ecartes = { passees: 0, deja: 0, texte: 0, inconnus: 0 };
+  for (const [k, x] of Object.entries(memo)) {
+    const i = k.indexOf('|'), code = k.slice(0, i), id = k.slice(i + 1);
+    if (!NOEUD.has(code)) { ecartes.inconnus++; continue; }
+    if (h && !h.has(id)) { ecartes.passees++; continue; }
+    if (inst?.jugees.has(k)) { ecartes.deja++; continue; }
+    if (h && x.h && h.get(id) !== x.h) { ecartes.texte++; continue; }
+    garde.push({ code, id, v: x.v, r: x.r });
+  }
+  return { garde, ecartes };
+}
+
 // ---------------------------------------------------------------- appels
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 type Reponse = { jugements: Jugement[]; cout: number };
@@ -172,13 +191,12 @@ if (estPrincipal) {
     const memo: Memo = JSON.parse(fs.readFileSync(IMPORTER, 'utf8'));
     const c = await relier();
     if (!(await tableExiste(c))) { console.log('app.jugements_var absente : appliquer d\'abord la migration 055.'); await c.end(); process.exit(1); }
-    // Seulement les sorties encore à venir (dans l'instantané local) : les autres seraient effacées par le ménage de l'instantané.
-    const ids = fs.existsSync(INST) ? new Set(sortiesInstantane(INST).sorties.map(s => s.id)) : null;
-    const l = Object.entries(memo).map(([k, x]) => { const i = k.indexOf('|'); return { code: k.slice(0, i), id: k.slice(i + 1), v: x.v, r: x.r }; })
-      .filter(x => NOEUD.has(x.code) && (!ids || ids.has(x.id)));
+    // Seulement les sorties encore à venir (dans l'instantané local), au même texte, et les paires que la base n'a pas déjà
+    // (aImporter) : les sorties passées seraient effacées par le ménage de l'instantané, une paire jugée depuis le reste.
+    const { garde: l, ecartes } = aImporter(memo, fs.existsSync(INST) ? sortiesInstantane(INST) : null);
     await ecrire(c, l);
     await c.end();
-    console.log(`importé : ${l.length} jugements dans app.jugements_var.`);
+    console.log(`importé : ${l.length} jugements dans app.jugements_var ; écartés : ${ecartes.passees} de sorties passées, ${ecartes.deja} déjà en base, ${ecartes.texte} au texte changé, ${ecartes.inconnus} d'intérêts inconnus.`);
     process.exit(0);
   }
   if (!MAX && !API && !SIMULER) { console.error('usage : var-juger.ts --max|--api|--simuler|--importer-memo f'); process.exit(1); }
