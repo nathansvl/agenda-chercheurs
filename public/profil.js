@@ -596,6 +596,12 @@
     var auto = form.getAttribute('data-auto') === '1';
     if (auto) form.classList.add('auto');
     var departRetenu = false, tmS = null, enCours = null, encore = false, echecs = 0;
+    // G2 (passe C4, 25/12/2026, Z7-11) : le trajet enregistré revenait à une valeur précédente. Chaque envoi dit désormais quels
+    // champs la page a changés (_changes) et quand elle a été ouverte (_vu) : un champ resté tel que la page l'a reçu ne
+    // réécrit jamais une valeur enregistrée depuis par une autre page, un autre onglet ou un envoi parti plus tôt.
+    var vuLe = Date.now(), changes = {};
+    function noterChange(nom) { if (nom) changes[nom] = 1; }
+    function dater(fd) { fd.set('_seq', String(Math.max(Date.now(), vuLe))); fd.set('_vu', String(vuLe)); fd.set('_changes', Object.keys(changes).join(',')); }
     var etatAuto = form.querySelector('[data-etat-auto]') || etat;
     // P8-09 (passe 8, 02/12/2026) : trajet et jour du mail perdus en quittant la page dans les 5 à 8 s de l'enregistrement
     // (P7, P10). Un choix (case, bouton, liste, pastille) part tout de suite ; seule une frappe continue attend 700 ms.
@@ -607,7 +613,7 @@
       fd.delete('section'); fd.delete('action');
       if (form.querySelector('[data-depart]') && !departRetenu) fd.delete('depart');
       if (form.hasAttribute('data-suivre-exception')) fd.set('suivre_exception', '1');
-      fd.set('_seq', String(Date.now()));
+      dater(fd);
       if (etatAuto) etatAuto.textContent = T.auto_en_cours || '';
       // Une seule sauvegarde à la fois pour toute la page : deux rubriques enregistrées en même temps se réécrivaient
       // l'une l'autre (chaque enregistrement relit le profil puis l'écrit en entier).
@@ -651,7 +657,7 @@
       var fd = new FormData(form); fd.delete('section'); fd.delete('action');
       if (form.querySelector('[data-depart]') && !departRetenu) fd.delete('depart');
       if (form.hasAttribute('data-suivre-exception')) fd.set('suivre_exception', '1');
-      fd.set('_seq', String(Date.now()));
+      dater(fd);
       try { navigator.sendBeacon('/api/profil-auto', fd); } catch (e) {}
       garderAttente();
     });
@@ -681,13 +687,15 @@
           } else if (c.value === x[1] && c.defaultChecked !== x[2]) { c.checked = x[2]; change = true; }
         });
       });
-      if (change) { marquer(); sauverPlus(true); } else oublierAttente();
+      // G2 (passe C4) : les choix repris datent de leur saisie (a.t), pas de la réouverture : s'ils ont été remplacés depuis
+      // (autre onglet, envoi plus récent), la base garde le plus récent.
+      if (change) { vuLe = Math.min(vuLe, a.t); marquer(); sauverPlus(true); } else oublierAttente();
     }
     function marquer() { form.__modifie = true; if (!modifie && etat) { modifie = true; etat.textContent = T.non_enregistre; } }
     form.__preparer = function () { Object.keys(champs).forEach(function (k) { champs[k].vider(); champs[k].oublier(); }); };
     function changement() { if (majDomaines) majDomaines(); marquer(); majCompteurVide(); planifier(); sauverPlus(true); }
     var majDomaines = null;
-    form.querySelectorAll('.champ-etiquettes').forEach(function (div) { champs[div.getAttribute('data-champ')] = etiquettes(div, T, changement, function () { return champs; }); });
+    form.querySelectorAll('.champ-etiquettes').forEach(function (div) { var nom = div.getAttribute('data-champ'); champs[nom] = etiquettes(div, T, function () { noterChange(nom); changement(); }, function () { return champs; }); });
     // 15/12/2026 : domaine repris comme sujet. Des inscrits avaient rempli leur domaine (« Economic history », « Droit ») et
     // aucun sujet : agenda vide, puisqu'il se remplit par les sujets. Tant que la personne n'a saisi aucun sujet elle-même,
     // chaque domaine précis est ajouté aux sujets (pastille retirable d'un clic) avec une phrase qui dit pourquoi ; un
@@ -707,13 +715,18 @@
       var ulMots = divMots.querySelector('ul.etiquettes');
       if (ulMots) ulMots.after(bloc); else divMots.after(bloc);
       var reprendre = function (d) { repris[norm(d)] = d; delete ecartes[norm(d)]; if (!M.ajouterDepuis(d)) delete repris[norm(d)]; };
-      function rendreBloc(ds) {
+      // G7 (passe C4, 25/12/2026, Z1, Z2, Z4, Z5) : la phrase qui explique le domaine repris disparaissait dès le premier sujet
+      // tapé, et la pastille restait seule, lue comme un doublon ; un domaine ajouté ensuite n'était ni repris ni proposé
+      // (« Droit public recopié, Droit de l'environnement non »). La phrase reste tant qu'un domaine figure dans les sujets, et
+      // un domaine qui n'y est pas est toujours proposé d'un clic (sauf s'il en a été retiré).
+      function rendreBloc(ds, propres) {
         bloc.textContent = '';
         var cles = M.valeurs().map(norm);
-        if (Object.keys(repris).some(function (k) { return cles.indexOf(k) >= 0; })) bloc.appendChild(el('p', 'prop-domaines-texte', T.dom_pourquoi));
-        var aProposer = ds.filter(function (d) { return cles.indexOf(norm(d)) < 0; });
+        if (ds.some(function (d) { return cles.indexOf(norm(d)) >= 0; })) bloc.appendChild(el('p', 'prop-domaines-texte', T.dom_pourquoi));
+        var aProposer = ds.filter(function (d) { return cles.indexOf(norm(d)) < 0 && !(propres && ecartes[norm(d)]); });
         aProposer.forEach(function (d) { if (large(d)) bloc.appendChild(el('p', 'prop-domaines-texte', fmt(T.dom_large, { x: d }))); });
         if (aProposer.length) {
+          if (propres && T.dom_reprendre && !aProposer.some(large)) bloc.appendChild(el('p', 'prop-domaines-texte', T.dom_reprendre));
           var box = el('div', 'etq-voisins prop-domaines-choix'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', T.dom_reprendre || '');
           aProposer.forEach(function (d) {
             var b = el('button', '', '+ ' + d); b.type = 'button'; b.setAttribute('data-domaine', d);
@@ -729,19 +742,20 @@
         if (occupe) return;
         occupe = true;
         try {
-          var ds = D.valeurs().map(sansStatut).filter(Boolean), cles = M.valeurs().map(norm);
+          var ds = D.valeurs().map(sansStatut).filter(Boolean), cles = M.valeurs().map(norm), cleDs = ds.map(norm);
           Object.keys(repris).forEach(function (k) { if (cles.indexOf(k) < 0) { ecartes[k] = 1; delete repris[k]; } });
-          var propres = M.valeurs().filter(function (v) { return !repris[norm(v)]; });
-          if (propres.length || !ds.length) { bloc.hidden = true; bloc.textContent = ''; return; }
-          ds.forEach(function (d) { var k = norm(d); if (!large(d) && !ecartes[k] && !repris[k] && cles.indexOf(k) < 0) reprendre(d); });
-          rendreBloc(ds);
+          // Un sujet identique à un domaine (repris avant un rechargement de la page) ne compte pas comme un sujet à soi.
+          var propres = M.valeurs().filter(function (v) { return !repris[norm(v)] && cleDs.indexOf(norm(v)) < 0; });
+          if (!ds.length) { bloc.hidden = true; bloc.textContent = ''; return; }
+          if (!propres.length) ds.forEach(function (d) { var k = norm(d); if (!large(d) && !ecartes[k] && !repris[k] && cles.indexOf(k) < 0) reprendre(d); });
+          rendreBloc(ds, propres.length > 0);
         } finally { occupe = false; }
       };
       setTimeout(majDomaines, 0);
     })();
     // Une saisie retrouvée (rechargement, retour arrière) compte comme une modification non enregistrée.
-    if (Object.keys(champs).some(function (k) { return champs[k].restaure; })) setTimeout(changement, 0);
-    form.addEventListener('change', function (e) { if (!e.target.closest('.etq-saisie')) changement(); });
+    if (Object.keys(champs).some(function (k) { return champs[k].restaure; })) setTimeout(function () { Object.keys(champs).forEach(function (k) { if (champs[k].restaure) noterChange(k); }); changement(); }, 0);
+    form.addEventListener('change', function (e) { if (!e.target.closest('.etq-saisie')) { noterChange(e.target.name); changement(); } });
     if (auto) reprendreAttente();
     form.addEventListener('input', function (e) { if (!e.target.closest('.etq-saisie') && e.target.type === 'text') marquer(); });
 

@@ -1771,6 +1771,12 @@ export function trajetDe(d: Donnees, p: Profil, e: Evenement, depart: { lat: num
   if (e.en_ligne || !depart || e.lat == null || e.lon == null) return { minutes: null as number | null, minutesMax: null as number | null, avion: false };
   return trajetEntre(d.trains, p.transport, depart, { lat: e.lat, lon: e.lon, pays: e.pays });
 }
+/** G4 (passe C4, 25/12/2026, Z5-08) : un événement sur place hors d'Europe dont on n'a pas les coordonnées (« Massachusetts »)
+ *  était rangé « sans lieu », au milieu de la liste, comme s'il pouvait être à côté (le séminaire de Marbourg, faute de
+ *  géocodage, était même en tête, choisi par Opus). Hors d'Europe, il est forcément au-delà du trajet : il va avec les
+ *  lointains. Un appel garde sa place (on y répond à distance). En Europe, le lieu reste « à préciser ». */
+export const horsEuropeSansLieu = (e: Evenement) => !e.en_ligne && e.lat == null && !!e.pays && e.pays !== '??' && cercle(e.pays) === 'monde'
+  && !((e.type === 'appel' || e.type === 'financement') && !!e.date_limite);
 /** P8-18 : temps de train vers chaque gare, gardé pour une même table (une ville sans gare cherche autour d'elle). */
 const memoGares = new WeakMap<object, Map<object, number | undefined>>();
 export function trajetEntre(trains: Donnees['trains'], transport: Profil['transport'], depart: { lat: number; lon: number }, arrivee: { lat: number; lon: number; pays?: string | null }) {
@@ -2255,6 +2261,7 @@ export function classerAncien(d: Donnees, p: Profil, sujets0: Sujet[], opts: Opt
     const visioLointaine = !e.en_ligne && e.visio === true && (minutes == null || !dansTrajet(minutesMax ?? minutes, p.temps_max_min));
     if (langueEtrangere && visioLointaine && !tresPertinent && format !== 'visio') zone = 'loin';
     else if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
+    else if (minutes == null && horsEuropeSansLieu(e)) { if (tresPertinent || familleForte) zone = 'loin'; else if (opts.relache) { zone = 'loin'; motifs.push('trajet'); } else continue; }
     else if (minutes == null) zone = 'sans_lieu';
     else if (dansTrajet(minutesMax ?? minutes, p.temps_max_min)) zone = parPont ? 'ailleurs' : 'proche';
     // Passe 3 (P3-08) : le trajet exceptionnel (le double du trajet habituel, posé sans être demandé) ne fait entrer dans la
@@ -2708,6 +2715,7 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     if (langueEtrangere && voisin && e.en_ligne && format !== 'visio') continue;
     if (langueEtrangere && visioLointaine && !tresPertinent && format !== 'visio') zone = 'loin';
     else if (e.en_ligne || (format !== 'sur_place' && e.visio === true)) zone = parPont ? 'ailleurs' : 'proche';
+    else if (minutes == null && horsEuropeSansLieu(e)) { if (!voisin) zone = 'loin'; else if (opts.relache || plancher < A2.cote) { zone = 'loin'; if (opts.relache) motifs.push('trajet'); } else continue; }
     else if (minutes == null) zone = 'sans_lieu';
     else if (dansTrajet(minutesMax ?? minutes, p.temps_max_min)) zone = parPont ? 'ailleurs' : 'proche';
     else if (dansExceptionnel(minutesMax ?? minutes, p.temps_exception_min)) { zone = tresPertinent && !avion ? 'proche' : 'loin'; exceptionnel = true; }

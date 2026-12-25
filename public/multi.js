@@ -25,9 +25,31 @@
     // frappe s'insérait au milieu, puis partait à l'enregistrement. Reproduit au clavier (travail/corr-d2/test-frappe2.py).
     // Une valeur retenue se voit (ligne « retenu ») et se sélectionne en entier quand on revient dans le champ : la frappe la
     // remplace. Les flèches ou un second clic permettent toujours de la corriger à un endroit précis.
+    // G7 (passe C4, 25/12/2026, Z1, Z5, Z7) : une valeur retenue restait dans un champ de saisie d'une ligne, coupée au
+    // téléphone (« CeRCriD, Centre de Rec », « Doctorante contractuell ») et sans signe qu'elle était prise en compte. Elle
+    // s'affiche désormais en pastille, texte entier sur autant de lignes qu'il faut, comme les sujets ; un clic sur le texte
+    // rouvre le champ pour la corriger (texte sélectionné : la frappe le remplace).
     function marquer(li) {
       var inp = li.querySelector('.multi-texte'), h = li.querySelector('input[type=hidden]'), t = inp.value.trim();
-      li.classList.toggle('retenu', !!t && !!h.value && h.dataset.texte === t);
+      var retenu = !!t && !!h.value && h.dataset.texte === t;
+      li.classList.toggle('retenu', retenu);
+      var lib = li.querySelector('.multi-libelle');
+      if (!lib) {
+        lib = document.createElement('button'); lib.type = 'button'; lib.className = 'multi-libelle';
+        lib.addEventListener('click', function () { li.classList.add('edition'); inp.focus(); inp.select(); });
+        inp.before(lib);
+      }
+      lib.textContent = retenu ? t : '';
+      lib.setAttribute('aria-label', retenu ? t + ' (' + (T.modifier || '') + ')' : '');
+      if (!retenu) li.classList.remove('edition');
+    }
+    // Donne la main à la ligne : à la pastille si la valeur est retenue (le champ est alors masqué), sinon au champ.
+    function viser(li) { var lib = li.querySelector('.multi-libelle'); if (li.classList.contains('retenu') && !li.classList.contains('edition') && lib) lib.focus(); else li.querySelector('.multi-texte').focus(); }
+    function li0(li) {
+      li.classList.remove('edition');
+      if (!sug.hidden && choix.length && li.nextElementSibling === sug) choisir(li, choix[0]);
+      else { fermer(); if (libre(li)) signaler(li); else marquer(li); }
+      viser(li);
     }
     function majPlus() { plus.hidden = lignes().length >= max; }
     function fermer() { sug.hidden = true; sug.textContent = ''; choix = []; }
@@ -50,7 +72,7 @@
       liste.forEach(function (x) {
         var b = document.createElement('button'); b.type = 'button'; b.textContent = '+ ' + x.libelle;
         b.addEventListener('pointerdown', function (e) { e.preventDefault(); });
-        b.addEventListener('click', function () { choisir(li, x); li.querySelector('.multi-texte').focus(); });
+        b.addEventListener('click', function () { li.classList.remove('edition'); choisir(li, x); viser(li); });
         sug.appendChild(b);
       });
       if (q) {
@@ -101,19 +123,18 @@
       inp.addEventListener('mouseup', function (e) { if (clicPose) { e.preventDefault(); clicPose = false; } });
       // Le texte validé (sortie du champ) met la valeur à jour AVANT que le formulaire ne voie le « change ».
       inp.addEventListener('change', function () { libre(li); marquer(li); });
-      inp.addEventListener('blur', function () { setTimeout(function () { if (actif === li && document.activeElement !== inp) fermer(); }, 150); });
+      inp.addEventListener('blur', function () { setTimeout(function () { if (actif === li && document.activeElement !== inp) fermer(); if (document.activeElement !== inp) { li.classList.remove('edition'); marquer(li); } }, 150); });
       inp.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { fermer(); return; }
+        if (e.key === 'Escape') { fermer(); if (li.classList.contains('edition')) { inp.value = h.dataset.texte || ''; li.classList.remove('edition'); marquer(li); viser(li); } return; }
         if (e.key === 'Enter') {
           e.preventDefault();
-          if (!sug.hidden && choix.length) choisir(li, choix[0]);
-          else { fermer(); if (libre(li)) signaler(li); }
+          li0(li);
         }
         if (e.key === 'ArrowDown' && !sug.hidden) { var b = sug.querySelector('button'); if (b) { e.preventDefault(); b.focus(); } }
       });
       x.addEventListener('click', function () {
         fermer();
-        if (lignes().length > 1) { var suivant = li.nextElementSibling || li.previousElementSibling; li.remove(); var hh = ul.querySelector('input[type=hidden]'); if (hh) hh.dispatchEvent(new Event('change', { bubbles: true })); var cible = suivant && suivant.querySelector && suivant.querySelector('.multi-texte'); if (cible) cible.focus(); else if (plus && !plus.hidden) plus.focus(); }
+        if (lignes().length > 1) { var suivant = li.nextElementSibling || li.previousElementSibling; li.remove(); var hh = ul.querySelector('input[type=hidden]'); if (hh) hh.dispatchEvent(new Event('change', { bubbles: true })); var cible = suivant && suivant.classList && suivant.classList.contains('multi-ligne') ? suivant : null; if (cible) viser(cible); else if (plus && !plus.hidden) plus.focus(); }
         else { inp.value = ''; h.value = ''; h.dataset.texte = ''; signaler(li); inp.focus(); }
         majPlus();
       });
@@ -124,10 +145,19 @@
     // venu (clavier de téléphone, saisie automatique). Écoute en capture : la valeur est posée avant tout autre envoi.
     var form = fs.closest('form');
     if (form) form.addEventListener('submit', function () { lignes().forEach(function (li) { libre(li); marquer(li); }); }, true);
+    // G7 (passe C4, Z2) : « HisTeMé » choisi puis « + Ajouter », comme pour les sujets où ce bouton valide la saisie : une ligne
+    // vide de plus apparaissait, réduite à sa croix. Ici aussi, le bouton valide d'abord ce qui est tapé (première proposition,
+    // sinon le texte tel quel) et ramène à une ligne vide déjà là ; il n'ouvre une ligne neuve que si toutes sont remplies.
+    // Sans quoi la sortie du champ, au premier contact du bouton, gardait le texte tapé tel quel avant que le clic ne choisisse.
+    plus.addEventListener('pointerdown', function (e) { if (actif && actif.querySelector('.multi-texte') === document.activeElement) e.preventDefault(); });
     plus.addEventListener('click', function () {
+      var tapee = lignes().filter(function (li) { return li.querySelector('.multi-texte').value.trim() && !li.classList.contains('retenu'); })[0];
+      if (tapee) { li0(tapee); return; }
+      var vide = lignes().filter(function (li) { return !li.querySelector('.multi-texte').value.trim(); })[0];
+      if (vide) { vide.querySelector('.multi-texte').focus(); return; }
       if (lignes().length >= max) return;
       var li = modele.cloneNode(true);
-      li.querySelector('.multi-texte').value = ''; li.querySelector('.multi-texte').removeAttribute('placeholder');
+      li.querySelector('.multi-texte').value = '';
       li.querySelector('input[type=hidden]').value = '';
       ul.appendChild(li); brancher(li); majPlus();
       li.querySelector('.multi-texte').focus();

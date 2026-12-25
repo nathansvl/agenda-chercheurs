@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 // Passe 3 (01/12/2026, P3-17) : géocodage avec code postal et métropole d'abord, entités HTML décodées, langue lue dans le
 // titre et le résumé, doublons entre sources reconnus par date, lieu et titre proche.
+import { coordsEtranger } from './geocoder-etranger.mjs';
 import { coordsFrance, codePostal, pointAdresse, OUTRE_MER, nomCompatible, webinaireSansLieu } from './geocoder-fr.mjs';
 import { appelDuCongres } from './appel-du-congres.mjs';
 import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompatibles, heuresCompatibles, nettoyerTitreBrut, fermerParentheses } from '../src/lib/nettoyage.ts';
@@ -50,7 +51,6 @@ function devinerType(e) {
 const cache = new Map();
 const cacheAdresse = new Map();
 // Coordonnées de la ville : Base adresse nationale en France ; ailleurs, Nominatim (OpenStreetMap), une requête par seconde au plus.
-let dernierNominatim = 0;
 async function coords(ville, lieu, pays = 'FR', contexte = '') {
   if (/en ligne/i.test(ville ?? '')) return [null, null];
   if (!ville && !(pays === 'FR' && lieu)) return [null, null];
@@ -64,12 +64,8 @@ async function coords(ville, lieu, pays = 'FR', contexte = '') {
       const f = await coordsFrance(ville, lieu ?? '', contexte);
       if (f) r = [f.lat, f.lon, f.ville];
     } else if (ville) {
-      const attente = dernierNominatim + 1100 - Date.now();
-      if (attente > 0) await new Promise(ok => setTimeout(ok, attente));
-      dernierNominatim = Date.now();
-      const u = `https://nominatim.openstreetmap.org/search?format=json&limit=1&city=${encodeURIComponent(ville)}&countrycodes=${encodeURIComponent(pays.toLowerCase())}`;
-      const j = await (await fetch(u, { headers: { 'User-Agent': 'aux-aguets-collecte/1.0 (https://auxaguets.org)' } })).json();
-      if (j[0]) r = [Number(j[0].lat), Number(j[0].lon)];
+      // G4 (passe C4, 25/12/2026) : nom local en repli (« Marbourg » -> Marburg), lieux habités seulement (collecte/geocoder-etranger.mjs).
+      r = await coordsEtranger(ville, pays);
     }
   } catch {}
   cache.set(q, r);

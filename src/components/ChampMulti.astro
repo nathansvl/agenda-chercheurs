@@ -16,7 +16,7 @@ const lignes = genre === 'labos'
 if (!lignes.length) lignes.push({ texte: '', valeur: '' });
 const nom = genre === 'labos' ? 'labos_json' : 'postes';
 const id = `multi-${genre}`;
-const textes = { ajouter: t('p8.ajouter_ligne'), retirer: t('p8.retirer'), libre: t('p8.libre'), cherche: t('p8.cherche'), aucun: t('p8.aucun') };
+const textes = { ajouter: t('p8.ajouter_ligne'), retirer: t('p8.retirer'), libre: t('p8.libre'), cherche: t('p8.cherche'), aucun: t('p8.aucun'), modifier: t('c4d.modifier') };
 // Postes : libellé dans la langue de l'interface et clés de recherche (sigles, équivalents), pour chercher sans réseau.
 const referentiel = genre === 'postes' ? POSTES.map(p => ({ c: p.code, l: libellePoste(p.code, langue), k: [p.code, ...p.fr, p.en, p.de, p.es, p.it, ...p.syn].join(' | ') })) : undefined;
 ---
@@ -39,7 +39,7 @@ const referentiel = genre === 'postes' ? POSTES.map(p => ({ c: p.code, l: libell
 </fieldset>
 <style>
   .champ-multi { border: 0; padding: 0; margin: 1.75rem 0 1.25rem; min-inline-size: 0; }
-  .multi-lignes { list-style: none; padding: 0; margin: 0 0 .5rem; display: grid; gap: .5rem; }
+  .multi-lignes { list-style: none; padding: 0; margin: 0 0 .5rem; display: grid; gap: .5rem; justify-items: stretch; }
   .multi-ligne { display: flex; gap: .5rem; align-items: center; }
   .multi-ligne .multi-texte { flex: 1; min-inline-size: 0; }
   /* D9 : une valeur retenue se distingue d'un texte en cours de frappe (trait plein et gras, comme une pastille). */
@@ -54,4 +54,14 @@ const referentiel = genre === 'postes' ? POSTES.map(p => ({ c: p.code, l: libell
   .champ-multi > .multi-plus { grid-column: 2; margin: 0; min-block-size: 44px; }
   .champ-multi > .multi-suggestions { grid-column: 1 / -1; }
   .multi-ligne:only-child:has(.multi-texte:placeholder-shown) .multi-retirer { display: none; }
+  /* G7 (passe C4, 25/12/2026) : une valeur retenue se lit en pastille, texte entier (même dessin que les sujets, profil.css
+     .etq ; texte à 10 px de la croix, une gouttière d'un corps au vérificateur) ; le champ ne revient que pour la corriger. Sans JavaScript, la ligne reste un champ. */
+  .multi-ligne :global(.multi-libelle) { display: none; }
+  .multi-ligne.retenu:not(.edition) { justify-self: start; max-inline-size: 100%; gap: 2px 10px; min-block-size: 44px; padding-inline: 16px 4px;
+    border: 2px solid var(--encre); border-radius: 22px; background: var(--carte); }
+  .multi-ligne.retenu:not(.edition) .multi-texte { display: none; }
+  .multi-ligne.retenu:not(.edition) :global(.multi-libelle) { display: block; flex: 0 1 auto; min-inline-size: 0; padding: 6px 0; border: 0; background: none;
+    color: var(--encre); font: 700 1rem/1.2 var(--sans); text-align: start; overflow-wrap: anywhere; cursor: text; }
+  .multi-ligne.retenu:not(.edition) :global(.multi-libelle):focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
+  .multi-ligne.retenu:not(.edition) .multi-retirer { flex: none; inline-size: 36px; block-size: 36px; }
 </style>

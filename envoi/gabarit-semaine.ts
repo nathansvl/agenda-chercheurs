@@ -115,7 +115,9 @@ export function rendreMailSemaine(o: {
     const lieu = e.ville ? (lieuLisible('', e.ville) || e.ville) : (e.lieu ?? '').split(',')[0].trim();
     if (!lieu) return '';
     // P9-17 : le temps de trajet suit la ville, comme sur la fiche du site.
-    const trajet = e.minutes != null ? dureeTrajet(e.minutes, e.minutesMax, t, e.avion) : '';
+    // G4 (passe C4, 25/12/2026, Z1-10) : « Le Havre (11 h 35), Toulouse (8 h 05) » pour des appels à communication, alors
+    // qu'on y répond à distance. Un appel garde le lieu de la rencontre, sans temps de trajet.
+    const trajet = e.minutes != null && !estAppel(e) ? dureeTrajet(e.minutes, e.minutesMax, t, e.avion) : '';
     const x = trajet ? `${lieu} (${trajet})` : lieu;
     return e.visio === true ? t('mail.semaine.ou_visio', { lieu: x }) : x;
   };

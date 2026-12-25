@@ -174,34 +174,88 @@ export type ResultatEnregistrement = { ok: true; lieu?: string } | { ok: false; 
 
 // U8 (30/11/2026) : l'accueil pas à pas enregistre écran par écran avec fini = false ; seul son dernier écran (ou « Tout
 // passer ») le marque fini. Partir après l'écran des sujets ramène donc à l'accueil, au lieu de le compter comme terminé.
-export async function enregistrerProfil(userId: string, f: FormData, opts: { fini?: boolean } = {}): Promise<ResultatEnregistrement> {
-  const actuel = await profilDe(userId);
-  const v = fusionner(userId, f, actuel);
-  let lieu: { lat: number | null; lon: number | null; libelle: string } = {
-    lat: actuel?.depart_lat ?? null, lon: actuel?.depart_lon ?? null, libelle: actuel?.depart_libelle ?? '',
-  };
-  let ramene: string | undefined;
-  if (v.depart_libelle && v.depart_libelle !== actuel?.depart_libelle) {
-    const trouve = await chercherLieu(v.depart_libelle);
-    if (!trouve) return { ok: false, erreur: 'lieu', brouillon: v };
-    if (normaliser(trouve.libelle) !== normaliser(v.depart_libelle)) ramene = trouve.libelle;
-    lieu = trouve;
-  }
+/** G2 (passe C4, 25/12/2026) : chaque champ du formulaire, rangé avec ses compagnons (« sans_tgv » et « sans_tgv_present »…),
+ *  porte sa propre heure de dernière écriture dans maj_seqs (clé « c:<champ> »). */
+export function groupeChamp(k: string): string | null {
+  if (k.startsWith('_') || k === 'retour' || k === 'section' || k === 'action' || k === 'suivre_exception') return null;
+  if (k === 'labos_json' || k === 'labos_presents') return 'labos';
+  return k.replace(/_presents?$/, '');
+}
 
-  // 11/12/2026 : commune du laboratoire de départ localisée à l'enregistrement (départ par défaut, avecDepartLabo).
-  if (f.has('labos_presents') && v.labos.length) v.labos = (await localiserLabo(v.labos, 3000)).labos;
-
-  // P7-10 (passe 7, 039) : un envoi plus ancien que le dernier appliqué (heure de saisie _seq) n'écrit rien : la ligne du
-  // profil est verrouillée le temps de la vérification et de l'écriture, les envois d'un même compte passent l'un après l'autre.
+/** G2 (passe C4) : heure de chaque champ d'un envoi. Un champ changé sur la page (liste « _changes ») vaut l'heure de l'envoi
+ *  (_seq) ; un champ resté tel que la page l'a reçu vaut l'heure d'ouverture de la page (_vu), puisque c'est la valeur lue
+ *  alors. Sans « _changes » (page d'une version antérieure), tous les champs valent _seq, comme avant. */
+export function heuresChamps(f: FormData): Map<string, number> {
   const seq = Number(f.get('_seq'));
-  const avecSeq = Number.isFinite(seq) && seq > 0;
-  const cleSeq = [...new Set([...f.keys()].filter(k => !k.startsWith('_') && k !== 'retour' && k !== 'section' && k !== 'action'))].sort().join(',').slice(0, 300);
+  const r = new Map<string, number>();
+  if (!(Number.isFinite(seq) && seq > 0)) return r;
+  const vu = Number(f.get('_vu'));
+  const avecChanges = f.has('_changes') && Number.isFinite(vu) && vu > 0 && vu <= seq;
+  const changes = new Set(String(f.get('_changes') ?? '').split(',').map(x => groupeChamp(x.trim())).filter(Boolean) as string[]);
+  for (const k of f.keys()) {
+    const g = groupeChamp(k);
+    if (g && !r.has(g)) r.set(g, !avecChanges || changes.has(g) ? seq : vu);
+  }
+  return r;
+}
+
+/** G2 (passe C4) : les champs dont la base a une écriture plus récente que l'heure portée par cet envoi sont retirés (la
+ *  valeur en base est gardée). Rend le formulaire filtré, ou null quand il ne reste rien à écrire. */
+export function retirerPerimes(f: FormData, heures: Map<string, number>, seqs: Record<string, unknown>): FormData | null {
+  if (!heures.size) return f;
+  const perimes = new Set([...heures].filter(([g, h]) => Number(seqs?.['c:' + g] ?? 0) > h).map(([g]) => g));
+  if (!perimes.size) return f;
+  if (perimes.size === heures.size) return null;
+  const g2 = new FormData();
+  for (const [k, v] of f.entries()) { const g = groupeChamp(k); if (!g || !perimes.has(g)) g2.append(k, v); }
+  return g2;
+}
+
+// U8 (30/11/2026) : l'accueil pas à pas enregistre écran par écran avec fini = false ; seul son dernier écran (ou « Tout
+// passer ») le marque fini. Partir après l'écran des sujets ramène donc à l'accueil, au lieu de le compter comme terminé.
+export async function enregistrerProfil(userId: string, f0: FormData, opts: { fini?: boolean } = {}): Promise<ResultatEnregistrement> {
+  const actuel0 = await profilDe(userId);
+  const v0 = fusionner(userId, f0, actuel0);
+  // Recherches lentes (commune, laboratoire) avant de verrouiller la ligne du profil : elles ne dépendent que de l'envoi.
+  let trouveLieu: { lat: number | null; lon: number | null; libelle: string } | null = null;
+  let ramene: string | undefined;
+  if (v0.depart_libelle && v0.depart_libelle !== actuel0?.depart_libelle) {
+    const trouve = await chercherLieu(v0.depart_libelle);
+    if (!trouve) return { ok: false, erreur: 'lieu', brouillon: v0 };
+    if (normaliser(trouve.libelle) !== normaliser(v0.depart_libelle)) ramene = trouve.libelle;
+    trouveLieu = trouve;
+  }
+  // 11/12/2026 : commune du laboratoire de départ localisée à l'enregistrement (départ par défaut, avecDepartLabo).
+  const labosLocalises = f0.has('labos_presents') && v0.labos.length ? (await localiserLabo(v0.labos, 3000)).labos : v0.labos;
+
+  // P7-10 (passe 7, 039) : un envoi plus ancien que le dernier appliqué (heure de saisie _seq) n'écrivait rien, mais la
+  // comparaison se faisait par formulaire entier (même liste de champs), et le profil complété était lu AVANT le verrou.
+  // G2 (passe C4, 25/12/2026, Z7-11) : « le trajet enregistré revient à une valeur précédente après des clics rapides ». Une
+  // page restée ouverte avec une ancienne valeur (autre onglet, page revenue en arrière, envoi de sortie de page) la
+  // réécrivait par-dessus le dernier clic. Désormais : (1) la comparaison se fait champ par champ, et un champ que la page
+  // n'a pas touché porte l'heure d'ouverture de la page, pas celle de l'envoi ; (2) le profil complété est relu sous le
+  // verrou, si bien qu'aucun envoi ne réécrit avec une copie lue avant l'écriture d'un autre.
+  const heures = heuresChamps(f0);
+  const avecSeq = heures.size > 0;
   let ignore = false;
+  let actuel: Profil | null = actuel0, v: Profil = v0, f: FormData = f0;
+  let lieu: { lat: number | null; lon: number | null; libelle: string } = { lat: null, lon: null, libelle: '' };
   await commeUtilisateur(userId, async c => {
     if (avecSeq) {
       const r = (await c.query('select maj_seqs from profils where user_id = $1 for update', [userId])).rows[0];
-      const dernier = Number(r?.maj_seqs?.[cleSeq] ?? 0);
-      if (r && dernier > seq) { ignore = true; return; }
+      if (r) {
+        const g = retirerPerimes(f0, heures, r.maj_seqs ?? {});
+        if (!g) { ignore = true; return; }
+        f = g;
+      }
+    }
+    actuel = await lireProfil(c, userId, { brut: true });
+    v = fusionner(userId, f, actuel);
+    if (f.has('labos_presents')) v.labos = labosLocalises;
+    lieu = { lat: actuel?.depart_lat ?? null, lon: actuel?.depart_lon ?? null, libelle: actuel?.depart_libelle ?? '' };
+    if (v.depart_libelle && v.depart_libelle !== actuel?.depart_libelle) {
+      if (trouveLieu && v.depart_libelle === v0.depart_libelle) lieu = trouveLieu;
+      else v.depart_libelle = lieu.libelle;
     }
     await c.query(`
       insert into profils (user_id, langue, discipline, depart_libelle, depart_lat, depart_lon, transport, temps_max_min, temps_exception_min, curiosite, types, recevoir_mail, jour_mail, format, onboarding_fini, maj_le)
@@ -231,7 +285,12 @@ export async function enregistrerProfil(userId: string, f: FormData, opts: { fin
     if (f.has('eviter')) await remplacer('mots_cles', 'mot', 'liste', 'eviter', v.eviter);
     if (f.has('suivies')) await remplacer('personnes', 'nom', 'sens', 'suivre', v.suivies);
     if (f.has('evitees')) await remplacer('personnes', 'nom', 'sens', 'eviter', v.evitees);
-    if (avecSeq) await c.query('update profils set maj_seqs = maj_seqs || jsonb_build_object($2::text, $3::bigint) where user_id = $1', [userId, cleSeq, Math.round(seq)]);
+    if (avecSeq) {
+      const ecrits: Record<string, number> = {};
+      for (const k of f.keys()) { const g = groupeChamp(k); if (g && heures.has(g)) ecrits['c:' + g] = Math.round(heures.get(g)!); }
+      // Jamais en arrière : une heure plus ancienne déjà en base reste (greatest champ par champ).
+      await c.query(`update profils set maj_seqs = maj_seqs || (select coalesce(jsonb_object_agg(k, greatest(n, coalesce((maj_seqs->>k)::bigint, 0))), '{}'::jsonb) from jsonb_each_text($2::jsonb) e(k, v), lateral (select v::bigint n) x) where user_id = $1`, [userId, JSON.stringify(ecrits)]);
+    }
     // 043 (07/12/2026) : case « Mesure d'usage » des réglages. Cochée = accepte ; décochée = opposition, effective tout de suite.
     if (f.has('suivi_present')) {
       const refuse = f.get('suivi') !== 'oui';

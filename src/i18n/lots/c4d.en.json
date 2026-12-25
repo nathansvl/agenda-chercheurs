@@ -1,0 +1,11 @@
+{
+  "c4d.voisin_1": "Nothing under these exact words. Your topic “{sujet}”, which is close to it, has a single upcoming event: here it is.",
+  "c4d.voisin_n": "Nothing under these exact words. Here are the {n} upcoming events of your topic “{sujet}”, which is close to it.",
+  "c4d.voisin_plus_1": "Plus one event from your topic “{sujet}”, which is close to it.",
+  "c4d.voisin_plus_n": "Plus {n} events from your topic “{sujet}”, which is close to it.",
+  "c4d.voisin_vide": "Your related topic “{sujet}” has nothing upcoming in your agenda either.",
+  "c4d.elargir_mot": "To widen the search, look for",
+  "c4d.elargir_mot_fin": "on its own.",
+  "c4d.elargir": "To widen the search, try a more general word.",
+  "c4d.modifier": "edit"
+}

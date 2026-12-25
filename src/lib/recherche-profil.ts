@@ -36,8 +36,16 @@ export type RechercheProfil = {
   liste: ResultatRecherche[];
   /** Sujet de la personne que la requête désigne (raisons, pastille), ou null. */
   sujet: Sujet | null;
-  /** Sujet voisin par un mot ou par l'orthographe, dont les événements proches ont été ajoutés (requête hors sujets). */
+  /** Sujet voisin par un mot ou par l'orthographe, dont les événements proches ont été ajoutés (requête hors sujets).
+   *  G3 (passe C4, 25/12/2026) : seulement s'il en a ajouté au moins un ; sinon il est dans `voisinVide`. */
   voisin: Sujet | null;
+  /** G3 : nombre d'événements ajoutés au titre du sujet voisin, et nombre trouvé par les mots seuls avant lui. */
+  voisinN: number;
+  directs: number;
+  /** G3 : sujet voisin reconnu mais sans aucun événement à proposer (« Voici les événements de ton sujet » suivi de rien). */
+  voisinVide: Sujet | null;
+  /** G3 : mot porteur commun à la requête et au sujet voisin (« carbone »), pour proposer d'élargir la recherche. */
+  porteur: string | null;
   /** Nombre de résultats rangés « plus loin de tes sujets » (à la fin de la liste). */
   loin: number;
 };
@@ -177,6 +185,7 @@ export function rechercherPourProfil(d: Donnees, p: Profil, q: string, opts: Opt
   //    pastille (le tri les a confirmés). Mesuré le 15/12/2026 : les plus proches par le seul sens, sans cette confirmation,
   //    étaient presque tous hors sujet (soutenances sans résumé, colloquiums de physique pour « Coq »).
   const voisin = !sujet && res.size < 5 ? sujetVoisin(q, sujets) : null;
+  const directs = res.size;
   if (voisin) {
     // F2 (C3, Z3-09) : « mitochondria » montrait, au titre de « dynamique mitochondriale », trois séminaires LBMC sans titre et
     // une conférence sur le cycle cellulaire, que ce sujet ne touchait que comme voisins. Seuls les événements que le sujet
@@ -208,5 +217,12 @@ export function rechercherPourProfil(d: Donnees, p: Profil, q: string, opts: Opt
   const rang = (e: ResultatRecherche) => (partage && e.loinProfil ? 2 : e.sens ? 1 : 0);
   const ordre = liste.map((e, i) => ({ e, i })).sort((a, b) => rang(a.e) - rang(b.e) || a.i - b.i).map(x => x.e).slice(0, max);
   if (!partage) for (const e of ordre) delete e.loinProfil;
-  return { liste: ordre, sujet, voisin, loin: partage ? ordre.filter(e => e.loinProfil).length : 0 };
+  // G3 (passe C4, 25/12/2026, Z3-08, Z4-11, Z5) : « Voici les événements de ton sujet dynamique mitochondriale » était suivi
+  // d'une liste vide (ou du seul résultat trouvé par les mots) : le sujet voisin était annoncé dès qu'il était reconnu, même
+  // sans rien à proposer. On compte ce qu'il ajoute vraiment ; la page le dit, ou dit honnêtement qu'il n'y a rien.
+  const voisinN = voisin ? ordre.filter(e => e.sens).length : 0;
+  const motsQ = cleSouple(q).split(' ').filter(m => m.length >= 5);
+  // Le mot tel qu'écrit dans le sujet (« carbone »), pas sa forme réduite ; seulement si la requête a d'autres mots.
+  const porteur = voisin && motsQ.length > 1 ? (sansParentheses(voisin.mot).split(/\s+/).find(m => { const k = cleSouple(m); return k.length >= 5 && motsQ.includes(k); }) ?? null) : null;
+  return { liste: ordre, sujet, voisin: voisinN ? voisin : null, voisinN, directs, voisinVide: voisin && !voisinN ? voisin : null, porteur, loin: partage ? ordre.filter(e => e.loinProfil).length : 0 };
 }

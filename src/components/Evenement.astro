@@ -2,7 +2,7 @@
 import '../styles/fiche.css';
 import '../styles/interactions.css';
 import { estRevue, nomPresent, normaliser, dansTrajet, type Trie, aujourdhui, memeNom, langueDuTitre } from '../lib/tri';
-import { dureeLisible, dureeTrajet, lieuLisible, prixCourt, cotePays } from '../lib/lieux';
+import { dureeLisible, dureeTrajet, lieuLisible, prixCourt, cotePays, cercle } from '../lib/lieux';
 import { decouperIntervenants } from '../lib/intervenants';
 import { langueEvenement } from '../lib/nettoyage';
 import { jourMois, dateLongue, nomDiscipline, jourCourt, plageHoraire } from '../i18n';
@@ -149,6 +149,10 @@ const idTitre = `t-${e.id}`;
 const depart: [number, number] | null = (Astro.locals as any).depart ?? null;
 const departLibelle: string = (Astro.locals as any).departLibelle ?? '';
 const yAller = !appel && !revue && !e.en_ligne && e.lat != null && e.lon != null;
+// G4 (passe C4, 25/12/2026, Z3) : « Proposer un itinéraire en train Grenoble-Pittsburgh est absurde ». Train et voiture
+// seulement vers l'Europe joignable par la terre : jamais quand le trajet affiché est un vol (outre-mer, au-delà des mers),
+// ni hors d'Europe. Le lieu reste montré sur la carte.
+const parLaTerre = !e.avion && (e.pays ? cercle(e.pays) !== 'monde' : e.lat != null && e.lon != null && e.lat > 34 && e.lat < 72 && e.lon > -25 && e.lon < 45);
 const kmDepart = depart && e.lat != null && e.lon != null
   ? Math.hypot((depart[0] - e.lon) * 111 * Math.cos(e.lat * Math.PI / 180), (depart[1] - e.lat) * 111) : null;
 const tempsMax: number | null = (Astro.locals as any).tempsMax ?? null;
@@ -489,8 +493,8 @@ const attrsLi = {
         <p class="y-aller-titre">{t('fiche.y_aller')}</p>
         <p class="y-aller-liens">
           <a href={`https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lon}#map=15/${e.lat}/${e.lon}`} rel="noopener">{t('fiche.voir_lieu')}</a>
-          {depart && <a href={`https://www.google.com/maps/dir/?api=1&origin=${depart[1]},${depart[0]}&destination=${e.lat},${e.lon}&travelmode=transit`} rel="noopener">{t('fiche.itineraire_transports')}</a>}
-          {depart && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${depart[1]}%2C${depart[0]}%3B${e.lat}%2C${e.lon}`} rel="noopener">{t('fiche.itineraire_voiture')}</a>}
+          {depart && parLaTerre && <a href={`https://www.google.com/maps/dir/?api=1&origin=${depart[1]},${depart[0]}&destination=${e.lat},${e.lon}&travelmode=transit`} rel="noopener">{t('fiche.itineraire_transports')}</a>}
+          {depart && parLaTerre && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${depart[1]}%2C${depart[0]}%3B${e.lat}%2C${e.lon}`} rel="noopener">{t('fiche.itineraire_voiture')}</a>}
           {depart && kmDepart != null && kmDepart <= 5 && <a href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${depart[1]}%2C${depart[0]}%3B${e.lat}%2C${e.lon}`} rel="noopener">{t('fiche.itineraire_pied')}</a>}
         </p>
         <details class="y-aller-carte" data-lieu-carte data-lat={e.lat} data-lon={e.lon} data-depart={depart ? JSON.stringify(depart) : ''}

@@ -1,0 +1,11 @@
+{
+  "c4d.voisin_1": "Nichts unter genau diesen Wörtern. Dein Thema „{sujet}“, das nahe dran ist, hat eine einzige kommende Veranstaltung: hier ist sie.",
+  "c4d.voisin_n": "Nichts unter genau diesen Wörtern. Hier sind die {n} kommenden Veranstaltungen deines Themas „{sujet}“, das nahe dran ist.",
+  "c4d.voisin_plus_1": "Dazu eine Veranstaltung deines Themas „{sujet}“, das nahe dran ist.",
+  "c4d.voisin_plus_n": "Dazu {n} Veranstaltungen deines Themas „{sujet}“, das nahe dran ist.",
+  "c4d.voisin_vide": "Auch dein verwandtes Thema „{sujet}“ hat nichts Kommendes in deinem Kalender.",
+  "c4d.elargir_mot": "Für eine breitere Suche: suche nach",
+  "c4d.elargir_mot_fin": "allein.",
+  "c4d.elargir": "Für eine breitere Suche: versuche ein allgemeineres Wort.",
+  "c4d.modifier": "bearbeiten"
+}

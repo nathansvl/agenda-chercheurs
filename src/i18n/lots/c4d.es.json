@@ -1,0 +1,11 @@
+{
+  "c4d.voisin_1": "Nada con estas palabras exactas. Tu tema «{sujet}», que está cerca, tiene un solo evento próximo: aquí está.",
+  "c4d.voisin_n": "Nada con estas palabras exactas. Estos son los {n} próximos eventos de tu tema «{sujet}», que está cerca.",
+  "c4d.voisin_plus_1": "Se añade un evento de tu tema «{sujet}», que está cerca.",
+  "c4d.voisin_plus_n": "Se añaden {n} eventos de tu tema «{sujet}», que está cerca.",
+  "c4d.voisin_vide": "Tu tema cercano «{sujet}» tampoco tiene nada próximo en tu agenda.",
+  "c4d.elargir_mot": "Para ampliar, busca",
+  "c4d.elargir_mot_fin": "solo.",
+  "c4d.elargir": "Para ampliar, prueba una palabra más general.",
+  "c4d.modifier": "modificar"
+}

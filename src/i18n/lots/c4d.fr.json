@@ -1,0 +1,11 @@
+{
+  "c4d.voisin_1": "Rien sous ces mots exacts. Ton sujet « {sujet} », qui en est proche, a un seul événement à venir : le voici.",
+  "c4d.voisin_n": "Rien sous ces mots exacts. Voici les {n} événements à venir de ton sujet « {sujet} », qui en est proche.",
+  "c4d.voisin_plus_1": "S'y ajoute un événement de ton sujet « {sujet} », qui en est proche.",
+  "c4d.voisin_plus_n": "S'y ajoutent {n} événements de ton sujet « {sujet} », qui en est proche.",
+  "c4d.voisin_vide": "Ton sujet proche « {sujet} » n'a rien à venir dans ton agenda non plus.",
+  "c4d.elargir_mot": "Pour élargir, cherche",
+  "c4d.elargir_mot_fin": "seul.",
+  "c4d.elargir": "Pour élargir, essaie un mot plus général.",
+  "c4d.modifier": "modifier"
+}

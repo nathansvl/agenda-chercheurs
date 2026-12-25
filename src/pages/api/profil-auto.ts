@@ -18,7 +18,9 @@ const CHAMPS = new Set(['discipline', 'mots', 'suivies', 'eviter', 'evitees', 'd
   // P8-09 (passe 8, 02/12/2026) : l'heure de saisie (_seq, 039) était retirée ici, si bien qu'un enregistrement lent parti
   // avant un autre (ou avant l'envoi de sortie de page) le réécrivait en finissant après lui : trajet, jour du mail, poste
   // perdus. Elle passe désormais, et enregistrerProfil n'écrit que l'envoi le plus récent de chaque formulaire.
-  '_seq']);
+  '_seq',
+  // G2 (passe C4, 25/12/2026) : heure d'ouverture de la page et champs qu'elle a changés (lib/profil, heuresChamps).
+  '_vu', '_changes']);
 
 export const POST: APIRoute = async ({ locals, request, cookies }) => {
   const user = locals.user;
@@ -35,6 +37,8 @@ export const POST: APIRoute = async ({ locals, request, cookies }) => {
   if (f0.get('suivre_exception') === '1' && f.has('temps_max')) {
     const { exceptionPour } = await import('../../lib/profil');
     f.set('temps_exception', String(exceptionPour(parseInt(String(f.get('temps_max')), 10) || 120)));
+    // G2 : le temps exceptionnel qui suit le temps habituel change avec lui.
+    if (f.has('_changes') && String(f.get('_changes')).split(',').includes('temps_max')) f.set('_changes', String(f.get('_changes')) + ',temps_exception');
   }
   // Accueil : le jour du mail tient en une liste (un jour, ou pas de mail), comme dans bienvenue.astro.
   if (f0.has('mail_jour')) {

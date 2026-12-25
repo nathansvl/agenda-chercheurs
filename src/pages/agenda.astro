@@ -520,6 +520,9 @@ const nbSujetCherche = sujetDeRecherche ? nbInteret(sujetDeRecherche) : 0;
 // P8-10 (passe 8) : « 16 » en tête et « 10 » résultats visibles (P4) : un sujet ou un type choisi cache des résultats ; le
 // nombre est celui des résultats montrés, partout sur la page.
 const trouvesVus = trouves.filter(e => !horsSujet(e)).length;
+// G3 (passe C4) : ce que le sujet voisin apporte à l'écran ; à zéro, il ne compte plus comme trouvé (la proposition d'ajout revient).
+const nVoisinVus = rechercheP?.voisin ? trouves.filter(e => e.sens && !horsSujet(e)).length : 0;
+const voisinSansRien = rechercheP?.voisinVide ?? (rechercheP?.voisin && nVoisinVus === 0 ? rechercheP.voisin : null);
 const nbVue = q && vue === 'liste' ? trouvesVus : avecEnregistres && vue === 'liste' ? mesEnregistres.length : avecEcartes && vue === 'liste' ? mesMasques.length : compteVue(evenements);
 // A33 : sur la carte, le nombre dit ce qu'il compte (les événements placés), pour ne pas contredire le détail au-dessus.
 const cleNb = vue === 'carte' ? 'fiche.nb_carte' : 'fiche.nb';
@@ -583,7 +586,7 @@ const lienLointains = lienAgenda({ loin: '1', sujet: null }) + '#lointains';
 // Proposition d'ajout depuis la recherche (01/12/2026, demande de Nathan) : le mot cherché, s'il n'est ni un sujet ni une
 // personne suivie, est proposé au-dessus des résultats ; « verifier » laisse le navigateur demander au lexique ou aux annuaires.
 // E2 (C2) : une requête qui désigne un sujet (« Coq ») ne propose plus de suivre des personnes nommées Le Coq.
-const proposition0 = vue === 'liste' && q && !rechercheP?.sujet && !rechercheP?.voisin ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
+const proposition0 = vue === 'liste' && q && !rechercheP?.sujet && !(rechercheP?.voisin && nVoisinVus > 0) ? proposer(q, { interets: interets.map(i => i.libelle), suivies: profil.suivies, depart: profil.depart_libelle, trouves, donnees }) : null;
 // P7-06 (passe 7, P2 et P3) : à 0 résultat, rien n'apparaissait tant que le navigateur n'avait pas interrogé le lexique. Un mot
 // qui n'est pas un nom de personne plausible est proposé tout de suite par le serveur (même règle que avis.js : une voyelle
 // et pas cinq consonnes de suite, ou un sigle) ; un nom passe encore par les annuaires.
@@ -914,6 +917,12 @@ lap('fin');
     <section class="mois resultats-recherche">
       <h2 class="avec-picto"><Fragment set:html={picto('chercher')} />{t('agenda2.resultats', { q })}</h2>
       <p class="note">{trouvesVus === 0 ? t('agenda2.resultats_0') : trouvesVus === 1 ? t('agenda2.resultats_1') : t('agenda2.resultats_n', { n: trouvesVus })} <a href={lienAgenda({ q: null })}>{t('agenda2.effacer_recherche')}</a></p>
+      {voisinSansRien && trouvesVus === 0 && (
+        <p class="piste-zero">{t('c4d.voisin_vide', { sujet: voisinSansRien.mot })}{' '}
+          {!suggestion && !pistes.length && (rechercheP?.porteur
+            ? <>{t('c4d.elargir_mot')} <a href={lienAgenda({ q: rechercheP.porteur })} data-nav-agenda>{rechercheP.porteur}</a> {t('c4d.elargir_mot_fin')}</>
+            : t('c4d.elargir'))}</p>
+      )}
       {/* P7-06 : à 0 résultat, une piste (le mot connu le plus proche) et l'ajout aux sujets, en une phrase. */}
       {/* D8 (tests C1, 14/12/2026) : « gentrification » : pastille à 7, recherche à 3. La pastille compte les traductions et le
           sens, la recherche les mots écrits : la page le dit dès que le mot cherché est un sujet, avec le nombre de la pastille. */}
@@ -932,8 +941,12 @@ lap('fin');
       {/* P9-01 et P8-01 (passes 8 et 9, 03/12/2026) : quatre des « événements centraux absents de l'agenda » (le séminaire de
           Strasbourg pour P7, Raphaëlle Branche pour P1, la soutenance de Besançon pour P10, celle de Pessac pour P5) avaient lieu
           le jour même et n'étaient plus atteignables : le tri les retire (P7-04), la recherche les montrait sans le dire. */}
-      {rechercheP?.voisin && (
-        <p class="piste-zero">{t('recherche.voisin', { sujet: rechercheP.voisin.mot })}</p>
+      {/* G3 (passe C4, 25/12/2026) : le sujet voisin n'est annoncé qu'avec ce qu'il apporte vraiment (un, plusieurs, ou rien du
+          tout, dit honnêtement avec une piste pour élargir), jamais « Voici les événements » suivi d'une liste vide. */}
+      {rechercheP?.voisin && nVoisinVus > 0 && (
+        <p class="piste-zero">{rechercheP.directs > 0
+          ? t(nVoisinVus === 1 ? 'c4d.voisin_plus_1' : 'c4d.voisin_plus_n', { n: nVoisinVus, sujet: rechercheP.voisin.mot })
+          : t(nVoisinVus === 1 ? 'c4d.voisin_1' : 'c4d.voisin_n', { n: nVoisinVus, sujet: rechercheP.voisin.mot })}</p>
       )}
       {trouves.filter(e => !e.loinProfil).length > 0 && <ol class="frise">{trouves.filter(e => !e.loinProfil).map(e => <Evenement e={e} retour={retour} cache={horsSujet(e)} attente={attente(e)} trouve={e.trouve} tard={horsDAtteinte(e as Trie, ajd, hP * 60 + mP) ? (finiAujourdhui(e as Trie, ajd, hP * 60 + mP) ? 'fini' : 'tard') : undefined} />)}</ol>}
       {/* E2 (C2) : l'homonyme (Lean Six Sigma pour un informaticien, anodes de carbone pour une économiste) passe après, sous un titre. */}
