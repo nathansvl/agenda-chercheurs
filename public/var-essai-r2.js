@@ -120,7 +120,6 @@
     if (fermer) fermer.addEventListener('click', function (ev) {
       if (matchMedia('(min-width: 1000px)').matches) return;
       ev.preventDefault(); pli.open = false;
-      if (location.hash === '#reglages') history.replaceState(null, '', location.pathname + location.search);
       var s = document.getElementById('r2-sorties'); if (s) s.scrollIntoView({ block: 'start' });
     });
   }
