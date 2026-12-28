@@ -167,9 +167,20 @@ export type Choix = { moment: Moment; envies: CodeEnvie[]; precisions: string[];
  *  Toulon, A11 de la passe du 28/12). */
 export const cleTitre = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/** Jours de la semaine (0 = dimanche) lus dans la phrase de la règle partagée joursDits (« Le mardi et le samedi », « Du
+ *  mardi au dimanche », « Tous les jours ») ; null si rien n'est dit. Un marché du mardi n'est donc ni compté ni montré le
+ *  week-end (lot V3 branché dans l'essai, 28/12). */
+const SEM = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+function semaineDite(dit?: string): Set<number> | null {
+  if (!dit || /tous les jours/i.test(dit)) return null;
+  const du = /^Du (\p{L}+) au (\p{L}+)/u.exec(dit);
+  if (du) { const a = SEM.indexOf(du[1]), b = SEM.indexOf(du[2]); if (a < 0 || b < 0) return null; const r = new Set<number>(); for (let i = a; ; i = (i + 1) % 7) { r.add(i); if (i === b) break; } return r; }
+  const l = SEM.map((n, i) => (new RegExp(`\\b${n}\\b`).test(dit) ? i : -1)).filter(i => i >= 0);
+  return l.length ? new Set(l) : null;
+}
 /** La sortie est-elle ouverte dans ces jours ? Une sortie en continu l'est si ses dates les recouvrent. */
 function joursDans(s: SortieVue, jours: string[]): string[] {
-  if (s.continu) return jours.filter(j => s.debut <= j && s.fin >= j);
+  if (s.continu) { const sem = semaineDite(s.joursDits); return jours.filter(j => s.debut <= j && s.fin >= j && (!sem || sem.has(jourSemaine(j)))); }
   return s.jours.filter(j => jours.includes(j));
 }
 /** Heure de Paris « HH:MM ». ESSAI_HEURE la fige pour les captures. */
@@ -313,7 +324,10 @@ export function quandEssai(s: SortieVue, j: string[], mo: Moment) {
   let quand: string;
   const finDite = (f: string) => f > ajouter(mo.jours[0], 150) ? `${dateCourte(f)} ${f.slice(0, 4)}` : dateCourte(f);
   const finLoin = s.continu && s.fin > mo.jours[mo.jours.length - 1] ? ` (jusqu'au ${finDite(s.fin)})` : '';
-  if (s.continu && mo.jours.length > 2) quand = s.fin <= mo.jours[mo.jours.length - 1] ? `jusqu'au ${nomJour(s.fin)} ${dateCourte(s.fin)}` : `jusqu'au ${finDite(s.fin)}`;
+  // Lot V3 : un marché en continu dit ses jours de la semaine (s.joursDits, calculé par sortiesVar avec la règle partagée
+  // joursDits) sur la semaine ; sur un jour ou un week-end, joursDans ne garde déjà que ses jours d'ouverture.
+  if (s.continu && s.joursDits && mo.jours.length > 2) quand = `${s.joursDits}${s.fin <= mo.jours[mo.jours.length - 1] ? `, jusqu'au ${nomJour(s.fin)} ${dateCourte(s.fin)}` : ` (jusqu'au ${finDite(s.fin)})`}`;
+  else if (s.continu && mo.jours.length > 2) quand = s.fin <= mo.jours[mo.jours.length - 1] ? `jusqu'au ${nomJour(s.fin)} ${dateCourte(s.fin)}` : `jusqu'au ${finDite(s.fin)}`;
   else if (j.length === 1) quand = J(j[0]);
   else if (j.length === 2) quand = `${J(j[0])} et ${J(j[1])}`;
   else quand = `${J(j[0])} au ${J(j[j.length - 1])}`;
