@@ -3,7 +3,7 @@
    titre de page, 22 nom d'envie et titre de sortie, 18 texte, 14 en capitales espacées pour les surtitres.
    Espacements de l'échelle 4, 8, 12, 16, 24, 32, 48, 64. */
 .r2 { width: min(1120px, calc(100% - 2 * var(--e-4))); margin-inline: auto; }
-.r2-barre { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); min-height: 72px; padding: var(--e-3) 0; border-bottom: 2px solid var(--encre); }
+.r2-barre { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); min-height: 72px; padding: var(--e-4) 0 var(--e-3); border-bottom: 2px solid var(--encre); }
 .r2-barre .barre-marque { min-height: 48px; }
 .r2-barre nav a { display: inline-flex; align-items: center; min-height: 48px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .r2-barre nav a:hover, .r2-barre nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 8px; }
