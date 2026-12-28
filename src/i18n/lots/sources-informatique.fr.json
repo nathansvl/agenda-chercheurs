@@ -1,0 +1,5 @@
+{
+  "sources.info_titre": "Informatique",
+  "sources.info_intro": "Les {n} agendas d'informatique lus : séminaires de laboratoire, congrès des langages et des preuves (POPL, CPP, JFLA, ITP), groupes de recherche.",
+  "sources.info_seminaires": "({n} séminaires)"
+}

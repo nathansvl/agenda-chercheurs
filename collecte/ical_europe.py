@@ -408,7 +408,10 @@ def convertir(f, e, aujourdhui):
         'langue': e.get('langue') or langue_de(titre + ' ' + desc, f.get('langue') or LANGUE_PAYS.get(pays, 'en')),
         # 01/12/2026 : discipline de l'agenda (laboratoire du RNSR, collecte/labos.py) posée devant les catégories de la source.
         # (seule, sans les catégories de la source, qui y mêlent « Agenda » ou « Salle de réunion »).
-        'disciplines': list(f['disciplines'])[:6] if f.get('disciplines') else [c for c in (e.get('cat') or [])][:6], 'themes': [], 'lien': lien, 'source_url': f['url'],
+        # 28/12/2026 (K6, Formath) : « themes » de l'agenda, des faits écrits sur la page du séminaire et absents du flux (le
+        # séminaire Formath de l'IRIF n'est nommé que sur sa page : son iCal « picube.ics » ne le dit nulle part) ; sans eux,
+        # chercher « Formath » ne trouvait aucune de ses séances.
+        'disciplines': list(f['disciplines'])[:6] if f.get('disciplines') else [c for c in (e.get('cat') or [])][:6], 'themes': list(f.get('themes') or [])[:8], 'lien': lien, 'source_url': f['url'],
         'source': SOURCE, 'verifie_par': SOURCE, 'verifie_le': aujourdhui,
         'texte_source': '\n'.join(filter(None, [f.get('nom', ''), e.get('citation', ''), titre, debut.isoformat(), fin.isoformat() if fin else '',
                                                 lieu, cats, e.get('organisateur', ''), lien, desc]))[:8000],

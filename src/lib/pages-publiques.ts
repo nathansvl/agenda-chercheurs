@@ -10,6 +10,7 @@ import type pg from 'pg';
 import { commeUtilisateur } from './db';
 import { instantane } from './instantane';
 import { lireChiffresAvec, type Chiffres } from './chiffres-accueil';
+import agendasFrance from '../../collecte/agendas_france.json';
 
 // Grands agendas lus chaque jour par un programme, sans IA (collecte/*.py) : nom, adresse et nombre d'événements à venir.
 // 21/12/2026 (lot E3, passe C2) : la biologiste et l'informaticien ne voyaient ici que des agendas de sciences humaines ; les
@@ -30,7 +31,37 @@ export const AGENDAS: { source: string; nom: string; url: string; flux?: string 
 ];
 
 export type SourcePublique = { nom: string; url: string; zone: string | null; lue: string | null };
-export type Publics = { lu_le: string; sources: SourcePublique[]; agendas: Record<string, number>; chiffres: Chiffres | null };
+// « info » : événements à venir par adresse lue, pour la rubrique informatique (absent d'un instantané d'avant le 28/12 au soir).
+export type Publics = { lu_le: string; sources: SourcePublique[]; agendas: Record<string, number>; chiffres: Chiffres | null; info?: Record<string, number> };
+
+// Même règle que lienHttp (agenda-ics.ts), copiée ici pour ne pas tirer le tri dans la collecte.
+const http = (lien: string | null | undefined) => { try { const u = new URL(String(lien ?? '').trim()); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
+export type LigneInfo = { nom: string; url: string; zone: string; flux: string[]; seminaires: number };
+// 28/12/2026 (K10, passes C3 et C4 : l'informaticien ne trouvait ni POPL, ni JFLA, ni les séminaires de son domaine) : rubrique
+// informatique de /sources. Deux origines : les séminaires lus par leur flux (collecte/agendas_france.json, discipline
+// « Informatique », regroupés par laboratoire : l'IRIF en publie une vingtaine) et les agendas du registre dont le nom ou la
+// zone disent l'informatique (laboratoires, congrès, zone « Thème : informatique… »). La collecte compte leurs événements à
+// venir (champ « info ») ; la page ne relit donc pas Neon.
+const INFO = /\b(informatique|informatics|computer science|computing|LIP6|IRIF|IRISA|LORIA|LaBRI|LIRIS|LIX|LMF|Inria|LITIS|Cambium|GDR GPL|POPL|CPP 20\d\d|JFLA|ITP|LIRMM|CRIStAL|Verimag|LIG|LIP|LIPN|LIUPPA|LIUM|LIFO|LIMOS|IRIT|GREYC|LS2N|Pascaline|MC2)\b/i;
+export function lignesInformatique(sources: SourcePublique[], langue = 'fr'): LigneInfo[] {
+  const parLabo = new Map<string, { nom: string; url: string; flux: string[] }>();
+  for (const f of (agendasFrance as any[]).filter(f => (f.disciplines ?? []).some((d: string) => /informat/i.test(d)) && http(f.site || f.url))) {
+    const site = new URL(http(f.site || f.url)), cle = site.hostname;
+    const g = parLabo.get(cle) ?? { nom: String(f.nom).replace(/,\s*(séminaire|agenda)\b.*$/i, ''), url: site.href, flux: [] };
+    g.flux.push(f.url);
+    if (g.flux.length > 1) g.url = site.origin + (/irif\.fr$/.test(cle) ? '/seminaires/index' : '/');
+    parLabo.set(cle, g);
+  }
+  // Deux pages d'un même agenda (même nom, même zone) ne font qu'une ligne.
+  const parNom = new Map<string, LigneInfo>();
+  for (const s of sources.filter(s => http(s.url) && INFO.test(`${s.nom} ${s.zone}`) && !parLabo.has(new URL(http(s.url)).hostname))) {
+    const nom = s.nom || new URL(http(s.url)).hostname, cle = `${nom}|${s.zone}`;
+    const l = parNom.get(cle);
+    if (l) l.flux.push(s.url); else parNom.set(cle, { nom, url: http(s.url), zone: s.zone ?? '', flux: [s.url], seminaires: 0 });
+  }
+  return [...[...parLabo.values()].map(g => ({ nom: g.nom, url: g.url, zone: '', flux: g.flux, seminaires: g.flux.length })), ...parNom.values()]
+    .sort((a, b) => a.nom.localeCompare(b.nom, langue, { sensitivity: 'base' }));
+}
 
 type Client = Pick<pg.PoolClient, 'query'>;
 /** Lecture dans la base (connexion déjà placée dans l'espace et le schéma app) : par la collecte, ou par le site en repli. */
@@ -45,8 +76,12 @@ export async function lirePublics(db: Client, o: { collecte?: boolean } = {}): P
       left join unnest($2::text[], $3::text[]) f(flux, source) on e.source_url = f.flux
       where not e.masque and (e.source = any($1) or e.source_url = any($2)) and coalesce(e.date_limite, e.date_fin, e.date_debut) >= current_date group by 1`,
       [AGENDAS.filter(a => !a.flux).map(a => a.source), AGENDAS.filter(a => a.flux).map(a => a.flux), AGENDAS.filter(a => a.flux).map(a => a.source)]);
+  const inf = await db.query(`select source_url, count(*)::int n from evenements
+      where not masque and source_url = any($1) and coalesce(date_limite, date_fin, date_debut) >= current_date group by 1`,
+      [lignesInformatique(src.rows).flatMap(l => l.flux)]);
   const chiffres = await lireChiffresAvec(db).catch(() => null);
-  return { lu_le: new Date().toISOString(), sources: src.rows, agendas: Object.fromEntries(cpt.rows.map((r: any) => [r.source, r.n])), chiffres };
+  return { lu_le: new Date().toISOString(), sources: src.rows, agendas: Object.fromEntries(cpt.rows.map((r: any) => [r.source, r.n])), chiffres,
+    info: Object.fromEntries(inf.rows.map((r: any) => [r.source_url, r.n])) };
 }
 
 /** Ce que l'instantané embarqué porte pour l'espace courant, ou null (instantané absent, périmé ou plus ancien). */

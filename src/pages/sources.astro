@@ -1,7 +1,7 @@
 ---
 import { lienHttp } from '../lib/agenda-ics';  // U9 (30/11/2026) : une source mal formée ne fait plus tomber la page
 import Page from '../layouts/Page.astro';
-import { AGENDAS, pagesPubliques } from '../lib/pages-publiques';
+import { AGENDAS, pagesPubliques, lignesInformatique } from '../lib/pages-publiques';
 import { espaceCourant } from '../lib/espace';
 import { dateLongue, nomDiscipline } from '../i18n';
 import listesConf from '../../collecte/listes.json';
@@ -55,6 +55,8 @@ const parDiscipline = Object.entries(Object.groupBy(listesLues, (x: any) => x.di
   .map(([d, l]) => ({ d: d || t('sources.listes_pluri'), pluri: !d, l: (l as any[]).sort((a, b) => a.nom.localeCompare(b.nom, langue, { sensitivity: 'base' })) }))
   .sort((a, b) => Number(a.pluri) - Number(b.pluri) || a.d.localeCompare(b.d, langue));
 const compte = publics.agendas;
+const infoLignes = lignesInformatique(sources, langue);
+const infoN = (l: { flux: string[] }) => l.flux.reduce((s, u) => s + (publics.info?.[u] ?? 0), 0);
 ---
 <Page titre={t('sources.titre')}>
   <h1>{t('sources.titre')}</h1>
@@ -64,6 +66,13 @@ const compte = publics.agendas;
     <p>{t('sources.grands_intro')}</p>
     <ul class="simple-liste">
       {AGENDAS.map(a => <li><a href={a.url} rel="noopener">{a.nom}</a>{t('sources.desc.' + a.source)}{(compte[a.source] ?? 0) > 1 && <> <span class="note">({t('sources.grands_n', { n: compte[a.source] })})</span></>}</li>)}
+    </ul>
+  </section>
+  <section id="informatique" class="sources-info">
+    <h2>{t('sources.info_titre')}</h2>
+    <p>{t('sources.info_intro', { n: infoLignes.length })}</p>
+    <ul class="simple-liste info-liste">
+      {infoLignes.map(l => <li><a href={l.url} rel="noopener">{l.nom}</a>{l.seminaires > 1 && <> {t('sources.info_seminaires', { n: l.seminaires })}</>}{l.zone && <span class="note"> ({l.zone.replace(/^Th[eè]me\s*:\s*/i, '')})</span>}{infoN(l) > 1 && <> <span class="note">({t('sources.grands_n', { n: infoN(l) })})</span></>}</li>)}
     </ul>
   </section>
   <section id="pays" class="sources-pays">
@@ -121,6 +130,9 @@ const compte = publics.agendas;
   </script>
   <style is:global>
     .sources-pays { margin-block-start: 32px; }
+    .sources-info { margin-block-start: 32px; }
+    .info-liste { columns: 2 22rem; column-gap: 40px; overflow-wrap: anywhere; }
+    .info-liste li { break-inside: avoid; }
     .sources-pays:focus { outline: none; }  /* focus posé par focus.js après le clic sur un pays : pas de cadre autour de toute la section */
     .pays-chercher { display: flex; gap: 8px; max-inline-size: 520px; margin-block: 12px 16px; }
     .pays-chercher input { flex: 1 1 auto; min-inline-size: 0; min-block-size: 44px; font: inherit; padding-inline: 12px; border: 2px solid var(--champ, var(--encre)); background: var(--carte); color: var(--encre); }

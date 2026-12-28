@@ -285,7 +285,8 @@
   "nom": "INSEI (ex-INSHEA), événements",
   "url": "https://www.inshea.fr/recherche/actualites-et-evenements-du-pole-recherche",
   "motif": "ins(?:hea|ei)\\.fr/evenement/[\\w-]+$",
-  "ville": "Suresnes",
+  "ville": "Saint-Germain-en-Laye",
+  "note_ville": "28/12/2026 (K14) : l'INSEI (ex-INSHEA, Suresnes) est au 2, rue Pasteur, 78100 Saint-Germain-en-Laye, d'après sa page du colloque de la Chaire UNESCO AUEN (https://www.insei.fr/evenement/colloque-international-de-la-chaire-unesco-auen-accessibilite-universelle-education-et) ; Suresnes, ville par défaut, plaçait ses événements à l'ancienne adresse.",
   "pays": "FR",
   "format": "fiches",
   "nature": "recherche",
@@ -1748,7 +1749,9 @@
   "note": "14/12/2026 (D2, Y7) : flux iCal publié par l'IRIF pour chaque séminaire (lien « calendrier des séances, format iCal »). robots.txt : interdit tout le site à une liste nommée de robots d'IA (GPTBot, ClaudeBot, CCBot...) et ne pose aucune règle pour « * » ni pour notre robot, lecteur sans IA ; mentions légales sans licence : droits réservés, faits et lien seulement.",
   "lieu_complement": "IRIF, bâtiment Sophie-Germain, 8 place Aurélie-Nemours, 75013 Paris",
   "titre_orateur": "tiret",
-  "seminaire": "Séminaire IRIF Picube"
+  "seminaire": "Séminaire Formath (IRIF, Picube)",
+  "themes": ["séminaire Formath", "Formath", "mathématiques formalisées", "formalized mathematics"],
+  "note_themes": "28/12/2026 (K6) : la page du séminaire dit « Le séminaire Formath (Formalized mathematics) est le séminaire de l'équipe Picube » ; le flux iCal ne le nomme pas."
  },
  {
   "nom": "IRIF (Université Paris Cité, CNRS), séminaire Preuves, programmes et systèmes",
