@@ -39,6 +39,7 @@
 .r2-depart .ci-aide { margin-bottom: var(--e-2); }
 .r2-depart .bouton-var { min-height: 52px; }
 .r2-depart .suggestions { z-index: 6; }
+.r2-depart .champ-vider { font-size: 1.375rem; }
 /* Un refus affiché sous le champ : Valider passe dessous, pour rester collé au champ et pas au message. */
 .r2-depart:has(.erreur-var) { grid-template-columns: minmax(0, 1fr); row-gap: var(--e-3); }
 .r2-depart:has(.erreur-var) .bouton-var { justify-self: start; }
@@ -52,7 +53,7 @@
 .r2-selection > *, .r2-question > * { min-width: 0; }
 @media (min-width: 1000px) {
   .r2-selection { grid-template-columns: 360px 1fr; gap: var(--e-8); align-items: start; }
-  .r2-contexte { position: sticky; top: var(--e-5); }
+  /* Plus collante depuis le tour 2 : avec les réglages affichés, la colonne dépasse l'écran et son bas devenait inaccessible. */
 }
 @media (min-width: 1000px) { .r2-selection > :last-child { max-width: 720px; } }
 .r2-pour { margin-top: var(--e-4) !important; }
@@ -67,9 +68,12 @@
   .r2-reglages .r2-filtre { white-space: nowrap; }
 }
 .r2-filtre { display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; padding: var(--e-2) var(--e-3); border: 2px solid var(--encre); background: var(--papier);
-  color: var(--encre); font: 600 1rem/1.2 var(--sans); text-decoration: none; }
+  color: var(--encre); font: 600 1.125rem/1.2 var(--sans); text-decoration: none; }
 .r2-filtre[aria-pressed="true"], .r2-filtre[aria-current="true"] { background: var(--encre); color: var(--papier); }
 .r2-filtre .n { font-weight: 400; }
+/* Nom et nombre d'une pastille : un corps d'écart (le corps est posé sur le bloc, pas sur le lien). */
+.r2-filtres > li { font-size: 1.125rem; }
+.r2-filtre { gap: var(--e-5); }
 .r2-reglages { margin-top: var(--e-5); }
 .r2-reglages > .r2-groupe { margin-top: 0; }
 .r2-groupe + .r2-groupe { margin-top: var(--e-5); }
@@ -89,14 +93,14 @@
 .r2-s .faits .inconnu { font-weight: 400; color: var(--gris); }
 .r2-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-4); margin-top: var(--e-4); }
 .r2-geste { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: var(--e-2) var(--e-4); border: 2px solid var(--encre);
-  background: var(--papier); color: var(--encre); font: 700 1rem/1.2 var(--sans); cursor: pointer; }
+  background: var(--papier); color: var(--encre); font: 700 1.125rem/1.2 var(--sans); cursor: pointer; }
 .r2-geste:hover { text-decoration: underline; text-underline-offset: 4px; }
 .r2-geste[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
 /* « Moins de ça » (N12) : un lien gris au bout de la ligne, loin de « Ça me tente », sans cadre. */
 .r2-moins-lien { display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; padding: 0; border: 0; background: none; color: var(--gris);
-  font: 400 1rem/1.2 var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  font: 400 1.125rem/1.2 var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .r2-moins-lien:hover, .r2-moins-lien[aria-expanded="true"] { color: var(--encre); }
-.r2-garde-dit { flex-basis: 100%; margin-top: calc(-1 * var(--e-1)) !important; color: var(--gris); font-size: 1rem; }
+.r2-garde-dit { flex-basis: 100%; margin-top: calc(-1 * var(--e-1)) !important; color: var(--gris); font-size: .875rem; }
 .r2-garde-dit:empty { display: none; }
 html:not(.js) .r2-moins-lien { display: none; }
 .r2-details > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; list-style: none; }

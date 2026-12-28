@@ -102,5 +102,11 @@
     var f = ev.target.closest && ev.target.closest('form[data-depart-auto]');
     if (f) { if (f.requestSubmit) f.requestSubmit(); else f.submit(); }
   });
+  // Au téléphone, chaque rangée de réglages qui défile s'ouvre sur ce qui est choisi (l'envie en cours, une précision).
+  document.querySelectorAll('.r2-reglages .r2-filtres').forEach(function (r) {
+    if (r.scrollWidth <= r.clientWidth) return;
+    var on = r.querySelector('[aria-current="true"], [aria-pressed="true"]');
+    if (on) r.scrollLeft = Math.max(0, on.closest('li').offsetLeft - r.offsetLeft - 16);
+  });
   compteur();
 })();
