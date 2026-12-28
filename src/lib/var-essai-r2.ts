@@ -137,7 +137,14 @@ export function departEssai(cookies: AstroCookies, e: EtatEssai): Depart {
 }
 export function departDeCode(c: string | null): Depart | null {
   if (!c) return null;
-  if (c.startsWith('c:')) { const k = c.slice(2); const x = communeDe(k); return x.code === k ? departDeCommune(x) : null; }
+  if (c.startsWith('c:')) {
+    const k = c.slice(2);
+    // Toute commune connue de l'autocomplétion (La Ciotat, Aubagne… hors du Var compris), pas seulement celles du tableau
+    // des trajets : sinon le départ choisi était perdu au rendu suivant (Léa, passe à l'aveugle du 28/12, N1).
+    const l = LIEUX.find(x => x.genre === 'c' && x.code === k);
+    if (l) return { code: l.code, nom: l.nom, commune: l.commune, lat: l.lat, lon: l.lon, genre: 'c' };
+    const x = communeDe(k); return x.code === k ? departDeCommune(x) : null;
+  }
   if (c.startsWith('l:')) {
     const [nom, code] = c.slice(2).split('|');
     const l = LIEUX.find(x => x.genre === 'l' && x.nom === nom && x.code === code);
@@ -294,8 +301,9 @@ export function quandEssai(s: SortieVue, j: string[], mo: Moment) {
   const h = horaireDit(s);
   const J = (x: string) => mo.code === 'sem' ? `${nomJour(x)} ${dateCourte(x)}` : nomJour(x);
   let quand: string;
-  const finLoin = s.continu && s.fin > mo.jours[mo.jours.length - 1] ? ` (jusqu'au ${dateCourte(s.fin)})` : '';
-  if (s.continu && mo.jours.length > 2) quand = s.fin <= mo.jours[mo.jours.length - 1] ? `jusqu'au ${nomJour(s.fin)} ${dateCourte(s.fin)}` : `jusqu'au ${dateCourte(s.fin)}`;
+  const finDite = (f: string) => f > ajouter(mo.jours[0], 150) ? `${dateCourte(f)} ${f.slice(0, 4)}` : dateCourte(f);
+  const finLoin = s.continu && s.fin > mo.jours[mo.jours.length - 1] ? ` (jusqu'au ${finDite(s.fin)})` : '';
+  if (s.continu && mo.jours.length > 2) quand = s.fin <= mo.jours[mo.jours.length - 1] ? `jusqu'au ${nomJour(s.fin)} ${dateCourte(s.fin)}` : `jusqu'au ${finDite(s.fin)}`;
   else if (j.length === 1) quand = J(j[0]);
   else if (j.length === 2) quand = `${J(j[0])} et ${J(j[1])}`;
   else quand = `${J(j[0])} au ${J(j[j.length - 1])}`;

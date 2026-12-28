@@ -3,12 +3,15 @@
 // choix « en journée » ne garde rien qui commence après 19 h ; les gestes appris (moins de, écartée) se respectent ; le
 // cookie mal formé repart de zéro. Sans réseau ni base : lit l'instantané local du Var.
 // Lancer : npx tsx tests/var-essai-r2.test.ts   (code de sortie 1 au moindre écart)
-import { ENVIES, moments, monde, selection, cinq, comptes, nettoyerEtat, ETAT_VIDE, cleTitre, type Monde } from '../src/lib/var-essai-r2';
+import { departDuTexte } from '../src/lib/var-profil';
+import { departDeCode, codeDeDepart, ENVIES, moments, monde, selection, cinq, comptes, nettoyerEtat, ETAT_VIDE, cleTitre, type Monde } from '../src/lib/var-essai-r2';
 
 let echecs = 0;
 const ok = (cond: unknown, quoi: string) => { if (!cond) echecs++; console.log((cond ? 'ok    ' : 'ÉCHEC ') + quoi); };
 const faux = { get: () => undefined, has: () => false } as any;
 const m0 = monde(faux);
+// Un départ hors du Var tapé dans le champ (La Ciotat) survit au rendu suivant (N1 de la passe du 28/12).
+for (const t of ['La Ciotat', 'Aubagne', 'Fréjus', 'Cuers']) { const d = departDuTexte(t); ok(d && departDeCode(codeDeDepart(d))?.nom === d.nom, `départ « ${t} » relu après écriture`); }
 const base = { mo: '' as const, gratuit: false, ages: [] as string[] };
 
 for (const mo of moments(m0.jour)) {
