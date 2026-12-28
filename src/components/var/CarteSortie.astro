@@ -11,7 +11,7 @@
 // Ouverte : producteur et date de la fiche). Sans JavaScript, le volet reste ouvert (le script seul le cache).
 // Les attributs data-* servent aux filtres et au rangement par temps de route du navigateur.
 import Picto from './Picto.astro';
-import { type SortieVue, quandDit, sourceDit, pratique, lienPageDit, resumeSansPhrase, faitsDit, dateLongue, dateCourte, horaireDit, insecables } from '../../lib/var-sorties';
+import { type SortieVue, ajouter, quandDit, sourceDit, pratique, lienPageDit, resumeSansPhrase, faitsDit, dateLongue, dateCourte, horaireDit, insecables } from '../../lib/var-sorties';
 import { lienGoogle, lienOutlook, lienIcs, itineraire, creneau } from '../../lib/var-agenda';
 import type { Depart } from '../../lib/var-trajets';
 import { avecEmoji } from '../../lib/var-emojis';
@@ -31,7 +31,11 @@ const Titre = titreNiveau;
 // Le « quand » sans l'heure (« Samedi et dimanche », « jusqu'au 3 janvier »), en tête de la ligne de faits.
 const quandBrut = quandImpose ?? (sansQuand ? (s.continu ? quandDit(s) : '') : quandDit(s, jour));
 const quand = s.heure && quandBrut.endsWith(`, ${s.heure}`) ? quandBrut.slice(0, -(s.heure.length + 2)) : quandBrut;
-const faits = faitsDit(s, { quand, commune, jour });
+// Une séance affichée « Samedi et dimanche » : les séances du jour ne s'écrivent dans la ligne que si elles sont les mêmes
+// les deux jours ; sinon la fiche dépliée donne celles de chaque jour.
+const lendemain = jour && quandImpose === 'Samedi et dimanche' ? ajouter(jour, 1) : '';
+const deuxHoraires = !!lendemain && horaireDuJour(s, jour) !== horaireDuJour(s, lendemain);
+const faits = faitsDit(s, { quand, commune, jour: deuxHoraires ? undefined : jour });
 // V3 (28/12/2026, U11) : les autres films de la même salle ce jour-là, regroupés sous celui-ci (src/lib/var-regles-fiches.ts).
 const autres = s.autresFilms ?? [];
 const autresDit = autresFilmsDit(s);
@@ -55,7 +59,7 @@ const date = s.continu
   ? `${s.joursDits ? s.joursDits + ', j' : 'J'}usqu'au ${dateCourte(s.fin)}${horaire ? `, ${horaire}` : ''}`
   : s.jours.length > 1 && !jour
     ? `Du ${dateCourte(s.jours[0])} au ${dateCourte(s.jours[s.jours.length - 1])}${horaire ? `, ${horaire}` : ''}`
-    : `${dateLongue(c.jour).replace(/^./, x => x.toUpperCase())}${horaire ? `, ${horaire}` : ''}`;
+    : `${dateLongue(c.jour).replace(/^./, x => x.toUpperCase())}${horaire ? `, ${horaire}` : ''}${deuxHoraires ? ` ; ${dateLongue(lendemain)}, ${horaireDuJour(s, lendemain) || 'horaire non indiqué'}` : ''}`;
 const depart = commune && typeof commune === 'object' ? commune : null;
 const aGeo = s.lat != null || !!(s.lieuPrecis || s.adresse);
 const jourIcs = s.continu || s.jours.length > 1 ? c.jour : undefined;
