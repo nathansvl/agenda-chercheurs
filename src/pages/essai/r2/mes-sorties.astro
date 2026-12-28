@@ -12,7 +12,7 @@ const l = cartesGardees(m);
   <div class="r2-texte">
     <h1 class="r2-h1">Mes sorties</h1>
     {l.length
-      ? <p class="r2-chapo">{l.length > 1 ? `Les ${l.length} sorties` : 'La sortie'} que vous avez gardées, de la plus proche à la plus lointaine.</p>
+      ? <p class="r2-chapo">{l.length > 1 ? `Les ${l.length} sorties que vous avez gardées, de la plus proche à la plus lointaine.` : 'La sortie que vous avez gardée.'}</p>
       : <p class="r2-chapo">Aucune sortie gardée pour l'instant. Touchez «&nbsp;Ça me tente&nbsp;» sous une sortie pour la retrouver ici.</p>}
   </div>
   {l.length > 0 && <ul class="r2-liste" role="list" style="margin-top: var(--e-6); max-width: 760px">{l.map(s => <li><CarteEssai s={s} dep={m.depart} retirer /></li>)}</ul>}
