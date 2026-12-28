@@ -5,7 +5,7 @@
 
 /** Gestes comptés sur une fiche, par nom de bouton du journal. */
 export function gesteDe(cible: string): string | null {
-  if (cible === 'deplier') return 'déplier';
+  if (cible === 'deplier' || cible === 'deplier:fiche') return 'déplier';
   if (cible === 'sortie:bouton-page') return 'page';
   if (/^lien:\/api\/evenement-ics\//.test(cible) || /^sortie:(calendar\.google\.com|outlook\.)/.test(cible)) return 'calendrier';
   if (cible === 'valeur=interesse') return 'enregistrer';

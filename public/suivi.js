@@ -126,6 +126,14 @@
 
     d.addEventListener('click', function (e) {
       var el = e.target && e.target.closest ? e.target.closest(CLIQUABLE) : null;
+      // K16 C : la fiche entière se déplie au clic (interactions.js) sans passer par un bouton ; ce clic-là est noté
+      // « deplier:fiche », avec le rang de la fiche (seulement à l'ouverture ; texte sélectionné et clics dans le volet exclus).
+      if (!el && e.button === 0 && e.target && e.target.closest) {
+        var li = e.target.closest('#resultats li.evt[id^="e-"]');
+        var dp = li && li.querySelector('[data-deplier]');
+        if (li && !li.classList.contains('replie') && !(dp && dp.getAttribute('aria-expanded') === 'true') && !e.target.closest('.volet, .outils-evt') && !String(getSelection()).trim()) { pousser('clic', 'deplier:fiche', contexte(li)); plusTard(); }
+        return;
+      }
       if (!el || el.closest('[data-suivi-non]')) return;
       pousser('clic', nom(el), contexte(el));
       // Un lien ou un envoi qui quitte la page : le lot part tout de suite, pendant que la page vit encore (l'envoi de
