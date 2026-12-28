@@ -34,7 +34,7 @@ import { avecRaisonsRecherche } from '../lib/raisons-recherche';
 import { createHash } from 'node:crypto';
 import { retenirFiches } from '../lib/fiche-memo';
 import { picto } from '../lib/pictos';
-import AttenteClassement from '../components/AttenteClassement.astro';
+import BandeauClassement from '../components/BandeauClassement.astro';
 import { marquer, type Chrono } from '../lib/chrono';
 
 const { t, user, langue } = Astro.locals;
@@ -173,12 +173,17 @@ const demandeEnCours = !!etatCl?.demande && etatCl.demande.etat === 'en_cours' &
 const aClasser = !!etatCl && (etatCl.perime || !etatCl.empreinte) && (profil.mots.length > 0 || profil.suivies.length > 0);
 const directPossible = classementDirectPossible(user.email);
 if (aClasser && !demandeEnCours && directPossible) programmerClassement(user, 0);
-const mentionClassement: 'premier' | 'maj' | null = aClasser && (directPossible || demandeEnCours) ? (etatCl!.empreinte ? 'maj' : 'premier') : null;
-// E1 (passe à l'aveugle C2, 15/12/2026, décision de Nathan) : plus jamais de liste provisoire par règles pendant que le
-// classement se prépare (25 à 44 s mesurés ; 5 testeurs sur 7 avaient jugé le site sur ce bruit). L'agenda attend derrière
-// un écran qui dit ce qui se fait, étape par étape, sur l'état réel de la demande (AttenteClassement.astro, migration 064),
-// et se recharge quand la sélection est prête. Même chose après un changement de sujets ou de trajet qui relance le
-// classement. Une recherche, les listes Enregistrés et Masqués et la suite légère de la page ne sont pas concernées.
+// K9 (28/12/2026) : « Je refais ta sélection avec tes nouveaux réglages » s'affichait à la première visite (Z1, Z2, Z5 en C4) :
+// le classement lancé dès l'écran du trajet (E1, avantFin) laisse une empreinte que la fin de l'accueil rend périmée. L'arrivée
+// depuis l'accueil (?bienvenue) est toujours une première sélection.
+// K9, aveugle A2 (28/12/2026) : un classement relancé pour un profil jugé « à jour hors trajet » (trajet ou ponts changés)
+// tournait sans rien dire, et la suite légère de la page (suite-agenda.js) rapportait ensuite des lignes « pourquoi »
+// réécrites. Une demande en cours montre toujours le bandeau.
+const mentionClassement: 'premier' | 'maj' | null = (aClasser && (directPossible || demandeEnCours)) || demandeEnCours ? (etatCl?.empreinte && !Astro.url.searchParams.has('bienvenue') ? 'maj' : 'premier') : null;
+// E1 (passe C2, 15/12/2026) puis K9 (28/12/2026, décision de Nathan, option A) : pendant que le classement se prépare, un
+// bandeau en tête dit où en est la demande (BandeauClassement.astro, migration 064) et l'agenda reste lisible dessous ; la
+// liste est remplacée une seule fois, quand la sélection est prête. Une recherche, les listes Enregistrés et Masqués et la
+// suite légère de la page ne sont pas concernées.
 const attenteClassement = !!mentionClassement && !q && !avecEnregistres && !avecEcartes && !Astro.request.headers.has('x-suite-agenda');
 // P7-04 : ordre de la liste, par intérêt (défaut, ordre du classement en tête de bande) ou par date, gardé dans un cookie.
 const ordreParam = Astro.url.searchParams.get('ordre');
@@ -604,8 +609,6 @@ const texteVoir = nbVue === 0 ? (avecFiltre ? t('menu.voir_0') : t('d2.voir_0_ag
 lap('fin');
 ---
 <Page titre={t('agenda.titre')} courant="/agenda">
-  {attenteClassement && <AttenteClassement genre={mentionClassement!} lus={donnees.prep.length} sujets={profil.mots} personnes={profil.suivies.length}
-    depart={profil.depart_libelle ? departNom : ''} transport={profil.transport} />}
   {bienvenue && (
     /* Fin de l'accueil : écran d'analyse A2 « La ligne » (choix de Nathan du 30/11/2026, maquette cadrage/ecrans-analyse).
        Une ligne de train part des yeux (gare de départ = la commune), descend en freinant et dessert chaque ville dans l'ordre
@@ -765,6 +768,10 @@ lap('fin');
   {/* P4-12 (passe 4, 02/12/2026) : les rangées de sujets et de types se parcourent aux flèches sans que rien ne le dise ;
       chaque pastille est décrite par cette consigne (aria-describedby, posé par avis.js). */}
   <p class="sr" id="consigne-fleches">{t('p4a.consigne_fleches')}</p>
+  {attenteClassement && <BandeauClassement genre={mentionClassement!} lus={donnees.prep.length} />}
+  {/* K9 : à la sortie de l'accueil avec un classement en cours, les écrans passés restent signalés (le message « Ton agenda est
+      prêt », qui donne le nombre d'événements, attend la sélection finale et ne vient pas sur la liste d'attente). */}
+  {attenteClassement && passesOnb.length > 0 && <p class="depart-labo">{t(passesOnb.length === 1 ? 'onb.passes_1' : 'onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}{' '}<a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`}>{t('onb.ouvrir_reglages')}</a></p>}
   {bienvenue && <p class="message ok" role="status" tabindex="-1" data-focus>{profil.depart_libelle ? t('agenda.bienvenue', { depart: profil.depart_libelle, n: visibles.length }) : t('agenda.bienvenue_sans_depart', { n: visibles.length })}
     {passesOnb.length > 0 && <> {t(passesOnb.length === 1 ? 'onb.passes_1' : 'onb.passes', { liste: passesOnb.map(e => t(`onb.${e}.titre`)).join(', ') })}</>}
     {passesOnb.length > 0 && <>{' '}<a href={`/reglages#${ANCRE_ONB[passesOnb[0]]}`} class="lien-picto"><Fragment set:html={picto('reglages')} />{t('onb.ouvrir_reglages')}</a></>}</p>}

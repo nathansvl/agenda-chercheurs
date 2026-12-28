@@ -111,6 +111,7 @@
     div.classList.add('actif');
 
     function dire(s) { annonce.textContent = ''; setTimeout(function () { annonce.textContent = s; }, 30); }
+    var origines = {};
     var restaure = Array.isArray(brouillon) && brouillon.join('\n') !== ta.value;
     function sync() {
       ta.value = valeurs.join('\n');
@@ -120,6 +121,8 @@
 
     function ligne(v, nouvelle) {
       var li = el('li', 'etq' + (nouvelle ? ' nouvelle' : '')); li.setAttribute('data-cle', norm(v)); li.title = v;
+      // K17 (28/12/2026) : un sujet repris du domaine porte la marque « domaine », pour que le lien se voie sans lire.
+      if (origines[norm(v)]) { li.classList.add('etq-de-domaine'); li.appendChild(el('span', 'etq-origine', T.dom_marque || '')); }
       li.appendChild(el('span', 'etq-texte', v));
       if (genre === 'sujets' || genre === 'noms') { var c = el('span', 'etq-compte', comptes[norm(v)] ? '' : (genre === 'sujets' ? T.calcul : '')); li.appendChild(c); }
       var x = el('button', 'etq-retirer', '×'); x.type = 'button'; x.setAttribute('aria-label', fmt(T.retirer, { x: v }));
@@ -223,7 +226,48 @@
       return ajouter(v, garderFocus);
     }
 
+    // K11 (28/12/2026, décision de Nathan, option A) : un mot à plusieurs sens les propose avant d'être gardé. Passe C4 :
+    // « Coq » + Entrée gardé tel quel (0 événement) alors que la liste proposait « Coq (assistant de preuve) ». Un mot seul
+    // est ambigu quand le lexique lui connaît un sens précisé entre parenthèses (« Coq (assistant de preuve) », « Python
+    // (programming language) ») : Entrée ouvre alors le choix, les sens puis le mot seul, « tous sens confondus ». Une seconde
+    // Entrée garde le mot tel quel. Une règle plus large (mot presque absent de l'agenda qui ne vit qu'en expressions) faisait
+    // aussi demander « chômage » (chômage des jeunes, structurel…), contre P4-17 : retirée.
+    var sensVu = '', dernierLex = '';
+    function sensDe(q, termes) {
+      var n = norm(q);
+      if (!n || n.indexOf(' ') >= 0 || n.length < 2) return null;
+      var precises = termes.filter(function (x) { return /\(/.test(x.t) && norm(x.t).indexOf(n + ' ') === 0; });
+      return precises.length ? precises.slice(0, 6) : null;
+    }
+    function montrerSens(q, choix) {
+      clearTimeout(tmLex); clearTimeout(tmAttente); dernierLex = q; sensVu = norm(q);
+      suggestions.textContent = '';
+      suggestions.appendChild(el('span', 'etq-connus etq-sens', fmt(T.sens_titre || '{x}', { x: q })));
+      choix.forEach(function (x) {
+        var b = el('button', x.n ? 'etq-dans' : '', '+ ' + x.t); b.type = 'button'; b.dataset.terme = x.t;
+        if (x.n) b.appendChild(el('span', 'etq-n', T.dans_agenda));
+        b.addEventListener('click', function () { input.value = ''; sensVu = ''; ajouter(x.t, true, true, false); dernierLex = ''; });
+        suggestions.appendChild(b);
+      });
+      var b0 = el('button', 'etq-libre etq-sens-seul', '+ ' + fmt(T.sens_seul || '{x}', { x: q })); b0.type = 'button';
+      b0.addEventListener('click', function () { input.value = ''; sensVu = ''; ajouter(q, true, true); suggestions.hidden = true; dernierLex = ''; });
+      suggestions.appendChild(b0);
+      suggestions.hidden = false;
+      dire(fmt(T.sens_titre || '{x}', { x: q }));
+    }
+    function termesAffiches() {
+      return propositions().filter(function (b) { return b.dataset.terme; }).map(function (b) { return { t: b.dataset.terme, n: Number(b.dataset.n || 0) }; });
+    }
     input.addEventListener('keydown', function (e) {
+      // K11 : seulement sur les propositions déjà affichées pour ce texte ; sinon Entrée garde le texte tapé, sans attendre (P4-17).
+      if (e.key === 'Enter' && genre === 'sujets' && input.value.trim() && T.sens_titre && !suggestions.hidden) {
+        var q0 = input.value.trim();
+        if (norm(q0) === sensVu) sensVu = '';  // seconde Entrée : le mot est voulu tel quel
+        else if (norm(dernierLex) === norm(q0)) {
+          var choix = sensDe(q0, termesAffiches());
+          if (choix) { e.preventDefault(); montrerSens(q0, choix); return; }
+        }
+      }
       if (e.key === 'Enter' && input.value.trim() && !suggestions.hidden) {
         var c = completion(input.value);
         if (c) { e.preventDefault(); input.value = ''; ajouter(c, true, true); return; }
@@ -413,6 +457,18 @@
       }, 250);
     }
 
+    // K11 (28/12/2026) : « ségrégation » tapé par une sociologue proposait « ségrégation des chromosomes » parmi les premiers.
+    // Comme pour les ponts (P4-08, src/lib/ponts.ts), une expression des sciences du vivant ou de la matière passe en fin de
+    // liste quand le domaine déclaré n'est pas de ce côté (rien n'est retiré).
+    var VIVANT = /\b(chromosom|genet|genom|gene|genes|cellul|molecul|protein|proteine|enzym|adn|arn|dna|rna|neuron|bacteri|vir(al|us)|tumeur|cancer|mitochond|meiose|mitose|biochim|chimi|physiqu|quantiq|atom)/;
+    function selonDomaine(termes) {
+      if (genre !== 'sujets' || !champsDe) return termes;
+      var ch = champsDe(), d = ch && ch.discipline ? ch.discipline.valeurs().map(norm).join(' ') : '';
+      if (!d || VIVANT.test(d) || /biolog|medec|sante|pharma|agronom|ingenier|informat|mathem/.test(d)) return termes;
+      var avant = [], apres = [];
+      termes.forEach(function (x) { (VIVANT.test(norm(x.t)) ? apres : avant).push(x); });
+      return avant.concat(apres);
+    }
     // Lexique (domaines et sujets de toutes disciplines) : ce qui est déjà dans l'agenda passe devant, avec son nombre.
     var tmLex, dernierLex = '';
     function chercherLexique() {
@@ -427,9 +483,9 @@
           clearTimeout(tmAttente);
           suggestions.textContent = '';
           var dejaLa = valeurs.map(norm);
-          var termes = (j.termes || []).filter(function (x) { return dejaLa.indexOf(norm(x.t)) < 0; });
+          var termes = selonDomaine((j.termes || []).filter(function (x) { return dejaLa.indexOf(norm(x.t)) < 0; }));
           termes.forEach(function (x) {
-            var b = el('button', x.n ? 'etq-dans' : '', '+ ' + x.t); b.type = 'button'; b.dataset.terme = x.t;
+            var b = el('button', x.n ? 'etq-dans' : '', '+ ' + x.t); b.type = 'button'; b.dataset.terme = x.t; b.dataset.n = x.n || 0;
             if (x.n) b.appendChild(el('span', 'etq-n', T.dans_agenda));
             // P6-06 (passe 6) : la liste restait ouverte après un choix, et l'on ajoutait sept « sociologies » une à une (P2,
             // P4). Un choix referme et vide la liste ; un second domaine se tape à nouveau.
@@ -568,6 +624,20 @@
       valeurs: function () { return valeurs.slice(); },
       // P4-07 : un texte refusé comme personne, ajouté aux sujets depuis le champ des personnes.
       ajouterDepuis: function (q) { return ajouter(q, false, true); },
+      // K17 : marque « domaine » sur les sujets repris du domaine (mise à jour sur place, sans animation).
+      origine: function (cles) {
+        var o = {}; cles.forEach(function (k) { o[k] = 1; });
+        if (Object.keys(o).join('|') === Object.keys(origines).join('|')) return;
+        origines = o;
+        ul.querySelectorAll('li.etq').forEach(function (li) {
+          var k = li.getAttribute('data-cle'), m = li.querySelector('.etq-origine');
+          li.classList.toggle('etq-de-domaine', !!o[k]);
+          if (o[k] && !m) li.insertBefore(el('span', 'etq-origine', T.dom_marque || ''), li.firstChild);
+          else if (!o[k] && m) m.remove();
+        });
+      },
+      // K17 : retrait sans bruit (déplacement d'une entrée du domaine vers les sujets).
+      retirerDepuis: function (v) { var i = valeurs.map(norm).indexOf(norm(v)); if (i < 0) return; valeurs.splice(i, 1); saisi = true; rendre(); quandChange(); },
       inspirer: inspirer,
       refuses: function () { return refuses.slice(); },
       vider: vider,
@@ -738,17 +808,42 @@
         }
         bloc.hidden = !bloc.childNodes.length;
       }
+      // K17 (28/12/2026) : 7 vrais inscrits sur 11 avaient mis dans le domaine une liste de 2 à 5 entrées, souvent des sujets
+      // (cadrage/k16-classement/vrais-inscrits.md, H7). À partir de 3 entrées, une ligne sous le domaine dit ce qu'il attend
+      // et propose d'un clic de garder la première comme domaine et de passer les autres dans les sujets.
+      var blocListe = el('div', 'prop-domaines prop-domaines-liste'); blocListe.hidden = true; blocListe.setAttribute('data-dom-liste', '');
+      var divDom = form.querySelector('.champ-etiquettes[data-champ=discipline]');
+      var ulDom = divDom && divDom.querySelector('ul.etiquettes');
+      if (ulDom) ulDom.after(blocListe); else if (divDom) divDom.appendChild(blocListe);
+      function rendreListe(ds) {
+        blocListe.textContent = '';
+        if (ds.length < 3 || !T.dom_liste) { blocListe.hidden = true; return; }
+        blocListe.appendChild(el('p', 'prop-domaines-texte', T.dom_liste));
+        var bt = el('button', 'bouton discret', fmt(T.dom_deplacer, { x: ds[0] })); bt.type = 'button';
+        bt.addEventListener('click', function () {
+          var bruts = D.valeurs();
+          bruts.slice(1).forEach(function (v) { var x = sansStatut(v); if (x) M.ajouterDepuis(x); D.retirerDepuis(v); });
+          var s0 = document.getElementById('mots-saisie'); if (s0) s0.focus();
+        });
+        blocListe.appendChild(bt);
+        blocListe.hidden = false;
+      }
       majDomaines = function () {
         if (occupe) return;
         occupe = true;
         try {
           var ds = D.valeurs().map(sansStatut).filter(Boolean), cles = M.valeurs().map(norm), cleDs = ds.map(norm);
           Object.keys(repris).forEach(function (k) { if (cles.indexOf(k) < 0) { ecartes[k] = 1; delete repris[k]; } });
+          // K17 (aveugle A2, 28/12/2026) : un domaine retiré laissait son sujet repris d'office ; il part avec lui.
+          Object.keys(repris).forEach(function (k) { if (cleDs.indexOf(k) < 0 && D.valeurs().map(sansStatut).map(norm).indexOf(k) < 0) { var v = repris[k]; delete repris[k]; if (M.retirerDepuis) M.retirerDepuis(v); } });
+          cles = M.valeurs().map(norm);
           // Un sujet identique à un domaine (repris avant un rechargement de la page) ne compte pas comme un sujet à soi.
           var propres = M.valeurs().filter(function (v) { return !repris[norm(v)] && cleDs.indexOf(norm(v)) < 0; });
           if (!ds.length) { bloc.hidden = true; bloc.textContent = ''; return; }
           if (!propres.length) ds.forEach(function (d) { var k = norm(d); if (!large(d) && !ecartes[k] && !repris[k] && cles.indexOf(k) < 0) reprendre(d); });
           rendreBloc(ds, propres.length > 0);
+          M.origine && M.origine(M.valeurs().map(norm).filter(function (k) { return cleDs.indexOf(k) >= 0; }));
+          rendreListe(ds);
         } finally { occupe = false; }
       };
       setTimeout(majDomaines, 0);

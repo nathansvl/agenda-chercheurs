@@ -1,0 +1,18 @@
+{
+ "i28.titre_premier": "Je prépare ta sélection, sur mesure",
+ "i28.titre_maj": "Je mets ta sélection à jour avec tes nouveaux réglages",
+ "i28.note_premier": "En attendant, voici tes événements sans classement. La liste se mettra à jour d'elle-même, une seule fois, d'ici une minute.",
+ "i28.note_maj": "En attendant, voici ta sélection d'avant. La nouvelle la remplacera d'elle-même, une seule fois, d'ici une minute.",
+ "i28.pret": "Ta sélection est prête.",
+ "i28.afficher": "Afficher ma sélection",
+ "i28.prevenu": "C'est noté : tu recevras un mail dès que ta sélection sera prête.",
+ "i28.echec": "Je n'ai pas pu finir ta sélection pour l'instant : elle sera prête à ta prochaine visite. La liste ci-dessous reste là en attendant.",
+ "i28.sans_js": "Recharge la page dans une minute pour voir ta sélection.",
+ "i28.pret_court": "C'est prêt.",
+ "i28.sens_titre": "« {x} » a plusieurs sens. Lequel veux-tu suivre ?",
+ "i28.sens_seul": "« {x} », tous sens confondus",
+ "i28.ponts_sans_evt": "Rien à cocher ici pour l'instant : aucun équivalent de tes sujets dans d'autres disciplines ne mène encore à un événement de ta liste. Il apparaîtra ici dès qu'il y en aura un.",
+ "i28.dom_marque": "domaine",
+ "i28.dom_liste": "Le domaine attend ta discipline, en quelques mots. Ces entrées ressemblent plutôt à des sujets.",
+ "i28.dom_deplacer": "Garder « {x} » comme domaine, le reste en sujets"
+}

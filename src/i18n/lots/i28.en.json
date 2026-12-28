@@ -1,0 +1,18 @@
+{
+ "i28.titre_premier": "I'm preparing your selection, tailored to you",
+ "i28.titre_maj": "I'm updating your selection with your new settings",
+ "i28.note_premier": "Meanwhile, here are your events, unranked. The list will update by itself, just once, within a minute.",
+ "i28.note_maj": "Meanwhile, here is your previous selection. The new one will replace it by itself, just once, within a minute.",
+ "i28.pret": "Your selection is ready.",
+ "i28.afficher": "Show my selection",
+ "i28.prevenu": "Noted: you will get an email as soon as your selection is ready.",
+ "i28.echec": "I couldn't finish your selection for now: it will be ready on your next visit. The list below stays in the meantime.",
+ "i28.sans_js": "Reload the page in a minute to see your selection.",
+ "i28.pret_court": "Ready.",
+ "i28.sens_titre": "“{x}” has several meanings. Which one do you want to follow?",
+ "i28.sens_seul": "“{x}”, all meanings",
+ "i28.ponts_sans_evt": "Nothing to tick here for now: no equivalent of your topics in other disciplines leads to an event in your list yet. It will appear here as soon as one does.",
+ "i28.dom_marque": "field",
+ "i28.dom_liste": "The field expects your discipline, in a few words. These entries look more like topics.",
+ "i28.dom_deplacer": "Keep “{x}” as your field, the rest as topics"
+}

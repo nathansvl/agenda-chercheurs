@@ -1,0 +1,18 @@
+{
+ "i28.titre_premier": "Ich stelle deine Auswahl zusammen, nach Maß",
+ "i28.titre_maj": "Ich passe deine Auswahl an deine neuen Einstellungen an",
+ "i28.note_premier": "Inzwischen siehst du deine Veranstaltungen ohne Rangfolge. Die Liste aktualisiert sich von selbst, ein einziges Mal, innerhalb einer Minute.",
+ "i28.note_maj": "Inzwischen siehst du deine bisherige Auswahl. Die neue ersetzt sie von selbst, ein einziges Mal, innerhalb einer Minute.",
+ "i28.pret": "Deine Auswahl ist fertig.",
+ "i28.afficher": "Meine Auswahl anzeigen",
+ "i28.prevenu": "Notiert: Du bekommst eine E-Mail, sobald deine Auswahl fertig ist.",
+ "i28.echec": "Ich konnte deine Auswahl gerade nicht fertigstellen: Sie ist bei deinem nächsten Besuch bereit. Die Liste unten bleibt so lange stehen.",
+ "i28.sans_js": "Lade die Seite in einer Minute neu, um deine Auswahl zu sehen.",
+ "i28.pret_court": "Fertig.",
+ "i28.sens_titre": "„{x}“ hat mehrere Bedeutungen. Welcher willst du folgen?",
+ "i28.sens_seul": "„{x}“, alle Bedeutungen",
+ "i28.ponts_sans_evt": "Hier gibt es im Moment nichts anzukreuzen: Keine Entsprechung deiner Themen in anderen Disziplinen führt bisher zu einer Veranstaltung deiner Liste. Sie erscheint hier, sobald es eine gibt.",
+ "i28.dom_marque": "Fach",
+ "i28.dom_liste": "Das Fachgebiet erwartet deine Disziplin, in wenigen Worten. Diese Einträge sehen eher wie Themen aus.",
+ "i28.dom_deplacer": "„{x}“ als Fachgebiet behalten, den Rest als Themen"
+}

@@ -60,6 +60,9 @@ export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: numb
   sansRetour?: boolean;
   /** Choix du classement par Opus (A1, src/lib/classement.ts) : rang dans sa bande et ligne « pourquoi pour toi ». */
   choix?: { rang: number; pourquoi: string; bande?: 'coeur' | 'cote' };
+  /** K5 (28/12/2026, décision de Nathan, option c) : premier choix « au cœur » d'Opus resté au-delà de la tolérance des
+   *  lointains (Zürich à 4 h 45 pour 2 h réglées) ; montré d'office en tête de « À plus de N h », sans dépliage. */
+  vedetteLoin?: boolean;
   /** P7-01 : vu par le classement sans être retenu ; gardé dans la bande « À côté » (« Autres événements de tes sujets »). */
   nonRetenu?: boolean;
   /** P1 (K16, éteint) : note d'Opus de 0 à 3 sur toute la présélection (classement.ts, consignesNotation). */
@@ -584,7 +587,7 @@ function rubriquesAvant(base0: Trie[], tempsMax: number, ajd: string, maintenant
   const principaux = corps.filter(e => e.prochaine > horizon).sort(parDate);
   // P5-01 (passe 5) : « Loin mais au cœur de tes sujets », au-delà du trajet ; P7-02 : choix d'Opus lointains compris.
   // Une intervention lointaine d'une personne suivie y va aussi (elle était dans « Personnes suivies », au cœur de la liste).
-  const coeur = base.filter(loinAuCoeur).sort(parDate);
+  const coeur = base.filter(loinAuCoeur).sort((a, b) => Number(!!b.vedetteLoin) - Number(!!a.vedetteLoin) || parDate(a, b));
   const echeances = base.filter(e => estEcheance(e) && ((e.zone !== 'loin' && !e.voisin) || appelLoinAuCoeur(e))).sort((a, b) => (a.date_limite ?? '').localeCompare(b.date_limite ?? ''));
   // R31 (30/11/2026) : un appel trouvé par un pont (zone « ailleurs ») n'est montré qu'une fois, dans « À préparer ».
   const ailleurs = base.filter(e => e.zone === 'ailleurs' && !estEcheance(e)).sort(parDate);
@@ -3016,6 +3019,14 @@ export async function trierAvec(c: pg.PoolClient, p: Profil, tous: Sujet[], opts
   const filtre = (e: any) => !p.types.includes(e.type) || horsFormat(e, format) || (opts.gratuit && e.gratuit === false)
     || (!opts.avecEcartes && donnees.avis.get(e.id) === 'pas_pour_moi');
   const res = appliquerClassement(classes, classerA2(donnees, p, tous, { ...opts, plancher: 0.1, memoA2 }), cl, id => { const e = parId.get(id); return e && !filtre(e) ? trieBrut(donnees, p, e) : null; }, limiteRetour(p), limiteExceptionnelle(p));
+  // K5 (28/12/2026, décision de Nathan, option c) : « Guardians of Cellular Health », premier choix au cœur d'Opus, restait
+  // replié derrière « Afficher aussi les 6 autres événements à plus de 2 h » (Zürich à 4 h 45, Z3 en C4). La tolérance des
+  // lointains ne change pas (l'élargir ramenait Caen chez Z1, Ferrare chez Z5) : seul le premier choix « au cœur » resté
+  // au-delà est montré d'office, en tête de la section, et compté comme tel partout (loinAuCoeur). Jamais un appel (il va
+  // dans « À préparer »), jamais en avion.
+  const vedette = res.filter(e => e.zone === 'loin' && !e.coeur && !estEcheance(e) && !e.avion && !e.nonRetenu && e.choix?.bande === 'coeur')
+    .sort((a, b) => a.choix!.rang - b.choix!.rang)[0];
+  if (vedette) { const i = res.indexOf(vedette); res[i] = { ...vedette, coeur: true, vedetteLoin: true }; }
   // P9-04 (passe 9, P4) : « événement rattaché à ton établissement » sur un colloque de l'ENS de Lyon, alors que son
   // laboratoire est à l'UCA. Une ligne du classement qui parle de son laboratoire ou de son établissement n'est gardée que si
   // l'événement est vraiment rattaché à l'une de ses structures ; sinon ce membre de phrase est retiré.

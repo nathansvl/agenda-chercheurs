@@ -853,6 +853,14 @@
     c.click();
   });
   addEventListener('popstate', () => { if (location.pathname === '/agenda') charger(location.href, false); });
+  // K9 (28/12/2026) : la sélection classée est prête (src/components/BandeauClassement.astro) ; la liste est remplacée une
+  // seule fois, sur place, par la même synchro que les filtres. L'adresse perd « bienvenue » (pas d'écran d'analyse après coup).
+  window.__agendaSynchro = true;
+  document.addEventListener('agenda:actualiser', async () => {
+    const u = new URL(location.href); u.searchParams.delete('bienvenue'); u.searchParams.delete('passe');
+    try { await charger(u.toString(), false, { silencieux: true }); } catch (e) { location.replace(u.toString()); return; }
+    document.dispatchEvent(new CustomEvent('agenda:actualise'));
+  });
 
   // ---------- Proposition d'ajout du mot cherché (01/12/2026, demande de Nathan) ----------
   // Le serveur propose ce qu'il sait (étiquettes et intervenants des résultats) ; sinon il pose data-proposition-verifier et

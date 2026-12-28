@@ -1,0 +1,122 @@
+---
+// K9 (28/12/2026, décision de Nathan, option A) : l'écran d'attente de E1 (AttenteClassement, 15/12) couvrait toute la page
+// 15 à 40 s, à l'inscription puis après chaque réglage, et disait « Je refais ta sélection avec tes nouveaux réglages » à
+// qui arrivait pour la première fois (Z1, Z2, Z5 en C4). L'agenda reste désormais lisible pendant le classement : ce bandeau,
+// en tête de page, dit que la sélection se prépare et où en est la demande (états réels de GET /api/classement, migration
+// 064). La liste en dessous ne bouge pas tant que la sélection n'est pas prête : la sélection d'avant après un réglage, les
+// événements des sujets sans classement à la première visite. Quand c'est prêt, la liste est remplacée une seule fois, sur
+// place (événement agenda:actualiser, public/avis.js), si la personne est en haut de page et ne fait rien ; sinon le bandeau
+// (ou un rappel fixe en bas d'écran, s'il est hors de vue) propose « Afficher ma sélection » et rien ne bouge sans elle.
+// Constat G1 de C4 : des listes intermédiaires qui changeaient sous les yeux (13 événements puis 19 dans un autre ordre).
+import { picto } from '../lib/pictos';
+interface Props { genre: 'premier' | 'maj'; lus: number }
+const { genre, lus } = Astro.props;
+const { t, langue } = Astro.locals as any;
+const fmt = (n: number) => n.toLocaleString(langue);
+// Étape en cours, sur l'état réel de la demande : lecture des événements et présélection, puis classement par le modèle.
+const etapes = { lecture: t('c2.attente_lire', { n: fmt(lus) }) + '.', classement: t('c2.attente_classer') + '.' };
+const textes = {
+  long: t('c2.attente_long'), prevenu: t('i28.prevenu'), echec: t('i28.echec'), pret: t('i28.pret'), afficher: t('i28.afficher')
+};
+---
+<aside class="message bandeau-cl" data-bandeau-classement data-genre={genre} data-etapes={JSON.stringify(etapes)} data-textes={JSON.stringify(textes)} aria-labelledby="bandeau-cl-titre">
+  <p class="bc-titre" id="bandeau-cl-titre"><strong>{t(genre === 'maj' ? 'i28.titre_maj' : 'i28.titre_premier')}</strong></p>
+  <p class="bc-etat" data-bc-etat role="status" aria-live="polite"><span class="bc-marque" aria-hidden="true"></span><span data-bc-texte>{etapes.lecture}</span></p>
+  <p class="bc-note" data-bc-note>{t(genre === 'maj' ? 'i28.note_maj' : 'i28.note_premier')}</p>
+  <p class="bc-actions" data-bc-actions hidden>
+    <button type="button" class="bouton" data-bc-afficher hidden>{t('i28.afficher')}</button>
+    <button type="button" class="bouton discret" data-bc-prevenir hidden><Fragment set:html={picto('mail')} />{t('c2.attente_prevenir')}</button>
+  </p>
+  <noscript><p class="bc-note">{t('i28.sans_js')}</p></noscript>
+</aside>
+<div class="bandeau-cl-rappel" data-bc-rappel hidden role="status">
+  <span>{t('i28.pret_court')}</span> <button type="button" class="bouton" data-bc-afficher>{t('i28.afficher')}</button>
+</div>
+<script is:inline>(function(){
+  var a=document.querySelector('[data-bandeau-classement]'); if(!a||a.dataset.parti) return; a.dataset.parti='1';
+  var rappel=document.querySelector('[data-bc-rappel]');
+  var E={}, T={}; try{ E=JSON.parse(a.dataset.etapes||'{}'); T=JSON.parse(a.dataset.textes||'{}'); }catch(e){}
+  var reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var debut=Date.now(), fini=false, stop=null, longVu=false, essaisVides=0, derniere=0;
+  var texte=a.querySelector('[data-bc-texte]'), note=a.querySelector('[data-bc-note]'), actions=a.querySelector('[data-bc-actions]');
+  var bAff=a.querySelector('[data-bc-afficher]'), bPrev=a.querySelector('[data-bc-prevenir]');
+  // Ce que la personne fait (défiler, toucher, taper, ouvrir une fiche) : la liste ne change jamais pendant un geste.
+  ['scroll','pointerdown','keydown','focusin'].forEach(function(t){ addEventListener(t,function(){ derniere=Date.now(); },{passive:true,capture:true}); });
+  // Les yeux du logo balaient tant que l'attente est vraie (mouvement.js), comme pendant une recherche.
+  if(!reduit){ var y=setInterval(function(){ if(window.AuxYeux){ clearInterval(y); if(!fini) stop=window.AuxYeux.attendre(); } },80); setTimeout(function(){ clearInterval(y); },5000); }
+  function terminer(){ fini=true; a.classList.add('fini'); if(stop){ stop(); stop=null; } }
+  function poser(cle,n){ var x=E[cle]; if(!x) return; if(texte.textContent!==x) texte.textContent=x;
+    a.dataset.etape=cle; if(n) a.setAttribute('data-n', n); }
+  function enVue(){ var r=a.getBoundingClientRect(); return r.bottom>0&&r.top<innerHeight; }
+  function calme(){ var ouverte=document.querySelector('#resultats [aria-expanded="true"], dialog[open]');
+    var champ=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    return scrollY<240&&!ouverte&&!champ&&Date.now()-derniere>1500; }
+  var actualise=false;
+  function actualiser(){ if(actualise) return; actualise=true;
+    if(rappel) rappel.hidden=true;
+    // Le rendu prend 1 à 3 s : le bandeau le dit, et le bouton ne se presse pas deux fois.
+    a.setAttribute('aria-busy','true'); bAff.disabled=true; var ch=document.documentElement.getAttribute('data-chargement'); if(ch) texte.textContent=ch;
+    var fin=function(){ a.remove(); if(rappel) rappel.remove(); };
+    // Remplacement sur place par la synchro de l'agenda (avis.js) ; sans elle, rechargement simple.
+    if(window.__agendaSynchro){ document.addEventListener('agenda:actualise',fin,{once:true}); document.dispatchEvent(new CustomEvent('agenda:actualiser'));
+      setTimeout(function(){ if(document.contains(a)) location.reload(); },15000); }
+    else { var u=new URL(location.href); u.searchParams.delete('bienvenue'); u.searchParams.delete('passe'); location.replace(u.toString()); } }
+  function pret(){ if(fini) return; terminer(); texte.textContent=T.pret||''; note.hidden=true; if(bPrev) bPrev.hidden=true;
+    if(calme()){ actualiser(); return; }
+    actions.hidden=false; bAff.hidden=false;
+    var suivre=function(){ if(!rappel||actualise) return; rappel.hidden=enVue(); };
+    suivre(); addEventListener('scroll',suivre,{passive:true});
+    // Revenue en haut et immobile, la personne voit la liste changer : on l'actualise sans attendre le bouton.
+    var veille=setInterval(function(){ if(actualise){ clearInterval(veille); return; } if(calme()&&enVue()){ clearInterval(veille); actualiser(); } },1000); }
+  function echec(){ if(fini) return; terminer(); a.classList.add('echec'); texte.textContent=T.echec||''; note.hidden=true; actions.hidden=true; }
+  [].forEach.call(document.querySelectorAll('[data-bc-afficher]'),function(b){ b.addEventListener('click',actualiser); });
+  if(bPrev) bPrev.addEventListener('click',function(){ bPrev.disabled=true;
+    fetch('/api/classement',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({prevenir:true})})
+      .then(function(r){ return r.ok?r.json():null; }).then(function(j){ if(j&&j.ok){ bPrev.hidden=true; actions.hidden=true; note.hidden=false; note.textContent=T.prevenu||''; } else bPrev.disabled=false; })
+      .catch(function(){ bPrev.disabled=false; }); });
+  function tour(){
+    if(fini) return;
+    fetch('/api/classement',{headers:{accept:'application/json'},cache:'no-store',credentials:'same-origin'})
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(j){
+        if(fini) return;
+        var ecoule=(Date.now()-debut)/1000;
+        if(!j){ setTimeout(tour,4000); return; }
+        if(j.etat==='a_jour'){ pret(); return; }
+        if(j.etat==='echec'){ echec(); return; }
+        if(j.etat==='en_cours'){
+          essaisVides=0;
+          if(j.etape==='classement') poser('classement'); else poser('lecture');
+          var depuis=j.depuis!=null?j.depuis:ecoule;
+          if(depuis>=60&&!longVu){ longVu=true; note.textContent=j.prevenir?(T.prevenu||''):(T.long||''); if(!j.prevenir){ actions.hidden=false; bPrev.hidden=false; } }
+        } else {
+          // Demande pas encore réservée (la page vient de la lancer) : 20 s au plus, sinon il n'y en aura pas.
+          essaisVides++; if(ecoule>20&&essaisVides>3){ echec(); return; }
+        }
+        setTimeout(tour, 2000);
+      }).catch(function(){ setTimeout(tour,5000); });
+  }
+  setTimeout(tour, 600);
+})();</script>
+<style is:global>
+  .bandeau-cl { margin-block: var(--e-3, 12px) var(--e-4, 16px); max-inline-size: 64ch; display: grid; gap: 4px; }
+  .bandeau-cl p { margin: 0; }
+  .bandeau-cl .bc-titre { font-size: 1rem; line-height: 1.35; }
+  .bandeau-cl .bc-etat { display: flex; gap: .5rem; line-height: 1.35; }
+  .bandeau-cl .bc-note { color: var(--gris, #6b6b6b); font-size: var(--c-3, .875rem); line-height: 1.4; }
+  .bandeau-cl .bc-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-block-start: 6px; }
+  .bandeau-cl .bc-actions[hidden], .bandeau-cl [hidden] { display: none; }
+  .bandeau-cl .bouton svg { margin-inline-end: .4rem; vertical-align: -2px; }
+  /* Marque carrée (pas d'angles arrondis) : un point qui bat tant que la demande court, plein une fois prête. */
+  .bandeau-cl .bc-marque { flex: none; inline-size: 10px; block-size: 10px; background: var(--encre); align-self: flex-start; margin-block-start: .4em; animation: bc-bat 1.1s ease-in-out infinite; }
+  .bandeau-cl.fini .bc-marque { animation: none; opacity: 1; }
+  .bandeau-cl.echec .bc-marque { display: none; }
+  @keyframes bc-bat { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .bandeau-cl .bc-marque { animation: none; } }
+  .bandeau-cl-rappel { position: fixed; inset-inline: 16px; inset-block-end: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40; margin-inline: auto; max-inline-size: 30rem;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; background: var(--papier); color: var(--encre); border: 2px solid var(--encre); }
+  .bandeau-cl-rappel[hidden] { display: none; }
+  .bandeau-cl-rappel > span { flex: 1 1 auto; min-inline-size: 0; font-size: var(--c-3, .9375rem); line-height: 1.3; }
+  .bandeau-cl-rappel .bouton { flex: none; white-space: nowrap; margin: 0; }
+  @media (max-width: 420px) { .bandeau-cl-rappel { padding: 8px 8px 8px 12px; gap: 8px; } .bandeau-cl-rappel .bouton { padding-inline: 12px; } }
+</style>

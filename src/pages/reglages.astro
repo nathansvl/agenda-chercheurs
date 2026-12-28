@@ -99,7 +99,8 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
           <span class="etat-envoi" role="status" aria-live="polite" data-etat-envoi>{ok === 'ponts' && <span class="ok-envoi" id="enregistre" tabindex="-1">{t('profil.enregistre_section')}</span>}</span>
         </div>
       </form>
-    ) : <p class="note">{t('profil.ponts_aucun')}</p>}
+    ) : <p class="note">{/* K11 (28/12/2026) : chez Z2 et Z5 (passe C4), des ponts existaient mais aucun ne menait à un événement de la liste ; la
+        phrase « après l'enregistrement de tes sujets » était fausse, leurs sujets étant enregistrés. */}{t(enBase?.mots.length ? 'i28.ponts_sans_evt' : 'profil.ponts_aucun')}</p>}
   </section>
 
   <section class="section-reglages" aria-labelledby="trajet">

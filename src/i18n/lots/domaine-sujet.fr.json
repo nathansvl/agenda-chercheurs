@@ -1,5 +1,5 @@
 {
-  "dom.pourquoi": "Ton domaine est repris dans tes sujets : c'est par les sujets que ton agenda trouve des événements. Retire-le d'un clic s'il ne te sert pas.",
+  "dom.pourquoi": "Ton domaine sert aussi de premier sujet (pastille marquée « domaine ») : c'est par les sujets que l'agenda trouve les événements. Ajoute à côté des sujets plus précis, ou retire-le d'un clic.",
   "dom.large": "« {x} » est très large. Précise-le dans tes sujets (une période, un objet ou une question) ou ajoute-le tel quel.",
   "dom.reprendre": "Ajouter ton domaine à tes sujets :",
   "dom.ajouter": "Ajouter « {x} » à tes sujets"

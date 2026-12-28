@@ -1,5 +1,5 @@
 {
-  "dom.pourquoi": "Your field has been added to your topics: your agenda finds events through your topics. Remove it in one click if it doesn't help.",
+  "dom.pourquoi": "Your field also serves as your first topic (tag marked “field”): your agenda finds events through topics. Add more precise topics next to it, or remove it in one click.",
   "dom.large": "“{x}” is very broad. Narrow it down in your topics (a period, an object or a question) or add it as it is.",
   "dom.reprendre": "Add your field to your topics:",
   "dom.ajouter": "Add “{x}” to your topics"

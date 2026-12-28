@@ -1,4 +1,4 @@
-# E1 : états de l'écran d'attente sans lancer de classement. Le compte a une demande « en cours » réservée en base (aucun
+# E1 puis K9 (28/12/2026) : états du bandeau de classement (l'agenda reste lisible) sans lancer de classement. Le compte a une demande « en cours » réservée en base (aucun
 # appel au modèle pendant 4 min) ; les réponses de /api/classement sont simulées dans le navigateur.
 # Usage : python etats.py <base> <session.json> <dossier_captures>
 import json, sys, os
@@ -22,24 +22,22 @@ def lancer(pw, largeur, reduit, scenario):
     return r.fulfill(json={'etat': 'en_cours', 'etape': 'lecture', 'details': None, 'depuis': 3, 'prevenir': False})
   page.route('**/api/classement', route)
   page.goto(base + '/agenda'); page.wait_for_timeout(3500)
-  present = page.locator('[data-attente-classement]').count() == 1
-  fiches_visibles = page.evaluate("() => { const a = document.querySelector('[data-attente-classement]'); if (!a) return -1; const r = a.getBoundingClientRect(); return (r.width >= innerWidth - 1 && r.height >= innerHeight - 1) ? 0 : 1; }")
-  inert = page.evaluate("() => !!document.getElementById('contenu')?.inert")
-  deborde = page.evaluate("() => document.querySelector('[data-attente-classement]')?.scrollWidth > innerWidth")
-  out = {'present': present, 'couvre': fiches_visibles == 0, 'inert': inert, 'deborde': deborde}
+  present = page.locator('[data-bandeau-classement]').count() == 1
+  lisibles = page.evaluate("() => [...document.querySelectorAll('#resultats li.evt')].filter(x => { const r = x.getBoundingClientRect(); return r.height && r.top < innerHeight; }).length")
+  inert = page.evaluate("() => { const c = document.getElementById('contenu'); return !!(c && c.inert); }")
+  deborde = page.evaluate("() => { const a = document.querySelector('[data-bandeau-classement]'); return !!a && a.scrollWidth > a.clientWidth + 1; }")
+  out = {'present': present, 'fiches_lisibles': lisibles, 'inert': inert, 'deborde': deborde}
   if scenario == 'long':
-    b = page.locator('[data-prevenir]'); out['bouton_mail'] = b.is_visible()
-    page.screenshot(path=os.path.join(dossier, f'E1-long-{largeur}.png'))
+    b = page.locator('[data-bc-prevenir]'); out['bouton_mail'] = b.is_visible()
+    page.screenshot(path=os.path.join(dossier, f'K9-long-{largeur}.png'))
     if b.is_visible(): b.click(); page.wait_for_timeout(600)
-    out['post'] = posts; out['note'] = page.locator('[data-note]').text_content()
-    page.screenshot(path=os.path.join(dossier, f'E1-prevenu-{largeur}.png'))
+    out['post'] = posts; out['note'] = page.locator('[data-bc-note]').text_content()
+    page.screenshot(path=os.path.join(dossier, f'K9-prevenu-{largeur}.png'))
   elif scenario == 'echec':
-    v = page.locator('[data-attente-classement] [data-ac-voir]'); out['bouton_voir'] = v.is_visible()
-    page.screenshot(path=os.path.join(dossier, f'E1-echec-{largeur}.png'))
-    if v.is_visible(): v.click(); page.wait_for_timeout(400)
-    out['liste_apres'] = page.evaluate("() => !document.querySelector('[data-attente-classement]') && !document.getElementById('contenu')?.inert")
+    out['texte'] = page.locator('[data-bc-texte]').text_content()
+    page.screenshot(path=os.path.join(dossier, f'K9-echec-{largeur}.png'))
   else:
-    page.screenshot(path=os.path.join(dossier, f'E1-lecture-{largeur}{"-reduit" if reduit else ""}.png'))
+    page.screenshot(path=os.path.join(dossier, f'K9-lecture-{largeur}{"-reduit" if reduit else ""}.png'))
   res[f'{scenario}-{largeur}{"-reduit" if reduit else ""}'] = out
   nav.close()
 with sync_playwright() as pw:

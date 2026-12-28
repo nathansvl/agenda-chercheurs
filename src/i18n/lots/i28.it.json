@@ -1,0 +1,18 @@
+{
+ "i28.titre_premier": "Sto preparando la tua selezione, su misura",
+ "i28.titre_maj": "Sto aggiornando la tua selezione con le nuove impostazioni",
+ "i28.note_premier": "Nel frattempo, ecco i tuoi eventi senza classifica. L'elenco si aggiornerà da solo, una volta sola, entro un minuto.",
+ "i28.note_maj": "Nel frattempo, ecco la tua selezione precedente. La nuova la sostituirà da sola, una volta sola, entro un minuto.",
+ "i28.pret": "La tua selezione è pronta.",
+ "i28.afficher": "Mostra la mia selezione",
+ "i28.prevenu": "Fatto: riceverai una mail appena la tua selezione sarà pronta.",
+ "i28.echec": "Non sono riuscito a finire la tua selezione per ora: sarà pronta alla tua prossima visita. Nel frattempo l'elenco qui sotto resta.",
+ "i28.sans_js": "Ricarica la pagina tra un minuto per vedere la tua selezione.",
+ "i28.pret_court": "Pronta.",
+ "i28.sens_titre": "«{x}» ha più significati. Quale vuoi seguire?",
+ "i28.sens_seul": "«{x}», tutti i significati",
+ "i28.ponts_sans_evt": "Per ora non c'è niente da spuntare qui: nessun equivalente dei tuoi temi in altre discipline porta ancora a un evento del tuo elenco. Apparirà qui appena ce ne sarà uno.",
+ "i28.dom_marque": "campo",
+ "i28.dom_liste": "Il campo attende la tua disciplina, in poche parole. Queste voci sembrano piuttosto temi.",
+ "i28.dom_deplacer": "Tenere «{x}» come campo, il resto come temi"
+}
