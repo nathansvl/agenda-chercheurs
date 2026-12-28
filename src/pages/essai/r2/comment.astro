@@ -1,0 +1,22 @@
+---
+// Comment ça marche, version du Var (essai R2, 28/12/2026) : au vouvoiement, sans rien des chercheurs (U17 de la critique).
+import CoqueEssaiR2 from '../../../components/var/CoqueEssaiR2.astro';
+import { BASE, lireEtat } from '../../../lib/var-essai-r2';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+const etat = lireEtat(Astro.cookies);
+---
+<CoqueEssaiR2 titre="Comment ça marche | Aux aguets Var" gardees={etat.g.length} page="comment">
+  <div class="r2-texte">
+    <h1 class="r2-h1">Comment ça marche</h1>
+    <p class="r2-chapo">Aux aguets Var rassemble les sorties publiées par les offices de tourisme, les villes, les salles et les associations du Var, et vous en propose quelques-unes selon votre envie du moment.</p>
+    <h2>Une question, cinq idées</h2>
+    <p>Vous dites ce que vous avez envie de faire, et le site vous montre cinq idées, puis toutes les autres. Chaque nombre affiché est celui des sorties connues à moins d'une heure de route de votre commune.</p>
+    <h2>Il apprend de vos gestes</h2>
+    <p>«&nbsp;Ça me tente&nbsp;» garde une sortie dans Mes sorties et fait remonter celles qui lui ressemblent. «&nbsp;Moins de ça&nbsp;» vous demande ce qui ne va pas, et le site en tient compte à la visite suivante.</p>
+    <h2>Sans compte</h2>
+    <p>Vos réponses restent dans votre navigateur, dans un petit fichier (un cookie). Personne ne vous demande votre nom. Si vous effacez les cookies, le site repart de zéro.</p>
+    <h2>D'où viennent les sorties</h2>
+    <p>Des agendas publics des offices de tourisme, des communes et de DATAtourisme, sous Licence Ouverte. Chaque sortie cite sa source et la date de sa fiche : vérifiez les horaires sur la page de l'organisateur avant de partir.</p>
+    <p style="margin-top: var(--e-6)"><a class="lien-var" href={BASE}>Voir les sorties</a></p>
+  </div>
+</CoqueEssaiR2>

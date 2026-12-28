@@ -1,0 +1,50 @@
+---
+// Une sortie de l'essai R2 (28/12/2026) : surtitre facultatif (dernier jour, raison), titre, phrase, une ligne de faits
+// complète (quand, lieu, temps de route, prix ; un fait inconnu se dit), puis les deux gestes de R1 et les détails.
+// Les gestes ne marchent qu'avec JavaScript (public/var-essai-r2.js) ; sans lui, ils sont cachés et les détails ouverts.
+import { type Carte, faitsEssai, themePrincipal, deNom } from '../../lib/var-essai-r2';
+import { insecables, resumeSansPhrase, reservationDite, lienPageDit, sourceDit, nomJour } from '../../lib/var-sorties';
+import { ancetres } from '../../lib/var-themes';
+import type { Depart } from '../../lib/var-trajets';
+interface Props { s: Carte; dep: Depart; retirer?: boolean }
+const { s, dep, retirer = false } = Astro.props;
+const f = faitsEssai(s, dep);
+const th = themePrincipal(s);
+const codes = [...new Set(s.themes.flatMap(t => ancetres(t)))].join(' ');
+const surtitre = s.dernier ? `Dernier jour ${nomJour(s.dernier)}` : s.raison;
+const resume = insecables(resumeSansPhrase(s));
+const resa = reservationDite(s);
+const inconnu = (t: string) => /non indiqu|inconnu/.test(t);
+---
+<article class="sortie r2-s" data-id={s.id} data-theme={th.code} data-theme-nom={deNom(th.nom)} data-codes={codes} data-trajet={s.trajet ?? ''} data-titre={s.titre} data-retirer={retirer ? '1' : undefined}>
+  {surtitre && <p class="r2-surtitre vif">{surtitre}</p>}
+  <h3>{insecables(s.titre)}</h3>
+  {s.phrase && <p class="phrase">{insecables(s.phrase)}</p>}
+  <p class="faits">
+    <span>{f.quand}</span>, <span>{f.lieu}</span>, <span class={inconnu(f.route) ? 'court inconnu' : 'court'}>{f.route}</span>, <span class={inconnu(f.prix) ? 'inconnu' : f.prix.length < 24 ? 'court' : ''}>{f.prix}</span>
+  </p>
+  <div class="r2-gestes">
+    <button type="button" class="r2-geste" data-geste="garde" aria-pressed={s.garde ? 'true' : 'false'}>{s.garde ? 'Gardée' : 'Ça me tente'}</button>
+    <button type="button" class="r2-geste" data-geste="moins" aria-expanded="false">Moins de ça</button>
+    <button type="button" class="lien-var" data-geste="details" aria-expanded="false">Détails</button>
+    <div class="r2-moins" hidden>
+      <p>Qu'est-ce qui ne va pas&nbsp;?</p>
+      <div class="choix">
+        <button type="button" class="r2-geste" data-moins="theme">Moins {deNom(th.nom)}</button>
+        <button type="button" class="r2-geste" data-moins="loin">Trop loin</button>
+        <button type="button" class="r2-geste" data-moins="pas">Pas pour moi cette fois</button>
+      </div>
+    </div>
+    <div class="r2-plus">
+      {resume && <p>{resume}</p>}
+      {s.lieuPrecis && <p>Lieu&nbsp;: {s.lieuPrecis}{s.ville ? `, ${s.ville}` : ''}</p>}
+      {resa && <p>{resa}</p>}
+      <p class="liens">
+        {s.lien && <a class="lien-var" href={s.lien} rel="noopener" target="_blank">{lienPageDit(s)}</a>}
+        <a class="lien-var" href={`/var/ics/${encodeURIComponent(s.id)}${s.jourVu ? `?jour=${s.jourVu}` : ''}`}>Ajouter à mon agenda</a>
+      </p>
+      <p class="source">{sourceDit(s)}</p>
+    </div>
+  </div>
+  <p class="r2-compris" hidden><span aria-live="polite"></span> <button type="button" data-geste="annuler">Annuler</button></p>
+</article>

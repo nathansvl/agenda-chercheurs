@@ -1,0 +1,44 @@
+---
+// Coque de la version d'essai R2 du Var (28/12/2026, /essai/r2) : même marque et mêmes jetons que le site, liens
+// seulement vers les pages de l'essai (jamais vers le site des chercheurs). Non indexée (balise et en-tête X-Robots-Tag).
+import Logo from '../Logo.astro';
+import '@fontsource/instrument-sans/400.css';
+import '@fontsource/instrument-sans/600.css';
+import '@fontsource/instrument-sans/700.css';
+import '../../styles/var.css';
+import '../../styles/var-essai-r2.css';
+import { BASE } from '../../lib/var-essai-r2';
+interface Props { titre: string; gardees?: number; page?: 'accueil' | 'mes-sorties' | 'comment' | 'autre'; genereLe?: string | null }
+const { titre, gardees = 0, page = 'autre', genereLe } = Astro.props;
+const maj = genereLe ? new Date(genereLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : '';
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{titre}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Les sorties du Var ce week-end : une question, cinq idées.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script is:inline>document.documentElement.classList.add('js');</script>
+</head>
+<body class="var">
+  <a class="evitement" href="#contenu">Aller au contenu</a>
+  <header class="r2 r2-barre">
+    <a class="barre-marque" href={BASE} aria-label="Aux aguets Var, accueil"><Logo taille={36} /><span class="barre-nom">Aux aguets <small>Var</small></span></a>
+    <nav aria-label="Navigation">
+      <a href={`${BASE}/mes-sorties`} aria-current={page === 'mes-sorties' ? 'page' : undefined} data-mes-sorties>Mes sorties{gardees ? ` (${gardees})` : ''}</a>
+    </nav>
+  </header>
+  <main id="contenu" class="r2 r2-main"><slot /></main>
+  <footer class="r2 r2-pied">
+    <p class="pied-liens"><a href={BASE}>Sorties</a> <a href={`${BASE}/mes-sorties`}>Mes sorties</a> <a href={`${BASE}/comment`}>Comment ça marche</a></p>
+    <p><strong>Aux aguets Var</strong>, les sorties à moins d'une heure de route, surtout entre La Ciotat et Saint-Tropez pour l'instant. Gratuit, sans compte et sans publicité.</p>
+    <p>Sorties des offices de tourisme, des villes et de DATAtourisme, sous Licence Ouverte Etalab 2.0 : chaque sortie cite sa source et la date de sa fiche{maj && <>. Agenda relu le {maj}</>}. Temps de route en voiture calculés avec OSRM, données © contributeurs OpenStreetMap, ODbL.</p>
+  </footer>
+  <script src="/var-essai-r2.js" defer></script>
+</body>
+</html>

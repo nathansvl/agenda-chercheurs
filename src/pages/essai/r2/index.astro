@@ -1,0 +1,227 @@
+---
+// Version d'essai R2 « Une question » du Var (28/12/2026, décisions V1 et V2 de Nathan ; cadrage/var-refonte-28-12/).
+// Hors du parcours en ligne : aucune page du site n'y mène, non indexée. Tout vient de l'instantané du Var et du cookie de
+// l'essai (src/lib/var-essai-r2.ts) : aucune lecture ni écriture de Neon.
+//
+// Deux écrans, une seule adresse :
+//   - la question (sans « e ») : le moment en onglets, puis six envies avec le nombre réel de sorties, « Me laisser
+//     surprendre », le départ à changer sur place ;
+//   - la sélection (« e=expos », plusieurs envies séparées par des virgules, « e=tout » pour se laisser surprendre) : cinq
+//     idées, puis toutes les autres dépliées sur place, et une seule proposition du mail du jeudi.
+// À partir de la troisième visite avec une envie, l'adresse nue ouvre directement la sélection des envies habituelles.
+import CoqueEssaiR2 from '../../../components/var/CoqueEssaiR2.astro';
+import CarteEssai from '../../../components/var/CarteEssai.astro';
+import {
+  BASE, ENVIES, ENVIE, estEnvie, estMoment, moments, monde, selection, cinq, comptes, precisionsDe, couvertureFaible,
+  ecrireEtat, codeDeDepart, departDit, AGES_ESSAI, type CodeEnvie, type CodeMoment, type Choix, type Carte,
+} from '../../../lib/var-essai-r2';
+import { departDuTexte, departsProches } from '../../../lib/var-profil';
+import { NOEUD } from '../../../lib/var-themes';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+
+const q = Astro.url.searchParams;
+const secure = Astro.url.protocol === 'https:';
+const m = monde(Astro.cookies);
+const etat = m.etat;
+
+// Départ changé sur place (formulaire GET) : seul le départ de l'essai change, puis retour à la même vue.
+let erreurDepart = '', proches: string[] = [], departTape = '';
+if (q.has('depart')) {
+  departTape = String(q.get('depart') ?? '').trim().slice(0, 80);
+  const d = departTape ? departDuTexte(departTape) : null;
+  if (d) {
+    ecrireEtat(Astro.cookies, { ...etat, dep: codeDeDepart(d), loin: null }, secure);
+    const u = new URL(Astro.url); u.searchParams.delete('depart');
+    return Astro.redirect(u.pathname + (u.search || ''));
+  }
+  erreurDepart = departTape ? `Nous ne trouvons pas «\u00a0${departTape}\u00a0». Essayez le nom de la commune ou son code postal.` : 'Tapez le nom de votre commune.';
+  proches = departTape ? departsProches(departTape) : [];
+}
+
+const mos = moments(m.jour);
+const t: CodeMoment = estMoment(q.get('t') ?? '') ? q.get('t') as CodeMoment : 'we';
+const mo = mos.find(x => x.code === t)!;
+const eBrut = q.get('e');
+const lues = (eBrut ?? '').split(',').filter(estEnvie) as CodeEnvie[];
+const toutDemande = eBrut === 'tout';
+// Troisième visite et au-delà : les envies habituelles s'ouvrent d'elles-mêmes (la question reste à un toucher).
+const habituel = eBrut === null && !q.has('question') && etat.h.length >= 2 && etat.e.length > 0;
+const envies: CodeEnvie[] = habituel ? etat.e : lues;
+const modeSelection = toutDemande || envies.length > 0;
+const seule = envies.length === 1 ? envies[0] : null;
+const precisions = (seule ? q.getAll('p').filter(c => ENVIE.get(seule)!.precisions.includes(c)) : []).slice(0, 4);
+const ages = seule === 'enfants' ? q.getAll('age').filter(a => AGES_ESSAI.some(([v]) => v === a)) : [];
+const moQ = q.get('mo') === 'journee' || q.get('mo') === 'soir' ? q.get('mo') as 'journee' | 'soir' : '';
+const gratuit = q.get('gratuit') === '1';
+const choix: Choix = { moment: mo, envies, precisions, mo: moQ, gratuit, ages };
+
+// Adresse d'une vue (les réglages non nommés gardent leur valeur).
+type Vue = { t?: CodeMoment; e?: CodeEnvie[] | 'tout' | null; p?: string[]; age?: string[]; mo?: string; gratuit?: boolean; question?: boolean };
+function lien(v: Vue = {}) {
+  const u = new URLSearchParams();
+  const tt = v.t ?? t; if (tt !== 'we') u.set('t', tt);
+  const e = v.e === undefined ? (toutDemande ? 'tout' : envies) : v.e;
+  if (e === 'tout') u.set('e', 'tout'); else if (e && e.length) u.set('e', e.join(','));
+  for (const p of v.p ?? (v.e === undefined ? precisions : [])) u.append('p', p);
+  for (const a of v.age ?? (v.e === undefined ? ages : [])) u.append('age', a);
+  const mm = v.mo ?? moQ; if (mm && (e === 'tout' || (e && e.length))) u.set('mo', mm);
+  const g = v.gratuit ?? gratuit; if (g && (e === 'tout' || (e && e.length))) u.set('gratuit', '1');
+  if (v.question) u.set('question', '1');
+  const s = u.toString();
+  return BASE + (s ? '?' + s.replace(/%2C/g, ',') : '');
+}
+
+// La visite est notée (envies des six dernières visites) : la page s'en souvient au retour, le mail aussi.
+if (modeSelection && !habituel) {
+  const e2 = toutDemande ? [] : envies;
+  const h = [...etat.h];
+  if (e2.length) { if (etat.dj === m.jour && h.length) h[0] = e2; else h.unshift(e2); }
+  ecrireEtat(Astro.cookies, { ...etat, e: e2.length ? e2 : etat.e, h: h.slice(0, 6), p: precisions.length ? precisions : (e2.join() === etat.e.join() ? etat.p : []), dj: e2.length ? m.jour : etat.dj }, secure);
+}
+
+const dep = m.depart;
+const D = departDit(dep);
+const nombre = (n: number, un: string, plusieurs: string) => `${n}\u00a0${n > 1 ? plusieurs : un}`;
+
+// ----- La question
+const n = !modeSelection ? comptes(m, mo, { mo: '', gratuit: false, ages: [] }) : null;
+const tousMo = selection(m, { moment: mo, envies: [], precisions: [], mo: '', gratuit: false, ages: [] });
+const avis = couvertureFaible(tousMo, dep);
+const derniere = !modeSelection && etat.e.length ? etat.e.map(e => ENVIE.get(e)!.court).join(', ') : '';
+
+// ----- La sélection
+let liste: Carte[] = [], top: Carte[] = [], autres: Carte[] = [], voisins: Carte[] = [], voisinMo = mo;
+let offertes: { code: string; nom: string; n: number }[] = [];
+if (modeSelection) {
+  liste = selection(m, choix);
+  top = cinq(liste);
+  const pris = new Set(top.map(s => s.id));
+  autres = liste.filter(s => !pris.has(s.id));
+  if (seule && seule !== 'enfants') offertes = precisionsDe(selection(m, { ...choix, precisions: [] }), seule);
+  // Moins de cinq : le moment voisin, dit comme tel (jamais une liste vide).
+  if (liste.length < 5) {
+    const suite: Record<CodeMoment, CodeMoment> = { auj: 'sem', we: 'suiv', sem: 'suiv', suiv: 'sem' };
+    voisinMo = mos.find(x => x.code === suite[t])!;
+    const ids = new Set(liste.map(s => s.id));
+    voisins = cinq(selection(m, { ...choix, moment: voisinMo }).filter(s => !ids.has(s.id)), 5 - Math.min(liste.length, 4));
+  }
+}
+const nomsEnvies = toutDemande ? 'un peu de tout' : envies.map(e => ENVIE.get(e)!.court).join(', ');
+const pourDit = [nomsEnvies, ...precisions.map(p => NOEUD.get(p)!.nom.toLowerCase()), ...ages.map(a => AGES_ESSAI.find(([v]) => v === a)![1].toLowerCase()),
+  moQ === 'journee' ? 'en journée' : moQ === 'soir' ? 'le soir' : '', gratuit ? 'gratuit' : ''].filter(Boolean).join(', ');
+const titreSel = liste.length ? `${mo.titre}\u00a0: ${nombre(top.length, 'idée', 'idées')}` : `Rien pour cette envie ${mo.dans}`;
+const autresDit = toutDemande || envies.length !== 1 ? 'sorties' : ENVIE.get(envies[0])!.court;
+const bascule = (e: CodeEnvie) => toutDemande ? [e] : envies.includes(e) ? envies.filter(x => x !== e) : [...envies, e];
+const plus = Math.min(400, Math.max(30, Number(q.get('plus')) || 30));
+const autresVus = autres.slice(0, plus);
+const nEnvies = modeSelection ? comptes(m, mo, { mo: moQ, gratuit, ages: [] }) : null;
+---
+<CoqueEssaiR2 titre={modeSelection ? `${mo.titre}, ${pourDit} | Aux aguets Var` : 'Aux aguets Var, les sorties de la semaine'} gardees={etat.g.length} page="accueil" genereLe={m.genereLe}>
+  {!modeSelection ? (
+    <div class="r2-question">
+      <div>
+        <p class="r2-surtitre">{mo.dates}</p>
+        <h1 class="r2-h1">{mo.question}</h1>
+        <nav class="r2-temps" aria-label="Quand">
+          {mos.map(x => <a href={lien({ t: x.code, e: null })} aria-current={x.code === t ? 'page' : undefined}>{x.onglet}</a>)}
+        </nav>
+        {derniere && <p class="r2-rappel">La dernière fois&nbsp;: {derniere}. <a class="lien-var dans-texte" href={lien({ e: etat.e, p: etat.e.length === 1 ? etat.p : [] })}>On repart là-dessus</a></p>}
+      </div>
+      <div>
+        <ul class="r2-envies" role="list">
+          {ENVIES.filter(e => (n!.get(e.code) ?? 0) > 0).map(e => (
+            <li><a class={`r2-envie${etat.e.includes(e.code) ? ' passee' : ''}`} href={lien({ e: [e.code] })}><span>{e.nom}</span><span class="n">{n!.get(e.code)}</span></a></li>
+          ))}
+        </ul>
+        {(n!.get('tout') ?? 0) > 0
+          ? <p class="r2-surprendre"><a class="lien-var" href={lien({ e: 'tout' })}>Me laisser surprendre</a></p>
+          : <p class="r2-vide">Pas encore de sortie connue {mo.dans}. Regardez un autre moment, plus haut.</p>}
+        <p class="r2-note">Les nombres comptent les sorties à moins d'une heure de route depuis {D}.</p>
+        <details class="r2-depart" open={!!erreurDepart}>
+          <summary>Changer de départ</summary>
+          <form method="get" action={BASE} role="search">
+            {t !== 'we' && <input type="hidden" name="t" value={t} />}
+            <label class="sr" for="r2-depart">Votre commune de départ</label>
+            <input id="r2-depart" name="depart" value={departTape} autocomplete="address-level2" placeholder="Votre commune, par exemple Toulon" />
+            <button class="bouton-var" type="submit">Partir d'ici</button>
+          </form>
+          {erreurDepart && <p class="erreur-var" role="alert">{erreurDepart}{proches.length > 0 && <> Vouliez-vous dire {proches.map((p, i) => <>{i ? ', ' : ''}<a href={`${BASE}?depart=${encodeURIComponent(p)}${t !== 'we' ? '&t=' + t : ''}`}>{p}</a></>)}&nbsp;?</>}</p>}
+        </details>
+        {avis && <p class="r2-avis">{avis}</p>}
+      </div>
+    </div>
+  ) : (
+    <div class="r2-selection">
+      <div class="r2-contexte">
+        <p class="r2-surtitre">{mo.dates}</p>
+        <h1 class="r2-h1">{titreSel}</h1>
+        <p class="r2-pour">Pour&nbsp;: {pourDit}, depuis {D}. <a class="lien-var dans-texte" href={lien({ e: null, question: true })}>Changer</a></p>
+        <nav class="r2-temps" aria-label="Quand">
+          {mos.map(x => <a href={lien({ t: x.code })} aria-current={x.code === t ? 'page' : undefined}>{x.onglet}</a>)}
+        </nav>
+        <details class="r2-preciser" open={precisions.length > 0 || ages.length > 0 || !!moQ || gratuit}>
+          <summary>Préciser</summary>
+          {offertes.length > 0 && <div class="r2-groupe">
+            <p class="r2-groupe-t">Plutôt</p>
+            <ul class="r2-filtres" role="list">
+              {offertes.map(o => { const on = precisions.includes(o.code); return <li><a class="r2-filtre" aria-pressed={on ? 'true' : 'false'} href={lien({ p: on ? precisions.filter(x => x !== o.code) : [...precisions, o.code] })}>{o.nom} <span class="n">{o.n}</span></a></li>; })}
+            </ul>
+          </div>}
+          {seule === 'enfants' && <div class="r2-groupe">
+            <p class="r2-groupe-t">Âge des enfants</p>
+            <ul class="r2-filtres" role="list">
+              {AGES_ESSAI.map(([v, nom]) => { const on = ages.includes(v); return <li><a class="r2-filtre" aria-pressed={on ? 'true' : 'false'} href={lien({ age: on ? ages.filter(x => x !== v) : [...ages, v] })}>{nom}</a></li>; })}
+            </ul>
+          </div>}
+          <div class="r2-groupe">
+            <p class="r2-groupe-t">Quand et combien</p>
+            <ul class="r2-filtres" role="list">
+              <li><a class="r2-filtre" aria-pressed={moQ === 'journee' ? 'true' : 'false'} href={lien({ mo: moQ === 'journee' ? '' : 'journee' })}>En journée</a></li>
+              {!envies.includes('soir') && <li><a class="r2-filtre" aria-pressed={moQ === 'soir' ? 'true' : 'false'} href={lien({ mo: moQ === 'soir' ? '' : 'soir' })}>Le soir</a></li>}
+              <li><a class="r2-filtre" aria-pressed={gratuit ? 'true' : 'false'} href={lien({ gratuit: !gratuit })}>Gratuit</a></li>
+            </ul>
+          </div>
+          <div class="r2-groupe">
+            <p class="r2-groupe-t">Autres envies</p>
+            <ul class="r2-filtres" role="list">
+              {ENVIES.filter(e => (nEnvies!.get(e.code) ?? 0) > 0 || envies.includes(e.code)).map(e => { const on = !toutDemande && envies.includes(e.code); const b = bascule(e.code);
+                return <li><a class="r2-filtre" aria-pressed={on ? 'true' : 'false'} href={lien({ e: b.length ? b : 'tout', p: [], age: [] })}>{e.nom} <span class="n">{nEnvies!.get(e.code)}</span></a></li>; })}
+            </ul>
+          </div>
+          <form class="r2-depart" method="get" action={BASE}>
+            {t !== 'we' && <input type="hidden" name="t" value={t} />}
+            <input type="hidden" name="e" value={toutDemande ? 'tout' : envies.join(',')} />
+            <label class="r2-groupe-t" for="r2-depart2">Départ</label>
+            <input id="r2-depart2" name="depart" value={departTape || D} autocomplete="address-level2" />
+            <button class="bouton-var" type="submit">Changer</button>
+          </form>
+          {erreurDepart && <p class="erreur-var" role="alert">{erreurDepart}</p>}
+        </details>
+        {avis && <p class="r2-avis">{avis}</p>}
+      </div>
+      <div>
+        {top.length > 0 && <ul class="r2-liste" role="list">{top.map(s => <li><CarteEssai s={s} dep={dep} /></li>)}</ul>}
+        {liste.length === 0 && <p class="r2-vide">Aucune sortie connue pour l'instant {mo.dans} avec ces choix. {(precisions.length > 0 || moQ || gratuit) ? <a class="lien-var dans-texte" href={lien({ p: [], mo: '', gratuit: false })}>Retirer les précisions</a> : ''}</p>}
+        {voisins.length > 0 && <section class="r2-bloc" aria-labelledby="r2-voisins">
+          <h2 id="r2-voisins">{voisinMo.code === 'suiv' ? `Et ${voisinMo.dans}` : `Et ${voisinMo.dans}`}</h2>
+          <ul class="r2-liste" role="list" style="margin-top: var(--e-5)">{voisins.map(s => <li><CarteEssai s={s} dep={dep} /></li>)}</ul>
+        </section>}
+        {autres.length > 0 && <details class="r2-autres" open={plus > 30}>
+          <summary>Voir {autres.length > 1 ? `les ${autres.length} autres ${autresDit}` : `l'autre sortie`}</summary>
+          <ul class="r2-liste" role="list">{autresVus.map((s, i) => <li id={plus > 30 && i === plus - 30 ? 'r2-suite' : undefined}><CarteEssai s={s} dep={dep} /></li>)}</ul>
+          {autres.length > autresVus.length && <p style="margin-top: var(--e-5)"><a class="lien-var" href={lien() + (lien().includes('?') ? '&' : '?') + `plus=${plus + 30}#r2-suite`}>Voir les {Math.min(30, autres.length - autresVus.length)} suivantes</a></p>}
+        </details>}
+        {liste.length > 0 && <section class="r2-bloc r2-jeudi" aria-labelledby="r2-jeudi">
+          <h2 id="r2-jeudi">Cette question, chaque jeudi</h2>
+          <p>Le jeudi matin, un mail vous demande ce que vous avez envie de faire le week-end. Un toucher sur votre réponse ouvre vos idées ici.</p>
+          <form method="post" action={`${BASE}/jeudi`}>
+            <label class="sr" for="r2-mail">Votre adresse mail</label>
+            <input id="r2-mail" name="mail" type="email" autocomplete="email" placeholder="Votre adresse mail" required />
+            <button class="bouton-var plein" type="submit">Recevoir la question du jeudi</button>
+          </form>
+          <p><a class="lien-var" href={`${BASE}/mail`}>Voir un exemple du mail</a></p>
+        </section>}
+      </div>
+    </div>
+  )}
+</CoqueEssaiR2>

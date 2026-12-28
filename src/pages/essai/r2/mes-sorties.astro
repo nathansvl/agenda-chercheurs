@@ -1,0 +1,20 @@
+---
+// Mes sorties (essai R2, 28/12/2026) : les sorties gardées par « Ça me tente », encore à venir, dans l'ordre du temps.
+// Lues dans le cookie de l'essai ; « Gardée » se retouche pour la retirer.
+import CoqueEssaiR2 from '../../../components/var/CoqueEssaiR2.astro';
+import CarteEssai from '../../../components/var/CarteEssai.astro';
+import { BASE, monde, cartesGardees } from '../../../lib/var-essai-r2';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+const m = monde(Astro.cookies);
+const l = cartesGardees(m);
+---
+<CoqueEssaiR2 titre="Mes sorties | Aux aguets Var" gardees={m.etat.g.length} page="mes-sorties" genereLe={m.genereLe}>
+  <div class="r2-texte">
+    <h1 class="r2-h1">Mes sorties</h1>
+    {l.length
+      ? <p class="r2-chapo">{l.length > 1 ? `Les ${l.length} sorties` : 'La sortie'} que vous avez gardées, de la plus proche à la plus lointaine.</p>
+      : <p class="r2-chapo">Aucune sortie gardée pour l'instant. Touchez «&nbsp;Ça me tente&nbsp;» sous une sortie pour la retrouver ici.</p>}
+  </div>
+  {l.length > 0 && <ul class="r2-liste" role="list" style="margin-top: var(--e-6); max-width: 760px">{l.map(s => <li><CarteEssai s={s} dep={m.depart} retirer /></li>)}</ul>}
+  <p style="margin-top: var(--e-6)"><a class="lien-var" href={BASE}>Chercher d'autres sorties</a></p>
+</CoqueEssaiR2>

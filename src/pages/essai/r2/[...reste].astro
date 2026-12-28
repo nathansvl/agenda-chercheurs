@@ -1,0 +1,15 @@
+---
+// Adresse inconnue sous l'essai R2 (28/12/2026) : une page du Var au vouvoiement, jamais la 404 des chercheurs (U17).
+import CoqueEssaiR2 from '../../../components/var/CoqueEssaiR2.astro';
+import { BASE, lireEtat } from '../../../lib/var-essai-r2';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+Astro.response.status = 404;
+const etat = lireEtat(Astro.cookies);
+---
+<CoqueEssaiR2 titre="Page introuvable | Aux aguets Var" gardees={etat.g.length}>
+  <div class="r2-texte">
+    <h1 class="r2-h1">Cette page n'existe pas</h1>
+    <p class="r2-chapo">L'adresse est peut-être incomplète, ou la sortie n'est plus au programme.</p>
+    <p style="margin-top: var(--e-5)"><a class="lien-var" href={BASE}>Voir les sorties de la semaine</a></p>
+  </div>
+</CoqueEssaiR2>
