@@ -1,5 +1,9 @@
 // Rapport d'usage (07/12/2026) : un seul calcul pour le mail du matin à Nathan (envoi/rapport-usage.ts), la page
 // /admin/usage et le résumé texte pour un agent (travail/usage.ts). Lit avec role_suivi (lecture seule, 043).
+// 28/12/2026 (principe de Nathan : chaque version est une instance à part, ses données ne se mêlent jamais à celles d'une
+// autre) : tout le calcul porte sur UN espace, celui que l'appelant donne (l'espace courant : domaine de la requête, ou
+// variable ESPACE d'une tâche). role_suivi voit tous les espaces (049) : chaque requête filtre donc elle-même sur espace.
+// Un compte appartient à l'espace où il a un profil ou une trace d'usage.
 // Comptes de test (@exemple.org, pas*, *qa*) et compte de Nathan mis à part ; lignes écrites par un serveur local (local=1)
 // écartées. Rien de ces données ne part chez une IA.
 
@@ -48,32 +52,58 @@ export type Rapport = {
 
 type Inventaire = { genere_le?: string; elements: { page: string; nom: string; libelle?: string }[] };
 
+/** Paramètres d'état de l'agenda (public/suivi.js, PARAMS) : « -carte » dans un nom de lien dit seulement que la page
+ *  était ouverte avec ?carte=1 au moment du clic, pas que c'est un autre bouton. */
+const ETATS = ['vue', 'ordre', 'loin', 'carte', 'ecartes', 'enregistres', 'format', 'gratuit', 'tout', 'completer'];
+/** Forme canonique d'un nom de bouton ou de lien (28/12/2026) : l'inventaire (travail/suivi/inventaire.py) relevait chaque
+ *  page dans plusieurs états (/agenda?carte=1, ?ecartes=1, ?enregistres=1, ?vue=calendrier) et public/suivi.js ajoutait aux
+ *  liens les états qu'ils quittent (« lien:/sources?-carte ») : un même lien du pied de page comptait quatre ou cinq fois.
+ *  Les marques d'état quitté (« -carte ») sont retirées ; les paramètres qu'un lien pose (« ?vue=liste ») restent. Accepte
+ *  aussi une clé « page|nom ». */
+export function canonique(nom: string): string {
+  const i = nom.indexOf('?');
+  if (i < 0) return nom;
+  const j = nom.indexOf('#', i);
+  const fin = j < 0 ? '' : nom.slice(j);
+  const garde = nom.slice(i + 1, j < 0 ? undefined : j).split('&').filter(x => x && !ETATS.some(k => x === '-' + k));
+  return nom.slice(0, i) + (garde.length ? '?' + garde.join('&') : '') + fin;
+}
+/** Jour d'une colonne date au format AAAA-MM-JJ. node-postgres la rend en objet Date à minuit HEURE LOCALE du processus
+ *  (UTC sur Vercel, Paris sur le PC) : on lit donc ses champs locaux, jamais toISOString (veille du jour à Paris). */
+const jourDeSemaine = (d: unknown) => d instanceof Date
+  ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : String(d ?? '').slice(0, 10);
+/** « lundi 7 décembre » pour un jour AAAA-MM-JJ (date de calendrier, sans fuseau à appliquer). */
+const jourEnClair = (j: string) => /^\d{4}-\d{2}-\d{2}$/.test(j) ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(j + 'T00:00:00Z')) : j;
+
 /** Calcule le rapport entre deux instants. inventaire : liste des boutons et liens relevés (src/data/suivi-inventaire.json). */
-export async function calculerRapport(q: Q, o: { depuis: Date; jusqua?: Date; inventaire?: Inventaire; detailTests?: boolean }): Promise<Rapport> {
-  const depuis = o.depuis, jusqua = o.jusqua ?? new Date();
-  const P = [depuis, jusqua];
+export async function calculerRapport(q: Q, o: { espace: string; depuis: Date; jusqua?: Date; inventaire?: Inventaire; detailTests?: boolean }): Promise<Rapport> {
+  const depuis = o.depuis, jusqua = o.jusqua ?? new Date(), E = o.espace;
+  const P = [depuis, jusqua, E];
   const comptes = await q(`select u.id, u.email, u."createdAt" inscrit_le, p.langue, p.recevoir_mail, p.jour_mail, p.depart_libelle, p.discipline, p.onboarding_fini,
       p.suivi_refuse, p.encart_profil, p.vu_agenda_le, jsonb_array_length(coalesce(p.labos, '[]'::jsonb)) labos, coalesce(array_length(p.postes, 1), 0) postes,
-      (select count(*)::int from app.mots_cles k where k.user_id = u.id and k.liste = 'privilegier') sujets,
-      (select count(*)::int from app.personnes n where n.user_id = u.id and n.sens = 'suivre') personnes,
-      exists (select 1 from app.jetons_agenda j where j.user_id = u.id) abonnement,
+      (select count(*)::int from app.mots_cles k where k.user_id = u.id and k.liste = 'privilegier' and k.espace = $1) sujets,
+      (select count(*)::int from app.personnes n where n.user_id = u.id and n.sens = 'suivre' and n.espace = $1) personnes,
+      exists (select 1 from app.jetons_agenda j where j.user_id = u.id and j.espace = $1) abonnement,
       (select max(s."updatedAt") from auth.session s where s."userId" = u.id) session_maj
-    from auth."user" u left join app.profils p on p.user_id = u.id order by u."createdAt"`);
+    from auth."user" u left join app.profils p on p.user_id = u.id and p.espace = $1
+    where p.user_id is not null or exists (select 1 from app.usage x where x.user_id = u.id and x.espace = $1)
+    order by u."createdAt"`, [E]);
   const parId = new Map<string, any>(comptes.map(c => [c.id, c]));
   const g = (id: string | null) => id && parId.has(id) ? genre(parId.get(id).email) : null;
-  const usage = await q(`select le, user_id, type, cible, page, valeur, duree_ms from app.usage where le >= $1 and le < $2 and coalesce(valeur->>'local', '') <> '1' order by le limit 50000`, P);
-  const derniere = new Map<string, string>((await q(`select user_id, max(le) le from app.usage where user_id is not null and coalesce(valeur->>'local', '') <> '1' group by user_id`)).map(r => [r.user_id, r.le]));
-  const avis = await q(`select user_id, evenement_id, valeur, le from app.avis where le >= $1 and le < $2`, P);
-  const gouts = await q(`select user_id, evenement_id, sens, le from app.gouts where le >= $1 and le < $2`, P);
-  const retours = await q(`select user_id, page, message, cree_le from app.retours where cree_le >= $1 and cree_le < $2`, P);
-  const envois = await q(`select user_id, semaine, envoye_le, coalesce(array_length(evenements, 1), 0) n from app.envois where coalesce(envoye_le, semaine::timestamptz + interval '6 hours') >= $1 and coalesce(envoye_le, semaine::timestamptz + interval '6 hours') < $2`, P);
+  const usage = await q(`select le, user_id, type, cible, page, valeur, duree_ms from app.usage where le >= $1 and le < $2 and espace = $3 and coalesce(valeur->>'local', '') <> '1' order by le limit 50000`, P);
+  const derniere = new Map<string, string>((await q(`select user_id, max(le) le from app.usage where user_id is not null and espace = $1 and coalesce(valeur->>'local', '') <> '1' group by user_id`, [E])).map(r => [r.user_id, r.le]));
+  const avis = await q(`select user_id, evenement_id, valeur, le from app.avis where le >= $1 and le < $2 and espace = $3`, P);
+  const gouts = await q(`select user_id, evenement_id, sens, le from app.gouts where le >= $1 and le < $2 and espace = $3`, P);
+  const retours = await q(`select user_id, page, message, cree_le from app.retours where cree_le >= $1 and cree_le < $2 and espace = $3`, P);
+  const envois = await q(`select user_id, semaine, envoye_le, coalesce(array_length(evenements, 1), 0) n from app.envois where coalesce(envoye_le, semaine::timestamptz + interval '6 hours') >= $1 and coalesce(envoye_le, semaine::timestamptz + interval '6 hours') < $2 and espace = $3`, P);
+  // app.ouvertures_mail n'a pas d'espace (043) : un lot ne compte que s'il est un envoi de cet espace (envoisParLot, plus bas).
   const ouvertures = await q(`select lot, sum(n)::int n from app.ouvertures_mail where jour >= ($1::timestamptz at time zone 'Europe/Paris')::date - 7 group by lot order by lot`, [depuis]);
-  const envoisParLot = new Map<string, number>((await q(`select semaine::text lot, count(*)::int n from app.envois where envoye_le is not null and semaine >= ($1::timestamptz)::date - 14 group by semaine`, [depuis])).map(r => [r.lot, r.n]));
-  const erreursAvant = new Set((await q(`select distinct type || '|' || cible k from app.usage where le < $1 and type in ('erreur_js', 'erreur_serveur', 'base_indisponible') and coalesce(valeur->>'local', '') <> '1'`, [depuis])).map(r => r.k));
-  const debutSuivi = (await q(`select min(le) le from app.usage where coalesce(valeur->>'local', '') <> '1'`))[0]?.le ?? null;
-  const cliquesTout = new Set((await q(`select distinct page || '|' || cible k from app.usage where type in ('clic', 'choix') and coalesce(valeur->>'local', '') <> '1'
-    union select distinct 'mail|' || case when valeur->'p' ? 'completer' then 'completer' when valeur->'p' ? 'e' then 'fiche' else page end from app.usage where type = 'clic_mail' and coalesce(valeur->>'local', '') <> '1'`)).map(r => r.k));
-  const pagesVues = new Set((await q(`select distinct page from app.usage where type in ('vue', 'page') and coalesce(valeur->>'local', '') <> '1'`)).map(r => r.page));
+  const envoisParLot = new Map<string, number>((await q(`select semaine::text lot, count(*)::int n from app.envois where envoye_le is not null and espace = $2 and semaine >= ($1::timestamptz)::date - 14 group by semaine`, [depuis, E])).map(r => [r.lot, r.n]));
+  const erreursAvant = new Set((await q(`select distinct type || '|' || cible k from app.usage where le < $1 and espace = $2 and type in ('erreur_js', 'erreur_serveur', 'base_indisponible') and coalesce(valeur->>'local', '') <> '1'`, [depuis, E])).map(r => r.k));
+  const debutSuivi = (await q(`select min(le) le from app.usage where espace = $1 and coalesce(valeur->>'local', '') <> '1'`, [E]))[0]?.le ?? null;
+  const cliquesTout = new Set((await q(`select distinct page || '|' || cible k from app.usage where type in ('clic', 'choix') and espace = $1 and coalesce(valeur->>'local', '') <> '1'
+    union select distinct 'mail|' || case when valeur->'p' ? 'completer' then 'completer' when valeur->'p' ? 'e' then 'fiche' else page end from app.usage where type = 'clic_mail' and espace = $1 and coalesce(valeur->>'local', '') <> '1'`, [E])).map(r => canonique(r.k)));
+  const pagesVues = new Set((await q(`select distinct page from app.usage where type in ('vue', 'page') and espace = $1 and coalesce(valeur->>'local', '') <> '1'`, [E])).map(r => r.page));
 
   // Fiche de chaque inscrit.
   const inscrits: Inscrit[] = comptes.map(c => ({
@@ -123,7 +153,10 @@ export async function calculerRapport(q: Q, o: { depuis: Date; jusqua?: Date; in
   for (const a of avis) { const i = fiche.get(a.user_id); if (i) { i.avis++; i.fil.push({ le: a.le, type: 'avis', cible: a.valeur, detail: a.evenement_id }); } }
   for (const a of gouts) { const i = fiche.get(a.user_id); if (i) { i.gouts++; i.fil.push({ le: a.le, type: 'gout', cible: a.sens, detail: a.evenement_id }); } }
   for (const r of retours) { const i = fiche.get(r.user_id); if (i) { i.retours.push({ le: r.cree_le, message: String(r.message).slice(0, 300) }); i.fil.push({ le: r.cree_le, type: 'retour', cible: r.page, detail: String(r.message).slice(0, 120) }); } }
-  for (const e of envois) { const i = fiche.get(e.user_id); if (i) i.mails.push({ semaine: String(e.semaine).slice(0, 10), envoye: !!e.envoye_le, n: e.n }); }
+  // 28/12/2026 : la semaine (colonne date) arrive en objet Date : String() donnait « Mon Dec 07 2026… » ; jour de Paris,
+  // au format AAAA-MM-JJ, et envois rangés par semaine (ils arrivaient dans l'ordre de la base).
+  for (const e of envois) { const i = fiche.get(e.user_id); if (i) i.mails.push({ semaine: jourDeSemaine(e.semaine), envoye: !!e.envoye_le, n: e.n }); }
+  for (const i of inscrits) i.mails.sort((a, b) => a.semaine.localeCompare(b.semaine));
   for (const i of inscrits) {
     i.fil.sort((a, b) => String(a.le).localeCompare(String(b.le)));
     // Recherches : garder celles qui ont un nombre de résultats (vu par le serveur), sinon le terme seul ; sans doublon.
@@ -157,7 +190,9 @@ export async function calculerRapport(q: Q, o: { depuis: Date; jusqua?: Date; in
   // Temps : vus par la personne (LCP, page chargée) et côté serveur (premier octet), par page.
   const parPage = new Map<string, { lcp: number[]; charge: number[]; serveur: number[] }>();
   const cle = (p: string) => p.replace(/\/[^/]*\d[^/]*/g, '/*');
+  // 28/12/2026 : les comptes de test (passes, mesures d'un agent en production) ne comptent pas dans les temps.
   for (const u of usage) {
+    if (u.user_id && g(u.user_id) === 'test') continue;
     const x = parPage.get(cle(u.page)) ?? { lcp: [], charge: [], serveur: [] };
     if (u.type === 'perf') { if (u.valeur?.lcp) x.lcp.push(u.valeur.lcp); if (u.valeur?.charge) x.charge.push(u.valeur.charge); }
     else if ((u.type === 'page' || u.type === 'requete') && u.duree_ms != null) x.serveur.push(u.duree_ms);
@@ -187,7 +222,8 @@ export async function calculerRapport(q: Q, o: { depuis: Date; jusqua?: Date; in
   };
 
   // Pages et boutons jamais utilisés depuis le début du suivi (inventaire relevé par travail/suivi/inventaire.py).
-  const inv = o.inventaire?.elements ?? [];
+  // 28/12/2026 : noms ramenés à leur forme canonique (voir canonique) et inventaire dédoublonné après coup.
+  const inv = [...new Map((o.inventaire?.elements ?? []).map(e => ({ ...e, nom: canonique(e.nom) })).map(e => [e.page + '|' + e.nom, e])).values()];
   const jamais = {
     pages: [...new Set(inv.map(e => e.page))].filter(p => !pagesVues.has(p)),
     boutons: inv.filter(e => !cliquesTout.has(e.page + '|' + e.nom)),
@@ -265,7 +301,7 @@ export function sections(r: Rapport, o: { nouveautes?: boolean } = {}) {
     if (i.avis || i.gouts) l.push(`Avis : ${i.avis} (enregistrer ou masquer), goûts : ${i.gouts}.`);
     for (const x of i.reglages) l.push(`Réglage ${fmtParis(x.le)} : ${x.quoi}.`);
     for (const x of i.retours) l.push(`Retour ${fmtParis(x.le)} : « ${x.message} »`);
-    if (i.mails.length) l.push(`Mail de la semaine : ${i.mails.map(m => m.envoye ? `envoyé le ${m.semaine} (${m.n} événements)` : `rien de neuf le ${m.semaine}, pas de mail`).join(' ; ')}${i.clics_mail ? `, ${i.clics_mail} clic${i.clics_mail > 1 ? 's' : ''} depuis le mail` : ''}.`);
+    if (i.mails.length) l.push(`Mail de la semaine : ${i.mails.map(m => m.envoye ? `envoyé le ${jourEnClair(m.semaine)} (${m.n} événements)` : `rien de neuf le ${jourEnClair(m.semaine)}, pas de mail`).join(' ; ')}${i.clics_mail ? `, ${i.clics_mail} clic${i.clics_mail > 1 ? 's' : ''} depuis le mail` : ''}.`);
     else if (i.clics_mail) l.push(`${i.clics_mail} clic${i.clics_mail > 1 ? 's' : ''} depuis un mail.`);
     if (i.calendrier_lu) l.push(`Abonnement au calendrier relu ${i.calendrier_lu} fois par son logiciel d'agenda.`);
     if (i.dons) l.push(`Clic vers le don : ${i.dons}.`);
@@ -276,7 +312,7 @@ export function sections(r: Rapport, o: { nouveautes?: boolean } = {}) {
   const ouv = m.ouvertures.filter(x => x.envoyes);
   S.push({ titre: 'Mails', lignes: [
     `${m.envoyes} mail${m.envoyes > 1 ? 's' : ''} de la semaine envoyé${m.envoyes > 1 ? 's' : ''} aux inscrits réels, ${m.echecs} échec${m.echecs > 1 ? 's' : ''}, ${m.rien_de_neuf} passage${m.rien_de_neuf > 1 ? 's' : ''} sans nouveauté (pas de mail).`,
-    ouv.length ? `Ouvertures (globales, sans nom) : ${ouv.map(x => `envoi du ${x.lot} : ${x.n} pour ${x.envoyes} mails`).join(' ; ')}. Indicatif : Apple Mail précharge les images, d'autres les bloquent.` : 'Ouvertures : aucune mesurée sur les envois récents.',
+    ouv.length ? `Ouvertures (globales, sans nom) : ${ouv.map(x => `envoi du ${jourEnClair(x.lot)} : ${x.n} pour ${x.envoyes} mails`).join(' ; ')}. Indicatif : Apple Mail précharge les images, d'autres les bloquent.` : 'Ouvertures : aucune mesurée sur les envois récents.',
     `${m.clics} clic${m.clics > 1 ? 's' : ''} depuis le mail, ${m.desinscriptions} désinscription${m.desinscriptions > 1 ? 's' : ''}, ${m.jours_changes} changement${m.jours_changes > 1 ? 's' : ''} de jour.`,
   ] });
   if (r.rangs?.length) S.push({ titre: 'Rang des gestes, par semaine', lignes: lignesRangs(r.rangs) });

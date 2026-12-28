@@ -248,26 +248,6 @@
   },
   {
    "page": "/agenda",
-   "nom": "groupe-modifier:/reglages?-carte",
-   "libelle": "Modifier ton domaine dans les réglages"
-  },
-  {
-   "page": "/agenda",
-   "nom": "groupe-modifier:/reglages?-ecartes",
-   "libelle": "Modifier ton domaine dans les réglages"
-  },
-  {
-   "page": "/agenda",
-   "nom": "groupe-modifier:/reglages?-enregistres",
-   "libelle": "Modifier ton domaine dans les réglages"
-  },
-  {
-   "page": "/agenda",
-   "nom": "groupe-modifier:/reglages?-vue",
-   "libelle": "Modifier ton domaine dans les réglages"
-  },
-  {
-   "page": "/agenda",
    "nom": "haut-de-page",
    "libelle": "Haut de page"
   },
@@ -293,26 +273,6 @@
   },
   {
    "page": "/agenda",
-   "nom": "lien-retours:/retours?-carte",
-   "libelle": "Mes questions et retours"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien-retours:/retours?-ecartes",
-   "libelle": "Mes questions et retours"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien-retours:/retours?-enregistres",
-   "libelle": "Mes questions et retours"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien-retours:/retours?-vue",
-   "libelle": "Mes questions et retours"
-  },
-  {
-   "page": "/agenda",
    "nom": "lien:/agenda",
    "libelle": "Agenda"
   },
@@ -320,26 +280,6 @@
    "page": "/agenda",
    "nom": "lien:/agenda#cal",
    "libelle": "← Mois précédentnov."
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/agenda?-carte",
-   "libelle": "Agenda"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/agenda?-ecartes",
-   "libelle": "Agenda"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/agenda?-enregistres",
-   "libelle": "Agenda"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/agenda?-vue",
-   "libelle": "Agenda"
   },
   {
    "page": "/agenda",
@@ -378,47 +318,7 @@
   },
   {
    "page": "/agenda",
-   "nom": "lien:/comment-ca-marche?-carte",
-   "libelle": "Comment ça marche"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/comment-ca-marche?-ecartes",
-   "libelle": "Comment ça marche"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/comment-ca-marche?-enregistres",
-   "libelle": "Comment ça marche"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/comment-ca-marche?-vue",
-   "libelle": "Comment ça marche"
-  },
-  {
-   "page": "/agenda",
    "nom": "lien:/nouveautes",
-   "libelle": "Version 0.2.0"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/nouveautes?-carte",
-   "libelle": "Version 0.2.0"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/nouveautes?-ecartes",
-   "libelle": "Version 0.2.0"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/nouveautes?-enregistres",
-   "libelle": "Version 0.2.0"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/nouveautes?-vue",
    "libelle": "Version 0.2.0"
   },
   {
@@ -428,47 +328,7 @@
   },
   {
    "page": "/agenda",
-   "nom": "lien:/organisateurs?-carte",
-   "libelle": "Vous organisez un événement ?"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/organisateurs?-ecartes",
-   "libelle": "Vous organisez un événement ?"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/organisateurs?-enregistres",
-   "libelle": "Vous organisez un événement ?"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/organisateurs?-vue",
-   "libelle": "Vous organisez un événement ?"
-  },
-  {
-   "page": "/agenda",
    "nom": "lien:/qui-est-derriere",
-   "libelle": "Qui est derrière"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/qui-est-derriere?-carte",
-   "libelle": "Qui est derrière"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/qui-est-derriere?-ecartes",
-   "libelle": "Qui est derrière"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/qui-est-derriere?-enregistres",
-   "libelle": "Qui est derrière"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/qui-est-derriere?-vue",
    "libelle": "Qui est derrière"
   },
   {
@@ -478,47 +338,7 @@
   },
   {
    "page": "/agenda",
-   "nom": "lien:/reglages?-carte",
-   "libelle": "Réglages"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/reglages?-ecartes",
-   "libelle": "Réglages"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/reglages?-enregistres",
-   "libelle": "Réglages"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/reglages?-vue",
-   "libelle": "Réglages"
-  },
-  {
-   "page": "/agenda",
    "nom": "lien:/retours",
-   "libelle": "Mes questions et retours"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/retours?-carte",
-   "libelle": "Mes questions et retours"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/retours?-ecartes",
-   "libelle": "Mes questions et retours"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/retours?-enregistres",
-   "libelle": "Mes questions et retours"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/retours?-vue",
    "libelle": "Mes questions et retours"
   },
   {
@@ -528,72 +348,12 @@
   },
   {
    "page": "/agenda",
-   "nom": "lien:/signaler?-carte",
-   "libelle": "Signaler un événement"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/signaler?-ecartes",
-   "libelle": "Signaler un événement"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/signaler?-enregistres",
-   "libelle": "Signaler un événement"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/signaler?-vue",
-   "libelle": "Signaler un événement"
-  },
-  {
-   "page": "/agenda",
    "nom": "lien:/sources",
    "libelle": "Sources lues"
   },
   {
    "page": "/agenda",
-   "nom": "lien:/sources?-carte",
-   "libelle": "Sources lues"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/sources?-ecartes",
-   "libelle": "Sources lues"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/sources?-enregistres",
-   "libelle": "Sources lues"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/sources?-vue",
-   "libelle": "Sources lues"
-  },
-  {
-   "page": "/agenda",
    "nom": "lien:/soutenir",
-   "libelle": "fais un don"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/soutenir?-carte",
-   "libelle": "fais un don"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/soutenir?-ecartes",
-   "libelle": "fais un don"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/soutenir?-enregistres",
-   "libelle": "fais un don"
-  },
-  {
-   "page": "/agenda",
-   "nom": "lien:/soutenir?-vue",
    "libelle": "fais un don"
   },
   {
@@ -619,26 +379,6 @@
   {
    "page": "/agenda",
    "nom": "marque-site:/agenda",
-   "libelle": "Aux aguets"
-  },
-  {
-   "page": "/agenda",
-   "nom": "marque-site:/agenda?-carte",
-   "libelle": "Aux aguets"
-  },
-  {
-   "page": "/agenda",
-   "nom": "marque-site:/agenda?-ecartes",
-   "libelle": "Aux aguets"
-  },
-  {
-   "page": "/agenda",
-   "nom": "marque-site:/agenda?-enregistres",
-   "libelle": "Aux aguets"
-  },
-  {
-   "page": "/agenda",
-   "nom": "marque-site:/agenda?-vue",
    "libelle": "Aux aguets"
   },
   {
@@ -793,7 +533,7 @@
   },
   {
    "page": "/agenda",
-   "nom": "summary:Une question sur l'agenda en général ?",
+   "nom": "summary:Une question sur l'agenda en général ",
    "libelle": "Une question sur l'agenda en général ?"
   },
   {
@@ -908,7 +648,7 @@
   },
   {
    "page": "/comment-ca-marche",
-   "nom": "summary:Une question sur ce point ?",
+   "nom": "summary:Une question sur ce point ",
    "libelle": "Une question sur ce point ?"
   },
   {
@@ -1028,7 +768,7 @@
   },
   {
    "page": "/nouveautes",
-   "nom": "summary:Une question sur ce point ?",
+   "nom": "summary:Une question sur ce point ",
    "libelle": "Une question sur ce point ?"
   },
   {
@@ -1238,7 +978,7 @@
   },
   {
    "page": "/qui-est-derriere",
-   "nom": "summary:Une question sur ce point ?",
+   "nom": "summary:Une question sur ce point ",
    "libelle": "Une question sur ce point ?"
   },
   {
@@ -1553,17 +1293,17 @@
   },
   {
    "page": "/reglages",
-   "nom": "summary:Une question sur le trajet ?",
+   "nom": "summary:Une question sur le trajet ",
    "libelle": "Une question sur le trajet ?"
   },
   {
    "page": "/reglages",
-   "nom": "summary:Une question sur les personnes suivies ?",
+   "nom": "summary:Une question sur les personnes suivies ",
    "libelle": "Une question sur les personnes suivies ?"
   },
   {
    "page": "/reglages",
-   "nom": "summary:Une question sur les sujets ?",
+   "nom": "summary:Une question sur les sujets ",
    "libelle": "Une question sur les sujets ?"
   },
   {
@@ -2296,5 +2036,6 @@
    "nom": "fiche",
    "libelle": "lien du mail de la semaine"
   }
- ]
+ ],
+ "nettoye_le": "2026-12-28"
 }

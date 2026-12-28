@@ -11,6 +11,8 @@ import pg from 'pg';
 import fs from 'node:fs';
 import { calculerRapport, rendreTexte, rendreHtml, jourParis, ADMIN, type Rapport } from '../src/lib/rapport-usage';
 import { envoyer } from '../src/lib/mail';
+// 28/12/2026 : le rapport porte sur l'espace de la tâche (variable ESPACE, « chercheurs » sans elle), jamais sur tous.
+import { espaceCourant } from '../src/lib/espace';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const sansEnvoi = process.argv.includes('--sans-envoi');
@@ -38,7 +40,7 @@ let r: Rapport;
 if (process.argv.includes('--factice')) {
   const { rapportFactice } = await import('./rapport-factice');
   r = await rapportFactice();
-} else r = await calculerRapport(q, { depuis, jusqua: maintenant, inventaire });
+} else r = await calculerRapport(q, { espace: espaceCourant(), depuis, jusqua: maintenant, inventaire });
 
 const purge = essai || sansEnvoi ? 0 : (await c.query(`delete from app.usage where le < now() - interval '13 months'`)).rowCount ?? 0;
 const reels = r.inscrits.filter(i => i.genre === 'reel');

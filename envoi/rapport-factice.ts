@@ -67,5 +67,5 @@ export const INVENTAIRE = { elements: [
 ] };
 
 export async function rapportFactice(): Promise<Rapport> {
-  return calculerRapport(qFactice, { depuis: DEPUIS, jusqua: JUSQUA, inventaire: INVENTAIRE });
+  return calculerRapport(qFactice, { espace: 'chercheurs', depuis: DEPUIS, jusqua: JUSQUA, inventaire: INVENTAIRE });
 }

@@ -6,6 +6,7 @@ import Page from '../../layouts/Page.astro';
 import { pool } from '../../lib/db';
 import { calculerRapport, sections, ADMIN, type Rapport } from '../../lib/rapport-usage';
 import inventaire from '../../data/suivi-inventaire.json';
+import { espaceCourant } from '../../lib/espace';
 
 const { user } = Astro.locals;
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -18,7 +19,7 @@ const fin = new Date(), debut = new Date(fin.getTime() - jours * 86400_000);
 let r: Rapport | null = null, erreur = '';
 try {
   const c = await pool('role_suivi').connect();
-  try { r = await calculerRapport(async (sql, p) => (await c.query(sql, p as any[])).rows, { depuis: debut, jusqua: fin, inventaire: inventaire as any, detailTests: tests }); }
+  try { r = await calculerRapport(async (sql, p) => (await c.query(sql, p as any[])).rows, { espace: espaceCourant(), depuis: debut, jusqua: fin, inventaire: inventaire as any, detailTests: tests }); }
   finally { c.release(); }
 } catch (e) { erreur = (e as Error).message; }
 const fmt = (d: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
