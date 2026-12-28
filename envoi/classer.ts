@@ -9,6 +9,8 @@
 // plafond commun (collecte/budget.mjs). Plafond atteint : rien ne part, le site garde A2, la tâche ne sort pas en erreur.
 // Ce qui part chez Anthropic : disciplines, sujets, ville de départ et trajet, personnes suivies, langue, et les fiches
 // publiques des candidats ; jamais le nom ni l'adresse mail (le compte n'est désigné que par un numéro de demande).
+// 28/12/2026 (choix de Nathan) : P1 allumé en lot une semaine sur deux (CLASSEMENT_NOTATION=on dans empreintes.yml) ;
+// calendrier dans src/lib/calendrier-classement.ts. L'appel direct (profil neuf ou modifié) garde l'ancien classement.
 // Usage : npx tsx envoi/classer.ts [--sans-appel] [--compte <user_id>] [--max-direct N] [--forcer-semaine]
 //   --sans-appel : construit les consignes et affiche le coût estimé, sans rien envoyer ni écrire.
 //   --compte : seulement ce compte (essai), appel direct même si son classement est à jour.
@@ -21,6 +23,7 @@ import { preselectionner, consigneClassement, lireClassement, empreinteProfil, c
 import { reste, noter, coutUsage, tolererLimiteConsole } from '../collecte/budget.mjs';
 tolererLimiteConsole();
 import { espaceCourant } from '../src/lib/espace';
+import { lotDeLaSemaine } from '../src/lib/calendrier-classement';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const sansAppel = process.argv.includes('--sans-appel');
@@ -34,7 +37,10 @@ const ESTIME_DIRECT_LISTE = 0.5, ESTIME_LOT_LISTE = 0.25;
  *  un vrai profil à 600 candidats (travail/densite/p1-noter.py, abonnement) : 107 500 jetons lus et 32 300 écrits, soit
  *  1,08 $ en direct et 0,54 $ en lot ; arrondis au-dessus. */
 const NOTATION = notationActive();
-const ESTIME_DIRECT = NOTATION ? 1.2 : ESTIME_DIRECT_LISTE, ESTIME_LOT = NOTATION ? 0.6 : ESTIME_LOT_LISTE;
+// P1 ne sert qu'au lot (moitié prix) des semaines prévues : l'appel direct reste l'ancien classement (0,46 $), sauf --compte
+// (essai), qui suit la variable.
+const NOTATION_DIRECT = NOTATION && !!compteSeul;
+const ESTIME_DIRECT = NOTATION_DIRECT ? 1.2 : ESTIME_DIRECT_LISTE, ESTIME_LOT_P1 = 0.6;
 const SYSTEME_NOTATION = 'Tu notes des événements scientifiques pour une personne précise. Tu réponds uniquement en JSON valide.';
 /** Contenu d'un appel de notation : le début commun (profil et tâche) en cache, puis la partie des candidats. */
 const contenuNotation = (prefixe: string, partie: string) => [{ type: 'text' as const, text: prefixe, cache_control: { type: 'ephemeral' as const } }, { type: 'text' as const, text: partie }];
@@ -115,7 +121,7 @@ const enCoursSite = new Set<string>((await c.query(`select to_regclass('app.clas
   ? (await c.query(`select user_id from app.classements_demandes where etat = 'en_cours' and demande_le > now() - interval '4 minutes'`)).rows.map(r => r.user_id) : []);
 const enLot = new Set<string>((await c.query(`select d.value->>'user' u from app.classements_lots l, jsonb_each(l.demandes) d where l.statut = 'en_cours'`)).rows.map(r => r.u));
 type Prepa = { user: string; empreinte: string; texte: string; codes: [string, string][]; vus: string[]; parties?: string[] };
-async function preparer(user: string): Promise<Prepa | null> {
+async function preparer(user: string, notation: boolean): Promise<Prepa | null> {
   const p = await lireProfil(c as any, user) as Profil | null;
   if (!p || (!p.mots.length && !p.suivies.length)) return null;
   const d = await chargerDonnees(c as any, p);
@@ -123,7 +129,7 @@ async function preparer(user: string): Promise<Prepa | null> {
   const cand = preselectionner(d, p, [...sujets, ...domaines]);
   if (cand.length < 5) return null;   // trop peu pour qu'un classement change quelque chose
   const graine = Number.parseInt(user.replace(/\W/g, '').slice(-6), 36) || 1;
-  if (NOTATION) {
+  if (notation) {
     const n = consignesNotation(p, cand, jour, graine, await lireGouts(c as any, user));
     return { user, empreinte: empreinteProfil(p), texte: n.prefixe, codes: [...n.code], vus: n.ids, parties: n.parties };
   }
@@ -144,7 +150,7 @@ for (const r of comptes) {
   if (p && !classementAJour(p, r.empreinte) && !enLot.has(r.user_id) && !enCoursSite.has(r.user_id) && !ancienJamaisClasse) aRefaire.push(r.user_id);
 }
 for (const user of aRefaire.slice(0, MAX_DIRECT)) {
-  const pr = await preparer(user);
+  const pr = await preparer(user, NOTATION_DIRECT);
   if (!pr) continue;
   if (sansAppel) { console.log(`[sans appel] ${user.slice(0, 6)}… : ${pr.vus.length} candidats, ${Math.round((pr.texte.length + (pr.parties ?? []).reduce((a, x) => a + x.length + pr.texte.length, 0)) / 3.5)} jetons environ`); continue; }
   if (await reste(c, 'classement') < ESTIME_DIRECT) { console.log('plafond du classement atteint : A2 seul jusqu’au mois prochain'); break; }
@@ -184,16 +190,19 @@ for (const user of aRefaire.slice(0, MAX_DIRECT)) {
 }
 
 // ---------- 3. Lot de la semaine ----------
+const requetesPrevues = (l: Prepa[]) => l.reduce((a, pr) => a + (pr.parties?.length ?? 1), 0);
 const dernierLot = (await c.query(`select max(cree_le) d from app.classements_lots`)).rows[0].d;
-const semaineDue = process.argv.includes('--forcer-semaine') || !dernierLot || Date.now() - new Date(dernierLot).getTime() > 6.5 * 86400_000;
-if (semaineDue && !compteSeul) {
+const calendrier = lotDeLaSemaine(new Date(), dernierLot ? new Date(dernierLot) : null, NOTATION, process.argv.includes('--forcer-semaine'));
+const ESTIME_LOT = calendrier.p1 ? ESTIME_LOT_P1 : ESTIME_LOT_LISTE;
+console.log(`lot de la semaine : ${calendrier.motif}`);
+if (calendrier.du && !compteSeul) {
   const visés = comptes.filter(r => !enLot.has(r.user_id) && !faitsDirect.has(r.user_id) && !(r.cree_le && Date.now() - new Date(r.cree_le).getTime() < 3 * 86400_000)).map(r => r.user_id);
   const prepas: Prepa[] = [];
-  for (const u of visés) { const pr = await preparer(u); if (pr) prepas.push(pr); }
+  for (const u of visés) { const pr = await preparer(u, calendrier.p1); if (pr) prepas.push(pr); }
   const disponible = sansAppel ? Infinity : await reste(c, 'classement');
   const n = Math.min(prepas.length, Math.floor(disponible / ESTIME_LOT));
   if (prepas.length && n === 0) console.log('plafond du classement atteint : pas de lot cette semaine, A2 seul');
-  else if (n > 0 && sansAppel) console.log(`[sans appel] lot de ${n} profils, environ ${(n * ESTIME_LOT).toFixed(2)} $`);
+  else if (n > 0 && sansAppel) console.log(`[sans appel] lot ${calendrier.p1 ? 'P1 ' : ''}de ${n} profils (${requetesPrevues(prepas.slice(0, n))} requêtes), environ ${(n * ESTIME_LOT).toFixed(2)} $`);
   else if (n > 0) {
     const choisis = prepas.slice(0, n);
     const requetes = choisis.flatMap((pr, i) => pr.parties

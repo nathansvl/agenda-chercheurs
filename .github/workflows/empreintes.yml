@@ -86,8 +86,11 @@ jobs:
   # passage : relève les lots hebdomadaires terminés, classe tout de suite les profils neufs ou modifiés, et une fois par
   # semaine envoie un lot (Message Batches, moitié prix) pour tous les profils. Rôle role_envoi (qui lit déjà les profils
   # pour le mail de la semaine) ; rien ne part chez Anthropic que le profil sans nom ni adresse et des fiches publiques.
-  # Plafond propre (poste « classement-profil ») de 1 $ par inscrit réel actif et par mois, 10 $ au moins, dans le plafond
-  # commun de 100 $ ; au-delà, A2 seul. Calculé par la base seule (app.plafond_classement(), migration 048, 08/12/2026).
+  # Plafond propre (poste « classement-profil ») de 2 $ par inscrit réel actif et par mois (1 $ avant le 28/12/2026), 10 $ au
+  # moins, dans le plafond commun de 100 $ ; au-delà, A2 seul. Calculé par la base seule (app.plafond_classement(), 048, 068).
+  # 28/12/2026 (choix de Nathan, environ 13 $ par mois) : P1 allumé. Le lot part une semaine sur deux, le dimanche à partir
+  # de 14 h (Paris) avant le mail du lundi, à partir du 3 janvier 2027 (src/lib/calendrier-classement.ts) ; les autres semaines,
+  # aucun lot, les notes P1 restent en place. CLASSEMENT_NOTATION=off rend l'ancien lot de chaque semaine.
   classement:
     needs: jugements
     if: always()
@@ -121,4 +124,5 @@ jobs:
       - name: Classement (Opus 5.5, API)
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLASSEMENT_NOTATION: 'on'
         run: npx tsx envoi/classer.ts

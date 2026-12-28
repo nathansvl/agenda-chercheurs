@@ -48,6 +48,18 @@
       "schedule": "0 10 * * 4"
     },
     {
+      "path": "/api/cron/neon-eveil?c=6h",
+      "schedule": "5 6 * * 1"
+    },
+    {
+      "path": "/api/cron/neon-eveil?c=10h",
+      "schedule": "5 10 * * 1"
+    },
+    {
+      "path": "/api/cron/neon-eveil?c=14h",
+      "schedule": "5 14 * * 1"
+    },
+    {
       "path": "/api/cron/rapport-usage",
       "schedule": "30 6 * * *"
     },

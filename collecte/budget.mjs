@@ -1,7 +1,7 @@
 // Plafond de dépense mensuel commun à toutes les tâches qui appellent l'API Anthropic (R03, R11, R23, 30/11/2026).
 // Règle de Nathan : 100 $ par mois au total (50 $ jusqu’au 02/12/2026, 60 $ jusqu’au 07/12/2026), dont 30 $ au plus
-// pour la recherche par thèmes et, pour le classement par profil (« classement-profil », envoi/classer.ts), 1 $ par inscrit
-// réel actif, 10 $ au moins, borné par le plafond commun (08/12/2026 ; 10 $ fixes avant). Ce plafond du classement n'a
+// pour la recherche par thèmes et, pour le classement par profil (« classement-profil », envoi/classer.ts), 2 $ par inscrit
+// réel actif, 10 $ au moins, borné par le plafond commun (08/12/2026 ; 10 $ fixes avant ; 1 $ jusqu’au 28/12/2026, migration 068). Ce plafond du classement n'a
 // qu'une source, la fonction app.plafond_classement() de la base (migration 048, règle d'inscrit réel décrite là-bas),
 // lue ici (donc par envoi/classer.ts) et par le classement direct du site (app.classement_reserver). Chaque appel est noté dans
 // app.depenses_ia ; une tâche regarde ce qui reste avant chaque appel et s'arrête proprement quand il ne reste rien.
@@ -67,7 +67,7 @@ export async function depenses(c) {
   return { total: Number(r.total), themes: Number(r.themes), site: Number(r.site), classement: Number(r.classement), hebdoPassage: Number(h.s) };
 }
 
-/** Plafond du mois pour le classement par profil : 1 $ par inscrit réel actif, 10 $ au moins, 100 $ au plus (048). */
+/** Plafond du mois pour le classement par profil : 2 $ par inscrit réel actif (068, P1 ; 1 $ avant le 28/12/2026), 10 $ au moins, plafond commun au plus (048). */
 export async function plafondClassement(c) {
   const r = (await c.query('select app.plafond_classement() p, app.inscrits_reels_actifs() n')).rows[0];
   return { plafond: Number(r.p), inscrits: Number(r.n) };

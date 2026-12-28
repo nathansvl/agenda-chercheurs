@@ -1,5 +1,5 @@
 // Plafond du classement qui suit les inscrits réels actifs (migration 048, 08/12/2026 ; fonctions réécrites par 049, espaces ;
-// rallonge datée par mois, 065).
+// rallonge datée par mois, 065 ; 2 $ par inscrit depuis 068, P1 en lot une semaine sur deux).
 // Tout se passe dans une transaction ANNULÉE à la fin : des inscrits et des dépenses factices sont ajoutés, rien n'est gardé.
 // 21/12/2026 : le test ne rejoue plus 048. Depuis 049, budget_site_ok lit le plafond de l'espace courant
 // (app.plafond_ia_espace(app.espace())) : rejouer 048 levait « seuil 100 introuvable » et le test s'arrêtait avant tout
@@ -40,6 +40,8 @@ try {
   if (rallonge) console.log(`rallonge du mois : ${rallonge.usd} $ dont ${rallonge.classement_usd} $ de classement (mise de côté le temps du test)`);
   await c.query(`delete from app.rallonges_ia where mois = ${MOIS}`);
   const n0 = (await q('select app.inscrits_reels_actifs() n'))[0].n;
+  // 068 : 2 $ par inscrit à partir du 1er janvier 2027 (P1 en lot une semaine sur deux), 1 $ avant.
+  const F = Date.now() >= Date.parse('2027-01-01T00:00:00+01:00') ? 2 : 1;
   const p0 = Number((await q('select app.plafond_classement() p'))[0].p);
   console.log(`aujourd'hui : ${n0} inscrits réels actifs, plafond du classement ${p0} $`);
   const seuil = 0.95 * p0;
@@ -48,7 +50,7 @@ try {
   ok(await reserver() === 'ok', `acceptée à ${(seuil - 0.01).toFixed(2)} $ de classement (plafond ${p0} $)`);
   await c.query(`insert into app.depenses_ia (poste, cout_usd) values ('classement-profil', 0.02)`);
   ok(await reserver() === 'budget', `refusée à ${(seuil + 0.01).toFixed(2)} $ de classement (95 % de ${p0} $)`);
-  ok(p0 === Math.min(100, Math.max(10, n0)), 'plafond = min(100, max(10, n))');
+  ok(p0 === Math.min(100, Math.max(10, F * n0)), 'plafond = min(100, max(10, F n)) (068)');
   // Inscrits factices : 25 réels actifs, 5 tests, 3 réels sans sujet, 3 réels inactifs (ni mail ni visite depuis 60 j).
   const cree = async (email, { sujet = true, mail = true, vu = null } = {}) => {
     const id = 'essai048-' + email;
@@ -63,8 +65,8 @@ try {
   await cree(`visite@univ-essai.fr`, { mail: false, vu: new Date(Date.now() - 5 * 86400e3) });
   const n1 = (await q('select app.inscrits_reels_actifs() n'))[0].n;
   ok(n1 === n0 + 26, `+25 actifs +1 venu sans mail comptés, tests, sans sujet et inactifs exclus (${n0} -> ${n1})`);
-  ok(Number((await q('select app.plafond_classement() p'))[0].p) === Math.min(100, n1), `plafond ${n1} $`);
-  ok(await reserver() === 'ok', `même dépense acceptée avec ${n1} inscrits (seuil ${(0.95 * n1).toFixed(2)} $)`);
+  ok(Number((await q('select app.plafond_classement() p'))[0].p) === Math.min(100, F * n1), `plafond ${Math.min(100, F * n1)} $`);
+  ok(await reserver() === 'ok', `même dépense acceptée avec ${n1} inscrits (seuil ${(0.95 * Math.min(100, F * n1)).toFixed(2)} $)`);
   const d1 = await dep();
   await c.query(`insert into app.depenses_ia (poste, cout_usd) values ('themes-recherche', $1)`, [99.5 - d1.t + 0.01]);
   ok(await reserver() === 'budget', 'refusée quand le total passe 99,5 $ (garde-fou commun)');
@@ -72,12 +74,12 @@ try {
   await c.query(`insert into app.depenses_ia (poste, cout_usd) values ('themes-recherche', 0.6)`);
   ok((await q('select app.budget_site_ok() x'))[0].x === false, 'budget_site_ok faux à 100 $');
   for (let i = 0; i < 120; i++) await cree(`masse${i}@univ-essai.fr`);
-  ok(Number((await q('select app.plafond_classement() p'))[0].p) === 100, 'borné à 100 $ au-delà de 100 inscrits');
+  ok(Number((await q('select app.plafond_classement() p'))[0].p) === 100, 'borné à 100 $ au-delà de 50 inscrits');
   // Rallonge du mois (065) : elle s'ajoute au plafond commun et au plafond du classement, toujours borné par le commun.
   await c.query(`insert into app.rallonges_ia (mois, usd, classement_usd, motif) values (${MOIS}, 30, 15, 'essai')`);
   ok(Number((await q('select app.plafond_ia_total() p'))[0].p) === 130, 'rallonge de 30 $ : plafond commun 130 $');
   const nR = (await q('select app.inscrits_reels_actifs() n'))[0].n;
-  ok(Number((await q('select app.plafond_classement() p'))[0].p) === Math.min(130, Math.max(10, nR) + 15), `rallonge de 15 $ de classement : min(130, max(10, ${nR}) + 15)`);
+  ok(Number((await q('select app.plafond_classement() p'))[0].p) === Math.min(130, Math.max(10, F * nR) + 15), `rallonge de 15 $ de classement : min(130, max(10, ${F} x ${nR}) + 15)`);
   await c.query(`delete from app.rallonges_ia where mois = ${MOIS}`);
   await c.query(`insert into app.rallonges_ia (mois, usd, classement_usd, motif) values ((${MOIS} - interval '1 month')::date, 30, 15, 'essai')`);
   ok(Number((await q('select app.plafond_ia_total() p'))[0].p) === 100, 'rallonge du mois précédent sans effet');

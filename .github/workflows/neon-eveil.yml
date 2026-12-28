@@ -1,0 +1,31 @@
+# Base Neon tenue éveillée le lundi, jour du mail des chercheurs, du passage du mail à 20 h (heure de Paris) (28/12/2026,
+# choix de Nathan, environ 0,35 $ par lundi ; cadrage/reprise-24-12/lenteurs-28-12.md, point 0). collecte/neon-eveil.mjs
+# envoie « select 1 » toutes les 4 min. Le réglage de Neon n'est jamais modifié : quand la tâche s'arrête, pour quelque
+# raison que ce soit, la base se rendort 5 min plus tard (veille par défaut). Aucun mail, aucune écriture en base.
+# Une tâche dure 285 min au plus (300 min coupées par GitHub) : plusieurs créneaux se relaient (un passage à la fois, le
+# suivant attend la fin du précédent). Créneaux GitHub et Vercel Cron (api/cron/[tache].ts), qui se doublent en secours.
+# Les autres jours, le script sort tout de suite. Dépôt public : minutes d'Actions gratuites.
+name: neon-eveil
+on:
+  schedule: [{ cron: '3 6,8,10,12,14,16 * * 1' }]
+  workflow_dispatch:
+    inputs:
+      essai: { description: 'Vérification : nombre de requêtes à 5 s d’écart (vide : fonctionnement normal)', type: string, default: '' }
+concurrency: { group: neon-eveil, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  eveil:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Base tenue éveillée jusqu'à 20 h (lundi seulement)
+        env:
+          ROLE_COLLECTE_MDP: ${{ secrets.ROLE_COLLECTE_MDP }}
+          DATABASE_PGHOST_UNPOOLED: ${{ secrets.DATABASE_PGHOST_UNPOOLED }}
+          DATABASE_PGDATABASE: ${{ secrets.DATABASE_PGDATABASE }}
+          ESSAI: ${{ inputs.essai }}
+        run: if [ -n "$ESSAI" ]; then node collecte/neon-eveil.mjs --essai "$ESSAI"; else node collecte/neon-eveil.mjs; fi

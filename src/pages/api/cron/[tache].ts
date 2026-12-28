@@ -25,6 +25,8 @@ const TACHES: Record<string, string> = {
   'collecte-var': 'collecte-var.yml',
   // 09/12/2026 : mail du jeudi du Var (abonnés sans compte, migration 052), le jeudi matin.
   'mail-var-jeudi': 'mail-var-jeudi.yml',
+  // 28/12/2026 : base Neon tenue éveillée le lundi, jour du mail, jusqu'à 20 h (neon-eveil.yml).
+  'neon-eveil': 'neon-eveil.yml',
 };
 
 const reponse = (corps: string, status: number) =>
