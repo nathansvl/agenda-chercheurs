@@ -7,6 +7,7 @@ import { dateLongue, nomDiscipline } from '../i18n';
 import listesConf from '../../collecte/listes.json';
 import { normaliser } from '../lib/tri';
 import carteBrute from '../data/carte-monde.svg?raw';  // Natural Earth (domaine public), collecte/carte/generer-carte.mjs
+import LogosSources from '../components/LogosSources.astro';  // 28/12/2026 : logos des sources connues
 const { t, langue } = Astro.locals;
 // 049 (espaces) : page des chercheurs (agendas et listes de diffusion) ; celle du Var viendra avec sa collecte (V3).
 if (espaceCourant() !== 'chercheurs') return Astro.redirect('/');
@@ -61,6 +62,7 @@ const infoN = (l: { flux: string[] }) => l.flux.reduce((s, u) => s + (publics.in
 <Page titre={t('sources.titre')}>
   <h1>{t('sources.titre')}</h1>
   <p class="chapeau">{t('sources.intro')}</p>
+  <LogosSources variante="L2" formule="F1" />
   <section>
     <h2>{t('sources.grands_titre')}</h2>
     <p>{t('sources.grands_intro')}</p>

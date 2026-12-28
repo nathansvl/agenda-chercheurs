@@ -1,0 +1,77 @@
+---
+// Logos des sources connues (28/12/2026, décision de Nathan) : rassurer le chercheur qui arrive en lui montrant des agendas
+// qu'il reconnaît. Formule factuelle, jamais « partenaires » : un accord sur les données ne vaut pas accord sur le logo.
+// Liste, fichiers, chartes et retrait : src/data/logos-sources.ts. Aucune requête : tout est dans le code et dans public/.
+import { logosDe, ADRESSE_RETRAIT } from '../data/logos-sources';
+import { espaceCourant } from '../lib/espace';
+
+interface Props {
+  /** L1 sous l'accroche, L2 dans le bloc des chiffres, L3 en bas de page (propositions du 28/12, une seule sera gardée). */
+  variante?: 'L1' | 'L2' | 'L3';
+  /** Formule d'introduction : F1, F2 ou F3 (clés logos.f1 à logos.f3). */
+  formule?: 'F1' | 'F2' | 'F3';
+  /** Nombre de sites lus, déjà arrondi et formaté (« plus de 1 800 ») ; sans lui, F2 retombe sur F1. */
+  sites?: string;
+}
+const { variante = 'L2', formule = 'F1', sites } = Astro.props;
+const { t } = Astro.locals;
+const logos = logosDe(espaceCourant());
+const cle = formule === 'F2' && !sites ? 'F1' : formule;
+const intro = t(`logos.${cle.toLowerCase()}`, { n: sites ?? '' });
+const titreId = `logos-${variante}`;
+const [avantAdresse, apresAdresse] = t('logos.retrait').split('{adresse}');
+---
+{logos.length > 0 && (
+  <section class={`logos-sources logos-${variante}`} aria-labelledby={titreId}>
+    {variante === 'L3' ? <h2 id={titreId}>{intro}</h2> : <p class="logos-intro" id={titreId}>{intro}</p>}
+    <ul class="logos-liste" role="list">
+      {logos.map(l => (
+        <li data-logo={l.code} style={`--k: ${l.echelle ?? 1}; --min: ${l.min_px ?? 0}px`}>
+          <img src={l.fichier} alt={l.alt} width={Math.round(l.largeur)} height={Math.round(l.hauteur)} loading="lazy" decoding="async" />
+          {variante === 'L3' && <span class="logos-nom" aria-hidden="true">{l.nom_court}</span>}
+        </li>
+      ))}
+    </ul>
+    <p class="logos-retrait">{avantAdresse}<a href={`mailto:${ADRESSE_RETRAIT}?subject=${encodeURIComponent(t('logos.retrait_objet'))}`}>{ADRESSE_RETRAIT}</a>{apresAdresse}</p>
+  </section>
+)}
+<style>
+  /* Une hauteur commune (--h), corrigée par logo (--k) pour que les dessins pèsent pareil : un logotype tout en largeur
+     paraîtrait énorme à la même hauteur qu'un sigle. Largeur plafonnée (--max). Rien d'arrondi, aucune couleur ajoutée. */
+  .logos-sources { --h: 24px; --max: 130px; --ecart: 24px; max-inline-size: 620px; }
+  .logos-intro { margin: 0 0 20px; color: var(--gris); font-size: var(--c-4); }
+  .logos-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 16px var(--ecart); }
+  .logos-liste li { display: flex; align-items: center; margin: 0; }
+  /* Logos centrés sur un même axe horizontal (pas ferrés en haut ni en bas : leurs hauteurs diffèrent exprès). Le CNRS
+     (60 px imposés) garde 6 px de plus tout autour, pour approcher sa zone de protection. */
+  .logos-liste li[data-logo="G2"] { padding: 6px; }
+  .logos-liste img { display: block; block-size: max(var(--min), calc(var(--h) * var(--k))); inline-size: auto; max-inline-size: var(--max); object-fit: contain; }
+  .logos-retrait { margin: 16px 0 0; color: var(--gris); font-size: .75rem; }
+  .logos-retrait a { color: inherit; }
+
+  /* L1 : sous l'accroche, une seule rangée sur toute la largeur du texte, avant les étapes. */
+  .logos-L1 { margin-block: 24px 40px; max-inline-size: none; --h: 18px; }
+  /* L2 : dans le bloc des chiffres, sous les trois nombres, avant le lien vers toutes les sources. */
+  .logos-L2 { margin-block: 28px 28px; }
+  /* L3 : en bas de l'accueil, une grille de cases égales avec le nom sous chaque logo. */
+  .logos-L3 { margin-block-start: 48px; max-inline-size: none; --h: 30px; --max: 160px; }
+  .logos-L3 h2 { margin-block-end: 16px; }
+  .logos-L3 .logos-liste { display: grid; align-items: stretch; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--filet); border: 1px solid var(--filet); }
+  /* Chaque case : une zone de logo de hauteur fixe, puis le nom, pour que tous les noms tombent sur la même ligne. */
+  .logos-L3 .logos-liste li { display: grid; grid-template-rows: 72px auto; justify-items: center; align-items: center; row-gap: 20px; padding: 20px 12px 16px; background: #ffffff; }
+  .logos-L3 .logos-liste li[data-logo="G2"] { padding: 20px 12px 16px; }
+  .logos-nom { font-size: .75rem; color: #5f5f5c; text-align: center; }
+  @media (max-width: 640px) {
+    .logos-sources { --h: 20px; --max: 104px; --ecart: 20px; }
+    .logos-L1 { --h: 20px; }
+    .logos-L3 { --h: 22px; --max: 96px; }
+    .logos-L3 .logos-liste li, .logos-L3 .logos-liste li[data-logo="G2"] { grid-template-rows: 64px auto; row-gap: 16px; padding: 16px 8px 12px; }
+  }
+  /* Couleurs d'origine partout : le CNRS interdit toute modification et d'autres chartes de changer la couleur, un bandeau
+     tout en gris n'est donc pas permis. En mode sombre, chaque logo garde une plaque blanche, comme un fichier posé sur
+     papier (pas de version négative fabriquée). */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .logos-sources:not(.logos-L3) img { background: #ffffff; padding: 4px 6px; box-sizing: content-box; }
+  }
+  :root[data-theme="dark"] .logos-sources:not(.logos-L3) img { background: #ffffff; padding: 4px 6px; box-sizing: content-box; }
+</style>

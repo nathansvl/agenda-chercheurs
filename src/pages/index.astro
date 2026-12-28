@@ -10,6 +10,7 @@ import { instantane } from '../lib/instantane';
 import { picto } from '../lib/pictos';
 import { chiffresAccueil, plancher, type Chiffres } from '../lib/chiffres-accueil';
 import { adresseRetenue } from '../lib/adresse-code';
+import LogosSources from '../components/LogosSources.astro';
 const { t, user, langue } = Astro.locals;
 // 049 (espaces) : var.auxaguets.org a son propre agenda (src/pages/var/index.astro, 09/12/2026) ; un autre espace à venir
 // garde l'accueil provisoire (src/pages/espace.astro).
@@ -100,6 +101,12 @@ const blocs = chiffres ? [
   { ...arrondi(chiffres.pays), libelle: t('chiffres.pays') },
   { ...arrondi(chiffres.sites), libelle: t('chiffres.sites', { listes: nombre(chiffres.listes) }) },
 ] : [];
+// Logos des sources connues (28/12/2026) : placement et formule retenus par Nathan. En local seulement, ?logos=L1|L2|L3 et
+// ?formule=F1|F2|F3 montrent les autres propositions (page de validation cadrage/logos-sources-28-12).
+const essai = import.meta.env.DEV ? Astro.url.searchParams : new URLSearchParams();
+const placement = (['L1', 'L2', 'L3'] as const).find(x => x === essai.get('logos')) ?? 'L2';
+const formule = (['F1', 'F2', 'F3'] as const).find(x => x === essai.get('formule')) ?? 'F1';
+const sitesLus = chiffres ? (blocs[2].plus ? `${t('chiffres.plus_de')} ${blocs[2].n}` : blocs[2].n) : undefined;
 ---
 <Page>
   {envoye ? (
@@ -144,6 +151,7 @@ const blocs = chiffres ? [
       {/* Téléphone (03/12/2026, H5) : sous 640 px, les étapes passent sous le formulaire pour que « Commencer » tienne
           dans le premier écran (375 x 548). Ordinateur inchangé. */}
       <div class="accueil-ordre">
+      {placement === 'L1' && <LogosSources variante="L1" formule={formule} sites={sitesLus} />}
       <ol class="etapes-accueil" role="list" aria-label={t('accueil2.etapes_titre')}>
         {[1, 2, 3].map(n => (
           <li><span class="etape-n" aria-hidden="true">{n}</span><Fragment set:html={picto((['sujet', 'trajet', 'abonner_cal'] as const)[n - 1], 'etape-picto')} /><span><strong>{t(`accueil2.etape${n}`)}</strong> {t(`accueil2.etape${n}_detail`)}</span></li>
@@ -167,6 +175,7 @@ const blocs = chiffres ? [
           <dl>
             {blocs.map(b => <div><dt>{b.libelle}</dt><dd>{b.plus && <span class="chiffre-plus">{t('chiffres.plus_de')} </span>}{b.n}</dd></div>)}
           </dl>
+          {placement === 'L2' && <LogosSources variante="L2" formule={formule} sites={sitesLus} />}
           <p class="chiffres-lien"><a href="/sources">{t('accueil.couverture_lien')}</a></p>
         </section>
       )}
@@ -194,6 +203,7 @@ const blocs = chiffres ? [
           </ol>
         </section>
       )}
+      {placement === 'L3' && <LogosSources variante="L3" formule={formule} sites={sitesLus} />}
 
     </>
   )}
@@ -265,6 +275,8 @@ const blocs = chiffres ? [
     .accueil-ordre > .form-accueil { margin-block-start: 24px; }
     .accueil-ordre > .etapes-accueil { order: 1; margin-block-start: 28px; }
     .accueil-ordre > .chiffres-accueil { order: 2; margin-block-start: 32px; }
+    /* Logos L1 (28/12/2026) : sous l'accroche à l'ordinateur, après les chiffres au téléphone (« Commencer » reste au premier écran). */
+    .accueil-ordre > :global(.logos-L1) { order: 3; margin-block-start: 32px; }
     /* Titre réduit et resserré, champ et bouton sur une seule ligne : « Commencer » à 375 x 548 dans le premier écran. */
     h1 { font-size: clamp(1.75rem, 8.6vw, 2.25rem); margin-block: 20px 12px; }
     .form-accueil .champ { margin-block-start: 0; }
