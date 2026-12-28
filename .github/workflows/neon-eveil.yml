@@ -13,6 +13,9 @@ on:
       essai: { description: 'Vérification : nombre de requêtes à 5 s d’écart (vide : fonctionnement normal)', type: string, default: '' }
 concurrency: { group: neon-eveil, cancel-in-progress: false }
 permissions: { contents: read }
+# 28/12/2026 (étanchéité stricte) : l'espace de la tâche est nommé, jamais deviné ; sans lui, la tâche échoue (collecte/espace-tache.mjs).
+env:
+  ESPACE: chercheurs
 jobs:
   eveil:
     runs-on: ubuntu-24.04
