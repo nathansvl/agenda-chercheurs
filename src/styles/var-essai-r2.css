@@ -89,6 +89,7 @@
 .r2-s h3 { font: 700 1.375rem/1.22 var(--sans); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .r2-s .phrase { margin-top: var(--e-2) !important; color: var(--gris); }
 .r2-s .faits { margin-top: var(--e-3) !important; font-weight: 600; }
+.r2-s .r2-films { margin-top: var(--e-2) !important; color: var(--gris); }
 .r2-s .faits .court { white-space: nowrap; }
 .r2-s .faits .inconnu { font-weight: 400; color: var(--gris); }
 .r2-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-4); margin-top: var(--e-4); }

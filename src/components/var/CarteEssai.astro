@@ -8,15 +8,19 @@
 import { type Carte, faitsEssai, themePrincipal, deNom } from '../../lib/var-essai-r2';
 import { insecables, resumeSansPhrase, reservationDite, lienPageDit, sourceDit, nomJour } from '../../lib/var-sorties';
 import { ancetres } from '../../lib/var-themes';
+import { autresFilmsDit } from '../../lib/var-regles-fiches';
 import type { Depart } from '../../lib/var-trajets';
-interface Props { s: Carte; dep: Depart; retirer?: boolean }
-const { s, dep, retirer = false } = Astro.props;
+interface Props { s: Carte; dep: Depart; retirer?: boolean; periode?: string }
+const { s, dep, retirer = false, periode = '' } = Astro.props;
 const f = faitsEssai(s, dep);
 const th = themePrincipal(s);
 const codes = [...new Set(s.themes.flatMap(t => ancetres(t)))].join(' ');
 const surtitre = s.dernier ? `Dernier jour ${nomJour(s.dernier)}` : s.raison;
 const resume = insecables(resumeSansPhrase(s));
 const resa = reservationDite(s);
+// Lot V3 : les autres films de la même salle, rattachés à celui-ci. Sur plusieurs jours, « ce jour-là » devient la période.
+const autres = autresFilmsDit(s);
+const autresDit = periode ? autres.replace(/ ce jour-là$/, ` ${periode}`) : autres;
 const inconnu = (t: string) => /non indiqu|inconnu/.test(t);
 const segments = [
   { t: f.quand, c: '' },
@@ -32,6 +36,7 @@ const segments = [
   <p class="faits">
     {segments.map((x, i) => <><span class={x.c || undefined}>{x.t}{i < segments.length - 1 ? ',' : ''}</span>{i < segments.length - 1 ? ' ' : ''}</>)}
   </p>
+  {autresDit && <p class="r2-films">{autresDit}&nbsp;: {s.autresFilms!.map(a => a.titre).join(', ')}.</p>}
   <div class="r2-gestes">
     <button type="button" class="r2-geste r2-tente" data-geste="garde" aria-pressed={s.garde ? 'true' : 'false'}>{s.garde ? 'Gardée' : 'Ça me tente'}</button>
     <button type="button" class="lien-var" data-geste="details" aria-expanded="false">Détails</button>

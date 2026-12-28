@@ -18,6 +18,7 @@ import { agesRecoupent } from './var-pertinence';
 import { lireProfil, aUnProfil, AGES } from './var-profil';
 import { DEPART_DEFAUT, departDeCommune, communeDe, depuisNom, type Depart } from './var-trajets';
 import { LIEUX } from './var-lieux';
+import { uneSeanceParSalle, horaireDuJour, type AutreFilm } from './var-regles-fiches';
 
 export const BASE = '/essai/r2';
 export const COOKIE_ESSAI = 'aa_var_essai';
@@ -159,7 +160,7 @@ export const departDit = (d: Depart) => d.genre === 'l' ? `${d.nom} (${d.commune
 // ---------------------------------------------------------------------------------------------------------------------
 // Sélection
 
-export type Carte = SortieVue & { score: Score; k: number; dernier: string; raison: string; quand: string; garde: boolean; jourVu: string };
+export type Carte = SortieVue & { score: Score; k: number; dernier: string; raison: string; quand: string; garde: boolean; jourVu: string; autresFilms?: AutreFilm[] };
 export type Choix = { moment: Moment; envies: CodeEnvie[]; precisions: string[]; mo: '' | 'journee' | 'soir'; gratuit: boolean; ages: string[]; loin?: number };
 
 /** Titre ramené à sa forme simple, pour ne jamais montrer deux fois la même sortie dans une vue (Raphaël au Pradet et à
@@ -276,7 +277,10 @@ export function selection(m: Monde, c: Choix): Carte[] {
   }).sort((a, b) => Number(a.score.bas) - Number(b.score.bas) || b.k - a.k || (a.h0 || '99').localeCompare(b.h0 || '99'));
   // 4. Une sortie une seule fois par vue (même titre ailleurs : la mieux rangée reste).
   const vus = new Set<string>();
-  return cartes.filter(s => { const t = cleTitre(s.titre); if (vus.has(t)) return false; vus.add(t); return true; });
+  const uniques = cartes.filter(s => { const t = cleTitre(s.titre); if (vus.has(t)) return false; vus.add(t); return true; });
+  // 5. Une séance de cinéma par salle, les autres films rattachés à la mieux rangée (règle partagée du lot V3,
+  //    src/lib/var-regles-fiches.ts). Appliqué ici pour que chaque nombre affiché reste égal à la longueur de sa liste.
+  return uneSeanceParSalle(uniques, c.moment.jours.length === 1 ? c.moment.jours[0] : undefined) as Carte[];
 }
 
 /** Les cinq idées : les mieux rangées, sans deux sorties du même thème ni de la même commune, et un film au plus. Si le
@@ -302,7 +306,9 @@ export function cinq(l: Carte[], n = 5): Carte[] {
 /** « Samedi 14 h 30 », « Samedi et dimanche, 10 h à 18 h », « Jusqu'au 31 janv., tous les jours », « Dimanche, horaire non
  *  indiqué ». Les jours sont ceux de la période choisie où la sortie est ouverte. */
 export function quandEssai(s: SortieVue, j: string[], mo: Moment) {
-  const h = horaireDit(s);
+  // Séances lues sur la page pour ces jours (lot V3) : dites seulement si elles sont les mêmes chaque jour affiché.
+  const hj = j.map(x => horaireDuJour(s, x));
+  const h = (hj[0] && hj.every(x => x === hj[0]) ? hj[0] : '') || horaireDit(s);
   const J = (x: string) => mo.code === 'sem' ? `${nomJour(x)} ${dateCourte(x)}` : nomJour(x);
   let quand: string;
   const finDite = (f: string) => f > ajouter(mo.jours[0], 150) ? `${dateCourte(f)} ${f.slice(0, 4)}` : dateCourte(f);

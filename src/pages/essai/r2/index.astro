@@ -240,15 +240,15 @@ const comptePhrase = liste.length
         {avis && <p class="r2-avis">{avis}</p>}
       </div>
       <div>
-        {top.length > 0 && <ul class="r2-liste" role="list">{top.map(s => <li><CarteEssai s={s} dep={dep} /></li>)}</ul>}
+        {top.length > 0 && <ul class="r2-liste" role="list">{top.map(s => <li><CarteEssai s={s} dep={dep} periode={mo.jours.length > 1 ? mo.dans : ''} /></li>)}</ul>}
         {liste.length === 0 && <p class="r2-vide">Aucune sortie connue pour l'instant {mo.dans} avec ces choix. {(precisions.length > 0 || moQ || gratuit || loinQ) ? <a class="lien-var dans-texte" href={lien({ p: [], mo: '', gratuit: false, loin: false })}>Retirer les réglages</a> : ''}</p>}
         {voisins.length > 0 && <section class="r2-bloc" aria-labelledby="r2-voisins">
           <h2 id="r2-voisins">{`Et ${voisinMo.dans}`}</h2>
-          <ul class="r2-liste" role="list" style="margin-top: var(--e-5)">{voisins.map(s => <li><CarteEssai s={s} dep={dep} /></li>)}</ul>
+          <ul class="r2-liste" role="list" style="margin-top: var(--e-5)">{voisins.map(s => <li><CarteEssai s={s} dep={dep} periode={voisinMo.jours.length > 1 ? voisinMo.dans : ''} /></li>)}</ul>
         </section>}
         {autres.length > 0 && <details class="r2-autres" open={plus > 30}>
           <summary>Voir {autres.length > 1 ? `les ${autres.length} autres ${autresDit}` : `l'autre sortie`}</summary>
-          <ul class="r2-liste" role="list">{autresVus.map((s, i) => <li id={plus > 30 && i === plus - 30 ? 'r2-suite' : undefined}><CarteEssai s={s} dep={dep} /></li>)}</ul>
+          <ul class="r2-liste" role="list">{autresVus.map((s, i) => <li id={plus > 30 && i === plus - 30 ? 'r2-suite' : undefined}><CarteEssai s={s} dep={dep} periode={mo.jours.length > 1 ? mo.dans : ''} /></li>)}</ul>
           {autres.length > autresVus.length && <p style="margin-top: var(--e-5)"><a class="lien-var" href={lien() + (lien().includes('?') ? '&' : '?') + `plus=${plus + 30}#r2-suite`}>Voir les {Math.min(30, autres.length - autresVus.length)} suivantes</a></p>}
         </details>}
       </div>

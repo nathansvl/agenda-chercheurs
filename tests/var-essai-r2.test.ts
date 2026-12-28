@@ -4,6 +4,7 @@
 // cookie mal formé repart de zéro. Sans réseau ni base : lit l'instantané local du Var.
 // Lancer : npx tsx tests/var-essai-r2.test.ts   (code de sortie 1 au moindre écart)
 import { departDuTexte } from '../src/lib/var-profil';
+import { estSeanceCinema, salleDe } from '../src/lib/var-regles-fiches';
 import { departDeCode, codeDeDepart, ENVIES, moments, monde, selection, cinq, comptes, nettoyerEtat, ETAT_VIDE, cleTitre, publicRestreint, type Monde } from '../src/lib/var-essai-r2';
 
 let echecs = 0;
@@ -23,6 +24,9 @@ for (const mo of moments(m0.jour)) {
     const c = cinq(l);
     ok(c.filter(s => s.type === 'projection').length <= 1, `${mo.code} ${e.code} : au plus un film dans les cinq idées`);
     ok(c.length === Math.min(5, l.length), `${mo.code} ${e.code} : cinq idées (ou toute la liste)`);
+    // Lot V3 branché (uneSeanceParSalle) : une séance de cinéma par salle dans chaque liste.
+    const salles = l.filter(estSeanceCinema).map(salleDe);
+    ok(new Set(salles).size === salles.length, `${mo.code} ${e.code} : une séance par salle (${salles.length})`);
   }
   // Tour 2 : « À moins de 30 min » (N9) garde des nombres justes et ne montre rien de plus loin.
   const n30 = comptes(m0, mo, { ...base, loin: 30 });
