@@ -24,6 +24,14 @@ export const EXCLUSIONS: { code: string; motif: string; re: RegExp }[] = [
   { code: 'X5', motif: 'permanence d\'un service (emploi, retraite)', re: /^\s*permanence\b/i },
   { code: 'X6', motif: 'webinaire (en ligne, pas une sortie)', re: /^\s*webinaires?\b/i },
   { code: 'X7', motif: 'fermeture annoncée', re: /^\s*fermetures?\b/i },
+  // X8 et X9 : décision de Nathan du 28/12/2026. Exemple réel du 28/12 pour X8 : « Besoin d'informations sur votre future
+  // retraite ? Venez rencontrer l'AGIRC ARRCO dans votre agence France Travail » (Saint-Raphaël). « Retraite aux flambeaux »
+  // reste une sortie.
+  { code: 'X8', motif: 'permanence ou réunion d\'une caisse de retraite (CARSAT, AGIRC-ARRCO), même sans le mot « permanence »', re: /\bcarsat\b|\bagirc\b|\barrco\b|\bassurance retraite\b|\bcaisses? de retraite\b|\b(votre|future|sa|ma|leur) retraite\b|\binfo(rmations?)? retraite\b|\bretraite\s*:\s*(permanence|rendez-vous|rdv|information)/i },
+  // Exemples réels du 28/12 : « Concours de crèches et de couronnes de Noël » (Saint-Mandrier), « 28ème édition du concours
+  // de décoration de sapins de Noël » (Ollioules), « Concours de crèches provençales » (Fuveau). On s'y inscrit, on n'y va
+  // pas. Une exposition de crèches et les autres concours (pétanque, jumping, soupe) restent des sorties.
+  { code: 'X9', motif: 'concours de crèches ou de décorations (on s\'y inscrit, on n\'y va pas)', re: /\bconcours (de la |de |des |du )?(plus belles? )?(cr[eè]ches?|d[ée]cor(ation)?s?|illuminations?|maisons? (d[ée]cor[ée]es|illumin[ée]es|fleuries)|balcons?|vitrines?|sapins?|couronnes?)\b/i },
 ];
 /** Le code de la règle qui écarte cette fiche, ou '' si c'est bien une sortie. */
 export const exclusionVar = (s: Pick<Fiche, 'titre'>) => EXCLUSIONS.find(x => x.re.test(s.titre ?? ''))?.code ?? '';

@@ -9,10 +9,18 @@ const ok = (cond: unknown, quoi: string) => { if (!cond) echecs++; console.log((
 // Exclusions : chaque cas mesuré le 28/12/2026, et des voisins qui restent des sorties.
 for (const t of ['Appel à candidature Marché des créateurs édition spéciale Saint-Valentin', 'Ce mois-ci, au cinéma Francis Veber',
   'Au cinéma Francis Veber, ce mois-ci…', 'JANVIER 2027 À LA BIBLIOTHÈQUE', 'ANNULE Feu d\'artifice Pierrefeu du Var', 'PERMANENCE ADECCO',
-  'Webinaire Marque ESS "l\'économie en mieux"', 'Concert de Noël - annulé'])
+  'Webinaire Marque ESS "l\'économie en mieux"', 'Concert de Noël - annulé',
+  'Besoin d\'informations sur votre future retraite ? Venez rencontrer l\'AGIRC ARRCO dans votre agence France Travail',
+  'La CARSAT vous reçoit à la mairie', 'Info retraite à la Maison France Services',
+  'Concours de crèches et de couronnes de Noël', '28ème édition du concours de décoration de sapins de Noël',
+  'Concours de crèches provençales', 'Concours des maisons illuminées'])
   ok(exclusionVar({ titre: t }), `écartée : ${t} (${exclusionVar({ titre: t })})`);
 for (const t of ['Commémoration de l\'appel du 18 juin 1940', 'Marché des créateurs édition spéciale Saint-Valentin', 'Concert : Folmer Club - Janvier',
-  'Ciné-club : Le Plaisir', 'Mardi Liberté : Avril 2027', 'Les Fermes ouvertes'])
+  'Ciné-club : Le Plaisir', 'Mardi Liberté : Avril 2027', 'Les Fermes ouvertes',
+  'Retraite aux flambeaux', 'Noël dans le village préféré des Français : retraite aux flambeaux et animation musicale',
+  'Exposition de 130 crèches de Noël du monde', 'Crèche vivante pastorale', 'Concours Jeu Provençal National',
+  'Concours de Jumping international de Gassin - Mai 2027', 'Ce soir, on soupe !', 'Décor de Noël à l\'Office de Tourisme de Cassis',
+  'Les illuminations du Sarranier'])
   ok(!exclusionVar({ titre: t }), `gardée : ${t}`);
 
 // Heure : Aire de Noël (flux à 10 h, texte « À 16h »), ouverture des portes, plage écrite, durée ignorée.

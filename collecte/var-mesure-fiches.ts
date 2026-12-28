@@ -44,6 +44,8 @@ const FAUSSES: [string, RegExp][] = [
   ['permanence', /^\s*permanence\b/i],
   ['webinaire', /^\s*webinaire/i],
   ['fermeture', /^\s*fermeture\b/i],
+  ['caisse de retraite', /carsat|agirc|arrco|assurance retraite|votre future retraite/i],
+  ['concours de crèches ou de décorations', /concours (de |des )?(creche|crèche|decoration|décoration)/i],
 ];
 const fausse = (s: SortieVue) => FAUSSES.find(([, re]) => re.test(s.titre))?.[0] ?? '';
 const MARCHE = /\bmarchés?(?![a-zà-ÿ])|brocante|vide[- ]?grenier|puces|braderie|vide[- ]?dressing/i;
