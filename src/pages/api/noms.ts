@@ -7,7 +7,7 @@ import { commeUtilisateur } from '../../lib/db';
 import { espaceCourant } from '../../lib/espace';
 import { normaliser, personnesDe, aujourdhui } from '../../lib/tri';
 import { instantane, aVenir } from '../../lib/instantane';
-import { proposerNoms, type Nom } from '../../lib/noms-propositions';
+import { proposerNoms, type Nom, type Temps } from '../../lib/noms-propositions';
 
 export type { Nom };
 const json = (x: unknown, status = 200, temps = '') => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(temps ? { 'Server-Timing': temps } : {}) } });
@@ -72,6 +72,9 @@ export const GET: APIRoute = async ({ locals, url }) => {
   const discipline = commeUtilisateur(user.id, async c => (await c.query('select discipline from profils where user_id = $1', [user.id])).rows[0]?.discipline as string | undefined).catch(() => undefined);
   const ag = await nomsAgenda(user.id);
   const t2 = Date.now();
-  const noms = await proposerNoms(brut, ag, discipline);
-  return json({ noms }, 200, `limite;dur=${t1 - t0}, agenda;dur=${t2 - t1}, annuaires;dur=${Date.now() - t2}`);
+  // 28/12/2026 : temps et issue de chaque annuaire dans Server-Timing (le premier appel de chacun : « theses;dur=2500;desc=echec »).
+  const temps: Temps = [];
+  const noms = await proposerNoms(brut, ag, discipline, temps);
+  const parSource = (['theses', 'openalex'] as const).map(s => temps.find(x => x.source === s)).filter(Boolean).map(x => `${x!.source};dur=${x!.ms};desc=${x!.issue}`);
+  return json({ noms }, 200, [`limite;dur=${t1 - t0}`, `agenda;dur=${t2 - t1}`, `annuaires;dur=${Date.now() - t2}`, ...parSource].join(', '));
 };
