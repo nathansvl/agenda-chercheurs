@@ -117,7 +117,12 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   // LOG07 (revue du 14/12/2026) : la suite de la page légère (en-tête X-Suite-Agenda, public/suite-agenda.js) redemande
   // /agenda en arrière-plan ; elle n'est pas un second chargement de page (les erreurs restent notées).
   const suiteAgenda = ctx.request.headers.get('x-suite-agenda') === '1';
-  const suivre = chemin !== '/api/usage' && !chemin.startsWith('/api/o/');
+  // 28/12/2026 : une réécriture (Astro.rewrite : / vers /var, /bienvenue vers /var/bienvenue sur un autre espace) repasse
+  // par ce middleware ; la page était notée deux fois (« / » et « /var » au même instant). Seul le passage d'origine compte.
+  // originPathname porte une barre finale selon la configuration (« /agenda/ » pour /agenda) : comparée sans elle.
+  const sansBarre = (p: string) => p.replace(/\/+$/, '') || '/';
+  const reecrite = !!ctx.originPathname && sansBarre(ctx.originPathname) !== sansBarre(chemin);
+  const suivre = chemin !== '/api/usage' && !chemin.startsWith('/api/o/') && !reecrite;
   const route = (ctx as any).routePattern ?? chemin;
   const noterErreur = (e: unknown) => {
     if (suivre) noter(ctx.locals.user?.id ?? null, { type: estPassagere(e) ? 'base_indisponible' : 'erreur_serveur', cible: route, page: chemin,

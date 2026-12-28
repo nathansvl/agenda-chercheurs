@@ -47,5 +47,9 @@ const maj = genereLe ? new Date(genereLe).toLocaleDateString('fr-FR', { day: 'nu
     <p>Sorties des offices de tourisme, des villes et de DATAtourisme, sous Licence Ouverte Etalab 2.0 : chaque sortie cite sa source et la date de sa fiche{maj && <>. Agenda relu le {maj}</>}.</p>
     <p>Temps de route en voiture calculés avec OSRM. Lieux de départ : communes (geo.api.gouv.fr) et lieux-dits de la Base Adresse Nationale, sous Licence Ouverte, quartiers et hameaux d'OpenStreetMap. Données © contributeurs OpenStreetMap, ODbL.</p>
   </footer>
+  {/* 28/12/2026 : suivi d'usage de première main (public/suivi.js, comme les pages du Var servies par Page.astro). Il manquait
+      à cette coque depuis sa création (dcd1eb0, 09/12) : /, /bienvenue et /reglages du Var n'envoyaient ni vue, ni clic, ni
+      erreur. Pas de compte au Var, donc pas d'opposition à lire : les lignes n'ont jamais d'identifiant. */}
+  <script is:inline src="/suivi.js" defer></script>
 </body>
 </html>
