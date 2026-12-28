@@ -15,7 +15,8 @@ import { type SortieVue, quandDit, sourceDit, pratique, lienPageDit, resumeSansP
 import { lienGoogle, lienOutlook, lienIcs, itineraire, creneau } from '../../lib/var-agenda';
 import type { Depart } from '../../lib/var-trajets';
 import { avecEmoji } from '../../lib/var-emojis';
-interface Props { s: SortieVue; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[]; quand?: string;
+import { horaireDuJour, autresFilmsDit, type AutreFilm } from '../../lib/var-regles-fiches';
+interface Props { s: SortieVue & { autresFilms?: AutreFilm[] }; jour?: string; sansQuand?: boolean; titreNiveau?: 'h3' | 'h4'; commune?: Depart | string; pourquoi?: string[]; quand?: string;
   /** Filtres du panneau auxquels la sortie répond (src/lib/var-pertinence.ts, Score.parCle) : « i:code » ou « t:passion », P ou V. */
   cles?: Record<string, 'P' | 'V'>;
   /** Classe de la sortie pour la personne (« pour », « voisin » ou rien) : le titre du jour et son filet en dépendent (C2). */
@@ -30,10 +31,15 @@ const Titre = titreNiveau;
 // Le « quand » sans l'heure (« Samedi et dimanche », « jusqu'au 3 janvier »), en tête de la ligne de faits.
 const quandBrut = quandImpose ?? (sansQuand ? (s.continu ? quandDit(s) : '') : quandDit(s, jour));
 const quand = s.heure && quandBrut.endsWith(`, ${s.heure}`) ? quandBrut.slice(0, -(s.heure.length + 2)) : quandBrut;
-const faits = faitsDit(s, { quand, commune });
+const faits = faitsDit(s, { quand, commune, jour });
+// V3 (28/12/2026, U11) : les autres films de la même salle ce jour-là, regroupés sous celui-ci (src/lib/var-regles-fiches.ts).
+const autres = s.autresFilms ?? [];
+const autresDit = autresFilmsDit(s);
 // Le volet : lieu précis et ville avec l'épingle, puis prix et réservation (le téléphone devient un lien « Appeler »).
 const lieu = [s.lieuPrecis, s.ville || s.lieu].filter(Boolean).join(', ');
-const infos = pratique(s, { heure: false, tel: false }).filter(t => t !== s.lieuPrecis);
+// V3 (28/12/2026, tests A2) : un fait inconnu est dit « non indiqué » dans la fiche, jamais deviné ni passé sous silence.
+const infosConnues = pratique(s, { heure: false, tel: false }).filter(t => t !== s.lieuPrecis);
+const infos = s.gratuit == null && !s.prix ? [...infosConnues, 'prix non indiqué'] : infosConnues;
 const resa = s.reservation;
 const tel = resa?.tel ?? '';
 const reserver = !!resa?.lien && resa.lien !== s.lien && resa.etat === 'reservation';
@@ -44,9 +50,9 @@ const resume = resumeSansPhrase(s);
 // l'heure de fin quand la source la donne ; puis « Itinéraire » (voiture, transports en commun) et « Ajouter à mon agenda »
 // (Google Agenda, Outlook, fichier .ics ; P9), sans compte ni clé.
 const c = creneau(s, jour);
-const horaire = horaireDit(s);
+const horaire = horaireDuJour(s, jour ?? (s.jours.length === 1 ? s.jours[0] : undefined)) || horaireDit(s) || (s.continu ? '' : 'horaire non indiqué');
 const date = s.continu
-  ? `Jusqu'au ${dateCourte(s.fin)}${horaire ? `, ${horaire}` : ''}`
+  ? `${s.joursDits ? s.joursDits + ', j' : 'J'}usqu'au ${dateCourte(s.fin)}${horaire ? `, ${horaire}` : ''}`
   : s.jours.length > 1 && !jour
     ? `Du ${dateCourte(s.jours[0])} au ${dateCourte(s.jours[s.jours.length - 1])}${horaire ? `, ${horaire}` : ''}`
     : `${dateLongue(c.jour).replace(/^./, x => x.toUpperCase())}${horaire ? `, ${horaire}` : ''}`;
@@ -61,11 +67,13 @@ const jourIcs = s.continu || s.jours.length > 1 ? c.jour : undefined;
     <Titre class="s-titre"><button type="button" class="s-deplier" aria-expanded="true" aria-controls={volet}>{insecables(s.titre)}</button></Titre>
     {phrase && <p class="s-phrase">{insecables(phrase)}</p>}
     <p class="s-faits">{insecables(faits)}</p>
+    {autresDit && <p class="s-faits s-autres">{insecables(autresDit)}</p>}
   </div>
   <div class="s-volet" id={volet} data-volet>
     <p class="s-date"><Picto nom="calendrier" /><span>{date}</span></p>
     {lieu && <p class="s-lieu"><Picto nom="trajet" /><span>{insecables(lieu)}</span></p>}
-    {infos.length > 0 && <p class="s-pratique">{insecables(infos.join(', '))}</p>}
+    {infos.length > 0 && <p class="s-pratique">{insecables(infos.join(', ').replace(/^./, x => x.toUpperCase()))}</p>}
+    {autres.length > 0 && <p class="s-pratique">Autres films ce jour-là : {autres.map((f, i) => <>{i > 0 ? ', ' : ''}{f.lien ? <a class="lien-var" href={f.lien} target="_blank" rel="noopener">{insecables(f.titre)}</a> : insecables(f.titre)}{f.heure ? ` (${f.heure})` : ''}</>)}</p>}
     {resume && <p class="s-resume">{insecables(resume)}</p>}
     {/* Émojis de repérage (14/12/2026) : ceux des intérêts, comme à l'accueil et dans les réglages. */}
     {pourquoi.length > 0 && <p class="pourquoi">Pour vous : {pourquoi.slice(0, 3).map(x => avecEmoji(x)).join(', ')}</p>}

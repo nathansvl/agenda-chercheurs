@@ -65,6 +65,31 @@ def _fiche(page):
             'dates': dates, 'desc': c.ligne(desc.group(1)) if desc else ''}
 
 
+def tarifs(page):
+    """(prix, gratuit) d'après la liste « Tarifs » de la fiche (V3, 28/12/2026) : « De 15 à 30 € », « 12 € », (« », True) si
+    la fiche dit gratuit, ('', None) si elle ne dit rien. Le tarif du parking écrit plus bas n'est pas lu."""
+    bloc = re.search(r'id="priceList">(.*?)</ul>', page or '', re.S)
+    if not bloc:
+        return '', None
+    lignes = [c.ligne(x) for x in re.findall(r'<li>(.*?)</li>', bloc.group(1), re.S)]
+    if any(re.search(r'gratuit|entr[ée]e libre', c.sans_accents(l)) for l in lignes) and not any('€' in l for l in lignes):
+        return 'Gratuit', True
+    vals = [float(v.replace(',', '.')) for l in lignes for v in re.findall(r'(\d+(?:[.,]\d+)?)\s*€', l)]
+    vals = [v for v in vals if v > 0]
+    if not vals:
+        return '', None
+    f = lambda v: f'{v:g}'.replace('.', ',')  # noqa: E731
+    mini, maxi = min(vals), max(vals)
+    # « Plein tarif 30 € » puis les réductions : « 30 €, réduit dès 5 € » dit mieux ce que paie un adulte que « De 5 à 30 € ».
+    plein = [float(v.replace(',', '.')) for l in lignes if re.match(r'plein tarif', c.sans_accents(l))
+             for v in re.findall(r'(\d+(?:[.,]\d+)?)\s*€', l)]
+    if mini == maxi:
+        return f'{f(mini)} €', False
+    if plein and plein[0] == maxi:
+        return f'{f(maxi)} €, réduit dès {f(mini)} €', False
+    return f'De {f(mini)} à {f(maxi)} €', False
+
+
 def _lieu(carte, f):
     """(lieu, ville) : Châteauvallon ou Liberté d'après la fiche (ou l'icône), sinon la salle nommée."""
     nom = c.sans_accents(f['lieu'])
@@ -122,7 +147,9 @@ def collecter(web, journal):
             journal(f'  {CODE} : plafond ou budget atteint, {len(cartes) - lues} fiches au passage suivant')
             break
         lues += 1
-        f = _fiche(web.get(k['url']))
+        page = web.get(k['url'])
+        f = _fiche(page)
+        prix, gratuit = tarifs(page)
         dates = [d for d, _ in f['dates']] or k['jours']
         heures = {d: h for d, h in f['dates']}
         avenir = sorted(d for d in dates if d >= c.AUJ)
@@ -155,6 +182,14 @@ def collecter(web, journal):
             if e and (t == 'musique' or 'concert' in t):
                 e['categories'] = ['Concert']
             evs = [e]
-        sortie += [e for e in evs if e]
+        for e in evs:
+            if not e:
+                continue
+            # V3 (28/12/2026) : tarifs de la fiche, et l'heure de chaque date (« 20 h » le samedi, « 15 h » le dimanche).
+            if prix:
+                e['prix'], e['gratuit'] = prix, gratuit
+            if len(heures) > 1 and any(heures.values()):
+                e['faits_var'] = {'horaires': {d.isoformat(): [h] for d, h in heures.items() if h and d >= c.AUJ}}
+            sortie.append(e)
     journal(f'  {CODE} Châteauvallon-Liberté : {len(cartes)} productions à venir, {lues} fiches lues, {len(sortie)} événements')
     return sortie

@@ -91,6 +91,9 @@ def collecter(web, journal):
         else:
             e = c.film(CODE, titre, list(jours), url, lieu=LIEU, ville=VILLE, source_url=BASE, ia=False,
                        ident=f'f{ident}')
+            # V3 (28/12/2026) : les séances de chaque jour (« 14 h, 17 h 25 »), lues dans la même grille.
+            if e:
+                e['faits_var'] = {'horaires': {d.isoformat(): sorted(set(h)) for d, h in jours.items()}}
         if e:
             sortie.append(e)
     journal(f'  {CODE} Olbia : {len(fiches)} fiches à l\'accueil, {lues} lues, {len(sortie)} événements')

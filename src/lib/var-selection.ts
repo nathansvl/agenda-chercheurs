@@ -10,8 +10,9 @@
 import { type SortieVue, type Sorties, sortiesVar, duJour, weekEnd, ajouter, jourSemaine } from './var-sorties';
 import { classer, PLAFOND_TRAJET, type Score } from './var-pertinence';
 import { momentsDuJour, type ProfilVar } from './var-profil';
+import { uneSeanceParSalle, type AutreFilm } from './var-regles-fiches';
 
-export type Rangee = SortieVue & { score: Score };
+export type Rangee = SortieVue & { score: Score; autresFilms?: AutreFilm[] };
 /** Horizon de l'agenda (jours) : la page et le mail lisent le même, sinon une sortie longue change de rubrique. */
 export const HORIZON = 21;
 /** Sous ce nombre de sorties, un week-end lointain est dit « en train de se remplir » (les offices publient tard). */
@@ -42,7 +43,12 @@ export function selectionVar(p: ProfilVar, r: Sorties = sortiesVar(HORIZON, p.de
   const jour = r.jour;
   // C6 (passe 3, 14/12/2026) : les moments se lisent pour le jour de la liste (« en soirée » coché pour la semaine ne vaut
   // plus le samedi) ; les sorties étalées sur plusieurs jours (expos, marchés) n'ont pas de créneau.
-  const range = (l: SortieVue[], j?: string) => classer(l, { ...p, moments: j ? momentsDuJour(p, jourSemaine(j)) : [] }) as Rangee[];
+  // V3 (28/12/2026, U11) : dans la liste d'un jour, au plus une séance de cinéma par salle, les autres films rattachés à
+  // elle (src/lib/var-regles-fiches.ts, uneSeanceParSalle). Appliqué après le tri, donc le film gardé est le mieux rangé.
+  const range = (l: SortieVue[], j?: string) => {
+    const r = classer(l, { ...p, moments: j ? momentsDuJour(p, jourSemaine(j)) : [] }) as Rangee[];
+    return j ? uneSeanceParSalle(r, j) as Rangee[] : r;
+  };
   // Temps de route choisi (P2) : en deçà d'une heure, les sorties plus loin ne sont pas montrées (trajet inconnu gardé),
   // dans la page comme dans le mail ; à une heure (défaut), rien n'est caché, les plus lointaines viennent après.
   const max = (p as { trajetMax?: number }).trajetMax ?? PLAFOND_TRAJET;

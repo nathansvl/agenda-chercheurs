@@ -100,6 +100,8 @@ def vers_var(e, vc):
     if e.get('texte_source'):
         s['synopsis'] = e['texte_source']
     s['oeuvre'] = e.get('oeuvre')
+    if e.get('faits_var'):
+        s['faits_var'] = e['faits_var']
     if e.get('intervenants'):
         s['intervenants'] = e['intervenants']
     return s

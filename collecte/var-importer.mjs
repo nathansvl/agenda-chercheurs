@@ -120,6 +120,15 @@ const ecrireOeuvre = async (id, e, garder) => {
   await c.query(`update evenements set oeuvre = ${garder ? 'coalesce(oeuvre, $2)' : '$2'}, texte_source = coalesce(nullif($3, ''), texte_source) where id = $1`,
     [id, e.oeuvre || null, String(e.synopsis ?? '').slice(0, 2000)]);
 };
+// V3 (28/12/2026) : faits du Var que les colonnes ne portent pas (séances de chaque jour d'un film, jours de la semaine d'un
+// marché, collecte/var_collecte.py et collecte/culture), fusionnés dans la colonne faits (migration 065), qu'aucune autre
+// étape du Var n'écrit ; lus par l'instantané (src/lib/tri.ts, chargerEvenements) puis src/lib/var-regles-fiches.ts.
+const CLES_FAITS_VAR = new Set(['horaires', 'jours_semaine']);
+const ecrireFaitsVar = async (id, e) => {
+  const f = Object.fromEntries(Object.entries(e.faits_var ?? {}).filter(([k, v]) => CLES_FAITS_VAR.has(k) && v && (Array.isArray(v) ? v.length : Object.keys(v).length)));
+  if (simulation || !Object.keys(f).length) return;
+  await c.query(`update evenements set faits = coalesce(faits, '{}'::jsonb) || $2::jsonb where id = $1`, [id, JSON.stringify(f)]);
+};
 let n = 0, fusions = 0, rejets = 0;
 const fusionsDetail = [];
 const geo = new Map();
@@ -170,6 +179,7 @@ for (const e of liste) {
             reservation_tel = case when reservation_tel = '' then $4 else reservation_tel end where id = $1`, [meme.id, ...r]);
       }
       noterPhrase(meme.id, phraseDe(e));
+      await ecrireFaitsVar(meme.id, e);
       await ecrirePhrase(meme.id, phraseDe(e), false);
       await ecrireOeuvre(meme.id, e, true);
       if (!meme.cle_externe && e.cle_externe) meme.cle_externe = e.cle_externe;
@@ -198,6 +208,7 @@ for (const e of liste) {
         e.familles, e.enfants ?? null, e.moment ?? '', e.week_end ?? null, e.producteur ?? '', e.source_maj || null, e.cle_externe ?? '', e.tags, !!e.en_ligne]);
     if (aResa) await c.query(`update evenements set reservation = $2, reservation_lien = $3, reservation_tel = $4 where id = $1`, [e.id, ...resaDe(e)]);
     await ecrireOeuvre(e.id, e, false);
+    await ecrireFaitsVar(e.id, e);
   }
   await ecrirePhrase(e.id, phraseDe(e), true);
   noterPhrase(e.id, phraseDe(e));

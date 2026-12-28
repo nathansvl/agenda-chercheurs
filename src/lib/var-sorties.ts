@@ -7,6 +7,7 @@ import { instantaneMemePerime, AGE_MAX_H, sortiesDe } from './instantane';
 import { configEspace } from './espace';
 import { themesParRegles, themesValides, NOEUD, epreuveAdulte } from './var-themes';
 import { jugementsDuSite, type JugementsSortie } from './var-jugements';
+import { exclusionVar, heureCoherente, heurePlausible, joursDitsOrigine, joursDeGabarit, horaireDuJour } from './var-regles-fiches';
 import { trajetDepuis, trajetParVille, communeDe, departDeCommune, depuisNom, nomCourt, HYERES, DEPART_DEFAUT, type Depart } from './var-trajets';
 
 export type SortieVue = {
@@ -36,6 +37,11 @@ export type SortieVue = {
   /** Jugements de pertinence par IA (src/lib/var-jugements.ts) : code de l'intérêt -> [P|V|H, raison]. Absent si la sortie
    *  n'a pas encore été jugée (le tri retombe alors sur les règles). */
   jug?: JugementsSortie;
+  /** V3 (28/12/2026, src/lib/var-regles-fiches.ts) : séances par jour lues sur la page (cinéma), « AAAA-MM-JJ » -> [« HH:MM »] ;
+   *  heure de la source remplacée par celle du texte (heureCoherente) ; jours de la semaine d'un marché en continu. */
+  horaires?: Record<string, string[]>;
+  heureCorrigee?: boolean;
+  joursDits?: string;
 };
 
 const TYPES: Record<string, string> = {
@@ -137,11 +143,14 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
   const JUG = jugementsDuSite(inst as { jugements?: [string, string, string, string, string][] });
   const limite = ajouter(jour, horizon);
   const liste: SortieVue[] = [];
+  const jours7: { id: string; ville: string; dit: string; origine: string }[] = [];
   for (const e of inst.evenements) {
     const x = s.get(e.id);
     const fin = e.date_fin ?? e.date_debut;
     if (fin < jour) continue;
     if (estComplet(e.titre)) continue;
+    // V3 (28/12/2026) : ce qui n'est pas une sortie (appel à candidatures, programme du mois, annulé…) ne s'affiche nulle part.
+    if (exclusionVar(e)) continue;
     let jours: string[] = [], continu = false;
     const seances = (e.seances ?? []).filter(j => j >= jour);
     if (seances.length) jours = seances;
@@ -177,9 +186,14 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
     const familleVue = type !== e.type && famille === 'expos' ? 'sport' : famille;
     // Épreuve d'adulte (trail de 16 à 33 km, tests W1) : jamais « avec les enfants » (même règle que la collecte).
     const adulte = epreuveAdulte({ titre: e.titre, resume: e.resume ?? '', type });
-    const h0 = heureBrute(e.heure_debut);
+    // V3 (28/12/2026) : une heure à la minute près n'est pas affichée, et l'heure ne contredit jamais le texte de la fiche.
+    const h0b = heureBrute(e.heure_debut);
     const h1b = heureBrute(e.heure_fin);
-    const h1 = h0 && h1b && h1b > h0 ? h1b : '';
+    const hc = heureCoherente(heurePlausible(h0b) ? h0b : '', h0b && h1b && h1b > h0b && heurePlausible(h1b) ? h1b : '', `${x?.phrase ?? ''} ${e.resume ?? ''}`);
+    const h0 = hc.h0, h1 = hc.h1;
+    const fv = (e as { faits?: { horaires?: Record<string, string[]>; jours_semaine?: string[] } | null }).faits ?? null;
+    const hor = fv?.horaires ?? null;
+    const horaires = hor ? Object.fromEntries(Object.entries(hor).filter(([j, l]) => jours.includes(j) && Array.isArray(l) && l.length)) : undefined;
     // C3 (passe 3 du Var, 14/12/2026) : « Le Père Noël est une ordure » à 20 h, une Christmas party de 21 h à 23 h 30 et une
     // soirée DJ étaient marqués « avec les enfants » (le mot Noël ou la patinoire suffisaient). Une sortie qui commence à
     // 20 h ou après, ou qui dure au-delà de 22 h, n'est pas une sortie pour les enfants, sauf âges annoncés par la source.
@@ -201,8 +215,15 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
       phrase: x?.phrase ?? '', phraseOrigine: x?.phraseOrigine ?? '',
       themesNoms: nomsThemes(themes),
       jug: JUG.get(e.id),
+      ...(horaires && Object.keys(horaires).length ? { horaires } : {}),
+      ...(hc.corrigee ? { heureCorrigee: true } : {}),
     });
+    const der = liste[liste.length - 1];
+    const jd = joursDitsOrigine({ ...der, resume: e.resume ?? '', joursSemaine: Array.isArray(fv?.jours_semaine) ? fv!.jours_semaine : undefined });
+    if (jd.dit) { der.joursDits = jd.dit; jours7.push({ id: der.id, ville: der.ville, ...jd }); }
   }
+  const gabarit = joursDeGabarit(jours7);
+  for (const s of liste) if (gabarit.has(s.id)) delete s.joursDits;
   // LOG14 (revue du 14/12/2026) : l'heure brute « 09:00 » se compare comme du texte ; l'heure dite (« 14 h », « 9 h ») mettait 14 h avant 9 h.
   liste.sort((a, b) => (a.jours[0] ?? '9999').localeCompare(b.jours[0] ?? '9999') || (a.h0 || '99:99').localeCompare(b.h0 || '99:99') || (a.trajet ?? 99) - (b.trajet ?? 99));
   return { liste, jour, genereLe: inst.genere_le, source: perime ? 'perime' : 'instantane' };
@@ -212,7 +233,7 @@ export function sortiesVar(horizon = 31, commune: Depart | string = HYERES): Sor
 export const duJour = (l: SortieVue[], j: string) => l.filter(s => !s.continu && s.jours.includes(j));
 /** Quand, en clair : « samedi 12 décembre, 14 h 30 », « du 12 au 20 décembre », « jusqu'au 31 mars ». */
 export function quandDit(s: SortieVue, jour?: string) {
-  if (s.continu) return `jusqu'au ${dateCourte(s.fin)}${s.fin.slice(0, 4) !== s.debut.slice(0, 4) || s.fin.slice(0, 4) !== (jour ?? s.fin).slice(0, 4) ? ' ' + s.fin.slice(0, 4) : ''}`;
+  if (s.continu) return `${s.joursDits ? s.joursDits + ', j' : 'j'}usqu'au ${dateCourte(s.fin)}${s.fin.slice(0, 4) !== s.debut.slice(0, 4) || s.fin.slice(0, 4) !== (jour ?? s.fin).slice(0, 4) ? ' ' + s.fin.slice(0, 4) : ''}`;
   const j = jour ?? s.jours[0];
   if (s.jours.length > 1 && !jour) return `du ${dateCourte(s.jours[0])} au ${dateCourte(s.jours[s.jours.length - 1])}`;
   return dateLongue(j) + (s.heure ? `, ${s.heure}` : '');
@@ -292,14 +313,17 @@ export const trajetCourt = (s: { ville: string; trajet: number | null; trajetEst
 /** Ligne de faits d'une sortie repliée (épure du 09/12/2026, GOUT-NATHAN H17) : quand (s'il faut le dire), heure, ville,
  *  temps de route, le type s'il n'est dit ni par le titre ni par la phrase, gratuit, âge ou « avec les enfants ». Texte
  *  seul, sans picto ni étiquette de couleur : « 20 h 30, Toulon, à 20 min, gratuit ». Sert la page et le mail. */
-export function faitsDit(s: SortieVue, o: { quand?: string; commune?: Depart | string } = {}) {
+export function faitsDit(s: SortieVue, o: { quand?: string; commune?: Depart | string; jour?: string } = {}) {
   const sans = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const type = s.typeNom && s.typeNom !== 'Sortie' && !(s.phrase ?? '').trim()
     && !sans(s.titre).includes(sans(s.typeNom).slice(0, 5)) ? s.typeNom.toLowerCase() : '';
   const age = s.ages?.[0] ? `dès ${s.ages[0]} ans` : s.enfants ? 'avec les enfants' : '';
   // C8 (14/12/2026) : un temps de route inconnu se dit, au lieu d'un blanc qui laissait croire la sortie sous la limite.
   const route = trajetCourt(s, o.commune) || (o.commune && s.trajet == null ? 'temps de route inconnu' : '');
-  const t = [o.quand ?? '', horaireDit(s), s.ville || s.lieu, route, type, s.gratuit === true ? 'gratuit' : '', age]
+  // V3 (28/12/2026, tests A2) : le prix dans la ligne quand la source l'écrit court (« 12 € », « de 15 à 30 € ») ; les
+  // séances du jour pour un film (« 14 h et 20 h 15 »).
+  const prix = s.gratuit === true ? 'gratuit' : s.prix && s.prix.length <= 24 ? s.prix.replace(/^De /, 'de ') : '';
+  const t = [o.quand ?? '', horaireDuJour(s, o.jour) || horaireDit(s), s.ville || s.lieu, route, type, prix, age]
     .filter(Boolean).join(', ');
   return t.replace(/^./, x => x.toUpperCase());
 }

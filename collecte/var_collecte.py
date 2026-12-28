@@ -638,6 +638,15 @@ def reservation_datatourisme(contacts, texte_libre):
     return etat, lien, tel
 
 
+JOURS_DT = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+JOURS_FR = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+
+
+def jours_semaine_dt(cles):
+    """Jours de la semaine en français, dans l'ordre, d'après les clés appliesOnDay de DATAtourisme ; [] si rien."""
+    return [JOURS_FR[i] for i, k in enumerate(JOURS_DT) if k in cles]
+
+
 def datatourisme(web, cle, rayon_km=60):
     if not cle:
         journal('DATAtourisme : DATATOURISME_API_KEY absente, source sautée.')
@@ -663,8 +672,9 @@ def datatourisme(web, cle, rayon_km=60):
         titre = html.unescape(fr(o.get('label'))).strip()
         if not titre:
             continue
-        periodes = []
+        periodes, jours_dt = [], set()
         for p in o.get('takesPlaceAt') or []:
+            jours_dt |= {str(j.get('key', '')) for j in p.get('appliesOnDay') or [] if isinstance(j, dict)}
             periodes.append((date_de(p.get('startDate')), date_de(p.get('endDate')), hhmm(p.get('startTime')), hhmm(p.get('endTime'))))
         dd = periodes_vers_dates(periodes)
         if not dd:
@@ -705,6 +715,10 @@ def datatourisme(web, cle, rayon_km=60):
         public = [fr(a.get('label')) + ' ' + str(a.get('key', '')) for a in o.get('hasAudience') or []]
         cats = [t for t in o.get('type') or [] if t not in ('PointOfInterest', 'EntertainmentAndEvent', 'Event')]
         cats += [fr(t.get('label')) for t in o.get('hasTheme') or []]
+        # V3 (28/12/2026) : jours de la semaine d'un rendez-vous qui revient (appliesOnDay : « Tuesday », « Saturday »).
+        js = jours_semaine_dt(jours_dt)
+        if js:
+            e['faits_var'] = {'jours_semaine': js}
         sortie.append(finir(e, 'datatourisme', cats, desc, public))
     journal(f'DATAtourisme : {len(sortie)} gardées (dont {sans_lien} sans lien public, complétées par la fiche de l\'office ou écartées)')
     return sortie, {}
