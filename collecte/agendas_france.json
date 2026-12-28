@@ -570,17 +570,6 @@
   "langue": "fr"
  },
  {
-  "nom": "Université de Rennes, agenda",
-  "url": "https://agenda.univ-rennes.fr/",
-  "motif": "agenda\\.univ-rennes\\.fr/events/[a-z0-9-]+(?:\\?nc=\\w+)?$",
-  "ville": "Rennes",
-  "pays": "FR",
-  "format": "fiches",
-  "nature": "mixte",
-  "droits": "reserves",
-  "langue": "fr"
- },
- {
   "nom": "Université Lumière Lyon 2, agenda scientifique",
   "url": "https://www.univ-lyon2.fr/recherche/agenda-scientifique",
   "motif": "univ-lyon2\\.fr/recherche/agenda-scientifique/[\\w-]+$",

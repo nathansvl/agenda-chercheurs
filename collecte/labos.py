@@ -252,6 +252,10 @@ TITRE_DATE = (r"^\s*(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)?\s*\d{
               r"juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)\s+20\d\d\s*$")
 # Agendas qui ne sont pas des annonces publiques (réservation de salles du LPG de Nantes : 365 « événements » internes).
 EXCLUS_AGENDAS = re.compile(r"lpg-umr6112\.fr")
+# Sites coupés le 28/12/2026 (décision de Nathan) jusqu'à leur accord : leurs mentions légales interdisent l'usage automatisé
+# (université de Rouen et ses sous-sites, agenda de l'université de Rennes). Ni visités par la découverte, ni lus, ni confiés
+# à la relecture. Retour arrière : sauvegarde-fiches/rouen-rennes-restaurer.mjs (base) et revert de ce commit.
+COUPEES = re.compile(r"^https?://(([a-z0-9-]+\.)*univ-rouen\.fr|agenda\.univ-rennes\.fr)(/|:|\?|$)", re.I)
 # Titres de vie interne d'un laboratoire, écartés à la lecture (option « ecarter » des agendas).
 ECARTER = (r"conseil (de laboratoire|d[’']unit[ée]|scientifique|d[’'][ée]cole)|assembl[ée]e g[ée]n[ée]rale|\bAG\b|r[ée]union (d[’'][ée]quipe|interne|de service)|"
            r"pot de|galette|f[eê]te de|fermeture|recrutement|offre (de|d[’'])|fiche de poste|appel [àa] candidatures? (pour|de) (post|stage|contrat|bourse)|"
@@ -490,6 +494,7 @@ def cmd_decouvrir(fichier_labos):
     limite_courte = (dt.date.today() - dt.timedelta(days=3)).isoformat()
     a_faire = [l for l in labos if (etat.get(l['rnsr']) or {}).get('date', '0000')
                < (limite_courte if (etat.get(l['rnsr']) or {}).get('statut') in ('injoignable', 'erreur') else limite)]
+    a_faire = [l for l in a_faire if not COUPEES.search(l['site'] or '')]
     if arg('--max'): a_faire = a_faire[:int(arg('--max'))]
     print(f'{len(a_faire)} laboratoires à explorer sur {len(labos)}')
     robot = Robot(delai=1.0, delai_max=20)
@@ -538,17 +543,18 @@ def cmd_flux(etat_f, sortie):
         l = labos.get(rnsr)
         if not l: continue
         for e in r.get('entrees') or []:
-            if EXCLUS_AGENDAS.search(e['url']): continue
+            if EXCLUS_AGENDAS.search(e['url']) or COUPEES.search(e['url']): continue
             # Liste validée sur des titres qui n'étaient que des dates (découverte du 01/12/2026, avant le filtre) : écartée.
             if e.get('exemples') and all(re.search(TITRE_DATE, t, re.I) for t in e['exemples']): continue
             par_rnsr.setdefault(rnsr, []).append(entree(l, e))
         for e in r.get('ia') or []:
+            if COUPEES.search(e['url']): continue
             ia.append({'url': e['url'], 'nom': f"{l['sigle'] or l['nom'][:60]} (RNSR {rnsr}), agenda", 'zone': l['ville'], 'decouverte_par': 'rnsr'})
     ordre = {k: i for i, k in enumerate(labos)}
     for rnsr in sorted(par_rnsr, key=lambda k: ordre.get(k, 10 ** 6)):
         for f in par_rnsr[rnsr]:
             k = f['url'].rstrip('/')
-            if k in vus or k in deja_af: continue
+            if k in vus or k in deja_af or COUPEES.search(f['url']): continue
             vus.add(k); flux.append(f)
     with open(sortie, 'w', encoding='utf-8') as fo:
         fo.write('[\n' + ',\n'.join(json.dumps(f, ensure_ascii=False) for f in flux) + '\n]\n')
