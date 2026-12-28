@@ -45,9 +45,12 @@ const profil = brouillon ?? enBase;
 // l'ouverture (même tri, mêmes lectures : ponts et sujets suivis ensemble). La page arrive complète ; profil.js ne relance
 // le calcul qu'au premier changement. Avant : « calcul… » puis « 19 à venir » et le bloc des suggestions faisaient grandir
 // la section après le chargement (CLS 0,03 à 0,10 de 768 à 1920 px).
-const [ponts, comptes] = enBase ? await Promise.all([
-  commeUtilisateur(user.id, c => pontsEcran(c, user.id, enBase.mots, enBase.discipline, 24, enBase)),
-  commeUtilisateur(user.id, async c => {
+// Lenteurs du 28/12/2026 : les deux calculs sont deux passes du tri dans le même processus, donc lancés ensemble ils ne vont
+// pas plus vite (1,2 s pour les ponts, 0,6 s pour les nombres, mesurés en local), et toute la page attendait les deux (LCP
+// 2,7 s en médiane). Désormais les nombres d'abord, puis les ponts : le haut de la page (titre, sommaire, sujets) part dès
+// les nombres prêts, la section des ponts et la suite arrivent dans le même flux HTML (Astro diffuse une promesse placée dans
+// le gabarit). Le lien « N ponts plus bas » n'existe qu'après un enregistrement des sujets : seulement là, on attend les ponts.
+const comptesP = enBase ? commeUtilisateur(user.id, async c => {
     const x = await compteurs(c, enBase);
     const { d, sujets, domaines } = x.interne;
     let suggestions: ReturnType<typeof suggerer> = [];
@@ -58,8 +61,15 @@ const [ponts, comptes] = enBase ? await Promise.all([
       suggestions = suggerer(d, { sujets, domaines, langue: Astro.locals.langue, disciplines: enBase.discipline, refuses: [], dernier: '', ponts: proposes, partages });
     }
     return { ...x, suggestions };
-  }),
-]) : [[], undefined];
+  }) : Promise.resolve(undefined);
+type Pont = Awaited<ReturnType<typeof pontsEcran>>[number];
+const pontsP: Promise<Pont[]> = enBase
+  ? comptesP.catch(() => undefined).then(() => commeUtilisateur(user.id, c => pontsEcran(c, user.id, enBase.mots, enBase.discipline, 24, enBase)))
+  : Promise.resolve([]);
+// Une fois le flux parti, une erreur ne peut plus devenir une page d'erreur : la section dit alors « aucun pont ».
+const pontsSurs = pontsP.catch(e => { console.error('reglages, ponts :', (e as Error)?.message ?? e); return [] as Pont[]; });
+const comptes = await comptesP;
+const pontsAvant = ok === 'sujets' ? await pontsSurs : null;
 const mauvaisMot = Astro.url.searchParams.has('confirmation');
 const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre'], ['trajet', 'reglages.trajet'], ['mail', 'reglages.mail'], ['abonnement', 'reglages.calendrier'], ['compte', 'reglages.compte']];
 ---
@@ -72,13 +82,13 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
   <section class="section-reglages" aria-labelledby="sujets">
     <h2 id="sujets" class="avec-picto"><Fragment set:html={picto('sujet')} />{t('reglages.sujets')}</h2>
     <FormProfil profil={profil} action="/reglages#sujets" section="sujets" comptes={comptes} enregistre={ok === 'sujets'}
-      suite={ponts.length ? { href: '#ponts', texte: ponts.length === 1 ? t('mouvement.ponts_plus_bas_1') : t('mouvement.ponts_plus_bas', { n: ponts.length }) } : undefined} />
+      suite={pontsAvant?.length ? { href: '#ponts', texte: pontsAvant.length === 1 ? t('mouvement.ponts_plus_bas_1') : t('mouvement.ponts_plus_bas', { n: pontsAvant.length }) } : undefined} />
   </section>
 
   <section class="section-reglages" aria-labelledby="ponts">
     <h2 id="ponts" class="avec-picto"><Fragment set:html={picto('pont')} />{t('profil.ponts_titre')}</h2>
     <p class="aide">{t('profil.ponts_aide')}</p>
-    {ponts.length ? (
+    {pontsSurs.then(ponts => ponts.length ? (
       <form method="post" action="/api/ponts" class="form-ponts" data-ponts-auto data-ok={t('profil.auto_ok')} data-en-cours={t('profil.auto_en_cours')} data-echec={t('p4b.auto_echec')}>
         {/* P4-23 (passe 4, 02/12/2026) : les ponts s'enregistrent à chaque case, comme le reste de la page (public/profil.js) ;
             le bouton ne reste que sans JavaScript. */}
@@ -100,7 +110,7 @@ const sommaire = [['sujets', 'reglages.sujets'], ['ponts', 'profil.ponts_titre']
         </div>
       </form>
     ) : <p class="note">{/* K11 (28/12/2026) : chez Z2 et Z5 (passe C4), des ponts existaient mais aucun ne menait à un événement de la liste ; la
-        phrase « après l'enregistrement de tes sujets » était fausse, leurs sujets étant enregistrés. */}{t(enBase?.mots.length ? 'i28.ponts_sans_evt' : 'profil.ponts_aucun')}</p>}
+        phrase « après l'enregistrement de tes sujets » était fausse, leurs sujets étant enregistrés. */}{t(enBase?.mots.length ? 'i28.ponts_sans_evt' : 'profil.ponts_aucun')}</p>)}
   </section>
 
   <section class="section-reglages" aria-labelledby="trajet">
