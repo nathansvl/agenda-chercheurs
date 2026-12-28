@@ -95,11 +95,15 @@ export function rendreMailSemaine(o: {
   // Marqueur de source posé avant l'ancre (#…), seulement quand un lot est donné.
   const m = (u: string) => { if (!lot) return u; const [a, h] = u.split('#'); return `${a}${a.includes('?') ? '&' : '?'}src=mail&lot=${lot}${h != null ? '#' + h : ''}`; };
   const rubriques = [
-    { picto: 'enregistrer' as PictoMail, titre: t('mail.semaine.rdv'), liste: [...o.rendezVous].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
-    { picto: 'sujet' as PictoMail, titre: t('mail.semaine.nouveaux'), liste: [...o.nouveaux].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
-    { picto: 'date_limite' as PictoMail, titre: t('mail.semaine.a_preparer'), liste: o.aPreparer },
+    { picto: 'enregistrer' as PictoMail, titre: t('mail.semaine.rdv'), cle: 'rdv', liste: [...o.rendezVous].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
+    { picto: 'sujet' as PictoMail, titre: t('mail.semaine.nouveaux'), cle: 'nouveaux', liste: [...o.nouveaux].sort((a, b) => a.prochaine.localeCompare(b.prochaine)) },
+    { picto: 'date_limite' as PictoMail, titre: t('mail.semaine.a_preparer'), cle: 'appels', liste: o.aPreparer },
   ].filter(r => r.liste.length);
   if (!rubriques.length) return null;
+  // K16 C (28/12/2026) : le lien d'un événement dit son rang dans le mail (de haut en bas, à partir de 1) et sa rubrique,
+  // pour que le clic soit compté avec sa place (journal d'usage, comme src=mail et lot). Seulement avec un lot.
+  const rangMail = new Map<string, string>();
+  { let k = 0; for (const r of rubriques) for (const e of r.liste) if (!rangMail.has(e.id)) rangMail.set(e.id, `&r=${++k}&rm=${r.cle}`); }
 
   // P9-20 : « demain » et « aujourd'hui » dits en toutes lettres (P4, P8).
   const demain = (() => { const d = jourIso(semaine); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
@@ -122,7 +126,7 @@ export function rendreMailSemaine(o: {
     return e.visio === true ? t('mail.semaine.ou_visio', { lieu: x }) : x;
   };
   // P9-19 : ?e= fait venir l'événement en tête de l'agenda s'il n'est pas dans la liste, puis le déplie (focus.js).
-  const lien = (e: EvtMail) => http(m(`${SITE}/agenda?e=${encodeURIComponent(e.id)}#e-${encodeURIComponent(e.id)}`));
+  const lien = (e: EvtMail) => http(m(`${SITE}/agenda?e=${encodeURIComponent(e.id)}${lot ? rangMail.get(e.id) ?? '' : ''}#e-${encodeURIComponent(e.id)}`));
   const typeDe = (e: EvtMail) => { const k = 'etiq.' + e.type, x = t(k); return x && x !== k ? x : ''; };
   const infos = (e: EvtMail) => { const ty0 = typeDe(e), q = quand(e); return ty(cap(l, [ty0, ty0 ? q.charAt(0).toLocaleLowerCase(locale(l)) + q.slice(1) : q, ou(e)].filter(Boolean).join(', '))); };
   // Ligne « pourquoi pour toi » : celle du classement quand elle existe, sinon la personne suivie, sinon « Enregistré ».

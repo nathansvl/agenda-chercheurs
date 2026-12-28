@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import { TEMPS, type Profil } from './profil';
 import { distanceKm } from './lieux';
-import { classerA2, A2, estEcheance, toleranceLointains, dansTrajet, dansExceptionnel, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, normaliser, type Donnees, type Sujet, type Trie } from './tri';
+import { classerA2, A2, estEcheance, toleranceLointains, dansTrajet, dansExceptionnel, similarite, trajetDe, rechercherPreselection, trieBrut, aujourdhui, normaliser, ordreP3Actif, journeeOuPlus, type Donnees, type Sujet, type Trie } from './tri';
 import { rechercher } from './recherche';
 import { rapprocheur } from './labo';
 import { libellePoste, preferencesPostes } from './poste';
@@ -24,7 +24,10 @@ export const PLANCHER_PRESELECTION = 0.1;
 export const GARDE_PRESELECTION = 0.6;
 
 /** ancien : choix d'un classement précédent qu'Opus n'a pas repris (P7-01) ; gardé dans « À côté », sans ligne. */
-export type ChoixOpus = { id: string; rang: number; bande: 'coeur' | 'cote'; pourquoi: string; ancien?: boolean };
+export type ChoixOpus = { id: string; rang: number; bande: 'coeur' | 'cote'; pourquoi: string; ancien?: boolean;
+  /** P1 (K16, 28/12/2026, éteint) : note d'Opus de 0 à 3 quand il a noté toute la présélection (consignesNotation). Un item
+   *  noté 0 ou 1 n'est pas un choix : il garde seulement sa note (événement vu, rangé après les choix). */
+  note?: number; faisable?: 'oui' | 'deplacement' | 'visio' | 'non' };
 export type Classement = { cree_le: string; empreinte: string; items: ChoixOpus[]; vus: string[] };
 
 /** Empreinte du profil tel qu'Opus le voit : un classement fait sur un autre profil est à refaire.
@@ -299,6 +302,69 @@ Réponds par un seul objet JSON, sans texte autour ni balises :
 }
 export const SYSTEME_CLASSEMENT = 'Tu classes des événements scientifiques pour une personne précise. Tu réponds uniquement en JSON valide.';
 
+// ---------- P1 (K16, 28/12/2026) : Opus note TOUTE la présélection. Éteint : CLASSEMENT_NOTATION=on l'allume. ----------
+// cadrage/k16-classement/mesure-et-ordre.md. Au lieu de choisir 20 candidats sur 600 (liste), Opus donne une note de 0 à 3 à
+// chacun, en quatre appels de 150 qui partagent le même début de consigne (profil et tâche, mis en cache), pour limiter le
+// biais de position. Les notes 2 et 3 deviennent les choix (rangés par la note), avec leur ligne « pourquoi pour toi » ; les
+// notes 0 et 1 suivent l'événement (noteOpus) et servent à l'ordre P3. La consigne vaut, comme les vrais inscrits (H3),
+// le même objet vu d'une autre discipline et ce qui sert la carrière selon le poste ; la distance se dit à part (H4).
+export const notationActive = () => process.env.CLASSEMENT_NOTATION === 'on';
+export const PARTS_NOTATION = 4;
+export type NoteOpus = { id: string; note: number; faisable?: ChoixOpus['faisable']; bande: 'coeur' | 'cote'; pourquoi: string; ordre: number };
+/** Consignes de notation : un début commun (à mettre en cache) et une partie des candidats par appel. Les fiches des
+ *  candidats sont exactement celles de la consigne du classement (consigneClassement). */
+export function consignesNotation(p: Profil, candidats: Trie[], jour: string, graine = 1, gouts: Gout[] = [], parts = PARTS_NOTATION) {
+  const base = consigneClassement(p, candidats, jour, graine, gouts);
+  const t = base.texte;
+  const i0 = t.indexOf('\n\nCANDIDATS ('), i1 = t.indexOf('\n\nTA TÂCHE');
+  const tete = t.slice(0, i0);
+  const blocs = t.slice(t.indexOf('\n\n', i0 + 2) + 2, i1).split(/\n\n(?=\[c\d{3}\])/);
+  const regle4 = (/\n4\. Pour chacun, écris une ligne "pourquoi pour toi" \(([^)]*)\)(.*?)\n5\./s.exec(t) ?? []);
+  const langue = regle4[1] ?? '20 mots au plus, en français, tutoiement';
+  const reglesLigne = (regle4[2] ?? '').trim();
+  const reglesChoix = (/\n2\. Retiens les 20 meilleurs[^.]*\. (.*?)\n3\./s.exec(t) ?? [])[1] ?? '';
+  const tache = `TA TÂCHE
+Tu vas recevoir une partie des candidats présélectionnés pour cette personne (les autres parties sont notées à part, avec la même consigne). Note CHACUN des candidats de ta partie, sans en omettre aucun.
+- "note" : 3 « à ne pas manquer pour elle ou lui », 2 « l'intéresse vraiment », 1 « une curiosité, sans plus », 0 « pas pour elle ou lui ».
+- "faisable" : "oui" (dans son trajet, en ligne ou en visio), "deplacement" (au-delà de son trajet habituel, mais l'événement vaut le déplacement), "visio" (seulement à distance), "non".
+- "bande" : "coeur" (au cœur de ses sujets) ou "cote" (voisin mais utile).
+- "pourquoi" : pour une note 2 ou 3 seulement, une ligne (${langue}) ${reglesLigne}
+La note dit ce que l'événement vaut pour cette personne. La distance se dit dans "faisable" : elle ne baisse la note que si l'événement ne vaut pas le déplacement (une journée ou un colloque au cœur de ses sujets, ou avec une personne suivie, le vaut souvent ; une séance d'une heure, rarement).
+Hors de ses mots exacts, deux familles d'événements comptent souvent pour une chercheuse ou un chercheur : le même objet que le sien vu par une autre discipline, et ce qui sert sa carrière à son poste (soutenances de sa discipline, journées doctorales, écoles d'été, bourses et financements, appels d'une revue de son champ). Note-les pour ce qu'ils lui apportent, sans les gonfler. ${reglesChoix}
+Utilise seulement les codes de ta partie (c001...).
+
+Réponds par un seul objet JSON, sans texte autour ni balises :
+{"notes":[{"code":"c123","note":2,"faisable":"oui","bande":"coeur","pourquoi":"..."}]}`;
+  const prefixe = `${tete}\n\n${tache}`;
+  const n = Math.max(1, Math.min(parts, blocs.length));
+  const morceaux = Array.from({ length: n }, (_, k) => blocs.filter((_, i) => i % n === k));
+  return {
+    prefixe, code: base.code, ids: base.ids,
+    parties: morceaux.map((l, k) => `CANDIDATS, PARTIE ${k + 1} SUR ${n} (${l.length}, dans un ordre quelconque qui ne veut rien dire)\n\n${l.join('\n\n')}`),
+  };
+}
+/** Lit une réponse de notation : seulement des codes connus, note entière de 0 à 3. */
+export function lireNotes(texte: string, code: Map<string, string>, decalage = 0): NoteOpus[] {
+  const brut = JSON.parse(texte.slice(texte.indexOf('{'), texte.lastIndexOf('}') + 1));
+  const inverse = new Map([...code].map(([id, c]) => [c, id]));
+  const vus = new Set<string>(), res: NoteOpus[] = [];
+  for (const x of Array.isArray(brut?.notes) ? brut.notes : []) {
+    const id = inverse.get(x?.code), note = Math.round(Number(x?.note));
+    if (!id || vus.has(id) || !(note >= 0 && note <= 3)) continue;
+    vus.add(id);
+    const f = ['oui', 'deplacement', 'visio', 'non'].includes(x.faisable) ? x.faisable : undefined;
+    res.push({ id, note, faisable: f, bande: x.bande === 'cote' ? 'cote' : 'coeur', pourquoi: note >= 2 ? sansReference(propre(x.pourquoi)).slice(0, 220) : '', ordre: decalage + res.length });
+  }
+  return res;
+}
+/** Notes de toutes les parties -> items du classement : les notes 2 et 3 sont les choix, rangés par la note (puis faisables
+ *  d'abord, puis dans l'ordre de la réponse) ; les notes 0 et 1 suivent, sans ligne. */
+export function classementDesNotes(notes: NoteOpus[]): ChoixOpus[] {
+  const f = (x: NoteOpus) => x.faisable === 'non' ? 2 : x.faisable === 'visio' || x.faisable === 'deplacement' ? 1 : 0;
+  const tries = [...notes].sort((a, b) => b.note - a.note || f(a) - f(b) || a.ordre - b.ordre);
+  return tries.map((x, i) => ({ id: x.id, rang: i + 1, bande: x.bande, pourquoi: x.note >= 2 ? x.pourquoi : '', note: x.note, ...(x.faisable ? { faisable: x.faisable } : {}) }));
+}
+
 /** Lit la réponse du modèle : seulement des codes de la liste, 20 au plus, bande connue, ligne bornée. */
 export function lireClassement(texte: string, code: Map<string, string>): ChoixOpus[] {
   const brut = JSON.parse(texte.slice(texte.indexOf('{'), texte.lastIndexOf('}') + 1));
@@ -330,7 +396,10 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
   if (!cl || !cl.items.length) return base;
   const vus = new Set(cl.vus);
   const anciens = cl.items.filter(x => x.ancien);
-  const choix = new Map(cl.items.filter(x => !x.ancien).map(x => [x.id, x]));
+  // P1 : un item noté 0 ou 1 n'est pas un choix ; sa note suit l'événement (noteOpus) là où il est rangé.
+  const estChoix = (x: ChoixOpus) => !x.ancien && (x.note == null || x.note >= 2);
+  const choix = new Map(cl.items.filter(estChoix).map(x => [x.id, x]));
+  const notes = new Map(cl.items.filter(x => x.note != null).map(x => [x.id, x.note!]));
   const parId = new Map(tousA2.map(e => [e.id, e]));
   const dansBase = new Map(base.map(e => [e.id, e]));
   // F9 (passe C3, 24/12/2026, Z2-10) : un choix d'Opus qui visait une fiche regroupée sous une autre par finaliser (même
@@ -340,7 +409,7 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
   const res: Trie[] = [];
   const pris = new Set<string>();
   for (const x of cl.items) {
-    if (x.ancien) continue;
+    if (!estChoix(x)) continue;
     // P9-03 (passe 9, 03/12/2026) : un sujet retiré gardait ses événements (P6, « bonne administration ») : périmé, le
     // classement les retrouvait dans tousA2 (plancher 0,1, où un autre sujet les touche à peine), avec sa ligne « pourquoi »
     // qui nommait le sujet retiré. Périmé, un choix ne compte que s'il est encore dans la liste du tri actuel.
@@ -357,9 +426,12 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
     const ramene = e.zone === 'loin' && x.bande === 'coeur' && !e.avion && !estEcheance(e) && t != null && dansExceptionnel(t, limite);
     const auDela = e.zone === 'loin' && !ramene;
     // Au-delà de la limite, un choix « au cœur » reste montré dans la section des lointains jusqu'à la tolérance (tri.ts).
-    const coeur = auDela ? (x.bande === 'coeur' && (estEcheance(e) || (!e.avion && !e.sansRetour && t != null && t <= toleranceLointains(limiteLoin)))) || undefined : e.coeur;
+    // P3 (d) (K16, 28/12/2026, constat H4 des vrais inscrits : Lille, Montpellier, Charleroi gardés malgré le trajet) : un choix
+    // « au cœur » sur une journée ou plus vaut le déplacement, même sans retour le soir, jusqu'à deux fois la limite.
+    const vautDeplacement = ordreP3Actif() && x.bande === 'coeur' && journeeOuPlus(e) && !e.avion && t != null && t <= 2 * limiteLoin;
+    const coeur = auDela ? (x.bande === 'coeur' && (estEcheance(e) || vautDeplacement || (!e.avion && !e.sansRetour && t != null && t <= toleranceLointains(limiteLoin)))) || undefined : e.coeur;
     res.push({ ...e, ...(ramene ? { zone: 'proche' as const, exceptionnel: true } : {}), voisin: !auDela && x.bande === 'cote' ? true : undefined, coeur, nonRetenu: undefined,
-      choix: { rang: x.rang, pourquoi: sansReference(x.pourquoi ?? ''), bande: x.bande } });
+      choix: { rang: x.rang, pourquoi: sansReference(x.pourquoi ?? ''), bande: x.bande }, ...(x.note != null ? { noteOpus: x.note } : {}) });
     pris.add(e.id);
   }
   for (const e of base) {
@@ -368,8 +440,9 @@ export function appliquerClassement(base: Trie[], tousA2: Trie[], cl: (Classemen
     if (vus.has(e.id) && !choix.has(e.id) && !pers) {
       // Un lointain non retenu reste où il était (« Loin mais au cœur » ou la case des lointains) : il ne disparaît pas.
       // E4 : vu et non retenu par Opus, il n'est plus montré d'office (le drapeau « au cœur » d'A2 tombe).
-      if (e.zone === 'loin') res.push(e.coeur ? { ...e, coeur: undefined } : e);
-      else res.push({ ...e, voisin: true, nonRetenu: true });
+      const n = notes.has(e.id) ? { noteOpus: notes.get(e.id) } : {};
+      if (e.zone === 'loin') res.push(e.coeur ? { ...e, coeur: undefined, ...n } : { ...e, ...n });
+      else res.push({ ...e, voisin: true, nonRetenu: true, ...n });
       continue;
     }
     res.push(e);

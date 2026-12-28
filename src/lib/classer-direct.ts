@@ -63,7 +63,7 @@ async function classer(user: { id: string; email: string }, delaiMs: number, rel
     const r = (await c.query('select app.classement_reserver($1, $2) r', [empreinte, m === 'api'])).rows[0].r as string;
     if (r !== 'ok') { if (r !== 'deja') console.log(`classement direct ${user.id.slice(0, 6)}… : ${r}`); return null; }
     await c.query("select app.classement_etape('lecture', null)").catch(() => { /* 064 absente : l'écran se contente de l'état */ });
-    return { empreinte, precedents: (actuel?.items ?? []) as { id: string; ancien?: boolean }[] };
+    return { empreinte, precedents: (actuel?.items ?? []) as { id: string; ancien?: boolean; note?: number }[] };
   });
   if (!reserve) return;
   let prepa: { empreinte: string; texte: string; code: Map<string, string>; ids: string[]; precedents: { id: string; ancien?: boolean }[] } | null = null;
@@ -96,8 +96,9 @@ async function classer(user: { id: string; email: string }, delaiMs: number, rel
   const fin = await commeUtilisateur(user.id, async c => {
     const prev = (await c.query('select prevenir from app.classements_demandes where user_id = $1', [user.id]).catch(() => ({ rows: [] as any[] }))).rows[0]?.prevenir === true;
     if (!items.length) { await c.query('select app.classement_echec($1)', [usd]); return { encore: false, prevenir: false, langue: '' }; }
+    // P1 (K16) : un classement noté garde aussi les notes 0 et 1, qui ne sont pas des choix et ne reviennent pas.
     // Les choix du classement précédent qu'Opus n'a pas repris restent visibles dans « À côté » (20 au plus, un seul tour).
-    const anciens = prepa!.precedents.filter(x => !x.ancien && !items.some(y => y.id === x.id)).slice(0, 20)
+    const anciens = prepa!.precedents.filter(x => !x.ancien && (x.note == null || x.note >= 2) && !items.some(y => y.id === x.id)).slice(0, 20)
       .map((x, i) => ({ id: x.id, rang: 100 + i, bande: 'cote' as const, pourquoi: '', ancien: true }));
     await c.query('select app.classement_enregistrer($1, $2, $3, $4, $5)', [prepa!.empreinte, MODELE_CLASSEMENT, JSON.stringify([...items, ...anciens]), JSON.stringify(prepa!.ids), usd]);
     if (prev) await c.query('select app.classement_prevenu()').catch(() => {});

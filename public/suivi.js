@@ -4,6 +4,7 @@
 // Ce qui est noté : pages vues, temps actif (onglet visible), clics et choix (nom tiré de data-suivi, sinon du bouton
 // lui-même), recherche, ouverture d'une fiche et son temps de chargement, temps de chargement de la page (Navigation
 // Timing, LCP), erreurs JavaScript (une fois chacune par page). Jamais le texte tapé dans un champ, sauf la recherche.
+// K16 C (28/12/2026) : rang, rubrique et ordre de la fiche touchée ; fiche la plus basse affichée de la liste.
 (function () {
   var d = document, h = d.documentElement;
   if (h.hasAttribute('data-suivi-off') || !('sendBeacon' in navigator) || window.__auxSuivi) return;
@@ -64,9 +65,30 @@
   }
   window.AuxSuivi.nom = nom;
   var CLIQUABLE = 'a[href],button,summary,[role=button],[role=tab],[role=menuitem],input[type=submit]';
+  // K16 C (28/12/2026, cadrage/k16-classement) : rang de la fiche au moment du geste, sa rubrique et l'ordre de la liste.
+  // Le rang est la place de la fiche parmi celles que la liste montre à cet instant (filtres et replis compris), comptée de
+  // haut en bas à partir de 1. Rien de plus personnel que le geste lui-même : un nombre, un nom de rubrique, « interet » ou
+  // « date ».
+  function fichesVisibles() {
+    var z = d.getElementById('resultats'); if (!z) return [];
+    var l = z.querySelectorAll('li.evt[id^="e-"]'), r = [];
+    for (var i = 0; i < l.length; i++) if (l[i].getClientRects().length && l[i].closest('[data-rub]')) r.push(l[i]);
+    return r;
+  }
+  function ordreListe() { var x = d.querySelector('[data-ordre-liste]'); return x ? x.getAttribute('data-ordre-liste') : undefined; }
+  function rubriqueDe(li) {
+    var x = li.closest('[data-rub]'); if (!x) return undefined;
+    var ol = li.closest('ol[id^="liste-voisins-"]');
+    return x.getAttribute('data-rub') + (ol ? ':' + ol.id.slice(14) : '');
+  }
+  function rangDe(li, v) {
+    if (!li.closest('#resultats [data-rub]')) return;
+    var i = fichesVisibles().indexOf(li); if (i < 0) return;
+    v.rg = i + 1; v.rb = rubriqueDe(li); var o = ordreListe(); if (o) v.o = o;
+  }
   function contexte(el) {
     var v = {};
-    var art = el.closest('[id^="e-"]'); if (art) v.ev = art.id.slice(2, 80);
+    var art = el.closest('[id^="e-"]'); if (art) { v.ev = art.id.slice(2, 80); rangDe(art, v); }
     var z = el.closest('[data-suivi-zone],aside,nav,header,footer,form[data-profil]');
     if (z) v.z = z.getAttribute('data-suivi-zone') || z.getAttribute('data-profil') || z.id || z.tagName.toLowerCase();
     if (el.tagName === 'A' && el.target === '_blank') v.ext = 1;
@@ -74,7 +96,28 @@
     return v;
   }
 
+  // K16 C : fiche la plus basse affichée pendant la visite (profondeur parcourue). Relevée au défilement (au plus toutes les
+  // 0,4 s, sans rien envoyer), notée une fois par tranche de 20 s si elle a changé, et au départ de la page.
+  var bas = 0, nBas = 0, basNote = 0, cleBas = '', tmB = null, pv = Math.random().toString(36).slice(2, 10);
+  function noterBas() {
+    if (bas > basNote) { basNote = bas; pousser('profondeur', '/agenda', { rg: bas, n: nBas, o: ordreListe(), pv: pv }); }
+  }
+  function releverBas() {
+    tmB = null;
+    if (location.pathname !== '/agenda') return;
+    var cle = location.search.replace(/[?&](e|src|lot|r)=[^&]*/g, '');
+    if (cle !== cleBas) { noterBas(); bas = 0; nBas = 0; basNote = 0; cleBas = cle; pv = Math.random().toString(36).slice(2, 10); }
+    var l = fichesVisibles(); if (!l.length) return;
+    var h = innerHeight - 40, lo = 0, hi = l.length - 1, k = -1;
+    while (lo <= hi) { var m = (lo + hi) >> 1; if (l[m].getBoundingClientRect().top < h) { k = m; lo = m + 1; } else hi = m - 1; }
+    if (k + 1 > bas) bas = k + 1;
+    nBas = l.length;
+  }
+  function plusBas() { if (!tmB) tmB = setTimeout(releverBas, 400); }
+
   function demarrer() {
+    addEventListener('scroll', plusBas, { passive: true });
+    setTimeout(releverBas, 1500);
     // Page vue : largeur (par paliers), thème, langue, page d'où l'on vient (même site seulement).
     var ref = ''; try { var r = new URL(d.referrer); if (r.origin === location.origin) ref = r.pathname; else if (d.referrer) ref = 'ext:' + r.hostname; } catch (e) {}
     var w = innerWidth < 640 ? 'tel' : innerWidth < 1100 ? 'tab' : 'ord';
@@ -108,9 +151,9 @@
     var debut = d.visibilityState === 'visible' ? performance.now() : null;
     function arreter() { if (debut != null) { var ms = performance.now() - debut; debut = null; if (ms > 500) pousser('duree', page, null, ms); } }
     compter = function () { if (debut != null) { arreter(); debut = performance.now(); } };
-    d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'hidden') { arreter(); envoyer(); } else debut = performance.now(); });
-    addEventListener('pagehide', function () { arreter(); envoyer(); });
-    setInterval(function () { compter(); envoyer(); }, 20000);
+    d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'hidden') { arreter(); noterBas(); envoyer(); } else debut = performance.now(); });
+    addEventListener('pagehide', function () { arreter(); noterBas(); envoyer(); });
+    setInterval(function () { compter(); noterBas(); envoyer(); }, 20000);
 
     // Ouverture du détail d'une fiche (/api/fiche/…) : durée réseau vue par le navigateur.
     if ('PerformanceObserver' in window) {

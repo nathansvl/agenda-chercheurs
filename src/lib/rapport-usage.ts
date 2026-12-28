@@ -3,6 +3,8 @@
 // Comptes de test (@exemple.org, pas*, *qa*) et compte de Nathan mis à part ; lignes écrites par un serveur local (local=1)
 // écartées. Rien de ces données ne part chez une IA.
 
+import { rangsParSemaine, lignesRangs, type SemaineRangs } from './rapport-rangs';
+
 export type Q = (sql: string, params?: unknown[]) => Promise<any[]>;
 export const ADMIN = (process.env.ADMIN_EMAIL ?? 'nathan.srvl@gmail.com').toLowerCase();
 export const estTest = (email: string) => /@(exemple|example)[.](org|com|fr)$/i.test(email) || /^pas/i.test(email) || /qa/i.test(email.split('@')[0]);
@@ -40,6 +42,8 @@ export type Rapport = {
   jamais: { pages: string[]; boutons: { page: string; nom: string }[]; debut_suivi: string | null };
   a_regarder: string[];
   activite_reelle: boolean; grave: boolean;
+  /** K16 C (28/12/2026) : rang des gestes et profondeur parcourue, par semaine (rapport-rangs.ts). */
+  rangs: SemaineRangs[];
 };
 
 type Inventaire = { genere_le?: string; elements: { page: string; nom: string; libelle?: string }[] };
@@ -217,6 +221,7 @@ export async function calculerRapport(q: Q, o: { depuis: Date; jusqua?: Date; in
     totaux: { reels: reels.length, tests: inscrits.filter(i => i.genre === 'test').length, nouveaux_reels: nouveaux.length, actifs_reels: actifs.length, anonymes_pages: anonymesPages, anonymes_vues: anonymesVues },
     inscrits: o.detailTests ? inscrits : inscrits.filter(i => i.genre !== 'test'),
     erreurs, lentes, mails, jamais, a_regarder: a,
+    rangs: rangsParSemaine(usage, id => o.detailTests ? g(id) !== 'nathan' && g(id) !== null : g(id) === 'reel'),
     activite_reelle: nouveaux.length > 0 || actifs.length > 0, grave,
   };
 }
@@ -274,6 +279,7 @@ export function sections(r: Rapport, o: { nouveautes?: boolean } = {}) {
     ouv.length ? `Ouvertures (globales, sans nom) : ${ouv.map(x => `envoi du ${x.lot} : ${x.n} pour ${x.envoyes} mails`).join(' ; ')}. Indicatif : Apple Mail précharge les images, d'autres les bloquent.` : 'Ouvertures : aucune mesurée sur les envois récents.',
     `${m.clics} clic${m.clics > 1 ? 's' : ''} depuis le mail, ${m.desinscriptions} désinscription${m.desinscriptions > 1 ? 's' : ''}, ${m.jours_changes} changement${m.jours_changes > 1 ? 's' : ''} de jour.`,
   ] });
+  if (r.rangs?.length) S.push({ titre: 'Rang des gestes, par semaine', lignes: lignesRangs(r.rangs) });
   if (r.erreurs.length) S.push({ titre: 'Erreurs', lignes: r.erreurs.slice(0, 15).map(e => `${e.nouvelle ? 'NOUVELLE ' : ''}${e.type} : ${e.cible} (${e.n} fois)${e.detail ? ` ; ${e.detail}` : ''}`) });
   const lentes = r.lentes.filter(l => l.p90 > 1500).slice(0, 10);
   if (lentes.length) S.push({ titre: 'Temps (médiane, 90e centile)', lignes: lentes.map(l => `${l.page}, ${l.mesure} : ${sec(l.mediane)} et ${sec(l.p90)} (${mesures(l.n)})`) });

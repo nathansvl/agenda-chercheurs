@@ -10,6 +10,7 @@ import { distanceKm, tempsEstime, cercle, cotePays } from './lieux';
 import { langueEvenement } from './nettoyage';
 // Tests à l'aveugle T8 et T9 (01/12/2026) : familles de sujets écrites à la main (études animales, histoire rurale).
 import FAMILLES from '../data/familles-sujets.json';
+import POSTES_REF from '../data/postes.json';
 import { instantane, aVenir, instantaneEncoreValable, type Instantane } from './instantane';
 import { etatPrepare, attendreEtat, indexFournis, type EtatPrepare } from './etat-prepare';
 import { espaceCourant } from './espace';
@@ -61,6 +62,8 @@ export type Trie = Evenement & { score: number; raisons: Raison[]; minutes: numb
   choix?: { rang: number; pourquoi: string; bande?: 'coeur' | 'cote' };
   /** P7-01 : vu par le classement sans être retenu ; gardé dans la bande « À côté » (« Autres événements de tes sujets »). */
   nonRetenu?: boolean;
+  /** P1 (K16, éteint) : note d'Opus de 0 à 3 sur toute la présélection (classement.ts, consignesNotation). */
+  noteOpus?: number;
   /** LOG01 (revue du 14/12/2026) : événement de son laboratoire, sans aucun de ses sujets, au-delà des 10 prochains montrés
    *  dans « De ton laboratoire » : hors de la liste, donc hors de tous les compteurs (marquerLaboHorsListe). */
   horsListe?: boolean };
@@ -414,7 +417,124 @@ export function sansTitreExpose(e: { titre: string; resume?: string; intervenant
   const premier = normaliser(String(e.intervenants ?? '').split(/[,;(]/)[0]);
   return (!!premier && normaliser(orateur).startsWith(premier)) || nomsSeuls(orateur);
 }
-export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
+// ---------- P3, ordre pour la densité (K16, 28/12/2026, cadrage/k16-classement/mesure-et-ordre.md) ----------
+// Par intérêt, le premier écran était les dix prochains jours (E12) : la bande « Dans les deux prochaines semaines » réunissait
+// par date les choix d'Opus et les entrées des règles (par le seul domaine, sujet dans le résumé seulement). P3 :
+//  (a) cette bande ne garde que les événements bien notés (note 2 ou 3, noteP3) ;
+//  (b) la bande suivante, « Plus tard, le plus utile pour toi d'abord », est remplie par la note, avec une part pour chaque
+//      sujet dans les 30 premiers et une seule séance d'un même cycle dans les 10 premiers (calibration de Steck, MMR) ;
+//  (c) une place sur cinq y va à une « curiosité » : un voisin bien noté ou un événement utile à la carrière (soutenance,
+//      bourse, appel d'une revue, journée doctorale selon le poste), présenté comme voisin ;
+//  (d) un lointain qui vaut le déplacement (choix « au cœur » d'Opus, sur une journée ou plus) est montré dans « À plus de
+//      N h » même sans retour le soir, et cette section est rangée par la note.
+// ORDRE_P3=off rend l'ordre d'avant (mesures, retour arrière) ; ORDRE_P3=on le force.
+export const ordreP3Actif = () => process.env.ORDRE_P3 === 'on' || (process.env.ORDRE_P3 !== 'off' && P3_PAR_DEFAUT);
+/** P3 en ligne ou non (décision K16 du 28/12/2026, d'après la mesure M). */
+export const P3_PAR_DEFAUT = false;
+/** Note d'un événement pour l'ordre P3, de 0 à 3, tirée de ce que le tri sait déjà (aucun appel d'IA) : 3, choix « au cœur »
+ *  d'Opus ou personne suivie ; 2, au cœur par les règles avec un sujet écrit dans le titre ou jugé pertinent ; 1, au cœur
+ *  par un indice plus faible, voisin, pont ou laboratoire ; 0, le reste (entrée par le seul domaine). */
+export function noteP3(e: Trie): 0 | 1 | 2 | 3 {
+  // P1 : quand Opus a noté l'événement, sa note fait foi (une personne suivie reste à 3).
+  if (e.noteOpus != null) return e.raisons.some(r => r.genre === 'personne') ? 3 : Math.max(0, Math.min(3, Math.round(e.noteOpus))) as 0 | 1 | 2 | 3;
+  if (e.raisons.some(r => r.genre === 'personne')) return 3;
+  if (e.choix && !e.nonRetenu && e.choix.bande !== 'cote') return 3;
+  const sujets = e.raisons.filter(r => r.genre === 'mot' && !r.domaine);
+  const coeurRegles = e.score >= 5 * A2.coeur;
+  if (coeurRegles && sujets.some(r => !r.voisin && (r.ou === 'titre' || r.jv === 'P'))) return 2;
+  if (e.choix && !e.nonRetenu && e.choix.bande === 'cote') return 2;
+  if (sujets.length || e.raisons.some(r => r.genre === 'pont' || r.genre === 'labo')) return 1;
+  return 0;
+}
+const FAMILLES_DEBUT = new Set(['doctorat', 'master', 'debut']);
+/** Utile à la carrière quel que soit le sujet exact (H3 des vrais inscrits) : soutenance, bourse ou financement, appel d'une
+ *  revue ; journée doctorale, école d'été ou atelier de jeunes chercheurs pour un doctorant, un master ou un début de carrière
+ *  (ou un poste inconnu). */
+export function utileCarriere(e: Trie, familles: Set<string>): boolean {
+  if (e.type === 'soutenance' || e.type === 'financement' || estRevue(e)) return true;
+  const debut = !familles.size || [...familles].some(f => FAMILLES_DEBUT.has(f));
+  return debut && (e.type === 'ecole' || /journ[ée]es? doctorales?|doctoriales|jeunes chercheu|doctoral (day|workshop|school)|early[- ]career|summer school|[ée]cole d['’][ée]t[ée]/iu.test(e.titre));
+}
+/** Journée entière ou plus : sur plusieurs jours, ou colloque, congrès, école, journée d'étude. */
+export const journeeOuPlus = (e: Evenement) => (!!e.date_fin && e.date_fin > e.date_debut) || e.type === 'colloque' || e.type === 'ecole'
+  || /journ[ée]e d['’][ée]tudes?|congr[eè]s|symposium|workshop|colloque/iu.test(e.titre);
+const cleCycle = (e: Trie) => {
+  const t = normaliser(String(e.titre).split(/\s*[:|]\s*/)[0]);
+  return e.source + '|' + (t.split(' ').length >= 2 ? t : normaliser(e.titre));
+};
+export type RubriquesListe = ReturnType<typeof rubriquesAvant>;
+/** P3 posé sur les rubriques d'avant (ordre par intérêt seulement). */
+function ordonnerP3(r: RubriquesListe, base0: Trie[], ajd: string, maintenantMin: number, familles: Set<string>): RubriquesListe & { curiosites: Set<string> } {
+  const TETE = 30, horizon = jourPlus(ajd, 14);
+  const note = new Map<Trie, number>();
+  const n = (e: Trie) => { let x = note.get(e); if (x == null) note.set(e, x = noteP3(e)); return x; };
+  const quandCoeur = (e: Trie) => estEcheance(e) ? e.date_limite! : e.prochaine;
+  const pres = (e: Trie) => (!e.en_ligne && e.minutes != null && (e.minutesMax ?? e.minutes) <= 30) ? 0 : 1;
+  const parDate = (a: Trie, b: Trie) => a.prochaine.localeCompare(b.prochaine) || pres(a) - pres(b);
+  // (a) Première bande : bien notés seulement (personnes suivies des deux semaines comprises) ; les autres rejoignent les mois.
+  const suiviesProches = r.suivies.filter(e => e.prochaine <= horizon && n(e) >= 2);
+  const semaine = [...r.semaine.filter(e => n(e) >= 2), ...suiviesProches].sort((a, b) => quandCoeur(a).localeCompare(quandCoeur(b)) || pres(a) - pres(b));
+  const sortis = r.semaine.filter(e => n(e) < 2);
+  // (b) Candidats de la bande suivante : choix d'Opus, personnes suivies, et tout ce qui est noté 2 ou plus dans les mois.
+  const pris = new Set<Trie>(semaine);
+  const candidats = [...new Set([...r.choixCoeur, ...r.suivies, ...r.principaux.filter(e => n(e) >= 2), ...r.sansLieu.filter(e => n(e) >= 2)])].filter(e => !pris.has(e));
+  // (c) Curiosités : voisins bien notés (choix « à côté » d'Opus, ou note des règles au moins à mi-chemin du cœur, ou jugés),
+  // et événements utiles à la carrière, dans le trajet.
+  const voisinBienNote = (e: Trie) => (!!e.choix && !e.nonRetenu && e.choix.bande === 'cote') || e.score >= 5 * (A2.cote + A2.coeur) / 2
+    || e.raisons.some(x => x.genre === 'mot' && !x.domaine && (x.jv === 'P' || x.jv === 'V'));
+  const noteCur = (e: Trie) => (e.choix && !e.nonRetenu && e.choix.bande === 'cote' ? 3 : 0) + (utileCarriere(e, familles) ? 2 : 0) + (voisinBienNote(e) ? 1 : 0);
+  const curieux = [...new Set([...r.choixCote, ...r.voisins, ...r.autres, ...r.ailleurs, ...r.echeances, ...r.principaux.filter(e => n(e) < 2)])]
+    .filter(e => e.zone !== 'loin' && !pris.has(e) && (voisinBienNote(e) || utileCarriere(e, familles)))
+    .sort((a, b) => noteCur(b) - noteCur(a) || (a.choix?.rang ?? 99) - (b.choix?.rang ?? 99) || quandCoeur(a).localeCompare(quandCoeur(b)));
+  // Part de chaque sujet : au moins une place pour tout sujet qui a un candidat, puis une part égale des 30 premiers.
+  const sujetsDe = (e: Trie) => [...new Set(e.raisons.filter(x => x.genre === 'mot' && !x.domaine).map(x => x.libelle))];
+  const tousSujets = new Set([...semaine, ...candidats].flatMap(sujetsDe));
+  const part = Math.max(1, Math.floor(TETE / Math.max(1, tousSujets.size)));
+  const compte = new Map<string, number>();
+  const cycles = new Set<string>();
+  let pos = 0;
+  const poser = (e: Trie) => { pos++; pris.add(e); for (const x of sujetsDe(e)) compte.set(x, (compte.get(x) ?? 0) + 1); if (pos <= 10) cycles.add(cleCycle(e)); };
+  for (const e of semaine) poser(e);
+  const bande: Trie[] = [], curiosites = new Set<string>();
+  const nBande = Math.max(10, TETE - semaine.length);
+  const jours = (e: Trie) => Math.max(0, (Date.parse(quandCoeur(e) + 'T12:00:00Z') - Date.parse(ajd + 'T12:00:00Z')) / 86_400_000);
+  const gain = (e: Trie) => {
+    const sj = sujetsDe(e);
+    const manque = sj.some(x => !compte.get(x)) ? 12 : sj.some(x => (compte.get(x) ?? 0) < part) ? 4 : 0;
+    const cycle = pos < 10 && cycles.has(cleCycle(e)) ? 15 : 0;
+    return n(e) * 10 + manque - cycle + (e.choix && !e.nonRetenu ? (21 - Math.min(20, e.choix.rang)) / 10 : 0) - Math.min(3, jours(e) / 60);
+  };
+  while (bande.length < nBande) {
+    const restants = candidats.filter(e => !pris.has(e));
+    if ((pos + 1) % 5 === 0) {
+      const c = curieux.find(e => !pris.has(e));
+      if (c && restants.length) { poser(c); bande.push(c); curiosites.add(c.id); continue; }
+    }
+    if (!restants.length) break;
+    let best = restants[0], g = gain(best);
+    for (const e of restants.slice(1)) { const x = gain(e); if (x > g) { best = e; g = x; } }
+    poser(best); bande.push(best);
+  }
+  const hors = (l: Trie[]) => l.filter(e => !pris.has(e));
+  // (d) Lointains : rangés par la note, puis par date ; un choix « au cœur » d'Opus sur une journée ou plus y entre même sans
+  // retour le soir (voir aussi classement.ts).
+  const coeur = [...r.coeur].sort((a, b) => n(b) - n(a) || parDate(a, b));
+  void base0; void maintenantMin;
+  return {
+    ...r, semaine, choixCoeur: bande, suivies: hors(r.suivies), principaux: [...hors(r.principaux), ...sortis].sort(parDate),
+    ailleurs: hors(r.ailleurs), echeances: hors(r.echeances), sansLieu: hors(r.sansLieu), coeur, choixCote: hors(r.choixCote),
+    voisins: hors(r.voisins), autres: hors(r.autres), labo: hors(r.labo), curiosites,
+  };
+}
+/** Rubriques de la liste ; par intérêt et avec P3 en ligne (ou o.p3), dans l'ordre P3. postes : familles du poste (curiosités). */
+export function rubriquesListe(base0: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet', o: { p3?: boolean; postes?: string[] } = {}): RubriquesListe & { curiosites?: Set<string> } {
+  const r = rubriquesAvant(base0, tempsMax, ajd, maintenantMin, ordre);
+  if (ordre !== 'interet' || !(o.p3 ?? ordreP3Actif())) return r;
+  const fam = new Map<string, string>(((POSTES_REF as any).postes as { code: string; famille: string }[]).map(x => [x.code, x.famille]));
+  const familles = new Set((o.postes ?? []).map(c => fam.get(c)).filter((x): x is string => !!x));
+  return ordonnerP3(r, base0, ajd, maintenantMin, familles);
+}
+function rubriquesAvant(base0: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
   // Tri A2 et classement par Opus (02/12/2026) : deux bandes visibles, « Au cœur de tes sujets » puis « À côté de tes
   // sujets » (voisin), jamais repliées.
   // P7-04 (passe 7, 02/12/2026) : « 11 déc., 3 déc., 4 déc., 17 juin 2027, 10 déc. » : les choix d'Opus ouvraient chaque bande
@@ -517,8 +637,8 @@ export function aVoirAussi(liste: Trie[], ajd: string): Trie[] {
   return sortie;
 }
 /** Ordre d'affichage de la liste, rubrique par rubrique (comme la page Agenda). */
-export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet') {
-  const r = rubriquesListe(base, tempsMax, ajd, maintenantMin, ordre);
+export function ordreListe(base: Trie[], tempsMax: number, ajd: string, maintenantMin: number, ordre: OrdreListe = 'interet', o: { p3?: boolean; postes?: string[] } = {}) {
+  const r = rubriquesListe(base, tempsMax, ajd, maintenantMin, ordre, o);
   // D6 (tests C1, 14/12/2026) : « De ton laboratoire » passe après « À côté de tes sujets » : un séminaire de son labo sans
   // aucun de ses sujets ne prend plus la place d'un événement de ses sujets (HDR et séances d'axe hors sujet en tête, Y6).
   return [...r.semaine, ...r.choixCoeur, ...r.suivies, ...r.principaux, ...r.ailleurs, ...r.echeances, ...r.sansLieu, ...r.coeur, ...r.choixCote, ...r.voisins, ...r.autres, ...r.labo, ...r.aVoir];
@@ -2727,8 +2847,10 @@ export function classerA2(d: Donnees, p: Profil, sujets0: Sujet[], opts: Options
     const tLoin = minutesMax ?? minutes;
     // D4 : au-delà du trajet exceptionnel, un lointain d'un seul jour dont on ne rentre pas le soir même n'est plus montré d'office.
     const sansRetour = zone === 'loin' && tLoin != null && !dansExceptionnel(tLoin, limite) && !retourPossible(d.trains, p.transport, e, tLoin, avion);
+    // P3 (d) : au cœur avec force (note très pertinente), sur une journée ou plus, vaut le déplacement sans retour le soir.
     const coeur = zone === 'loin' && !voisin && !parPont && note >= A2.coeur && (estEcheance(e)
-      || (!avion && !sansRetour && tLoin != null && tLoin <= toleranceLointains(limite)));
+      || (!avion && !sansRetour && tLoin != null && tLoin <= toleranceLointains(limite))
+      || (ordreP3Actif() && note >= A2.tres && journeeOuPlus(e) && !avion && tLoin != null && tLoin <= 2 * limite));
     resultat.push({ ...e, score: +(note * 5).toFixed(2), raisons, minutes, minutesMax, ...(avion ? { avion } : {}), ...(sansRetour ? { sansRetour } : {}), zone, exceptionnel, cercle: cercle(e.pays), avis: valeurAvis, prochaine,
       ...(opts.relache ? { motifs } : {}), ...(voisin ? { voisin } : {}), ...(coeur ? { coeur } : {}) });
     if (zone === 'loin' && exceptionnel && !avion && !parPont && !voisin) candidatsRelais.push(resultat[resultat.length - 1]);

@@ -10,7 +10,7 @@ import { horsChrono } from './chrono';
 export type Evt = { type: string; cible?: string; page?: string; valeur?: unknown; duree_ms?: number | null; le?: Date };
 
 /** Types acceptés depuis le navigateur (le reste est refusé) ; le serveur en ajoute d'autres. */
-export const TYPES_NAVIGATEUR = new Set(['vue', 'clic', 'choix', 'saisie', 'duree', 'erreur_js', 'perf', 'fiche', 'recherche', 'vu']);
+export const TYPES_NAVIGATEUR = new Set(['vue', 'clic', 'choix', 'saisie', 'duree', 'erreur_js', 'perf', 'fiche', 'recherche', 'vu', 'profondeur']);
 
 const court = (s: unknown, n: number) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
@@ -80,7 +80,8 @@ export async function suiviRefuse(userId: string): Promise<boolean> {
 export function oublierRefus(userId: string, v?: boolean) { if (v === undefined) cacheRefus.delete(userId); else cacheRefus.set(userId, { v, t: Date.now() }); }
 
 /** Paramètres d'adresse gardés dans le journal (les autres, dont ?code ou ?envoye=adresse, ne le sont jamais). */
-const PARAMS = ['vue', 'sujet', 'type', 'ordre', 'loin', 'carte', 'format', 'gratuit', 'ecartes', 'enregistres', 'e', 'src', 'lot', 'q', 'mois', 'bienvenue', 'ok', 'complet'];
+// K16 C (28/12/2026) : r et rm, rang de l'événement dans le mail de la semaine et rubrique du mail (gabarit-semaine.ts).
+const PARAMS = ['vue', 'sujet', 'type', 'ordre', 'loin', 'carte', 'format', 'gratuit', 'ecartes', 'enregistres', 'e', 'src', 'lot', 'q', 'mois', 'bienvenue', 'ok', 'complet', 'r', 'rm'];
 export function paramsSurs(u: URL): Record<string, string> | null {
   const r: Record<string, string> = {};
   for (const k of PARAMS) if (u.searchParams.has(k)) r[k] = (u.searchParams.get(k) ?? '').slice(0, 80);
