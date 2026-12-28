@@ -42,7 +42,8 @@ if (process.argv.includes('--factice')) {
   r = await rapportFactice();
 } else r = await calculerRapport(q, { espace: espaceCourant(), depuis, jusqua: maintenant, inventaire });
 
-const purge = essai || sansEnvoi ? 0 : (await c.query(`delete from app.usage where le < now() - interval '13 months'`)).rowCount ?? 0;
+// 28/12/2026 (étanchéité stricte) : la purge des 13 mois ne touche que l'espace du rapport.
+const purge = essai || sansEnvoi ? 0 : (await c.query(`delete from app.usage where espace = $1 and le < now() - interval '13 months'`, [espaceCourant()])).rowCount ?? 0;
 const reels = r.inscrits.filter(i => i.genre === 'reel');
 const objet = `[Aux aguets] Usage du ${new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' }).format(maintenant)} : `
   + `${r.totaux.nouveaux_reels} ${r.totaux.nouveaux_reels > 1 ? 'nouveaux inscrits' : 'nouvel inscrit'}, ${r.totaux.actifs_reels} actif${r.totaux.actifs_reels > 1 ? 's' : ''}`

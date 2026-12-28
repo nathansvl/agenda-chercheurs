@@ -12,7 +12,7 @@ const ok = (cond, msg) => { console.log((cond ? 'ok    ' : 'ÉCHEC ') + msg); if
 async function enTantQue(client, userId, fn) {
   await client.query('begin');
   try {
-    await client.query("select set_config('app.user_id', $1, true)", [userId ?? '']);
+    await client.query("select set_config('app.user_id', $1, true), set_config('app.espace', 'chercheurs', true)", [userId ?? '']);
     return await fn();
   } finally { await client.query('rollback'); }
 }
@@ -31,13 +31,13 @@ ok(attrs.rows.length === 3 && attrs.rows.every(r => !r.rolbypassrls && !r.rolsup
 await app.query('begin');
 try {
   // A écrit ses données
-  await app.query("select set_config('app.user_id', $1, true)", [A]);
+  await app.query("select set_config('app.user_id', $1, true), set_config('app.espace', 'chercheurs', true)", [A]);
   await app.query("insert into profils (user_id, discipline) values ($1, 'droit public')", [A]);
   await app.query("insert into mots_cles (user_id, mot, liste) values ($1, 'secret de A', 'privilegier')", [A]);
   await app.query("insert into personnes (user_id, nom, sens) values ($1, 'Personne suivie par A', 'suivre')", [A]);
 
   // B ne voit rien de A
-  await app.query("select set_config('app.user_id', $1, true)", [B]);
+  await app.query("select set_config('app.user_id', $1, true), set_config('app.espace', 'chercheurs', true)", [B]);
   const vus = await app.query("select (select count(*) from profils) p, (select count(*) from mots_cles) m, (select count(*) from personnes) n");
   ok(Object.values(vus.rows[0]).every(v => Number(v) === 0), 'B ne lit aucune ligne de A (profil, mots-clés, personnes)');
 
@@ -53,12 +53,12 @@ try {
   ok(sup.rowCount === 0, 'B ne peut pas supprimer une ligne de A');
 
   // Sans identité : rien
-  await app.query("select set_config('app.user_id', '', true)");
+  await app.query("select set_config('app.user_id', '', true), set_config('app.espace', 'chercheurs', true)");
   const anonyme = await app.query('select count(*)::int n from mots_cles');
   ok(anonyme.rows[0].n === 0, 'sans identité, aucune ligne visible');
 
   // A retrouve bien les siennes
-  await app.query("select set_config('app.user_id', $1, true)", [A]);
+  await app.query("select set_config('app.user_id', $1, true), set_config('app.espace', 'chercheurs', true)", [A]);
   const siens = await app.query('select count(*)::int n from mots_cles');
   ok(siens.rows[0].n === 1, 'A lit sa propre ligne');
 } finally { await app.query('rollback'); }

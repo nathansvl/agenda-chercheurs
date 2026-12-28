@@ -34,9 +34,10 @@ export const etat = (pretAvant: boolean, ms: number, erreur?: string): Etat => (
  *  avecEssais : compte aussi les comptes d'essai (@exemple.org), pour vérifier le réveil en production. */
 export async function trierDavance(avecEssais = false): Promise<{ n: number; ms: number }> {
   const t0 = performance.now();
-  const [{ pool, commeUtilisateur }, tri, { lireProfil }] = await Promise.all([import('./db'), import('./tri'), import('./profil')]);
+  const [{ pool, commeUtilisateur }, tri, { lireProfil }, { espaceCourant }] = await Promise.all([import('./db'), import('./tri'), import('./profil'), import('./espace')]);
+  // 28/12/2026 (audit F5) : role_suivi voit tous les espaces ; la liste ne prend que les envois de l'espace de la requête.
   const ids = (await pool('role_suivi').query(`select distinct e.user_id from app.envois e join auth."user" u on u.id = e.user_id
-    where e.envoye_le > now() - interval '3 hours' and ($1 or u.email not ilike '%@exemple.org') limit 40`, [avecEssais])).rows.map(r => r.user_id as string);
+    where e.espace = $2 and e.envoye_le > now() - interval '3 hours' and ($1 or u.email not ilike '%@exemple.org') limit 40`, [avecEssais, espaceCourant()])).rows.map(r => r.user_id as string);
   let n = 0;
   for (const id of ids) {
     try {

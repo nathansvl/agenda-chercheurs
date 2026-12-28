@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { construireSujet, sujetDansTitreOuEtiquettes, normaliser, motTropGeneral, classer, chargerDonnees, similarite, cleSujet, cleJugement, contexteDisciplines, MODELE_SENS, type Evenement, type Donnees, type Sujet } from '../src/lib/tri';
 import { instantane } from '../src/lib/instantane';
 import { profilVide, TYPES } from '../src/lib/profil';
+import { poserEspace } from './espace-tache.mjs';
 
 export const MODELE_JUGE = 'claude-haiku-5-5';
 /** Candidats par le sens et par sujet (un domaine : 1,6 fois plus). 50 jusqu'au 07/12/2026. */
@@ -176,7 +177,7 @@ if (estPrincipal) {
   const url = process.env.JUGER_URL
     || `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`;
   const c = new pg.Client({ connectionString: url });
-  await c.connect();
+  await c.connect(); await poserEspace(c);
   await c.query('set search_path to app, public');
   if (!(await c.query("select pg_try_advisory_lock(hashtext('aux-aguets:juger')) ok")).rows[0].ok) { console.log('Jugement déjà en cours ailleurs : rien à faire.'); await c.end(); process.exit(0); }
   const octetsLus = () => ((c as any).connection?.stream?.bytesRead ?? 0) as number;

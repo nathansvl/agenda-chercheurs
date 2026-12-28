@@ -10,6 +10,7 @@
 import pg from 'pg';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { lireFaits, retirerGabarit, pagesGeneriques } from '../src/lib/faits-pratiques';
+import { poserEspace } from './espace-tache.mjs';
 
 export const SOURCES_SANS_TEXTE = ['labos-rnsr', 'agendas-france', 'hsozkult', 'univ-droit', 'academie-medecine'];
 // F3 (passe C3, 24/12/2026) : trois familles de fiches n'étaient jamais relues. univ-droit et l'Académie de médecine ne
@@ -27,7 +28,7 @@ const c = new pg.Client({ connectionString: process.env.ROLE_COLLECTE_MDP
   ? `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`
   : process.env.DATABASE_URL });
 await c.connect();
-await c.query("select set_config('app.espace', 'chercheurs', false)");
+await poserEspace(c, 'chercheurs');
 const A_VENIR = `(coalesce(date_fin, date_debut) >= current_date or date_limite >= current_date)`;
 
 if (action === 'liste') {

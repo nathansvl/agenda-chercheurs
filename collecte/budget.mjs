@@ -18,12 +18,13 @@
 //  - un PLAFOND PAR PASSAGE pour la relecture hebdomadaire (BUDGET_HEBDO_PASSAGE_USD, 10 $) : la famille « hebdo » ne peut
 //    pas dépenser plus que ce plafond sur cinq jours glissants (un passage par semaine, qui dure moins d'un jour), ponts exclus.
 // 08/12/2026 (049, espaces) : chaque espace a son budget. Les dépenses portent une colonne `espace` ; ici, celles de
-// l'espace de la tâche (variable ESPACE, « chercheurs » sans elle). Chez les chercheurs, tout ce qui précède est inchangé
+// l'espace de la tâche (variable ESPACE, obligatoire depuis le 28/12/2026). Chez les chercheurs, tout ce qui précède est inchangé
 // et ne compte que leurs dépenses. Dans un autre espace (« var ») : un seul plafond, celui de app.espaces (10 $ par mois
 // pour le Var), toutes familles confondues, et des postes notés « tous-<espace>-<poste> » (049 refuse tout mélange).
 import pg from 'pg';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { espaceTache, poserEspace } from './espace-tache.mjs';
 
 export const PLAFOND_TOTAL = Number(process.env.BUDGET_IA_USD ?? 100);
 export const PLAFOND_THEMES = Number(process.env.BUDGET_THEMES_USD ?? 30);
@@ -34,8 +35,8 @@ const SITE = `(poste like 'site%' or poste like '%-ponts')`;
 // Dépenses autorisées une fois par Nathan au-delà du plafond (10/12/2026 : première passe complète du jugement du Var) :
 // notées et visibles au bilan, mais hors du total qui sert aux plafonds.
 const HORS = `poste like '%-hors-plafond'`;
-export const ESPACE = (process.env.ESPACE || 'chercheurs').trim();
-if (!/^[a-z][a-z0-9-]{1,30}$/.test(ESPACE)) throw new Error(`ESPACE invalide : ${ESPACE}`);
+// 28/12/2026 (étanchéité stricte) : ESPACE obligatoire et connu (collecte/espace-tache.mjs), plus de repli sur « chercheurs ».
+export const ESPACE = espaceTache();
 const CHERCHEURS = ESPACE === 'chercheurs';
 /** Poste tel qu'il est noté dans l'espace de la tâche. */
 export const posteEspace = (poste) => (CHERCHEURS ? poste : `tous-${ESPACE}-${poste}`);
@@ -45,7 +46,13 @@ export const posteEspace = (poste) => (CHERCHEURS ? poste : `tous-${ESPACE}-${po
 // donnent que des jetons. Lecture du cache au dixième du prix d'entrée, écriture du cache à 1,25 fois.
 const PRIX = { 'claude-sonnet-5-5': { entree: 2, sortie: 10 }, 'claude-opus-5-5': { entree: 4, sortie: 20 }, 'claude-haiku-5-5': { entree: 0.1, sortie: 0.5 } };
 
-export const connexion = () => new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
+// 28/12/2026 : la connexion pose d'elle-même l'espace de la tâche (app.espace) dès qu'elle est ouverte.
+export const connexion = () => {
+  const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
+  const ouvrir = c.connect.bind(c);
+  c.connect = async () => { await ouvrir(); await poserEspace(c); };
+  return c;
+};
 
 /** Coût en dollars d'une réponse de l'API, d'après son champ usage. */
 export function coutUsage(usage, modele) {

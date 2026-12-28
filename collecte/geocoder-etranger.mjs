@@ -8,6 +8,7 @@
 //   Réparation des événements déjà en base : node --env-file=.env.local collecte/geocoder-etranger.mjs [--essai]
 import pg from 'pg';
 import { pathToFileURL } from 'node:url';
+import { poserEspace } from './espace-tache.mjs';
 
 // Nom français -> nom local (Nominatim ne connaît pas toujours l'exonyme).
 const EXONYMES = {
@@ -69,7 +70,7 @@ export async function coordsEtranger(ville, pays) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const essai = process.argv.includes('--essai');
   const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
-  await c.connect();
+  await c.connect(); await poserEspace(c);
   const lignes = (await c.query(`select pays, ville, count(*)::int n from app.evenements where not masque and lat is null and not en_ligne
     and coalesce(ville, '') <> '' and coalesce(pays, 'FR') <> 'FR' and coalesce(date_fin, date_debut) >= current_date group by 1, 2 order by 3 desc`)).rows;
   let villes = 0, evts = 0;

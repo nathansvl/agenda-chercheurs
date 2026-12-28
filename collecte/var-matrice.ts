@@ -13,6 +13,7 @@
 //         --a-blanc : liste les lieux à demander sans rien appeler.
 import fs from 'node:fs';
 import { decoder } from '../src/lib/instantane';
+import { poserEspace } from './espace-tache.mjs';
 
 const FICHIER = new URL('../src/data/var-trajets.json', import.meta.url);
 const COMMUNES = (JSON.parse(fs.readFileSync(new URL('../src/data/communes-var.json', import.meta.url), 'utf8')) as { communes: { code: string; lat: number; lon: number }[] }).communes;
@@ -39,7 +40,7 @@ async function points(): Promise<string[]> {
   const pg = (await import('pg')).default;
   const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
   await c.connect();
-  await c.query("select set_config('app.espace', 'var', false)");
+  await poserEspace(c, 'var');
   const r = await c.query(`select distinct round(lat::numeric, 3) as lat, round(lon::numeric, 3) as lon from app.evenements
     where espace = 'var' and lat is not null and coalesce(date_fin, date_debut) >= current_date - 1`);
   await c.end();

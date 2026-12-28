@@ -8,13 +8,14 @@ import pg from 'pg';
 import { envoyer } from '../src/lib/mail';
 import { type Langue } from '../src/i18n';
 import { rendreMailReponse } from './gabarit-reponse';
+import { poserEspace } from '../collecte/espace-tache.mjs';
 
 const sansEnvoi = process.argv.includes('--sans-envoi');
 const SITE = (process.env.SITE_URL ?? process.env.BETTER_AUTH_URL ?? 'https://auxaguets.org').replace(/\/$/, '');
 const LANGUES = ['fr', 'en', 'de', 'es', 'it'];
 
 const c = new pg.Client({ connectionString: `postgresql://role_envoi:${encodeURIComponent(process.env.ROLE_ENVOI_MDP!)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
-await c.connect();
+await c.connect(); await poserEspace(c);
 
 // Tolérant à l'absence de la migration 035 : rien à faire, sortie normale.
 const col = await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'retours' and column_name = 'prevenu_le'`);

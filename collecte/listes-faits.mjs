@@ -10,6 +10,7 @@ import { lireCourriel } from './listes/mime.mjs';
 import { nettoyer, decouper, norm, villeDuBloc } from './listes/extraire.mjs';
 import { coordsFrance } from './geocoder-fr.mjs';
 import { lireFaits } from '../src/lib/faits-pratiques.ts';
+import { poserEspace } from './espace-tache.mjs';
 
 const essai = process.argv.includes('--essai');
 // F4 (passe C3, 24/12/2026) : --lieux relit aussi la ville des fiches sans lieu écrit (ville tirée du bloc par villeDuBloc).
@@ -21,7 +22,7 @@ const c = new pg.Client({ connectionString: process.env.ROLE_COLLECTE_MDP
   ? `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`
   : process.env.DATABASE_URL });
 await c.connect();
-await c.query("select set_config('app.espace', 'chercheurs', false)");
+await poserEspace(c, 'chercheurs');
 const fiches = (await c.query(`select id, titre, type, source, resume, acces, jauge, lien, to_char(date_debut,'YYYY-MM-DD') date_debut,
     to_char(date_fin,'YYYY-MM-DD') date_fin, to_char(date_limite,'YYYY-MM-DD') date_limite, array(select to_char(s,'YYYY-MM-DD') from unnest(seances) s order by s) seances,
     heure_debut, prix, gratuit, lieu, ville, en_ligne, visio

@@ -1,7 +1,7 @@
 ---
 import { lienHttp } from '../lib/agenda-ics';  // U1 (30/11/2026)
 import Page from '../layouts/Page.astro';
-import { pool } from '../lib/db';
+import { commeUtilisateur } from '../lib/db';
 import { jourMois, locale } from '../i18n';
 import { CODE_MINUTES } from '../lib/code-connexion';
 import { langueDuTitre, aujourdhui, jourPlus } from '../lib/tri';
@@ -37,7 +37,8 @@ const inst = instantane();
 Astro.response.headers.set('X-Agenda-Source', inst ? `instantane ${inst.genere_le}` : 'neon');
 if (!envoye) {
   try {
-    const db = pool('role_app');
+    // 28/12/2026 (étanchéité stricte) : la lecture de secours dans Neon passe par une transaction, qui pose l'espace de la
+    // requête ; hors transaction, la base refuse désormais toute lecture d'événements (069_espace_obligatoire.sql).
     const j = aujourdhui(), j10 = jourPlus(j, 10), forts = ['seminaire', 'colloque', 'conference'];
     // Instantané embarqué (01/12/2026, alerte Neon) : mêmes règles que la requête ci-dessous, sans lire la base.
     const r0 = inst ? inst.evenements.filter(e => e.source !== 'ancien-agenda' && [...forts, 'rencontre', 'exposition', 'projection'].includes(e.type)
@@ -45,11 +46,11 @@ if (!envoye) {
       .sort((a, b) => Number(b.date_debut <= j10) - Number(a.date_debut <= j10) || Number(b.pays === 'FR' && b.langue === 'fr') - Number(a.pays === 'FR' && a.langue === 'fr')
         || Number(forts.includes(b.type)) - Number(forts.includes(a.type)) || a.date_debut.localeCompare(b.date_debut) || (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''))
       .slice(0, 400).map(e => ({ ...e, disc: [...(e.disciplines ?? []), ...(e.etiquettes ?? []), ...(e.themes ?? [])].join(' ') })) as unknown as (Ex & { langue: string; disc: string })[]
-      : (await db.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, lieu, ville, intervenants, lien, gratuit, langue,
+      : (await commeUtilisateur(null, db => db.query(`select id, titre, type, to_char(date_debut,'YYYY-MM-DD') date_debut, heure_debut, heure_fin, lieu, ville, intervenants, lien, gratuit, langue,
         array_to_string(disciplines || etiquettes || themes, ' ') disc
       from evenements where not masque and source <> 'ancien-agenda' and type in ('seminaire','colloque','conference','rencontre','exposition','projection')
         and date_debut >= current_date and coalesce(ville,'') <> '' and coalesce(heure_debut,'') <> '' and not en_ligne and length(titre) < 110 and titre <> upper(titre)
-      order by date_debut <= current_date + 10 desc, (pays = 'FR' and langue = 'fr') desc, type in ('seminaire','colloque','conference') desc, date_debut, heure_debut limit 400`)).rows as (Ex & { langue: string; disc: string })[];
+      order by date_debut <= current_date + 10 desc, (pays = 'FR' and langue = 'fr') desc, type in ('seminaire','colloque','conference') desc, date_debut, heure_debut limit 400`))).rows as (Ex & { langue: string; disc: string })[];
     // Test à l'aveugle du 01/12/2026 (T3) : dans l'interface anglaise, les deux exemples étaient des titres français.
     // Hors du français, les événements dont le titre est dans la langue de l'interface passent devant (ordre gardé sinon).
     // Passe 3 (P3-17) : détection complétée (hongrois, mots savants anglais), src/lib/nettoyage.ts.

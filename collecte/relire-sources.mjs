@@ -23,9 +23,10 @@ import pg from 'pg';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { liensPagination, sansCommun, estFlux, texteFlux, pageArchivee, MAX_PAGES, MAX_SIGNES, MARQUE } from './pagination.mjs';
+import { poserEspace } from './espace-tache.mjs';
 
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
-await c.connect();
+await c.connect(); await poserEspace(c);
 const NL = String.fromCharCode(10);
 const LIMITE = 15000;   // signes envoyés à l'IA par page et par passage (C4)
 // 08/12/2026 : agent de robot honnête, sans « Mozilla ». Anubis (Utrecht, Humboldt, Inria, carnets Hypothèses...) met au défi

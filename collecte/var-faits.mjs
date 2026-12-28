@@ -7,11 +7,12 @@
 // Retour arrière : sauvegarde-fiches/restaurer-v3-faits.mjs <sauvegarde.json>. Espace var seulement, jamais les chercheurs.
 import pg from 'pg';
 import fs from 'node:fs';
+import { poserEspace } from './espace-tache.mjs';
 
 const [action, f1, f2] = process.argv.slice(2);
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
-await c.query("select set_config('app.espace', 'var', false)");
+await poserEspace(c, 'var');
 const SOURCES = ['culture-c37', 'culture-c29', 'datatourisme'];
 const CLES = new Set(['horaires', 'jours_semaine', 'prix', 'gratuit']);
 

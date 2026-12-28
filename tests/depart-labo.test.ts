@@ -3,6 +3,7 @@
 // Trois cas : sans départ avec labo (Malakoff), sans départ sans labo (comportement d'avant, aucune limite), départ choisi
 // (inchangé, même avec un labo ailleurs). Puis le tri réel sur l'instantané s'il est là (sans base : client factice).
 // Usage : npx tsx tests/depart-labo.test.ts   (code 1 au moindre écart ; la Base adresse est interrogée une fois)
+import './fixtures/espace-chercheurs.mjs';  // espace nommé (28/12/2026)
 import { avecDepartLabo, departChoisi, profilVide, type Profil } from '../src/lib/profil';
 import { labosDe, localiserLabo, laboDeDepart, type Labo } from '../src/lib/labo';
 import { instantane } from '../src/lib/instantane';

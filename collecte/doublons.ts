@@ -8,6 +8,7 @@
 import pg from 'pg';
 import fs from 'node:fs';
 import { trouverDoublons, type Candidat } from '../src/lib/doublons';
+import { poserEspace } from './espace-tache.mjs';
 
 const essai = process.argv.includes('--essai');
 const iSauve = process.argv.indexOf('--sauvegarde');
@@ -15,7 +16,7 @@ const c = new pg.Client({ connectionString: process.env.ROLE_COLLECTE_MDP
   ? `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`
   : process.env.DATABASE_URL });
 await c.connect();
-await c.query("select set_config('app.espace', 'chercheurs', false)");
+await poserEspace(c, 'chercheurs');
 if (!(await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'doublon_de'`)).rowCount) {
   console.log('Colonne doublon_de absente (migration 066 pas encore appliquée) : rien à faire.');
   await c.end(); process.exit(0);

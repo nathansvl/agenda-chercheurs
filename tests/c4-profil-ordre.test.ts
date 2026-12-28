@@ -5,6 +5,7 @@
 // la comparaison se fait champ par champ, sous le verrou de la ligne du profil.
 //   npx tsx --env-file=.env.local tests/c4-profil-ordre.test.ts      (crée puis supprime le compte c4dqa-ordre-test)
 //   npx tsx tests/c4-profil-ordre.test.ts --sans-base                (seulement les fonctions pures)
+import './fixtures/espace-chercheurs.mjs';  // espace nommé (28/12/2026)
 import { heuresChamps, retirerPerimes, groupeChamp } from '../src/lib/profil';
 
 const ok = (c: unknown, m: string, d?: unknown) => { console.log(`${c ? 'OK ' : 'ÉCHEC'} ${m}${!c && d !== undefined ? ' : ' + JSON.stringify(d) : ''}`); if (!c) process.exitCode = 1; };
@@ -33,7 +34,7 @@ const a = new pg.Client({ connectionString: url('role_auth') }), p = new pg.Clie
 await a.connect(); await p.connect();
 async function supprimer() {
   if (!ID.startsWith('c4dqa-')) throw new Error('identifiant inattendu');
-  await p.query('begin'); await p.query("select set_config('app.user_id',$1,true)", [ID]);
+  await p.query('begin'); await p.query("select set_config('app.user_id',$1,true), set_config('app.espace', 'chercheurs', true)", [ID]);
   for (const t of ['usage', 'mots_cles', 'personnes', 'classements', 'classements_demandes', 'profils']) await p.query(`delete from ${t} where user_id = $1`, [ID]);
   await p.query('commit');
   await a.query('delete from "user" where id = $1', [ID]);
@@ -41,7 +42,7 @@ async function supprimer() {
 try {
   await supprimer();
   await a.query(`insert into "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") values ($1, '', $2, true, now(), now())`, [ID, EMAIL]);
-  await p.query('begin'); await p.query("select set_config('app.user_id',$1,true)", [ID]);
+  await p.query('begin'); await p.query("select set_config('app.user_id',$1,true), set_config('app.espace', 'chercheurs', true)", [ID]);
   await p.query(`insert into profils (user_id, langue, discipline, depart_libelle, depart_lat, depart_lon, transport, temps_max_min, temps_exception_min, curiosite, onboarding_fini)
     values ($1, 'fr', 'Informatique', 'Paris', 48.86, 2.35, 'train', 120, 120, 1, true)`, [ID]);
   await p.query('commit');

@@ -7,13 +7,14 @@
 //   --essai : n'écrit rien, affiche ce qui serait écrit.
 import pg from 'pg';
 import { lireFaits } from '../src/lib/faits-pratiques';
+import { poserEspace } from './espace-tache.mjs';
 
 const tout = process.argv.includes('--tout'), essai = process.argv.includes('--essai');
 const c = new pg.Client({ connectionString: process.env.ROLE_COLLECTE_MDP
   ? `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`
   : process.env.DATABASE_URL });
 await c.connect();
-await c.query("select set_config('app.espace', 'chercheurs', false)");
+await poserEspace(c, 'chercheurs');
 if (!(await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'faits'`)).rowCount) {
   console.log('Colonne faits absente (migration 066 pas encore appliquée) : rien à faire.');
   await c.end(); process.exit(0);

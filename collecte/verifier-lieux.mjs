@@ -10,6 +10,7 @@
 import pg from 'pg';
 import fs from 'node:fs';
 import { coordsFrance, codePostal, pointAdresse, lieuConnu, distanceKm, ECART_MAX_KM, webinaireSansLieu, nomCompatible, PAS_UNE_VILLE } from './geocoder-fr.mjs';
+import { poserEspace } from './espace-tache.mjs';
 // F4 (passe C3, 24/12/2026) : --adresses ajoute le point de l'adresse écrite dans le lieu (numéro, voie, code postal) à la
 // place du centre de la commune (tous les lieux de Paris au même point) ; et le code postal ignore les numéros de salle
 // (« Amphithéâtre 19000 73000 JACOB BELLECOMBETTE » rangé à Tulle).
@@ -36,7 +37,7 @@ const plusProche = (l, p) => Math.min(...l.map(x => distanceKm(x, p)));
 const METROPOLE = p => p.lat > 41.2 && p.lat < 51.2 && p.lon > -5.3 && p.lon < 9.7;
 
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
-await c.connect();
+await c.connect(); await poserEspace(c);
 const evts = (await c.query(`select id, titre, lieu, ville, pays, lat, lon, en_ligne from app.evenements
   where espace = 'chercheurs' and not masque and (coalesce(date_fin, date_debut) >= current_date or date_limite >= current_date)
     and (en_ligne or lat is not null or coalesce(ville, '') <> '')`)).rows;

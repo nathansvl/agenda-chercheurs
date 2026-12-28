@@ -8,6 +8,9 @@ on:
 # 01/12/2026 : aussi lancé par Vercel Cron (api/cron/[tache].ts) ; un passage à la fois, le second recalcule la même table.
 concurrency: { group: trains, cancel-in-progress: false }
 permissions: { contents: read }
+# 28/12/2026 (étanchéité stricte) : l'espace de la tâche est nommé, jamais deviné ; sans lui, la tâche échoue (collecte/espace-tache.mjs).
+env:
+  ESPACE: chercheurs
 jobs:
   trains:
     runs-on: ubuntu-24.04

@@ -167,13 +167,12 @@ if (estPrincipal) {
   const POSTE = PREMIERE ? 'jugements-premiere-passe-hors-plafond' : 'jugements';
   const N = Number(opt('--n', '0'));
   const FILTRE = opt('--interets')?.split(';').map(x => x.trim()).filter(Boolean);
-  process.env.ESPACE ||= 'var';
+  // 28/12/2026 : plus de repli sur « var » ; ESPACE obligatoire (budget.mjs, collecte/espace-tache.mjs).
 
   const { connexion } = await import('./budget.mjs');
   const relier = async () => {
     const c = connexion(); c.on('error', () => { /* coupure signalée à la requête suivante */ });
     await c.connect();
-    await c.query(`select set_config('app.espace', $1, false)`, [process.env.ESPACE]);
     return c;
   };
   const tableExiste = async (c: import('pg').Client) => !!(await c.query(`select to_regclass('app.jugements_var') t`)).rows[0].t;

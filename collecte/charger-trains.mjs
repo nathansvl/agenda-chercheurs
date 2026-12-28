@@ -1,5 +1,6 @@
 // Charge la table des temps de train dans la base (remplace la précédente). Paires de plus de 8 h ignorées.
 import pg from 'pg'; import fs from 'node:fs';
+import { poserEspace } from './espace-tache.mjs';
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 // 30/11/2026 (C7) : une table trop petite (flux SNCF qui ne couvre pas le jour choisi, fichier tronqué) est refusée AVANT
 // toute suppression : au moins 1 000 gares et 500 000 trajets (1 512 gares et 1,5 million de trajets le 27/11/2026), et au
@@ -18,7 +19,7 @@ const paires = Object.entries(d.minutes ?? {}).flatMap(([de, m]) => Object.entri
 }).filter(([, , x, l]) => x <= 480 || l != null));
 const avecSansTgv = paires.filter(x => x[3] != null).length;
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
-await c.connect();
+await c.connect(); await poserEspace(c);  // tables communes, mais la tâche nomme son espace (28/12/2026)
 const avant = (await c.query('select (select count(*) from gares)::int gares, (select count(*) from temps_train)::int trajets')).rows[0];
 if (gares.length < Math.max(MIN_GARES, avant.gares * PART_MIN) || paires.length < Math.max(MIN_TRAJETS, avant.trajets * PART_MIN)) {
   console.error(`Table refusée : ${gares.length} gares et ${paires.length} trajets (service du ${d.jour}), contre ${avant.gares} gares et ${avant.trajets} trajets en base ; minimum ${MIN_GARES} gares, ${MIN_TRAJETS} trajets et ${PART_MIN * 100} % de l'existant. Rien n'est effacé.`);

@@ -7,12 +7,13 @@
 import pg from 'pg';
 import crypto from 'node:crypto';
 import { empreintes, texteEvenement, versOctets, MODELE } from './modele.mjs';
+import { poserEspace } from '../espace-tache.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? Number(process.argv[i + 1]) : d; };
 const MAX = arg('--max', 20000), FIN = Date.now() + arg('--minutes', 60) * 60_000;
 const url = process.env.EMPREINTES_URL || `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`;
 const c = new pg.Client({ connectionString: url });
-await c.connect();
+await c.connect(); await poserEspace(c);
 await c.query('set search_path to app, public');
 const hash = t => crypto.createHash('sha1').update(MODELE + '|' + t).digest('hex').slice(0, 16);
 /** Même clé que le site (src/lib/tri.ts, cleSujet). */
@@ -69,8 +70,13 @@ if (!process.argv.includes('--sujets')) {
     if (faits % 1024 === 0) console.log(`  ${faits}/${aFaire.length} (${Math.round((Date.now() - t0) / faits)} ms par événement)`);
   }
   // Les empreintes d'événements passés depuis plus de 30 jours ou retirés de la base ne servent plus.
-  const vieux = await c.query(`delete from empreintes m where m.genre = 'evenement' and not exists (select 1 from evenements e where e.id = m.cle
-      and coalesce(e.date_fin, e.date_debut, e.date_limite) >= current_date - 30)`);
-  console.log(`événements : ${faits} calculés sur ${aFaire.length} à faire (${ev.length} à venir), ${vieux.rowCount} anciens retirés`);
+  // 28/12/2026 (audit F3) : la table des empreintes n'a pas de colonne espace, et la lecture d'evenements ne voit que l'espace
+  // de la tâche (règles par ligne). L'ancien « delete … where not exists (select … from evenements) » aurait donc effacé,
+  // pour ESPACE=var, les 19 439 empreintes des chercheurs (mesuré à blanc le 28/12). La purge passe par la base
+  // (069_espace_obligatoire.sql, app.purger_empreintes_evenements), qui ne retire que les empreintes de l'espace de la tâche.
+  const purge = (await c.query(`select to_regprocedure('app.purger_empreintes_evenements()') f`)).rows[0].f
+    ? Number((await c.query('select app.purger_empreintes_evenements() n')).rows[0].n) : null;
+  console.log(`événements : ${faits} calculés sur ${aFaire.length} à faire (${ev.length} à venir), `
+    + (purge === null ? 'purge sautée (migration 069 absente)' : `${purge} anciens retirés`));
 }
 await c.end();

@@ -22,7 +22,9 @@ on:
       auto: { description: 'Lancé par Vercel Cron (sauté si un passage a réussi depuis 5 jours)', type: boolean, default: false }
 concurrency: { group: ia-hebdo, cancel-in-progress: false }
 permissions: { contents: read }
+# 28/12/2026 (étanchéité stricte) : l'espace de la tâche est nommé, jamais deviné ; sans lui, la tâche échoue (collecte/espace-tache.mjs).
 env:
+  ESPACE: chercheurs
   BUDGET_IA_USD: '100'
   BUDGET_THEMES_USD: '30'
   # 01/12/2026 : 8 $ réservés chaque mois à la traduction des sujets du site et aux ponts (famille « ponts ») ;

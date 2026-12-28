@@ -1,6 +1,7 @@
 // Coûts et dons de la page Qui est derrière (14/12/2026) : mois affichés, repli sans chiffre, jamais de 0 inventé, bornes
 // du mois à l'heure de Paris, abonnements fixes. Sans réseau ni base.
 // Usage : npx tsx tests/couts-dons.test.ts   (code de sortie 1 au moindre écart)
+import './fixtures/espace-chercheurs.mjs';  // espace nommé (28/12/2026)
 import { moisAAfficher, paragrapheCoutsDons, type CoutsDons } from '../src/lib/couts-dons';
 import { debutMoisParis, moisAConsiderer, fixesUsd, versEuros } from '../collecte/couts-dons.mjs';
 import { traduire } from '../src/i18n';

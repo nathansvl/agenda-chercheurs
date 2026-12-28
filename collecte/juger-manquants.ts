@@ -3,11 +3,12 @@
 // les textes des sujets (app.sujets_a_juger) et la liste des clés déjà jugées (distinct), rien de personnel.
 import pg from 'pg';
 import { cleJugement, contexteDisciplines, cleSujet } from '../src/lib/tri';
+import { poserEspace } from './espace-tache.mjs';
 
 const url = process.env.JUGER_URL
   || `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP ?? '')}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full`;
 const c = new pg.Client({ connectionString: url });
-await c.connect();
+await c.connect(); await poserEspace(c);
 const jugees = new Set((await c.query('select distinct sujet from app.jugements')).rows.map(r => r.sujet as string));
 const sujets = (await c.query('select texte, domaine, disciplines from app.sujets_a_juger()')).rows as { texte: string; domaine: boolean; disciplines: string | null }[];
 await c.end();

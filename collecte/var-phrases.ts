@@ -187,7 +187,7 @@ if (estPrincipal) {
     const { connexion } = await import('./budget.mjs');
     c = connexion();
     await c.connect();
-    await c.query(`select set_config('app.espace', $1, false)`, [process.env.ESPACE || 'var']);
+    await c.query(`select set_config('app.espace', $1, false)`, [process.env.ESPACE]);
     aPhrase = (await c.query(`select count(*)::int n from information_schema.columns where table_schema = 'app' and table_name = 'evenements' and column_name = 'phrase_origine'`)).rows[0].n > 0;
   }
   const candidats = liste.filter(e => !e.phrase && e.texte_page);
@@ -213,7 +213,7 @@ if (estPrincipal) {
     const { connexion } = await import('./budget.mjs');
     const n = connexion(); n.on('error', () => { /* coupure signalée à la requête suivante */ });
     await n.connect();
-    await n.query(`select set_config('app.espace', $1, false)`, [process.env.ESPACE || 'var']);
+    await n.query(`select set_config('app.espace', $1, false)`, [process.env.ESPACE]);
     return n;
   };
   if (c && MOTEUR === 'max') { await c.end(); c = null; }

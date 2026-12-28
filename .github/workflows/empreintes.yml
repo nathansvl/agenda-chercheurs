@@ -9,6 +9,9 @@ on:
   workflow_dispatch:
 concurrency: { group: empreintes, cancel-in-progress: false }
 permissions: { contents: read }
+# 28/12/2026 (étanchéité stricte) : l'espace de la tâche est nommé, jamais deviné ; sans lui, la tâche échoue (collecte/espace-tache.mjs).
+env:
+  ESPACE: chercheurs
 jobs:
   sujets:
     runs-on: ubuntu-24.04

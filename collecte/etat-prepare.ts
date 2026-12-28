@@ -17,6 +17,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import v8 from 'node:v8';
 
+// 28/12/2026 (étanchéité stricte) : ce script ne prépare que l'agenda des chercheurs ; il le dit, au lieu de compter sur un
+// défaut (espaceCourant lève une erreur sans espace).
+process.env.ESPACE = 'chercheurs';
 const t0 = performance.now();
 const DOSSIER = 'instantane';
 try {
@@ -91,7 +94,7 @@ async function lireSujets(tri: typeof import('../src/lib/tri')): Promise<import(
     const reels = `from app.profils p join auth."user" u on u.id = p.user_id where p.espace = 'chercheurs' and not app.est_compte_test(u.email)`;
     const s = pool('role_suivi');
     const [mots, disc] = await Promise.all([
-      s.query(`select distinct m.mot, m.expansions, m.proches from app.mots_cles m where m.liste = 'privilegier' and m.user_id in (select p.user_id ${reels})`),
+      s.query(`select distinct m.mot, m.expansions, m.proches from app.mots_cles m where m.espace = 'chercheurs' and m.liste = 'privilegier' and m.user_id in (select p.user_id ${reels})`),
       s.query(`select distinct p.discipline ${reels} and coalesce(p.discipline, '') <> ''`)]);
     const lignes = mots.rows as { mot: string; expansions: string[] | null; proches: string[] | null }[];
     const res: import('../src/lib/tri').Sujet[] = [];

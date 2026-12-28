@@ -5,8 +5,9 @@
 import pg from 'pg';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { poserEspace } from './espace-tache.mjs';
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
-await c.connect();
+await c.connect(); await poserEspace(c);
 const lignes = (await c.query(`select id, lien, note, genre from app.signalements where statut = 'a_verifier' and lien like 'http%' order by id limit 200`)).rows;
 const sources = lignes.map(s => ({ url: s.lien, nom: (s.note || '').slice(0, 80) || (s.genre === 'source' ? 'Agenda signalé' : 'Événement signalé'), zone: '', decouverte_par: s.genre === 'source' ? 'signalement-agenda' : 'signalement-evenement' }));
 if (sources.length) {

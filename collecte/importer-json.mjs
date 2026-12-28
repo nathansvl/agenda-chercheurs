@@ -21,6 +21,7 @@ import { decoderEntites, langueDuTexte, resumeRedige, titresProches, villesCompa
 import { mentionFormationContinue } from './formation-continue.mjs';
 import { pageFermee } from './listes/extraire.mjs';
 import { lireFaits } from '../src/lib/faits-pratiques.ts';
+import { poserEspace } from './espace-tache.mjs';
 // P8-20 et P9-05 (passes 8 et 9) : un colloque de l'ENS de Lyon à « 01:00 », exporté pour 1 h du matin : une date sans
 // heure lue comme minuit UTC devient 01:00 ou 02:00 à Paris. Une heure de début avant 6 h sans heure de fin n'est pas gardée.
 const heures = (h, fin) => { const x = String(h ?? ''), f = String(fin ?? ''); return /^0[0-5]:\d{2}$/.test(x) && !/^\d{2}:\d{2}$/.test(f) ? ['', ''] : [x, f]; };
@@ -82,10 +83,9 @@ const exclu = (e) => {
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
 // 08/12/2026 (V3, reste de V2) : ESPACE pose app.espace sur la session (RLS de la migration 049) et impose le préfixe
-// « <espace>- » aux identifiants d'un espace grand public. Sans ESPACE (toute la collecte des chercheurs), rien ne change :
-// app.espace() vaut « chercheurs » par défaut.
-const ESPACE = (process.env.ESPACE ?? '').trim();
-if (ESPACE) await c.query(`select set_config('app.espace', $1, false)`, [ESPACE]);
+// « <espace>- » aux identifiants d'un espace grand public. 28/12/2026 : ESPACE obligatoire (ESPACE=chercheurs pour la
+// collecte des chercheurs), plus de repli silencieux sur « chercheurs ».
+const ESPACE = await poserEspace(c);
 // Migration 061 (formation continue, 14/12/2026) : la colonne n'est écrite que si elle existe, pour que l'import marche avant
 // comme après la migration.
 const avecFormation = (await c.query(`select 1 from information_schema.columns where table_schema = 'app' and table_name = 'evenements'

@@ -10,11 +10,12 @@
 import pg from 'pg';
 import fs from 'node:fs';
 import { appelDuCongres } from './appel-du-congres.mjs';
+import { poserEspace } from './espace-tache.mjs';
 
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
 await c.connect();
-const ESPACE = (process.env.ESPACE ?? '').trim();
-if (ESPACE) await c.query(`select set_config('app.espace', $1, false)`, [ESPACE]);
+// 28/12/2026 : ESPACE obligatoire (collecte/espace-tache.mjs).
+const ESPACE = await poserEspace(c);
 const jour = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 // pg rend une colonne date en minuit local : on la relit en composantes locales (jamais en UTC, qui recule d'un jour à Paris).
 const deux = (n) => String(n).padStart(2, '0');

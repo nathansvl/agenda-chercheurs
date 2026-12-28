@@ -4,6 +4,7 @@
 // Rien n'est inventé : sans ville nommée, l'événement reste « lieu à préciser ». Gratuit, sans IA.
 //   node collecte/localiser.mjs [--essai]
 import pg from 'pg';
+import { poserEspace } from './espace-tache.mjs';
 const essai = process.argv.includes('--essai');
 const r = await fetch('https://geo.api.gouv.fr/communes?fields=nom,centre,population,codeDepartement&format=json', { headers: { 'User-Agent': 'aux-aguets/1.0' } });
 const communes = (await r.json()).filter(x => x.population >= 15000 && x.centre);
@@ -18,7 +19,7 @@ const noms = [...parNom.keys()].sort((a, b) => b.length - a.length);
 const echap = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const motif = new RegExp(`(?<![\\p{L}-])(${noms.map(echap).join('|')})(?![\\p{L}-])`, 'u');
 const c = new pg.Client({ connectionString: `postgresql://role_collecte:${encodeURIComponent(process.env.ROLE_COLLECTE_MDP)}@${process.env.DATABASE_PGHOST_UNPOOLED}/${process.env.DATABASE_PGDATABASE}?sslmode=verify-full` });
-await c.connect();
+await c.connect(); await poserEspace(c);
 const evts = (await c.query(`select id, titre, resume, lieu from app.evenements where not masque and lat is null and not en_ligne and coalesce(ville, '') = ''
   and type not in ('appel', 'financement') and coalesce(pays, 'FR') = 'FR' and coalesce(date_fin, date_debut) >= current_date`)).rows;
 let n = 0;
