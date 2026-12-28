@@ -128,6 +128,14 @@ if (!AUTRE_ESPACE && (await c.query(`select to_regclass('app.jugements') t`)).ro
 // de chaque sortie (chargerSorties, src/lib/instantane.ts). Relus en entier à chaque passage (environ 600 lignes courtes) :
 // collecte/var-trajets.ts réécrit trajet_min sans que le repère modifie_le suffise à le garantir. Rien chez les chercheurs.
 const sorties = await chargerSorties(c, ESPACE, evenements.map(e => e.id));
+// 28/12/2026 : données des pages publiques (/sources, chiffres de l'accueil), pour que ces pages ne réveillent plus Neon
+// (src/lib/pages-publiques.ts). Environ 0,4 Mo ; lues avant la fermeture de la connexion (le premier passage du 28/12 les lisait après : « Client was closed »). Un échec ne touche à rien d'autre (le site relit alors Neon).
+let publics: Publics | undefined;
+try {
+  const t = performance.now();
+  publics = await lirePublics(c, { collecte: true });
+  console.log(`pages publiques : ${publics.sources.length} sources, ${Object.keys(publics.agendas).length} grands agendas comptés, chiffres ${publics.chiffres ? 'lus' : 'absents'} (${Math.round(performance.now() - t)} ms)`);
+} catch (e) { console.log(`pages publiques : lecture impossible (${(e as Error).message.slice(0, 120)}), le site relira Neon`); }
 const lus = octetsLus();
 await c.end();
 const ids = new Set(evenements.map(e => e.id));
@@ -166,14 +174,6 @@ if (sorties) {
   console.log(`phrases : ${np} sorties avec une phrase de présentation`);
 }
 
-// 28/12/2026 : données des pages publiques (/sources, chiffres de l'accueil), pour que ces pages ne réveillent plus Neon
-// (src/lib/pages-publiques.ts). Quelques dizaines de Ko ; un échec ne touche à rien d'autre (le site relit alors Neon).
-let publics: Publics | undefined;
-try {
-  const t = performance.now();
-  publics = await lirePublics(c, { collecte: true });
-  console.log(`pages publiques : ${publics.sources.length} sources, ${Object.keys(publics.agendas).length} grands agendas comptés, chiffres ${publics.chiffres ? 'lus' : 'absents'} (${Math.round(performance.now() - t)} ms)`);
-} catch (e) { console.log(`pages publiques : lecture impossible (${(e as Error).message.slice(0, 120)}), le site relira Neon`); }
 
 const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : prec!.complet_le, evenements_depuis: evenementsDepuis,
   vecteurs_depuis: vecteursDepuis, jour, modele: MODELE_SENS, evenements,
