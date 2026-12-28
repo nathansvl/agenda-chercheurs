@@ -2,6 +2,7 @@
 // P1 (4 janvier 2027 puis tous les 14 jours), jamais avant le 1er janvier 2027 ; ancien lot hebdomadaire si P1 est éteint.
 // Base Neon tenue éveillée le lundi jusqu'à 20 h (collecte/neon-eveil.mjs). Sans base ni API.
 // Usage : npx tsx tests/calendrier-classement.test.ts
+import './fixtures/espace-chercheurs.mjs';  // espace nommé (28/12/2026)
 import { lotDeLaSemaine, estLundiP1, prochainLundiP1 } from '../src/lib/calendrier-classement';
 // @ts-ignore : module JavaScript de la collecte
 import { minutesAEveiller } from '../collecte/neon-eveil.mjs';
