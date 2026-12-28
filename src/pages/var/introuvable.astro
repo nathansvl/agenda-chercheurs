@@ -1,0 +1,8 @@
+---
+// Page introuvable du Var (28/12/2026, N22) : src/pages/404.astro y renvoie sur var.auxaguets.org. Page à part, pour que
+// la feuille du Var (var.css) ne se mêle jamais à la 404 des chercheurs.
+import IntrouvableVar from '../../components/var/IntrouvableVar.astro';
+if (Astro.locals.espace !== 'var') return new Response('Introuvable', { status: 404 });
+Astro.response.status = 404;
+---
+<IntrouvableVar />

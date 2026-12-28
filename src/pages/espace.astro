@@ -3,5 +3,7 @@
 import AccueilEspace from '../components/AccueilEspace.astro';
 const espace = Astro.locals.espace;
 if (espace === 'chercheurs') return Astro.redirect('/');
+// 28/12/2026 (N22) : le Var a son propre accueil ; cette page provisoire, au gabarit des chercheurs, n'y sert pas.
+if (espace === 'var') return Astro.redirect('/bienvenue');
 ---
 <AccueilEspace espace={espace} />

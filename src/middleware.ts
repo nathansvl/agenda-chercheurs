@@ -14,6 +14,7 @@ import { noter, paramsSurs } from './lib/usage';
 import { waitUntil } from '@vercel/functions';
 import { dansEspace, espaceDeHote, espaceCourant } from './lib/espace';
 import { entetesDe } from './lib/entetes';
+import { pageChercheursSeulement } from './lib/routes-espaces';
 
 // En-têtes de sécurité (S7) posés sur chaque réponse : src/lib/entetes.ts (SEC06, 14/12/2026 : les mêmes valeurs sont
 // posées par vercel.json sur les fichiers statiques et la coque prérendue, que le middleware ne voit pas).
@@ -64,6 +65,13 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   if (ctx.url.pathname.startsWith('/coque-agenda/')) {
     ctx.locals.user = null; ctx.locals.session = null;
     const r = await next();
+    for (const [k, v] of Object.entries(entetesDe(ctx.locals.espace))) r.headers.set(k, v);
+    return r;
+  }
+  // 28/12/2026 (N22, étanchéité stricte) : sur un autre espace que les chercheurs, une page des chercheurs sans version
+  // propre (comment ça marche, qui est derrière, soutenir…) renvoie vers /bienvenue, jamais vers leur contenu.
+  if (ctx.locals.espace !== 'chercheurs' && pageChercheursSeulement(ctx.url.pathname)) {
+    const r = ctx.redirect('/bienvenue', 302);
     for (const [k, v] of Object.entries(entetesDe(ctx.locals.espace))) r.headers.set(k, v);
     return r;
   }

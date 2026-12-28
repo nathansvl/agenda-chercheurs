@@ -1,6 +1,10 @@
 ---
 import Page from '../layouts/Page.astro';
 const t = Astro.locals.t ?? ((k: string) => k);
+// 28/12/2026 (N22, étanchéité stricte) : sur var.auxaguets.org, une erreur du Var au vouvoiement, jamais la page des
+// chercheurs. Document autonome et sobre : ni la feuille des chercheurs, ni celle du Var, qui ne doivent pas se mêler.
+if (Astro.locals.espace === 'var') return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Un problème est survenu | Aux aguets Var</title></head><body class="var" style="font: 18px/1.5 system-ui, sans-serif; max-inline-size: 36rem; margin: 3rem auto; padding: 0 16px"><h1>Un problème est survenu</h1><p>La page n'a pas pu s'afficher. Réessayez dans un instant.</p><p><a href="/">Voir les sorties de la semaine</a></p></body></html>`,
+  { status: 500, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 ---
 <Page titre={t('erreur.titre')}>
   <h1>{t('erreur.titre')}</h1>

@@ -1,6 +1,9 @@
 ---
 import Page from '../layouts/Page.astro';
-const { t, user } = Astro.locals;
+// 28/12/2026 (N22) : sur var.auxaguets.org, la page introuvable du Var (src/pages/var/introuvable.astro), jamais celle
+// des chercheurs. Page à part : la feuille du Var ne se mêle pas à celle-ci.
+const { t, user, espace } = Astro.locals;
+if (espace === 'var') return Astro.rewrite('/var/introuvable');
 ---
 <Page titre={t('erreur.titre')}>
   <h1>{t('erreur.introuvable')}</h1>
