@@ -47,9 +47,10 @@ const portailsDe = (parSource: Map<string, number>) => Object.entries(PORTAILS)
 
 async function lireNeon(): Promise<Chiffres> {
   // 049 (espaces) : dans une transaction, pour que la base sache l'espace (l'accueil du Var n'en affiche pas encore).
-  return commeUtilisateur(null, db => lireNeonAvec(db));
+  return commeUtilisateur(null, db => lireChiffresAvec(db));
 }
-async function lireNeonAvec(db: pg.PoolClient): Promise<Chiffres> {
+/** Lecture des chiffres dans la base (aussi par la collecte, pour l'instantané : src/lib/pages-publiques.ts). */
+export async function lireChiffresAvec(db: Pick<pg.PoolClient, 'query'>): Promise<Chiffres> {
   const w = `not masque and coalesce(date_limite, date_fin, date_debut) >= current_date`;
   const [tot, src, mois] = await Promise.all([
     db.query(`select count(*)::int n, count(distinct pays) filter (where pays ~ '^[A-Z]{2}$')::int pays,
@@ -86,6 +87,11 @@ function lireInstantane(): Chiffres | null {
 
 export async function chiffresAccueil(): Promise<Chiffres | null> {
   if (cache && Date.now() - cache.le < DUREE_MS) return cache.c;
+  // 28/12/2026 (lenteur de l'accueil sans compte, Neon réveillé par chaque visiteur de passage) : les chiffres relus par la
+  // collecte et rangés dans l'instantané embarqué (champ publics, src/lib/pages-publiques.ts) passent avant Neon ; mêmes
+  // requêtes, même règle. Neon seulement si l'instantané manque, est périmé ou plus ancien que ce champ.
+  const emb = instantane()?.publics?.chiffres;
+  if (emb && typeof emb.evenements === 'number') { cache = { le: Date.now(), c: { ...emb, listes: listes(), source: 'instantane' } }; return cache.c; }
   if (!enCours) enCours = (async () => {
     try { const c = await lireNeon(); cache = { le: Date.now(), c }; return c; }
     catch { const c = cache?.c ?? lireInstantane(); if (c) cache = { le: Date.now() - DUREE_MS + 600_000, c }; return c; }  // nouvel essai dans 10 min

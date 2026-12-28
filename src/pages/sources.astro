@@ -1,7 +1,7 @@
 ---
 import { lienHttp } from '../lib/agenda-ics';  // U9 (30/11/2026) : une source mal formée ne fait plus tomber la page
 import Page from '../layouts/Page.astro';
-import { commeUtilisateur } from '../lib/db';
+import { AGENDAS, pagesPubliques } from '../lib/pages-publiques';
 import { espaceCourant } from '../lib/espace';
 import { dateLongue, nomDiscipline } from '../i18n';
 import listesConf from '../../collecte/listes.json';
@@ -10,7 +10,10 @@ import carteBrute from '../data/carte-monde.svg?raw';  // Natural Earth (domaine
 const { t, langue } = Astro.locals;
 // 049 (espaces) : page des chercheurs (agendas et listes de diffusion) ; celle du Var viendra avec sa collecte (V3).
 if (espaceCourant() !== 'chercheurs') return Astro.redirect('/');
-const sources = (await commeUtilisateur(null, c => c.query(`select nom, url, zone, to_char(lue_le,'YYYY-MM-DD') lue from app.sources_publiques order by zone, nom`))).rows.sort((a: any, b: any) => String(a.zone ?? '').localeCompare(String(b.zone ?? ''), 'fr') || String(a.nom).localeCompare(String(b.nom), 'fr'));
+// 28/12/2026 (lenteur : 3,3 s en médiane côté serveur, chaque visite sans compte réveillait Neon) : liste et comptes lus dans
+// l'instantané embarqué (src/lib/pages-publiques.ts), Neon seulement à défaut.
+const publics = await pagesPubliques();
+const sources = publics.sources.slice().sort((a: any, b: any) => String(a.zone ?? '').localeCompare(String(b.zone ?? ''), 'fr') || String(a.nom).localeCompare(String(b.nom), 'fr'));
 // Par pays (30/11/2026, demande de Nathan : « le scroll est hyper long ») : une carte du monde cliquable et une recherche de
 // pays ; la page ne montre que les agendas du pays choisi. Le pays se lit dans la zone (« Ville, Pays ») ; une zone sans pays
 // est une ville française, sauf les quelques villes étrangères listées ; les zones thématiques vont dans « Autres ».
@@ -43,23 +46,6 @@ const carte = carteBrute.replace(/<svg [^>]*>/, '').replace('</svg>', '').replac
   const niveau = n >= nMax / 4 ? 3 : n >= 10 ? 2 : 1;
   return `<a href="?pays=${c}#pays" data-pays="${c}" aria-label="${nomDe(c).replace(/"/g, '')} : ${n}"${c === choisi ? ' aria-current="true"' : ''}><title>${nomDe(c)} : ${n}</title><path class="avec n${niveau}" d="${d}"/></a>`;
 });
-// Grands agendas lus chaque jour par un programme, sans IA (collecte/*.py) : nom, adresse et nombre d'événements à venir.
-// 21/12/2026 (lot E3, passe C2) : la biologiste et l'informaticien ne voyaient ici que des agendas de sciences humaines ; les
-// agendas de toutes disciplines passent devant (robot des laboratoires, plateformes Indico), chacun avec son compte réel.
-// « flux » : agenda lu par collecte/ical_europe.py sous une source commune, compté par son adresse (source_url).
-const AGENDAS: { source: string; nom: string; url: string; flux?: string }[] = [
-  { source: 'labos-rnsr', nom: 'Répertoire national des structures de recherche (RNSR)', url: 'https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-structures-recherche-publiques-actives/' },
-  { source: 'sciencesconf', nom: 'Sciencesconf.org', url: 'https://www.sciencesconf.org' },
-  { source: 'theses', nom: 'theses.fr', url: 'https://theses.fr' },
-  { source: 'indico-math', nom: 'Indico des mathématiciens (Mathrice)', url: 'https://indico.math.cnrs.fr', flux: 'https://indico.math.cnrs.fr/category/0/events.ics' },
-  { source: 'indico-in2p3', nom: 'Indico de l\'IN2P3 (CNRS)', url: 'https://indico.in2p3.fr', flux: 'https://indico.in2p3.fr/category/0/events.ics' },
-  { source: 'researchseminars', nom: 'researchseminars.org', url: 'https://researchseminars.org' },
-  { source: 'academie-medecine', nom: 'Académie nationale de médecine', url: 'https://www.academie-medecine.fr/agenda_complet/' },
-  { source: 'echosciences', nom: 'Echosciences', url: 'https://www.echosciences.com' },
-  { source: 'calenda', nom: 'Calenda', url: 'https://calenda.org' },
-  { source: 'hnet', nom: 'H-Net (H-Announce)', url: 'https://networks.h-net.org/h-announce' },
-  { source: 'clacso', nom: 'CLACSO', url: 'https://www.clacso.org' },
-];
 // Listes de diffusion lues (décision de Nathan du 01/12/2026) : seules celles où l'adresse du robot est abonnée (champ
 // « abonne » de collecte/listes.json, tenu à jour chaque jour par collecte/listes-confirmer.py), par discipline puis par nom.
 // Une liste rangée dans plusieurs disciplines figure sous la première ; sans discipline, sous « Plusieurs disciplines », en fin.
@@ -68,10 +54,7 @@ const listesLues = (listesConf.listes as any[]).filter(x => x.abonne === true &&
 const parDiscipline = Object.entries(Object.groupBy(listesLues, (x: any) => x.disciplines?.[0] ? capitale(nomDiscipline(t, x.disciplines[0])) : ''))
   .map(([d, l]) => ({ d: d || t('sources.listes_pluri'), pluri: !d, l: (l as any[]).sort((a, b) => a.nom.localeCompare(b.nom, langue, { sensitivity: 'base' })) }))
   .sort((a, b) => Number(a.pluri) - Number(b.pluri) || a.d.localeCompare(b.d, langue));
-const compte = Object.fromEntries((await commeUtilisateur(null, c => c.query(`select coalesce(f.source, e.source) source, count(*)::int n from evenements e
-  left join unnest($2::text[], $3::text[]) f(flux, source) on e.source_url = f.flux
-  where not e.masque and (e.source = any($1) or e.source_url = any($2)) and coalesce(e.date_limite, e.date_fin, e.date_debut) >= current_date group by 1`,
-  [AGENDAS.filter(a => !a.flux).map(a => a.source), AGENDAS.filter(a => a.flux).map(a => a.flux), AGENDAS.filter(a => a.flux).map(a => a.source)]))).rows.map((r: any) => [r.source, r.n]));
+const compte = publics.agendas;
 ---
 <Page titre={t('sources.titre')}>
   <h1>{t('sources.titre')}</h1>

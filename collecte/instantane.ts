@@ -23,6 +23,7 @@ import { empreinteCode } from './empreinte-code.mjs';
 import { encoder, decoder, aVenir, fichierInstantane, chargerSorties, sortiesDe, type Instantane, type Reservation, type PhraseSortie } from '../src/lib/instantane';
 import { etiqueterSorties } from './var-themes';
 import { calculerSuggestions } from './var-suggestions';
+import { lirePublics, type Publics } from '../src/lib/pages-publiques';
 import { espaceCourant } from '../src/lib/espace';
 
 const opt = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -165,11 +166,20 @@ if (sorties) {
   console.log(`phrases : ${np} sorties avec une phrase de présentation`);
 }
 
+// 28/12/2026 : données des pages publiques (/sources, chiffres de l'accueil), pour que ces pages ne réveillent plus Neon
+// (src/lib/pages-publiques.ts). Quelques dizaines de Ko ; un échec ne touche à rien d'autre (le site relit alors Neon).
+let publics: Publics | undefined;
+try {
+  const t = performance.now();
+  publics = await lirePublics(c, { collecte: true });
+  console.log(`pages publiques : ${publics.sources.length} sources, ${Object.keys(publics.agendas).length} grands agendas comptés, chiffres ${publics.chiffres ? 'lus' : 'absents'} (${Math.round(performance.now() - t)} ms)`);
+} catch (e) { console.log(`pages publiques : lecture impossible (${(e as Error).message.slice(0, 120)}), le site relira Neon`); }
+
 const gz = encoder({ genere_le: maintenant, complet_le: complet ? maintenant : prec!.complet_le, evenements_depuis: evenementsDepuis,
   vecteurs_depuis: vecteursDepuis, jour, modele: MODELE_SENS, evenements,
   ...(jugementsDepuis ? { jugements: [...jugements.values()], jugements_depuis: jugementsDepuis } : {}),
   // 08/12/2026 : préparation du tri (textes normalisés, traductions), calculée par les fonctions du site (src/lib/tri.ts).
-  pre: preCalculer(evenements, empreinteCode()), ...(sorties ? { sorties } : {}), ...(suggestions ? { suggestions } : {}) }, vecteurs);
+  pre: preCalculer(evenements, empreinteCode()), ...(sorties ? { sorties } : {}), ...(suggestions ? { suggestions } : {}), ...(publics ? { publics } : {}) }, vecteurs);
 if (!evenements.length) { console.log(`espace ${ESPACE} : aucun événement à venir, aucun instantané écrit.`); process.exit(0); }
 const verif = decoder(gz);   // relu avant d'être écrit
 if (verif.evenements.length !== evenements.length) throw new Error('relecture de l\'instantané incohérente');

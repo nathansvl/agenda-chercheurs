@@ -46,6 +46,9 @@ export type Entete = {
   /** Suggestions de l'accueil du Var (11/12/2026, collecte/var-suggestions.ts, src/lib/var-suggestions.ts) : thèmes des
    *  mêmes sorties, voisins par le sens, noms réels à l'affiche. Calculées hors ligne à chaque collecte du Var. */
   suggestions?: import('./var-suggestions').Suggestions;
+  /** Données des pages publiques (28/12/2026, src/lib/pages-publiques.ts) : sources lues, comptes des grands agendas et
+   *  chiffres de l'accueil, relus par la collecte pour que ces pages ne réveillent pas Neon. Absent d'un instantané plus ancien. */
+  publics?: import('./pages-publiques').Publics;
 };
 // Depuis le 09/12/2026, quatre champs facultatifs en fin de ligne (collecte/var-themes.ts) : thèmes fins, public
 // ('enfants' | 'tout' | 'adultes'), âges [min, max] si la source les donne, origine des thèmes ('r' règles, 's' sens, '').
