@@ -1,0 +1,9 @@
+---
+// « Me localiser » de l'essai R2 du Var (N18, 28/12/2026, décision de Nathan). Placé dans le formulaire du départ, sous
+// le champ. Caché sans script ou sans géolocalisation (public/var-essai-r2.js le montre). La commune du Var la plus proche
+// est calculée dans le navigateur depuis ./communes.json : la position n'est ni envoyée, ni gardée, ni notée.
+---
+<div class="r2-geo" data-localiser hidden>
+  <button type="button" class="r2-geo-b" data-localiser-b>Me localiser</button>
+  <p class="r2-geo-dit" role="status" aria-live="polite" data-localiser-dit></p>
+</div>

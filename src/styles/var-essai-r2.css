@@ -138,3 +138,30 @@ html:not(.js) .r2-geste, html:not(.js) [data-geste="details"] { display: none; }
 .r2-texte { max-width: 68ch; }
 .r2-texte h2 { margin-top: var(--e-6) !important; font: 700 1.375rem/1.22 var(--sans); }
 .r2-texte p { margin-top: var(--e-3) !important; }
+
+/* N16 (28/12/2026, décision de Nathan) : au téléphone et à la tablette, les sorties d'abord. Les réglages sont repliés
+   sous une ligne qui les dit en clair, « Modifier » les déplie ; « Voir les sorties » les referme. Sur ordinateur, la
+   ligne disparaît et les réglages restent dépliés dans la colonne de gauche, à côté des sorties. */
+.r2-pli { margin-top: var(--e-4); }
+.r2-resume { display: block; min-height: 44px; padding: var(--e-3) 0; border-block: 1px solid var(--filet); cursor: pointer; list-style: none; font-weight: 600; }
+.r2-resume::-webkit-details-marker { display: none; }
+.r2-modifier { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; }
+.r2-resume:hover .r2-modifier { text-decoration-thickness: 3px; }
+.r2-pli[open] .r2-modifier .ouvrir, .r2-pli:not([open]) .r2-modifier .fermer { display: none; }
+.r2-pli[open] > .r2-resume { border-bottom-color: transparent; }
+.r2-pli[open] > .r2-temps { margin-top: 0; }
+.r2-voir { margin-top: var(--e-5) !important; }
+@media (min-width: 1000px) {
+  .r2-pli { margin-top: 0; }
+  .r2-pli > .r2-resume, .r2-voir { display: none; }
+  .r2-pli > .r2-temps { margin-top: var(--e-5); }
+}
+
+/* N18 : « Me localiser » sous le champ du départ, avec son message (refus, hors du Var). */
+.r2-geo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--e-4); margin-top: var(--e-2); }
+.r2-geo[hidden] { display: none; }
+.r2-geo-b { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--encre);
+  font: 600 1.125rem/1.2 var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.r2-geo-b:disabled { color: var(--gris); cursor: progress; }
+.r2-geo-dit { flex-basis: 100%; color: var(--gris); }
+.r2-geo-dit:empty { display: none; }

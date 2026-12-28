@@ -68,14 +68,14 @@
       if (t) poids(o, [t], -2);
       o.x = [id].concat(o.x || []).slice(0, 60);
       c.dataset.annule = JSON.stringify({ t: t, x: id });
-      dit.textContent = 'Compris : moins ' + (c.dataset.themeNom || 'de ce genre de sortie') + ' à l\u2019avenir.';
+      dit.textContent = 'Compris : moins ' + (c.dataset.themeNom || 'de ce genre de sortie') + ' à l\'avenir.';
     } else if (choix === 'loin') {
       var tr = Number(c.dataset.trajet);
       var avant = o.loin || null;
       if (tr) o.loin = Math.max(15, Math.min(o.loin || 60, tr - 5));
       o.x = [id].concat(o.x || []).slice(0, 60);
       c.dataset.annule = JSON.stringify({ loin: avant, x: id });
-      dit.textContent = 'Compris : plus près' + (o.loin ? ', moins de ' + o.loin + ' min de route' : '') + '. Vous partez d\u2019ailleurs ? Changez de départ en haut de la page.';
+      dit.textContent = 'Compris : plus près' + (o.loin ? ', moins de ' + o.loin + ' min de route' : '') + '. Vous partez d\'ailleurs ? Changez de départ en haut de la page.';
     } else if (choix === 'pas') {
       o.x = [id].concat(o.x || []).slice(0, 60);
       c.dataset.annule = JSON.stringify({ x: id });
@@ -103,10 +103,68 @@
     if (f) { if (f.requestSubmit) f.requestSubmit(); else f.submit(); }
   });
   // Au téléphone, chaque rangée de réglages qui défile s'ouvre sur ce qui est choisi (l'envie en cours, une précision).
-  document.querySelectorAll('.r2-reglages .r2-filtres').forEach(function (r) {
-    if (r.scrollWidth <= r.clientWidth) return;
-    var on = r.querySelector('[aria-current="true"], [aria-pressed="true"]');
-    if (on) r.scrollLeft = Math.max(0, on.closest('li').offsetLeft - r.offsetLeft - 16);
+  // Rangées repliées (N16) : refait à l'ouverture du pli, quand elles ont une largeur.
+  function caler() {
+    document.querySelectorAll('.r2-reglages .r2-filtres').forEach(function (r) {
+      if (r.scrollWidth <= r.clientWidth) return;
+      var on = r.querySelector('[aria-current="true"], [aria-pressed="true"]');
+      if (on) r.scrollLeft = Math.max(0, on.closest('li').offsetLeft - r.offsetLeft - 16);
+    });
+  }
+  caler();
+  // N16 : « Voir les sorties » referme le pli des réglages et descend aux sorties.
+  var pli = document.querySelector('[data-pli]');
+  if (pli) {
+    pli.addEventListener('toggle', function () { if (pli.open) caler(); });
+    var fermer = pli.querySelector('[data-pli-fermer]');
+    if (fermer) fermer.addEventListener('click', function (ev) {
+      if (matchMedia('(min-width: 1000px)').matches) return;
+      ev.preventDefault(); pli.open = false;
+      if (location.hash === '#reglages') history.replaceState(null, '', location.pathname + location.search);
+      var s = document.getElementById('r2-sorties'); if (s) s.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  // N18 : « Me localiser ». Le navigateur demande l'accord, puis la commune la plus proche est cherchée ICI, dans la liste
+  // ./communes.json (la même pour tous, la requête ne porte aucune position). Seul le nom de la commune part, comme si on
+  // l'avait tapé. La position n'est ni gardée (variables locales oubliées), ni écrite dans un cookie, ni notée.
+  function km(a, b, c, d) {
+    var r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r;
+    return 6371 * Math.sqrt(x * x + y * y);
+  }
+  var communes = null;
+  function listeCommunes() {
+    if (!communes) communes = fetch('/essai/r2/communes.json', { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .catch(function (e) { communes = null; throw e; });
+    return communes;
+  }
+  document.querySelectorAll('[data-localiser]').forEach(function (z) {
+    if (!('geolocation' in navigator)) return;
+    var b = z.querySelector('[data-localiser-b]'), dit = z.querySelector('[data-localiser-dit]');
+    var f = z.closest('form'), champ = f && f.querySelector('input[name="depart_texte"]');
+    if (!champ) return;
+    z.hidden = false;
+    function fin(t) { b.disabled = false; b.textContent = 'Me localiser'; dit.textContent = t; champ.focus(); champ.select(); }
+    b.addEventListener('click', function () {
+      b.disabled = true; b.textContent = 'Localisation…'; dit.textContent = '';
+      var liste = listeCommunes();
+      liste.catch(function () {});
+      navigator.geolocation.getCurrentPosition(function (p) {
+        var lat = p.coords.latitude, lon = p.coords.longitude;
+        liste.then(function (o) {
+          var mieux = null, dmin = Infinity;
+          o.communes.forEach(function (x) { var d = km(lat, lon, x[2], x[3]); if (d < dmin) { dmin = d; mieux = x; } });
+          lat = lon = p = null;
+          if (!mieux || dmin > 25) return fin('Vous semblez être loin du Var. Tapez la commune d\'où vous partez.');
+          if (!mieux[4]) return fin('Vous semblez être hors du Var, près de ' + mieux[0] + '. Tapez la commune du Var d\'où vous partez.');
+          champ.value = mieux[0] + ' (' + mieux[1] + ')';
+          dit.textContent = 'Vous êtes près de ' + mieux[0] + '.';
+          if (f.requestSubmit) f.requestSubmit(); else f.submit();
+        }, function () { fin('La localisation n\'a pas abouti. Tapez votre commune.'); });
+      }, function (e) {
+        fin(e && e.code === 1 ? 'Localisation refusée. Tapez votre commune.' : 'Position introuvable. Tapez votre commune.');
+      }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+    });
   });
   compteur();
 })();

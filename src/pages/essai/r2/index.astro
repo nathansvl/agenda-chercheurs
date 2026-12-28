@@ -17,9 +17,17 @@
 //   N10    : une envie remplace l'autre (choix unique, comme la question elle-même) ; l'âge des enfants est gardé.
 //   N11    : le titre nomme l'envie et le moment, et le nombre affiché est celui de la liste entière.
 //   N9     : « À moins de 30 min » en réglage.  N14 : le mail du jeudi n'est proposé que sous la question.
+// N16 et N18 (28/12, décisions de Nathan, cadrage/var-refonte-28-12/essai-r2-n16-n18.md) :
+//   N16 : au téléphone et à la tablette, les sorties d'abord. Les réglages sont repliés sous une ligne qui les dit en clair
+//         (« Spectacles et concerts, ce week-end, depuis Toulon, à moins de 30 min ») et « Modifier » les déplie. Un réglage
+//         changé rouvre le pli (#reglages), « Voir les sorties » le referme. Sur ordinateur (1000 px et plus), les réglages
+//         restent dépliés dans la colonne de gauche, à côté des sorties : ils n'y repoussent rien. Sans script, tout est déplié.
+//   N18 : « Me localiser » sous le champ du départ (public/var-essai-r2.js) : la commune du Var la plus proche est
+//         calculée dans le navigateur (liste ./communes.json), la position n'est ni envoyée ni gardée.
 import CoqueEssaiR2 from '../../../components/var/CoqueEssaiR2.astro';
 import CarteEssai from '../../../components/var/CarteEssai.astro';
 import ChampLieu from '../../../components/var/ChampLieu.astro';
+import Localiser from '../../../components/var/LocaliserEssai.astro';
 import {
   BASE, ENVIES, ENVIE, estEnvie, estMoment, moments, monde, selection, cinq, comptes, precisionsDe, couvertureFaible,
   ecrireEtat, codeDeDepart, departDit, AGES_ESSAI, type CodeEnvie, type CodeMoment, type Choix, type Carte,
@@ -146,6 +154,11 @@ const precisDit = [...precisions.map(p => NOEUD.get(p)!.nom.toLowerCase()), ...a
 const autresDit = toutDemande || envies.length !== 1 ? 'sorties' : ENVIE.get(envies[0])!.court;
 const plus = Math.min(400, Math.max(30, Number(q.get('plus')) || 30));
 const autresVus = autres.slice(0, plus);
+// N16 : la ligne qui résume le choix, réglages compris, en clair.
+const resumeChoix = [titreEnvies, ...precisions.map(p => NOEUD.get(p)!.nom.toLowerCase()), ...ages.map(a => AGES_ESSAI.find(([v]) => v === a)![1].toLowerCase()),
+  mo.dans, moQ === 'journee' ? 'en journée' : moQ === 'soir' ? 'le soir' : '', gratuit ? 'gratuit' : '', `depuis ${D}`, loinQ ? 'à moins de 30\u00a0min' : ''].filter(Boolean).join(', ');
+// Un lien du pli rouvre le pli sur la page suivante.
+const pli = (h: string) => h + '#reglages';
 const nEnvies = modeSelection ? comptes(m, mo, { mo: moQ, gratuit, ages: [], loin: loinQ }) : null;
 const lienEnvie = (e: CodeEnvie | 'tout') => lien({ e: e === 'tout' ? 'tout' : [e], p: [], age: e === 'enfants' ? etat.ages : [] });
 const comptePhrase = liste.length
@@ -166,6 +179,7 @@ const comptePhrase = liste.length
           <ChampLieu id="r2-depart" valeur={valeurDepart} erreur={erreurDepart} proches={proches} label="Vous partez d'où ?"
             aide={parDefaut ? 'Hyères par défaut. Tapez votre commune : les nombres et les temps de route se comptent depuis là.' : 'Les nombres et les temps de route se comptent depuis là.'} />
           <button class="bouton-var" type="submit">Valider</button>
+          <Localiser />
         </form>
         {derniere && <p class="r2-rappel">La dernière fois&nbsp;: {derniere}. <a class="lien-var dans-texte" href={lien({ e: etat.e, p: etat.e.length === 1 ? etat.p : [], age: etat.e.length === 1 && etat.e[0] === 'enfants' ? etat.ages : [] })}>On repart là-dessus</a></p>}
       </div>
@@ -198,48 +212,54 @@ const comptePhrase = liste.length
         <p class="r2-surtitre">{mo.dates}</p>
         <h1 class="r2-h1">{titreSel}</h1>
         <p class="r2-pour">{comptePhrase}</p>
+        <details class="r2-pli" id="reglages" open data-pli>
+          <summary class="r2-resume"><span class="r2-resume-v">{resumeChoix}.</span> <span class="r2-modifier" aria-hidden="true"><span class="ouvrir">Modifier</span><span class="fermer">Fermer</span></span><span class="sr"> Modifier ces réglages</span></summary>
         <nav class="r2-temps" aria-label="Quand">
-          {mos.map(x => <a href={lien({ t: x.code })} aria-current={x.code === t ? 'page' : undefined}>{x.onglet}</a>)}
+          {mos.map(x => <a href={pli(lien({ t: x.code }))} aria-current={x.code === t ? 'page' : undefined}>{x.onglet}</a>)}
         </nav>
         <div class="r2-reglages">
-          <form class="r2-depart r2-groupe" method="get" action={BASE} data-depart-auto>
+          <form class="r2-depart r2-groupe" method="get" action={pli(BASE)} data-depart-auto>
             {gardes.map(([k, v]) => <input type="hidden" name={k} value={v} />)}
             <ChampLieu id="r2-depart" valeur={valeurDepart} erreur={erreurDepart} proches={proches} label="Départ" aide="" />
             <button class="bouton-var" type="submit">Valider</button>
+            <Localiser />
           </form>
           <div class="r2-groupe">
             <p class="r2-groupe-t" id="r2-g-envie">Votre envie</p>
             <ul class="r2-filtres" role="list" aria-labelledby="r2-g-envie">
               {ENVIES.filter(e => (nEnvies!.get(e.code) ?? 0) > 0 || envies.includes(e.code)).map(e => { const on = !toutDemande && envies.length === 1 && envies[0] === e.code;
-                return <li><a class="r2-filtre" aria-current={on ? 'true' : undefined} href={lienEnvie(e.code)}>{e.titre} <span class="n">{nEnvies!.get(e.code)}</span></a></li>; })}
-              <li><a class="r2-filtre" aria-current={toutDemande ? 'true' : undefined} href={lienEnvie('tout')}>Un peu de tout <span class="n">{nEnvies!.get('tout')}</span></a></li>
+                return <li><a class="r2-filtre" aria-current={on ? 'true' : undefined} href={pli(lienEnvie(e.code))}>{e.titre} <span class="n">{nEnvies!.get(e.code)}</span></a></li>; })}
+              <li><a class="r2-filtre" aria-current={toutDemande ? 'true' : undefined} href={pli(lienEnvie('tout'))}>Un peu de tout <span class="n">{nEnvies!.get('tout')}</span></a></li>
             </ul>
           </div>
           {offertes.length > 0 && <div class="r2-groupe">
             <p class="r2-groupe-t" id="r2-g-plutot">Plutôt</p>
             <ul class="r2-filtres" role="list" aria-labelledby="r2-g-plutot">
-              {offertes.map(o => { const on = precisions.includes(o.code); return <li><a class="r2-filtre" aria-pressed={on ? 'true' : 'false'} href={lien({ p: on ? precisions.filter(x => x !== o.code) : [...precisions, o.code] })}>{o.nom} <span class="n">{o.n}</span></a></li>; })}
+              {offertes.map(o => { const on = precisions.includes(o.code); return <li><a class="r2-filtre" aria-pressed={on ? 'true' : 'false'} href={pli(lien({ p: on ? precisions.filter(x => x !== o.code) : [...precisions, o.code] }))}>{o.nom} <span class="n">{o.n}</span></a></li>; })}
             </ul>
           </div>}
           {seule === 'enfants' && <div class="r2-groupe">
             <p class="r2-groupe-t" id="r2-g-ages">Âge des enfants</p>
             <ul class="r2-filtres" role="list" aria-labelledby="r2-g-ages">
-              {AGES_ESSAI.map(([v, nom]) => { const on = ages.includes(v); return <li><a class="r2-filtre" aria-pressed={on ? 'true' : 'false'} href={lien({ age: on ? ages.filter(x => x !== v) : [...ages, v] })}>{nom}</a></li>; })}
+              {AGES_ESSAI.map(([v, nom]) => { const on = ages.includes(v); return <li><a class="r2-filtre" aria-pressed={on ? 'true' : 'false'} href={pli(lien({ age: on ? ages.filter(x => x !== v) : [...ages, v] }))}>{nom}</a></li>; })}
             </ul>
           </div>}
           <div class="r2-groupe">
             <p class="r2-groupe-t" id="r2-g-quand">Quand et combien</p>
             <ul class="r2-filtres" role="list" aria-labelledby="r2-g-quand">
-              <li><a class="r2-filtre" aria-pressed={moQ === 'journee' ? 'true' : 'false'} href={lien({ mo: moQ === 'journee' ? '' : 'journee' })}>En journée</a></li>
-              {!envies.includes('soir') && <li><a class="r2-filtre" aria-pressed={moQ === 'soir' ? 'true' : 'false'} href={lien({ mo: moQ === 'soir' ? '' : 'soir' })}>Le soir</a></li>}
-              <li><a class="r2-filtre" aria-pressed={gratuit ? 'true' : 'false'} href={lien({ gratuit: !gratuit })}>Gratuit</a></li>
-              <li><a class="r2-filtre" aria-pressed={loinQ ? 'true' : 'false'} href={lien({ loin: !loinQ })}>À moins de 30&nbsp;min</a></li>
+              <li><a class="r2-filtre" aria-pressed={moQ === 'journee' ? 'true' : 'false'} href={pli(lien({ mo: moQ === 'journee' ? '' : 'journee' }))}>En journée</a></li>
+              {!envies.includes('soir') && <li><a class="r2-filtre" aria-pressed={moQ === 'soir' ? 'true' : 'false'} href={pli(lien({ mo: moQ === 'soir' ? '' : 'soir' }))}>Le soir</a></li>}
+              <li><a class="r2-filtre" aria-pressed={gratuit ? 'true' : 'false'} href={pli(lien({ gratuit: !gratuit }))}>Gratuit</a></li>
+              <li><a class="r2-filtre" aria-pressed={loinQ ? 'true' : 'false'} href={pli(lien({ loin: !loinQ }))}>À moins de 30&nbsp;min</a></li>
             </ul>
           </div>
+          <p class="r2-voir"><a class="bouton-var plein" href="#r2-sorties" data-pli-fermer>{liste.length ? `Voir ${liste.length > 1 ? `les ${liste.length} sorties` : 'la sortie'}` : 'Voir les sorties'}</a></p>
         </div>
+        </details>
+        <script is:inline>(function(){var d=document.getElementById('reglages');if(d&&!matchMedia('(min-width: 1000px)').matches&&location.hash!=='#reglages')d.open=false;})();</script>
         {avis && <p class="r2-avis">{avis}</p>}
       </div>
-      <div>
+      <div id="r2-sorties">
         {top.length > 0 && <ul class="r2-liste" role="list">{top.map(s => <li><CarteEssai s={s} dep={dep} periode={mo.jours.length > 1 ? mo.dans : ''} /></li>)}</ul>}
         {liste.length === 0 && <p class="r2-vide">Aucune sortie connue pour l'instant {mo.dans} avec ces choix. {(precisions.length > 0 || moQ || gratuit || loinQ) ? <a class="lien-var dans-texte" href={lien({ p: [], mo: '', gratuit: false, loin: false })}>Retirer les réglages</a> : ''}</p>}
         {voisins.length > 0 && <section class="r2-bloc" aria-labelledby="r2-voisins">

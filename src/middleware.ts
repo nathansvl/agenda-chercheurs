@@ -12,8 +12,8 @@ import { estPassagere, pool } from './lib/db';
 import { pageIndisponible } from './lib/indisponible';
 import { noter, paramsSurs } from './lib/usage';
 import { waitUntil } from '@vercel/functions';
-import { dansEspace, espaceDeHote } from './lib/espace';
-import { ENTETES } from './lib/entetes';
+import { dansEspace, espaceDeHote, espaceCourant } from './lib/espace';
+import { entetesDe } from './lib/entetes';
 
 // En-têtes de sécurité (S7) posés sur chaque réponse : src/lib/entetes.ts (SEC06, 14/12/2026 : les mêmes valeurs sont
 // posées par vercel.json sur les fichiers statiques et la coque prérendue, que le middleware ne voit pas).
@@ -57,20 +57,20 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
   if (ctx.url.pathname.startsWith('/api/cron/') || ctx.url.pathname === '/api/reveil') {
     ctx.locals.user = null; ctx.locals.session = null;
     const r = await next();
-    for (const [k, v] of Object.entries(ENTETES)) r.headers.set(k, v);
+    for (const [k, v] of Object.entries(entetesDe(ctx.locals.espace))) r.headers.set(k, v);
     return r;
   }
   // Coque de l'agenda (07/12/2026) : page statique construite au build, sans session ni en-têtes de requête.
   if (ctx.url.pathname.startsWith('/coque-agenda/')) {
     ctx.locals.user = null; ctx.locals.session = null;
     const r = await next();
-    for (const [k, v] of Object.entries(ENTETES)) r.headers.set(k, v);
+    for (const [k, v] of Object.entries(entetesDe(ctx.locals.espace))) r.headers.set(k, v);
     return r;
   }
   const cookieLangue = ctx.cookies.get('langue')?.value;
   const l: Langue = langueDepuis(ctx.request, cookieLangue);
   const api = ctx.url.pathname.startsWith('/api/');
-  const calme = () => { const r = pageIndisponible(l, api); for (const [k, v] of Object.entries(ENTETES)) r.headers.set(k, v); return r; };
+  const calme = () => { const r = pageIndisponible(l, api); for (const [k, v] of Object.entries(entetesDe(ctx.locals.espace))) r.headers.set(k, v); return r; };
 
   // Passe 3 (P3-04, 01/12/2026) : une session illisible (base lente ou coupée) n'est pas une déconnexion. Avant, l'erreur
   // donnait « pas de session » : renvoi à l'accueil comme déconnecté (P9). Un second essai, puis, si la personne a une
@@ -188,7 +188,7 @@ const traiter: Parameters<typeof defineMiddleware>[0] = async (ctx, next) => {
     return calme();
   }
   noterReponse(reponse);
-  for (const [k, v] of Object.entries(ENTETES)) reponse.headers.set(k, v);
+  for (const [k, v] of Object.entries(entetesDe(ctx.locals.espace))) reponse.headers.set(k, v);
   return apresEnvoi(reponse, ctx.locals.apresEnvoi);
 };
 
@@ -260,6 +260,6 @@ function enCoque(coque: string, pPage: Promise<Response>, noterReponse: (r: Resp
     },
   });
   const h = new Headers({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store' });
-  for (const [k, v] of Object.entries(ENTETES)) h.set(k, v);
+  for (const [k, v] of Object.entries(entetesDe(espaceCourant()))) h.set(k, v);
   return new Response(flux, { status: 200, headers: h });
 }
