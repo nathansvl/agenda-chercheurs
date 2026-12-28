@@ -282,7 +282,8 @@ export function selection(m: Monde, c: Choix): Carte[] {
     else if (appr > 0) {
       const t = themePrincipal(s).code;
       const comme = gardeesVues.find(g => g.id !== s.id && g.themes.some(x => x === t || (x.split('.').length > 1 && sousDe(t, x))));
-      if (comme) raison = `Comme «\u00a0${comme.titre.length > 48 ? comme.titre.slice(0, 46).replace(/\s+\S*$/, '') + '…' : comme.titre}\u00a0», que vous avez gardée`;
+      // Titre sans ses propres guillemets (« « Jean Gaumy » » vu par Q4 au tour 2).
+      if (comme) { const t = comme.titre.replace(/[«»"]/g, '').replace(/\s+/g, ' ').trim(); raison = `Comme «\u00a0${t.length > 48 ? t.slice(0, 46).replace(/\s+\S*$/, '') + '…' : t}\u00a0», que vous avez gardée`; }
     }
     return { ...s, k, dernier, raison, quand: quandEssai(s, j, c.moment), garde: gardees.has(s.id), jourVu: j[0] };
   }).sort((a, b) => Number(a.score.bas) - Number(b.score.bas) || b.k - a.k || (a.h0 || '99').localeCompare(b.h0 || '99'));
