@@ -150,8 +150,8 @@
       M = window.VarMur.creer(JSON.parse(donnees.textContent));
       // Un thème est pris par son code, ou sous son nom par le champ (« vie marine » du lexique pour le thème Vie marine) :
       // le retoucher retire alors cette pastille-là.
-      const pastilleDe = (code) => pastilles.querySelector('input[name=interets][value="' + CSS.escape(code) + '"]')?.closest('.pastille')
-        || [...pastilles.querySelectorAll('.pastille')].find((li) => sansAccent(li.querySelector('span').textContent) === sansAccent(M.nom(code)));
+      const pastilleDe = (code) => { const i = pastilles.querySelector('input[name=interets][value="' + CSS.escape(code) + '"]'); return (i && i.closest('.pastille'))
+        || [...pastilles.querySelectorAll('.pastille')].find((li) => sansAccent(li.querySelector('span').textContent) === sansAccent(M.nom(code))); };
       const prisCode = (code) => !!pastilleDe(code);
       const codesPris = () => [...pastilles.querySelectorAll('.pastille')].flatMap((li) => {
         const i = li.querySelector('input[name=interets]');
@@ -203,7 +203,7 @@
     pastilles.addEventListener('click', (e) => {
       const b = e.target.closest('.pastille-x'); if (!b) return;
       const li = b.closest('.pastille'); const t = li.querySelector('span').textContent;
-      const suivante = li.nextElementSibling?.querySelector('.pastille-x') || li.previousElementSibling?.querySelector('.pastille-x') || input;
+      const suivante = (li.nextElementSibling && li.nextElementSibling.querySelector('.pastille-x')) || (li.previousElementSibling && li.previousElementSibling.querySelector('.pastille-x')) || input;
       li.remove(); suivante.focus(); dire(t + ' retiré.');
       change();
     });

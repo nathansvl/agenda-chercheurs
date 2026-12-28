@@ -174,7 +174,10 @@ const total = 4;
     // Une question à la fois. Rien n'avance tout seul : chaque écran a son bouton Continuer (la dernière, « Voir mes
     // sorties »). « Passer » efface la réponse de l'écran et avance. Après la dernière, le formulaire part.
     const form = document.querySelector('[data-pas-a-pas]');
-    const MIN = Number(form.querySelector('[data-mur-interets]')?.dataset.min) || 5;
+    // 28/12/2026 : pas de chaînage optionnel (?.) dans les scripts en ligne, illisible pour les navigateurs d'avant 2020.
+    const RIEN = { addEventListener() {} };
+    const murI = form.querySelector('[data-mur-interets]');
+    const MIN = Number(murI && murI.dataset.min) || 5;
     const etapes = [...form.querySelectorAll('.bv-q')];
     const envoi = form.querySelector('.bv-envoi') || document.createElement('div');
     const completer = !!form.querySelector('input[name=completer]');
@@ -190,10 +193,10 @@ const total = 4;
       if (!completer) try { const v = JSON.parse(localStorage.getItem('aa_var_bienvenue') || '{}'); v.etape = etape; localStorage.setItem('aa_var_bienvenue', JSON.stringify(v)); } catch (e) { /* rien */ }
       if (focus) { const t = etapes[etape].querySelector('.bv-titre'); t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     };
-    form.querySelector('[data-enfants-non]')?.addEventListener('change', () => {
+    (form.querySelector('[data-enfants-non]') || RIEN).addEventListener('change', () => {
       form.querySelector('[data-ages]').hidden = true; form.querySelectorAll('[name=ages]').forEach((a) => { a.checked = false; });
     });
-    form.querySelector('[data-enfants-oui]')?.addEventListener('change', () => { form.querySelector('[data-ages]').hidden = false; });
+    (form.querySelector('[data-enfants-oui]') || RIEN).addEventListener('change', () => { form.querySelector('[data-ages]').hidden = false; });
     // Le mur d'intérêts (question 2) garde son bouton désactivé sous cinq intérêts précis ; il dit lui-même ce qui manque.
     // « Tout passer » (14/12/2026, choix de Nathan : cinq intérêts précis au moins) : les autres questions se passent, pas
     // le mur. Sous cinq, la page s'arrête sur le mur et le dit ; une fois les cinq atteints, son bouton devient « Voir mes
@@ -217,7 +220,7 @@ const total = 4;
       if (boutonMur) boutonMur.textContent = 'Continuer';
       if (messageMur) messageMur.textContent = '';
     };
-    passerTout?.addEventListener('submit', (e) => {
+    (passerTout || RIEN).addEventListener('submit', (e) => {
       e.preventDefault();
       const n = window.VarMurEtat ? window.VarMurEtat.nombre() : 0;
       if (n >= MIN || etapeMur < 0) { envoyerToutPasser(); return; }
@@ -226,7 +229,7 @@ const total = 4;
       if (boutonMur) boutonMur.textContent = 'Voir mes sorties';
       montrer(etapeMur);
     });
-    retourMur?.addEventListener('click', quitterToutPasser, true);
+    (retourMur || RIEN).addEventListener('click', quitterToutPasser, true);
     form.querySelectorAll('[data-suivant]').forEach((b) => b.addEventListener('click', () => {
       if (b.getAttribute('aria-disabled') === 'true') return;
       if (toutPasser && b === boutonMur) { envoyerToutPasser(); return; }

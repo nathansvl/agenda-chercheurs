@@ -133,7 +133,7 @@
     b.setAttribute('aria-disabled', String(reste > 0));
     $('[data-mi-alerte]').textContent = reste ? alerte : '';
     // Le refus du serveur (moins de cinq à l'envoi) n'a plus lieu d'être une fois les cinq atteints.
-    if (!reste) $('[data-erreur-interets]')?.remove();
+    if (!reste) { const er = $('[data-erreur-interets]'); if (er) er.remove(); }
     rendreEnvoi();
     if (refusOuvert) dessinerRefus();
     boite.dispatchEvent(new CustomEvent('mur-change', { bubbles: true, detail: { nombre: n, reste } }));
@@ -253,7 +253,7 @@
     if (nm) { const t = nm.dataset.nom; if (aTexte(t)) retirer('t:' + norm(t)); else ajouter({ t, passion: true, nom: true, g: nm.dataset.g }); return; }
     const c = ev.target.closest('[data-mi-continuer]');
     // Mode « compléter » : le mur est seul à l'écran, Enregistrer envoie le formulaire.
-    if (c && c.getAttribute('aria-disabled') !== 'true' && mode === 'completer') { boite.closest('form')?.requestSubmit(); return; }
+    if (c && c.getAttribute('aria-disabled') !== 'true' && mode === 'completer') { const f = boite.closest('form'); if (f) f.requestSubmit(); return; }
     if (c && c.getAttribute('aria-disabled') === 'true') {
       const reste = MIN - M.nombre(choix);
       alerte = `Encore ${reste} intérêt${reste > 1 ? 's' : ''} précis : touchez-en dans le mur, ou tapez le vôtre.`;
@@ -264,7 +264,7 @@
   const form = boite.closest('form');
   if (form) form.addEventListener('submit', () => { try { localStorage.removeItem(CLE); } catch (e) { /* rien */ } });
   // « Tout passer » retenu sur le mur (moins de cinq) : la page reste, le brouillon aussi.
-  document.querySelector('[data-passer-tout]')?.addEventListener('submit', (e) => { if (e.defaultPrevented) return; try { localStorage.removeItem(CLE); } catch (x) { /* rien */ } });
+  (document.querySelector('[data-passer-tout]') || { addEventListener() {} }).addEventListener('submit', (e) => { if (e.defaultPrevented) return; try { localStorage.removeItem(CLE); } catch (x) { /* rien */ } });
 
   domaines = window.VarDomaines.monter($('[data-mi-domaines]'), { domaines: D.dom, nom, emoji, sous: (c) => (k(c) ? sorties(k(c)) : ''), themes: themesDom, pris: a, nombre: dansDom, bas: () => $('[data-mi-bas]') });
   // Choix déjà faits : ils montent en tête du mur.

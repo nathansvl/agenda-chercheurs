@@ -100,16 +100,19 @@ const jourIcs = s.continu || s.jours.length > 1 ? c.jour : undefined;
     if (b.dataset.pret) return;
     b.dataset.pret = '1';
     b.setAttribute('aria-expanded', 'false');
-    document.getElementById(b.getAttribute('aria-controls') ?? '')?.setAttribute('hidden', '');
+    const v = document.getElementById(b.getAttribute('aria-controls') || '');
+    if (v) v.setAttribute('hidden', '');
   });
   fermer(document);
   document.addEventListener('click', (ev) => {
-    const b = (ev.target as Element | null)?.closest?.('.s-deplier') as HTMLButtonElement | null;
+    const cible = ev.target as Element | null;
+    const b = (cible && cible.closest ? cible.closest('.s-deplier') : null) as HTMLButtonElement | null;
     if (!b) return;
     const ouvert = b.getAttribute('aria-expanded') === 'true';
     b.setAttribute('aria-expanded', String(!ouvert));
-    const v = document.getElementById(b.getAttribute('aria-controls') ?? '');
+    const v = document.getElementById(b.getAttribute('aria-controls') || '');
     if (v) v.toggleAttribute('hidden', ouvert);
-    b.closest('.sortie')?.classList.toggle('ouvert', !ouvert);
+    const s = b.closest('.sortie');
+    if (s) s.classList.toggle('ouvert', !ouvert);
   });
 </script>

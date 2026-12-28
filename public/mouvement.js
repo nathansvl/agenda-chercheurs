@@ -200,8 +200,8 @@
     if (!cible.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(cible.tagName)) cible.setAttribute('tabindex', '-1');
     const td = depuis && depuis.closest('table.cal td');
     if (td) {
-      document.querySelectorAll('table.cal td.choisi').forEach(x => { x.classList.remove('choisi'); x.querySelector('a.num')?.removeAttribute('aria-current'); });
-      td.classList.add('choisi'); td.querySelector('a.num')?.setAttribute('aria-current', 'date');
+      document.querySelectorAll('table.cal td.choisi').forEach(x => { x.classList.remove('choisi'); const n = x.querySelector('a.num'); if (n) n.removeAttribute('aria-current'); });
+      td.classList.add('choisi'); const num = td.querySelector('a.num'); if (num) num.setAttribute('aria-current', 'date');
     }
     cible.scrollIntoView({ block: 'start', behavior: M.reduit() ? 'auto' : 'smooth' });
     try { cible.focus({ preventScroll: true, focusVisible: true }); } catch (e) { cible.focus({ preventScroll: true }); }

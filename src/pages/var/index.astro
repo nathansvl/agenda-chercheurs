@@ -279,7 +279,7 @@ const blocsChiffres = chiffres ? [
       const a = document.querySelector('[data-completer]'); if (!a) return;
       const CLE = 'aa_var_completer_plus_tard';
       try { if (Number(localStorage.getItem(CLE) || 0) > Date.now()) a.hidden = true; } catch (e) { /* rien */ }
-      a.querySelector('[data-completer-plus-tard]')?.addEventListener('click', () => {
+      (a.querySelector('[data-completer-plus-tard]') || { addEventListener() {} }).addEventListener('click', () => {
         a.hidden = true;
         try { localStorage.setItem(CLE, String(Date.now() + 30 * 864e5)); } catch (e) { /* rien */ }
       });
@@ -357,7 +357,8 @@ const blocsChiffres = chiffres ? [
       cartes.sort((a, b) => niveauInteret(a) - niveauInteret(b) || (etat.proche ? minutes(a) - minutes(b) : 0) || Number(a.dataset.rang) - Number(b.dataset.rang));
       cartes.forEach((c) => l.appendChild(c));
     });
-    let jourChoisi = document.querySelector('.ag-du-jour:not([hidden])')?.dataset.jour || '';
+    const duJour = document.querySelector('.ag-du-jour:not([hidden])');
+    let jourChoisi = (duJour && duJour.dataset.jour) || '';
     function appliquer() {
       const cherche = etat.q.length > 0;
       let trouvees = 0;
@@ -460,7 +461,7 @@ const blocsChiffres = chiffres ? [
       ouvrir.addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); compter(); dlg.showModal(); } });
       section.querySelectorAll('[data-panneau-fermer]').forEach((b) => b.addEventListener('click', () => dlg.close()));
       dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-      if (section.dataset.ouvrirAuChargement) { dlg.showModal(); section.querySelector('#depart-accueil')?.focus(); }
+      if (section.dataset.ouvrirAuChargement) { dlg.showModal(); const da = section.querySelector('#depart-accueil'); if (da) da.focus(); }
     }
     document.querySelectorAll('[data-f-plus]').forEach((bt) => {
       const n = bt.textContent;
@@ -531,7 +532,7 @@ const blocsChiffres = chiffres ? [
     // Retour du cache du navigateur (C7) : le profil a pu changer dans les réglages entre-temps.
     window.addEventListener('pageshow', (e) => { if (e.persisted) { relire(); appliquer(); compter(); } });
     // C8 : choisir une commune dans la liste du panneau suffit (avant, il fallait encore « Partir d'ici »).
-    document.querySelector('.ag-depart-form')?.addEventListener('lieu-choisi', (e) => { e.currentTarget.requestSubmit ? e.currentTarget.requestSubmit() : e.currentTarget.submit(); });
+    (document.querySelector('.ag-depart-form') || { addEventListener() {} }).addEventListener('lieu-choisi', (e) => { e.currentTarget.requestSubmit ? e.currentTarget.requestSubmit() : e.currentTarget.submit(); });
     appliquer(); compter();
   </script>
   <style is:global>

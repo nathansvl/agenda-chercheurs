@@ -206,15 +206,17 @@ const blocs = chiffres ? [
   if (champ && form) {
     let parti = false;
     const envoyer = () => { if (!parti && champ.value.length === 6) { parti = true; form.requestSubmit ? form.requestSubmit() : form.submit(); } };
-    const garder = (texte: string) => { champ.value = (texte.match(/\d{6}/)?.[0] ?? texte.replace(/\D/g, '')).slice(0, 6); };
+    // 28/12/2026 : ni ?. ni ?? ici (erreur « Unexpected token . » sur les navigateurs d'avant 2020, Vite ne les abaisse pas).
+    const garder = (texte: string) => { const six = texte.match(/\d{6}/); champ.value = (six ? six[0] : texte.replace(/\D/g, '')).slice(0, 6); };
     champ.pattern = '[0-9]{6}';
     champ.maxLength = 6;
-    champ.addEventListener('paste', e => { const x = e.clipboardData?.getData('text'); if (x) { e.preventDefault(); garder(x); envoyer(); } });
+    champ.addEventListener('paste', e => { const x = e.clipboardData && e.clipboardData.getData('text'); if (x) { e.preventDefault(); garder(x); envoyer(); } });
     champ.addEventListener('input', () => { garder(champ.value); envoyer(); });
     // 03/12/2026 : un code tapé ou proposé par le clavier AVANT le chargement de ce script (réseau lent, page lourde) ne
     // déclenchait aucun « input » : il restait dans le champ sans partir. On relit donc le champ dès que le script démarre.
     // Pas après un retour arrière : le navigateur peut y remettre un ancien code déjà servi.
-    const retourArriere = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward';
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const retourArriere = !!nav && nav.type === 'back_forward';
     if (champ.value && !retourArriere) { garder(champ.value); envoyer(); }
     // P6-15 (passe 6, 02/12/2026) : deux testeurs sur dix voyaient leur premier code refusé « déjà servi ». Le code tapé partait
     // seul au 6e chiffre, puis Entrée ou « Me connecter » le renvoyait aussitôt : la seconde soumission annulait la première

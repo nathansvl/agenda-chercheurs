@@ -74,7 +74,8 @@
       if (intro && intro.dataset.introChoix) intro.textContent = intro.dataset.introChoix;
       const premier = zone.querySelector('[data-premier-lien]');
       if (premier) { premier.focus({ preventScroll: true }); premier.scrollIntoView({ block: 'nearest' }); }
-      annoncer(zone, action === 'renouveler' ? (zone.querySelector('[data-abonnement-etat]')?.dataset.change || '') : (zone.querySelector('[data-abonnement-etat]')?.dataset.pret || ''));
+      const etatAbo = zone.querySelector('[data-abonnement-etat]');
+      annoncer(zone, etatAbo ? (action === 'renouveler' ? etatAbo.dataset.change : etatAbo.dataset.pret) || '' : '');
     } catch {
       HTMLFormElement.prototype.submit.call(form);
     } finally {
