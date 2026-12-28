@@ -47,8 +47,10 @@
       else { o.g.splice(i, 1); poids(o, codesDe(c), -1); }
       ecrire(o);
       // Toutes les copies de la sortie sur la page (cinq idées et liste complète) suivent le même état.
-      document.querySelectorAll('article.r2-s[data-id="' + CSS.escape(id) + '"] [data-geste="garde"]').forEach(function (x) {
+      document.querySelectorAll('article.r2-s[data-id="' + CSS.escape(id) + '"]').forEach(function (a) {
+        var x = a.querySelector('[data-geste="garde"]');
         x.setAttribute('aria-pressed', garde ? 'true' : 'false'); x.textContent = garde ? 'Gardée' : 'Ça me tente';
+        var d = a.querySelector('.r2-garde-dit'); if (d) d.textContent = garde ? 'Dans Mes sorties' : '';
       });
       if (c.dataset.retirer && !garde) c.closest('li').remove();
       compteur();
@@ -93,6 +95,12 @@
     c.classList.add('ecartee');
     c.querySelector('.r2-compris').hidden = false;
     var an = c.querySelector('[data-geste="annuler"]'); if (an) an.focus();
+  });
+  // Départ (tour 2, N1) : une commune choisie dans les suggestions (public/var-choix.js) part tout de suite, sans
+  // chercher le bouton Valider.
+  document.addEventListener('lieu-choisi', function (ev) {
+    var f = ev.target.closest && ev.target.closest('form[data-depart-auto]');
+    if (f) { if (f.requestSubmit) f.requestSubmit(); else f.submit(); }
   });
   compteur();
 })();

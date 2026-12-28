@@ -26,22 +26,23 @@ export const COOKIE_ESSAI = 'aa_var_essai';
 // Envies
 
 export type CodeEnvie = 'expos' | 'flaner' | 'enfants' | 'air' | 'scene' | 'soir';
-export type Envie = { code: CodeEnvie; nom: string; court: string; garde: (s: SortieVue) => boolean; precisions: string[] };
+export type Envie = { code: CodeEnvie; nom: string; court: string; titre: string; garde: (s: SortieVue) => boolean; precisions: string[] };
 const fam = (s: SortieVue, ...f: string[]) => s.familles.some(x => f.includes(x)) || f.includes(s.famille);
 const soirDe = (s: SortieVue) => s.h0 ? s.h0 >= '19:00' : s.moment === 'soir';
-/** Les six envies, dans l'ordre de la maquette R2. « court » complète « Pour : … » et « Voir les N autres … ». */
+/** Les six envies, dans l'ordre de la maquette R2. « court » complète « Voir les N autres … » ; « titre » nomme la vue
+ *  (« Expos et musées ce week-end ») et la pastille qui la choisit (tour 2 du 28/12, N11). */
 export const ENVIES: Envie[] = [
-  { code: 'expos', nom: 'Voir une expo ou un musée', court: 'expos et musées', garde: s => fam(s, 'expos'),
+  { code: 'expos', nom: 'Voir une expo ou un musée', court: 'expos et musées', titre: 'Expos et musées', garde: s => fam(s, 'expos'),
     precisions: ['arts.photo', 'arts.peinture', 'arts.contemporain', 'arts.sculpture', 'patrimoine.histoire', 'patrimoine.musees', 'patrimoine.visites', 'idees.conferences', 'sciences'] },
-  { code: 'flaner', nom: 'Flâner : marché, fête, brocante', court: 'marchés et fêtes', garde: s => fam(s, 'marches'),
+  { code: 'flaner', nom: 'Flâner : marché, fête, brocante', court: 'marchés et fêtes', titre: 'Marchés et fêtes', garde: s => fam(s, 'marches'),
     precisions: ['terroir.producteurs', 'terroir.brocante', 'terroir.noel', 'fetes.noel', 'terroir.artisanat', 'terroir.gastronomie', 'terroir.vin', 'fetes.village'] },
-  { code: 'enfants', nom: 'Sortir avec les enfants', court: 'sorties avec les enfants', garde: s => s.enfants,
+  { code: 'enfants', nom: 'Sortir avec les enfants', court: 'sorties avec les enfants', titre: 'Avec les enfants', garde: s => s.enfants,
     precisions: [] },
-  { code: 'air', nom: 'Prendre l\'air', court: 'sorties au grand air', garde: s => fam(s, 'nature', 'sport'),
+  { code: 'air', nom: 'Prendre l\'air', court: 'sorties au grand air', titre: 'Au grand air', garde: s => fam(s, 'nature', 'sport'),
     precisions: ['nature.randonnee', 'mer', 'sport.course', 'sport.velo', 'nature.faune', 'nature.environnement', 'sport.collectifs', 'sport.glisse-hiver'] },
-  { code: 'scene', nom: 'Un spectacle ou un concert', court: 'spectacles et concerts', garde: s => fam(s, 'spectacles', 'concerts'),
+  { code: 'scene', nom: 'Un spectacle ou un concert', court: 'spectacles et concerts', titre: 'Spectacles et concerts', garde: s => fam(s, 'spectacles', 'concerts'),
     precisions: ['musique', 'scene.theatre', 'scene.humour', 'scene.danse', 'scene.cirque', 'scene.jeune-public', 'cinema'] },
-  { code: 'soir', nom: 'Sortir le soir', court: 'sorties du soir', garde: s => soirDe(s) && s.public !== 'enfants',
+  { code: 'soir', nom: 'Sortir le soir', court: 'sorties du soir', titre: 'Sorties du soir', garde: s => soirDe(s) && s.public !== 'enfants',
     precisions: ['musique', 'scene.theatre', 'fetes.soirees', 'cinema', 'jeux'] },
 ];
 export const ENVIE = new Map(ENVIES.map(e => [e.code, e]));
@@ -159,7 +160,7 @@ export const departDit = (d: Depart) => d.genre === 'l' ? `${d.nom} (${d.commune
 // Sélection
 
 export type Carte = SortieVue & { score: Score; k: number; dernier: string; raison: string; quand: string; garde: boolean; jourVu: string };
-export type Choix = { moment: Moment; envies: CodeEnvie[]; precisions: string[]; mo: '' | 'journee' | 'soir'; gratuit: boolean; ages: string[] };
+export type Choix = { moment: Moment; envies: CodeEnvie[]; precisions: string[]; mo: '' | 'journee' | 'soir'; gratuit: boolean; ages: string[]; loin?: number };
 
 /** Titre ramené à sa forme simple, pour ne jamais montrer deux fois la même sortie dans une vue (Raphaël au Pradet et à
  *  Toulon, A11 de la passe du 28/12). */
@@ -218,7 +219,8 @@ export function selection(m: Monde, c: Choix): Carte[] {
   const { etat } = m;
   const ecartees = new Set(etat.x);
   const gardees = new Set(etat.g);
-  const loin = etat.loin ?? 60;
+  // Temps de route : le réglage « À moins de 30 min » de la vue (N9), sinon celui appris par « Trop loin », sinon une heure.
+  const loin = c.loin ?? etat.loin ?? 60;
   const envies = c.envies.map(e => ENVIE.get(e)!).filter(Boolean);
   const avecEnfants = c.envies.includes('enfants');
   // 1. Le filtre : le moment, l'envie, les réponses (en journée, gratuit, âges) ; jamais une sortie déjà finie.
@@ -258,7 +260,9 @@ export function selection(m: Monde, c: Choix): Carte[] {
     for (const t of s.themes) for (const a of ancetres(t)) { const v = etat.w[a]; if (v) { if (v < 0) moins = moins || v <= -2; appr += v; } }
     appr = Math.max(-6, Math.min(6, appr));
     const k = s.score.cle + (datee ? 30 : 0) + (dernier ? 20 : 0) + (complete ? 12 : 0) + appr * 12 - (moins ? 80 : 0)
-      - (s.trajet == null ? 15 : 0) - (s.public === 'enfants' && !avecEnfants && c.envies.length ? 60 : 0);
+      - (s.trajet == null ? 15 : 0) - (s.public === 'enfants' && !avecEnfants && c.envies.length ? 60 : 0)
+      // Public restreint (« entre célibataires », « seniors ») : en fin de liste, plus seulement hors des cinq idées (N8).
+      - (publicRestreint(s) ? 200 : 0);
     // Raison : une précision touchée, ou une sortie gardée qui partage le thème le plus précis.
     let raison = '';
     const p = c.precisions.find(x => touche(s, x));

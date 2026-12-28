@@ -2,6 +2,9 @@
 // Une sortie de l'essai R2 (28/12/2026) : surtitre facultatif (dernier jour, raison), titre, phrase, une ligne de faits
 // complète (quand, lieu, temps de route, prix ; un fait inconnu se dit), puis les deux gestes de R1 et les détails.
 // Les gestes ne marchent qu'avec JavaScript (public/var-essai-r2.js) ; sans lui, ils sont cachés et les détails ouverts.
+// Tour 2 (28/12, N12) : « Ça me tente » est le seul bouton encadré, à gauche ; « Moins de ça » est un lien discret, rangé
+// au bout de la ligne : deux formes et deux places, on ne les confond plus. N15 : chaque virgule de la ligne des faits est
+// dans le segment qui la précède, jamais seule en début de ligne.
 import { type Carte, faitsEssai, themePrincipal, deNom } from '../../lib/var-essai-r2';
 import { insecables, resumeSansPhrase, reservationDite, lienPageDit, sourceDit, nomJour } from '../../lib/var-sorties';
 import { ancetres } from '../../lib/var-themes';
@@ -15,18 +18,25 @@ const surtitre = s.dernier ? `Dernier jour ${nomJour(s.dernier)}` : s.raison;
 const resume = insecables(resumeSansPhrase(s));
 const resa = reservationDite(s);
 const inconnu = (t: string) => /non indiqu|inconnu/.test(t);
+const segments = [
+  { t: f.quand, c: '' },
+  { t: f.lieu, c: '' },
+  { t: f.route, c: inconnu(f.route) ? 'court inconnu' : 'court' },
+  { t: f.prix, c: inconnu(f.prix) ? 'inconnu' : f.prix.length < 24 ? 'court' : '' },
+];
 ---
 <article class="sortie r2-s" data-id={s.id} data-theme={th.code} data-theme-nom={deNom(th.nom)} data-codes={codes} data-trajet={s.trajet ?? ''} data-titre={s.titre} data-retirer={retirer ? '1' : undefined}>
   {surtitre && <p class="r2-surtitre vif">{surtitre}</p>}
   <h3>{insecables(s.titre)}</h3>
   {s.phrase && <p class="phrase">{insecables(s.phrase)}</p>}
   <p class="faits">
-    <span>{f.quand}</span>, <span>{f.lieu}</span>, <span class={inconnu(f.route) ? 'court inconnu' : 'court'}>{f.route}</span>, <span class={inconnu(f.prix) ? 'inconnu' : f.prix.length < 24 ? 'court' : ''}>{f.prix}</span>
+    {segments.map((x, i) => <><span class={x.c || undefined}>{x.t}{i < segments.length - 1 ? ',' : ''}</span>{i < segments.length - 1 ? ' ' : ''}</>)}
   </p>
   <div class="r2-gestes">
-    <button type="button" class="r2-geste" data-geste="garde" aria-pressed={s.garde ? 'true' : 'false'}>{s.garde ? 'Gardée' : 'Ça me tente'}</button>
-    <button type="button" class="r2-geste" data-geste="moins" aria-expanded="false">Moins de ça</button>
+    <button type="button" class="r2-geste r2-tente" data-geste="garde" aria-pressed={s.garde ? 'true' : 'false'}>{s.garde ? 'Gardée' : 'Ça me tente'}</button>
     <button type="button" class="lien-var" data-geste="details" aria-expanded="false">Détails</button>
+    <button type="button" class="r2-moins-lien" data-geste="moins" aria-expanded="false">Moins de ça</button>
+    <p class="r2-garde-dit" aria-live="polite">{s.garde ? 'Dans Mes sorties' : ''}</p>
     <div class="r2-moins" hidden>
       <p>Qu'est-ce qui ne va pas&nbsp;?</p>
       <div class="choix">

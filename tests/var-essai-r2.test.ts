@@ -4,7 +4,7 @@
 // cookie mal formé repart de zéro. Sans réseau ni base : lit l'instantané local du Var.
 // Lancer : npx tsx tests/var-essai-r2.test.ts   (code de sortie 1 au moindre écart)
 import { departDuTexte } from '../src/lib/var-profil';
-import { departDeCode, codeDeDepart, ENVIES, moments, monde, selection, cinq, comptes, nettoyerEtat, ETAT_VIDE, cleTitre, type Monde } from '../src/lib/var-essai-r2';
+import { departDeCode, codeDeDepart, ENVIES, moments, monde, selection, cinq, comptes, nettoyerEtat, ETAT_VIDE, cleTitre, publicRestreint, type Monde } from '../src/lib/var-essai-r2';
 
 let echecs = 0;
 const ok = (cond: unknown, quoi: string) => { if (!cond) echecs++; console.log((cond ? 'ok    ' : 'ÉCHEC ') + quoi); };
@@ -23,6 +23,16 @@ for (const mo of moments(m0.jour)) {
     const c = cinq(l);
     ok(c.filter(s => s.type === 'projection').length <= 1, `${mo.code} ${e.code} : au plus un film dans les cinq idées`);
     ok(c.length === Math.min(5, l.length), `${mo.code} ${e.code} : cinq idées (ou toute la liste)`);
+  }
+  // Tour 2 : « À moins de 30 min » (N9) garde des nombres justes et ne montre rien de plus loin.
+  const n30 = comptes(m0, mo, { ...base, loin: 30 });
+  for (const e of ENVIES) {
+    const l30 = selection(m0, { moment: mo, envies: [e.code], precisions: [], ...base, loin: 30 });
+    ok(l30.length === (n30.get(e.code) ?? 0) && l30.every(s => s.trajet == null || s.trajet <= 30), `${mo.code} ${e.code} : à moins de 30 min, nombre ${n30.get(e.code)} = liste ${l30.length}, rien au-delà`);
+    // Public restreint (N8) : jamais avant une sortie ordinaire.
+    const l = selection(m0, { moment: mo, envies: [e.code], precisions: [], ...base });
+    const i = l.findIndex(publicRestreint);
+    ok(i < 0 || l.slice(i).every(s => publicRestreint(s) || s.score.bas), `${mo.code} ${e.code} : public restreint en fin de liste`);
   }
   const j = selection(m0, { moment: mo, envies: [], precisions: [], ...base, mo: 'journee' });
   ok(j.every(s => !s.h0 || s.h0 < '19:00'), `${mo.code} : « en journée » ne garde rien après 19 h`);

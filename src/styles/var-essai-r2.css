@@ -32,11 +32,18 @@
 .r2-envie.passee { border-color: var(--encre); background: var(--surligneur); color: var(--sur-surligneur); }
 .r2-surprendre { margin-top: var(--e-4) !important; }
 .r2-note { margin-top: var(--e-4) !important; color: var(--gris); }
-.r2-depart { margin-top: var(--e-5); }
-.r2-depart summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; list-style: none; }
-.r2-depart summary::-webkit-details-marker { display: none; }
-.r2-depart form { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-2); }
-.r2-depart input { flex: 1 1 200px; min-height: 48px; padding: 0 var(--e-3); border: 2px solid var(--champ); background: var(--papier); color: var(--encre); font: inherit; }
+/* Le départ (tour 2, N1) : un champ visible dès l'arrivée, avec ses suggestions (ChampLieu, public/var-choix.js), et
+   Valider à côté. Le libellé suit le style des groupes de réglages. */
+.r2-depart { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--e-2); align-items: end; margin-top: var(--e-5); }
+.r2-depart .ci-label { margin-bottom: var(--e-1); }
+.r2-depart .ci-aide { margin-bottom: var(--e-2); }
+.r2-depart .bouton-var { min-height: 52px; }
+.r2-depart .suggestions { z-index: 6; }
+/* Un refus affiché sous le champ : Valider passe dessous, pour rester collé au champ et pas au message. */
+.r2-depart:has(.erreur-var) { grid-template-columns: minmax(0, 1fr); row-gap: var(--e-3); }
+.r2-depart:has(.erreur-var) .bouton-var { justify-self: start; }
+.r2-depart .ci-aide:empty { display: none; }
+.r2-reglages .r2-depart .ci-label { font: 700 .875rem/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gris); margin-bottom: var(--e-2); }
 .r2-avis { margin-top: var(--e-4) !important; padding: var(--e-3) var(--e-4); background: var(--surligneur); color: var(--sur-surligneur); }
 .r2-rappel { margin-top: var(--e-5) !important; }
 
@@ -50,17 +57,23 @@
 @media (min-width: 1000px) { .r2-selection > :last-child { max-width: 720px; } }
 .r2-pour { margin-top: var(--e-4) !important; }
 .r2-pour a { font-weight: 600; }
-.r2-filtres { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: var(--e-3) 0 0; padding: 0; list-style: none; }
+.r2-filtres { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: var(--e-2) 0 0; padding: 0; list-style: none; }
+/* Au téléphone et à la tablette, chaque groupe tient sur une ligne qui défile dans son cadre : les réglages restent
+   visibles sans repousser les idées sous le premier écran (N6). La pastille coupée au bord dit qu'il y a une suite. */
+@media (max-width: 999px) {
+  .r2-reglages .r2-filtres { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--e-4)); padding: 0 var(--e-4) var(--e-1); scroll-padding-inline: var(--e-4); scrollbar-width: none; }
+  .r2-reglages .r2-filtres::-webkit-scrollbar { display: none; }
+  .r2-reglages .r2-filtres > li { flex: none; }
+  .r2-reglages .r2-filtre { white-space: nowrap; }
+}
 .r2-filtre { display: inline-flex; align-items: center; gap: var(--e-2); min-height: 44px; padding: var(--e-2) var(--e-3); border: 2px solid var(--encre); background: var(--papier);
   color: var(--encre); font: 600 1rem/1.2 var(--sans); text-decoration: none; }
-.r2-filtre[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+.r2-filtre[aria-pressed="true"], .r2-filtre[aria-current="true"] { background: var(--encre); color: var(--papier); }
 .r2-filtre .n { font-weight: 400; }
-.r2-preciser { margin-top: var(--e-5); border-top: 1px solid var(--filet); }
-.r2-preciser > summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; font-weight: 700; list-style: none; }
-.r2-preciser > summary::-webkit-details-marker { display: none; }
-.r2-preciser > summary::after { content: ""; width: 8px; height: 8px; margin-left: var(--e-3); border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
-.r2-preciser[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.r2-reglages { margin-top: var(--e-5); }
+.r2-reglages > .r2-groupe { margin-top: 0; }
 .r2-groupe + .r2-groupe { margin-top: var(--e-5); }
+@media (max-width: 999px) { .r2-reglages { margin-top: var(--e-4); } .r2-reglages .r2-groupe + .r2-groupe { margin-top: var(--e-4); } }
 .r2-groupe-t { font: 700 .875rem/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gris); }
 
 /* Une sortie : surtitre facultatif, titre, phrase, faits (quand, lieu, route, prix), gestes. */
@@ -79,6 +92,13 @@
   background: var(--papier); color: var(--encre); font: 700 1rem/1.2 var(--sans); cursor: pointer; }
 .r2-geste:hover { text-decoration: underline; text-underline-offset: 4px; }
 .r2-geste[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+/* « Moins de ça » (N12) : un lien gris au bout de la ligne, loin de « Ça me tente », sans cadre. */
+.r2-moins-lien { display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; padding: 0; border: 0; background: none; color: var(--gris);
+  font: 400 1rem/1.2 var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.r2-moins-lien:hover, .r2-moins-lien[aria-expanded="true"] { color: var(--encre); }
+.r2-garde-dit { flex-basis: 100%; margin-top: calc(-1 * var(--e-1)) !important; color: var(--gris); font-size: 1rem; }
+.r2-garde-dit:empty { display: none; }
+html:not(.js) .r2-moins-lien { display: none; }
 .r2-details > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; list-style: none; }
 .r2-details > summary::-webkit-details-marker { display: none; }
 .js .r2-plus:not(.ouvert) { display: none; }
