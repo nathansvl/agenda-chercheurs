@@ -805,7 +805,7 @@
    "expediteurs": [
     "h-environment@networks.h-net.org"
    ],
-   "abonne": true
+   "abonne": false
   },
   {
    "id": "LD064",
