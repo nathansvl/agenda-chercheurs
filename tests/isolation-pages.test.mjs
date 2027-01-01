@@ -55,5 +55,11 @@ for (const chemin of [...routes, ...INCONNUES]) {
   const c = await get(CH, chemin);
   ok(!coqueVar(c.corps) && !/Aux aguets Var/.test(sansCode(c.corps)), `chercheurs ${chemin} : ${c.code}${c.lieu ? ' vers ' + c.lieu : ''}, rien du Var`);
 }
+// robots.txt par domaine (01/01/2027) : servi en texte des deux côtés, avec les interdits propres à chaque espace.
+for (const [hote, attendu, absent] of [[CH, '/reglages', '/abonnement/gerer'], [VAR, '/abonnement/gerer', '/reglages']]) {
+  const r = await get(hote, '/robots.txt');
+  ok(r.code === 200 && /^User-agent: \*/m.test(r.corps) && r.corps.includes(`Disallow: ${attendu}\n`) && !r.corps.includes(`Disallow: ${absent}\n`),
+    `${hote === VAR ? 'Var' : 'chercheurs'} /robots.txt : ${r.code}, interdits de son espace`);
+}
 console.log(echecs ? `\n${echecs} échec(s)` : '\nisolation des pages : tout est bon');
 process.exit(echecs ? 1 : 0);
